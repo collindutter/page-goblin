@@ -42,7 +42,7 @@ run = [
 
 # Deps
 [tasks.install]
-run = ["uv sync --all-groups --all-extras", "npm ci"]
+run = ["uv sync --all-groups --all-extras", "npm ci", "pre-commit install"]
 
 # Django
 [tasks."serve:django:dev"]

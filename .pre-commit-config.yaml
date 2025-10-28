@@ -1,0 +1,19 @@
+repos:
+  - repo: https://github.com/asottile/pyupgrade
+    rev: v3.15.0
+    hooks:
+      - id: pyupgrade
+  - repo: local
+    hooks:
+      - id: format
+        name: Format
+        entry: mise run format
+        language: system
+        types: [python]
+  - repo: local
+    hooks:
+      - id: types
+        name: Lint
+        entry: mise run check
+        language: system
+        types: [python]
