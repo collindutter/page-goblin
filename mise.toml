@@ -71,8 +71,8 @@ depends = ["check:*"]
 [tasks."format:ruff"]
 run = ["uv run ruff format"]
 
-[tasks."format:prettier"]
-run = ["npx prettier . --write"]
+[tasks."format:djlint"]
+run = ["uv run djlint . --reformat"]
 
 [tasks."format:rustywind"]
 run = ["npx rustywind . --write"]

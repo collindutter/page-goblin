@@ -21,7 +21,6 @@
     "tailwindcss": "^4.1.16"
   },
   "devDependencies": {
-    "prettier": "^3.6.2",
     "rustywind": "^0.24.3"
   }
 }

@@ -1,0 +1,17 @@
+{% load compress %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Book Club App</title>
+        {% compress css %}
+            <link rel="stylesheet" href="{% static 'src/output.css' %}" />
+        {% endcompress %}
+    </head>
+    <body class="bg-gray-50">
+        {% block content %}
+        {% endblock content %}
+    </body>
+</html>
