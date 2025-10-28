@@ -126,6 +126,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "static", BASE_DIR.parent / "node_modules"]
+STATIC_ROOT = BASE_DIR.parent / "staticfiles"
+
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR.parent / "mediafiles"
 
 # Compressor settings
 COMPRESS_ROOT = BASE_DIR / "static"
