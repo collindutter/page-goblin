@@ -1,0 +1,27 @@
+{
+  "name": "book-club-app",
+  "version": "0.0.0",
+  "description": "",
+  "homepage": "https://github.com/collindutter/book-club-app#readme",
+  "bugs": {
+    "url": "https://github.com/collindutter/book-club-app/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/collindutter/book-club-app.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "tailwindcss": "^4.1.16"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "rustywind": "^0.24.3"
+  }
+}

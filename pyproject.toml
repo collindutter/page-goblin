@@ -4,4 +4,29 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["django>=5.2.7", "uvicorn>=0.38.0"]
+
+
+[dependency-groups]
+dev = [
+  "django-stubs[compatible-mypy]>=5.2.7",
+  "pyright>=1.1.407",
+  "ruff>=0.14.2",
+]
+test = ["pytest>=8.4.2", "pytest-django>=4.11.1"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "PT",     # pytest 
+  "FIX002", # line-contains-todo
+  "COM812", # missing-trailing-comma
+]
+[tool.ruff.lint.per-file-ignores]
+"src/**/migrations/*" = ["ALL"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

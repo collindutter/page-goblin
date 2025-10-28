@@ -1,0 +1,98 @@
+# ========================
+#  Builder Stage
+# ========================
+FROM debian:12-slim AS builder
+
+ENV APP_DIR=/app
+WORKDIR $APP_DIR
+
+# Install system dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends sudo curl git ca-certificates procps && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Common environment setup
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+# Install Node.js
+RUN curl -fsSL https://deb.nodesource.com/setup_23.x -o nodesource_setup.sh
+RUN sudo -E bash nodesource_setup.sh
+RUN sudo apt-get install -y nodejs
+
+# Install UV
+ENV UV_INSTALL_DIR="/usr/local/bin/" \
+    UV_CACHE_DIR="/uv/cache/uv"
+ADD https://astral.sh/uv/install.sh /tmp/uv-installer.sh
+RUN sh /tmp/uv-installer.sh && rm /tmp/uv-installer.sh
+
+# Additional environment variables for UV + Python
+ENV PATH="/root/.local/bin:$APP_DIR/.venv/bin:$PATH" \
+    UV_PYTHON_INSTALL_DIR="$APP_DIR/python" \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
+RUN uv python install 3.12
+
+# Copy node dependencies and install them
+COPY package.json package-lock.json ./
+RUN npm ci
+
+RUN ls node_modules
+
+# Copy python dependencies and install them
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen
+
+# Copy the rest of the source code
+COPY . $APP_DIR
+
+# Copy entrypoint script and make it executable
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# ========================
+#  Final Stage
+# ========================
+FROM debian:12-slim
+
+ENV APP_DIR=/app
+WORKDIR $APP_DIR
+
+# Create the 'appuser' user
+RUN addgroup --system --gid 1000 appgroup \
+    && adduser --system --uid 1000 --ingroup appgroup appuser
+
+# Only the minimal runtime dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    ca-certificates procps && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
+
+# Same environment variables needed at runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+COPY --from=builder /usr/bin/node /usr/bin/node
+COPY --from=builder --chown=appuser:appuser /app /app
+COPY --from=builder /entrypoint.sh /entrypoint.sh
+
+# Create django static and media directories
+RUN mkdir -p /app/staticfiles /app/mediafiles
+RUN chown -R appuser:appgroup /app/staticfiles /app/mediafiles
+
+# Switch to non-root user
+USER appuser
+
+RUN source .venv/bin/activate
+
+ENTRYPOINT ["/entrypoint.sh"]
+
+# Start django and tailwindcss in reload mode
+CMD ./.venv/bin/python src/manage.py runserver 0.0.0.0:8000 & \
+    ./node_modules/.bin/tailwindcss -i src/static/src/input.css -o ./src/static/src/output.css --watch=always

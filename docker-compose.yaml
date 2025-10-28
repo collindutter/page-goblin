@@ -1,0 +1,34 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./src:/app/src
+      - ./staticfiles:/app/staticfiles
+      - ./mediafiles:/app/mediafiles
+    # https://github.com/astral-sh/uv-docker-example/blob/main/compose.yml
+    develop:
+      # Create a `watch` configuration to update the app
+      # https://docs.docker.com/compose/file-watch/#compose-watch-versus-bind-mounts
+      watch:
+        # Rebuild the image if dependencies change
+        - action: rebuild
+          path: ./uv.lock
+        - action: rebuild
+          path: ./package-lock.json
+    depends_on:
+      - redis
+    env_file: ".env"
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
+volumes:
+  redis_data:

@@ -1,0 +1,93 @@
+[env]
+_.python.venv = { path = ".venv" } # Automatically create a virtual environment
+_.file = '.env'                    # Automatically load .env files
+
+# Uppies
+[tasks.up]
+depends = ["up:dev"]
+
+[tasks."up:dev"]
+run = ["docker compose -f docker-compose.yaml up --watch --build"]
+
+[tasks."up:prod"]
+run = ["docker compose -f docker-compose.prod.yaml up --build"]
+
+# Build
+[tasks.build]
+depends = ["build:dev"]
+
+[tasks."build:tailwind"]
+run = [
+  "npx @tailwindcss/cli -i src/static/src/input.css -o ./src/static/src/output.css",
+]
+
+[tasks."build:dev"]
+run = ["docker compose -f docker-compose.yaml build"]
+
+[tasks."build:prod"]
+run = ["docker compose -f docker-compose.prod.yaml build"]
+
+# Serve
+[tasks.serve]
+depends = ["serve:web"]
+
+[tasks."serve:web"]
+depends = ["serve:tailwind", "serve:django:dev"]
+
+[tasks."serve:tailwind"]
+run = [
+  "npx @tailwindcss/cli -i src/static/src/input.css -o ./src/static/src/output.css --watch=always",
+]
+
+
+# Deps
+[tasks.install]
+run = ["uv sync --all-groups --all-extras", "npm ci"]
+
+# Django
+[tasks."serve:django:dev"]
+run = ["uv run python src/manage.py runserver 0.0.0.0:8000"]
+wait_for = ["build:tailwind"]
+
+[tasks."serve:django:prod"]
+run = ["uv run uvicorn src.bookclub.asgi:application --bind 0.0.0.0:8000"]
+wait_for = ["build:tailwind"]
+
+[tasks.makemigrations]
+run = ["uv run python src/manage.py makemigrations"]
+
+[tasks.migrate]
+run = ["uv run python src/manage.py migrate"]
+
+[tasks.flush]
+run = ["uv run python src/manage.py flush --noinput"]
+
+# Code
+
+[tasks.check]
+depends = ["check:*"]
+
+## Formatter
+[tasks."format:ruff"]
+run = ["uv run ruff format"]
+
+[tasks."format:prettier"]
+run = ["npx prettier . --write"]
+
+[tasks."format:rustywind"]
+run = ["npx rustywind . --write"]
+
+[tasks.format]
+depends = ["format:*"]
+
+## Linter
+[tasks."check:ruff"]
+run = ["uv run ruff check"]
+
+## Type Checker
+[tasks."check:pyright"]
+run = ["uv run pyright"]
+
+# Test
+[tasks.test]
+run = ["uv run pytest"]
