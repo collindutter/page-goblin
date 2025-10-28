@@ -1,0 +1,1 @@
+"""Bookclub Django application package."""

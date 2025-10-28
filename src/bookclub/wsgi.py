@@ -1,5 +1,4 @@
-"""
-WSGI config for bookclub project.
+"""WSGI config for bookclub project.
 
 It exposes the WSGI callable as a module-level variable named ``application``.
 
