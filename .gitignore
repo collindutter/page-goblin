@@ -361,3 +361,13 @@ vite.config.ts.timestamp-*
 
 # Tailwind
 *output*.css
+
+
+### Django ###
+
+__pycache__/
+mediafiles/
+staticfiles/
+
+*.env
+src/db.sqlite3
