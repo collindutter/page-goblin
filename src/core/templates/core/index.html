@@ -1,4 +1,12 @@
 {% extends "base.html" %}
 {% load static %}
 {% block content %}
+    <div data-signals="{currentTime: 'CURRENT_TIME'}">
+        <div data-init="@get('updates/')">
+            Current time from element: <span id="currentTime">CURRENT_TIME</span>
+        </div>
+        <div>
+            Current time from signal: <span data-text="$currentTime">CURRENT_TIME</span>
+        </div>
+    </div>
 {% endblock content %}

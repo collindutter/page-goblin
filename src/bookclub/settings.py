@@ -30,6 +30,10 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
+    # 3p
+    "daphne",
+    "django_browser_reload",
+    "compressor",
     # django
     "django.contrib.admin",
     "django.contrib.auth",
@@ -39,9 +43,6 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # 1p
     "core",
-    # 3p
-    "django_browser_reload",
-    "compressor",
 ]
 
 MIDDLEWARE = [
@@ -78,6 +79,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "bookclub.wsgi.application"
+ASGI_APPLICATION = "bookclub.asgi.application"
 
 
 # Database
