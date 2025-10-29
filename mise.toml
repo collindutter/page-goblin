@@ -80,6 +80,13 @@ run = ["npx rustywind . --write"]
 [tasks.format]
 depends = ["format:*"]
 
+## Fixer
+[tasks.fix]
+depends = ["format", "fix:ruff"]
+
+[tasks."fix:ruff"]
+run = ["uv run ruff check --fix --unsafe-fixes"]
+
 ## Linter
 [tasks."check:ruff"]
 run = ["uv run ruff check"]
