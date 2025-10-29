@@ -109,7 +109,7 @@ Watch mode volumes: `src/`, `staticfiles/`, `mediafiles/`
 
 ## Notes
 
-- No admin models registered yet (admin.py is empty)
 - Settings are development defaults (DEBUG=True)
 - Pre-commit hooks run format + check on staged files
 - UV is used instead of pip/poetry for faster dependency resolution
+- Use context7 when writing daisyUI or datastar code.
