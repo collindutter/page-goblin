@@ -18,8 +18,6 @@ Including another URLconf
 
 from django.urls import path
 
-from core.views import (
-    index_view,
-)
+from core.views import index_view, updates_view
 
-urlpatterns = [path("", index_view, name="index")]
+urlpatterns = [path("", index_view, name="index"), path("updates/", updates_view, name="updates")]
