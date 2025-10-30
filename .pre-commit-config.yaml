@@ -9,11 +9,9 @@ repos:
         name: Format
         entry: mise run format
         language: system
-        types: [python]
   - repo: local
     hooks:
       - id: types
         name: Lint
-        entry: mise run check
+        entry: mise run fix
         language: system
-        types: [python]
