@@ -6,9 +6,8 @@
     {% if not attrs.no_visible_fields %}<div class="card-body">{% endif %}
         {% slot body %}
     {% endslot %}
-    {% if not attrs.no_visible_fields %}</div>{% endif %}
 {% if not attrs.no_visible_fields %}<div class="card-actions">{% endif %}
     {% slot actions %}
 {% endslot %}
-{% if not attrs.no_visible_fields %}</div>{% endif %}
+{% if not attrs.no_visible_fields %}</div></div>{% endif %}
 </form>
