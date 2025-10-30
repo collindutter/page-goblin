@@ -1,19 +1,52 @@
 {% load compress %}
 {% load static %}
 <!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="en">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Book Club App</title>
+        <title>
+            {% block head_title %}Book Club App{% endblock %}
+        </title>
         <script type="module"
                 src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.0-RC.6/bundles/datastar.js"></script>
         {% compress css %}
             <link rel="stylesheet" href="{% static 'src/output.css' %}" />
         {% endcompress %}
     </head>
-    <body class="h-full">
-        {% block content %}
-        {% endblock content %}
+    <body class="min-h-screen flex flex-col flex-shrink-0">
+        <a class="sr-only focus:not-sr-only" href="#content">Skip to main content</a>
+        <header>
+            <nav class="navbar bg-base-200">
+                <div class="navbar-start">
+                    <a class="btn btn-ghost text-xl" href="/">Book Club App</a>
+                </div>
+                <div class="navbar-end">
+                    <div class="flex flex-col sm:flex-row gap-2 items-center whitespace-nowrap">
+                        {% if user.is_authenticated %}
+                            {% url 'account_email' as email_url_ %}
+                            {% url 'socialaccount_connections' as socialaccount_url_ %}
+                            {% if email_url_ or socialaccount_url_ %}
+                                <a href="{% if email_url_ %}{{ email_url_ }}{% else %}{{ socialaccount_url_ }}{% endif %}"
+                                   class="btn btn-neutral btn-sm">Manage Account</a>
+                            {% endif %}
+                            <a href="{% url 'account_logout' %}" class="btn btn-error btn-sm">Sign Out</a>
+                        {% else %}
+                            <a href="{% url 'account_login' %}" class="btn btn-outline btn-sm">Sign In</a>
+                            {% url 'account_signup' as signup_url_ %}
+                            {% if signup_url_ %}
+                                <a href="{{ signup_url_ }}" class="btn btn-success btn-sm">Sign Up</a>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+            </nav>
+        </header>
+        {% block body %}
+            {% block content %}
+            {% endblock content %}
+        {% endblock body %}
+        {% block extra_body %}
+        {% endblock extra_body %}
     </body>
 </html>
