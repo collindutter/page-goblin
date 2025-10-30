@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+    <div class="container py-8 px-4 mx-auto">
+        <div class="mx-auto max-w-2xl">
+            <div class="shadow-xl card bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Profile</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="label">
+                                <span class="font-semibold label-text">Username</span>
+                            </label>
+                            <p class="text-lg">{{ user.username }}</p>
+                        </div>
+                        {% if user.email %}
+                            <div>
+                                <label class="label">
+                                    <span class="font-semibold label-text">Email</span>
+                                </label>
+                                <p class="text-lg">{{ user.email }}</p>
+                            </div>
+                        {% endif %}
+                        {% if user.first_name or user.last_name %}
+                            <div>
+                                <label class="label">
+                                    <span class="font-semibold label-text">Name</span>
+                                </label>
+                                <p class="text-lg">{{ user.first_name }} {{ user.last_name }}</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="justify-end mt-4 card-actions">
+                        {% url 'account_email' as email_url_ %}
+                        {% url 'socialaccount_connections' as socialaccount_url_ %}
+                        {% if email_url_ or socialaccount_url_ %}
+                            <a href="{% if email_url_ %}{{ email_url_ }}{% else %}{{ socialaccount_url_ }}{% endif %}"
+                               class="btn btn-neutral">Manage Account</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock content %}

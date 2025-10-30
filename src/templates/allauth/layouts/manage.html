@@ -1,9 +1,9 @@
 {% extends "allauth/layouts/base.html" %}
 {% load allauth %}
 {% block body %}
-    <div class="flex-grow grid grid-cols-1 sm:grid-cols-12">
+    <div class="grid flex-grow grid-cols-1 sm:grid-cols-12">
         <aside class="col-span-4 md:col-span-3 lg:col-span-2 bg-neutral text-neutral-content">
-            <ul class="menu p-3">
+            <ul class="p-3 menu">
                 {% url 'account_email' as email_url_ %}
                 {% if email_url_ %}
                     <li>
@@ -49,20 +49,20 @@
             </ul>
         </aside>
         <main class="col-span-8 md:col-span-9 lg:col-span-10">
-            <div id="content" class="container mx-auto px-4">
+            <div id="content" class="container px-4 mx-auto">
                 {% if messages %}
                     <div class="pt-4">
                         {% for message in messages %}
                             {% element alert level=message.tags %}
-                                {% slot message %}
-                                    {{ message }}
-                                {% endslot %}
-                            {% endelement %}
-                        {% endfor %}
-                    </div>
-                {% endif %}
-                {% block content %}{% endblock %}
+                            {% slot message %}
+                            {{ message }}
+                        {% endslot %}
+                    {% endelement %}
+                {% endfor %}
             </div>
-        </main>
+        {% endif %}
+        {% block content %}{% endblock %}
     </div>
+</main>
+</div>
 {% endblock %}

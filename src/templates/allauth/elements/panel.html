@@ -1,17 +1,17 @@
 {% load allauth %}
-<div class="card bg-base-100 shadow-xl mb-4">
+<div class="mb-4 shadow-xl card bg-base-100">
     <div class="card-body">
         <h2 class="card-title">
             {% slot title %}
-            {% endslot %}
-        </h2>
-        {% slot body %}
         {% endslot %}
-    </div>
-    {% if slots.actions %}
-        <div class="card-actions justify-end p-4 pt-0">
-            {% slot actions %}
-            {% endslot %}
-        </div>
-    {% endif %}
+    </h2>
+    {% slot body %}
+{% endslot %}
+</div>
+{% if slots.actions %}
+    <div class="justify-end p-4 pt-0 card-actions">
+        {% slot actions %}
+    {% endslot %}
+</div>
+{% endif %}
 </div>
