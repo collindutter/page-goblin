@@ -8,6 +8,7 @@ dependencies = [
   "daphne>=4.2.1",
   "datastar-py>=0.7.0",
   "django>=5.2.7",
+  "django-allauth[socialaccount]>=65.12.1",
   "django-browser-reload>=1.21.0",
   "django-compressor>=4.5.1",
   "djlint>=1.36.4",
