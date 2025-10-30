@@ -1,12 +1,67 @@
 {% extends "base.html" %}
-{% load static %}
+{% load allauth %}
 {% block content %}
-    <div data-signals="{currentTime: 'CURRENT_TIME'}">
-        <div data-init="@get('updates/')">
-            Current time from element: <span id="currentTime">CURRENT_TIME</span>
+    {% if user.is_authenticated %}
+        {# Dashboard for authenticated users #}
+        <div class="container py-8 px-4 mx-auto">
+            <div class="mx-auto max-w-4xl">
+                <h1 class="mb-8 text-4xl font-bold">Dashboard</h1>
+                <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                    <div class="shadow-xl card bg-base-100">
+                        <div class="card-body">
+                            <h2 class="card-title">My Book Clubs</h2>
+                            <p>View and manage your book clubs.</p>
+                            <div class="justify-end card-actions">
+                                <button class="btn btn-primary" disabled>Coming Soon</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="shadow-xl card bg-base-100">
+                        <div class="card-body">
+                            <h2 class="card-title">Upcoming Meetings</h2>
+                            <p>See your scheduled book club meetings.</p>
+                            <div class="justify-end card-actions">
+                                <button class="btn btn-primary" disabled>Coming Soon</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="shadow-xl card bg-base-100">
+                        <div class="card-body">
+                            <h2 class="card-title">Active Polls</h2>
+                            <p>Vote on book selections for your clubs.</p>
+                            <div class="justify-end card-actions">
+                                <button class="btn btn-primary" disabled>Coming Soon</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="shadow-xl card bg-base-100">
+                        <div class="card-body">
+                            <h2 class="card-title">My Ratings</h2>
+                            <p>View and manage your book ratings.</p>
+                            <div class="justify-end card-actions">
+                                <button class="btn btn-primary" disabled>Coming Soon</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div>
-            Current time from signal: <span data-text="$currentTime">CURRENT_TIME</span>
+    {% else %}
+        {# Landing page for unauthenticated users #}
+        <div class="min-h-screen hero bg-base-200">
+            <div class="text-center hero-content">
+                <div class="max-w-md">
+                    <h1 class="text-5xl font-bold">Book Club Manager</h1>
+                    <p class="py-6">
+                        Organize your book clubs, schedule meetings, vote on book selections, and rate the books you've read.
+                        Join or create book clubs with friends and fellow readers.
+                    </p>
+                    <div class="flex gap-4 justify-center">
+                        <a href="{% url 'account_signup' %}" class="btn btn-primary">Get Started</a>
+                        <a href="{% url 'account_login' %}" class="btn btn-outline">Sign In</a>
+                    </div>
+                </div>
+            </div>
         </div>
-    </div>
+    {% endif %}
 {% endblock content %}

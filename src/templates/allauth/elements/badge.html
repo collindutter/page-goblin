@@ -1,19 +1,19 @@
 {% load allauth %}
 {% setvar variant %}
-    {% if "warning" in attrs.tags %}
-        badge-warning
-    {% elif "danger" in attrs.tags %}
-        badge-error
-    {% elif "secondary" in attrs.tags %}
-        badge-ghost
-    {% elif "success" in attrs.tags %}
-        badge-success
-    {% else %}
-        badge-primary
-    {% endif %}
+{% if "warning" in attrs.tags %}
+    badge-warning
+{% elif "danger" in attrs.tags %}
+    badge-error
+{% elif "secondary" in attrs.tags %}
+    badge-ghost
+{% elif "success" in attrs.tags %}
+    badge-success
+{% else %}
+    badge-primary
+{% endif %}
 {% endsetvar %}
 <span {% if attrs.title %}title="{{ attrs.title }}"{% endif %}
       class="badge {{ variant }}">
     {% slot %}
-    {% endslot %}
+{% endslot %}
 </span>

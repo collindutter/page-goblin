@@ -18,6 +18,9 @@ Including another URLconf
 
 from django.urls import path
 
-from core.views import index_view, updates_view
+from core.views import index_view, profile_view
 
-urlpatterns = [path("", index_view, name="index"), path("updates/", updates_view, name="updates")]
+urlpatterns = [
+    path("", index_view, name="index"),
+    path("accounts/profile/", profile_view, name="account_profile"),
+]

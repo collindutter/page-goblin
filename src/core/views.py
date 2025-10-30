@@ -2,28 +2,22 @@
 
 from __future__ import annotations
 
-import asyncio
-import datetime
 from typing import TYPE_CHECKING
 
-from datastar_py.django import (
-    DatastarResponse,
-    ServerSentEventGenerator,
-)
-from django.http import HttpRequest
+from django.contrib.auth.decorators import login_required
 from django.template.response import TemplateResponse
 from django.views.decorators.http import require_GET
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterable
-
-    from datastar_py.sse import DatastarEvent
     from django.http import HttpRequest
 
 
 @require_GET
 async def index_view(request: HttpRequest) -> TemplateResponse:
-    """Render the main index page."""
+    """Render the main index page.
+
+    Shows landing page for unauthenticated users and dashboard for authenticated users.
+    """
     return TemplateResponse(
         request,
         "core/index.html",
@@ -32,18 +26,14 @@ async def index_view(request: HttpRequest) -> TemplateResponse:
 
 
 @require_GET
-async def updates_view(_request: HttpRequest) -> DatastarResponse:
-    """Render the updates page."""
+@login_required
+async def profile_view(request: HttpRequest) -> TemplateResponse:
+    """Render the user profile page.
 
-    async def time_updates() -> AsyncIterable[DatastarEvent]:
-        while True:
-            yield ServerSentEventGenerator.patch_elements(
-                f"""<span id="currentTime">{datetime.datetime.now(tz=datetime.UTC).isoformat()}"""
-            )
-            await asyncio.sleep(1)
-            yield ServerSentEventGenerator.patch_signals(
-                {"currentTime": f"{datetime.datetime.now(tz=datetime.UTC).isoformat()}"}
-            )
-            await asyncio.sleep(1)
-
-    return DatastarResponse(time_updates())
+    Requires authentication. Displays basic user information.
+    """
+    return TemplateResponse(
+        request,
+        "core/profile.html",
+        {},
+    )

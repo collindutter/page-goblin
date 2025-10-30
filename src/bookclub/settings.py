@@ -170,3 +170,8 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 SOCIALACCOUNT_PROVIDERS = {"google": {"APP": {"client_id": "123", "secret": "456", "key": ""}}}
+
+# Authentication redirects
+LOGIN_REDIRECT_URL = "/"
+ACCOUNT_SIGNUP_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/"
