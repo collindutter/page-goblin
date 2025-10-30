@@ -13,7 +13,4 @@
 {% endif %}
 {% endsetvar %}
 <span {% if attrs.title %}title="{{ attrs.title }}"{% endif %}
-      class="badge {{ variant }}">
-    {% slot %}
-{% endslot %}
-</span>
+      class="badge {{ variant }}">{% slot %}{% endslot %}</span>

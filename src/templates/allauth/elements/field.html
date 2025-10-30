@@ -9,91 +9,76 @@
                    {% if attrs.value is not None %}value="{{ attrs.value }}"{% endif %}
                    {% if attrs.disabled %}disabled{% endif %}
                    type="{{ attrs.type }}">
-            <span class="label-text">
-                {% slot label %}
-            {% endslot %}
-        </span>
-    </label>
-    {% if slots.help_text %}
-        <label class="label">
-            <span class="label-text-alt">
-                {% slot help_text %}
-            {% endslot %}
-        </span>
-    </label>
-{% endif %}
-</div>
-{% elif attrs.type == "textarea" %}
-<div class="mb-3 form-control">
-    <label class="floating-label">
-        <textarea {% if attrs.required %}required{% endif %}
-                  {% if attrs.rows %}rows="{{ attrs.rows }}"{% endif %}
-                  class="textarea"
-                  name="{{ attrs.name }}"
-                  {% if attrs.readonly %}readonly{% endif %}
-                  id="{{ attrs.id }}"
-                  {% if attrs.disabled %}disabled{% endif %}>{% slot value %}{% endslot %}</textarea>
-        <span>
-            {% slot label %}
-        {% endslot %}
-    </span>
-</label>
-</div>
-{% elif attrs.type == "hidden" %}
-<input {% if attrs.required %}required{% endif %}
-       name="{{ attrs.name }}"
-       id="{{ attrs.id }}"
-       {% if attrs.value is not None %}value="{{ attrs.value }}"{% endif %}
-       type="hidden">
-{% elif attrs.type == "select" %}
-<div class="mb-3 form-control">
-    <label class="floating-label">
-        <select id="{{ attrs.id }}" name="{{ attrs.name }}" class="select">
-            {% for option in attrs.choices %}
-                <option {% if option.0 == attrs.value %}selected{% endif %}
-                        value="{{ option.0 }}">{{ option.1 }}</option>
-            {% endfor %}
-        </select>
-        <span>
-            {% slot label %}
-        {% endslot %}
-    </span>
-</label>
-</div>
-{% else %}
-<div class="mb-3 form-control">
-    <label class="floating-label">
-        <input {% if attrs.required %}required{% endif %}
-               name="{{ attrs.name }}"
-               {% if attrs.placeholder %}placeholder="{{ attrs.placeholder }}"{% endif %}
-               class="input {% if attrs.errors %}input-error{% endif %}"
-               id="{{ attrs.id }}"
-               {% if attrs.readonly %}readonly{% endif %}
-               {% if attrs.disabled %}disabled{% endif %}
-               {% if attrs.tabindex %}tabindex="{{ attrs.tabindex }}"{% endif %}
-               {% if attrs.style %}style="{{ attrs.style }}"{% endif %}
-               {% if attrs.autocomplete %}autocomplete="{{ attrs.autocomplete }}"{% endif %}
-               {% if attrs.value is not None %}value="{{ attrs.value }}"{% endif %}
-               type="{{ attrs.type }}">
-        <span>
-            {% slot label %}
-        {% endslot %}
-    </span>
-</label>
-{% if slots.help_text %}
-    <label class="label">
-        <span class="label-text-alt">
-            {% slot help_text %}
-        {% endslot %}
-    </span>
-</label>
-{% endif %}
-{% if attrs.errors %}
-    {% for error in attrs.errors %}
-        <label class="label">
-            <span class="label-text-alt text-error" role="alert">{{ error }}</span>
+            <span class="label-text">{% slot label %}{% endslot %}</span>
         </label>
-    {% endfor %}
-{% endif %}
+        {% if slots.help_text %}
+            <label class="label">
+                <span class="label-text-alt">{% slot help_text %}{% endslot %}</span>
+            </label>
+        {% endif %}
+    </div>
+{% elif attrs.type == "textarea" %}
+    <div class="mb-3 form-control">
+        <label class="floating-label">
+            <textarea {% if attrs.required %}required{% endif %}
+                      {% if attrs.rows %}rows="{{ attrs.rows }}"{% endif %}
+                      class="textarea"
+                      name="{{ attrs.name }}"
+                      {% if attrs.readonly %}readonly{% endif %}
+                      id="{{ attrs.id }}"
+                      {% if attrs.disabled %}disabled{% endif %}>{% slot value %}{% endslot %}</textarea>
+            <span>{% slot label %}{% endslot %}</span>
+        </label>
+    </div>
+{% elif attrs.type == "hidden" %}
+    <input {% if attrs.required %}required{% endif %}
+           name="{{ attrs.name }}"
+           id="{{ attrs.id }}"
+           {% if attrs.value is not None %}value="{{ attrs.value }}"{% endif %}
+           type="hidden">
+{% elif attrs.type == "select" %}
+    <div class="mb-3 form-control">
+        <label class="floating-label">
+            <select id="{{ attrs.id }}" name="{{ attrs.name }}" class="select">
+                {% for option in attrs.choices %}
+                    <option {% if option.0 == attrs.value %}selected{% endif %}
+                            value="{{ option.0 }}">{{ option.1 }}</option>
+                {% endfor %}
+            </select>
+            <span>{% slot label %}{% endslot %}</span>
+        </label>
+    </div>
+{% else %}
+    <div class="mb-3 form-control">
+        <label class="floating-label">
+            <input {% if attrs.required %}required{% endif %}
+                   name="{{ attrs.name }}"
+                   {% if attrs.placeholder %}placeholder="{{ attrs.placeholder }}"{% endif %}
+                   class="input {% if attrs.errors %}input-error{% endif %}"
+                   id="{{ attrs.id }}"
+                   {% if attrs.readonly %}readonly{% endif %}
+                   {% if attrs.disabled %}disabled{% endif %}
+                   {% if attrs.tabindex %}tabindex="{{ attrs.tabindex }}"{% endif %}
+                   {% if attrs.style %}style="{{ attrs.style }}"{% endif %}
+                   {% if attrs.autocomplete %}autocomplete="{{ attrs.autocomplete }}"{% endif %}
+                   {% if attrs.value is not None %}value="{{ attrs.value }}"{% endif %}
+                   type="{{ attrs.type }}">
+            <span>{% slot label %}{% endslot %}</span>
+        </label>
+        {% if slots.help_text %}
+            <label class="label">
+                <span class="label-text-alt">
+                    {% slot help_text %}
+                {% endslot %}
+            </span>
+        </label>
+    {% endif %}
+    {% if attrs.errors %}
+        {% for error in attrs.errors %}
+            <label class="label">
+                <span class="label-text-alt text-error" role="alert">{{ error }}</span>
+            </label>
+        {% endfor %}
+    {% endif %}
 </div>
 {% endif %}
