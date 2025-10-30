@@ -1,19 +1,19 @@
 {% load allauth %}
 {% setvar variant %}
     {% if "warning" in attrs.tags %}
-        warning
+        badge-warning
     {% elif "danger" in attrs.tags %}
-        danger
+        badge-error
     {% elif "secondary" in attrs.tags %}
-        secondary
+        badge-ghost
     {% elif "success" in attrs.tags %}
-        success
+        badge-success
     {% else %}
-        primary
+        badge-primary
     {% endif %}
 {% endsetvar %}
 <span {% if attrs.title %}title="{{ attrs.title }}"{% endif %}
-      class="badge text-bg-{{ variant }}">
+      class="badge {{ variant }}">
     {% slot %}
     {% endslot %}
 </span>
