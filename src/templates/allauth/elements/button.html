@@ -13,7 +13,7 @@ class="{% block class %}
       {% if "prominent" in attrs.tags %}btn-lg{% elif "minor" in attrs.tags %}btn-sm{% endif %}
       {% if 'outline' in attrs.tags %}btn-outline{% endif %}
       {% if "danger" in attrs.tags %}btn-error{% elif "secondary" in attrs.tags %}btn-secondary{% elif "warning" in attrs.tags %}btn-warning{% else %}btn-primary{% endif %}
-    {% endif %}{% endblock %}">
+    {% endif %}{% endblock class %}">
     {% if "tool" in attrs.tags %}
     {% if "delete" in attrs.tags %}
     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
@@ -26,7 +26,6 @@ class="{% block class %}
     {% endif %}
 
 {% if not "tool" in attrs.tags %}
-{% slot %}
-{% endslot %}
+  {% slot %}{% endslot %}
 {% endif %}
 </{% if attrs.href %}a{% else %}button{% endif %}>
