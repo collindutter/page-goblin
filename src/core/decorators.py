@@ -17,12 +17,13 @@ from core.models import BookClub, BookClubMembership
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from datastar_py.django import DatastarResponse
     from django.http import HttpRequest, HttpResponse
 
 
 def require_book_club_member(
-    view_func: Callable[[HttpRequest, str], HttpResponse],
-) -> Callable[[HttpRequest, str], HttpResponse]:
+    view_func: Callable[[HttpRequest, str], HttpResponse | DatastarResponse],
+) -> Callable[[HttpRequest, str], HttpResponse | DatastarResponse]:
     """Decorator to require book club membership for a view.
 
     Verifies that the authenticated user is a member of the specified
@@ -49,7 +50,7 @@ def require_book_club_member(
     """
 
     @wraps(view_func)
-    def wrapper(request: HttpRequest, book_club_id: str, *args: Any, **kwargs: Any) -> HttpResponse:  # noqa: ANN401
+    def wrapper(request: HttpRequest, book_club_id: str, *args: Any, **kwargs: Any) -> HttpResponse | DatastarResponse:  # noqa: ANN401
         book_club = get_object_or_404(BookClub, id=book_club_id)
         username = str(request.user)
         membership = get_object_or_404(
@@ -66,8 +67,8 @@ def require_book_club_member(
 
 
 def require_book_club_admin(
-    view_func: Callable[[HttpRequest, str], HttpResponse],
-) -> Callable[[HttpRequest, str], HttpResponse]:
+    view_func: Callable[[HttpRequest, str], HttpResponse | DatastarResponse],
+) -> Callable[[HttpRequest, str], HttpResponse | DatastarResponse]:
     """Decorator to require book club admin privileges for a view.
 
     Verifies that the authenticated user is an admin member of the
@@ -93,7 +94,7 @@ def require_book_club_admin(
     """
 
     @wraps(view_func)
-    def wrapper(request: HttpRequest, book_club_id: str, *args: Any, **kwargs: Any) -> HttpResponse:  # noqa: ANN401
+    def wrapper(request: HttpRequest, book_club_id: str, *args: Any, **kwargs: Any) -> HttpResponse | DatastarResponse:  # noqa: ANN401
         book_club = get_object_or_404(BookClub, id=book_club_id)
         username = str(request.user)
         membership = get_object_or_404(

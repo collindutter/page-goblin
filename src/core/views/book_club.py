@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import require_book_club_admin, require_book_club_member
 from core.forms import AddMemberForm, BookClubCreateForm, ManageMemberForm
@@ -112,88 +112,16 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
     )
 
 
-def _process_add_member(request: HttpRequest, book_club: BookClub, form: AddMemberForm | ManageMemberForm) -> None:
-    """Process adding a member to the book club."""
-    user = form.cleaned_data["username"]
-    try:
-        book_club.add_member(user, is_admin=False)
-        messages.success(request, f"{user.username} added to the book club!")
-    except ValueError as e:
-        messages.warning(request, str(e))
-
-
-def _process_membership_action(
-    request: HttpRequest,
-    book_club: BookClub,
-    form: ManageMemberForm | AddMemberForm,
-    action: str,
-    requesting_user: User,
-) -> None:
-    """Process grant or remove admin action on a membership."""
-    membership_id = form.cleaned_data["membership_id"]
-    try:
-        member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
-
-        if action == "grant_admin":
-            if member.grant_admin():
-                messages.success(request, f"{member.user.username} is now an admin!")
-            else:
-                messages.info(request, f"{member.user.username} is already an admin.")
-        else:  # remove_admin
-            try:
-                if member.remove_admin(requesting_user):
-                    messages.success(request, f"{member.user.username} is no longer an admin.")
-                else:
-                    messages.info(request, f"{member.user.username} is not an admin.")
-            except PermissionError as e:
-                messages.error(request, str(e))
-
-    except BookClubMembership.DoesNotExist:
-        messages.error(request, "Member not found.")
-
-
-@require_http_methods(["GET", "POST"])
+@require_GET
 @login_required
 @require_book_club_admin
-def book_club_manage_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
-    """Render and handle the book club management page.
+def book_club_manage_view(request: HttpRequest, _book_club_id: str) -> TemplateResponse:
+    """Render the book club management page.
 
-    Allows admins to:
-    - Add members by username
-    - Grant admin privileges to existing members
-    - Remove admin privileges from existing members
+    Displays forms to add members and manage admin privileges.
+    Form submissions are handled by separate datastar endpoints.
     """
     book_club = request.book_club  # type: ignore[attr-defined]
-    membership = request.membership  # type: ignore[attr-defined]
-    requesting_user = membership.user
-
-    if request.method == "POST":
-        action = request.POST.get("action")
-
-        # Route to correct form based on action
-        if action == "add_member":
-            form = AddMemberForm(request.POST)
-        elif action in ("grant_admin", "remove_admin"):
-            form = ManageMemberForm(request.POST)
-        else:
-            return redirect("book_club_manage", book_club_id=book_club_id)
-
-        # Validate form early - single validation point
-        if not form.is_valid():
-            for errors in form.errors.values():
-                for error in errors:
-                    messages.error(request, str(error))
-            return redirect("book_club_manage", book_club_id=book_club_id)
-
-        # Handle valid actions
-        if action == "add_member":
-            _process_add_member(request, book_club, form)
-        elif action in ("grant_admin", "remove_admin"):
-            _process_membership_action(request, book_club, form, action, requesting_user)
-
-        return redirect("book_club_manage", book_club_id=book_club_id)
-
-    # GET request
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
 
     return TemplateResponse(
@@ -204,3 +132,105 @@ def book_club_manage_view(request: HttpRequest, book_club_id: str) -> HttpRespon
             "memberships": all_memberships,
         },
     )
+
+
+@require_POST
+@login_required
+@require_book_club_admin
+def add_member_view(request: HttpRequest, _book_club_id: str) -> TemplateResponse:
+    """Handle adding a member to the book club via datastar.
+
+    Validates the form, adds the member, and returns an updated members list fragment.
+    """
+    book_club = request.book_club  # type: ignore[attr-defined]
+    form = AddMemberForm(request.POST)
+
+    if form.is_valid():
+        user = form.cleaned_data["username"]
+        try:
+            book_club.add_member(user, is_admin=False)
+            messages.success(request, f"{user.username} added to the book club!")
+        except ValueError as e:
+            messages.warning(request, str(e))
+    else:
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, str(error))
+
+    # Render members-list partial
+    all_memberships = BookClubMembership.objects.for_book_club(book_club)
+    context = {"book_club": book_club, "memberships": all_memberships}
+
+    return TemplateResponse(request, "core/book_club_manage.html#members-list", context)
+
+
+@require_http_methods(["PATCH"])
+@login_required
+@require_book_club_admin  # type: ignore[arg-type]
+def grant_admin_view(request: HttpRequest, _book_club_id: str, membership_id: str) -> TemplateResponse:
+    """Handle granting admin privileges via datastar.
+
+    Validates the form, grants admin, and returns an updated members list fragment.
+    """
+    book_club = request.book_club  # type: ignore[attr-defined]
+    form = ManageMemberForm(request.POST)
+
+    if form.is_valid():
+        membership_id = form.cleaned_data["membership_id"]
+        try:
+            member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
+            if member.grant_admin():
+                messages.success(request, f"{member.user.username} is now an admin!")
+            else:
+                messages.info(request, f"{member.user.username} is already an admin.")
+        except BookClubMembership.DoesNotExist:
+            messages.error(request, "Member not found.")
+    else:
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, str(error))
+
+    # Render members-list partial
+    all_memberships = BookClubMembership.objects.for_book_club(book_club)
+    context = {"book_club": book_club, "memberships": all_memberships}
+
+    return TemplateResponse(request, "core/book_club_manage.html#members-list", context)
+
+
+@require_http_methods(["PATCH"])
+@login_required
+@require_book_club_admin  # type: ignore[arg-type]
+def remove_admin_view(request: HttpRequest, _book_club_id: str, membership_id: str) -> TemplateResponse:
+    """Handle removing admin privileges via datastar.
+
+    Validates the form, removes admin, and returns an updated members list fragment.
+    """
+    book_club = request.book_club  # type: ignore[attr-defined]
+    membership = request.membership  # type: ignore[attr-defined]
+    requesting_user = membership.user
+
+    form = ManageMemberForm(request.POST)
+
+    if form.is_valid():
+        membership_id = form.cleaned_data["membership_id"]
+        try:
+            member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
+            try:
+                if member.remove_admin(requesting_user):
+                    messages.success(request, f"{member.user.username} is no longer an admin.")
+                else:
+                    messages.info(request, f"{member.user.username} is not an admin.")
+            except PermissionError as e:
+                messages.error(request, str(e))
+        except BookClubMembership.DoesNotExist:
+            messages.error(request, "Member not found.")
+    else:
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, str(error))
+
+    # Render members-list partial
+    all_memberships = BookClubMembership.objects.for_book_club(book_club)
+    context = {"book_club": book_club, "memberships": all_memberships}
+
+    return TemplateResponse(request, "core/book_club_manage.html#members-list", context)

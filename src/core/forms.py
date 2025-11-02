@@ -93,19 +93,12 @@ class AddMemberForm(forms.Form):
 class ManageMemberForm(forms.Form):
     """Form for managing member privileges (grant/remove admin).
 
-    Validates the membership UUID and the action to be performed.
+    Validates the membership UUID.
     """
 
     membership_id = forms.UUIDField(
         required=True,
         error_messages={"required": "Membership ID is required."},
-    )
-    action = forms.ChoiceField(
-        choices=[
-            ("grant_admin", "Grant Admin"),
-            ("remove_admin", "Remove Admin"),
-        ],
-        required=True,
     )
 
     def clean_membership_id(self) -> UUID:
