@@ -81,8 +81,6 @@ All migration files (`src/**/migrations/*`) are exempt from linting.
 Line length: 120 characters
 Docstring style: Google convention
 
-You must always run `mise run format` before a task is considered done.
-
 ### Type Checking
 
 Pyright is the type checker with django-stubs providing Django type support. When defining Meta classes in models that inherit from `TimestampedModel`, use `# type: ignore[reportIncompatibleVariableOverride]` to suppress the known Django pattern of Meta class inheritance.
