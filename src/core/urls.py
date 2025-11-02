@@ -18,14 +18,13 @@ Including another URLconf
 
 from django.urls import path
 
-from core.views import (
+from core.views.book_club import (
     book_club_create_view,
     book_club_detail_view,
     book_club_list_view,
     book_club_manage_view,
-    index_view,
-    profile_view,
 )
+from core.views.home import index_view, profile_view
 
 urlpatterns = [
     path("", index_view, name="index"),
