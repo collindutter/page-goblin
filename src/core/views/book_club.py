@@ -1,4 +1,4 @@
-"""Core application views."""
+"""Book club views and management."""
 
 from __future__ import annotations
 
@@ -6,43 +6,14 @@ from typing import TYPE_CHECKING
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.views.decorators.http import require_GET, require_http_methods
 
-if TYPE_CHECKING:
-    from django.http import HttpRequest, HttpResponse
-
-from django.shortcuts import get_object_or_404
-
 from core.models import BookClub, BookClubConfiguration, BookClubMembership, User
 
-
-@require_GET
-async def index_view(request: HttpRequest) -> TemplateResponse:
-    """Render the main index page.
-
-    Shows landing page for unauthenticated users and dashboard for authenticated users.
-    """
-    return TemplateResponse(
-        request,
-        "core/index.html",
-        {},
-    )
-
-
-@require_GET
-@login_required
-async def profile_view(request: HttpRequest) -> TemplateResponse:
-    """Render the user profile page.
-
-    Requires authentication. Displays basic user information.
-    """
-    return TemplateResponse(
-        request,
-        "core/profile.html",
-        {},
-    )
+if TYPE_CHECKING:
+    from django.http import HttpRequest, HttpResponse
 
 
 @require_GET
