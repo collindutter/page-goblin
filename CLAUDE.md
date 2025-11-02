@@ -36,6 +36,18 @@ Docker development: `docker compose up --watch --build` (auto-rebuilds on change
 
 ## Architecture Patterns
 
+### Django Models and Managers
+
+Here's a quick set of recommendations for how to implement things:
+
+    If you need an alternate constructor for model instances, do it as a manager method (not as a classmethod on the model, or in some other class or code elsewhere). In my ORM tutorial I use the example of a model that stores an RGB color as three integer fields, and implementing a manager method that can build an instance from a hexadecimal value, like RGBColor.objects.from_hex('#000080').
+    If you have a custom, complex and/or often-used query against the model’s entire table, do it as either a manager method (if you think you’ll never need to use it chained after other query methods), or as a QuerySet method (if you will need to be able to chain it after other things). And remember you can write a QuerySet subclass with your custom method(s) and then auto-generate a model manager from it.
+    If you need more complex fetching of related objects from a single model instance, do it as a method on that model class.
+    Any sort of logical operation on only a single model instance should be a method on the model class.
+    Any sort of logical operation on a set of instances of the same model should be a method on the model’s manager or its QuerySet.
+
+The base pattern is “things that involve one model instance go on the model class; things involving multiple or all instances go on the model’s QuerySet or manager”.
+
 ### Models
 
 All models use UUID primary keys for better distribution and security. The `TimestampedModel` abstract base class provides `created_at` and `updated_at` fields using Django's `DateTimeField` with `auto_now_add` and `auto_now`.
@@ -80,10 +92,6 @@ All migration files (`src/**/migrations/*`) are exempt from linting.
 
 Line length: 120 characters
 Docstring style: Google convention
-
-### Type Checking
-
-Pyright is the type checker with django-stubs providing Django type support. When defining Meta classes in models that inherit from `TimestampedModel`, use `# type: ignore[reportIncompatibleVariableOverride]` to suppress the known Django pattern of Meta class inheritance.
 
 ## Project Structure
 
