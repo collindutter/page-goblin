@@ -74,7 +74,8 @@
                         </div>
                         {% if is_admin %}
                             <div class="justify-end mt-4 card-actions">
-                                <button class="btn btn-primary btn-sm" disabled>Manage Members</button>
+                                <a href="{% url 'book_club_manage' book_club.id %}"
+                                   class="btn btn-primary btn-sm">Manage Members</a>
                             </div>
                         {% endif %}
                     </div>

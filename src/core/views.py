@@ -199,3 +199,119 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
         "core/book_club_create.html",
         {},
     )
+
+
+def _handle_add_member(request: HttpRequest, book_club: BookClub) -> None:
+    """Handle adding a new member to the book club."""
+    new_username = request.POST.get("username", "").strip()
+
+    if not new_username:
+        messages.error(request, "Username is required.")
+        return
+
+    try:
+        user = User.objects.get(username=new_username)
+
+        if BookClubMembership.objects.filter(user=user, book_club=book_club).exists():
+            messages.warning(request, f"{new_username} is already a member of this book club.")
+        else:
+            BookClubMembership.objects.create(
+                user=user,
+                book_club=book_club,
+                is_admin=False,
+            )
+            messages.success(request, f"{new_username} added to the book club!")
+    except User.DoesNotExist:
+        messages.error(request, f"User '{new_username}' does not exist.")
+
+
+def _handle_grant_admin(request: HttpRequest, book_club: BookClub) -> None:
+    """Handle granting admin privileges to a member."""
+    membership_id = request.POST.get("membership_id")
+
+    if not membership_id:
+        return
+
+    try:
+        member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
+        if member.is_admin:
+            messages.info(request, f"{member.user.username} is already an admin.")
+        else:
+            member.is_admin = True
+            member.save()
+            messages.success(request, f"{member.user.username} is now an admin!")
+    except BookClubMembership.DoesNotExist:
+        messages.error(request, "Member not found.")
+
+
+def _handle_remove_admin(request: HttpRequest, book_club: BookClub, current_username: str) -> None:
+    """Handle removing admin privileges from a member."""
+    membership_id = request.POST.get("membership_id")
+
+    if not membership_id:
+        return
+
+    try:
+        member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
+        # prevent removing yourself as admin
+        if member.user.username == current_username:
+            messages.error(request, "You cannot remove yourself as an admin.")
+        elif not member.is_admin:
+            messages.info(request, f"{member.user.username} is not an admin.")
+        else:
+            member.is_admin = False
+            member.save()
+            messages.success(request, f"{member.user.username} is no longer an admin.")
+    except BookClubMembership.DoesNotExist:
+        messages.error(request, "Member not found.")
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+def book_club_manage_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+    """Render and handle the book club management page.
+
+    Allows admins to:
+    - Add members by username
+    - Grant admin privileges to existing members
+    - Remove admin privileges from existing members
+    """
+    # get the book club
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    # verify user is an admin of this book club
+    username = str(request.user)
+    _ = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+        is_admin=True,
+    )
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "add_member":
+            _handle_add_member(request, book_club)
+        elif action == "grant_admin":
+            _handle_grant_admin(request, book_club)
+        elif action == "remove_admin":
+            _handle_remove_admin(request, book_club, username)
+
+        return redirect("book_club_manage", book_club_id=book_club_id)
+
+    # get all members
+    all_memberships = (
+        BookClubMembership.objects.filter(book_club=book_club)
+        .select_related("user")
+        .order_by("-is_admin", "user__username")
+    )
+
+    return TemplateResponse(
+        request,
+        "core/book_club_manage.html",
+        {
+            "book_club": book_club,
+            "memberships": all_memberships,
+        },
+    )
