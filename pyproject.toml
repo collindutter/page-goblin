@@ -11,6 +11,7 @@ dependencies = [
   "django-allauth[socialaccount]>=65.12.1",
   "django-browser-reload>=1.21.0",
   "django-compressor>=4.5.1",
+  "django-stubs-ext>=5.2.7",
   "django-watchfiles>=1.4.0",
   "djlint>=1.36.4",
   "uvicorn>=0.38.0",
