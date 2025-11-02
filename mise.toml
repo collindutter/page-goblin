@@ -59,6 +59,9 @@ run = ["uv run python src/manage.py makemigrations"]
 [tasks.migrate]
 run = ["uv run python src/manage.py migrate"]
 
+[tasks.createsuperuser]
+run = ["uv run python src/manage.py createsuperuser"]
+
 [tasks.flush]
 run = ["uv run python src/manage.py flush --noinput"]
 
