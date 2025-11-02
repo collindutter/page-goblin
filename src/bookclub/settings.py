@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
     "django_watchfiles",
+    "template_partials",
     # django
     "django.contrib.admin",
     "django.contrib.auth",
