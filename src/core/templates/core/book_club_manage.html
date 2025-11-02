@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block content %}
+    <div class="container py-8 px-4 mx-auto">
+        <div class="mx-auto max-w-4xl">
+            <div class="mb-8">
+                <a href="{% url 'book_club_detail' book_club.id %}"
+                   class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
+                <h1 class="text-4xl font-bold">Manage Book Club</h1>
+                <p class="mt-2 text-sm opacity-70">Add members and manage admin privileges for {{ book_club.name }}</p>
+            </div>
+            {# Messages #}
+            {% if messages %}
+                <div class="mb-6 space-y-2">
+                    {% for message in messages %}
+                        <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %}">
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {# Add Member Card #}
+            <div class="mb-6 shadow-xl card bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Add Member</h2>
+                    <form method="post" class="space-y-4">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add_member" />
+                        <div class="form-control">
+                            <label class="label" for="username">
+                                <span class="label-text">Username</span>
+                            </label>
+                            <div class="flex gap-2">
+                                <input type="text"
+                                       id="username"
+                                       name="username"
+                                       placeholder="Enter username to add"
+                                       class="flex-1 input input-bordered"
+                                       required />
+                                <button type="submit" class="btn btn-primary">Add Member</button>
+                            </div>
+                            <label class="label">
+                                <span class="label-text-alt">Enter the exact username of the person you want to add</span>
+                            </label>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {# Current Members #}
+            <div class="shadow-xl card bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Current Members ({{ memberships|length }})</h2>
+                    <div class="overflow-x-auto">
+                        <table class="table table-zebra">
+                            <thead>
+                                <tr>
+                                    <th>Username</th>
+                                    <th>Display Name</th>
+                                    <th>Role</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for membership in memberships %}
+                                    <tr>
+                                        <td>
+                                            <div class="font-medium">{{ membership.user.username }}</div>
+                                        </td>
+                                        <td>{{ membership.user.display_name }}</td>
+                                        <td>
+                                            {% if membership.is_admin %}
+                                                <span class="badge badge-primary badge-sm">Admin</span>
+                                            {% else %}
+                                                <span class="badge badge-ghost badge-sm">Member</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if not membership.is_admin %}
+                                                <form method="post" class="inline">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="action" value="grant_admin" />
+                                                    <input type="hidden" name="membership_id" value="{{ membership.id }}" />
+                                                    <button type="submit" class="btn btn-outline btn-xs">Make Admin</button>
+                                                </form>
+                                            {% elif membership.user.username != user.username %}
+                                                <form method="post" class="inline">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="action" value="remove_admin" />
+                                                    <input type="hidden" name="membership_id" value="{{ membership.id }}" />
+                                                    <button type="submit" class="btn btn-outline btn-xs">Remove Admin</button>
+                                                </form>
+                                            {% else %}
+                                                <span class="text-xs opacity-50">You</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock content %}

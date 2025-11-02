@@ -21,7 +21,6 @@
                                     {% endif %}
                                 </div>
                                 <div class="justify-end card-actions">
-                                    {% if club_data.is_admin %}<button class="btn btn-primary" disabled>Manage</button>{% endif %}
                                     <a href="{% url 'book_club_detail' club_data.book_club.id %}"
                                        class="btn btn-outline">View Details</a>
                                 </div>
