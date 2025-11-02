@@ -1,9 +1,14 @@
 """Core application models."""
 
-import uuid
-from typing import ClassVar
+from __future__ import annotations
 
-from django.db import models
+import uuid
+from typing import TYPE_CHECKING, ClassVar, Self
+
+from django.db import models, transaction
+
+if TYPE_CHECKING:
+    from django.http import HttpRequest
 
 
 class TimestampedModel(models.Model):
@@ -18,6 +23,25 @@ class TimestampedModel(models.Model):
         abstract = True
 
 
+class UserManager(models.Manager["User"]):
+    """Custom manager for User model."""
+
+    def get_or_create_from_request(self, request: HttpRequest) -> tuple[User, bool]:
+        """Get or create user from Django auth user in request.
+
+        Args:
+            request: The HTTP request containing the authenticated user.
+
+        Returns:
+            Tuple of (user, created) where created is True if a new user was created.
+        """
+        username = str(request.user)
+        return self.get_or_create(
+            username=username,
+            defaults={"display_name": username},
+        )
+
+
 class User(TimestampedModel):
     """User model representing application users."""
 
@@ -26,9 +50,80 @@ class User(TimestampedModel):
     phone = models.CharField(max_length=20, blank=True)
     display_name = models.CharField(max_length=255)
 
+    objects = UserManager()
+
     def __str__(self) -> str:
         """Return string representation."""
         return self.username
+
+
+class BookClubQuerySet(models.QuerySet):
+    """Custom QuerySet for BookClub."""
+
+    def with_configuration(self) -> Self:
+        """Eagerly load configuration."""
+        return self.select_related("configuration")
+
+    def with_members(self) -> Self:
+        """Eagerly load all members with optimized prefetch."""
+        from core.models import BookClubMembership  # noqa: PLC0415
+
+        return self.prefetch_related(
+            models.Prefetch(
+                "memberships",
+                queryset=BookClubMembership.objects.select_related("user").order_by(
+                    "-is_admin",
+                    "user__username",
+                ),
+            ),
+        )
+
+
+class BookClubManager(models.Manager["BookClub"]):
+    """Custom manager for BookClub."""
+
+    def get_queryset(self) -> BookClubQuerySet:
+        """Return custom QuerySet."""
+        return BookClubQuerySet(self.model, using=self._db)
+
+    def with_configuration(self) -> BookClubQuerySet:
+        """Get queryset with configuration eagerly loaded."""
+        return self.get_queryset().with_configuration()
+
+    def with_members(self) -> BookClubQuerySet:
+        """Get queryset with members eagerly loaded."""
+        return self.get_queryset().with_members()
+
+    def create_with_admin(
+        self,
+        name: str,
+        meeting_frequency_days: int,
+        admin_user: User,
+    ) -> BookClub:
+        """Create a new book club with configuration and admin user.
+
+        All database operations are atomic - either all succeed or all fail.
+
+        Args:
+            name: The name of the book club.
+            meeting_frequency_days: Days between meetings.
+            admin_user: The user who will be the initial admin.
+
+        Returns:
+            The created book club instance.
+        """
+        with transaction.atomic():
+            book_club = self.create(name=name)
+            BookClubConfiguration.objects.create(
+                book_club=book_club,
+                meeting_frequency_days=meeting_frequency_days,
+            )
+            BookClubMembership.objects.create(
+                user=admin_user,
+                book_club=book_club,
+                is_admin=True,
+            )
+        return book_club
 
 
 class BookClub(TimestampedModel):
@@ -42,9 +137,185 @@ class BookClub(TimestampedModel):
         related_name="book_clubs",
     )
 
+    objects = BookClubManager()
+
+    if TYPE_CHECKING:
+        memberships: models.Manager[BookClubMembership]
+
     def __str__(self) -> str:
         """Return string representation."""
         return self.name
+
+    def add_member(self, user: User, *, is_admin: bool = False) -> tuple[BookClubMembership, bool]:
+        """Add a member to the book club.
+
+        Args:
+            user: The user to add as a member.
+            is_admin: Whether the user should be an admin.
+
+        Returns:
+            Tuple of (membership, created) where created is True if a new membership was created.
+
+        Raises:
+            ValueError: If user is already a member.
+        """
+        membership, created = BookClubMembership.objects.get_or_create(
+            user=user,
+            book_club=self,
+            defaults={"is_admin": is_admin},
+        )
+        if not created:
+            msg = f"{user.username} is already a member of this book club."
+            raise ValueError(msg)
+        return membership, created
+
+    def is_member(self, user: User) -> bool:
+        """Check if a user is a member of this book club.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user is a member, False otherwise.
+        """
+        return self.memberships.filter(user=user).exists()
+
+    def is_admin(self, user: User) -> bool:
+        """Check if a user is an admin of this book club.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user is an admin, False otherwise.
+        """
+        return self.memberships.filter(user=user, is_admin=True).exists()
+
+    def get_membership(self, user: User) -> BookClubMembership | None:
+        """Get the membership for a user, or None if not a member.
+
+        Args:
+            user: The user to look up.
+
+        Returns:
+            The membership object if the user is a member, None otherwise.
+        """
+        try:
+            return self.memberships.get(user=user)
+        except BookClubMembership.DoesNotExist:
+            return None
+
+    def get_members_data(self) -> list[dict]:
+        """Get formatted member data for display.
+
+        Returns:
+            List of dicts containing user, is_admin, and joined_at fields,
+            ordered by admin status and username.
+        """
+        memberships = self.memberships.select_related("user").order_by("-is_admin", "user__username")
+        return [
+            {
+                "user": m.user,
+                "is_admin": m.is_admin,
+                "joined_at": m.created_at,
+            }
+            for m in memberships
+        ]
+
+    def get_configuration(self) -> BookClubConfiguration | None:
+        """Get configuration or None if not set.
+
+        Returns:
+            The book club configuration if it exists, None otherwise.
+        """
+        return getattr(self, "configuration", None)
+
+
+class BookClubMembershipQuerySet(models.QuerySet):
+    """Custom QuerySet for BookClubMembership."""
+
+    def for_user(self, username: str) -> Self:
+        """Filter memberships for a specific user by username.
+
+        Args:
+            username: The username to filter by.
+
+        Returns:
+            Filtered queryset of memberships for the user.
+        """
+        return self.filter(user__username=username)
+
+    def for_book_club(self, book_club: BookClub) -> Self:
+        """Filter memberships for a specific book club with optimized queries.
+
+        Args:
+            book_club: The book club to filter by.
+
+        Returns:
+            Filtered queryset with related user data, ordered by admin status and username.
+        """
+        return self.filter(book_club=book_club).select_related("user").order_by("-is_admin", "user__username")
+
+    def admins_only(self) -> Self:
+        """Filter to only admin memberships.
+
+        Returns:
+            Filtered queryset of admin memberships.
+        """
+        return self.filter(is_admin=True)
+
+    def with_book_club(self) -> Self:
+        """Add select_related for book_club to optimize queries.
+
+        Returns:
+            Queryset with book_club eagerly loaded.
+        """
+        return self.select_related("book_club")
+
+
+class BookClubMembershipManager(models.Manager["BookClubMembership"]):
+    """Custom manager for BookClubMembership."""
+
+    def get_queryset(self) -> BookClubMembershipQuerySet:
+        """Return custom QuerySet."""
+        return BookClubMembershipQuerySet(self.model, using=self._db)
+
+    def for_user(self, username: str) -> BookClubMembershipQuerySet:
+        """Get memberships for a specific user.
+
+        Args:
+            username: The username to filter by.
+
+        Returns:
+            Filtered queryset of memberships for the user.
+        """
+        return self.get_queryset().for_user(username)
+
+    def for_book_club(self, book_club: BookClub) -> BookClubMembershipQuerySet:
+        """Get memberships for a specific book club.
+
+        Args:
+            book_club: The book club to filter by.
+
+        Returns:
+            Filtered queryset with related user data.
+        """
+        return self.get_queryset().for_book_club(book_club)
+
+    def get_admin_membership(self, username: str, book_club: BookClub) -> BookClubMembership:
+        """Get admin membership or raise DoesNotExist.
+
+        Args:
+            username: The username to check.
+            book_club: The book club to check.
+
+        Returns:
+            The admin membership.
+
+        Raises:
+            BookClubMembership.DoesNotExist: If user is not an admin of the book club.
+        """
+        return self.get(user__username=username, book_club=book_club, is_admin=True)
 
 
 class BookClubMembership(TimestampedModel):
@@ -63,6 +334,8 @@ class BookClubMembership(TimestampedModel):
     )
     is_admin = models.BooleanField(default=False)
 
+    objects = BookClubMembershipManager()
+
     class Meta:  # type: ignore[reportIncompatibleVariableOverride]
         """Meta options."""
 
@@ -71,6 +344,42 @@ class BookClubMembership(TimestampedModel):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.user.username} - {self.book_club.name}"
+
+    def grant_admin(self) -> bool:
+        """Grant admin privileges to this member.
+
+        Returns:
+            True if admin was granted, False if already an admin.
+        """
+        if self.is_admin:
+            return False
+
+        self.is_admin = True
+        self.save(update_fields=["is_admin", "updated_at"])
+        return True
+
+    def remove_admin(self, requesting_user: User) -> bool:
+        """Remove admin privileges from this member.
+
+        Args:
+            requesting_user: The user requesting the removal (used for validation).
+
+        Returns:
+            True if admin was removed, False if not an admin.
+
+        Raises:
+            PermissionError: If trying to remove own admin privileges.
+        """
+        if self.user.username == requesting_user.username:
+            msg = "You cannot remove yourself as an admin."
+            raise PermissionError(msg)
+
+        if not self.is_admin:
+            return False
+
+        self.is_admin = False
+        self.save(update_fields=["is_admin", "updated_at"])
+        return True
 
 
 class BookClubConfiguration(TimestampedModel):
