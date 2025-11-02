@@ -18,9 +18,11 @@ Including another URLconf
 
 from django.urls import path
 
-from core.views import index_view, profile_view
+from core.views import book_club_detail_view, book_club_list_view, index_view, profile_view
 
 urlpatterns = [
     path("", index_view, name="index"),
     path("accounts/profile/", profile_view, name="account_profile"),
+    path("book-clubs/", book_club_list_view, name="book_club_list"),
+    path("book-clubs/<str:book_club_id>/", book_club_detail_view, name="book_club_detail"),
 ]
