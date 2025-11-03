@@ -6,7 +6,7 @@
                 <a href="{% url 'index' %}" class="mb-2 text-sm link link-hover">← Back to Dashboard</a>
                 <h1 class="text-4xl font-bold">Create a Book Club</h1>
             </div>
-            <div class="shadow-xl card bg-base-100">
+            <div class="shadow card card-border bg-base-100">
                 <div class="card-body">
                     <h2 class="card-title">Book Club Details</h2>
                     <form method="post">
@@ -17,7 +17,7 @@
                             <span>You will be automatically added as an admin of this book club.</span>
                         </div>
                         {# Form Actions #}
-                        <div class="justify-end card-actions">
+                        <div class="card-actions">
                             <a href="{% url 'index' %}" class="btn btn-ghost">Cancel</a>
                             <button type="submit" class="btn btn-primary">Create Book Club</button>
                         </div>

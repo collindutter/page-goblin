@@ -9,7 +9,7 @@
             {% if book_clubs %}
                 <div class="grid grid-cols-1 gap-6">
                     {% for club_data in book_clubs %}
-                        <div class="shadow-xl card bg-base-100">
+                        <div class="shadow card card-border bg-base-100">
                             <div class="card-body">
                                 <h2 class="card-title">{{ club_data.book_club.name }}</h2>
                                 <div class="text-sm opacity-70">
@@ -20,7 +20,7 @@
                                         </div>
                                     {% endif %}
                                 </div>
-                                <div class="justify-end card-actions">
+                                <div class="card-actions">
                                     <a href="{% url 'book_club_detail' club_data.book_club.id %}"
                                        class="btn btn-outline">View Details</a>
                                 </div>
@@ -29,7 +29,7 @@
                     {% endfor %}
                 </div>
             {% else %}
-                <div class="text-center shadow-xl card bg-base-100">
+                <div class="text-center shadow card card-border bg-base-100">
                     <div class="card-body">
                         <h2 class="card-title">No Book Clubs Yet</h2>
                         <p>You're not a member of any book clubs. Ask an admin to add you to a club!</p>
