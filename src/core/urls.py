@@ -27,11 +27,12 @@ from core.views.book_club import (
     grant_admin_view,
     remove_admin_view,
 )
-from core.views.home import index_view, profile_view
+from core.views.home import index_view, profile_view, set_timezone_view
 from core.views.poll import add_poll_option_view, poll_create_view, poll_detail_view, poll_manage_view
 
 urlpatterns = [
     path("", index_view, name="index"),
+    path("set-timezone/", set_timezone_view, name="set_timezone"),
     path("accounts/profile/", profile_view, name="account_profile"),
     path("book-clubs/", book_club_list_view, name="book_club_list"),
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),

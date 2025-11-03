@@ -23,8 +23,7 @@
                         </div>
                         <div>
                             <div class="text-sm opacity-70">Poll Closes</div>
-                            {# TODO: Display poll close time in user's local timezone instead of UTC #}
-                            <div class="font-semibold">{{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</div>
+                            <div class="font-semibold">{{ poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
                         </div>
                     </div>
                 </div>
