@@ -13,12 +13,12 @@
                     <h2 class="card-title">Poll Details</h2>
                     <form method="post" id="poll-form">
                         {% csrf_token %}
-                        <input type="hidden" name="poll_closes_at_utc" id="poll_closes_at_utc">
+                        {# Render hidden fields directly #}
+                        {% for field in form.hidden_fields %}{{ field }}{% endfor %}
                         <div class="space-y-4">
-                            {% for field in form %}
-                                {% if field.name == "voting_type" or field.name == "poll_closes_at" %}
-                                    {% include "forms/field.html" %}
-                                {% endif %}
+                            {# Render visible fields with template #}
+                            {% for field in form.visible_fields %}
+                                {% include "forms/field.html" %}
                             {% endfor %}
                             <div class="alert alert-info">
                                 <svg xmlns="http://www.w3.org/2000/svg"
@@ -81,7 +81,7 @@
             const form = document.getElementById('poll-form');
             form.addEventListener('submit', function(e) {
                 const pollClosesAtInput = document.querySelector('input[name="poll_closes_at"]');
-                const pollClosesAtUtcInput = document.getElementById('poll_closes_at_utc');
+                const pollClosesAtUtcInput = document.querySelector('input[name="poll_closes_at_utc"]');
 
                 if (pollClosesAtInput && pollClosesAtInput.value) {
                     // Parse the datetime-local value (which is in local time)

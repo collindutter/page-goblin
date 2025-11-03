@@ -51,8 +51,9 @@
                   data-on:datastar-settled="$$('#add-option-form').reset()">
                 {% csrf_token %}
                 <div class="space-y-4">
-                    {% include "forms/field.html" with field=option_form.title %}
-                    {% include "forms/field.html" with field=option_form.author %}
+                    {% for field in option_form %}
+                        {% include "forms/field.html" %}
+                    {% endfor %}
                 </div>
                 <div class="mt-4">
                     <button type="submit" class="btn btn-primary">Add Book</button>
