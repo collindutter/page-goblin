@@ -6,7 +6,7 @@
                 <a href="{% url 'book_club_detail' book_club.id %}"
                    class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
                 <h1 class="text-4xl font-bold">Create a Poll</h1>
-                <p class="mt-2 text-sm opacity-70">Create a poll to let members vote on the next book</p>
+                <p class="mt-2 text-sm opacity-70">Set up a poll to let members vote on the next book</p>
             </div>
             <div class="shadow card card-border bg-base-100">
                 <div class="card-body">
@@ -14,56 +14,28 @@
                     <form method="post" id="poll-form">
                         {% csrf_token %}
                         <input type="hidden" name="poll_closes_at_utc" id="poll_closes_at_utc">
-                        {% if not show_book_fields %}
-                            {# Step 1: Select number of books and basic poll info #}
-                            <div class="space-y-4">
-                                {% for field in form %}
-                                    {% if field.name == "voting_type" or field.name == "poll_closes_at" or field.name == "num_books" %}
-                                        {% include "forms/field.html" %}
-                                    {% endif %}
-                                {% endfor %}
-                                <div class="alert alert-info">
-                                    <svg xmlns="http://www.w3.org/2000/svg"
-                                         fill="none"
-                                         viewBox="0 0 24 24"
-                                         class="w-6 h-6 stroke-current shrink-0">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
-                                        </path>
-                                    </svg>
-                                    <span>Select how many books you want to include in this poll (2-10).</span>
-                                </div>
+                        <div class="space-y-4">
+                            {% for field in form %}
+                                {% if field.name == "voting_type" or field.name == "poll_closes_at" %}
+                                    {% include "forms/field.html" %}
+                                {% endif %}
+                            {% endfor %}
+                            <div class="alert alert-info">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     fill="none"
+                                     viewBox="0 0 24 24"
+                                     class="w-6 h-6 stroke-current shrink-0">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                                    </path>
+                                </svg>
+                                <span>After creating the poll, you'll be able to add book options one at a time.</span>
                             </div>
-                            <div class="mt-6 card-actions">
-                                <a href="{% url 'book_club_detail' book_club.id %}"
-                                   class="btn btn-ghost">Cancel</a>
-                                <button type="submit" class="btn btn-primary">Continue</button>
-                            </div>
-                        {% else %}
-                            {# Step 2: Enter book details #}
-                            <div class="space-y-4">
-                                {% for field in form %}
-                                    {% if field.name == "voting_type" or field.name == "poll_closes_at" %}
-                                        {% include "forms/field.html" %}
-                                    {% endif %}
-                                {% endfor %}
-                                <input type="hidden" name="num_books" value="{{ num_books }}">
-                                <div class="divider">Books ({{ num_books }})</div>
-                                {% for book in book_fields %}
-                                    <div class="p-4 rounded-lg bg-base-200">
-                                        <h3 class="mb-3 font-semibold">Book {{ book.number }}</h3>
-                                        <div class="space-y-2">
-                                            {% include "forms/field.html" with field=book.title %}
-                                            {% include "forms/field.html" with field=book.author %}
-                                        </div>
-                                    </div>
-                                {% endfor %}
-                            </div>
-                            <div class="mt-6 card-actions">
-                                <a href="{% url 'book_club_detail' book_club.id %}"
-                                   class="btn btn-ghost">Cancel</a>
-                                <button type="submit" class="btn btn-primary">Create Poll</button>
-                            </div>
-                        {% endif %}
+                        </div>
+                        <div class="mt-6 card-actions">
+                            <a href="{% url 'book_club_detail' book_club.id %}"
+                               class="btn btn-ghost">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Create Poll</button>
+                        </div>
                     </form>
                 </div>
             </div>

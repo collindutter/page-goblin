@@ -130,13 +130,10 @@ class ManageMemberForm(forms.Form):
 
 
 class PollCreateForm(forms.Form):
-    """Form for creating a poll with dynamic book options.
+    """Form for creating a poll.
 
-    This form supports a two-step workflow:
-    1. First, the user selects voting type, close date, and number of books
-    2. Then, dynamic fields are added for each book's title and author
-
-    The form dynamically generates book title/author fields based on the num_books parameter.
+    Simplified form that only captures the basic poll information.
+    Poll options are added separately after creation.
     Frontend converts the local datetime to UTC before submission.
     """
 
@@ -161,56 +158,6 @@ class PollCreateForm(forms.Form):
         },
         widget=forms.HiddenInput(),
     )
-    num_books = forms.IntegerField(
-        min_value=2,
-        max_value=10,
-        required=True,
-        initial=3,
-        error_messages={
-            "required": "Number of books is required.",
-            "min_value": "At least 2 books are required.",
-            "max_value": "Maximum 10 books allowed.",
-            "invalid": "Please enter a valid number.",
-        },
-        widget=forms.NumberInput(attrs={"placeholder": "Number of books (2-10)"}),
-    )
-
-    def __init__(  # type: ignore[no-untyped-def]
-        self,
-        *args,  # noqa: ANN002
-        num_books: int | None = None,
-        **kwargs,  # noqa: ANN003
-    ) -> None:
-        """Initialize the form with optional dynamic book fields.
-
-        Args:
-            *args: Positional arguments passed to the parent Form class.
-            num_books: If provided, dynamically adds title/author fields for this many books.
-            **kwargs: Keyword arguments passed to the parent Form class.
-        """
-        super().__init__(*args, **kwargs)
-
-        # Dynamically add book fields based on num_books
-        if num_books:
-            for i in range(1, num_books + 1):
-                self.fields[f"book_{i}_title"] = forms.CharField(
-                    max_length=500,
-                    required=True,
-                    error_messages={
-                        "required": f"Book {i} title is required.",
-                        "max_length": "Title cannot exceed 500 characters.",
-                    },
-                    widget=forms.TextInput(attrs={"placeholder": f"Book {i} title"}),
-                )
-                self.fields[f"book_{i}_author"] = forms.CharField(
-                    max_length=255,
-                    required=True,
-                    error_messages={
-                        "required": f"Book {i} author is required.",
-                        "max_length": "Author name cannot exceed 255 characters.",
-                    },
-                    widget=forms.TextInput(attrs={"placeholder": f"Book {i} author"}),
-                )
 
     def clean_poll_closes_at_utc(self) -> datetime:
         """Parse and validate the UTC datetime string from JavaScript.
@@ -243,3 +190,26 @@ class PollCreateForm(forms.Form):
             raise ValidationError(msg)
 
         return utc_datetime
+
+
+class PollOptionForm(forms.Form):
+    """Form for adding a poll option (book) to an existing poll."""
+
+    title = forms.CharField(
+        max_length=500,
+        required=True,
+        error_messages={
+            "required": "Book title is required.",
+            "max_length": "Title cannot exceed 500 characters.",
+        },
+        widget=forms.TextInput(attrs={"placeholder": "Book title"}),
+    )
+    author = forms.CharField(
+        max_length=255,
+        required=True,
+        error_messages={
+            "required": "Author name is required.",
+            "max_length": "Author name cannot exceed 255 characters.",
+        },
+        widget=forms.TextInput(attrs={"placeholder": "Author name"}),
+    )
