@@ -31,7 +31,7 @@ SECRET_KEY = "django-insecure-%(olqq0siapgab6&bbytck&a-c12=s5!1r-)zljo*bu5%*6qev
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["book-club-web-8bhhdw-4d0512-46-62-201-115.traefik.me"]
 
 
 # Application definition
