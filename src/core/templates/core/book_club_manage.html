@@ -30,26 +30,10 @@
         <div class="card-body">
             <h2 class="card-title">Add Member</h2>
             <form method="post"
-                  class="space-y-4"
                   data-on:submit="@post('{% url 'add_member' book_club.id %}', {contentType: 'form'})">
                 {% csrf_token %}
-                <div class="form-control">
-                    <label class="label" for="username">
-                        <span class="label-text">Username</span>
-                    </label>
-                    <div class="flex gap-2">
-                        <input type="text"
-                               id="username"
-                               name="username"
-                               placeholder="Enter username to add"
-                               class="flex-1 input input-bordered"
-                               required />
-                        <button type="submit" class="btn btn-primary">Add Member</button>
-                    </div>
-                    <label class="label">
-                        <span class="label-text-alt">Enter the exact username of the person you want to add</span>
-                    </label>
-                </div>
+                {{ add_member_form }}
+                <button type="submit" class="btn btn-primary">Add Member</button>
             </form>
         </div>
     </div>
@@ -83,21 +67,17 @@
                                 </td>
                                 <td>
                                     {% if not membership.is_admin %}
-                                        <form method="post"
-                                              class="inline"
-                                              data-on:submit="@patch('{% url 'grant_admin' book_club.id membership.id %}', {contentType: 'form'})">
-                                            {% csrf_token %}
-                                            <input type="hidden" name="membership_id" value="{{ membership.id }}" />
-                                            <button type="submit" class="btn btn-outline btn-xs">Make Admin</button>
-                                        </form>
+                                        <button type="button"
+                                                class="btn btn-outline btn-xs"
+                                                data-on:click="@patch('{% url 'grant_admin' book_club.id membership.id %}')">
+                                            Make Admin
+                                        </button>
                                     {% elif membership.user.username != user.username %}
-                                        <form method="post"
-                                              class="inline"
-                                              data-on:submit="@patch('{% url 'remove_admin' book_club.id membership.id %}', {contentType: 'form'})">
-                                            {% csrf_token %}
-                                            <input type="hidden" name="membership_id" value="{{ membership.id }}" />
-                                            <button type="submit" class="btn btn-outline btn-xs">Remove Admin</button>
-                                        </form>
+                                        <button type="button"
+                                                class="btn btn-outline btn-xs"
+                                                data-on:click="@patch('{% url 'remove_admin' book_club.id membership.id %}')">
+                                            Remove Admin
+                                        </button>
                                     {% else %}
                                         <span class="text-xs opacity-50">You</span>
                                     {% endif %}

@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from core.models import User
 
 if TYPE_CHECKING:
-    from uuid import UUID
+    from core.models import BookClub
 
 
 class BookClubCreateForm(forms.Form):
@@ -69,6 +69,23 @@ class AddMemberForm(forms.Form):
         error_messages={"required": "Username is required."},
     )
 
+    def __init__(  # type: ignore[no-untyped-def]
+        self,
+        *args,  # noqa: ANN002
+        book_club: BookClub | None = None,
+        **kwargs,  # noqa: ANN003
+    ) -> None:
+        """Initialize the form with optional book club context.
+
+        Args:
+            *args: Positional arguments passed to the parent Form class.
+            book_club: The BookClub instance to validate membership against.
+                      If provided, validates that the user is not already a member.
+            **kwargs: Keyword arguments passed to the parent Form class.
+        """
+        super().__init__(*args, **kwargs)
+        self.book_club = book_club
+
     def clean_username(self) -> User:
         """Validate that the username exists and return the User object.
 
@@ -76,7 +93,7 @@ class AddMemberForm(forms.Form):
             The User object for the given username.
 
         Raises:
-            ValidationError: If username is empty or does not exist.
+            ValidationError: If username is empty, does not exist, or is already a member.
         """
         username = self.cleaned_data["username"].strip()
         if not username:
@@ -84,10 +101,17 @@ class AddMemberForm(forms.Form):
             raise ValidationError(msg)
 
         try:
-            return User.objects.get(username=username)
+            user = User.objects.get(username=username)
         except User.DoesNotExist as exc:
             msg = f"User '{username}' does not exist."
             raise ValidationError(msg) from exc
+
+        # Check for duplicate membership if book_club context is provided
+        if self.book_club and self.book_club.is_member(user):
+            msg = f"{username} is already a member of this book club."
+            raise ValidationError(msg)
+
+        return user
 
 
 class ManageMemberForm(forms.Form):
@@ -100,11 +124,3 @@ class ManageMemberForm(forms.Form):
         required=True,
         error_messages={"required": "Membership ID is required."},
     )
-
-    def clean_membership_id(self) -> UUID:
-        """Return the validated membership ID.
-
-        Returns:
-            The validated UUID for the membership.
-        """
-        return self.cleaned_data["membership_id"]

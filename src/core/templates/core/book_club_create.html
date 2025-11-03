@@ -8,51 +8,16 @@
             </div>
             <div class="shadow-xl card bg-base-100">
                 <div class="card-body">
-                    <form method="post" class="space-y-2">
+                    <h2 class="card-title">Book Club Details</h2>
+                    <form method="post">
                         {% csrf_token %}
-                        {# Book Club Name #}
-                        <div class="form-control">
-                            <label class="label" for="name">
-                                <span class="label-text">Book Club Name</span>
-                            </label>
-                            <input type="text"
-                                   id="name"
-                                   name="name"
-                                   placeholder="Enter book club name"
-                                   class="input input-bordered {% if errors.name %}input-error{% endif %}"
-                                   value="{{ name|default:'' }}"
-                                   required />
-                            {% if errors.name %}
-                                <label class="label">
-                                    <span class="label-text-alt text-error">{{ errors.name }}</span>
-                                </label>
-                            {% endif %}
-                        </div>
-                        {# Meeting Frequency #}
-                        <div class="form-control">
-                            <label class="label" for="meeting_frequency_days">
-                                <span class="label-text">Meeting Frequency (days)</span>
-                            </label>
-                            <input type="number"
-                                   id="meeting_frequency_days"
-                                   name="meeting_frequency_days"
-                                   placeholder="e.g., 14 for every 2 weeks"
-                                   class="input input-bordered {% if errors.meeting_frequency_days %}input-error{% endif %}"
-                                   value="{{ meeting_frequency_days|default:'' }}"
-                                   min="1"
-                                   required />
-                            {% if errors.meeting_frequency_days %}
-                                <label class="label">
-                                    <span class="label-text-alt text-error">{{ errors.meeting_frequency_days }}</span>
-                                </label>
-                            {% endif %}
-                        </div>
+                        {{ form }}
                         {# Admin Notice #}
-                        <div class="mt-4 alert alert-info">
+                        <div class="mt-4 mb-6 alert alert-info">
                             <span>You will be automatically added as an admin of this book club.</span>
                         </div>
                         {# Form Actions #}
-                        <div class="justify-end mt-6 card-actions">
+                        <div class="justify-end card-actions">
                             <a href="{% url 'index' %}" class="btn btn-ghost">Cancel</a>
                             <button type="submit" class="btn btn-primary">Create Book Club</button>
                         </div>

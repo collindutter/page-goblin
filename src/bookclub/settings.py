@@ -9,9 +9,11 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 import django_stubs_ext
+from django.forms.renderers import TemplatesSetting
 
 # https://github.com/typeddjango/django-stubs/tree/master/ext
 django_stubs_ext.monkeypatch()
@@ -45,6 +47,7 @@ INSTALLED_APPS = [
     "allauth.socialaccount.providers.google",
     "django_watchfiles",
     "template_partials",
+    "widget_tweaks",
     # django
     "django.contrib.admin",
     "django.contrib.auth",
@@ -52,6 +55,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.forms",
     # 1p
     "core",
 ]
@@ -182,3 +186,38 @@ SOCIALACCOUNT_PROVIDERS = {"google": {"APP": {"client_id": "123", "secret": "456
 LOGIN_REDIRECT_URL = "/"
 ACCOUNT_SIGNUP_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
+
+# Form rendering
+
+
+class DaisyUiFormRenderer(TemplatesSetting):
+    """Custom form renderer for DaisyUI styling."""
+
+    form_template_name = "forms/form.html"
+    field_template_name = "forms/field.html"
+
+
+FORM_RENDERER = "bookclub.settings.DaisyUiFormRenderer"
+
+
+# https://docs.djangoproject.com/en/5.1/topics/logging/#id4
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "WARNING",
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": os.getenv("DJANGO_LOG_LEVEL", "INFO"),
+            "propagate": False,
+        },
+    },
+}

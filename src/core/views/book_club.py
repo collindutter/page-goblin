@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 from django.contrib import messages
@@ -13,6 +14,8 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from core.decorators import require_book_club_admin, require_book_club_member
 from core.forms import AddMemberForm, BookClubCreateForm, ManageMemberForm
 from core.models import BookClub, BookClubMembership, User
+
+logger = logging.getLogger("django")
 
 if TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponse
@@ -98,17 +101,13 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
         return TemplateResponse(
             request,
             "core/book_club_create.html",
-            {
-                "errors": form.errors,
-                "name": request.POST.get("name", ""),
-                "meeting_frequency_days": request.POST.get("meeting_frequency_days", ""),
-            },
+            {"form": form},
         )
 
     return TemplateResponse(
         request,
         "core/book_club_create.html",
-        {},
+        {"form": BookClubCreateForm()},
     )
 
 
@@ -130,6 +129,8 @@ def book_club_manage_view(request: HttpRequest, _book_club_id: str) -> TemplateR
         {
             "book_club": book_club,
             "memberships": all_memberships,
+            "add_member_form": AddMemberForm(),
+            "manage_member_form": ManageMemberForm(),
         },
     )
 
@@ -143,23 +144,16 @@ def add_member_view(request: HttpRequest, _book_club_id: str) -> TemplateRespons
     Validates the form, adds the member, and returns an updated members list fragment.
     """
     book_club = request.book_club  # type: ignore[attr-defined]
-    form = AddMemberForm(request.POST)
+    form = AddMemberForm(request.POST, book_club=book_club)
 
     if form.is_valid():
         user = form.cleaned_data["username"]
-        try:
-            book_club.add_member(user, is_admin=False)
-            messages.success(request, f"{user.username} added to the book club!")
-        except ValueError as e:
-            messages.warning(request, str(e))
-    else:
-        for errors in form.errors.values():
-            for error in errors:
-                messages.error(request, str(error))
+        book_club.add_member(user, is_admin=False)
+        messages.success(request, f"{user.username} added to the book club!")
 
     # Render members-list partial
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
-    context = {"book_club": book_club, "memberships": all_memberships}
+    context = {"book_club": book_club, "memberships": all_memberships, "add_member_form": form}
 
     return TemplateResponse(request, "core/book_club_manage.html#members-list", context)
 
@@ -185,10 +179,6 @@ def grant_admin_view(request: HttpRequest, _book_club_id: str, membership_id: st
                 messages.info(request, f"{member.user.username} is already an admin.")
         except BookClubMembership.DoesNotExist:
             messages.error(request, "Member not found.")
-    else:
-        for errors in form.errors.values():
-            for error in errors:
-                messages.error(request, str(error))
 
     # Render members-list partial
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
@@ -224,10 +214,6 @@ def remove_admin_view(request: HttpRequest, _book_club_id: str, membership_id: s
                 messages.error(request, str(e))
         except BookClubMembership.DoesNotExist:
             messages.error(request, "Member not found.")
-    else:
-        for errors in form.errors.values():
-            for error in errors:
-                messages.error(request, str(error))
 
     # Render members-list partial
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
