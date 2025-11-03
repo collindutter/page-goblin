@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import require_book_club_admin, require_book_club_member
@@ -45,7 +47,7 @@ def poll_create_view(request: HttpRequest, _book_club_id: str) -> HttpResponse:
                 book_club=book_club,
                 owned_by_user=user,
                 voting_type=form.cleaned_data["voting_type"],
-                poll_closes_at=form.cleaned_data["poll_closes_at_utc"],
+                poll_closes_at=form.cleaned_data["poll_closes_at"],
             )
 
             messages.success(request, "Poll created! Now add book options.")
@@ -60,12 +62,20 @@ def poll_create_view(request: HttpRequest, _book_club_id: str) -> HttpResponse:
             },
         )
 
-    # GET request - show initial form
+    # GET request - show initial form with default close time
+    # Default to tomorrow at the next hour (in user's timezone)
+    now = timezone.now()
+    tomorrow = now + timedelta(days=1)
+    # Round up to the next hour
+    next_hour = tomorrow.replace(minute=0, second=0, microsecond=0)
+    if tomorrow.minute > 0 or tomorrow.second > 0:
+        next_hour += timedelta(hours=1)
+
     return TemplateResponse(
         request,
         "core/poll_create.html",
         {
-            "form": PollCreateForm(),
+            "form": PollCreateForm(initial={"poll_closes_at": next_hour}),
             "book_club": book_club,
         },
     )

@@ -12,6 +12,27 @@
         {% compress css %}
             <link rel="stylesheet" href="{% static 'src/output.css' %}" />
         {% endcompress %}
+        <script>
+            // Detect and send user's timezone to server (only if not already set)
+            if (!sessionStorage.getItem('timezone_sent')) {
+                const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                if (timezone) {
+                    // Send timezone to server to store in session
+                    fetch('/set-timezone/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
+                        },
+                        body: new URLSearchParams({ timezone: timezone })
+                    }).then(() => {
+                        sessionStorage.setItem('timezone_sent', 'true');
+                    }).catch(() => {
+                        // Silently fail - not critical
+                    });
+                }
+            }
+        </script>
     </head>
     <body class="flex flex-col flex-shrink-0 min-h-screen">
         <a class="sr-only focus:not-sr-only" href="#content">Skip to main content</a>

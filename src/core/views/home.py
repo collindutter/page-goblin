@@ -5,8 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse
 from django.template.response import TemplateResponse
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -37,3 +38,13 @@ async def profile_view(request: HttpRequest) -> TemplateResponse:
         "core/profile.html",
         {},
     )
+
+
+@require_POST
+def set_timezone_view(_request: HttpRequest) -> HttpResponse:
+    """Handle timezone setting from client-side JavaScript.
+
+    The TimezoneMiddleware handles storing the timezone in the session.
+    This view just returns a success response.
+    """
+    return HttpResponse(status=204)
