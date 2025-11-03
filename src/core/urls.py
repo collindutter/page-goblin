@@ -28,7 +28,7 @@ from core.views.book_club import (
     remove_admin_view,
 )
 from core.views.home import index_view, profile_view
-from core.views.poll import poll_create_view, poll_detail_view
+from core.views.poll import add_poll_option_view, poll_create_view, poll_detail_view, poll_manage_view
 
 urlpatterns = [
     path("", index_view, name="index"),
@@ -40,6 +40,8 @@ urlpatterns = [
     path("book-clubs/<str:book_club_id>/members/", add_member_view, name="add_member"),
     path("book-clubs/<str:book_club_id>/polls/create/", poll_create_view, name="poll_create"),
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/", poll_detail_view, name="poll_detail"),
+    path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/manage/", poll_manage_view, name="poll_manage"),
+    path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/options/", add_poll_option_view, name="add_poll_option"),
     path(
         "book-clubs/<str:book_club_id>/memberships/<str:membership_id>/grant-admin/",
         grant_admin_view,

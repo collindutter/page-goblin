@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load partials %}
+{% block content %}
+    <div class="container py-8 px-4 mx-auto">
+        <div class="mx-auto max-w-4xl">
+            <div class="mb-8">
+                <a href="{% url 'book_club_detail' book_club.id %}"
+                   class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
+                <h1 class="text-4xl font-bold">Manage Poll Options</h1>
+                <p class="mt-2 text-sm opacity-70">Add book options for members to vote on</p>
+            </div>
+            {# Messages #}
+            {% if messages %}
+                <div class="mb-6 space-y-2">
+                    {% for message in messages %}
+                        <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %}">
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {# Poll Information Card #}
+            <div class="mb-6 shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Poll Details</h2>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div>
+                            <div class="text-sm opacity-70">Voting Type</div>
+                            <div class="font-semibold">{{ poll.get_voting_type_display }}</div>
+                        </div>
+                        <div>
+                            <div class="text-sm opacity-70">Poll Closes</div>
+                            <div class="font-semibold">{{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% partial options-list %}
+        </div>
+    </div>
+{% endblock content %}
+{% partialdef options-list %}
+<div id="options-list">
+    {# Add Option Card #}
+    <div class="mb-6 shadow card card-border bg-base-100">
+        <div class="card-body">
+            <h2 class="card-title">Add Book Option</h2>
+            <form method="post"
+                  id="add-option-form"
+                  data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})"
+                  data-on:datastar-settled="$$('#add-option-form').reset()">
+                {% csrf_token %}
+                <div class="space-y-4">
+                    {% include "forms/field.html" with field=option_form.title %}
+                    {% include "forms/field.html" with field=option_form.author %}
+                </div>
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary">Add Book</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {# Current Options #}
+    <div class="shadow card card-border bg-base-100">
+        <div class="card-body">
+            <h2 class="card-title">Book Options ({{ poll.options.all|length }})</h2>
+            {% if poll.options.all %}
+                <div class="space-y-3">
+                    {% for option in poll.options.all %}
+                        <div class="p-4 rounded-lg bg-base-200">
+                            <div class="flex gap-3 items-center">
+                                <div class="flex justify-center items-center w-10 h-10 rounded-full bg-primary text-primary-content">
+                                    <span class="font-bold">{{ option.option_index }}</span>
+                                </div>
+                                <div class="flex-1">
+                                    <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
+                                    <p class="text-sm opacity-70">by {{ option.book.author }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="py-8 text-center">
+                    <p class="text-sm opacity-70">No book options added yet. Add your first book above!</p>
+                </div>
+            {% endif %}
+            {# Actions #}
+            <div class="mt-6 card-actions">
+                <a href="{% url 'book_club_detail' book_club.id %}"
+                   class="btn btn-outline">Done</a>
+                {% if poll.options.all %}
+                    <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                       class="btn btn-primary">View Poll</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endpartialdef %}

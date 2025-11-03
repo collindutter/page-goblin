@@ -9,11 +9,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import require_book_club_admin, require_book_club_member
-from core.forms import PollCreateForm
-from core.models import BookClubPoll
+from core.forms import PollCreateForm, PollOptionForm
+from core.models import Book, BookClubPoll, BookClubPollOption
 
 logger = logging.getLogger("django")
 
@@ -27,88 +27,29 @@ if TYPE_CHECKING:
 def poll_create_view(request: HttpRequest, _book_club_id: str) -> HttpResponse:
     """Render and handle poll creation form.
 
-    GET: Display the form with initial num_books field
-    POST: Either show dynamic fields or create the poll
+    GET: Display the simple poll creation form
+    POST: Create the poll and redirect to poll management page
 
-    This view implements a two-step form workflow:
-    1. First POST: User submits voting type, close date, and number of books
-       → Returns form with dynamic book fields
-    2. Second POST: User submits all book titles and authors
-       → Creates the poll and redirects to book club detail
+    Poll options are added separately on the poll management page.
     """
     book_club = request.book_club  # type: ignore[attr-defined]
     membership = request.membership  # type: ignore[attr-defined]
     user = membership.user
 
     if request.method == "POST":
-        # Check if this is the initial submission (just num_books)
-        if "num_books" in request.POST and "book_1_title" not in request.POST:
-            # Show form with dynamic book fields
-            try:
-                num_books = int(request.POST.get("num_books", 3))
-                # Validate num_books is within range
-                if num_books < 2 or num_books > 10:  # noqa: PLR2004
-                    num_books = 3
-            except ValueError:
-                num_books = 3
-
-            # Create form with initial data from step 1 (not POST data)
-            # This prevents validation errors on the unfilled book fields
-            form = PollCreateForm(
-                num_books=num_books,
-                initial={
-                    "voting_type": request.POST.get("voting_type"),
-                    "poll_closes_at": request.POST.get("poll_closes_at"),
-                    "num_books": num_books,
-                },
-            )
-
-            # Group book fields for easier template rendering
-            book_fields = [
-                {"number": i, "title": form[f"book_{i}_title"], "author": form[f"book_{i}_author"]}
-                for i in range(1, num_books + 1)
-            ]
-
-            return TemplateResponse(
-                request,
-                "core/poll_create.html",
-                {
-                    "form": form,
-                    "book_club": book_club,
-                    "num_books": num_books,
-                    "book_fields": book_fields,
-                    "show_book_fields": True,
-                },
-            )
-
-        # Full form submission with all book data
-        num_books = len([k for k in request.POST if k.endswith("_title")])
-        form = PollCreateForm(request.POST, num_books=num_books)
+        form = PollCreateForm(request.POST)
 
         if form.is_valid():
-            # Create poll and books using manager method
-            BookClubPoll.objects.create_with_books(
+            # Create poll without options
+            poll = BookClubPoll.objects.create(
                 book_club=book_club,
                 owned_by_user=user,
                 voting_type=form.cleaned_data["voting_type"],
                 poll_closes_at=form.cleaned_data["poll_closes_at_utc"],
-                books_data=[
-                    {
-                        "title": form.cleaned_data[f"book_{i}_title"],
-                        "author": form.cleaned_data[f"book_{i}_author"],
-                    }
-                    for i in range(1, num_books + 1)
-                ],
             )
 
-            messages.success(request, f"Poll created successfully with {num_books} books!")
-            return redirect("book_club_detail", book_club_id=book_club.id)
-
-        # Form has errors - group book fields for template rendering
-        book_fields = [
-            {"number": i, "title": form[f"book_{i}_title"], "author": form[f"book_{i}_author"]}
-            for i in range(1, num_books + 1)
-        ]
+            messages.success(request, "Poll created! Now add book options.")
+            return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
         return TemplateResponse(
             request,
@@ -116,9 +57,6 @@ def poll_create_view(request: HttpRequest, _book_club_id: str) -> HttpResponse:
             {
                 "form": form,
                 "book_club": book_club,
-                "num_books": num_books,
-                "book_fields": book_fields,
-                "show_book_fields": True,
             },
         )
 
@@ -129,9 +67,93 @@ def poll_create_view(request: HttpRequest, _book_club_id: str) -> HttpResponse:
         {
             "form": PollCreateForm(),
             "book_club": book_club,
-            "show_book_fields": False,
         },
     )
+
+
+@require_GET
+@login_required
+@require_book_club_admin  # type: ignore[arg-type]
+def poll_manage_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
+    """Render the poll management page for adding/managing options.
+
+    Shows poll information and interface to add book options.
+    Only accessible to admins of the book club.
+    """
+    book_club = request.book_club  # type: ignore[attr-defined]
+
+    # Get the poll with prefetched options
+    poll = get_object_or_404(
+        BookClubPoll.objects.with_options(),
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    return TemplateResponse(
+        request,
+        "core/poll_manage.html",
+        {
+            "book_club": book_club,
+            "poll": poll,
+            "option_form": PollOptionForm(),
+        },
+    )
+
+
+@require_POST
+@login_required
+@require_book_club_admin  # type: ignore[arg-type]
+def add_poll_option_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
+    """Handle adding a poll option via datastar.
+
+    Validates the form, creates the book and poll option, and returns
+    an updated options list fragment with a cleared form.
+    """
+    book_club = request.book_club  # type: ignore[attr-defined]
+    form = PollOptionForm(request.POST)
+
+    # Get the poll with prefetched options
+    poll = get_object_or_404(
+        BookClubPoll.objects.with_options(),
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    if form.is_valid():
+        # Get the next option index
+        existing_options = poll.options.all()
+        next_index = existing_options.count() + 1
+
+        # Create book and poll option
+        book = Book.objects.create(
+            title=form.cleaned_data["title"],
+            author=form.cleaned_data["author"],
+        )
+        BookClubPollOption.objects.create(
+            poll=poll,
+            book=book,
+            option_index=next_index,
+        )
+        messages.success(request, f"Added '{book.title}' to the poll!")
+
+        # Clear the form for next entry
+        form = PollOptionForm()
+
+        # Refetch the poll to get the updated options list
+        poll = get_object_or_404(
+            BookClubPoll.objects.with_options(),
+            id=poll_id,
+            book_club=book_club,
+        )
+
+    # Render options-list partial
+    context = {
+        "book_club": book_club,
+        "poll": poll,
+        "option_form": form,
+    }
+
+    return TemplateResponse(request, "core/poll_manage.html#options-list", context)
 
 
 @require_GET
@@ -144,6 +166,7 @@ def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
     Only accessible to members of the book club.
     """
     book_club = request.book_club  # type: ignore[attr-defined]
+    membership = request.membership  # type: ignore[attr-defined]
 
     # Get the poll with prefetched options
     poll = get_object_or_404(
@@ -158,5 +181,6 @@ def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
         {
             "book_club": book_club,
             "poll": poll,
+            "is_admin": membership.is_admin,
         },
     )
