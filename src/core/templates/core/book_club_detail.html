@@ -18,7 +18,7 @@
             {# Main content grid #}
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 {# Configuration Card #}
-                <div class="shadow-xl lg:col-span-1 card bg-base-100">
+                <div class="shadow lg:col-span-1 card card-border bg-base-100">
                     <div class="card-body">
                         <h2 class="card-title">Configuration</h2>
                         {% if configuration %}
@@ -39,7 +39,7 @@
                     </div>
                 </div>
                 {# Members Card #}
-                <div class="shadow-xl lg:col-span-2 card bg-base-100">
+                <div class="shadow lg:col-span-2 card card-border bg-base-100">
                     <div class="card-body">
                         <h2 class="card-title">Members ({{ members|length }})</h2>
                         <div class="overflow-x-auto">
@@ -73,7 +73,7 @@
                             </table>
                         </div>
                         {% if is_admin %}
-                            <div class="justify-end card-actions">
+                            <div class="card-actions">
                                 <a href="{% url 'book_club_manage' book_club.id %}"
                                    class="btn btn-primary btn-sm">Manage Members</a>
                             </div>
@@ -81,23 +81,23 @@
                     </div>
                 </div>
                 {# Activity Cards #}
-                <div class="shadow-xl lg:col-span-1 card bg-base-100">
+                <div class="shadow lg:col-span-1 card card-border bg-base-100">
                     <div class="card-body">
                         <h2 class="card-title">Upcoming Meetings</h2>
                         <p class="text-sm opacity-70">No upcoming meetings scheduled.</p>
                         {% if is_admin %}
-                            <div class="justify-end card-actions">
+                            <div class="card-actions">
                                 <button class="btn btn-outline btn-sm" disabled>Schedule Meeting</button>
                             </div>
                         {% endif %}
                     </div>
                 </div>
-                <div class="shadow-xl lg:col-span-2 card bg-base-100">
+                <div class="shadow lg:col-span-2 card card-border bg-base-100">
                     <div class="card-body">
                         <h2 class="card-title">Active Polls</h2>
                         <p class="text-sm opacity-70">No active polls at the moment.</p>
                         {% if is_admin %}
-                            <div class="justify-end card-actions">
+                            <div class="card-actions">
                                 <button class="btn btn-outline btn-sm" disabled>Create Poll</button>
                             </div>
                         {% endif %}
