@@ -52,6 +52,13 @@
                             </div>
                         {% endfor %}
                     </div>
+                    {# Admin Controls #}
+                    {% if is_admin %}
+                        <div class="mt-6 card-actions">
+                            <a href="{% url 'poll_manage' book_club.id poll.id %}"
+                               class="btn btn-outline">Manage Options</a>
+                        </div>
+                    {% endif %}
                     {# Voting Section - Placeholder #}
                     <div class="mt-6">
                         <div class="p-4 rounded-lg alert alert-info">

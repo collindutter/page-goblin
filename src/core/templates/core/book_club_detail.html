@@ -115,6 +115,10 @@
                             <div class="mt-4 card-actions">
                                 <a href="{% url 'poll_detail' book_club.id active_poll.id %}"
                                    class="btn btn-primary btn-sm">View Poll & Vote</a>
+                                {% if is_admin %}
+                                    <a href="{% url 'poll_manage' book_club.id active_poll.id %}"
+                                       class="btn btn-outline btn-sm">Manage Options</a>
+                                {% endif %}
                             </div>
                         {% else %}
                             <p class="text-sm opacity-70">No active polls at the moment.</p>
