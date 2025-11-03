@@ -94,13 +94,36 @@
                 </div>
                 <div class="shadow lg:col-span-2 card card-border bg-base-100">
                     <div class="card-body">
-                        <h2 class="card-title">Active Polls</h2>
-                        <p class="text-sm opacity-70">No active polls at the moment.</p>
-                        {% if is_admin %}
-                            <div class="card-actions">
-                                <a href="{% url 'poll_create' book_club.id %}"
-                                   class="btn btn-outline btn-sm">Create Poll</a>
+                        <h2 class="card-title">Active Poll</h2>
+                        {% if active_poll %}
+                            <div class="space-y-3">
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <div class="text-sm opacity-70">Voting Type</div>
+                                        <div class="font-semibold">{{ active_poll.get_voting_type_display }}</div>
+                                    </div>
+                                    <div>
+                                        <div class="text-sm opacity-70">Number of Books</div>
+                                        <div class="font-semibold">{{ active_poll.options.all|length }}</div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="text-sm opacity-70">Poll Closes</div>
+                                    <div class="font-semibold">{{ active_poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</div>
+                                </div>
                             </div>
+                            <div class="mt-4 card-actions">
+                                <a href="{% url 'poll_detail' book_club.id active_poll.id %}"
+                                   class="btn btn-primary btn-sm">View Poll & Vote</a>
+                            </div>
+                        {% else %}
+                            <p class="text-sm opacity-70">No active polls at the moment.</p>
+                            {% if is_admin %}
+                                <div class="card-actions">
+                                    <a href="{% url 'poll_create' book_club.id %}"
+                                       class="btn btn-outline btn-sm">Create Poll</a>
+                                </div>
+                            {% endif %}
                         {% endif %}
                     </div>
                 </div>

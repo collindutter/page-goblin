@@ -7,11 +7,11 @@ from typing import TYPE_CHECKING
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods
 
-from core.decorators import require_book_club_admin
+from core.decorators import require_book_club_admin, require_book_club_member
 from core.forms import PollCreateForm
 from core.models import BookClubPoll
 
@@ -130,5 +130,33 @@ def poll_create_view(request: HttpRequest, _book_club_id: str) -> HttpResponse:
             "form": PollCreateForm(),
             "book_club": book_club,
             "show_book_fields": False,
+        },
+    )
+
+
+@require_GET
+@login_required
+@require_book_club_member  # type: ignore[arg-type]
+def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
+    """Render the poll detail page with all book options.
+
+    Shows poll information, all book options, and voting interface.
+    Only accessible to members of the book club.
+    """
+    book_club = request.book_club  # type: ignore[attr-defined]
+
+    # Get the poll with prefetched options
+    poll = get_object_or_404(
+        BookClubPoll.objects.with_options(),
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    return TemplateResponse(
+        request,
+        "core/poll_detail.html",
+        {
+            "book_club": book_club,
+            "poll": poll,
         },
     )
