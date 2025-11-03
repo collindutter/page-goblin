@@ -98,7 +98,8 @@
                         <p class="text-sm opacity-70">No active polls at the moment.</p>
                         {% if is_admin %}
                             <div class="card-actions">
-                                <button class="btn btn-outline btn-sm" disabled>Create Poll</button>
+                                <a href="{% url 'poll_create' book_club.id %}"
+                                   class="btn btn-outline btn-sm">Create Poll</a>
                             </div>
                         {% endif %}
                     </div>

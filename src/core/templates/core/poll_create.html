@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block content %}
+    <div class="container py-8 px-4 mx-auto">
+        <div class="mx-auto max-w-3xl">
+            <div class="mb-8">
+                <a href="{% url 'book_club_detail' book_club.id %}"
+                   class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
+                <h1 class="text-4xl font-bold">Create a Poll</h1>
+                <p class="mt-2 text-sm opacity-70">Create a poll to let members vote on the next book</p>
+            </div>
+            <div class="shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Poll Details</h2>
+                    <form method="post" id="poll-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="poll_closes_at_utc" id="poll_closes_at_utc">
+                        {% if not show_book_fields %}
+                            {# Step 1: Select number of books and basic poll info #}
+                            <div class="space-y-4">
+                                {% for field in form %}
+                                    {% if field.name == "voting_type" or field.name == "poll_closes_at" or field.name == "num_books" %}
+                                        {% include "forms/field.html" %}
+                                    {% endif %}
+                                {% endfor %}
+                                <div class="alert alert-info">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         class="w-6 h-6 stroke-current shrink-0">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                                        </path>
+                                    </svg>
+                                    <span>Select how many books you want to include in this poll (2-10).</span>
+                                </div>
+                            </div>
+                            <div class="mt-6 card-actions">
+                                <a href="{% url 'book_club_detail' book_club.id %}"
+                                   class="btn btn-ghost">Cancel</a>
+                                <button type="submit" class="btn btn-primary">Continue</button>
+                            </div>
+                        {% else %}
+                            {# Step 2: Enter book details #}
+                            <div class="space-y-4">
+                                {% for field in form %}
+                                    {% if field.name == "voting_type" or field.name == "poll_closes_at" %}
+                                        {% include "forms/field.html" %}
+                                    {% endif %}
+                                {% endfor %}
+                                <input type="hidden" name="num_books" value="{{ num_books }}">
+                                <div class="divider">Books ({{ num_books }})</div>
+                                {% for book in book_fields %}
+                                    <div class="p-4 rounded-lg bg-base-200">
+                                        <h3 class="mb-3 font-semibold">Book {{ book.number }}</h3>
+                                        <div class="space-y-2">
+                                            {% include "forms/field.html" with field=book.title %}
+                                            {% include "forms/field.html" with field=book.author %}
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                            <div class="mt-6 card-actions">
+                                <a href="{% url 'book_club_detail' book_club.id %}"
+                                   class="btn btn-ghost">Cancel</a>
+                                <button type="submit" class="btn btn-primary">Create Poll</button>
+                            </div>
+                        {% endif %}
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Display user's timezone in help text
+            const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            const timezoneInfo = document.getElementById('timezone-info');
+
+            if (timezoneInfo) {
+                timezoneInfo.textContent = `Time is in your local timezone (${timezone})`;
+            }
+
+            // Auto-fill poll close date to tomorrow at the next hour
+            const pollClosesAtInput = document.querySelector('input[name="poll_closes_at"]');
+            if (pollClosesAtInput && !pollClosesAtInput.value) {
+                const now = new Date();
+
+                // Get tomorrow's date
+                const tomorrow = new Date(now);
+                tomorrow.setDate(tomorrow.getDate() + 1);
+
+                // Round up to the next hour
+                const nextHour = now.getHours() + 1;
+                tomorrow.setHours(nextHour);
+                tomorrow.setMinutes(0);
+                tomorrow.setSeconds(0);
+                tomorrow.setMilliseconds(0);
+
+                // Format as YYYY-MM-DDTHH:MM for datetime-local input
+                const year = tomorrow.getFullYear();
+                const month = String(tomorrow.getMonth() + 1).padStart(2, '0');
+                const day = String(tomorrow.getDate()).padStart(2, '0');
+                const hours = String(tomorrow.getHours()).padStart(2, '0');
+                const minutes = String(tomorrow.getMinutes()).padStart(2, '0');
+
+                pollClosesAtInput.value = `${year}-${month}-${day}T${hours}:${minutes}`;
+            }
+
+            // Convert local datetime to UTC before form submission
+            const form = document.getElementById('poll-form');
+            form.addEventListener('submit', function(e) {
+                const pollClosesAtInput = document.querySelector('input[name="poll_closes_at"]');
+                const pollClosesAtUtcInput = document.getElementById('poll_closes_at_utc');
+
+                if (pollClosesAtInput && pollClosesAtInput.value) {
+                    // Parse the datetime-local value (which is in local time)
+                    // datetime-local format: YYYY-MM-DDTHH:MM
+                    const localDateTime = new Date(pollClosesAtInput.value);
+
+                    // Convert to UTC ISO format (YYYY-MM-DDTHH:MM:SS)
+                    const utcYear = localDateTime.getUTCFullYear();
+                    const utcMonth = String(localDateTime.getUTCMonth() + 1).padStart(2, '0');
+                    const utcDay = String(localDateTime.getUTCDate()).padStart(2, '0');
+                    const utcHours = String(localDateTime.getUTCHours()).padStart(2, '0');
+                    const utcMinutes = String(localDateTime.getUTCMinutes()).padStart(2, '0');
+                    const utcSeconds = String(localDateTime.getUTCSeconds()).padStart(2, '0');
+
+                    const utcDateTimeString = `${utcYear}-${utcMonth}-${utcDay} ${utcHours}:${utcMinutes}:${utcSeconds}`;
+                    pollClosesAtUtcInput.value = utcDateTimeString;
+                }
+            });
+        });
+    </script>
+{% endblock content %}
