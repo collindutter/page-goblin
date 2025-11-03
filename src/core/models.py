@@ -6,6 +6,7 @@ import uuid
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from django.db import models, transaction
+from django.utils import timezone
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -410,8 +411,53 @@ class Book(models.Model):
         return f"{self.title} by {self.author}"
 
 
+class BookClubPollQuerySet(models.QuerySet):
+    """Custom QuerySet for BookClubPoll."""
+
+    def active(self) -> Self:
+        """Filter to active polls (poll_closes_at is in the future).
+
+        Returns:
+            Filtered queryset of polls that haven't closed yet.
+        """
+        return self.filter(poll_closes_at__gt=timezone.now())
+
+    def with_options(self) -> Self:
+        """Eagerly load poll options with related books.
+
+        Returns:
+            Queryset with poll options and books prefetched.
+        """
+        return self.prefetch_related(
+            models.Prefetch(
+                "options",
+                queryset=BookClubPollOption.objects.select_related("book").order_by("option_index"),
+            ),
+        )
+
+
 class BookClubPollManager(models.Manager["BookClubPoll"]):
     """Custom manager for BookClubPoll."""
+
+    def get_queryset(self) -> BookClubPollQuerySet:
+        """Return custom QuerySet."""
+        return BookClubPollQuerySet(self.model, using=self._db)
+
+    def active(self) -> BookClubPollQuerySet:
+        """Get queryset of active polls.
+
+        Returns:
+            Queryset filtered to active polls.
+        """
+        return self.get_queryset().active()
+
+    def with_options(self) -> BookClubPollQuerySet:
+        """Get queryset with poll options eagerly loaded.
+
+        Returns:
+            Queryset with poll options and books prefetched.
+        """
+        return self.get_queryset().with_options()
 
     def create_with_books(
         self,
@@ -457,6 +503,19 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
                 )
 
         return poll
+
+    def get_active_poll_for_book_club(self, book_club: BookClub) -> BookClubPoll | None:
+        """Get the soonest closing active poll for a book club.
+
+        Args:
+            book_club: The book club to get the active poll for.
+
+        Returns:
+            The active poll with the soonest close time, or None if no active polls exist.
+        """
+        return (
+            self.get_queryset().filter(book_club=book_club).active().with_options().order_by("poll_closes_at").first()
+        )
 
 
 class BookClubPoll(TimestampedModel):

@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from core.decorators import require_book_club_admin, require_book_club_member
 from core.forms import AddMemberForm, BookClubCreateForm, ManageMemberForm
-from core.models import BookClub, BookClubMembership, User
+from core.models import BookClub, BookClubMembership, BookClubPoll, User
 
 logger = logging.getLogger("django")
 
@@ -53,7 +53,7 @@ def book_club_list_view(request: HttpRequest) -> TemplateResponse:
 def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
     """Render the book club detail page.
 
-    Shows configuration, members, and admin information for a specific book club.
+    Shows configuration, members, active poll, and admin information for a specific book club.
     Only accessible to members of the book club.
     """
     book_club = request.book_club  # type: ignore[attr-defined]
@@ -62,6 +62,7 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
     book_club_with_config = BookClub.objects.with_configuration().get(id=book_club_id)
     members_data = book_club.get_members_data()
     config = book_club_with_config.get_configuration()
+    active_poll = BookClubPoll.objects.get_active_poll_for_book_club(book_club)
 
     return TemplateResponse(
         request,
@@ -71,6 +72,7 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "is_admin": membership.is_admin,
             "members": members_data,
             "configuration": config,
+            "active_poll": active_poll,
         },
     )
 

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+    <div class="container py-8 px-4 mx-auto">
+        <div class="mx-auto max-w-4xl">
+            <div class="mb-8">
+                <a href="{% url 'book_club_detail' book_club.id %}"
+                   class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
+                <h1 class="text-4xl font-bold">Book Poll</h1>
+                <p class="mt-2 text-sm opacity-70">Vote for the next book to read</p>
+            </div>
+            {# Poll Information Card #}
+            <div class="mb-6 shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Poll Details</h2>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        <div>
+                            <div class="text-sm opacity-70">Voting Type</div>
+                            <div class="font-semibold">{{ poll.get_voting_type_display }}</div>
+                        </div>
+                        <div>
+                            <div class="text-sm opacity-70">Number of Books</div>
+                            <div class="font-semibold">{{ poll.options.all|length }}</div>
+                        </div>
+                        <div>
+                            <div class="text-sm opacity-70">Poll Closes</div>
+                            {# TODO: Display poll close time in user's local timezone instead of UTC #}
+                            <div class="font-semibold">{{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {# Book Options Card #}
+            <div class="shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Book Options</h2>
+                    <div class="space-y-3">
+                        {% for option in poll.options.all %}
+                            <div class="p-4 rounded-lg bg-base-200">
+                                <div class="flex justify-between items-start">
+                                    <div class="flex-1">
+                                        <div class="flex gap-3 items-center">
+                                            <div class="flex justify-center items-center w-8 h-8 rounded-full bg-primary text-primary-content">
+                                                <span class="font-bold">{{ option.option_index }}</span>
+                                            </div>
+                                            <div>
+                                                <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
+                                                <p class="text-sm opacity-70">by {{ option.book.author }}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    {# Voting Section - Placeholder #}
+                    <div class="mt-6">
+                        <div class="p-4 rounded-lg alert alert-info">
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 fill="none"
+                                 viewBox="0 0 24 24"
+                                 class="w-6 h-6 stroke-current shrink-0">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                                </path>
+                            </svg>
+                            <span>Voting functionality will be available soon!</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock content %}
