@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load meeting_tags %}
+{% load partials %}
 {% block content %}
     <div class="container py-8 px-4 mx-auto">
         <div class="mx-auto max-w-7xl">
@@ -36,6 +37,7 @@
                             Click cells to cycle: unavailable (white) → available (light green) → prefer (dark green)
                         </p>
                         {# Grid Container #}
+                        {% partialdef availability-grid inline %}
                         <div class="overflow-x-auto">
                             <div class="inline-block min-w-full">
                                 <table class="table w-full table-compact">
@@ -54,24 +56,9 @@
                                                         {% with cell_data=date_data|get_item:time %}
                                                             {% if cell_data %}
                                                                 {% with slot=cell_data.slot user_level=cell_data.user_level summary=cell_data.summary %}
-                                                                    <td class="p-0 text-center cursor-pointer hover:opacity-80 availability-cell"
-                                                                        data-datetime="{{ slot.isoformat }}"
-                                                                        data-level="{{ user_level }}"
-                                                                        data-summary-unavailable="{{ summary.unavailable }}"
-                                                                        data-summary-available="{{ summary.available }}"
-                                                                        data-summary-prefer="{{ summary.prefer }}"
-                                                                        style="{% if user_level == 0 %}background-color: white;
-                                                                               {% elif user_level == 1 %}background-color: #86efac;
-                                                                               {% elif user_level == 2 %}background-color: #22c55e;
-                                                                               {% endif %}"
-                                                                        onclick="toggleAvailability(this)">
-                                                                        <div class="flex justify-center items-center w-full h-12">
-                                                                            <span class="text-xs font-semibold"
-                                                                                  style="{% if user_level == 2 %}color: white;
-                                                                                         {% endif %}">
-                                                                                {% if summary.available or summary.prefer %}{{ summary.available|add:summary.prefer }}{% endif %}
-                                                                            </span>
-                                                                        </div>
+                                                                    <td class="p-0">
+                                                                        <availability-cell datetime="{{ slot.isoformat }}" level="{{ user_level }}" unavailable="{{ summary.unavailable }}" available="{{ summary.available }}" prefer="{{ summary.prefer }}" data-on:cell-change="@post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {datetime: evt.detail.datetime, availability_level: evt.detail.newLevel})">
+                                                                        </availability-cell>
                                                                     </td>
                                                                 {% endwith %}
                                                             {% else %}
@@ -86,144 +73,166 @@
                                 </table>
                             </div>
                         </div>
-                        <div class="flex gap-4 items-center mt-4">
-                            <div class="flex gap-2 items-center">
-                                <div class="w-6 h-6 rounded border" style="background-color: white;"></div>
-                                <span class="text-xs">Unavailable</span>
-                            </div>
-                            <div class="flex gap-2 items-center">
-                                <div class="w-6 h-6 rounded" style="background-color: #86efac;"></div>
-                                <span class="text-xs">Available</span>
-                            </div>
-                            <div class="flex gap-2 items-center">
-                                <div class="w-6 h-6 rounded" style="background-color: #22c55e;"></div>
-                                <span class="text-xs">Prefer</span>
-                            </div>
+                    {% endpartialdef %}
+                    <div class="flex gap-4 items-center mt-4">
+                        <div class="flex gap-2 items-center">
+                            <div class="w-6 h-6 rounded border" style="background-color: white;"></div>
+                            <span class="text-xs">Unavailable</span>
+                        </div>
+                        <div class="flex gap-2 items-center">
+                            <div class="w-6 h-6 rounded" style="background-color: #86efac;"></div>
+                            <span class="text-xs">Available</span>
+                        </div>
+                        <div class="flex gap-2 items-center">
+                            <div class="w-6 h-6 rounded" style="background-color: #22c55e;"></div>
+                            <span class="text-xs">Prefer</span>
                         </div>
                     </div>
-                </div>
-                {# Best Times Sidebar #}
-                <div class="space-y-4 lg:col-span-1">
-                    <div class="shadow card card-border bg-base-100">
-                        <div class="card-body">
-                            <h3 class="card-title">Best Times</h3>
-                            {% if best_times %}
-                                <div class="space-y-3">
-                                    {% for slot, score in best_times %}
-                                        <div class="p-3 rounded-lg bg-base-200">
-                                            <div class="font-semibold">{{ slot|date:"D, M d" }}</div>
-                                            <div class="text-sm">{{ slot|date:"g:i A" }}</div>
-                                            <div class="mt-2">
-                                                <div class="text-xs opacity-60">Availability Score</div>
-                                                <div class="text-lg font-bold text-success">{{ score }}</div>
-                                            </div>
-                                        </div>
-                                    {% endfor %}
-                                </div>
-                            {% else %}
-                                <p class="text-sm opacity-70">No availability marked yet.</p>
-                            {% endif %}
-                        </div>
-                    </div>
-                    {% if is_admin and proposal.status == 'open' %}
-                        <div class="shadow card card-border bg-base-100">
-                            <div class="card-body">
-                                <h3 class="card-title">Finalize Meeting</h3>
-                                <form method="post"
-                                      action="{% url 'meeting_proposal_finalize' book_club.id proposal.id %}">
-                                    {% csrf_token %}
-                                    <div class="space-y-3">
-                                        <div class="form-control">
-                                            <label class="label">
-                                                <span class="label-text">Select Date/Time</span>
-                                            </label>
-                                            <select name="selected_datetime"
-                                                    class="w-full select select-bordered"
-                                                    required>
-                                                <option value="">Choose a time...</option>
-                                                {% for slot, score in best_times %}
-                                                    <option value="{{ slot.isoformat }}">{{ slot|date:"D, M d g:i A" }} (Score: {{ score }})</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="form-control">
-                                            <label class="label">
-                                                <span class="label-text">Meeting Location</span>
-                                            </label>
-                                            <input type="text"
-                                                   name="meeting_location"
-                                                   class="w-full input input-bordered"
-                                                   placeholder="e.g., Central Library, Room 204"
-                                                   required />
-                                        </div>
-                                        <button type="submit" class="w-full btn btn-primary">Schedule Meeting</button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    {% endif %}
                 </div>
             </div>
+            {# Best Times Sidebar #}
+            <div class="space-y-4 lg:col-span-1">
+                {% partialdef best-times-sidebar inline %}
+                <div class="shadow card card-border bg-base-100">
+                    <div class="card-body">
+                        <h3 class="card-title">Best Times</h3>
+                        {% if best_times %}
+                            <div class="space-y-3">
+                                {% for slot, score in best_times %}
+                                    <div class="p-3 rounded-lg bg-base-200">
+                                        <div class="font-semibold">{{ slot|date:"D, M d" }}</div>
+                                        <div class="text-sm">{{ slot|date:"g:i A" }}</div>
+                                        <div class="mt-2">
+                                            <div class="text-xs opacity-60">Availability Score</div>
+                                            <div class="text-lg font-bold text-success">{{ score }}</div>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="text-sm opacity-70">No availability marked yet.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endpartialdef %}
+            {% if is_admin and proposal.status == 'open' %}
+                <div class="shadow card card-border bg-base-100">
+                    <div class="card-body">
+                        <h3 class="card-title">Finalize Meeting</h3>
+                        <form method="post"
+                              action="{% url 'meeting_proposal_finalize' book_club.id proposal.id %}">
+                            {% csrf_token %}
+                            <div class="space-y-3">
+                                <div class="form-control">
+                                    <label class="label">
+                                        <span class="label-text">Select Date/Time</span>
+                                    </label>
+                                    <select name="selected_datetime"
+                                            class="w-full select select-bordered"
+                                            required>
+                                        <option value="">Choose a time...</option>
+                                        {% for slot, score in best_times %}
+                                            <option value="{{ slot.isoformat }}">{{ slot|date:"D, M d g:i A" }} (Score: {{ score }})</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="form-control">
+                                    <label class="label">
+                                        <span class="label-text">Meeting Location</span>
+                                    </label>
+                                    <input type="text"
+                                           name="meeting_location"
+                                           class="w-full input input-bordered"
+                                           placeholder="e.g., Central Library, Room 204"
+                                           required />
+                                </div>
+                                <button type="submit" class="w-full btn btn-primary">Schedule Meeting</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            {% endif %}
         </div>
     </div>
-    <script>
-        function getCookie(name) {
-            let cookieValue = null;
-            if (document.cookie && document.cookie !== '') {
-                const cookies = document.cookie.split(';');
-                for (let i = 0; i < cookies.length; i++) {
-                    const cookie = cookies[i].trim();
-                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                        break;
-                    }
-                }
-            }
-            return cookieValue;
-        }
-
-        function toggleAvailability(cell) {
-            const datetime = cell.dataset.datetime;
-            let currentLevel = parseInt(cell.dataset.level);
-
-            // Cycle through: 0 (unavailable) -> 1 (available) -> 2 (prefer) -> 0
-            const nextLevel = (currentLevel + 1) % 3;
-
-            // Update cell appearance immediately
-            cell.dataset.level = nextLevel;
-            if (nextLevel === 0) {
-                cell.style.backgroundColor = 'white';
-                cell.querySelector('span').style.color = '';
-            } else if (nextLevel === 1) {
-                cell.style.backgroundColor = '#86efac';
-                cell.querySelector('span').style.color = '';
-            } else if (nextLevel === 2) {
-                cell.style.backgroundColor = '#22c55e';
-                cell.querySelector('span').style.color = 'white';
+</div>
+</div>
+<script>
+        class AvailabilityCell extends HTMLElement {
+            static get observedAttributes() {
+                return ['datetime', 'level', 'unavailable', 'available', 'prefer'];
             }
 
-            // Send update to server
-            fetch('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': getCookie('csrftoken')
-                },
-                body: JSON.stringify({
-                    datetime: datetime,
-                    availability_level: nextLevel
-                })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // Update the summary count in the cell
-                    const summary = data.summary;
-                    const totalAvailable = summary.available + summary.prefer;
-                    cell.querySelector('span').textContent = totalAvailable > 0 ? totalAvailable : '';
+            constructor() {
+                super();
+                this._level = 0;
+            }
+
+            connectedCallback() {
+                this.render();
+                this.addEventListener('click', this.handleClick.bind(this));
+            }
+
+            disconnectedCallback() {
+                this.removeEventListener('click', this.handleClick);
+            }
+
+            attributeChangedCallback(name, oldValue, newValue) {
+                if (name === 'level') {
+                    this._level = parseInt(newValue) || 0;
                 }
-            })
-            .catch(error => console.error('Error:', error));
+                if (this.isConnected) {
+                    this.render();
+                }
+            }
+
+            handleClick() {
+                // Cycle through: 0 (unavailable) -> 1 (available) -> 2 (prefer) -> 0
+                this._level = (this._level + 1) % 3;
+                this.setAttribute('level', this._level);
+
+                // Dispatch custom event with new level
+                this.dispatchEvent(new CustomEvent('cell-change', {
+                    detail: {
+                        datetime: this.getAttribute('datetime'),
+                        newLevel: this._level
+                    },
+                    bubbles: true
+                }));
+            }
+
+            render() {
+                const unavailable = parseInt(this.getAttribute('unavailable')) || 0;
+                const available = parseInt(this.getAttribute('available')) || 0;
+                const prefer = parseInt(this.getAttribute('prefer')) || 0;
+                const totalAvailable = available + prefer;
+
+                // Determine background color based on level
+                let bgColor = 'white';
+                let textColor = '';
+                if (this._level === 1) {
+                    bgColor = '#86efac';
+                } else if (this._level === 2) {
+                    bgColor = '#22c55e';
+                    textColor = 'white';
+                }
+
+                this.style.cssText = `
+                    background-color: ${bgColor};
+                    padding: 0;
+                    text-align: center;
+                    cursor: pointer;
+                `;
+
+                this.innerHTML = `
+                    <div class="flex justify-center items-center w-full h-12 hover:opacity-80">
+                        <span class="text-xs font-semibold" style="color: ${textColor}">
+                            ${totalAvailable > 0 ? totalAvailable : ''}
+                        </span>
+                    </div>
+                `;
+            }
         }
-    </script>
+
+        customElements.define('availability-cell', AvailabilityCell);
+</script>
 {% endblock content %}

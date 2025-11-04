@@ -6,10 +6,13 @@ import json
 import logging
 from typing import TYPE_CHECKING
 
+from datastar_py import ServerSentEventGenerator as SSE
+from datastar_py.django import DatastarResponse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -184,22 +187,24 @@ def meeting_proposal_availability_update_view(
     request: HttpRequest,
     book_club_id: str,
     proposal_id: str,
-) -> JsonResponse:
-    """Handle AJAX updates to user availability for a meeting proposal.
+) -> DatastarResponse | JsonResponse:
+    """Handle datastar updates to user availability for a meeting proposal.
 
-    Expects JSON body with:
+    Expects form data with:
     - datetime: ISO format datetime string
     - availability_level: 0 (unavailable), 1 (available), or 2 (prefer)
 
-    Returns JSON with updated availability summary.
+    Returns DatastarResponse with updated grid and best times sidebar partials.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
     try:
-        data = json.loads(request.body)
-        datetime_str = data.get("datetime")
-        availability_level = int(data.get("availability_level", 0))
+        datetime_str = request.POST.get("datetime")
+        if not datetime_str:
+            return JsonResponse({"error": "Missing datetime parameter"}, status=400)
+
+        availability_level = int(request.POST.get("availability_level", 0))
 
         # Parse datetime
         from datetime import datetime  # noqa: PLC0415
@@ -220,22 +225,63 @@ def meeting_proposal_availability_update_view(
             defaults={"availability_level": availability_level},
         )
 
-        # Get updated summary for this time slot
-        summary = proposal.get_availability_summary()
-        # Find matching slot by comparing all slots
-        slot_summary = {"unavailable": 0, "available": 0, "prefer": 0}
-        for slot, counts in summary.items():
-            if slot == dt:
-                slot_summary = counts
-                break
+        # Prepare context for rendering partials
+        from core.models import User  # noqa: PLC0415
 
-        return JsonResponse(
-            {
-                "success": True,
-                "datetime": datetime_str,
-                "availability_level": availability_level,
-                "summary": slot_summary,
-            },
+        time_slots = proposal.get_time_slots()
+        user_availability = {} if not isinstance(request.user, User) else proposal.get_user_availability(request.user)
+        availability_summary = proposal.get_availability_summary()
+        best_times = proposal.get_best_time_slots(limit=5)
+        is_admin = is_book_club_admin(request, book_club)
+
+        # Organize slots by date and time for grid
+        unique_dates = sorted({slot.date() for slot in time_slots})
+        unique_times = sorted({slot.time() for slot in time_slots})
+
+        grid_data = {}
+        for date in unique_dates:
+            grid_data[date] = {}
+            for time in unique_times:
+                matching_slot = next(
+                    (s for s in time_slots if s.date() == date and s.time() == time),
+                    None,
+                )
+                if matching_slot:
+                    summary = availability_summary.get(matching_slot, {"unavailable": 0, "available": 0, "prefer": 0})
+                    grid_data[date][time] = {
+                        "slot": matching_slot,
+                        "user_level": user_availability.get(matching_slot, 0),
+                        "summary": summary,
+                    }
+
+        context = {
+            "book_club": book_club,
+            "proposal": proposal,
+            "is_admin": is_admin,
+            "unique_dates": unique_dates,
+            "unique_times": unique_times,
+            "grid_data": grid_data,
+            "best_times": best_times,
+        }
+
+        # Render both partials
+        grid_html = render_to_string(
+            "core/meetings/meeting_proposal_detail.html#availability-grid",
+            context,
+            request=request,
+        )
+        sidebar_html = render_to_string(
+            "core/meetings/meeting_proposal_detail.html#best-times-sidebar",
+            context,
+            request=request,
+        )
+
+        # Return multiple partials in a single response
+        return DatastarResponse(
+            [
+                SSE.patch_elements(grid_html),
+                SSE.patch_elements(sidebar_html),
+            ]
         )
 
     except (json.JSONDecodeError, ValueError, KeyError) as e:
