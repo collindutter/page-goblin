@@ -34,6 +34,7 @@ test = ["pytest>=8.4.2", "pytest-django>=4.11.1"]
 [tool.ruff]
 line-length = 120
 
+
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
@@ -47,6 +48,10 @@ ignore = [
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[tool.djlint]
+custom_blocks = "partialdef"
+
 
 [tool.pyright]
 venvPath = "."

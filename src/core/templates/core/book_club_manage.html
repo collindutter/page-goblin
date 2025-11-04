@@ -24,70 +24,70 @@
     </div>
 {% endblock content %}
 {% partialdef members-list %}
-<div id="members-list">
-    {# Add Member Card #}
-    <div class="mb-6 shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">Add Member</h2>
-            <form method="post"
-                  data-on:submit="@post('{% url 'add_member' book_club.id %}', {contentType: 'form'})">
-                {% csrf_token %}
-                {{ add_member_form }}
-                <button type="submit" class="btn btn-primary">Add Member</button>
-            </form>
+    <div id="members-list">
+        {# Add Member Card #}
+        <div class="mb-6 shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h2 class="card-title">Add Member</h2>
+                <form method="post"
+                      data-on:submit="@post('{% url 'add_member' book_club.id %}', {contentType: 'form'})">
+                    {% csrf_token %}
+                    {{ add_member_form }}
+                    <button type="submit" class="btn btn-primary">Add Member</button>
+                </form>
+            </div>
         </div>
-    </div>
-    {# Current Members #}
-    <div class="shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">Current Members ({{ memberships|length }})</h2>
-            <div class="overflow-x-auto">
-                <table class="table table-zebra">
-                    <thead>
-                        <tr>
-                            <th>Username</th>
-                            <th>Display Name</th>
-                            <th>Role</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for membership in memberships %}
+        {# Current Members #}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h2 class="card-title">Current Members ({{ memberships|length }})</h2>
+                <div class="overflow-x-auto">
+                    <table class="table table-zebra">
+                        <thead>
                             <tr>
-                                <td>
-                                    <div class="font-medium">{{ membership.user.username }}</div>
-                                </td>
-                                <td>{{ membership.user.email }}</td>
-                                <td>
-                                    {% if membership.is_admin %}
-                                        <span class="badge badge-primary badge-sm">Admin</span>
-                                    {% else %}
-                                        <span class="badge badge-ghost badge-sm">Member</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if not membership.is_admin %}
-                                        <button type="button"
-                                                class="btn btn-outline btn-xs"
-                                                data-on:click="@patch('{% url 'grant_admin' book_club.id membership.id %}')">
-                                            Make Admin
-                                        </button>
-                                    {% elif membership.user.username != user.username %}
-                                        <button type="button"
-                                                class="btn btn-outline btn-xs"
-                                                data-on:click="@patch('{% url 'remove_admin' book_club.id membership.id %}')">
-                                            Remove Admin
-                                        </button>
-                                    {% else %}
-                                        <span class="text-xs opacity-50">You</span>
-                                    {% endif %}
-                                </td>
+                                <th>Username</th>
+                                <th>Display Name</th>
+                                <th>Role</th>
+                                <th>Actions</th>
                             </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {% for membership in memberships %}
+                                <tr>
+                                    <td>
+                                        <div class="font-medium">{{ membership.user.username }}</div>
+                                    </td>
+                                    <td>{{ membership.user.email }}</td>
+                                    <td>
+                                        {% if membership.is_admin %}
+                                            <span class="badge badge-primary badge-sm">Admin</span>
+                                        {% else %}
+                                            <span class="badge badge-ghost badge-sm">Member</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if not membership.is_admin %}
+                                            <button type="button"
+                                                    class="btn btn-outline btn-xs"
+                                                    data-on:click="@patch('{% url 'grant_admin' book_club.id membership.id %}')">
+                                                Make Admin
+                                            </button>
+                                        {% elif membership.user.username != user.username %}
+                                            <button type="button"
+                                                    class="btn btn-outline btn-xs"
+                                                    data-on:click="@patch('{% url 'remove_admin' book_club.id membership.id %}')">
+                                                Remove Admin
+                                            </button>
+                                        {% else %}
+                                            <span class="text-xs opacity-50">You</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
-</div>
 {% endpartialdef %}
