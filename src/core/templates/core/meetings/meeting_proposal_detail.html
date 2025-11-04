@@ -38,7 +38,7 @@
                         </p>
                         {# Grid Container #}
                         {% partialdef availability-grid inline %}
-                        <div class="overflow-x-auto">
+                        <div id="availability-grid" class="overflow-x-auto">
                             <div class="inline-block min-w-full">
                                 <table class="table w-full table-compact">
                                     <thead>
@@ -47,7 +47,7 @@
                                             {% for time in unique_times %}<th class="text-center whitespace-nowrap">{{ time|date:"g:i A" }}</th>{% endfor %}
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody data-on:click="evt.target.tagName == 'BUTTON' && ($datetime = evt.target.dataset.datetime) && @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                         {% for date in unique_dates %}
                                             <tr>
                                                 <td class="sticky left-0 z-10 font-semibold whitespace-nowrap bg-base-100">{{ date|date:"D, M d" }}</td>
@@ -57,8 +57,13 @@
                                                             {% if cell_data %}
                                                                 {% with slot=cell_data.slot user_level=cell_data.user_level summary=cell_data.summary %}
                                                                     <td class="p-0">
-                                                                        <availability-cell datetime="{{ slot.isoformat }}" level="{{ user_level }}" unavailable="{{ summary.unavailable }}" available="{{ summary.available }}" prefer="{{ summary.prefer }}" data-on:cell-change="@post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {datetime: evt.detail.datetime, availability_level: evt.detail.newLevel})">
-                                                                        </availability-cell>
+                                                                        <button type="button"
+                                                                                data-datetime="{{ slot.isoformat }}"
+                                                                                class="flex justify-center items-center w-full h-12 text-xs font-semibold cursor-pointer hover:opacity-80 {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %}">
+                                                                            {% with total=summary.available|add:summary.prefer %}
+                                                                                {% if total %}{{ total }}{% endif %}
+                                                                            {% endwith %}
+                                                                        </button>
                                                                     </td>
                                                                 {% endwith %}
                                                             {% else %}
@@ -93,7 +98,7 @@
             {# Best Times Sidebar #}
             <div class="space-y-4 lg:col-span-1">
                 {% partialdef best-times-sidebar inline %}
-                <div class="shadow card card-border bg-base-100">
+                <div id="best-times-sidebar" class="shadow card card-border bg-base-100">
                     <div class="card-body">
                         <h3 class="card-title">Best Times</h3>
                         {% if best_times %}
@@ -156,83 +161,4 @@
     </div>
 </div>
 </div>
-<script>
-        class AvailabilityCell extends HTMLElement {
-            static get observedAttributes() {
-                return ['datetime', 'level', 'unavailable', 'available', 'prefer'];
-            }
-
-            constructor() {
-                super();
-                this._level = 0;
-            }
-
-            connectedCallback() {
-                this.render();
-                this.addEventListener('click', this.handleClick.bind(this));
-            }
-
-            disconnectedCallback() {
-                this.removeEventListener('click', this.handleClick);
-            }
-
-            attributeChangedCallback(name, oldValue, newValue) {
-                if (name === 'level') {
-                    this._level = parseInt(newValue) || 0;
-                }
-                if (this.isConnected) {
-                    this.render();
-                }
-            }
-
-            handleClick() {
-                // Cycle through: 0 (unavailable) -> 1 (available) -> 2 (prefer) -> 0
-                this._level = (this._level + 1) % 3;
-                this.setAttribute('level', this._level);
-
-                // Dispatch custom event with new level
-                this.dispatchEvent(new CustomEvent('cell-change', {
-                    detail: {
-                        datetime: this.getAttribute('datetime'),
-                        newLevel: this._level
-                    },
-                    bubbles: true
-                }));
-            }
-
-            render() {
-                const unavailable = parseInt(this.getAttribute('unavailable')) || 0;
-                const available = parseInt(this.getAttribute('available')) || 0;
-                const prefer = parseInt(this.getAttribute('prefer')) || 0;
-                const totalAvailable = available + prefer;
-
-                // Determine background color based on level
-                let bgColor = 'white';
-                let textColor = '';
-                if (this._level === 1) {
-                    bgColor = '#86efac';
-                } else if (this._level === 2) {
-                    bgColor = '#22c55e';
-                    textColor = 'white';
-                }
-
-                this.style.cssText = `
-                    background-color: ${bgColor};
-                    padding: 0;
-                    text-align: center;
-                    cursor: pointer;
-                `;
-
-                this.innerHTML = `
-                    <div class="flex justify-center items-center w-full h-12 hover:opacity-80">
-                        <span class="text-xs font-semibold" style="color: ${textColor}">
-                            ${totalAvailable > 0 ? totalAvailable : ''}
-                        </span>
-                    </div>
-                `;
-            }
-        }
-
-        customElements.define('availability-cell', AvailabilityCell);
-</script>
 {% endblock content %}

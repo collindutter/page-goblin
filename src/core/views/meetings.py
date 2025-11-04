@@ -7,7 +7,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from datastar_py import ServerSentEventGenerator as SSE
-from datastar_py.django import DatastarResponse
+from datastar_py.django import DatastarResponse, read_signals
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -190,9 +190,10 @@ def meeting_proposal_availability_update_view(
 ) -> DatastarResponse | JsonResponse:
     """Handle datastar updates to user availability for a meeting proposal.
 
-    Expects form data with:
-    - datetime: ISO format datetime string
-    - availability_level: 0 (unavailable), 1 (available), or 2 (prefer)
+    Expects datastar signal:
+    - datetime: ISO format datetime string (created from button dataset)
+
+    Cycles through availability levels: 0 (unavailable) → 1 (available) → 2 (prefer) → 0
 
     Returns DatastarResponse with updated grid and best times sidebar partials.
     """
@@ -200,11 +201,13 @@ def meeting_proposal_availability_update_view(
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
     try:
-        datetime_str = request.POST.get("datetime")
-        if not datetime_str:
-            return JsonResponse({"error": "Missing datetime parameter"}, status=400)
+        signals = read_signals(request)
+        if not signals:
+            return JsonResponse({"error": "No signals received"}, status=400)
 
-        availability_level = int(request.POST.get("availability_level", 0))
+        datetime_str = signals.get("datetime")
+        if not datetime_str:
+            return JsonResponse({"error": "Missing datetime signal"}, status=400)
 
         # Parse datetime
         from datetime import datetime  # noqa: PLC0415
@@ -213,16 +216,26 @@ def meeting_proposal_availability_update_view(
         if timezone.is_naive(dt):
             dt = timezone.make_aware(dt)
 
-        # Validate availability level
-        if availability_level not in [0, 1, 2]:
-            return JsonResponse({"error": "Invalid availability level"}, status=400)
+        # Get current availability level, default to 0 (unavailable)
+        try:
+            current_availability = MeetingAvailability.objects.get(
+                proposal=proposal,
+                user=request.user,
+                datetime=dt,
+            )
+            current_level = current_availability.availability_level
+        except MeetingAvailability.DoesNotExist:
+            current_level = 0
 
-        # Update or create availability
+        # Calculate next level (cycle through 0 -> 1 -> 2 -> 0)
+        next_level = (current_level + 1) % 3
+
+        # Update or create availability with next level
         _availability, _created = MeetingAvailability.objects.update_or_create(
             proposal=proposal,
             user=request.user,
             datetime=dt,
-            defaults={"availability_level": availability_level},
+            defaults={"availability_level": next_level},
         )
 
         # Prepare context for rendering partials
