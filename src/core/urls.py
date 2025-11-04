@@ -28,7 +28,14 @@ from core.views.book_clubs import (
     remove_admin_view,
 )
 from core.views.home import index_view, profile_view, set_timezone_view
-from core.views.polls import add_poll_option_view, poll_create_view, poll_detail_view, poll_manage_view
+from core.views.polls import (
+    add_poll_option_view,
+    poll_change_vote_view,
+    poll_create_view,
+    poll_detail_view,
+    poll_manage_view,
+    poll_vote_view,
+)
 
 urlpatterns = [
     path("", index_view, name="index"),
@@ -43,6 +50,12 @@ urlpatterns = [
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/", poll_detail_view, name="poll_detail"),
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/manage/", poll_manage_view, name="poll_manage"),
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/options/", add_poll_option_view, name="add_poll_option"),
+    path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/vote/", poll_vote_view, name="poll_vote"),
+    path(
+        "book-clubs/<str:book_club_id>/polls/<str:poll_id>/change-vote/",
+        poll_change_vote_view,
+        name="poll_change_vote",
+    ),
     path(
         "book-clubs/<str:book_club_id>/memberships/<str:membership_id>/grant-admin/",
         grant_admin_view,

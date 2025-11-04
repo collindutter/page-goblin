@@ -6,6 +6,7 @@ import uuid
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from django.db import models, transaction
+from django.db.models import Count
 from django.utils import timezone
 
 if TYPE_CHECKING:
@@ -551,6 +552,123 @@ class BookClubPoll(TimestampedModel):
         """Return string representation."""
         return f"Poll for {self.book_club.name} - closes {self.poll_closes_at}"
 
+    def has_user_voted(self, user: User) -> bool:
+        """Check if a user has voted in this poll.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user has voted, False otherwise.
+        """
+        return self.votes.filter(user=user).exists()
+
+    def get_user_vote(self, user: User) -> BookClubPollVote | None:
+        """Get the user's vote for this poll.
+
+        Args:
+            user: The user whose vote to retrieve.
+
+        Returns:
+            The user's vote if it exists, None otherwise.
+        """
+        return self.votes.filter(user=user).first()
+
+    def is_active(self) -> bool:
+        """Check if the poll is currently active (open for voting).
+
+        Returns:
+            True if the poll is open for voting, False otherwise.
+        """
+        return timezone.now() < self.poll_closes_at
+
+    def is_closed(self) -> bool:
+        """Check if the poll has closed.
+
+        Returns:
+            True if the poll has closed, False otherwise.
+        """
+        return timezone.now() >= self.poll_closes_at
+
+    def calculate_winner(self) -> BookClubPollOption | None:
+        """Calculate the winning option based on voting type.
+
+        For standard voting, returns the option with the most votes.
+        For ranked-choice voting, uses instant-runoff voting algorithm.
+
+        Returns:
+            The winning option, or None if there are no votes or no options.
+        """
+        if not self.options.exists():
+            return None
+
+        if self.voting_type == self.VotingType.STANDARD:
+            return self._calculate_standard_winner()
+        return self._calculate_ranked_choice_winner()
+
+    def _calculate_standard_winner(self) -> BookClubPollOption | None:
+        """Calculate winner for standard voting (most votes wins).
+
+        Returns:
+            The option with the most votes, or None if no votes.
+        """
+        # Count first-rank votes for each option
+        return (
+            self.options.annotate(vote_count=Count("vote_options", filter=models.Q(vote_options__rank=1)))
+            .order_by("-vote_count")
+            .first()
+        )
+
+    def _calculate_ranked_choice_winner(self) -> BookClubPollOption | None:
+        """Calculate winner using instant-runoff voting algorithm.
+
+        Returns:
+            The winning option after instant-runoff calculation, or None if no votes.
+        """
+        # Get all votes with their ranked options
+        votes = list(self.votes.prefetch_related("vote_options__option").all())
+        if not votes:
+            return None
+
+        # Get all options as candidates
+        remaining_options = set(self.options.all())
+        total_votes = len(votes)
+        majority_threshold = total_votes / 2
+
+        while len(remaining_options) > 1:
+            # Count first-choice votes for each remaining option
+            vote_counts: dict[BookClubPollOption, int] = dict.fromkeys(remaining_options, 0)
+
+            for vote in votes:
+                # Get the highest-ranked option that's still in the race
+                ranked_options = vote.vote_options.filter(option__in=remaining_options).order_by("rank")
+                if ranked_options.exists():
+                    top_choice = ranked_options.first()
+                    if top_choice and top_choice.option:
+                        vote_counts[top_choice.option] = vote_counts.get(top_choice.option, 0) + 1
+
+            # Check if any option has a majority
+            for option, count in vote_counts.items():
+                if count > majority_threshold:
+                    return option
+
+            # No majority - eliminate option with fewest votes
+            if vote_counts:
+                min_votes = min(vote_counts.values())
+                # Find all options with minimum votes (handle ties)
+                options_to_eliminate = [opt for opt, count in vote_counts.items() if count == min_votes]
+
+                # If all remaining options have the same votes, return the first one
+                if len(options_to_eliminate) == len(remaining_options):
+                    return min(remaining_options, key=lambda x: x.option_index)
+
+                # Eliminate the option with the lowest index among tied options
+                option_to_eliminate = min(options_to_eliminate, key=lambda x: x.option_index)
+                remaining_options.remove(option_to_eliminate)
+
+        # Return the last remaining option
+        return remaining_options.pop() if remaining_options else None
+
 
 class BookClubPollOption(models.Model):
     """Options available in a book club poll."""
@@ -578,6 +696,69 @@ class BookClubPollOption(models.Model):
         """Return string representation."""
         return f"Option {self.option_index}: {self.book.title}"
 
+    def get_total_votes(self) -> int:
+        """Get the total number of votes for this option.
+
+        Counts votes where this option appears at any rank.
+
+        Returns:
+            The total number of votes for this option.
+        """
+        return self.vote_options.values("vote").distinct().count()
+
+
+class BookClubPollVoteManager(models.Manager["BookClubPollVote"]):
+    """Custom manager for BookClubPollVote model."""
+
+    def create_vote(
+        self,
+        poll: BookClubPoll,
+        user: User,
+        option_ranks: dict[uuid.UUID, int],
+    ) -> BookClubPollVote:
+        """Create or update a vote with ranked options.
+
+        Args:
+            poll: The poll to vote in.
+            user: The user casting the vote.
+            option_ranks: Dictionary mapping option UUIDs to their rank (1=first choice).
+
+        Returns:
+            The created or updated vote.
+
+        Raises:
+            ValueError: If the poll is closed or option IDs are invalid.
+        """
+        if not poll.is_active():
+            msg = "Cannot vote on a closed poll"
+            raise ValueError(msg)
+
+        # Verify all option IDs belong to this poll
+        valid_option_ids = set(poll.options.values_list("id", flat=True))
+        if not set(option_ranks.keys()).issubset(valid_option_ids):
+            msg = "Invalid option IDs provided"
+            raise ValueError(msg)
+
+        with transaction.atomic():
+            # Delete existing vote if it exists
+            self.filter(poll=poll, user=user).delete()
+
+            # Create new vote
+            vote = self.create(poll=poll, user=user)
+
+            # Create vote options with ranks
+            vote_options = [
+                BookClubPollVoteOption(
+                    vote=vote,
+                    option_id=option_id,
+                    rank=rank,
+                )
+                for option_id, rank in option_ranks.items()
+            ]
+            BookClubPollVoteOption.objects.bulk_create(vote_options)
+
+        return vote
+
 
 class BookClubPollVote(models.Model):
     """User's vote in a book club poll."""
@@ -595,6 +776,8 @@ class BookClubPollVote(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = BookClubPollVoteManager()
+
     class Meta:
         """Meta options."""
 
@@ -603,6 +786,14 @@ class BookClubPollVote(models.Model):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.user.username}'s vote on poll {self.poll.id}"
+
+    def get_ranked_options(self) -> list[BookClubPollOption]:
+        """Get the options in ranked order.
+
+        Returns:
+            List of options ordered by rank (first choice first).
+        """
+        return [vo.option for vo in self.vote_options.select_related("option").order_by("rank")]
 
 
 class BookClubPollVoteOption(models.Model):
