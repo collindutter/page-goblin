@@ -18,7 +18,7 @@ Including another URLconf
 
 from django.urls import path
 
-from core.views.book_club import (
+from core.views.book_clubs import (
     add_member_view,
     book_club_create_view,
     book_club_detail_view,
@@ -28,7 +28,7 @@ from core.views.book_club import (
     remove_admin_view,
 )
 from core.views.home import index_view, profile_view, set_timezone_view
-from core.views.poll import add_poll_option_view, poll_create_view, poll_detail_view, poll_manage_view
+from core.views.polls import add_poll_option_view, poll_create_view, poll_detail_view, poll_manage_view
 
 urlpatterns = [
     path("", index_view, name="index"),
