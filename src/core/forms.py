@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import json
+import uuid as uuid_lib
+from typing import TYPE_CHECKING, Any
 
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from core.models import BookClubPoll, User
+from core.models import BookClubPoll, BookClubPollOption, User
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -200,3 +202,143 @@ class PollOptionForm(forms.Form):
         },
         widget=forms.TextInput(attrs={"placeholder": "Author name"}),
     )
+
+
+class VoteForm(forms.Form):
+    """Form for voting on a poll.
+
+    Handles both standard and ranked-choice voting. For standard voting,
+    expects a single option. For ranked-choice, expects all options ranked.
+    """
+
+    # This field will be dynamically populated based on poll type
+    # For standard: single choice field
+    # For ranked-choice: hidden field with JSON data
+
+    def __init__(  # type: ignore[no-untyped-def]
+        self,
+        *args,  # noqa: ANN002
+        poll: BookClubPoll | None = None,
+        user: User | None = None,
+        **kwargs,  # noqa: ANN003
+    ) -> None:
+        """Initialize the form with poll context.
+
+        Args:
+            *args: Positional arguments passed to the parent Form class.
+            poll: The poll being voted on.
+            user: The user casting the vote.
+            **kwargs: Keyword arguments passed to the parent Form class.
+        """
+        super().__init__(*args, **kwargs)
+        self.poll = poll
+        self.user = user
+
+        if poll:
+            # Get all options for this poll
+            options = poll.options.all()
+
+            if poll.voting_type == BookClubPoll.VotingType.STANDARD:
+                # For standard voting, use a radio select
+                self.fields["option"] = forms.ModelChoiceField(
+                    queryset=options,
+                    widget=forms.RadioSelect,
+                    required=True,
+                    error_messages={"required": "Please select an option."},
+                )
+            else:
+                # For ranked-choice, we'll use a hidden field to store the ranked order
+                # The frontend will handle drag-and-drop and populate this field
+                self.fields["ranked_options"] = forms.CharField(
+                    widget=forms.HiddenInput,
+                    required=True,
+                    error_messages={"required": "Please rank all options."},
+                )
+
+    def clean(self) -> dict[str, Any]:
+        """Validate the vote.
+
+        Returns:
+            The cleaned form data.
+
+        Raises:
+            ValidationError: If the poll is closed, user has already voted,
+                           or the vote data is invalid.
+        """
+        cleaned_data = super().clean()
+        if cleaned_data is None:
+            cleaned_data = {}
+
+        if not self.poll or not self.user:
+            msg = "Poll and user are required."
+            raise ValidationError(msg)
+
+        # Check if poll is active
+        if not self.poll.is_active():
+            msg = "This poll is closed and no longer accepting votes."
+            raise ValidationError(msg)
+
+        return cleaned_data
+
+    def clean_ranked_options(self) -> dict[uuid_lib.UUID, int]:
+        """Validate and parse ranked options for ranked-choice voting.
+
+        Returns:
+            Dictionary mapping option UUIDs to ranks.
+
+        Raises:
+            ValidationError: If the ranked options data is invalid.
+        """
+        ranked_data = self.cleaned_data.get("ranked_options", "")
+
+        try:
+            # Expecting format: [{"option_id": "uuid", "rank": 1}, ...]
+            ranked_list = json.loads(ranked_data)
+        except json.JSONDecodeError as exc:
+            msg = "Invalid ranked options format."
+            raise ValidationError(msg) from exc
+
+        if not isinstance(ranked_list, list):
+            msg = "Ranked options must be a list."
+            raise ValidationError(msg)
+
+        # Convert to dict mapping UUID to rank
+        option_ranks = {}
+        for item in ranked_list:
+            try:
+                option_id = uuid_lib.UUID(item["option_id"])
+                rank = int(item["rank"])
+                option_ranks[option_id] = rank
+            except (KeyError, ValueError, TypeError) as exc:
+                msg = "Invalid option rank data."
+                raise ValidationError(msg) from exc
+
+        # Validate all poll options are included
+        if self.poll:
+            poll_option_ids = set(self.poll.options.values_list("id", flat=True))
+            if set(option_ranks.keys()) != poll_option_ids:
+                msg = "All options must be ranked."
+                raise ValidationError(msg)
+
+            # Validate ranks are sequential (1, 2, 3, ...)
+            expected_ranks = set(range(1, len(poll_option_ids) + 1))
+            actual_ranks = set(option_ranks.values())
+            if actual_ranks != expected_ranks:
+                msg = "Ranks must be sequential starting from 1."
+                raise ValidationError(msg)
+
+        return option_ranks
+
+    def get_option_ranks(self) -> dict[uuid_lib.UUID, int]:
+        """Get the option ranks from the form data.
+
+        For standard voting, returns {option_id: 1}.
+        For ranked-choice, returns the full ranking dictionary.
+
+        Returns:
+            Dictionary mapping option UUIDs to their ranks.
+        """
+        if self.poll and self.poll.voting_type == BookClubPoll.VotingType.STANDARD:
+            option: BookClubPollOption = self.cleaned_data["option"]
+            return {option.id: 1}
+        return self.cleaned_data.get("ranked_options", {})

@@ -14,8 +14,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import require_book_club_admin, require_book_club_member
-from core.forms import PollCreateForm, PollOptionForm
-from core.models import Book, BookClubPoll, BookClubPollOption
+from core.forms import PollCreateForm, PollOptionForm, VoteForm
+from core.models import Book, BookClubPoll, BookClubPollOption, BookClubPollVote
 
 logger = logging.getLogger("django")
 
@@ -177,6 +177,7 @@ def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
     """
     book_club = request.book_club  # type: ignore[attr-defined]
     membership = request.membership  # type: ignore[attr-defined]
+    user = membership.user
 
     # Get the poll with prefetched options
     poll = get_object_or_404(
@@ -185,6 +186,21 @@ def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
         book_club=book_club,
     )
 
+    # Check if user has voted
+    has_voted = poll.has_user_voted(user)
+    user_vote = poll.get_user_vote(user) if has_voted else None
+
+    # Get ranked options if user has voted
+    user_ranked_options = user_vote.get_ranked_options() if user_vote else []
+
+    # Calculate winner if poll is closed
+    winner = poll.calculate_winner() if poll.is_closed() else None
+
+    # Create vote form for active polls where user hasn't voted
+    vote_form = None
+    if poll.is_active() and not has_voted:
+        vote_form = VoteForm(poll=poll, user=user)
+
     return TemplateResponse(
         request,
         "core/poll_detail.html",
@@ -192,5 +208,103 @@ def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
             "book_club": book_club,
             "poll": poll,
             "is_admin": membership.is_admin,
+            "has_voted": has_voted,
+            "user_vote": user_vote,
+            "user_ranked_options": user_ranked_options,
+            "is_active": poll.is_active(),
+            "is_closed": poll.is_closed(),
+            "winner": winner,
+            "vote_form": vote_form,
         },
     )
+
+
+@require_POST
+@login_required
+@require_book_club_member  # type: ignore[arg-type]
+def poll_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
+    """Handle poll vote submission via datastar.
+
+    Creates or updates a user's vote and returns updated poll state fragment.
+    """
+    book_club = request.book_club  # type: ignore[attr-defined]
+    membership = request.membership  # type: ignore[attr-defined]
+    user = membership.user
+
+    # Get the poll with prefetched options
+    poll = get_object_or_404(
+        BookClubPoll.objects.with_options(),
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    # Validate poll is active
+    if not poll.is_active():
+        messages.error(request, "This poll is closed and no longer accepting votes.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Check if user has already voted
+    has_voted = poll.has_user_voted(user)
+    if has_voted:
+        messages.error(request, "You have already voted in this poll. Use 'Change Vote' to modify your vote.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Process the vote
+    form = VoteForm(request.POST, poll=poll, user=user)
+
+    if form.is_valid():
+        # Get the option ranks from the form
+        option_ranks = form.get_option_ranks()
+
+        # Create the vote
+        try:
+            BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks=option_ranks)
+            messages.success(request, "Your vote has been recorded!")
+        except ValueError as e:
+            messages.error(request, str(e))
+            return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+        # Redirect back to poll detail to show updated state
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Form invalid - show errors
+    for field, errors in form.errors.items():
+        for error in errors:
+            messages.error(request, f"{field}: {error}")
+
+    return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+
+@require_POST
+@login_required
+@require_book_club_member  # type: ignore[arg-type]
+def poll_change_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
+    """Handle changing an existing vote.
+
+    Deletes the user's existing vote and returns to poll detail for re-voting.
+    """
+    book_club = request.book_club  # type: ignore[attr-defined]
+    membership = request.membership  # type: ignore[attr-defined]
+    user = membership.user
+
+    # Get the poll
+    poll = get_object_or_404(
+        BookClubPoll.objects.with_options(),
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    # Validate poll is active
+    if not poll.is_active():
+        messages.error(request, "This poll is closed and votes can no longer be changed.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Delete existing vote
+    deleted_count, _ = BookClubPollVote.objects.filter(poll=poll, user=user).delete()
+
+    if deleted_count > 0:
+        messages.info(request, "Your previous vote has been cleared. You can now vote again.")
+    else:
+        messages.warning(request, "You have not voted in this poll yet.")
+
+    return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
