@@ -196,9 +196,13 @@ def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
     # Calculate winner if poll is closed
     winner = poll.calculate_winner() if poll.is_closed() else None
 
-    # Create vote form for active polls where user hasn't voted
+    # Check if we're in editing mode
+    is_editing = request.GET.get("editing") == "true"
+
+    # Create vote form for active polls where user hasn't voted OR is editing
     vote_form = None
-    if poll.is_active() and not has_voted:
+    show_voting_form = poll.is_active() and (not has_voted or is_editing)
+    if show_voting_form:
         vote_form = VoteForm(poll=poll, user=user)
 
     return TemplateResponse(
@@ -215,6 +219,7 @@ def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
             "is_closed": poll.is_closed(),
             "winner": winner,
             "vote_form": vote_form,
+            "is_editing": is_editing,
         },
     )
 
@@ -223,9 +228,10 @@ def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
 @login_required
 @require_book_club_member  # type: ignore[arg-type]
 def poll_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
-    """Handle poll vote submission via datastar.
+    """Handle poll vote submission.
 
-    Creates or updates a user's vote and returns updated poll state fragment.
+    Creates or updates a user's vote and returns updated poll state.
+    The create_vote method handles replacing existing votes automatically.
     """
     book_club = request.book_club  # type: ignore[attr-defined]
     membership = request.membership  # type: ignore[attr-defined]
@@ -243,12 +249,6 @@ def poll_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> Ht
         messages.error(request, "This poll is closed and no longer accepting votes.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
-    # Check if user has already voted
-    has_voted = poll.has_user_voted(user)
-    if has_voted:
-        messages.error(request, "You have already voted in this poll. Use 'Change Vote' to modify your vote.")
-        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
-
     # Process the vote
     form = VoteForm(request.POST, poll=poll, user=user)
 
@@ -256,10 +256,14 @@ def poll_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> Ht
         # Get the option ranks from the form
         option_ranks = form.get_option_ranks()
 
-        # Create the vote
+        # Create or update the vote (create_vote handles deletion of existing vote)
         try:
+            has_voted = poll.has_user_voted(user)
             BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks=option_ranks)
-            messages.success(request, "Your vote has been recorded!")
+            if has_voted:
+                messages.success(request, "Your vote has been updated!")
+            else:
+                messages.success(request, "Your vote has been recorded!")
         except ValueError as e:
             messages.error(request, str(e))
             return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
@@ -281,7 +285,7 @@ def poll_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> Ht
 def poll_change_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
     """Handle changing an existing vote.
 
-    Deletes the user's existing vote and returns to poll detail for re-voting.
+    Redirects to poll detail in editing mode to allow re-voting.
     """
     book_club = request.book_club  # type: ignore[attr-defined]
     membership = request.membership  # type: ignore[attr-defined]
@@ -299,12 +303,11 @@ def poll_change_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str
         messages.error(request, "This poll is closed and votes can no longer be changed.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
-    # Delete existing vote
-    deleted_count, _ = BookClubPollVote.objects.filter(poll=poll, user=user).delete()
-
-    if deleted_count > 0:
-        messages.info(request, "Your previous vote has been cleared. You can now vote again.")
-    else:
+    # Check if user has voted
+    if not poll.has_user_voted(user):
         messages.warning(request, "You have not voted in this poll yet.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
-    return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+    # Redirect to poll detail with editing mode
+    messages.info(request, "Make your changes and submit to update your vote.")
+    return redirect(f"{request.path.replace('/change-vote', '')}?editing=true")
