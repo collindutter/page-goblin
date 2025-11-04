@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from guardian.decorators import permission_required
 
-from core.decorators import require_book_club_admin, require_book_club_member
 from core.forms import AddMemberForm, BookClubCreateForm, ManageMemberForm
-from core.models import BookClub, BookClubMembership, BookClubPoll, User
+from core.models import BookClub, BookClubMembership, BookClubPoll
 
 logger = logging.getLogger("django")
 
@@ -49,15 +49,20 @@ def book_club_list_view(request: HttpRequest) -> TemplateResponse:
 
 @require_GET
 @login_required
-@require_book_club_member
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
     """Render the book club detail page.
 
     Shows configuration, members, active poll, and admin information for a specific book club.
     Only accessible to members of the book club.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
-    membership = request.membership  # type: ignore[attr-defined]
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
 
     book_club_with_config = BookClub.objects.with_configuration().get(id=book_club_id)
     members_data = book_club.get_members_data()
@@ -89,12 +94,10 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
         form = BookClubCreateForm(request.POST)
 
         if form.is_valid():
-            user, _ = User.objects.get_or_create_from_request(request)
-
             book_club = BookClub.objects.create_with_admin(
                 name=form.cleaned_data["name"],
                 meeting_frequency_days=form.cleaned_data["meeting_frequency_days"],
-                admin_user=user,
+                admin_user=request.user,
             )
 
             messages.success(request, f"Book club '{book_club.name}' created successfully!")
@@ -115,14 +118,14 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
 
 @require_GET
 @login_required
-@require_book_club_admin
-def book_club_manage_view(request: HttpRequest, _book_club_id: str) -> TemplateResponse:
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def book_club_manage_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
     """Render the book club management page.
 
     Displays forms to add members and manage admin privileges.
     Form submissions are handled by separate datastar endpoints.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
+    book_club = get_object_or_404(BookClub, id=book_club_id)
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
 
     return TemplateResponse(
@@ -139,13 +142,13 @@ def book_club_manage_view(request: HttpRequest, _book_club_id: str) -> TemplateR
 
 @require_POST
 @login_required
-@require_book_club_admin
-def add_member_view(request: HttpRequest, _book_club_id: str) -> TemplateResponse:
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def add_member_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
     """Handle adding a member to the book club via datastar.
 
     Validates the form, adds the member, and returns an updated members list fragment.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
+    book_club = get_object_or_404(BookClub, id=book_club_id)
     form = AddMemberForm(request.POST, book_club=book_club)
 
     if form.is_valid():
@@ -162,13 +165,13 @@ def add_member_view(request: HttpRequest, _book_club_id: str) -> TemplateRespons
 
 @require_http_methods(["PATCH"])
 @login_required
-@require_book_club_admin  # type: ignore[arg-type]
-def grant_admin_view(request: HttpRequest, _book_club_id: str, membership_id: str) -> TemplateResponse:
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
     """Handle granting admin privileges via datastar.
 
     Validates the form, grants admin, and returns an updated members list fragment.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
+    book_club = get_object_or_404(BookClub, id=book_club_id)
     form = ManageMemberForm(request.POST)
 
     if form.is_valid():
@@ -191,14 +194,19 @@ def grant_admin_view(request: HttpRequest, _book_club_id: str, membership_id: st
 
 @require_http_methods(["PATCH"])
 @login_required
-@require_book_club_admin  # type: ignore[arg-type]
-def remove_admin_view(request: HttpRequest, _book_club_id: str, membership_id: str) -> TemplateResponse:
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
     """Handle removing admin privileges via datastar.
 
     Validates the form, removes admin, and returns an updated members list fragment.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
-    membership = request.membership  # type: ignore[attr-defined]
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
     requesting_user = membership.user
 
     form = ManageMemberForm(request.POST)

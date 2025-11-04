@@ -5,12 +5,10 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING, ClassVar, Self
 
+from django.contrib.auth.models import AbstractUser
 from django.db import models, transaction
 from django.db.models import Count
 from django.utils import timezone
-
-if TYPE_CHECKING:
-    from django.http import HttpRequest
 
 
 class TimestampedModel(models.Model):
@@ -25,38 +23,12 @@ class TimestampedModel(models.Model):
         abstract = True
 
 
-class UserManager(models.Manager["User"]):
-    """Custom manager for User model."""
+class User(AbstractUser):
+    """Custom user model extending Django's AbstractUser.
 
-    def get_or_create_from_request(self, request: HttpRequest) -> tuple[User, bool]:
-        """Get or create user from Django auth user in request.
-
-        Args:
-            request: The HTTP request containing the authenticated user.
-
-        Returns:
-            Tuple of (user, created) where created is True if a new user was created.
-        """
-        username = str(request.user)
-        return self.get_or_create(
-            username=username,
-            defaults={"display_name": username},
-        )
-
-
-class User(TimestampedModel):
-    """User model representing application users."""
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    username = models.CharField(max_length=255, unique=True)
-    phone = models.CharField(max_length=20, blank=True)
-    display_name = models.CharField(max_length=255)
-
-    objects = UserManager()
-
-    def __str__(self) -> str:
-        """Return string representation."""
-        return self.username
+    This is the authentication user model for the entire application.
+    Currently adds no additional fields beyond AbstractUser defaults.
+    """
 
 
 class BookClubQuerySet(models.QuerySet):
@@ -143,6 +115,14 @@ class BookClub(TimestampedModel):
 
     if TYPE_CHECKING:
         memberships: models.Manager[BookClubMembership]
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        permissions: ClassVar = [
+            ("view_book_club", "Can view book club details and polls"),
+            ("manage_book_club", "Can manage book club members and polls"),
+        ]
 
     def __str__(self) -> str:
         """Return string representation."""
