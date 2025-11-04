@@ -94,6 +94,9 @@ run = ["uv run ruff check --fix --unsafe-fixes"]
 [tasks."check:ruff"]
 run = ["uv run ruff check"]
 
+[tasks."check:djlint"]
+run = ["uv run djlint . --lint"]
+
 ## Type Checker
 [tasks."check:pyright"]
 run = ["uv run pyright"]
