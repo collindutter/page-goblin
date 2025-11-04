@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+    <div class="container py-8 px-4 mx-auto">
+        <div class="mx-auto max-w-2xl">
+            <div class="mb-8">
+                <a href="{% url 'meeting_proposal_list' book_club.id %}"
+                   class="mb-2 text-sm link link-hover">← Back to Meeting Proposals</a>
+                <h1 class="text-4xl font-bold">Create Meeting Proposal</h1>
+                <p class="mt-2 text-sm opacity-70">Set up a when2meet-style availability poll for {{ book_club.name }}</p>
+            </div>
+            <div class="shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Proposal Details</h2>
+                    <form method="post">
+                        {% csrf_token %}
+                        {{ form }}
+                        {# Info Alert #}
+                        <div class="mt-4 mb-6 alert alert-info">
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 class="w-6 h-6 stroke-current shrink-0"
+                                 fill="none"
+                                 viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>Members will be able to mark their availability in 15-minute time slots across the specified date and time range.</span>
+                        </div>
+                        {# Form Actions #}
+                        <div class="card-actions">
+                            <a href="{% url 'meeting_proposal_list' book_club.id %}"
+                               class="btn btn-ghost">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Create Proposal</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {# Help Section #}
+            <div class="mt-6 shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h3 class="text-lg font-semibold">How It Works</h3>
+                    <ol class="mt-4 space-y-2 list-decimal list-inside">
+                        <li class="text-sm">Set the date range (when members might be available)</li>
+                        <li class="text-sm">Set the time range for each day (e.g., 6:00 PM - 10:00 PM)</li>
+                        <li class="text-sm">Members click on time slots to mark their availability</li>
+                        <li class="text-sm">Green = available, darker green = prefer, white = unavailable</li>
+                        <li class="text-sm">The system shows which times work best for everyone</li>
+                        <li class="text-sm">Finalize by selecting the best time and location</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock content %}

@@ -83,13 +83,16 @@
                 {# Activity Cards #}
                 <div class="shadow lg:col-span-1 card card-border bg-base-100">
                     <div class="card-body">
-                        <h2 class="card-title">Upcoming Meetings</h2>
+                        <h2 class="card-title">Meetings</h2>
                         <p class="text-sm opacity-70">No upcoming meetings scheduled.</p>
-                        {% if is_admin %}
-                            <div class="card-actions">
-                                <button class="btn btn-outline btn-sm" disabled>Schedule Meeting</button>
-                            </div>
-                        {% endif %}
+                        <div class="card-actions">
+                            <a href="{% url 'meeting_proposal_list' book_club.id %}"
+                               class="btn btn-outline btn-sm">View Proposals</a>
+                            {% if is_admin %}
+                                <a href="{% url 'meeting_proposal_create' book_club.id %}"
+                                   class="btn btn-primary btn-sm">Schedule Meeting</a>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
                 <div class="shadow lg:col-span-2 card card-border bg-base-100">

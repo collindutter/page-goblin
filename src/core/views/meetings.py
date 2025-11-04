@@ -1,0 +1,301 @@
+"""Meeting proposal views for when2meet-style scheduling."""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import TYPE_CHECKING
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect
+from django.template.response import TemplateResponse
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from guardian.decorators import permission_required
+
+from core.forms import MeetingProposalForm
+from core.models import BookClub, MeetingAvailability, MeetingProposal
+
+logger = logging.getLogger("django")
+
+if TYPE_CHECKING:
+    from django.http import HttpRequest, HttpResponse
+
+
+def is_book_club_admin(request: HttpRequest, book_club: BookClub) -> bool:
+    """Check if the current user is an admin of the book club.
+
+    Args:
+        request: The HTTP request.
+        book_club: The book club to check.
+
+    Returns:
+        True if the user is an admin, False otherwise.
+    """
+    from core.models import User  # noqa: PLC0415
+
+    if not isinstance(request.user, User):
+        return False
+    return book_club.is_admin(request.user)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_proposal_list_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+    """Render the meeting proposal list page.
+
+    Shows all meeting proposals for a book club, with filters for status.
+    Only book club members can view this page.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    is_admin = is_book_club_admin(request, book_club)
+
+    # Get all proposals, ordered by most recent
+    proposals = book_club.meeting_proposals.select_related("created_by", "book").all()
+
+    return TemplateResponse(
+        request,
+        "core/meetings/meeting_proposal_list.html",
+        {
+            "book_club": book_club,
+            "proposals": proposals,
+            "is_admin": is_admin,
+        },
+    )
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def meeting_proposal_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+    """Render and handle the meeting proposal creation form.
+
+    GET: Display the form
+    POST: Create the meeting proposal
+    Only book club admins can create proposals.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    if request.method == "POST":
+        form = MeetingProposalForm(request.POST)
+
+        if form.is_valid():
+            proposal = MeetingProposal.objects.create_with_slots(
+                book_club=book_club,
+                created_by=request.user,
+                title=form.cleaned_data["title"],
+                description=form.cleaned_data.get("description", ""),
+                date_start=form.cleaned_data["date_start"],
+                date_end=form.cleaned_data["date_end"],
+                time_start=form.cleaned_data["time_start"],
+                time_end=form.cleaned_data["time_end"],
+                book=form.cleaned_data.get("book"),
+            )
+
+            messages.success(request, f"Meeting proposal '{proposal.title}' created successfully!")
+            return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
+
+        return TemplateResponse(
+            request,
+            "core/meetings/meeting_proposal_create.html",
+            {"form": form, "book_club": book_club},
+        )
+
+    return TemplateResponse(
+        request,
+        "core/meetings/meeting_proposal_create.html",
+        {"form": MeetingProposalForm(), "book_club": book_club},
+    )
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, proposal_id: str) -> TemplateResponse:
+    """Render the meeting proposal detail page with interactive availability grid.
+
+    Shows the when2meet-style grid where members can mark their availability.
+    Displays aggregated availability for all time slots.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
+    is_admin = is_book_club_admin(request, book_club)
+
+    # Get all time slots for the proposal
+    time_slots = proposal.get_time_slots()
+
+    # Get current user's availability
+    from core.models import User  # noqa: PLC0415
+
+    user_availability = {} if not isinstance(request.user, User) else proposal.get_user_availability(request.user)
+
+    # Get availability summary (aggregated counts)
+    availability_summary = proposal.get_availability_summary()
+
+    # Get best time slots
+    best_times = proposal.get_best_time_slots(limit=5)
+
+    # Organize slots by date and time for easier template rendering
+
+    # Get unique dates and times
+    unique_dates = sorted({slot.date() for slot in time_slots})
+    unique_times = sorted({slot.time() for slot in time_slots})
+
+    # Create a grid structure: grid[date][time] = {slot, user_level, summary}
+    grid_data = {}
+    for date in unique_dates:
+        grid_data[date] = {}
+        for time in unique_times:
+            # Find the slot for this date/time combination
+            matching_slot = next(
+                (s for s in time_slots if s.date() == date and s.time() == time),
+                None,
+            )
+            if matching_slot:
+                summary = availability_summary.get(matching_slot, {"unavailable": 0, "available": 0, "prefer": 0})
+                grid_data[date][time] = {
+                    "slot": matching_slot,
+                    "user_level": user_availability.get(matching_slot, 0),
+                    "summary": summary,
+                }
+
+    return TemplateResponse(
+        request,
+        "core/meetings/meeting_proposal_detail.html",
+        {
+            "book_club": book_club,
+            "proposal": proposal,
+            "is_admin": is_admin,
+            "unique_dates": unique_dates,
+            "unique_times": unique_times,
+            "grid_data": grid_data,
+            "best_times": best_times,
+        },
+    )
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_proposal_availability_update_view(
+    request: HttpRequest,
+    book_club_id: str,
+    proposal_id: str,
+) -> JsonResponse:
+    """Handle AJAX updates to user availability for a meeting proposal.
+
+    Expects JSON body with:
+    - datetime: ISO format datetime string
+    - availability_level: 0 (unavailable), 1 (available), or 2 (prefer)
+
+    Returns JSON with updated availability summary.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
+
+    try:
+        data = json.loads(request.body)
+        datetime_str = data.get("datetime")
+        availability_level = int(data.get("availability_level", 0))
+
+        # Parse datetime
+        from datetime import datetime  # noqa: PLC0415
+
+        dt = datetime.fromisoformat(datetime_str)
+        if timezone.is_naive(dt):
+            dt = timezone.make_aware(dt)
+
+        # Validate availability level
+        if availability_level not in [0, 1, 2]:
+            return JsonResponse({"error": "Invalid availability level"}, status=400)
+
+        # Update or create availability
+        _availability, _created = MeetingAvailability.objects.update_or_create(
+            proposal=proposal,
+            user=request.user,
+            datetime=dt,
+            defaults={"availability_level": availability_level},
+        )
+
+        # Get updated summary for this time slot
+        summary = proposal.get_availability_summary()
+        # Find matching slot by comparing all slots
+        slot_summary = {"unavailable": 0, "available": 0, "prefer": 0}
+        for slot, counts in summary.items():
+            if slot == dt:
+                slot_summary = counts
+                break
+
+        return JsonResponse(
+            {
+                "success": True,
+                "datetime": datetime_str,
+                "availability_level": availability_level,
+                "summary": slot_summary,
+            },
+        )
+
+    except (json.JSONDecodeError, ValueError, KeyError) as e:
+        logger.exception("Error updating availability")
+        return JsonResponse({"error": str(e)}, status=400)
+
+
+@require_POST
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: str, proposal_id: str) -> HttpResponse:
+    """Finalize a meeting proposal by converting it to a scheduled Meeting.
+
+    Expects POST data with:
+    - selected_datetime: ISO format datetime string
+    - meeting_location: String location
+
+    Only book club admins can finalize proposals.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
+
+    if proposal.status != MeetingProposal.Status.OPEN:
+        messages.error(request, "This proposal cannot be finalized.")
+        return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
+
+    try:
+        from datetime import datetime  # noqa: PLC0415
+
+        from core.models import Meeting  # noqa: PLC0415
+
+        selected_datetime_str = request.POST.get("selected_datetime")
+        meeting_location = request.POST.get("meeting_location", "")
+
+        if not selected_datetime_str or not meeting_location:
+            messages.error(request, "Please provide both a time and location.")
+            return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
+
+        # Parse selected datetime
+        selected_dt = datetime.fromisoformat(selected_datetime_str)
+        if timezone.is_naive(selected_dt):
+            selected_dt = timezone.make_aware(selected_dt)
+
+        # Create the meeting
+        Meeting.objects.create(
+            book_club=book_club,
+            in_charge_user=proposal.created_by,
+            book=proposal.book,
+            meeting_at=selected_dt,
+            meeting_location=meeting_location,
+        )
+
+        # Mark proposal as scheduled
+        proposal.status = MeetingProposal.Status.SCHEDULED
+        proposal.save(update_fields=["status", "updated_at"])
+
+        messages.success(request, f"Meeting scheduled for {selected_dt.strftime('%B %d, %Y at %I:%M %p')}!")
+        return redirect("book_club_detail", book_club_id=book_club.id)
+
+    except (ValueError, KeyError) as e:
+        logger.exception("Error finalizing meeting proposal")
+        messages.error(request, f"Error finalizing meeting: {e}")
+        return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)

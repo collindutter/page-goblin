@@ -95,6 +95,25 @@ class MeetingAdmin(admin.ModelAdmin):
     date_hierarchy = "meeting_at"
 
 
+@admin.register(models.MeetingProposal)
+class MeetingProposalAdmin(admin.ModelAdmin):
+    """Admin interface for MeetingProposal model."""
+
+    list_display = ["title", "book_club", "status", "date_start", "date_end", "created_by", "created_at"]
+    list_filter = ["status", "book_club"]
+    search_fields = ["title", "description"]
+    date_hierarchy = "date_start"
+
+
+@admin.register(models.MeetingAvailability)
+class MeetingAvailabilityAdmin(admin.ModelAdmin):
+    """Admin interface for MeetingAvailability model."""
+
+    list_display = ["proposal", "user", "datetime", "availability_level"]
+    list_filter = ["proposal", "availability_level"]
+    date_hierarchy = "datetime"
+
+
 @admin.register(models.BookClubRating)
 class BookClubRatingAdmin(admin.ModelAdmin):
     """Admin interface for BookClubRating model."""
