@@ -26,8 +26,8 @@ class BookClubAdmin(admin.ModelAdmin):
 class UserAdmin(admin.ModelAdmin):
     """Admin interface for User model."""
 
-    list_display = ["username", "display_name", "phone", "created_at"]
-    search_fields = ["username", "display_name"]
+    list_display = ["username", "email", "first_name", "last_name", "date_joined"]
+    search_fields = ["username", "email", "first_name", "last_name"]
 
 
 @admin.register(models.BookClubMembership)

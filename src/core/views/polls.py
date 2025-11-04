@@ -12,10 +12,10 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from guardian.decorators import permission_required
 
-from core.decorators import require_book_club_admin, require_book_club_member
 from core.forms import PollCreateForm, PollOptionForm, VoteForm
-from core.models import Book, BookClubPoll, BookClubPollOption, BookClubPollVote
+from core.models import Book, BookClub, BookClubMembership, BookClubPoll, BookClubPollOption, BookClubPollVote
 
 logger = logging.getLogger("django")
 
@@ -25,8 +25,8 @@ if TYPE_CHECKING:
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@require_book_club_admin
-def poll_create_view(request: HttpRequest, _book_club_id: str) -> HttpResponse:
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     """Render and handle poll creation form.
 
     GET: Display the simple poll creation form
@@ -34,8 +34,13 @@ def poll_create_view(request: HttpRequest, _book_club_id: str) -> HttpResponse:
 
     Poll options are added separately on the poll management page.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
-    membership = request.membership  # type: ignore[attr-defined]
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
     user = membership.user
 
     if request.method == "POST":
@@ -83,14 +88,14 @@ def poll_create_view(request: HttpRequest, _book_club_id: str) -> HttpResponse:
 
 @require_GET
 @login_required
-@require_book_club_admin  # type: ignore[arg-type]
-def poll_manage_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
     """Render the poll management page for adding/managing options.
 
     Shows poll information and interface to add book options.
     Only accessible to admins of the book club.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
+    book_club = get_object_or_404(BookClub, id=book_club_id)
 
     # Get the poll with prefetched options
     poll = get_object_or_404(
@@ -112,14 +117,14 @@ def poll_manage_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
 
 @require_POST
 @login_required
-@require_book_club_admin  # type: ignore[arg-type]
-def add_poll_option_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
     """Handle adding a poll option via datastar.
 
     Validates the form, creates the book and poll option, and returns
     an updated options list fragment with a cleared form.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
+    book_club = get_object_or_404(BookClub, id=book_club_id)
     form = PollOptionForm(request.POST)
 
     # Get the poll with prefetched options
@@ -168,16 +173,21 @@ def add_poll_option_view(request: HttpRequest, _book_club_id: str, poll_id: str)
 
 @require_GET
 @login_required
-@require_book_club_member  # type: ignore[arg-type]
-def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
     """Render the poll detail page with all book options.
 
     Shows poll information, all book options, and voting interface.
     Only accessible to members of the book club.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
-    membership = request.membership  # type: ignore[attr-defined]
-    user = membership.user
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+    user = request.user
 
     # Get the poll with prefetched options
     poll = get_object_or_404(
@@ -203,7 +213,8 @@ def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
     vote_form = None
     show_voting_form = poll.is_active() and (not has_voted or is_editing)
     if show_voting_form:
-        vote_form = VoteForm(poll=poll, user=user)
+        # Type assertion: we know user is User since @login_required
+        vote_form = VoteForm(poll=poll, user=user)  # type: ignore[arg-type]
 
     return TemplateResponse(
         request,
@@ -226,16 +237,15 @@ def poll_detail_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> 
 
 @require_POST
 @login_required
-@require_book_club_member  # type: ignore[arg-type]
-def poll_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def poll_vote_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
     """Handle poll vote submission.
 
     Creates or updates a user's vote and returns updated poll state.
     The create_vote method handles replacing existing votes automatically.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
-    membership = request.membership  # type: ignore[attr-defined]
-    user = membership.user
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    user = request.user
 
     # Get the poll with prefetched options
     poll = get_object_or_404(
@@ -250,7 +260,8 @@ def poll_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> Ht
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Process the vote
-    form = VoteForm(request.POST, poll=poll, user=user)
+    # Type assertion: we know user is User since @login_required
+    form = VoteForm(request.POST, poll=poll, user=user)  # type: ignore[arg-type]
 
     if form.is_valid():
         # Get the option ranks from the form
@@ -281,15 +292,14 @@ def poll_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> Ht
 
 @require_POST
 @login_required
-@require_book_club_member  # type: ignore[arg-type]
-def poll_change_vote_view(request: HttpRequest, _book_club_id: str, poll_id: str) -> HttpResponse:
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def poll_change_vote_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
     """Handle changing an existing vote.
 
     Redirects to poll detail in editing mode to allow re-voting.
     """
-    book_club = request.book_club  # type: ignore[attr-defined]
-    membership = request.membership  # type: ignore[attr-defined]
-    user = membership.user
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    user = request.user
 
     # Get the poll
     poll = get_object_or_404(

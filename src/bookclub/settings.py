@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "django_watchfiles",
     "template_partials",
     "widget_tweaks",
+    "guardian",
     # django
     "django.contrib.admin",
     "django.contrib.auth",
@@ -176,6 +177,9 @@ STATICFILES_FINDERS = (
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Custom User Model
+AUTH_USER_MODEL = "core.User"
+
 # Allauth
 
 AUTHENTICATION_BACKENDS = [
@@ -183,6 +187,8 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
     # `allauth` specific authentication methods, such as login by email
     "allauth.account.auth_backends.AuthenticationBackend",
+    # django-guardian object-level permissions
+    "guardian.backends.ObjectPermissionBackend",
 ]
 
 SOCIALACCOUNT_PROVIDERS = {"google": {"APP": {"client_id": "123", "secret": "456", "key": ""}}}
