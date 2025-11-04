@@ -829,6 +829,230 @@ class Meeting(models.Model):
         return f"{self.book_club.name} - {self.book.title} on {self.meeting_at}"
 
 
+class MeetingProposalManager(models.Manager["MeetingProposal"]):
+    """Custom manager for MeetingProposal."""
+
+    def create_with_slots(  # noqa: PLR0913
+        self,
+        book_club: BookClub,
+        created_by: User,
+        title: str,
+        date_start: models.DateField,
+        date_end: models.DateField,
+        time_start: models.TimeField,
+        time_end: models.TimeField,
+        description: str = "",
+        book: Book | None = None,
+    ) -> MeetingProposal:
+        """Create a meeting proposal.
+
+        Time slots are generated dynamically based on member availability queries,
+        not pre-created in the database.
+
+        Args:
+            book_club: The book club this proposal belongs to.
+            created_by: The user creating the proposal.
+            title: Title of the meeting.
+            date_start: Start date for availability range.
+            date_end: End date for availability range.
+            time_start: Start time for each day.
+            time_end: End time for each day.
+            description: Optional description.
+            book: Optional book for this meeting.
+
+        Returns:
+            The created MeetingProposal instance.
+        """
+        return self.create(
+            book_club=book_club,
+            created_by=created_by,
+            title=title,
+            description=description,
+            date_start=date_start,
+            date_end=date_end,
+            time_start=time_start,
+            time_end=time_end,
+            book=book,
+            status=MeetingProposal.Status.OPEN,
+        )
+
+
+class MeetingProposal(TimestampedModel):
+    """Proposal for scheduling a book club meeting with when2meet-style availability tracking."""
+
+    class Status(models.TextChoices):
+        """Status choices for meeting proposals."""
+
+        DRAFT = "draft", "Draft"
+        OPEN = "open", "Open"
+        SCHEDULED = "scheduled", "Scheduled"
+        CANCELLED = "cancelled", "Cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        BookClub,
+        on_delete=models.CASCADE,
+        related_name="meeting_proposals",
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="created_meeting_proposals",
+    )
+    book = models.ForeignKey(
+        Book,
+        on_delete=models.CASCADE,
+        related_name="meeting_proposals",
+        null=True,
+        blank=True,
+    )
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    date_start = models.DateField()
+    date_end = models.DateField()
+    time_start = models.TimeField()
+    time_end = models.TimeField()
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.DRAFT,
+    )
+
+    objects = MeetingProposalManager()
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        ordering: ClassVar = ["-created_at"]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.title} for {self.book_club.name}"
+
+    def get_time_slots(self) -> list[models.DateTimeField]:
+        """Generate list of 15-minute time slots for the proposal date/time range.
+
+        Returns:
+            List of datetime objects representing each 15-minute slot.
+        """
+        from datetime import datetime, timedelta  # noqa: PLC0415
+
+        slots = []
+        current_date = self.date_start
+
+        while current_date <= self.date_end:
+            # Combine date with start time
+            current_datetime = timezone.make_aware(
+                datetime.combine(current_date, self.time_start),
+            )
+            end_datetime = timezone.make_aware(
+                datetime.combine(current_date, self.time_end),
+            )
+
+            # Generate 15-minute slots for this day
+            while current_datetime < end_datetime:
+                slots.append(current_datetime)
+                current_datetime += timedelta(minutes=15)
+
+            # Move to next day
+            from datetime import timedelta as td  # noqa: PLC0415
+
+            current_date += td(days=1)
+
+        return slots
+
+    def get_availability_summary(self) -> dict[models.DateTimeField, dict[str, int]]:
+        """Get aggregated availability counts for each time slot.
+
+        Returns:
+            Dictionary mapping datetime to counts of unavailable/available/prefer responses.
+        """
+        slots = self.get_time_slots()
+        summary = {}
+
+        for slot in slots:
+            availabilities = self.availabilities.filter(datetime=slot)
+            unavailable_level = MeetingAvailability.AvailabilityLevel.UNAVAILABLE
+            available_level = MeetingAvailability.AvailabilityLevel.AVAILABLE
+            prefer_level = MeetingAvailability.AvailabilityLevel.PREFER
+
+            summary[slot] = {
+                "unavailable": availabilities.filter(availability_level=unavailable_level).count(),
+                "available": availabilities.filter(availability_level=available_level).count(),
+                "prefer": availabilities.filter(availability_level=prefer_level).count(),
+            }
+
+        return summary
+
+    def get_best_time_slots(self, limit: int = 5) -> list[tuple[models.DateTimeField, int]]:
+        """Get the time slots with the most availability.
+
+        Scoring: prefer=2 points, available=1 point, unavailable=0 points.
+
+        Args:
+            limit: Maximum number of slots to return.
+
+        Returns:
+            List of (datetime, score) tuples sorted by score descending.
+        """
+        summary = self.get_availability_summary()
+        scored_slots = [(slot, counts["prefer"] * 2 + counts["available"]) for slot, counts in summary.items()]
+
+        # Sort by score descending, then by datetime ascending
+        scored_slots.sort(key=lambda x: (-x[1], x[0]))
+
+        return scored_slots[:limit]
+
+    def get_user_availability(self, user: User) -> dict[models.DateTimeField, int]:
+        """Get a specific user's availability for all time slots.
+
+        Args:
+            user: The user to get availability for.
+
+        Returns:
+            Dictionary mapping datetime to availability level (0/1/2).
+        """
+        availabilities = self.availabilities.filter(user=user)
+        return {avail.datetime: avail.availability_level for avail in availabilities}
+
+
+class MeetingAvailability(models.Model):
+    """User availability for specific time slots in a meeting proposal."""
+
+    class AvailabilityLevel(models.IntegerChoices):
+        """Availability level choices."""
+
+        UNAVAILABLE = 0, "Unavailable"
+        AVAILABLE = 1, "Available"
+        PREFER = 2, "Prefer"
+
+    proposal = models.ForeignKey(
+        MeetingProposal,
+        on_delete=models.CASCADE,
+        related_name="availabilities",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="meeting_availabilities",
+    )
+    datetime = models.DateTimeField()
+    availability_level = models.IntegerField(
+        choices=AvailabilityLevel.choices,
+        default=AvailabilityLevel.UNAVAILABLE,
+    )
+
+    class Meta:
+        """Meta options."""
+
+        unique_together: ClassVar = [["proposal", "user", "datetime"]]
+        verbose_name_plural = "Meeting availabilities"
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username} - {self.get_availability_level_display()} at {self.datetime}"
+
+
 class BookClubRating(models.Model):
     """User rating for a book club meeting."""
 

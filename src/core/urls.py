@@ -28,6 +28,13 @@ from core.views.book_clubs import (
     remove_admin_view,
 )
 from core.views.home import index_view, profile_view, set_timezone_view
+from core.views.meetings import (
+    meeting_proposal_availability_update_view,
+    meeting_proposal_create_view,
+    meeting_proposal_detail_view,
+    meeting_proposal_finalize_view,
+    meeting_proposal_list_view,
+)
 from core.views.polls import (
     add_poll_option_view,
     poll_change_vote_view,
@@ -65,5 +72,31 @@ urlpatterns = [
         "book-clubs/<str:book_club_id>/memberships/<str:membership_id>/remove-admin/",
         remove_admin_view,
         name="remove_admin",
+    ),
+    # Meeting proposals
+    path(
+        "book-clubs/<str:book_club_id>/meetings/proposals/",
+        meeting_proposal_list_view,
+        name="meeting_proposal_list",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/meetings/proposals/create/",
+        meeting_proposal_create_view,
+        name="meeting_proposal_create",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/meetings/proposals/<str:proposal_id>/",
+        meeting_proposal_detail_view,
+        name="meeting_proposal_detail",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/meetings/proposals/<str:proposal_id>/availability/",
+        meeting_proposal_availability_update_view,
+        name="meeting_proposal_availability_update",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/meetings/proposals/<str:proposal_id>/finalize/",
+        meeting_proposal_finalize_view,
+        name="meeting_proposal_finalize",
     ),
 ]

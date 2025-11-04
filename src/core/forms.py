@@ -10,10 +10,10 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from core.models import BookClubPoll, BookClubPollOption, User
+from core.models import Book, BookClubPoll, BookClubPollOption, User
 
 if TYPE_CHECKING:
-    from datetime import datetime
+    from datetime import date, datetime
 
     from core.models import BookClub
 
@@ -342,3 +342,140 @@ class VoteForm(forms.Form):
             option: BookClubPollOption = self.cleaned_data["option"]
             return {option.id: 1}
         return self.cleaned_data.get("ranked_options", {})
+
+
+class MeetingProposalForm(forms.Form):
+    """Form for creating a meeting proposal with date/time range for availability.
+
+    Validates that:
+    - Date range is valid (end >= start, start is today or future)
+    - Time range is valid (end > start)
+    - All fields meet requirements
+    """
+
+    title = forms.CharField(
+        max_length=255,
+        required=True,
+        error_messages={
+            "required": "Meeting title is required.",
+            "max_length": "Title cannot exceed 255 characters.",
+        },
+        widget=forms.TextInput(attrs={"placeholder": "e.g., Next Book Discussion"}),
+    )
+    description = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"placeholder": "Optional meeting description", "rows": 3}),
+    )
+    book = forms.ModelChoiceField(
+        queryset=Book.objects.all(),
+        required=False,
+        empty_label="(Optional) Select a book",
+        widget=forms.Select(attrs={"placeholder": "Select a book (optional)"}),
+    )
+    date_start = forms.DateField(
+        required=True,
+        error_messages={
+            "required": "Start date is required.",
+            "invalid": "Please enter a valid date.",
+        },
+        widget=forms.DateInput(attrs={"type": "date"}),
+        help_text="First day members can select availability",
+    )
+    date_end = forms.DateField(
+        required=True,
+        error_messages={
+            "required": "End date is required.",
+            "invalid": "Please enter a valid date.",
+        },
+        widget=forms.DateInput(attrs={"type": "date"}),
+        help_text="Last day members can select availability",
+    )
+    time_start = forms.TimeField(
+        required=True,
+        error_messages={
+            "required": "Start time is required.",
+            "invalid": "Please enter a valid time.",
+        },
+        widget=forms.TimeInput(attrs={"type": "time"}),
+        help_text="Earliest time each day",
+    )
+    time_end = forms.TimeField(
+        required=True,
+        error_messages={
+            "required": "End time is required.",
+            "invalid": "Please enter a valid time.",
+        },
+        widget=forms.TimeInput(attrs={"type": "time"}),
+        help_text="Latest time each day",
+    )
+
+    def clean_title(self) -> str:
+        """Validate and normalize the meeting title.
+
+        Returns:
+            The cleaned meeting title.
+
+        Raises:
+            ValidationError: If the title is empty after stripping whitespace.
+        """
+        title = self.cleaned_data["title"].strip()
+        if not title:
+            msg = "Meeting title cannot be empty."
+            raise ValidationError(msg)
+        return title
+
+    def clean_date_start(self) -> date:
+        """Validate that the start date is today or in the future.
+
+        Returns:
+            The cleaned start date.
+
+        Raises:
+            ValidationError: If the start date is in the past.
+        """
+        date_start = self.cleaned_data["date_start"]
+        today = timezone.now().date()
+
+        if date_start < today:
+            msg = "Start date cannot be in the past."
+            raise ValidationError(msg)
+
+        return date_start
+
+    def clean(self) -> dict[str, Any]:
+        """Validate the date and time ranges.
+
+        Returns:
+            The cleaned form data.
+
+        Raises:
+            ValidationError: If date or time ranges are invalid.
+        """
+        max_date_range_days = 30
+
+        cleaned_data = super().clean()
+        if cleaned_data is None:
+            cleaned_data = {}
+
+        date_start = cleaned_data.get("date_start")
+        date_end = cleaned_data.get("date_end")
+        time_start = cleaned_data.get("time_start")
+        time_end = cleaned_data.get("time_end")
+
+        # Validate date range
+        if date_start and date_end:
+            if date_end < date_start:
+                msg = "End date must be on or after the start date."
+                raise ValidationError(msg)
+
+            # Check for reasonable range
+            if (date_end - date_start).days > max_date_range_days:
+                msg = f"Date range cannot exceed {max_date_range_days} days."
+                raise ValidationError(msg)
+
+        # Validate time range
+        if time_start and time_end and time_end <= time_start:
+            msg = "End time must be after the start time."
+            raise ValidationError(msg)
+
+        return cleaned_data
