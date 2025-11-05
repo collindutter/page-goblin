@@ -14,9 +14,7 @@
                         {# Grid Container #}
                         {% partialdef availability-grid inline %}
                             <div id="availability-grid" class="overflow-y-auto flex-1 min-h-0">
-                                <div class="inline-block min-w-full"
-                                     style="user-select: none;
-                                            -webkit-user-select: none">
+                                <div class="inline-block min-w-full select-none">
                                     <table class="table w-full table-compact"
                                            data-signals="{dragging: false, datetimes: []}"
                                            data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
@@ -62,15 +60,15 @@
                         {% endpartialdef %}
                         <div class="flex flex-none gap-4 items-center mt-4">
                             <div class="flex gap-2 items-center">
-                                <div class="w-6 h-6 rounded border" style="background-color: white;"></div>
+                                <div class="w-6 h-6 bg-white rounded border"></div>
                                 <span class="text-xs">Unavailable</span>
                             </div>
                             <div class="flex gap-2 items-center">
-                                <div class="w-6 h-6 rounded" style="background-color: #86efac;"></div>
+                                <div class="w-6 h-6 bg-green-300 rounded"></div>
                                 <span class="text-xs">Available</span>
                             </div>
                             <div class="flex gap-2 items-center">
-                                <div class="w-6 h-6 rounded" style="background-color: #22c55e;"></div>
+                                <div class="w-6 h-6 bg-green-500 rounded"></div>
                                 <span class="text-xs">Prefer</span>
                             </div>
                         </div>
