@@ -34,7 +34,7 @@
             }
         </script>
     </head>
-    <body class="flex flex-col flex-shrink-0 min-h-screen">
+    <body class="flex flex-col h-screen">
         <a class="sr-only focus:not-sr-only" href="#content">Skip to main content</a>
         <header>
             <nav class="navbar bg-base-200">
@@ -68,10 +68,12 @@
                 </div>
             </nav>
         </header>
-        {% block body %}
-            {% block content %}
-            {% endblock content %}
-        {% endblock body %}
+        <main class="flex-1 min-h-0">
+            {% block body %}
+                {% block content %}
+                {% endblock content %}
+            {% endblock body %}
+        </main>
         {% block extra_body %}
         {% endblock extra_body %}
     </body>
