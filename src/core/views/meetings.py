@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from datastar_py import ServerSentEventGenerator as SSE
@@ -19,7 +20,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from guardian.decorators import permission_required
 
 from core.forms import MeetingProposalForm
-from core.models import BookClub, MeetingAvailability, MeetingProposal
+from core.models import BookClub, Meeting, MeetingAvailability, MeetingProposal, User
 
 logger = logging.getLogger("django")
 
@@ -37,8 +38,6 @@ def is_book_club_admin(request: HttpRequest, book_club: BookClub) -> bool:
     Returns:
         True if the user is an admin, False otherwise.
     """
-    from core.models import User  # noqa: PLC0415
-
     if not isinstance(request.user, User):
         return False
     return book_club.is_admin(request.user)
@@ -131,7 +130,6 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, propos
     time_slots = proposal.get_time_slots()
 
     # Get current user's availability
-    from core.models import User  # noqa: PLC0415
 
     user_availability = {} if not isinstance(request.user, User) else proposal.get_user_availability(request.user)
 
@@ -209,8 +207,6 @@ def meeting_proposal_availability_update_view(  # noqa: C901
         if not datetimes_list or not isinstance(datetimes_list, list):
             return JsonResponse({"error": "Missing datetimes signal"}, status=400)
 
-        from datetime import datetime  # noqa: PLC0415
-
         # Get the level for the first datetime to determine what level to set for all
         first_dt_str = datetimes_list[0]
         first_dt = datetime.fromisoformat(first_dt_str)
@@ -245,7 +241,6 @@ def meeting_proposal_availability_update_view(  # noqa: C901
             )
 
         # Prepare context for rendering partials
-        from core.models import User  # noqa: PLC0415
 
         time_slots = proposal.get_time_slots()
         user_availability = {} if not isinstance(request.user, User) else proposal.get_user_availability(request.user)
@@ -328,10 +323,6 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: str, prop
         return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
 
     try:
-        from datetime import datetime  # noqa: PLC0415
-
-        from core.models import Meeting  # noqa: PLC0415
-
         selected_datetime_str = request.POST.get("selected_datetime")
         meeting_location = request.POST.get("meeting_location", "")
 
