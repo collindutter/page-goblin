@@ -40,62 +40,62 @@
     </div>
 {% endblock content %}
 {% partialdef options-list %}
-<div id="options-list">
-    {# Add Option Card #}
-    <div class="mb-6 shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">Add Book Option</h2>
-            <form method="post"
-                  id="add-option-form"
-                  data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})"
-                  data-on:datastar-settled="$$('#add-option-form').reset()">
-                {% csrf_token %}
-                <div class="space-y-4">
-                    {% for field in option_form %}
-                        {% include "forms/field.html" %}
-                    {% endfor %}
-                </div>
-                <div class="mt-4">
-                    <button type="submit" class="btn btn-primary">Add Book</button>
-                </div>
-            </form>
+    <div id="options-list">
+        {# Add Option Card #}
+        <div class="mb-6 shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h2 class="card-title">Add Book Option</h2>
+                <form method="post"
+                      id="add-option-form"
+                      data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})"
+                      data-on:datastar-settled="$$('#add-option-form').reset()">
+                    {% csrf_token %}
+                    <div class="space-y-4">
+                        {% for field in option_form %}
+                            {% include "forms/field.html" %}
+                        {% endfor %}
+                    </div>
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">Add Book</button>
+                    </div>
+                </form>
+            </div>
         </div>
-    </div>
-    {# Current Options #}
-    <div class="shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">Book Options ({{ poll.options.all|length }})</h2>
-            {% if poll.options.all %}
-                <div class="space-y-3">
-                    {% for option in poll.options.all %}
-                        <div class="p-4 rounded-lg bg-base-200">
-                            <div class="flex gap-3 items-center">
-                                <div class="flex justify-center items-center w-10 h-10 rounded-full bg-primary text-primary-content">
-                                    <span class="font-bold">{{ option.option_index }}</span>
-                                </div>
-                                <div class="flex-1">
-                                    <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
-                                    <p class="text-sm opacity-70">by {{ option.book.author }}</p>
+        {# Current Options #}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h2 class="card-title">Book Options ({{ poll.options.all|length }})</h2>
+                {% if poll.options.all %}
+                    <div class="space-y-3">
+                        {% for option in poll.options.all %}
+                            <div class="p-4 rounded-lg bg-base-200">
+                                <div class="flex gap-3 items-center">
+                                    <div class="flex justify-center items-center w-10 h-10 rounded-full bg-primary text-primary-content">
+                                        <span class="font-bold">{{ option.option_index }}</span>
+                                    </div>
+                                    <div class="flex-1">
+                                        <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
+                                        <p class="text-sm opacity-70">by {{ option.book.author }}</p>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="py-8 text-center">
-                    <p class="text-sm opacity-70">No book options added yet. Add your first book above!</p>
-                </div>
-            {% endif %}
-            {# Actions #}
-            <div class="mt-6 card-actions">
-                <a href="{% url 'book_club_detail' book_club.id %}"
-                   class="btn btn-outline">Done</a>
-                {% if poll.options.all %}
-                    <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                       class="btn btn-primary">View Poll</a>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="py-8 text-center">
+                        <p class="text-sm opacity-70">No book options added yet. Add your first book above!</p>
+                    </div>
                 {% endif %}
+                {# Actions #}
+                <div class="mt-6 card-actions">
+                    <a href="{% url 'book_club_detail' book_club.id %}"
+                       class="btn btn-outline">Done</a>
+                    {% if poll.options.all %}
+                        <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                           class="btn btn-primary">View Poll</a>
+                    {% endif %}
+                </div>
             </div>
         </div>
     </div>
-</div>
 {% endpartialdef %}
