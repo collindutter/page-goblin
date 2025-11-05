@@ -1,57 +1,37 @@
 {% extends "base.html" %}
-{% load meeting_tags %}
-{% load partials %}
+{% load meeting_tags partials %}
 {% block content %}
-    <div class="container py-8 px-4 mx-auto">
-        <div class="mx-auto max-w-7xl">
-            {# Header #}
-            <div class="flex justify-between items-start mb-8">
-                <div>
-                    <a href="{% url 'meeting_proposal_list' book_club.id %}"
-                       class="mb-2 text-sm link link-hover">← Back to Proposals</a>
-                    <h1 class="text-4xl font-bold">{{ proposal.title }}</h1>
-                    {% if proposal.description %}<p class="mt-2 text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
-                    <div class="flex gap-2 items-center mt-3">
-                        {% if proposal.status == 'open' %}
-                            <span class="badge badge-success">Open</span>
-                        {% elif proposal.status == 'scheduled' %}
-                            <span class="badge badge-info">Scheduled</span>
-                        {% elif proposal.status == 'cancelled' %}
-                            <span class="badge badge-error">Cancelled</span>
-                        {% else %}
-                            <span class="badge badge-ghost">Draft</span>
-                        {% endif %}
-                        <span class="text-sm opacity-60">
-                            {{ proposal.date_start|date:"M d" }} - {{ proposal.date_end|date:"M d, Y" }} •
-                            {{ proposal.time_start|date:"g:i A" }} - {{ proposal.time_end|date:"g:i A" }}
-                        </span>
-                    </div>
-                </div>
-            </div>
-            <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div class="container flex flex-col py-4 px-4 mx-auto h-full">
+        <div class="flex flex-col flex-1 mx-auto max-w-7xl min-h-0">
+            <div class="grid flex-1 grid-cols-1 gap-6 min-h-0 lg:grid-cols-3">
                 {# Availability Grid #}
-                <div class="shadow lg:col-span-2 card card-border bg-base-100">
-                    <div class="card-body">
+                <div class="h-full min-h-0 shadow lg:col-span-2 card card-border bg-base-100">
+                    <div class="flex flex-col min-h-0 card-body">
                         <h2 class="card-title">Select Your Availability</h2>
-                        <p class="mb-4 text-sm opacity-70">
-                            Click cells to cycle: unavailable (white) → available (light green) → prefer (dark green)
+                        <p class="flex-none mb-2 text-xs opacity-70">
+                            Click cells to cycle through availability levels, or drag to select multiple cells at once.
                         </p>
                         {# Grid Container #}
                         {% partialdef availability-grid inline %}
-                            <div id="availability-grid" class="overflow-x-auto">
-                                <div class="inline-block min-w-full">
-                                    <table class="table w-full table-compact">
+                            <div id="availability-grid" class="overflow-y-auto flex-1 min-h-0">
+                                <div class="inline-block min-w-full"
+                                     style="user-select: none;
+                                            -webkit-user-select: none">
+                                    <table class="table w-full table-compact"
+                                           data-signals="{dragging: false, datetimes: []}"
+                                           data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
+                                           data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []">
                                         <thead>
                                             <tr>
-                                                <th class="sticky left-0 z-10 bg-base-100">Date</th>
-                                                {% for time in unique_times %}<th class="text-center whitespace-nowrap">{{ time|date:"g:i A" }}</th>{% endfor %}
+                                                <th class="sticky left-0 z-10 bg-base-100">Time</th>
+                                                {% for date in unique_dates %}<th class="text-center whitespace-nowrap">{{ date|date:"D, M d" }}</th>{% endfor %}
                                             </tr>
                                         </thead>
-                                        <tbody data-on:click="evt.target.tagName == 'BUTTON' && ($datetime = evt.target.dataset.datetime) && @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                            {% for date in unique_dates %}
+                                        <tbody>
+                                            {% for time in unique_times %}
                                                 <tr>
-                                                    <td class="sticky left-0 z-10 font-semibold whitespace-nowrap bg-base-100">{{ date|date:"D, M d" }}</td>
-                                                    {% for time in unique_times %}
+                                                    <td class="sticky left-0 z-10 font-semibold whitespace-nowrap bg-base-100">{{ time|date:"g:i A" }}</td>
+                                                    {% for date in unique_dates %}
                                                         {% with date_data=grid_data|get_item:date %}
                                                             {% with cell_data=date_data|get_item:time %}
                                                                 {% if cell_data %}
@@ -59,7 +39,11 @@
                                                                         <td class="p-0">
                                                                             <button type="button"
                                                                                     data-datetime="{{ slot.isoformat }}"
-                                                                                    class="flex justify-center items-center w-full h-12 text-xs font-semibold cursor-pointer hover:opacity-80 {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %}">
+                                                                                    data-level="{{ user_level }}"
+                                                                                    data-on:mousedown="$dragging = true; $datetimes = [evt.target.dataset.datetime]"
+                                                                                    data-on:mouseenter="$datetimes = addSlotIfDragging($dragging, $datetimes, evt.target.dataset.datetime)"
+                                                                                    data-class="{'shadow-[inset_0_0_0_2px_rgb(96_165_250)]': $datetimes.includes('{{ slot.isoformat }}')}"
+                                                                                    class="flex justify-center items-center w-full h-12 text-xs font-semibold cursor-pointer hover:opacity-80 transition-all {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %}">
                                                                                 {% with total=summary.available|add:summary.prefer %}
                                                                                     {% if total %}{{ total }}{% endif %}
                                                                                 {% endwith %}
@@ -79,7 +63,7 @@
                                 </div>
                             </div>
                         {% endpartialdef %}
-                        <div class="flex gap-4 items-center mt-4">
+                        <div class="flex flex-none gap-4 items-center mt-4">
                             <div class="flex gap-2 items-center">
                                 <div class="w-6 h-6 rounded border" style="background-color: white;"></div>
                                 <span class="text-xs">Unavailable</span>
@@ -96,7 +80,7 @@
                     </div>
                 </div>
                 {# Best Times Sidebar #}
-                <div class="space-y-4 lg:col-span-1">
+                <div class="space-y-4 min-h-0 lg:col-span-1">
                     {% partialdef best-times-sidebar inline %}
                         <div id="best-times-sidebar" class="shadow card card-border bg-base-100">
                             <div class="card-body">
@@ -161,4 +145,13 @@
             </div>
         </div>
     </div>
+    <script>
+    // Add slot to datetimes array if dragging and not already included
+    function addSlotIfDragging(dragging, datetimes, datetime) {
+        if (dragging && !datetimes.includes(datetime)) {
+            return [...datetimes, datetime];
+        }
+        return datetimes;
+    }
+    </script>
 {% endblock content %}

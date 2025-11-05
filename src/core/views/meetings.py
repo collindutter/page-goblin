@@ -183,7 +183,7 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, propos
 @require_POST
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def meeting_proposal_availability_update_view(
+def meeting_proposal_availability_update_view(  # noqa: C901
     request: HttpRequest,
     book_club_id: str,
     proposal_id: str,
@@ -191,9 +191,9 @@ def meeting_proposal_availability_update_view(
     """Handle datastar updates to user availability for a meeting proposal.
 
     Expects datastar signal:
-    - datetime: ISO format datetime string (created from button dataset)
+    - datetimes: Array of ISO format datetime strings (single or multiple)
 
-    Cycles through availability levels: 0 (unavailable) → 1 (available) → 2 (prefer) → 0
+    Sets all selected slots to the same level based on the first cell (cycles 0 → 1 → 2 → 0).
 
     Returns DatastarResponse with updated grid and best times sidebar partials.
     """
@@ -205,38 +205,44 @@ def meeting_proposal_availability_update_view(
         if not signals:
             return JsonResponse({"error": "No signals received"}, status=400)
 
-        datetime_str = signals.get("datetime")
-        if not datetime_str:
-            return JsonResponse({"error": "Missing datetime signal"}, status=400)
+        datetimes_list = signals.get("datetimes")
+        if not datetimes_list or not isinstance(datetimes_list, list):
+            return JsonResponse({"error": "Missing datetimes signal"}, status=400)
 
-        # Parse datetime
         from datetime import datetime  # noqa: PLC0415
 
-        dt = datetime.fromisoformat(datetime_str)
-        if timezone.is_naive(dt):
-            dt = timezone.make_aware(dt)
+        # Get the level for the first datetime to determine what level to set for all
+        first_dt_str = datetimes_list[0]
+        first_dt = datetime.fromisoformat(first_dt_str)
+        if timezone.is_naive(first_dt):
+            first_dt = timezone.make_aware(first_dt)
 
-        # Get current availability level, default to 0 (unavailable)
+        # Get current level of first cell
         try:
             current_availability = MeetingAvailability.objects.get(
                 proposal=proposal,
                 user=request.user,
-                datetime=dt,
+                datetime=first_dt,
             )
             current_level = current_availability.availability_level
         except MeetingAvailability.DoesNotExist:
             current_level = 0
 
-        # Calculate next level (cycle through 0 -> 1 -> 2 -> 0)
+        # Calculate next level
         next_level = (current_level + 1) % 3
 
-        # Update or create availability with next level
-        _availability, _created = MeetingAvailability.objects.update_or_create(
-            proposal=proposal,
-            user=request.user,
-            datetime=dt,
-            defaults={"availability_level": next_level},
-        )
+        # Update all selected datetimes to the same level
+        for dt_str in datetimes_list:
+            dt = datetime.fromisoformat(dt_str)
+            if timezone.is_naive(dt):
+                dt = timezone.make_aware(dt)
+
+            MeetingAvailability.objects.update_or_create(
+                proposal=proposal,
+                user=request.user,
+                datetime=dt,
+                defaults={"availability_level": next_level},
+            )
 
         # Prepare context for rendering partials
         from core.models import User  # noqa: PLC0415
