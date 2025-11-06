@@ -967,6 +967,13 @@ class Meeting(models.Model):
     )
     meeting_at = models.DateTimeField()
     meeting_location = models.CharField(max_length=500)
+    proposal = models.OneToOneField(
+        "MeetingProposal",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="meeting",
+    )
 
     def __str__(self) -> str:
         """Return string representation."""

@@ -3,6 +3,30 @@
 {% block content %}
     <div class="container flex flex-col py-4 px-4 mx-auto h-full">
         <div class="flex flex-col flex-1 mx-auto max-w-7xl min-h-0">
+            {% if proposal.status == 'scheduled' and proposal.meeting %}
+                <div class="mb-6 alert alert-success">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="w-6 h-6 stroke-current shrink-0"
+                         fill="none"
+                         viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <div class="flex-1">
+                        <h3 class="font-bold">Meeting Scheduled!</h3>
+                        <div class="mt-2 space-y-1 text-sm">
+                            <p>
+                                <strong>Date & Time:</strong> {{ proposal.meeting.meeting_at|date:"l, F j, Y" }} at {{ proposal.meeting.meeting_at|date:"g:i A" }}
+                            </p>
+                            <p>
+                                <strong>Location:</strong> {{ proposal.meeting.meeting_location }}
+                            </p>
+                            <p>
+                                <strong>Organized by:</strong> {{ proposal.meeting.in_charge_user.get_full_name|default:proposal.meeting.in_charge_user.username }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
             <div class="grid flex-1 grid-cols-1 gap-6 min-h-0 lg:grid-cols-3">
                 {# Availability Grid #}
                 <div class="h-full min-h-0 shadow lg:col-span-2 card card-border bg-base-100">

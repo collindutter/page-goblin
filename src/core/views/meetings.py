@@ -327,6 +327,7 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: str, prop
             book=proposal.book,
             meeting_at=selected_dt,
             meeting_location=meeting_location,
+            proposal=proposal,
         )
 
         # Mark proposal as scheduled
