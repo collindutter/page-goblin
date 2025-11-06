@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
-from core.forms import PollCreateForm, PollOptionForm, VoteForm
+from core.forms import PollCreateForm, PollOptionForm, PollUpdateClosingTimeForm, VoteForm
 from core.models import Book, BookClub, BookClubMembership, BookClubPoll, BookClubPollOption, BookClubPollVote
 
 logger = logging.getLogger("django")
@@ -109,6 +109,10 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
         book_club=book_club,
     )
 
+    # Format the current poll closing time for datetime-local input
+    # The input expects a naive datetime string in the format YYYY-MM-DDTHH:MM
+    current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
+
     return TemplateResponse(
         request,
         "core/poll_manage.html",
@@ -116,8 +120,62 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "book_club": book_club,
             "poll": poll,
             "option_form": PollOptionForm(),
+            "closing_time_form": PollUpdateClosingTimeForm(initial={"poll_closes_at": current_close_time}),
+            "current_utc_time": timezone.now(),
         },
     )
+
+
+@require_POST
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def poll_update_closing_time_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+    """Handle updating a poll's closing time via datastar.
+
+    Validates the new time, updates the poll, and returns the updated
+    poll details partial with a fresh form.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    poll = get_object_or_404(
+        BookClubPoll,
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    form = PollUpdateClosingTimeForm(request.POST)
+
+    if form.is_valid():
+        new_close_time = form.cleaned_data["poll_closes_at"]
+        old_close_time = poll.poll_closes_at
+
+        poll.poll_closes_at = new_close_time
+        poll.save(update_fields=["poll_closes_at"])
+
+        messages.success(
+            request,
+            f"Poll closing time updated from {old_close_time.strftime('%Y-%m-%d %H:%M UTC')} "
+            f"to {new_close_time.strftime('%Y-%m-%d %H:%M UTC')}",
+        )
+
+        # Clear the form for next update
+        form = PollUpdateClosingTimeForm(initial={"poll_closes_at": new_close_time.strftime("%Y-%m-%dT%H:%M")})
+
+        # Refetch the poll to get updated data
+        poll = get_object_or_404(
+            BookClubPoll,
+            id=poll_id,
+            book_club=book_club,
+        )
+
+    # Render poll-details partial
+    context = {
+        "book_club": book_club,
+        "poll": poll,
+        "closing_time_form": form,
+        "current_utc_time": timezone.now(),
+    }
+
+    return TemplateResponse(request, "core/poll_manage.html#poll-details", context)
 
 
 @require_POST
