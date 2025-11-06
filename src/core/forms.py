@@ -359,19 +359,11 @@ class MeetingProposalForm(forms.Form):
             "required": "Meeting title is required.",
             "max_length": "Title cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(
-            attrs={"placeholder": "e.g., Next Book Discussion", "class": "input input-bordered w-full"}
-        ),
+        widget=forms.TextInput(attrs={"placeholder": "e.g., Next Book Discussion"}),
     )
     description = forms.CharField(
         required=False,
-        widget=forms.Textarea(
-            attrs={
-                "placeholder": "Optional meeting description",
-                "rows": 3,
-                "class": "textarea textarea-bordered w-full",
-            }
-        ),
+        widget=forms.Textarea(attrs={"placeholder": "Optional meeting description", "rows": 3}),
     )
     date_start = forms.DateField(
         required=True,
@@ -379,7 +371,7 @@ class MeetingProposalForm(forms.Form):
             "required": "Start date is required.",
             "invalid": "Please enter a valid date.",
         },
-        widget=forms.DateInput(attrs={"type": "date", "class": "input input-bordered w-full"}),
+        widget=forms.DateInput(attrs={"type": "date"}),
         help_text="First day members can select availability",
     )
     date_end = forms.DateField(
@@ -388,7 +380,7 @@ class MeetingProposalForm(forms.Form):
             "required": "End date is required.",
             "invalid": "Please enter a valid date.",
         },
-        widget=forms.DateInput(attrs={"type": "date", "class": "input input-bordered w-full"}),
+        widget=forms.DateInput(attrs={"type": "date"}),
         help_text="Last day members can select availability",
     )
     # Generate hourly time choices from 12:00 AM to 11:00 PM
@@ -425,7 +417,7 @@ class MeetingProposalForm(forms.Form):
             "required": "Start time is required.",
             "invalid": "Please enter a valid time.",
         },
-        widget=forms.Select(choices=TIME_CHOICES, attrs={"class": "select select-bordered w-full"}),
+        widget=forms.Select(choices=TIME_CHOICES),
         help_text="Earliest time each day",
     )
     time_end = forms.TimeField(
@@ -435,7 +427,7 @@ class MeetingProposalForm(forms.Form):
             "required": "End time is required.",
             "invalid": "Please enter a valid time.",
         },
-        widget=forms.Select(choices=TIME_CHOICES, attrs={"class": "select select-bordered w-full"}),
+        widget=forms.Select(choices=TIME_CHOICES),
         help_text="Latest time each day",
     )
 
