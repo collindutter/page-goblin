@@ -113,7 +113,22 @@
                 <div class="shadow lg:col-span-1 card card-border bg-base-100">
                     <div class="card-body">
                         <h2 class="card-title">Meetings</h2>
-                        <p class="text-sm opacity-70">No upcoming meetings scheduled.</p>
+                        {% if upcoming_meetings %}
+                            <div class="space-y-3">
+                                {% for meeting in upcoming_meetings %}
+                                    <div class="p-3 rounded-lg border border-base-300">
+                                        <div class="mb-2 font-semibold">{{ meeting.book.title }}</div>
+                                        <div class="space-y-1 text-sm opacity-70">
+                                            <div>{{ meeting.meeting_at|date:"M d, Y - g:i A" }}</div>
+                                            {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
+                                            <div>Led by {{ meeting.in_charge_user.username }}</div>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="text-sm opacity-70">No upcoming meetings scheduled.</p>
+                        {% endif %}
                         <div class="card-actions">
                             <a href="{% url 'meeting_proposal_list' book_club.id %}"
                                class="btn btn-outline btn-sm">View Proposals</a>

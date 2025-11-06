@@ -1004,6 +1004,34 @@ class BookClubPollVoteOption(models.Model):
         return f"Rank {self.rank}: {self.option.book.title}"
 
 
+class MeetingQuerySet(models.QuerySet):
+    """Custom QuerySet for Meeting."""
+
+    def upcoming(self) -> Self:
+        """Filter to upcoming meetings (meeting_at is in the future).
+
+        Returns:
+            Filtered queryset of meetings that haven't happened yet, ordered by meeting_at.
+        """
+        return self.filter(meeting_at__gte=timezone.now()).order_by("meeting_at")
+
+
+class MeetingManager(models.Manager["Meeting"]):
+    """Custom manager for Meeting."""
+
+    def get_queryset(self) -> MeetingQuerySet:
+        """Return custom QuerySet."""
+        return MeetingQuerySet(self.model, using=self._db)
+
+    def upcoming(self) -> MeetingQuerySet:
+        """Get queryset of upcoming meetings.
+
+        Returns:
+            Queryset filtered to upcoming meetings.
+        """
+        return self.get_queryset().upcoming()
+
+
 class Meeting(models.Model):
     """Book club meeting."""
 
@@ -1032,6 +1060,8 @@ class Meeting(models.Model):
         blank=True,
         related_name="meeting",
     )
+
+    objects = MeetingManager()
 
     def __str__(self) -> str:
         """Return string representation."""

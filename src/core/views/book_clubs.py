@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from guardian.decorators import permission_required
 
 from core.forms import AddMemberForm, BookClubCreateForm, ManageMemberForm
-from core.models import BookClub, BookClubMembership, BookClubPoll
+from core.models import BookClub, BookClubMembership, BookClubPoll, Meeting
 
 logger = logging.getLogger("django")
 
@@ -79,6 +79,16 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
         .first()
     )
 
+    # Get upcoming meetings
+    upcoming_meetings = (
+        Meeting.objects.filter(book_club=book_club)
+        .upcoming()
+        .select_related(
+            "book",
+            "in_charge_user",
+        )
+    )
+
     return TemplateResponse(
         request,
         "core/book_club_detail.html",
@@ -90,6 +100,7 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "active_poll": active_poll,
             "current_book": current_book,
             "most_recent_closed_poll": most_recent_closed_poll,
+            "upcoming_meetings": upcoming_meetings,
         },
     )
 
