@@ -5,18 +5,25 @@
             <span class="label-text">{{ field.label }}</span>
         </div>
         {% if field.field.widget.input_type == "select" %}
-            {{ field | add_class:"select select-bordered w-full" }}
+            {{ field | add_class:"select select-bordered w-full validator" }}
         {% elif field.field.widget.input_type == "textarea" %}
-            {{ field | add_class:"textarea textarea-bordered w-full" }}
+            {{ field | add_class:"textarea textarea-bordered w-full validator" }}
         {% else %}
-            {{ field | add_class:"input input-bordered w-full" }}
+            {{ field | add_class:"input input-bordered w-full validator" }}
         {% endif %}
-        {% if field.help_text or field.errors %}
+        {% if field.errors %}
+            <div class="validator-hint">
+                {% for error in field.errors %}
+                    {{ error }}
+                    {% if not forloop.last %}{% endif %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="hidden validator-hint"></div>
+        {% endif %}
+        {% if field.help_text %}
             <div class="label">
-                {% if field.help_text %}<span class="label-text-alt">{{ field.help_text | safe }}</span>{% endif %}
-                {% if field.errors %}
-                    {% for error in field.errors %}<span class="label-text-alt text-error">{{ error }}</span>{% endfor %}
-                {% endif %}
+                <span class="label-text-alt">{{ field.help_text | safe }}</span>
             </div>
         {% endif %}
     </label>
