@@ -15,6 +15,34 @@
                     {% endif %}
                 </div>
             </div>
+            {# Current Book Banner #}
+            <div class="mb-8 shadow-lg card bg-primary text-primary-content">
+                <div class="card-body">
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <div class="mb-2 text-sm opacity-90">Currently Reading</div>
+                            {% if current_book %}
+                                <h2 class="mb-1 text-3xl font-bold">{{ current_book.title }}</h2>
+                                <p class="text-lg opacity-90">by {{ current_book.author }}</p>
+                            {% else %}
+                                <h2 class="mb-1 text-2xl font-bold">No book selected yet</h2>
+                                <p class="opacity-80">
+                                    {% if is_admin %}
+                                        Create a poll and select a winner to set the current book
+                                    {% else %}
+                                        The admins haven't selected a book yet
+                                    {% endif %}
+                                </p>
+                            {% endif %}
+                        </div>
+                        {% if is_admin and current_book %}
+                            <div class="card-actions">
+                                <button class="btn btn-sm btn-ghost" disabled>Change Book</button>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
             {# Main content grid #}
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 {# Configuration Card #}
