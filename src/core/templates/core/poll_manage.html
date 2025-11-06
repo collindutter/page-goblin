@@ -102,21 +102,23 @@
                 </div>
             </div>
         </div>
-        {# Update Poll Closing Time Card #}
-        <div class="mb-6 shadow card card-border bg-base-100">
-            <div class="card-body">
-                <h2 class="card-title">Update Poll Closing Time</h2>
-                <p class="mb-4 text-sm opacity-70">Current UTC time: {{ current_utc_time|date:"M d, Y g:i A" }} UTC</p>
-                <form method="post"
-                      id="update-closing-time-form"
-                      data-on:submit="@post('{% url 'poll_update_closing_time' book_club.id poll.id %}', {contentType: 'form'})">
-                    {% csrf_token %}
-                    {{ closing_time_form }}
-                    <div class="mt-4">
-                        <button type="submit" class="btn btn-primary">Update Closing Time</button>
-                    </div>
-                </form>
+        {# Update Poll Closing Time Card - only show if not in initial creation flow #}
+        {% if request.GET.new != "true" %}
+            <div class="mb-6 shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Update Poll Closing Time</h2>
+                    <p class="mb-4 text-sm opacity-70">Current UTC time: {{ current_utc_time|date:"M d, Y g:i A" }} UTC</p>
+                    <form method="post"
+                          id="update-closing-time-form"
+                          data-on:submit="@post('{% url 'poll_update_closing_time' book_club.id poll.id %}', {contentType: 'form'})">
+                        {% csrf_token %}
+                        {{ closing_time_form }}
+                        <div class="mt-4">
+                            <button type="submit" class="btn btn-primary">Update Closing Time</button>
+                        </div>
+                    </form>
+                </div>
             </div>
-        </div>
+        {% endif %}
     </div>
 {% endpartialdef %}
