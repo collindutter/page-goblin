@@ -56,6 +56,9 @@ wait_for = ["build:tailwind"]
 [tasks.makemigrations]
 run = ["uv run python src/manage.py makemigrations"]
 
+[tasks.mergemigrations]
+run = ["uv run python src/manage.py makemigrations --merge"]
+
 [tasks.migrate]
 run = ["uv run python src/manage.py migrate"]
 

@@ -18,7 +18,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from guardian.decorators import permission_required
 
 from core.forms import MeetingProposalForm
-from core.models import BookClub, Meeting, MeetingAvailability, MeetingProposal, User
+from core.models import Book, BookClub, Meeting, MeetingAvailability, MeetingProposal, User
 
 logger = logging.getLogger("django")
 
@@ -54,7 +54,7 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: str) -> Templ
     is_admin = is_book_club_admin(request, book_club)
 
     # Get all proposals, ordered by most recent
-    proposals = book_club.meeting_proposals.select_related("created_by", "book").all()
+    proposals = book_club.meeting_proposals.select_related("created_by").all()
 
     return TemplateResponse(
         request,
@@ -93,7 +93,6 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: str) -> Htt
                 date_end=form.cleaned_data["date_end"],
                 time_start=form.cleaned_data["time_start"],
                 time_end=form.cleaned_data["time_end"],
-                book=form.cleaned_data.get("book"),
             )
 
             messages.success(request, f"Meeting proposal '{proposal.title}' created successfully!")
@@ -162,6 +161,11 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, propos
                     "summary": summary,
                 }
 
+    # Get available books for finalization
+    available_books = book_club.get_available_books_for_override()
+    if book_club.current_book and book_club.current_book not in available_books:
+        available_books = available_books | Book.objects.filter(id=book_club.current_book.id)
+
     return TemplateResponse(
         request,
         "core/meetings/meeting_proposal_detail.html",
@@ -173,6 +177,7 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, propos
             "unique_times": unique_times,
             "grid_data": grid_data,
             "best_times": best_times,
+            "available_books": available_books,
         },
     )
 
@@ -297,7 +302,8 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: str, prop
 
     Expects POST data with:
     - selected_datetime: ISO format datetime string
-    - meeting_location: String location
+    - book_id: UUID of the book for this meeting
+    - meeting_location: String location (optional)
 
     Only book club admins can finalize proposals.
     """
@@ -310,10 +316,20 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: str, prop
 
     try:
         selected_datetime_str = request.POST.get("selected_datetime")
+        book_id = request.POST.get("book_id")
         meeting_location = request.POST.get("meeting_location", "")
 
-        if not selected_datetime_str or not meeting_location:
-            messages.error(request, "Please provide both a time and location.")
+        if not selected_datetime_str:
+            messages.error(request, "Please provide a date and time.")
+            return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
+
+        # Get the book - use provided book_id or default to current book
+        if book_id:
+            book = get_object_or_404(Book, id=book_id)
+        elif book_club.current_book:
+            book = book_club.current_book
+        else:
+            messages.error(request, "Please select a book for this meeting.")
             return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
 
         # Parse selected datetime
@@ -325,7 +341,7 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: str, prop
         Meeting.objects.create(
             book_club=book_club,
             in_charge_user=proposal.created_by,
-            book=proposal.book,
+            book=book,
             meeting_at=selected_dt,
             meeting_location=meeting_location,
             proposal=proposal,
