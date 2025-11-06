@@ -326,3 +326,45 @@ def poll_change_vote_view(request: HttpRequest, book_club_id: str, poll_id: str)
     # Redirect to poll detail with editing mode
     messages.info(request, "Make your changes and submit to update your vote.")
     return redirect(f"{request.path.replace('/change-vote', '')}?editing=true")
+
+
+@require_POST
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def poll_finalize_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+    """Finalize a closed poll by setting the winner as the current book.
+
+    Only accessible to admins. The poll must be closed and have a winner.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    user = request.user
+
+    # Get the poll
+    poll = get_object_or_404(
+        BookClubPoll.objects.with_options(),
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    # Validate poll is closed
+    if not poll.is_closed():
+        messages.error(request, "This poll is still active and cannot be finalized yet.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Set winner as current book
+    try:
+        winner_option, was_set = poll.set_winner_as_current_book(set_by_user=user)
+        if was_set and winner_option:
+            messages.success(
+                request,
+                f"'{winner_option.book.title}' has been set as the current book for {book_club.name}!",
+            )
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+    except PermissionError as e:
+        messages.error(request, str(e))
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Redirect to book club detail page
+    return redirect("book_club_detail", book_club_id=book_club.id)

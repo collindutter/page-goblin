@@ -58,6 +58,14 @@
                             <div class="mt-6 card-actions">
                                 <a href="{% url 'poll_manage' book_club.id poll.id %}"
                                    class="btn btn-outline">View Poll Details</a>
+                                {% if winner %}
+                                    <form method="post"
+                                          action="{% url 'poll_finalize' book_club.id poll.id %}"
+                                          class="inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-primary">Set as Current Book</button>
+                                    </form>
+                                {% endif %}
                             </div>
                         {% endif %}
                     </div>

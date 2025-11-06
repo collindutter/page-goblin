@@ -40,6 +40,7 @@ from core.views.polls import (
     poll_change_vote_view,
     poll_create_view,
     poll_detail_view,
+    poll_finalize_view,
     poll_manage_view,
     poll_vote_view,
 )
@@ -62,6 +63,11 @@ urlpatterns = [
         "book-clubs/<str:book_club_id>/polls/<str:poll_id>/change-vote/",
         poll_change_vote_view,
         name="poll_change_vote",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/polls/<str:poll_id>/finalize/",
+        poll_finalize_view,
+        name="poll_finalize",
     ),
     path(
         "book-clubs/<str:book_club_id>/memberships/<str:membership_id>/grant-admin/",
