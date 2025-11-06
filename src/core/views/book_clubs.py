@@ -53,7 +53,7 @@ def book_club_list_view(request: HttpRequest) -> TemplateResponse:
 def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
     """Render the book club detail page.
 
-    Shows configuration, members, active poll, and admin information for a specific book club.
+    Shows configuration, members, active poll, current book, and admin information for a specific book club.
     Only accessible to members of the book club.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
@@ -64,10 +64,11 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
         book_club=book_club,
     )
 
-    book_club_with_config = BookClub.objects.with_configuration().get(id=book_club_id)
+    book_club_with_config = BookClub.objects.with_configuration().with_current_book().get(id=book_club_id)
     members_data = book_club.get_members_data()
     config = book_club_with_config.get_configuration()
     active_poll = BookClubPoll.objects.get_active_poll_for_book_club(book_club)
+    current_book = book_club_with_config.current_book
 
     return TemplateResponse(
         request,
@@ -78,6 +79,7 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "members": members_data,
             "configuration": config,
             "active_poll": active_poll,
+            "current_book": current_book,
         },
     )
 
