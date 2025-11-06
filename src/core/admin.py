@@ -1,25 +1,39 @@
 """Django admin configuration for core app."""
 
 # ruff: noqa: RUF012
+from __future__ import annotations
+
 from django.contrib import admin
 
 from . import models
-
-
-class BookClubMembershipInline(admin.TabularInline):
-    """Inline admin for book club memberships."""
-
-    model = models.BookClubMembership
-    extra = 1
 
 
 @admin.register(models.BookClub)
 class BookClubAdmin(admin.ModelAdmin):
     """Admin interface for BookClub model."""
 
-    list_display = ["name", "created_at"]
+    list_display = ["name", "current_book", "created_at"]
     search_fields = ["name"]
-    inlines = [BookClubMembershipInline]
+    autocomplete_fields = ["current_book"]
+    readonly_fields = ["members"]
+
+    fieldsets = [
+        (
+            None,
+            {
+                "fields": ["name", "current_book"],
+            },
+        ),
+        (
+            "Members (read-only)",
+            {
+                "fields": ["members"],
+                "description": (
+                    "To manage memberships and admin privileges, use the BookClubMembership admin interface."
+                ),
+            },
+        ),
+    ]
 
 
 @admin.register(models.User)
@@ -44,6 +58,17 @@ class BookClubConfigurationAdmin(admin.ModelAdmin):
     """Admin interface for BookClubConfiguration model."""
 
     list_display = ["book_club", "meeting_frequency_days"]
+
+
+@admin.register(models.BookClubCurrentBookHistory)
+class BookClubCurrentBookHistoryAdmin(admin.ModelAdmin):
+    """Admin interface for BookClubCurrentBookHistory model."""
+
+    list_display = ["book_club", "book", "set_by_user", "set_from_poll", "set_at"]
+    list_filter = ["book_club", "set_at"]
+    search_fields = ["book_club__name", "book__title"]
+    date_hierarchy = "set_at"
+    readonly_fields = ["set_at"]
 
 
 @admin.register(models.Book)
