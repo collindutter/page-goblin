@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid as uuid_lib
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -359,17 +359,25 @@ class MeetingProposalForm(forms.Form):
             "required": "Meeting title is required.",
             "max_length": "Title cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "e.g., Next Book Discussion"}),
+        widget=forms.TextInput(
+            attrs={"placeholder": "e.g., Next Book Discussion", "class": "input input-bordered w-full"}
+        ),
     )
     description = forms.CharField(
         required=False,
-        widget=forms.Textarea(attrs={"placeholder": "Optional meeting description", "rows": 3}),
+        widget=forms.Textarea(
+            attrs={
+                "placeholder": "Optional meeting description",
+                "rows": 3,
+                "class": "textarea textarea-bordered w-full",
+            }
+        ),
     )
     book = forms.ModelChoiceField(
         queryset=Book.objects.all(),
         required=False,
         empty_label="(Optional) Select a book",
-        widget=forms.Select(attrs={"placeholder": "Select a book (optional)"}),
+        widget=forms.Select(attrs={"class": "select select-bordered w-full"}),
     )
     date_start = forms.DateField(
         required=True,
@@ -377,7 +385,7 @@ class MeetingProposalForm(forms.Form):
             "required": "Start date is required.",
             "invalid": "Please enter a valid date.",
         },
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=forms.DateInput(attrs={"type": "date", "class": "input input-bordered w-full"}),
         help_text="First day members can select availability",
     )
     date_end = forms.DateField(
@@ -386,16 +394,43 @@ class MeetingProposalForm(forms.Form):
             "required": "End date is required.",
             "invalid": "Please enter a valid date.",
         },
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=forms.DateInput(attrs={"type": "date", "class": "input input-bordered w-full"}),
         help_text="Last day members can select availability",
     )
+    # Generate hourly time choices from 12:00 AM to 11:00 PM
+    TIME_CHOICES: ClassVar = [
+        ("00:00:00", "12:00 AM"),
+        ("01:00:00", "1:00 AM"),
+        ("02:00:00", "2:00 AM"),
+        ("03:00:00", "3:00 AM"),
+        ("04:00:00", "4:00 AM"),
+        ("05:00:00", "5:00 AM"),
+        ("06:00:00", "6:00 AM"),
+        ("07:00:00", "7:00 AM"),
+        ("08:00:00", "8:00 AM"),
+        ("09:00:00", "9:00 AM"),
+        ("10:00:00", "10:00 AM"),
+        ("11:00:00", "11:00 AM"),
+        ("12:00:00", "12:00 PM"),
+        ("13:00:00", "1:00 PM"),
+        ("14:00:00", "2:00 PM"),
+        ("15:00:00", "3:00 PM"),
+        ("16:00:00", "4:00 PM"),
+        ("17:00:00", "5:00 PM"),
+        ("18:00:00", "6:00 PM"),
+        ("19:00:00", "7:00 PM"),
+        ("20:00:00", "8:00 PM"),
+        ("21:00:00", "9:00 PM"),
+        ("22:00:00", "10:00 PM"),
+        ("23:00:00", "11:00 PM"),
+    ]
     time_start = forms.TimeField(
         required=True,
         error_messages={
             "required": "Start time is required.",
             "invalid": "Please enter a valid time.",
         },
-        widget=forms.TimeInput(attrs={"type": "time"}),
+        widget=forms.Select(choices=TIME_CHOICES, attrs={"class": "select select-bordered w-full"}),
         help_text="Earliest time each day",
     )
     time_end = forms.TimeField(
@@ -404,7 +439,7 @@ class MeetingProposalForm(forms.Form):
             "required": "End time is required.",
             "invalid": "Please enter a valid time.",
         },
-        widget=forms.TimeInput(attrs={"type": "time"}),
+        widget=forms.Select(choices=TIME_CHOICES, attrs={"class": "select select-bordered w-full"}),
         help_text="Latest time each day",
     )
 

@@ -4,7 +4,7 @@
         {{ field | add_class:"input" }}
         <span>{{ field.label }}</span>
     </label>
-    {% if field.help_text %}<span class="label-text-alt">{{ field.help_text | safe }}</span>{% endif %}
+    {% if field.help_text %}<p class="label">{{ field.help_text | safe }}</p>{% endif %}
     {% if field.errors %}
         {% for error in field.errors %}<span class="label-text-alt text-error">{{ error }}</span>{% endfor %}
     {% endif %}
