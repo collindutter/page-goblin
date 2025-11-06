@@ -162,6 +162,37 @@
                         {% endif %}
                     </div>
                 </div>
+                {# Poll History Section #}
+                <div class="shadow lg:col-span-3 card card-border bg-base-100">
+                    <div class="card-body">
+                        <div class="flex justify-between items-center mb-4">
+                            <div>
+                                <h2 class="card-title">Poll History</h2>
+                                <p class="text-sm opacity-70">View all past book selection polls</p>
+                            </div>
+                        </div>
+                        {% if most_recent_closed_poll %}
+                            <div class="p-4 rounded-lg bg-base-200">
+                                <div class="mb-2">
+                                    <span class="badge badge-sm badge-primary">Most Recent</span>
+                                    <span class="ml-2 text-xs opacity-70">Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</span>
+                                </div>
+                                <div class="flex gap-2 mb-4">
+                                    <span class="badge badge-sm">{{ most_recent_closed_poll.get_voting_type_display }}</span>
+                                    <span class="badge badge-sm badge-ghost">{{ most_recent_closed_poll.options.all|length }} books</span>
+                                </div>
+                                <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}"
+                                   class="btn btn-sm btn-outline">View Results</a>
+                            </div>
+                        {% else %}
+                            <p class="text-sm opacity-70">No polls have closed in the last 24 hours.</p>
+                        {% endif %}
+                        <div class="mt-4 card-actions">
+                            <a href="{% url 'poll_history' book_club.id %}"
+                               class="btn btn-outline btn-sm">View All History</a>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

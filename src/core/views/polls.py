@@ -368,3 +368,44 @@ def poll_finalize_view(request: HttpRequest, book_club_id: str, poll_id: str) ->
 
     # Redirect to book club detail page
     return redirect("book_club_detail", book_club_id=book_club.id)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def poll_history_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+    """Render the poll history page.
+
+    Shows all closed polls for a book club ordered by close date (most recent first).
+    Only accessible to members of the book club.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+
+    # Get all historical (closed) polls with options and winners
+    historical_polls = BookClubPoll.objects.get_poll_history_for_book_club(book_club)
+
+    # Calculate winners for each poll
+    polls_with_winners = [
+        {
+            "poll": poll,
+            "winner": poll.calculate_winner(),
+            "has_user_voted": poll.has_user_voted(request.user),
+        }
+        for poll in historical_polls
+    ]
+
+    return TemplateResponse(
+        request,
+        "core/poll_history.html",
+        {
+            "book_club": book_club,
+            "is_admin": membership.is_admin,
+            "polls_with_winners": polls_with_winners,
+        },
+    )

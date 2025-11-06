@@ -534,6 +534,31 @@ class BookClubPollQuerySet(models.QuerySet):
             ),
         )
 
+    def closed(self) -> Self:
+        """Filter to closed polls (poll_closes_at is in the past).
+
+        Returns:
+            Filtered queryset of polls that have closed.
+        """
+        return self.filter(poll_closes_at__lte=timezone.now())
+
+    def recently_closed(self, hours: int = 24) -> Self:
+        """Filter to recently closed polls within specified hours.
+
+        Args:
+            hours: Number of hours to look back (default 24).
+
+        Returns:
+            Filtered queryset of polls closed within the time window.
+        """
+        from datetime import timedelta  # noqa: PLC0415
+
+        cutoff_time = timezone.now() - timedelta(hours=hours)
+        return self.filter(
+            poll_closes_at__lte=timezone.now(),
+            poll_closes_at__gte=cutoff_time,
+        )
+
 
 class BookClubPollManager(models.Manager["BookClubPoll"]):
     """Custom manager for BookClubPoll."""
@@ -615,6 +640,39 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         return (
             self.get_queryset().filter(book_club=book_club).active().with_options().order_by("poll_closes_at").first()
         )
+
+    def closed(self) -> BookClubPollQuerySet:
+        """Get queryset of closed polls.
+
+        Returns:
+            Queryset filtered to closed polls.
+        """
+        return self.get_queryset().closed()
+
+    def recently_closed(self, hours: int = 24) -> BookClubPollQuerySet:
+        """Get queryset of recently closed polls.
+
+        Args:
+            hours: Number of hours to look back.
+
+        Returns:
+            Queryset filtered to recently closed polls.
+        """
+        return self.get_queryset().recently_closed(hours=hours)
+
+    def get_poll_history_for_book_club(
+        self,
+        book_club: BookClub,
+    ) -> BookClubPollQuerySet:
+        """Get all closed polls for a book club ordered by close date (most recent first).
+
+        Args:
+            book_club: The book club to get poll history for.
+
+        Returns:
+            Queryset of closed polls ordered by poll_closes_at descending.
+        """
+        return self.get_queryset().filter(book_club=book_club).closed().with_options().order_by("-poll_closes_at")
 
 
 class BookClubPoll(TimestampedModel):

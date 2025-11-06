@@ -70,6 +70,15 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
     active_poll = BookClubPoll.objects.get_active_poll_for_book_club(book_club)
     current_book = book_club_with_config.current_book
 
+    # Get most recent closed poll (last 24 hours)
+    most_recent_closed_poll = (
+        BookClubPoll.objects.filter(book_club=book_club)
+        .recently_closed(hours=24)
+        .with_options()
+        .order_by("-poll_closes_at")
+        .first()
+    )
+
     return TemplateResponse(
         request,
         "core/book_club_detail.html",
@@ -80,6 +89,7 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "configuration": config,
             "active_poll": active_poll,
             "current_book": current_book,
+            "most_recent_closed_poll": most_recent_closed_poll,
         },
     )
 
