@@ -78,6 +78,7 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: str) -> Htt
     Only book club admins can create proposals.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
+    today_date = timezone.now().date().isoformat()
 
     if request.method == "POST":
         form = MeetingProposalForm(request.POST)
@@ -101,13 +102,13 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: str) -> Htt
         return TemplateResponse(
             request,
             "core/meetings/meeting_proposal_create.html",
-            {"form": form, "book_club": book_club},
+            {"form": form, "book_club": book_club, "today_date": today_date},
         )
 
     return TemplateResponse(
         request,
         "core/meetings/meeting_proposal_create.html",
-        {"form": MeetingProposalForm(), "book_club": book_club},
+        {"form": MeetingProposalForm(), "book_club": book_club, "today_date": today_date},
     )
 
 
