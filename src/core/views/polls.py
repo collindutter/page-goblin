@@ -68,7 +68,7 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
         )
 
     # GET request - show initial form with default close time
-    # Default to tomorrow at the next hour (in user's timezone)
+    # Default to tomorrow at the next hour (in UTC)
     now = timezone.now()
     tomorrow = now + timedelta(days=1)
     # Round up to the next hour
@@ -76,12 +76,17 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     if tomorrow.minute > 0 or tomorrow.second > 0:
         next_hour += timedelta(hours=1)
 
+    # Format the datetime for datetime-local input (without timezone info)
+    # The form will interpret this as UTC
+    default_close_time = next_hour.strftime("%Y-%m-%dT%H:%M")
+
     return TemplateResponse(
         request,
         "core/poll_create.html",
         {
-            "form": PollCreateForm(initial={"poll_closes_at": next_hour}),
+            "form": PollCreateForm(initial={"poll_closes_at": default_close_time}),
             "book_club": book_club,
+            "current_utc_time": now,
         },
     )
 
