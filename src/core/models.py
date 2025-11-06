@@ -52,6 +52,10 @@ class BookClubQuerySet(models.QuerySet):
             ),
         )
 
+    def with_current_book(self) -> Self:
+        """Eagerly load current book."""
+        return self.select_related("current_book")
+
 
 class BookClubManager(models.Manager["BookClub"]):
     """Custom manager for BookClub."""
@@ -67,6 +71,10 @@ class BookClubManager(models.Manager["BookClub"]):
     def with_members(self) -> BookClubQuerySet:
         """Get queryset with members eagerly loaded."""
         return self.get_queryset().with_members()
+
+    def with_current_book(self) -> BookClubQuerySet:
+        """Get queryset with current book eagerly loaded."""
+        return self.get_queryset().with_current_book()
 
     def create_with_admin(
         self,
@@ -109,6 +117,13 @@ class BookClub(TimestampedModel):
         User,
         through="BookClubMembership",
         related_name="book_clubs",
+    )
+    current_book = models.ForeignKey(
+        "Book",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="current_for_book_clubs",
     )
 
     objects = BookClubManager()
@@ -211,6 +226,109 @@ class BookClub(TimestampedModel):
             The book club configuration if it exists, None otherwise.
         """
         return getattr(self, "configuration", None)
+
+    def set_current_book(
+        self,
+        book: Book,
+        set_by_user: User,
+        poll: BookClubPoll | None = None,
+    ) -> Self:
+        """Set the current book for this book club and record in history.
+
+        Args:
+            book: The book to set as current.
+            set_by_user: The admin user setting the book.
+            poll: Optional poll that resulted in this book being selected.
+
+        Returns:
+            The updated BookClub instance.
+
+        Raises:
+            PermissionError: If the user is not an admin of this book club.
+        """
+        if not self.is_admin(set_by_user):
+            msg = f"{set_by_user.username} is not an admin of this book club."
+            raise PermissionError(msg)
+
+        with transaction.atomic():
+            self.current_book = book
+            self.save(update_fields=["current_book", "updated_at"])
+
+            BookClubCurrentBookHistory.objects.create(
+                book_club=self,
+                book=book,
+                set_by_user=set_by_user,
+                set_from_poll=poll,
+            )
+
+        return self
+
+    def get_available_books_for_override(self) -> models.QuerySet[Book]:
+        """Get books that appeared in past polls for this club.
+
+        Returns books that can be selected for manual override, ordered by
+        most recent poll appearance.
+
+        Returns:
+            QuerySet of Book objects that appeared in this club's polls.
+        """
+        return (
+            Book.objects.filter(poll_options__poll__book_club=self)
+            .distinct()
+            .order_by("-poll_options__poll__poll_closes_at")
+        )
+
+    def get_current_book_history(self) -> models.QuerySet[BookClubCurrentBookHistory]:
+        """Get the history of current book changes with eager loading.
+
+        Returns:
+            QuerySet of history entries ordered by most recent first.
+        """
+        return self.current_book_history.select_related(
+            "book",
+            "set_by_user",
+            "set_from_poll",
+        )
+
+
+class BookClubCurrentBookHistory(models.Model):
+    """History of current book changes for a book club."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        BookClub,
+        on_delete=models.CASCADE,
+        related_name="current_book_history",
+    )
+    book = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="book_club_history",
+    )
+    set_by_user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="book_club_book_changes",
+    )
+    set_from_poll = models.ForeignKey(
+        "BookClubPoll",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="current_book_selections",
+    )
+    set_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        """Meta options."""
+
+        ordering: ClassVar = ["-set_at"]
+        verbose_name_plural = "Book club current book histories"
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        source = f"from poll {self.set_from_poll.id}" if self.set_from_poll else "manually"
+        return f"{self.book_club.name} - {self.book.title} set {source} by {self.set_by_user.username}"
 
 
 class BookClubMembershipQuerySet(models.QuerySet):
@@ -648,6 +766,32 @@ class BookClubPoll(TimestampedModel):
 
         # Return the last remaining option
         return remaining_options.pop() if remaining_options else None
+
+    def set_winner_as_current_book(self, set_by_user: User) -> tuple[BookClubPollOption | None, bool]:
+        """Calculate the poll winner and set it as the book club's current book.
+
+        Args:
+            set_by_user: The admin user setting the current book.
+
+        Returns:
+            Tuple of (winning_option, was_set) where was_set is True if successfully set.
+
+        Raises:
+            PermissionError: If the user is not an admin of the book club.
+            ValueError: If the poll has no winner (no votes or options).
+        """
+        winner_option = self.calculate_winner()
+        if not winner_option:
+            msg = "Cannot set current book: poll has no winner"
+            raise ValueError(msg)
+
+        self.book_club.set_current_book(
+            book=winner_option.book,
+            set_by_user=set_by_user,
+            poll=self,
+        )
+
+        return (winner_option, True)
 
 
 class BookClubPollOption(models.Model):
