@@ -1,2 +1,8 @@
 @import "tailwindcss";
 @plugin "daisyui";
+
+@layer components {
+  #content a:not(.btn) {
+    @apply link;
+  }
+}
