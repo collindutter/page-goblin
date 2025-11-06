@@ -17,7 +17,7 @@
                         {# Title Field #}
                         <div class="form-control">
                             <label class="label" for="{{ form.title.id_for_label }}">
-                                <span class="label-text font-semibold">Meeting Title</span>
+                                <span class="font-semibold label-text">Meeting Title</span>
                             </label>
                             {{ form.title }}
                             {% if form.title.errors %}
@@ -29,16 +29,9 @@
                         {# Description Field #}
                         <div class="form-control">
                             <label class="label" for="{{ form.description.id_for_label }}">
-                                <span class="label-text font-semibold">Description (Optional)</span>
+                                <span class="font-semibold label-text">Description (Optional)</span>
                             </label>
                             {{ form.description }}
-                        </div>
-                        {# Book Field #}
-                        <div class="form-control">
-                            <label class="label" for="{{ form.book.id_for_label }}">
-                                <span class="label-text font-semibold">Book (Optional)</span>
-                            </label>
-                            {{ form.book }}
                         </div>
                         {# Date Range Fields #}
                         <div class="space-y-4">

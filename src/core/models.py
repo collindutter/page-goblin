@@ -966,7 +966,7 @@ class Meeting(models.Model):
         related_name="meetings",
     )
     meeting_at = models.DateTimeField()
-    meeting_location = models.CharField(max_length=500)
+    meeting_location = models.CharField(max_length=500, blank=True, default="")
     proposal = models.OneToOneField(
         "MeetingProposal",
         on_delete=models.SET_NULL,
@@ -993,7 +993,6 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
         time_start: models.TimeField,
         time_end: models.TimeField,
         description: str = "",
-        book: Book | None = None,
     ) -> MeetingProposal:
         """Create a meeting proposal.
 
@@ -1009,7 +1008,6 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
             time_start: Start time for each day.
             time_end: End time for each day.
             description: Optional description.
-            book: Optional book for this meeting.
 
         Returns:
             The created MeetingProposal instance.
@@ -1023,7 +1021,6 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
             date_end=date_end,
             time_start=time_start,
             time_end=time_end,
-            book=book,
             status=MeetingProposal.Status.OPEN,
         )
 
@@ -1049,13 +1046,6 @@ class MeetingProposal(TimestampedModel):
         User,
         on_delete=models.CASCADE,
         related_name="created_meeting_proposals",
-    )
-    book = models.ForeignKey(
-        Book,
-        on_delete=models.CASCADE,
-        related_name="meeting_proposals",
-        null=True,
-        blank=True,
     )
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True, default="")

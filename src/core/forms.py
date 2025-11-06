@@ -10,7 +10,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from core.models import Book, BookClubPoll, BookClubPollOption, User
+from core.models import BookClubPoll, BookClubPollOption, User
 
 if TYPE_CHECKING:
     from datetime import date, datetime
@@ -373,12 +373,6 @@ class MeetingProposalForm(forms.Form):
             }
         ),
     )
-    book = forms.ModelChoiceField(
-        queryset=Book.objects.all(),
-        required=False,
-        empty_label="(Optional) Select a book",
-        widget=forms.Select(attrs={"class": "select select-bordered w-full"}),
-    )
     date_start = forms.DateField(
         required=True,
         error_messages={
@@ -426,6 +420,7 @@ class MeetingProposalForm(forms.Form):
     ]
     time_start = forms.TimeField(
         required=True,
+        initial="19:00:00",
         error_messages={
             "required": "Start time is required.",
             "invalid": "Please enter a valid time.",
@@ -435,6 +430,7 @@ class MeetingProposalForm(forms.Form):
     )
     time_end = forms.TimeField(
         required=True,
+        initial="21:00:00",
         error_messages={
             "required": "End time is required.",
             "invalid": "Please enter a valid time.",
