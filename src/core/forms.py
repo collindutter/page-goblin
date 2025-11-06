@@ -136,8 +136,7 @@ class PollCreateForm(forms.Form):
 
     Simplified form that only captures the basic poll information.
     Poll options are added separately after creation.
-    Django automatically converts between UTC and the user's timezone
-    based on the timezone activated in the request.
+    All times are stored and displayed in UTC.
     """
 
     voting_type = forms.ChoiceField(
@@ -153,26 +152,26 @@ class PollCreateForm(forms.Form):
             "invalid": "Please enter a valid date and time.",
         },
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
-        help_text="Time is in your local timezone",
+        help_text="Time is in UTC",
     )
 
     def clean_poll_closes_at(self) -> datetime:
         """Validate that the poll close datetime is in the future.
 
-        Django automatically handles timezone conversion based on the
-        activated timezone. The datetime-local input sends naive datetime
-        which Django interprets in the activated timezone (user's timezone).
+        The datetime-local input sends naive datetime which is interpreted as UTC.
 
         Returns:
-            The cleaned poll close datetime (timezone-aware).
+            The cleaned poll close datetime (timezone-aware in UTC).
 
         Raises:
             ValidationError: If the datetime is not in the future.
         """
         poll_closes_at = self.cleaned_data["poll_closes_at"]
 
-        # Django's forms.DateTimeField automatically makes the datetime
-        # timezone-aware using the currently activated timezone
+        # Make the datetime timezone-aware in UTC if it's naive
+        if timezone.is_naive(poll_closes_at):
+            poll_closes_at = timezone.make_aware(poll_closes_at, timezone=timezone.utc)
+
         # Validate it's in the future
         if poll_closes_at <= timezone.now():
             msg = "Poll close date must be in the future."
