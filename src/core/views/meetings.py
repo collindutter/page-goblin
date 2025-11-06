@@ -7,13 +7,11 @@ import logging
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from datastar_py import ServerSentEventGenerator as SSE
-from datastar_py.django import DatastarResponse, read_signals
+from datastar_py.django import read_signals
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -185,7 +183,7 @@ def meeting_proposal_availability_update_view(  # noqa: C901
     request: HttpRequest,
     book_club_id: str,
     proposal_id: str,
-) -> DatastarResponse | JsonResponse:
+) -> TemplateResponse | JsonResponse:
     """Handle datastar updates to user availability for a meeting proposal.
 
     Expects datastar signal:
@@ -278,24 +276,11 @@ def meeting_proposal_availability_update_view(  # noqa: C901
             "best_times": best_times,
         }
 
-        # Render both partials
-        grid_html = render_to_string(
-            "core/meetings/meeting_proposal_detail.html#availability-grid",
-            context,
-            request=request,
-        )
-        sidebar_html = render_to_string(
-            "core/meetings/meeting_proposal_detail.html#best-times-sidebar",
-            context,
-            request=request,
-        )
-
         # Return multiple partials in a single response
-        return DatastarResponse(
-            [
-                SSE.patch_elements(grid_html),
-                SSE.patch_elements(sidebar_html),
-            ]
+        return TemplateResponse(
+            request,
+            "core/meetings/meeting_proposal_detail.html",
+            context,
         )
 
     except (json.JSONDecodeError, ValueError, KeyError) as e:
