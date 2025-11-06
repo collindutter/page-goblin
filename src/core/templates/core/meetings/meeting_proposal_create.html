@@ -15,88 +15,23 @@
                           class="space-y-6">
                         {% csrf_token %}
                         {# Title Field #}
-                        <div class="form-control">
-                            <label class="label" for="{{ form.title.id_for_label }}">
-                                <span class="font-semibold label-text">Meeting Title</span>
-                            </label>
-                            {{ form.title }}
-                            {% if form.title.errors %}
-                                <label class="label">
-                                    <span class="label-text-alt text-error">{{ form.title.errors.0 }}</span>
-                                </label>
-                            {% endif %}
-                        </div>
+                        {{ form.title.as_field_group }}
                         {# Description Field #}
-                        <div class="form-control">
-                            <label class="label" for="{{ form.description.id_for_label }}">
-                                <span class="font-semibold label-text">Description (Optional)</span>
-                            </label>
-                            {{ form.description }}
-                        </div>
+                        {{ form.description.as_field_group }}
                         {# Date Range Fields #}
                         <div class="space-y-4">
                             <h3 class="text-lg font-semibold">What dates might work?</h3>
                             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div class="form-control">
-                                    <label class="label" for="{{ form.date_start.id_for_label }}">
-                                        <span class="label-text">Start Date</span>
-                                    </label>
-                                    {{ form.date_start }}
-                                    {% if form.date_start.help_text %}
-                                        <label class="label">
-                                            <span class="label-text-alt">{{ form.date_start.help_text }}</span>
-                                        </label>
-                                    {% endif %}
-                                    {% if form.date_start.errors %}
-                                        <label class="label">
-                                            <span class="label-text-alt text-error">{{ form.date_start.errors.0 }}</span>
-                                        </label>
-                                    {% endif %}
-                                </div>
-                                <div class="form-control">
-                                    <label class="label" for="{{ form.date_end.id_for_label }}">
-                                        <span class="label-text">End Date</span>
-                                    </label>
-                                    {{ form.date_end }}
-                                    {% if form.date_end.help_text %}
-                                        <label class="label">
-                                            <span class="label-text-alt">{{ form.date_end.help_text }}</span>
-                                        </label>
-                                    {% endif %}
-                                    {% if form.date_end.errors %}
-                                        <label class="label">
-                                            <span class="label-text-alt text-error">{{ form.date_end.errors.0 }}</span>
-                                        </label>
-                                    {% endif %}
-                                </div>
+                                {{ form.date_start.as_field_group }}
+                                {{ form.date_end.as_field_group }}
                             </div>
                         </div>
                         {# Time Range Fields #}
                         <div class="space-y-4">
                             <h3 class="text-lg font-semibold">What times might work?</h3>
                             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div class="form-control">
-                                    <label class="label" for="{{ form.time_start.id_for_label }}">
-                                        <span class="label-text">No earlier than:</span>
-                                    </label>
-                                    {{ form.time_start }}
-                                    {% if form.time_start.errors %}
-                                        <label class="label">
-                                            <span class="label-text-alt text-error">{{ form.time_start.errors.0 }}</span>
-                                        </label>
-                                    {% endif %}
-                                </div>
-                                <div class="form-control">
-                                    <label class="label" for="{{ form.time_end.id_for_label }}">
-                                        <span class="label-text">No later than:</span>
-                                    </label>
-                                    {{ form.time_end }}
-                                    {% if form.time_end.errors %}
-                                        <label class="label">
-                                            <span class="label-text-alt text-error">{{ form.time_end.errors.0 }}</span>
-                                        </label>
-                                    {% endif %}
-                                </div>
+                                {{ form.time_start.as_field_group }}
+                                {{ form.time_end.as_field_group }}
                             </div>
                         </div>
                         {# Info Alert #}
