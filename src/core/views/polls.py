@@ -56,7 +56,8 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
             )
 
             messages.success(request, "Poll created! Now add book options.")
-            return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+            # Add query param to indicate this is a new poll (don't show closing time editor yet)
+            return redirect(f"/book-clubs/{book_club.id}/polls/{poll.id}/manage/?new=true")
 
         return TemplateResponse(
             request,
