@@ -180,6 +180,54 @@ class PollCreateForm(forms.Form):
         return poll_closes_at
 
 
+class PollUpdateClosingTimeForm(forms.Form):
+    """Form for updating a poll's closing time.
+
+    Allows admins to modify when an active poll closes.
+    All times are stored and displayed in UTC.
+    """
+
+    poll_closes_at = forms.DateTimeField(
+        required=True,
+        label="Poll Closes At",
+        error_messages={
+            "required": "Poll close date/time is required.",
+            "invalid": "Please enter a valid date and time.",
+        },
+        widget=forms.DateTimeInput(
+            attrs={
+                "type": "datetime-local",
+                "class": "input input-bordered w-full",
+            }
+        ),
+        help_text="Time is in UTC",
+    )
+
+    def clean_poll_closes_at(self) -> datetime:
+        """Validate that the poll close datetime is in the future.
+
+        The datetime-local input sends naive datetime which is interpreted as UTC.
+
+        Returns:
+            The cleaned poll close datetime (timezone-aware in UTC).
+
+        Raises:
+            ValidationError: If the datetime is not in the future.
+        """
+        poll_closes_at = self.cleaned_data["poll_closes_at"]
+
+        # Make the datetime timezone-aware in UTC if it's naive
+        if timezone.is_naive(poll_closes_at):
+            poll_closes_at = timezone.make_aware(poll_closes_at, timezone=timezone.utc)
+
+        # Validate it's in the future
+        if poll_closes_at <= timezone.now():
+            msg = "Poll close date must be in the future."
+            raise ValidationError(msg)
+
+        return poll_closes_at
+
+
 class PollOptionForm(forms.Form):
     """Form for adding a poll option (book) to an existing poll."""
 
