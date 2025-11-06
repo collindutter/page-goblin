@@ -9,7 +9,6 @@ dependencies = [
   "datastar-py>=0.7.0",
   "django>=5.2.7",
   "django-allauth[socialaccount]>=65.12.1",
-  "django-brotli>=0.3.0",
   "django-browser-reload>=1.21.0",
   "django-compressor>=4.5.1",
   "django-guardian>=3.2.0",
