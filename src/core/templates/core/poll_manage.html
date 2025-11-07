@@ -15,12 +15,10 @@
                     <div class="mb-6 shadow card card-border bg-base-100">
                         <div class="card-body">
                             <h2 class="card-title">Add Book Option</h2>
-                            <form method="post"
-                                  id="add-option-form"
-                                  data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})"
-                                  data-on:datastar-settled="$$('#add-option-form').reset()">
+                            <form id="add-option-form"
+                                  data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})">
                                 {% csrf_token %}
-                                {% for field in option_form %}{{ field.as_field_group }}{% endfor %}
+                                {{ option_form }}
                                 <div class="mt-4">
                                     <button type="submit" class="btn btn-primary">Add Book</button>
                                 </div>
