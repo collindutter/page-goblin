@@ -207,6 +207,7 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
         book = Book.objects.create(
             title=form.cleaned_data["title"],
             author=form.cleaned_data["author"],
+            url=form.cleaned_data["url"],
         )
         BookClubPollOption.objects.create(
             poll=poll,

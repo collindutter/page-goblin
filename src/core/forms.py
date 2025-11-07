@@ -231,12 +231,24 @@ class PollOptionForm(forms.Form):
     )
     author = forms.CharField(
         max_length=255,
-        required=True,
+        required=False,
         error_messages={
-            "required": "Author name is required.",
             "max_length": "Author name cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Author name"}),
+        widget=forms.TextInput(attrs={"placeholder": "Author name (optional)"}),
+    )
+    url = forms.URLField(
+        max_length=500,
+        required=False,
+        error_messages={
+            "invalid": "Please enter a valid URL.",
+            "max_length": "URL cannot exceed 500 characters.",
+        },
+        widget=forms.URLInput(attrs={"placeholder": "Book URL (optional)"}),
+        help_text=(
+            'Find books on <a href="https://www.goodreads.com/search" target="_blank" '
+            'rel="noopener noreferrer" class="link link-primary">Goodreads</a>'
+        ),
     )
 
 

@@ -500,11 +500,14 @@ class Book(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     title = models.CharField(max_length=500)
-    author = models.CharField(max_length=255)
+    author = models.CharField(max_length=255, blank=True, default="")
+    url = models.URLField(blank=True, max_length=500)
 
     def __str__(self) -> str:
         """Return string representation."""
-        return f"{self.title} by {self.author}"
+        if self.author:
+            return f"{self.title} by {self.author}"
+        return self.title
 
 
 class BookClubPollQuerySet(models.QuerySet):
