@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.template.response import TemplateResponse
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from core.forms import UserProfileForm
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -26,17 +29,61 @@ async def index_view(request: HttpRequest) -> TemplateResponse:
     )
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 @login_required
-async def profile_view(request: HttpRequest) -> TemplateResponse:
-    """Render the user profile page.
+def profile_view(request: HttpRequest) -> TemplateResponse:
+    """Render the user profile page and handle profile updates.
 
-    Requires authentication. Displays basic user information.
+    GET: Display user profile with editable form for first/last name.
+    POST: Process form submission and update user profile.
+
+    Returns a full page on GET or partial update on POST via Datastar.
     """
+    if request.method == "POST":
+        form = UserProfileForm(request.POST)
+        if form.is_valid():
+            # Update user's first and last name
+            request.user.first_name = form.cleaned_data["first_name"]
+            request.user.last_name = form.cleaned_data["last_name"]
+            request.user.save()
+            messages.success(request, "Profile updated successfully!")
+
+            # Return partial update for the profile info section
+            return TemplateResponse(
+                request,
+                "core/profile.html#profile-info",
+                {
+                    "form": form,
+                },
+            )
+
+        # Form has errors - return partial with error messages
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, str(error))
+
+        return TemplateResponse(
+            request,
+            "core/profile.html#profile-info",
+            {
+                "form": form,
+            },
+        )
+
+    # GET request - show the form with current values
+    form = UserProfileForm(
+        initial={
+            "first_name": request.user.first_name,
+            "last_name": request.user.last_name,
+        }
+    )
+
     return TemplateResponse(
         request,
         "core/profile.html",
-        {},
+        {
+            "form": form,
+        },
     )
 
 

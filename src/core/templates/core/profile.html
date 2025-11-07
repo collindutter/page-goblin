@@ -1,34 +1,52 @@
 {% extends "base.html" %}
+{% load partials %}
 {% block content %}
     <div class="container py-8 px-4 mx-auto">
         <div class="mx-auto max-w-2xl">
             <div class="shadow card card-border bg-base-100">
                 <div class="card-body">
                     <h2 class="card-title">Profile</h2>
-                    <div class="space-y-4">
-                        <div>
-                            <label class="label">
-                                <span class="font-semibold label-text">Username</span>
-                            </label>
-                            <p class="text-lg">{{ user.username }}</p>
+                    {% partialdef profile-info inline %}
+                        <div id="profile-info" class="space-y-4">
+                            <div>
+                                <label class="label">
+                                    <span class="font-semibold label-text">Username</span>
+                                </label>
+                                <p class="text-lg text-base-content">{{ user.username }}</p>
+                                <p class="mt-1 text-sm opacity-60">Username cannot be changed</p>
+                            </div>
+                            {% if user.email %}
+                                <div>
+                                    <label class="label">
+                                        <span class="font-semibold label-text">Email</span>
+                                    </label>
+                                    <p class="text-lg text-base-content">{{ user.email }}</p>
+                                </div>
+                            {% endif %}
+                            <div class="divider"></div>
+                            <form method="post"
+                                  data-on:submit="@post('{% url 'account_profile' %}', {contentType: 'form'})"
+                                  class="space-y-4">
+                                {% csrf_token %}
+                                <div>
+                                    <label for="{{ form.first_name.id_for_label }}" class="label">
+                                        <span class="font-semibold label-text">First Name</span>
+                                    </label>
+                                    {{ form.first_name }}
+                                </div>
+                                <div>
+                                    <label for="{{ form.last_name.id_for_label }}" class="label">
+                                        <span class="font-semibold label-text">Last Name</span>
+                                    </label>
+                                    {{ form.last_name }}
+                                </div>
+                                <div class="flex gap-2">
+                                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                                </div>
+                            </form>
                         </div>
-                        {% if user.email %}
-                            <div>
-                                <label class="label">
-                                    <span class="font-semibold label-text">Email</span>
-                                </label>
-                                <p class="text-lg">{{ user.email }}</p>
-                            </div>
-                        {% endif %}
-                        {% if user.first_name or user.last_name %}
-                            <div>
-                                <label class="label">
-                                    <span class="font-semibold label-text">Name</span>
-                                </label>
-                                <p class="text-lg">{{ user.first_name }} {{ user.last_name }}</p>
-                            </div>
-                        {% endif %}
-                    </div>
+                    {% endpartialdef %}
+                    <div class="divider"></div>
                     <div class="card-actions">
                         {% url 'account_email' as email_url_ %}
                         {% url 'socialaccount_connections' as socialaccount_url_ %}

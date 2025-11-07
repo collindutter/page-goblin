@@ -589,3 +589,38 @@ class RateBookForm(forms.Form):
             }
         ),
     )
+
+
+class UserProfileForm(forms.Form):
+    """Form for updating user profile information (first and last name).
+
+    Allows users to modify their changeable attributes while
+    username remains read-only.
+    """
+
+    first_name = forms.CharField(
+        max_length=150,
+        required=False,
+        error_messages={
+            "max_length": "First name cannot exceed 150 characters.",
+        },
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "First name",
+                "class": "input input-bordered w-full",
+            }
+        ),
+    )
+    last_name = forms.CharField(
+        max_length=150,
+        required=False,
+        error_messages={
+            "max_length": "Last name cannot exceed 150 characters.",
+        },
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "Last name",
+                "class": "input input-bordered w-full",
+            }
+        ),
+    )
