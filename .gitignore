@@ -371,3 +371,4 @@ staticfiles/
 
 *.env
 src/db.sqlite3
+.playwright-mcp
