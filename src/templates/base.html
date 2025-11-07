@@ -1,6 +1,6 @@
 {% load compress static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-preserve-attr="data-theme">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -37,6 +37,14 @@
                         // Silently fail - not critical
                     });
                 }
+            }
+        </script>
+        <script>
+            // Required else the theme will be lost on D* fat replaces
+            if (localStorage.getItem("theme") === null) {
+                document.documentElement.setAttribute("data-theme", "light");
+            } else {
+                document.documentElement.setAttribute("data-theme",localStorage.getItem("theme"));
             }
         </script>
     </head>
