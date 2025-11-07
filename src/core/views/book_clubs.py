@@ -12,7 +12,7 @@ from django.template.response import TemplateResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
-from core.forms import AddMemberForm, BookClubCreateForm, ManageMemberForm
+from core.forms import AddMemberForm, BookClubCreateForm
 from core.models import BookClub, BookClubMembership, BookClubPoll, Meeting
 
 logger = logging.getLogger("django")
@@ -157,7 +157,6 @@ def book_club_manage_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "book_club": book_club,
             "memberships": all_memberships,
             "add_member_form": AddMemberForm(),
-            "manage_member_form": ManageMemberForm(),
         },
     )
 
@@ -191,21 +190,18 @@ def add_member_view(request: HttpRequest, book_club_id: str) -> TemplateResponse
 def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
     """Handle granting admin privileges via datastar.
 
-    Validates the form, grants admin, and returns an updated members list fragment.
+    Uses the membership_id from the URL to grant admin privileges.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    form = ManageMemberForm(request.POST)
 
-    if form.is_valid():
-        membership_id = form.cleaned_data["membership_id"]
-        try:
-            member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
-            if member.grant_admin():
-                messages.success(request, f"{member.user.username} is now an admin!")
-            else:
-                messages.info(request, f"{member.user.username} is already an admin.")
-        except BookClubMembership.DoesNotExist:
-            messages.error(request, "Member not found.")
+    try:
+        member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
+        if member.grant_admin():
+            messages.success(request, f"{member.user.username} is now an admin!")
+        else:
+            messages.info(request, f"{member.user.username} is already an admin.")
+    except BookClubMembership.DoesNotExist:
+        messages.error(request, "Member not found.")
 
     # Render members-list partial
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
@@ -220,7 +216,7 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
 def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
     """Handle removing admin privileges via datastar.
 
-    Validates the form, removes admin, and returns an updated members list fragment.
+    Uses the membership_id from the URL to remove admin privileges.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     username = str(request.user)
@@ -231,21 +227,17 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
     )
     requesting_user = membership.user
 
-    form = ManageMemberForm(request.POST)
-
-    if form.is_valid():
-        membership_id = form.cleaned_data["membership_id"]
+    try:
+        member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
         try:
-            member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
-            try:
-                if member.remove_admin(requesting_user):
-                    messages.success(request, f"{member.user.username} is no longer an admin.")
-                else:
-                    messages.info(request, f"{member.user.username} is not an admin.")
-            except PermissionError as e:
-                messages.error(request, str(e))
-        except BookClubMembership.DoesNotExist:
-            messages.error(request, "Member not found.")
+            if member.remove_admin(requesting_user):
+                messages.success(request, f"{member.user.username} is no longer an admin.")
+            else:
+                messages.info(request, f"{member.user.username} is not an admin.")
+        except PermissionError as e:
+            messages.error(request, str(e))
+    except BookClubMembership.DoesNotExist:
+        messages.error(request, "Member not found.")
 
     # Render members-list partial
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
