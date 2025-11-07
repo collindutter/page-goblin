@@ -1,6 +1,6 @@
 {% load allauth %}
 {% if attrs.type == "checkbox" or attrs.type == "radio" %}
-    <div class="mb-3 form-control">
+    <div class="mb-3">
         <label class="gap-2 justify-start cursor-pointer label">
             <input {% if attrs.required %}required{% endif %}
                    name="{{ attrs.name }}"
@@ -9,17 +9,15 @@
                    {% if attrs.value is not None %}value="{{ attrs.value }}"{% endif %}
                    {% if attrs.disabled %}disabled{% endif %}
                    type="{{ attrs.type }}">
-            <span class="label-text">{% slot label %}{% endslot %}</span>
+            <span>{% slot label %}{% endslot %}</span>
         </label>
         {% if slots.help_text %}
-            <label class="label">
-                <span class="label-text-alt">{% slot help_text %}{% endslot %}</span>
-            </label>
+            <p class="break-words label">{% slot help_text %}{% endslot %}</p>
         {% endif %}
     </div>
 {% elif attrs.type == "textarea" %}
-    <div class="mb-3 form-control">
-        <label class="floating-label">
+    <div class="mb-3">
+        <label class="floating-label {% if attrs.errors %}validator{% endif %}">
             <textarea {% if attrs.required %}required{% endif %}
                       {% if attrs.rows %}rows="{{ attrs.rows }}"{% endif %}
                       class="textarea"
@@ -29,6 +27,14 @@
                       {% if attrs.disabled %}disabled{% endif %}>{% slot value %}{% endslot %}</textarea>
             <span>{% slot label %}{% endslot %}</span>
         </label>
+        {% if attrs.errors %}
+            {% for error in attrs.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
+        {% else %}
+            <div class="hidden validator-hint"></div>
+        {% endif %}
+        {% if slots.help_text %}
+            <p class="break-words label">{% slot help_text %}{% endslot %}</p>
+        {% endif %}
     </div>
 {% elif attrs.type == "hidden" %}
     <input {% if attrs.required %}required{% endif %}
@@ -37,8 +43,8 @@
            {% if attrs.value is not None %}value="{{ attrs.value }}"{% endif %}
            type="hidden">
 {% elif attrs.type == "select" %}
-    <div class="mb-3 form-control">
-        <label class="floating-label">
+    <div class="mb-3">
+        <label class="floating-label {% if attrs.errors %}validator{% endif %}">
             <select id="{{ attrs.id }}" name="{{ attrs.name }}" class="select">
                 {% for option in attrs.choices %}
                     <option {% if option.0 == attrs.value %}selected{% endif %}
@@ -47,14 +53,22 @@
             </select>
             <span>{% slot label %}{% endslot %}</span>
         </label>
+        {% if attrs.errors %}
+            {% for error in attrs.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
+        {% else %}
+            <div class="hidden validator-hint"></div>
+        {% endif %}
+        {% if slots.help_text %}
+            <p class="break-words label">{% slot help_text %}{% endslot %}</p>
+        {% endif %}
     </div>
 {% else %}
-    <div class="mb-3 form-control">
-        <label class="floating-label">
+    <div class="mb-3">
+        <label class="floating-label {% if attrs.errors %}validator{% endif %}">
             <input {% if attrs.required %}required{% endif %}
                    name="{{ attrs.name }}"
                    {% if attrs.placeholder %}placeholder="{{ attrs.placeholder }}"{% endif %}
-                   class="input {% if attrs.errors %}input-error{% endif %}"
+                   class="input"
                    id="{{ attrs.id }}"
                    {% if attrs.readonly %}readonly{% endif %}
                    {% if attrs.disabled %}disabled{% endif %}
@@ -65,20 +79,13 @@
                    type="{{ attrs.type }}">
             <span>{% slot label %}{% endslot %}</span>
         </label>
+        {% if attrs.errors %}
+            {% for error in attrs.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
+        {% else %}
+            <div class="hidden validator-hint"></div>
+        {% endif %}
         {% if slots.help_text %}
-            <label class="label">
-                <span class="label-text-alt">
-                    {% slot help_text %}
-                {% endslot %}
-            </span>
-        </label>
-    {% endif %}
-    {% if attrs.errors %}
-        {% for error in attrs.errors %}
-            <label class="label">
-                <span class="label-text-alt text-error" role="alert">{{ error }}</span>
-            </label>
-        {% endfor %}
-    {% endif %}
-</div>
+            <p class="break-words label">{% slot help_text %}{% endslot %}</p>
+        {% endif %}
+    </div>
 {% endif %}
