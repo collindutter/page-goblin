@@ -6,9 +6,13 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from datastar_py import ServerSentEventGenerator as SSE
+from datastar_py.consts import ElementPatchMode
+from datastar_py.django import DatastarResponse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect
+from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -182,7 +186,7 @@ def poll_update_closing_time_view(request: HttpRequest, book_club_id: str, poll_
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> DatastarResponse:
     """Handle adding a poll option via datastar.
 
     Validates the form, creates the book and poll option, and returns
@@ -233,7 +237,9 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
         "option_form": form,
     }
 
-    return TemplateResponse(request, "core/poll_manage.html#options-list", context)
+    partial = render_to_string("core/poll_manage.html#options-list", context, request=request)
+    # Default mode is morph which preserves input values
+    return DatastarResponse([SSE.patch_elements(partial, mode=ElementPatchMode.REPLACE)])
 
 
 @require_GET
