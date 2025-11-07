@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from datastar_py.django import read_signals
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
@@ -23,7 +23,7 @@ from core.models import Book, BookClub, Meeting, MeetingAvailability, MeetingPro
 logger = logging.getLogger("django")
 
 if TYPE_CHECKING:
-    from django.http import HttpRequest, HttpResponse
+    from django.http import HttpRequest
 
 
 def is_book_club_admin(request: HttpRequest, book_club: BookClub) -> bool:
@@ -431,3 +431,34 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: str, prop
         logger.exception("Error finalizing meeting proposal")
         messages.error(request, f"Error finalizing meeting: {e}")
         return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_ics_download_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> HttpResponse:  # noqa: ARG001
+    """Download ICS calendar file for a meeting.
+
+    Args:
+        request: The HTTP request.
+        book_club_id: The book club ID.
+        meeting_id: The meeting ID.
+
+    Returns:
+        HttpResponse with ICS file content.
+    """
+    meeting = Meeting.objects.select_related("book_club", "book").get(
+        id=meeting_id,
+        book_club_id=book_club_id,
+    )
+
+    ics_content = meeting.generate_ics()
+
+    # Create a safe filename from book club and book title
+    safe_book_club = "".join(c if c.isalnum() else "-" for c in meeting.book_club.name).lower()
+    safe_book = "".join(c if c.isalnum() else "-" for c in meeting.book.title).lower()
+    filename = f"{safe_book_club}-{safe_book}.ics"
+
+    response = HttpResponse(ics_content, content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = f'inline; filename="{filename}"'
+    return response
