@@ -182,10 +182,94 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, propos
     )
 
 
+def _bulk_update_availabilities(
+    proposal: MeetingProposal,
+    user: User,
+    datetimes: list[datetime],
+    availability_level: int,
+) -> None:
+    """Bulk update or create availability records for the given datetimes.
+
+    Args:
+        proposal: The meeting proposal.
+        user: The user whose availability to update.
+        datetimes: List of datetime objects to update.
+        availability_level: The availability level to set.
+    """
+    # Fetch existing records in one query
+    existing_availabilities = MeetingAvailability.objects.filter(
+        proposal=proposal,
+        user=user,
+        datetime__in=datetimes,
+    )
+
+    # Update existing records
+    existing_datetimes = set()
+    records_to_update = []
+    for avail in existing_availabilities:
+        avail.availability_level = availability_level
+        records_to_update.append(avail)
+        existing_datetimes.add(avail.datetime)
+
+    if records_to_update:
+        MeetingAvailability.objects.bulk_update(records_to_update, ["availability_level"])
+
+    # Create new records for datetimes that don't exist yet
+    new_datetimes = [dt for dt in datetimes if dt not in existing_datetimes]
+    if new_datetimes:
+        new_records = [
+            MeetingAvailability(
+                proposal=proposal,
+                user=user,
+                datetime=dt,
+                availability_level=availability_level,
+            )
+            for dt in new_datetimes
+        ]
+        MeetingAvailability.objects.bulk_create(new_records)
+
+
+def _build_availability_grid_data(
+    time_slots: list,  # type: ignore[type-arg]
+    user_availability: dict,  # type: ignore[type-arg]
+    availability_summary: dict,  # type: ignore[type-arg]
+) -> tuple[list, list, dict]:
+    """Build the grid data structure for the availability template.
+
+    Args:
+        time_slots: List of all time slots in the proposal.
+        user_availability: Dictionary mapping datetime to user's availability level.
+        availability_summary: Dictionary mapping datetime to aggregated counts.
+
+    Returns:
+        Tuple of (unique_dates, unique_times, grid_data).
+    """
+    unique_dates = sorted({slot.date() for slot in time_slots})
+    unique_times = sorted({slot.time() for slot in time_slots})
+
+    grid_data = {}
+    for date in unique_dates:
+        grid_data[date] = {}
+        for time in unique_times:
+            matching_slot = next(
+                (s for s in time_slots if s.date() == date and s.time() == time),
+                None,
+            )
+            if matching_slot:
+                summary = availability_summary.get(matching_slot, {"unavailable": 0, "available": 0, "prefer": 0})
+                grid_data[date][time] = {
+                    "slot": matching_slot,
+                    "user_level": user_availability.get(matching_slot, 0),
+                    "summary": summary,
+                }
+
+    return unique_dates, unique_times, grid_data
+
+
 @require_POST
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def meeting_proposal_availability_update_view(  # noqa: C901
+def meeting_proposal_availability_update_view(
     request: HttpRequest,
     book_club_id: str,
     proposal_id: str,
@@ -231,46 +315,35 @@ def meeting_proposal_availability_update_view(  # noqa: C901
         # Calculate next level
         next_level = (current_level + 1) % 3
 
-        # Update all selected datetimes to the same level
+        # Parse all datetimes once
+        parsed_datetimes = []
         for dt_str in datetimes_list:
             dt = datetime.fromisoformat(dt_str)
             if timezone.is_naive(dt):
                 dt = timezone.make_aware(dt)
+            parsed_datetimes.append(dt)
 
-            MeetingAvailability.objects.update_or_create(
-                proposal=proposal,
-                user=request.user,
-                datetime=dt,
-                defaults={"availability_level": next_level},
-            )
+        # Bulk update/create availability records
+        # View is login_required so request.user is guaranteed to be a User instance
+        if not isinstance(request.user, User):
+            return JsonResponse({"error": "Authentication required"}, status=401)
+        _bulk_update_availabilities(proposal, request.user, parsed_datetimes, next_level)
 
         # Prepare context for rendering partials
-
         time_slots = proposal.get_time_slots()
         user_availability = {} if not isinstance(request.user, User) else proposal.get_user_availability(request.user)
+        # Cache the availability summary to avoid duplicate queries
         availability_summary = proposal.get_availability_summary()
-        best_times = proposal.get_best_time_slots(limit=5)
+        # Pass cached summary to avoid re-querying
+        best_times = proposal.get_best_time_slots(limit=5, summary=availability_summary)
         is_admin = is_book_club_admin(request, book_club)
 
-        # Organize slots by date and time for grid
-        unique_dates = sorted({slot.date() for slot in time_slots})
-        unique_times = sorted({slot.time() for slot in time_slots})
-
-        grid_data = {}
-        for date in unique_dates:
-            grid_data[date] = {}
-            for time in unique_times:
-                matching_slot = next(
-                    (s for s in time_slots if s.date() == date and s.time() == time),
-                    None,
-                )
-                if matching_slot:
-                    summary = availability_summary.get(matching_slot, {"unavailable": 0, "available": 0, "prefer": 0})
-                    grid_data[date][time] = {
-                        "slot": matching_slot,
-                        "user_level": user_availability.get(matching_slot, 0),
-                        "summary": summary,
-                    }
+        # Build grid data structure for template
+        unique_dates, unique_times, grid_data = _build_availability_grid_data(
+            time_slots,
+            user_availability,
+            availability_summary,
+        )
 
         context = {
             "book_club": book_club,
