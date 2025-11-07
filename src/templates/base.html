@@ -94,6 +94,7 @@
                             <option value="silk">Silk</option>
                         </select>
                         {% if user.is_authenticated %}
+                            <a href="{% url 'account_profile' %}" class="btn btn-neutral btn-sm">View Profile</a>
                             {% url 'account_email' as email_url_ %}
                             {% url 'socialaccount_connections' as socialaccount_url_ %}
                             {% if email_url_ or socialaccount_url_ %}
