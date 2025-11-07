@@ -118,5 +118,12 @@
         </main>
         {% block extra_body %}
         {% endblock extra_body %}
+        {% if messages %}
+            <div id="toast-container" class="toast toast-bottom toast-end">
+                {% for message in messages %}
+                    {% include "core/_toast.html" %}
+                {% endfor %}
+            </div>
+        {% endif %}
     </body>
 </html>
