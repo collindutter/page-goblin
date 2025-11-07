@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections import defaultdict
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from django.contrib.auth.models import AbstractUser
@@ -1197,34 +1198,50 @@ class MeetingProposal(TimestampedModel):
             Dictionary mapping datetime to counts of unavailable/available/prefer responses.
         """
         slots = self.get_time_slots()
+
+        # Fetch all availabilities for this proposal in ONE query instead of N queries
+        all_availabilities = self.availabilities.values("datetime", "availability_level")
+
+        # Group by datetime and availability_level in Python
+        counts_by_slot: dict[models.DateTimeField, dict[int, int]] = defaultdict(lambda: defaultdict(int))
+        for avail in all_availabilities:
+            counts_by_slot[avail["datetime"]][avail["availability_level"]] += 1
+
+        # Build the summary dictionary with proper level names
+        unavailable_level = MeetingAvailability.AvailabilityLevel.UNAVAILABLE
+        available_level = MeetingAvailability.AvailabilityLevel.AVAILABLE
+        prefer_level = MeetingAvailability.AvailabilityLevel.PREFER
+
         summary = {}
-
         for slot in slots:
-            availabilities = self.availabilities.filter(datetime=slot)
-            unavailable_level = MeetingAvailability.AvailabilityLevel.UNAVAILABLE
-            available_level = MeetingAvailability.AvailabilityLevel.AVAILABLE
-            prefer_level = MeetingAvailability.AvailabilityLevel.PREFER
-
+            slot_counts = counts_by_slot[slot]
             summary[slot] = {
-                "unavailable": availabilities.filter(availability_level=unavailable_level).count(),
-                "available": availabilities.filter(availability_level=available_level).count(),
-                "prefer": availabilities.filter(availability_level=prefer_level).count(),
+                "unavailable": slot_counts[unavailable_level],
+                "available": slot_counts[available_level],
+                "prefer": slot_counts[prefer_level],
             }
 
         return summary
 
-    def get_best_time_slots(self, limit: int = 5) -> list[tuple[models.DateTimeField, int]]:
+    def get_best_time_slots(
+        self,
+        limit: int = 5,
+        summary: dict[models.DateTimeField, dict[str, int]] | None = None,
+    ) -> list[tuple[models.DateTimeField, int]]:
         """Get the time slots with the most availability.
 
         Scoring: prefer=2 points, available=1 point, unavailable=0 points.
 
         Args:
             limit: Maximum number of slots to return.
+            summary: Optional pre-computed availability summary to avoid re-querying.
 
         Returns:
             List of (datetime, score) tuples sorted by score descending.
         """
-        summary = self.get_availability_summary()
+        if summary is None:
+            summary = self.get_availability_summary()
+
         scored_slots = [(slot, counts["prefer"] * 2 + counts["available"]) for slot, counts in summary.items()]
 
         # Sort by score descending, then by datetime ascending
@@ -1276,6 +1293,10 @@ class MeetingAvailability(models.Model):
 
         unique_together: ClassVar = [["proposal", "user", "datetime"]]
         verbose_name_plural = "Meeting availabilities"
+        indexes: ClassVar = [
+            models.Index(fields=["proposal", "datetime"]),
+            models.Index(fields=["proposal", "datetime", "availability_level"]),
+        ]
 
     def __str__(self) -> str:
         """Return string representation."""
