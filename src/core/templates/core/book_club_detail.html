@@ -143,7 +143,13 @@
                                             <td>
                                                 <div class="font-medium">{{ member.user.username }}</div>
                                             </td>
-                                            <td>{{ member.user.email }}</td>
+                                            <td>
+                                                {% if member.user.first_name or member.user.last_name %}
+                                                    {{ member.user.first_name }} {{ member.user.last_name }}
+                                                {% else %}
+                                                    <span class="opacity-60">Not set</span>
+                                                {% endif %}
+                                            </td>
                                             <td>
                                                 {% if member.is_admin %}
                                                     <span class="badge badge-primary badge-sm">Admin</span>
