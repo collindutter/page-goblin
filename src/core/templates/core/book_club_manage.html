@@ -21,62 +21,60 @@
                     </form>
                 </div>
             </div>
-            {% partialdef members-list inline %}
-                <div id="members-list">
-                    {# Current Members #}
-                    <div class="shadow card card-border bg-base-100">
-                        <div class="card-body">
-                            <h2 class="card-title">Current Members ({{ memberships|length }})</h2>
-                            <div class="overflow-x-auto">
-                                <table class="table table-zebra">
-                                    <thead>
+            <div id="members-list">
+                {# Current Members #}
+                <div class="shadow card card-border bg-base-100">
+                    <div class="card-body">
+                        <h2 class="card-title">Current Members ({{ memberships|length }})</h2>
+                        <div class="overflow-x-auto">
+                            <table class="table table-zebra">
+                                <thead>
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>Display Name</th>
+                                        <th>Role</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for membership in memberships %}
                                         <tr>
-                                            <th>Username</th>
-                                            <th>Display Name</th>
-                                            <th>Role</th>
-                                            <th>Actions</th>
+                                            <td>
+                                                <div class="font-medium">{{ membership.user.username }}</div>
+                                            </td>
+                                            <td>{{ membership.user.email }}</td>
+                                            <td>
+                                                {% if membership.is_admin %}
+                                                    <span class="badge badge-primary badge-sm">Admin</span>
+                                                {% else %}
+                                                    <span class="badge badge-ghost badge-sm">Member</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if not membership.is_admin %}
+                                                    <button type="button"
+                                                            class="btn btn-outline btn-xs"
+                                                            data-on:click="@patch('{% url 'grant_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                        Make Admin
+                                                    </button>
+                                                {% elif membership.user.username != user.username %}
+                                                    <button type="button"
+                                                            class="btn btn-outline btn-xs"
+                                                            data-on:click="@patch('{% url 'remove_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                        Remove Admin
+                                                    </button>
+                                                {% else %}
+                                                    <span class="text-xs opacity-50">You</span>
+                                                {% endif %}
+                                            </td>
                                         </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for membership in memberships %}
-                                            <tr>
-                                                <td>
-                                                    <div class="font-medium">{{ membership.user.username }}</div>
-                                                </td>
-                                                <td>{{ membership.user.email }}</td>
-                                                <td>
-                                                    {% if membership.is_admin %}
-                                                        <span class="badge badge-primary badge-sm">Admin</span>
-                                                    {% else %}
-                                                        <span class="badge badge-ghost badge-sm">Member</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td>
-                                                    {% if not membership.is_admin %}
-                                                        <button type="button"
-                                                                class="btn btn-outline btn-xs"
-                                                                data-on:click="@patch('{% url 'grant_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                            Make Admin
-                                                        </button>
-                                                    {% elif membership.user.username != user.username %}
-                                                        <button type="button"
-                                                                class="btn btn-outline btn-xs"
-                                                                data-on:click="@patch('{% url 'remove_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                            Remove Admin
-                                                        </button>
-                                                    {% else %}
-                                                        <span class="text-xs opacity-50">You</span>
-                                                    {% endif %}
-                                                </td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
-            {% endpartialdef %}
+            </div>
         </div>
     </div>
 {% endblock content %}

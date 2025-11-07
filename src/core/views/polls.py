@@ -180,7 +180,7 @@ def poll_update_closing_time_view(request: HttpRequest, book_club_id: str, poll_
         "current_utc_time": timezone.now(),
     }
 
-    return TemplateResponse(request, "core/poll_manage.html#poll-details", context)
+    return TemplateResponse(request, "core/poll_manage.html", context)
 
 
 @require_POST
@@ -237,7 +237,7 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
         "option_form": form,
     }
 
-    partial = render_to_string("core/poll_manage.html#options-list", context, request=request)
+    partial = render_to_string("core/poll_manage.html", context, request=request)
     # Default mode is morph which preserves input values
     return DatastarResponse([SSE.patch_elements(partial, mode=ElementPatchMode.REPLACE)])
 

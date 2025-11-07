@@ -9,104 +9,100 @@
                 <h1 class="text-4xl font-bold">Manage Poll Options</h1>
                 <p class="mt-2 text-sm opacity-70">Add book options for members to vote on</p>
             </div>
-            {% partialdef options-list inline %}
-                <div id="options-list">
-                    {# Add Option Card #}
+            <div id="options-list">
+                {# Add Option Card #}
+                <div class="mb-6 shadow card card-border bg-base-100">
+                    <div class="card-body">
+                        <h2 class="card-title">Add Book Option</h2>
+                        <form id="add-option-form"
+                              data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})">
+                            {% csrf_token %}
+                            {{ option_form }}
+                            <div class="mt-4">
+                                <button type="submit" class="btn btn-primary">Add Book</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                {# Current Options #}
+                <div class="shadow card card-border bg-base-100">
+                    <div class="card-body">
+                        <h2 class="card-title">Book Options ({{ poll.options.all|length }})</h2>
+                        {% if poll.options.all %}
+                            <div class="space-y-3">
+                                {% for option in poll.options.all %}
+                                    <div class="p-4 rounded-lg bg-base-200">
+                                        <div class="flex gap-3 items-center">
+                                            <div class="flex justify-center items-center w-10 h-10 rounded-full bg-primary text-primary-content">
+                                                <span class="font-bold">{{ option.option_index }}</span>
+                                            </div>
+                                            <div class="flex-1">
+                                                <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
+                                                {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
+                                                {% if option.book.url %}
+                                                    <a href="{{ option.book.url }}"
+                                                       target="_blank"
+                                                       rel="noopener noreferrer"
+                                                       class="text-sm link link-primary">View on external site →</a>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="py-8 text-center">
+                                <p class="text-sm opacity-70">No book options added yet. Add your first book above!</p>
+                            </div>
+                        {% endif %}
+                        {# Actions #}
+                        <div class="mt-6 card-actions">
+                            <a href="{% url 'book_club_detail' book_club.id %}"
+                               class="btn btn-outline">Done</a>
+                            {% if poll.options.all %}
+                                <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                                   class="btn btn-primary">View Poll</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="poll-details">
+                {# Poll Information Card #}
+                <div class="mb-6 shadow card card-border bg-base-100">
+                    <div class="card-body">
+                        <h2 class="card-title">Poll Details</h2>
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div>
+                                <div class="text-sm opacity-70">Voting Type</div>
+                                <div class="font-semibold">{{ poll.get_voting_type_display }}</div>
+                            </div>
+                            <div>
+                                <div class="text-sm opacity-70">Poll Closes</div>
+                                <div class="font-semibold">{{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {# Update Poll Closing Time Card - only show if not in initial creation flow #}
+                {% if request.GET.new != "true" %}
                     <div class="mb-6 shadow card card-border bg-base-100">
                         <div class="card-body">
-                            <h2 class="card-title">Add Book Option</h2>
-                            <form id="add-option-form"
-                                  data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})">
+                            <h2 class="card-title">Update Poll Closing Time</h2>
+                            <p class="mb-4 text-sm opacity-70">Current UTC time: {{ current_utc_time|date:"M d, Y g:i A" }} UTC</p>
+                            <form method="post"
+                                  id="update-closing-time-form"
+                                  data-on:submit="@post('{% url 'poll_update_closing_time' book_club.id poll.id %}', {contentType: 'form'})">
                                 {% csrf_token %}
-                                {{ option_form }}
+                                {{ closing_time_form }}
                                 <div class="mt-4">
-                                    <button type="submit" class="btn btn-primary">Add Book</button>
+                                    <button type="submit" class="btn btn-primary">Update Closing Time</button>
                                 </div>
                             </form>
                         </div>
                     </div>
-                    {# Current Options #}
-                    <div class="shadow card card-border bg-base-100">
-                        <div class="card-body">
-                            <h2 class="card-title">Book Options ({{ poll.options.all|length }})</h2>
-                            {% if poll.options.all %}
-                                <div class="space-y-3">
-                                    {% for option in poll.options.all %}
-                                        <div class="p-4 rounded-lg bg-base-200">
-                                            <div class="flex gap-3 items-center">
-                                                <div class="flex justify-center items-center w-10 h-10 rounded-full bg-primary text-primary-content">
-                                                    <span class="font-bold">{{ option.option_index }}</span>
-                                                </div>
-                                                <div class="flex-1">
-                                                    <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
-                                                    {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
-                                                    {% if option.book.url %}
-                                                        <a href="{{ option.book.url }}"
-                                                           target="_blank"
-                                                           rel="noopener noreferrer"
-                                                           class="text-sm link link-primary">View on external site →</a>
-                                                    {% endif %}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    {% endfor %}
-                                </div>
-                            {% else %}
-                                <div class="py-8 text-center">
-                                    <p class="text-sm opacity-70">No book options added yet. Add your first book above!</p>
-                                </div>
-                            {% endif %}
-                            {# Actions #}
-                            <div class="mt-6 card-actions">
-                                <a href="{% url 'book_club_detail' book_club.id %}"
-                                   class="btn btn-outline">Done</a>
-                                {% if poll.options.all %}
-                                    <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                                       class="btn btn-primary">View Poll</a>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            {% endpartialdef %}
-            {% partialdef poll-details inline %}
-                <div id="poll-details">
-                    {# Poll Information Card #}
-                    <div class="mb-6 shadow card card-border bg-base-100">
-                        <div class="card-body">
-                            <h2 class="card-title">Poll Details</h2>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <div class="text-sm opacity-70">Voting Type</div>
-                                    <div class="font-semibold">{{ poll.get_voting_type_display }}</div>
-                                </div>
-                                <div>
-                                    <div class="text-sm opacity-70">Poll Closes</div>
-                                    <div class="font-semibold">{{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    {# Update Poll Closing Time Card - only show if not in initial creation flow #}
-                    {% if request.GET.new != "true" %}
-                        <div class="mb-6 shadow card card-border bg-base-100">
-                            <div class="card-body">
-                                <h2 class="card-title">Update Poll Closing Time</h2>
-                                <p class="mb-4 text-sm opacity-70">Current UTC time: {{ current_utc_time|date:"M d, Y g:i A" }} UTC</p>
-                                <form method="post"
-                                      id="update-closing-time-form"
-                                      data-on:submit="@post('{% url 'poll_update_closing_time' book_club.id poll.id %}', {contentType: 'form'})">
-                                    {% csrf_token %}
-                                    {{ closing_time_form }}
-                                    <div class="mt-4">
-                                        <button type="submit" class="btn btn-primary">Update Closing Time</button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    {% endif %}
-                </div>
-            {% endpartialdef %}
+                {% endif %}
+            </div>
         </div>
     </div>
 {% endblock content %}
