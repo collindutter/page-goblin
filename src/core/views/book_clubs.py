@@ -252,7 +252,7 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
 
     # Render members-list partial
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
-    context = {"book_club": book_club, "memberships": all_memberships}
+    context = {"book_club": book_club, "memberships": all_memberships, "add_member_form": AddMemberForm()}
 
     return TemplateResponse(request, "core/book_club_manage.html", context)
 
@@ -288,7 +288,7 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
 
     # Render members-list partial
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
-    context = {"book_club": book_club, "memberships": all_memberships}
+    context = {"book_club": book_club, "memberships": all_memberships, "add_member_form": AddMemberForm()}
 
     return TemplateResponse(request, "core/book_club_manage.html", context)
 
