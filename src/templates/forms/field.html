@@ -1,21 +1,18 @@
 {% load widget_tweaks %}
 {% if not field.is_hidden %}
-    <div class="w-full">
-        <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {% if field.field.widget.input_type == "select" %}
-            {{ field | add_class:"select select-bordered w-full validator" }}
-        {% elif field.field.widget.input_type == "textarea" %}
-            {{ field | add_class:"textarea textarea-bordered w-full validator" }}
-        {% else %}
-            {{ field | add_class:"input input-bordered w-full validator" }}
-        {% endif %}
+    <div class="mb-3 w-full">
+        <label class="floating-label {% if field.errors %}validator{% endif %}">
+            {% if field.field.widget.input_type == "select" %}
+                {{ field | add_class:"select" }}
+            {% elif field.field.widget.input_type == "textarea" %}
+                {{ field | add_class:"textarea" }}
+            {% else %}
+                {{ field | add_class:"input" }}
+            {% endif %}
+            <span>{{ field.label }}</span>
+        </label>
         {% if field.errors %}
-            <div class="break-words validator-hint">
-                {% for error in field.errors %}
-                    {{ error }}
-                    {% if not forloop.last %}{% endif %}
-                {% endfor %}
-            </div>
+            {% for error in field.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
         {% else %}
             <div class="hidden validator-hint"></div>
         {% endif %}
