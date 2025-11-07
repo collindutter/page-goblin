@@ -12,7 +12,7 @@
             <span>{% slot label %}{% endslot %}</span>
         </label>
         {% if slots.help_text %}
-            <p class="break-words label">{% slot help_text %}{% endslot %}</p>
+            <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
         {% endif %}
     </div>
 {% elif attrs.type == "textarea" %}
@@ -33,7 +33,7 @@
             <div class="hidden validator-hint"></div>
         {% endif %}
         {% if slots.help_text %}
-            <p class="break-words label">{% slot help_text %}{% endslot %}</p>
+            <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
         {% endif %}
     </div>
 {% elif attrs.type == "hidden" %}
@@ -59,7 +59,7 @@
             <div class="hidden validator-hint"></div>
         {% endif %}
         {% if slots.help_text %}
-            <p class="break-words label">{% slot help_text %}{% endslot %}</p>
+            <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
         {% endif %}
     </div>
 {% else %}
@@ -85,7 +85,7 @@
             <div class="hidden validator-hint"></div>
         {% endif %}
         {% if slots.help_text %}
-            <p class="break-words label">{% slot help_text %}{% endslot %}</p>
+            <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
         {% endif %}
     </div>
 {% endif %}
