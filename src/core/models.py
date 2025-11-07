@@ -80,7 +80,6 @@ class BookClubManager(models.Manager["BookClub"]):
     def create_with_admin(
         self,
         name: str,
-        meeting_frequency_days: int,
         admin_user: User,
     ) -> BookClub:
         """Create a new book club with configuration and admin user.
@@ -89,7 +88,6 @@ class BookClubManager(models.Manager["BookClub"]):
 
         Args:
             name: The name of the book club.
-            meeting_frequency_days: Days between meetings.
             admin_user: The user who will be the initial admin.
 
         Returns:
@@ -99,7 +97,6 @@ class BookClubManager(models.Manager["BookClub"]):
             book_club = self.create(name=name)
             BookClubConfiguration.objects.create(
                 book_club=book_club,
-                meeting_frequency_days=meeting_frequency_days,
             )
             BookClubMembership.objects.create(
                 user=admin_user,
@@ -492,7 +489,6 @@ class BookClubConfiguration(TimestampedModel):
         primary_key=True,
         related_name="configuration",
     )
-    meeting_frequency_days = models.IntegerField()
 
     def __str__(self) -> str:
         """Return string representation."""

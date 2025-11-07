@@ -57,7 +57,7 @@ class BookClubMembershipAdmin(admin.ModelAdmin):
 class BookClubConfigurationAdmin(admin.ModelAdmin):
     """Admin interface for BookClubConfiguration model."""
 
-    list_display = ["book_club", "meeting_frequency_days"]
+    list_display = ["book_club"]
 
 
 @admin.register(models.BookClubCurrentBookHistory)
