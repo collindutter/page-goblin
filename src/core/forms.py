@@ -21,8 +21,7 @@ if TYPE_CHECKING:
 class BookClubCreateForm(forms.Form):
     """Form for creating a new book club with configuration.
 
-    Validates book club name and meeting frequency, ensuring that
-    the frequency is a positive integer representing days between meetings.
+    Validates book club name.
     """
 
     name = forms.CharField(
@@ -33,16 +32,6 @@ class BookClubCreateForm(forms.Form):
             "max_length": "Book club name cannot exceed 255 characters.",
         },
         widget=forms.TextInput(attrs={"placeholder": "Enter book club name"}),
-    )
-    meeting_frequency_days = forms.IntegerField(
-        min_value=1,
-        required=True,
-        error_messages={
-            "required": "Meeting frequency is required.",
-            "min_value": "Meeting frequency must be a positive number.",
-            "invalid": "Meeting frequency must be a valid number.",
-        },
-        widget=forms.NumberInput(attrs={"placeholder": "Days between meetings"}),
     )
 
     def clean_name(self) -> str:

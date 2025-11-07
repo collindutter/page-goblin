@@ -46,25 +46,12 @@
             </div>
             {# Main content grid #}
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                {# Configuration Card #}
+                {# Configuration Card - Currently no config fields #}
+                {# Keeping card structure for future configuration options #}
                 <div class="shadow lg:col-span-1 card card-border bg-base-100">
                     <div class="card-body">
                         <h2 class="card-title">Configuration</h2>
-                        {% if configuration %}
-                            <div class="space-y-3">
-                                <div>
-                                    <div class="text-sm opacity-70">Meeting Frequency</div>
-                                    <div class="text-lg font-semibold">Every {{ configuration.meeting_frequency_days }} days</div>
-                                </div>
-                            </div>
-                        {% else %}
-                            <div class="text-sm opacity-70">No configuration set yet.</div>
-                            {% if is_admin %}
-                                <div class="mt-4">
-                                    <button class="btn btn-primary btn-sm" disabled>Set Configuration</button>
-                                </div>
-                            {% endif %}
-                        {% endif %}
+                        <div class="text-sm opacity-70">No configuration options available yet.</div>
                     </div>
                 </div>
                 {# Members Card #}

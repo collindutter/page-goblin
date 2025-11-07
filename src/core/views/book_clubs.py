@@ -119,7 +119,6 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
         if form.is_valid():
             book_club = BookClub.objects.create_with_admin(
                 name=form.cleaned_data["name"],
-                meeting_frequency_days=form.cleaned_data["meeting_frequency_days"],
                 admin_user=request.user,
             )
 
