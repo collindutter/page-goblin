@@ -9,11 +9,12 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
-from core.forms import AddMemberForm, BookClubCreateForm
-from core.models import BookClub, BookClubMembership, BookClubPoll, Meeting
+from core.forms import AddMemberForm, BookClubCreateForm, MarkBookReadForm, RateBookForm
+from core.models import BookClub, BookClubMembership, BookClubPoll, BookClubRating, Meeting
 
 logger = logging.getLogger("django")
 
@@ -89,6 +90,49 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
         )
     )
 
+    # Get meeting and reading status for current book (sync operations)
+    current_book_meeting = None
+    user_reading_status = None
+    if current_book:
+        # Get the meeting for the current book (using sync query)
+        upcoming_meeting = (
+            Meeting.objects.filter(
+                book_club=book_club,
+                book=current_book,
+                meeting_at__gte=timezone.now(),
+            )
+            .order_by("meeting_at")
+            .first()
+        )
+
+        if upcoming_meeting:
+            current_book_meeting = upcoming_meeting
+        else:
+            # Fall back to the most recent past meeting
+            current_book_meeting = (
+                Meeting.objects.filter(
+                    book_club=book_club,
+                    book=current_book,
+                )
+                .order_by("-meeting_at")
+                .first()
+            )
+
+        # Get user's reading status for this meeting
+        if current_book_meeting:
+            try:
+                user_reading_status = BookClubRating.objects.get(
+                    meeting=current_book_meeting,
+                    rated_by_user=request.user,
+                )
+            except BookClubRating.DoesNotExist:
+                user_reading_status = None
+
+    # Initialize forms for rating
+    rate_form = RateBookForm(
+        initial={"rating": user_reading_status.rating if user_reading_status and user_reading_status.rating else None}
+    )
+
     return TemplateResponse(
         request,
         "core/book_club_detail.html",
@@ -101,6 +145,9 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "current_book": current_book,
             "most_recent_closed_poll": most_recent_closed_poll,
             "upcoming_meetings": upcoming_meetings,
+            "current_book_meeting": current_book_meeting,
+            "user_reading_status": user_reading_status,
+            "rate_form": rate_form,
         },
     )
 
@@ -244,3 +291,190 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
     context = {"book_club": book_club, "memberships": all_memberships}
 
     return TemplateResponse(request, "core/book_club_manage.html#members-list", context)
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> HttpResponse | TemplateResponse:
+    """Mark the current book as read for the authenticated user.
+
+    Creates a BookClubRating entry with rating=None to indicate the book
+    has been marked as read but not yet rated.
+
+    Returns a partial update via Datastar or redirects on error.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    form = MarkBookReadForm(request.POST)
+
+    if not form.is_valid():
+        messages.error(request, "Invalid request.")
+        return redirect("book_club_detail", book_club_id=book_club_id)
+
+    # Check if there's a current book
+    if not book_club.current_book:
+        messages.error(request, "No current book is set for this book club.")
+        return redirect("book_club_detail", book_club_id=book_club_id)
+
+    # Get the meeting for the current book
+    upcoming_meeting = (
+        Meeting.objects.filter(
+            book_club=book_club,
+            book=book_club.current_book,
+            meeting_at__gte=timezone.now(),
+        )
+        .order_by("meeting_at")
+        .first()
+    )
+
+    current_book_meeting = (
+        upcoming_meeting
+        or Meeting.objects.filter(
+            book_club=book_club,
+            book=book_club.current_book,
+        )
+        .order_by("-meeting_at")
+        .first()
+    )
+
+    if not current_book_meeting:
+        messages.error(request, "No meeting exists for the current book. Please schedule a meeting first.")
+        return redirect("book_club_detail", book_club_id=book_club_id)
+
+    # Check if user has already marked as read
+    existing_rating = BookClubRating.objects.filter(
+        meeting=current_book_meeting,
+        rated_by_user=request.user,
+    ).first()
+
+    if existing_rating:
+        messages.info(request, "You've already marked this book as read.")
+        return redirect("book_club_detail", book_club_id=book_club_id)
+
+    # Create the rating entry with rating=None
+    BookClubRating.objects.create(
+        meeting=current_book_meeting,
+        rated_by_user=request.user,
+        rating=None,
+    )
+
+    messages.success(request, f"Marked '{book_club.current_book.title}' as read!")
+
+    # Get updated status for partial
+    user_reading_status = BookClubRating.objects.get(
+        meeting=current_book_meeting,
+        rated_by_user=request.user,
+    )
+    rate_form = RateBookForm()
+
+    # Return the partial update
+    return TemplateResponse(
+        request,
+        "core/book_club_detail.html#reading-status",
+        {
+            "book_club": book_club,
+            "current_book": book_club.current_book,
+            "current_book_meeting": current_book_meeting,
+            "user_reading_status": user_reading_status,
+            "rate_form": rate_form,
+            "is_admin": book_club.memberships.filter(user=request.user, is_admin=True).exists(),
+        },
+    )
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpResponse | TemplateResponse:
+    """Rate the current book for the authenticated user.
+
+    Expects a 'rating' POST parameter with a value between 1.0 and 10.0.
+    Creates or updates a BookClubRating entry. Rating a book implicitly
+    marks it as read.
+
+    Returns a partial update via Datastar or redirects on error.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    # Check if there's a current book
+    if not book_club.current_book:
+        messages.error(request, "No current book is set for this book club.")
+        return redirect("book_club_detail", book_club_id=book_club_id)
+
+    # Get the meeting for the current book
+    upcoming_meeting = (
+        Meeting.objects.filter(
+            book_club=book_club,
+            book=book_club.current_book,
+            meeting_at__gte=timezone.now(),
+        )
+        .order_by("meeting_at")
+        .first()
+    )
+
+    if upcoming_meeting:
+        meeting = upcoming_meeting
+    else:
+        # Fall back to the most recent past meeting
+        meeting = (
+            Meeting.objects.filter(
+                book_club=book_club,
+                book=book_club.current_book,
+            )
+            .order_by("-meeting_at")
+            .first()
+        )
+
+    if not meeting:
+        messages.error(request, "No meeting exists for the current book. Please schedule a meeting first.")
+        return redirect("book_club_detail", book_club_id=book_club_id)
+
+    # Validate and get the rating using the form
+    form = RateBookForm(request.POST)
+
+    if not form.is_valid():
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, str(error))
+        return redirect("book_club_detail", book_club_id=book_club_id)
+
+    rating_value = form.cleaned_data["rating"]
+
+    # Create or update the rating
+    existing_rating = BookClubRating.objects.filter(
+        meeting=meeting,
+        rated_by_user=request.user,
+    ).first()
+
+    if existing_rating:
+        existing_rating.rating = rating_value
+        existing_rating.save()
+        messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_value}/10!")
+    else:
+        BookClubRating.objects.create(
+            meeting=meeting,
+            rated_by_user=request.user,
+            rating=rating_value,
+        )
+        messages.success(request, f"Rated '{book_club.current_book.title}' {rating_value}/10!")
+
+    # Get updated status for partial
+    user_reading_status = BookClubRating.objects.get(
+        meeting=meeting,
+        rated_by_user=request.user,
+    )
+    rate_form = RateBookForm(initial={"rating": user_reading_status.rating})
+
+    # Return the partial update
+    return TemplateResponse(
+        request,
+        "core/book_club_detail.html#reading-status",
+        {
+            "book_club": book_club,
+            "current_book": book_club.current_book,
+            "current_book_meeting": meeting,
+            "user_reading_status": user_reading_status,
+            "rate_form": rate_form,
+            "is_admin": book_club.memberships.filter(user=request.user, is_admin=True).exists(),
+        },
+    )
