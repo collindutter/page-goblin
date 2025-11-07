@@ -550,3 +550,42 @@ class MeetingProposalForm(forms.Form):
             raise ValidationError(msg)
 
         return cleaned_data
+
+
+class MarkBookReadForm(forms.Form):
+    """Form for marking a book as read.
+
+    This form has no visible fields - it's used for CSRF protection
+    and to provide a consistent form interface.
+    """
+
+
+class RateBookForm(forms.Form):
+    """Form for rating a book on a scale of 1.0 to 10.0.
+
+    Validates that the rating is within the valid range and has
+    at most one decimal place.
+    """
+
+    rating = forms.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        min_value=1.0,
+        max_value=10.0,
+        required=True,
+        error_messages={
+            "required": "Rating is required.",
+            "min_value": "Rating must be at least 1.0.",
+            "max_value": "Rating cannot exceed 10.0.",
+            "invalid": "Please enter a valid rating (e.g., 7.5).",
+        },
+        widget=forms.NumberInput(
+            attrs={
+                "min": "1",
+                "max": "10",
+                "step": "0.1",
+                "placeholder": "1.0 - 10.0",
+                "class": "input input-sm max-w-28 input-bordered",
+            }
+        ),
+    )

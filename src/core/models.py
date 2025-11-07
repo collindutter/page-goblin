@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
+from decimal import Decimal
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Count
 from django.utils import timezone
@@ -1303,7 +1306,12 @@ class MeetingAvailability(models.Model):
 
 
 class BookClubRating(models.Model):
-    """User rating for a book club meeting."""
+    """User rating for a book club meeting.
+
+    The rating field can be null, which indicates the user has marked the book as read
+    but hasn't provided a rating yet. When rating is set, it must be between 1.0 and 10.0
+    with a maximum of one decimal place.
+    """
 
     meeting = models.ForeignKey(
         Meeting,
@@ -1315,7 +1323,14 @@ class BookClubRating(models.Model):
         on_delete=models.CASCADE,
         related_name="ratings_given",
     )
-    rating = models.FloatField()
+    rating = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[
+            MinValueValidator(Decimal("1.0")),
+            MaxValueValidator(Decimal("10.0")),
+        ],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1325,4 +1340,18 @@ class BookClubRating(models.Model):
 
     def __str__(self) -> str:
         """Return string representation."""
+        if self.rating is None:
+            return f"{self.rated_by_user.username} marked as read (not rated)"
         return f"{self.rated_by_user.username}'s rating: {self.rating}"
+
+    def clean(self) -> None:
+        """Validate the rating has at most one decimal place."""
+        super().clean()
+        if self.rating is not None:
+            # Check that rating has at most 1 decimal place
+            rating_str = str(self.rating)
+            if "." in rating_str:
+                decimal_places = len(rating_str.split(".")[1])
+                if decimal_places > 1:
+                    msg = "Rating must have at most one decimal place."
+                    raise ValidationError({"rating": msg})
