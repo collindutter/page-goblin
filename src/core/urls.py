@@ -31,6 +31,7 @@ from core.views.book_clubs import (
 )
 from core.views.home import index_view, profile_view, set_timezone_view
 from core.views.meetings import (
+    meeting_ics_download_view,
     meeting_proposal_availability_update_view,
     meeting_proposal_create_view,
     meeting_proposal_detail_view,
@@ -124,5 +125,11 @@ urlpatterns = [
         "book-clubs/<str:book_club_id>/meetings/proposals/<str:proposal_id>/finalize/",
         meeting_proposal_finalize_view,
         name="meeting_proposal_finalize",
+    ),
+    # Meetings
+    path(
+        "book-clubs/<str:book_club_id>/meetings/<str:meeting_id>/ics/",
+        meeting_ics_download_view,
+        name="meeting_ics_download",
     ),
 ]

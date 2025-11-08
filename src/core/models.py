@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
+from datetime import timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, ClassVar, Self
 
+from calendar_link import CalendarEvent, CalendarGenerator
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -1069,6 +1071,43 @@ class Meeting(models.Model):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.book_club.name} - {self.book.title} on {self.meeting_at}"
+
+    def generate_ics(self) -> str:
+        """Generate ICS calendar file content for this meeting.
+
+        Returns:
+            str: ICS file content as a string.
+        """
+        event = CalendarEvent(
+            title=f"{self.book_club.name}: {self.book.title}",
+            start_time=self.meeting_at,
+            end_time=self.meeting_at + timedelta(hours=1),
+            location=self.meeting_location if self.meeting_location else None,
+        )
+        generator = CalendarGenerator()
+        return generator.generate_ics(event)
+
+    def generate_calendar_links(self) -> dict[str, str]:
+        """Generate calendar links for multiple providers.
+
+        Returns:
+            dict: Dictionary with provider names as keys and calendar URLs as values.
+                Includes: google, outlook, office365, yahoo, and apple (ICS).
+        """
+        event = CalendarEvent(
+            title=f"{self.book_club.name}: {self.book.title}",
+            start_time=self.meeting_at,
+            end_time=self.meeting_at + timedelta(hours=1),
+            location=self.meeting_location if self.meeting_location else None,
+        )
+        generator = CalendarGenerator()
+
+        return {
+            "google": generator.generate_link(event, "google"),
+            "outlook": generator.generate_link(event, "outlook"),
+            "office365": generator.generate_link(event, "office365"),
+            "yahoo": generator.generate_link(event, "yahoo"),
+        }
 
 
 class MeetingProposalManager(models.Manager["MeetingProposal"]):
