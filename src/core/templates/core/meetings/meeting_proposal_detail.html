@@ -36,52 +36,50 @@
                             Click cells to cycle through availability levels, or drag to select multiple cells at once.
                         </p>
                         {# Grid Container #}
-                        {% partialdef availability-grid inline %}
-                            <div id="availability-grid" class="overflow-y-auto flex-1 min-h-0">
-                                <div class="inline-block min-w-full select-none">
-                                    <table class="table w-full table-compact"
-                                           data-signals="{dragging: false, datetimes: []}"
-                                           data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
-                                           data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []">
-                                        <thead>
+                        <div id="availability-grid" class="overflow-y-auto flex-1 min-h-0">
+                            <div class="inline-block min-w-full select-none">
+                                <table class="table w-full table-compact"
+                                       data-signals="{dragging: false, datetimes: []}"
+                                       data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
+                                       data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []">
+                                    <thead>
+                                        <tr>
+                                            <th class="sticky left-0 z-10 bg-base-100">Time</th>
+                                            {% for date in unique_dates %}<th class="text-center whitespace-nowrap">{{ date|date:"D, M d" }}</th>{% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for time in unique_times %}
                                             <tr>
-                                                <th class="sticky left-0 z-10 bg-base-100">Time</th>
-                                                {% for date in unique_dates %}<th class="text-center whitespace-nowrap">{{ date|date:"D, M d" }}</th>{% endfor %}
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for time in unique_times %}
-                                                <tr>
-                                                    <td class="sticky left-0 z-10 font-semibold whitespace-nowrap bg-base-100">{{ time|date:"g:i A" }}</td>
-                                                    {% for date in unique_dates %}
-                                                        {% with date_data=grid_data|get_item:date %}
-                                                            {% with cell_data=date_data|get_item:time %}
-                                                                {% if cell_data %}
-                                                                    {% with slot=cell_data.slot user_level=cell_data.user_level summary=cell_data.summary %}
-                                                                        <td class="p-0">
-                                                                            <button type="button"
-                                                                                    data-datetime="{{ slot.isoformat }}"
-                                                                                    data-level="{{ user_level }}"
-                                                                                    data-on:mousedown="$dragging = true; $datetimes = [evt.target.dataset.datetime]"
-                                                                                    data-on:mouseenter="$datetimes = addSlotIfDragging($dragging, $datetimes, evt.target.dataset.datetime)"
-                                                                                    data-class="{'shadow-[inset_0_0_0_2px_rgb(96_165_250)]': $datetimes.includes('{{ slot.isoformat }}')}"
-                                                                                    class="flex justify-center items-center w-full h-12 text-xs font-semibold cursor-pointer hover:opacity-80 transition-all {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %}">
-                                                                            </button>
-                                                                        </td>
-                                                                    {% endwith %}
-                                                                {% else %}
-                                                                    <td class="bg-base-200"></td>
-                                                                {% endif %}
-                                                            {% endwith %}
+                                                <td class="sticky left-0 z-10 font-semibold whitespace-nowrap bg-base-100">{{ time|date:"g:i A" }}</td>
+                                                {% for date in unique_dates %}
+                                                    {% with date_data=grid_data|get_item:date %}
+                                                        {% with cell_data=date_data|get_item:time %}
+                                                            {% if cell_data %}
+                                                                {% with slot=cell_data.slot user_level=cell_data.user_level summary=cell_data.summary %}
+                                                                    <td class="p-0">
+                                                                        <button type="button"
+                                                                                data-datetime="{{ slot.isoformat }}"
+                                                                                data-level="{{ user_level }}"
+                                                                                data-on:mousedown="$dragging = true; $datetimes = [evt.target.dataset.datetime]"
+                                                                                data-on:mouseenter="$datetimes = addSlotIfDragging($dragging, $datetimes, evt.target.dataset.datetime)"
+                                                                                data-class="{'shadow-[inset_0_0_0_2px_rgb(96_165_250)]': $datetimes.includes('{{ slot.isoformat }}')}"
+                                                                                class="flex justify-center items-center w-full h-12 text-xs font-semibold cursor-pointer hover:opacity-80 transition-all {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %}">
+                                                                        </button>
+                                                                    </td>
+                                                                {% endwith %}
+                                                            {% else %}
+                                                                <td class="bg-base-200"></td>
+                                                            {% endif %}
                                                         {% endwith %}
-                                                    {% endfor %}
-                                                </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                                    {% endwith %}
+                                                {% endfor %}
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
                             </div>
-                        {% endpartialdef %}
+                        </div>
                         <div class="flex flex-none gap-4 items-center mt-4">
                             <div class="flex gap-2 items-center">
                                 <div class="w-6 h-6 bg-white rounded border"></div>
@@ -100,29 +98,27 @@
                 </div>
                 {# Best Times Sidebar #}
                 <div class="space-y-4 min-h-0 lg:col-span-1">
-                    {% partialdef best-times-sidebar inline %}
-                        <div id="best-times-sidebar" class="shadow card card-border bg-base-100">
-                            <div class="card-body">
-                                <h3 class="card-title">Best Times</h3>
-                                {% if best_times %}
-                                    <div class="space-y-3">
-                                        {% for slot, score in best_times %}
-                                            <div class="p-3 rounded-lg bg-base-200">
-                                                <div class="font-semibold">{{ slot|date:"D, M d" }}</div>
-                                                <div class="text-sm">{{ slot|date:"g:i A" }}</div>
-                                                <div class="mt-2">
-                                                    <div class="text-xs opacity-60">Availability Score</div>
-                                                    <div class="text-lg font-bold text-success">{{ score }}</div>
-                                                </div>
+                    <div id="best-times-sidebar" class="shadow card card-border bg-base-100">
+                        <div class="card-body">
+                            <h3 class="card-title">Best Times</h3>
+                            {% if best_times %}
+                                <div class="space-y-3">
+                                    {% for slot, score in best_times %}
+                                        <div class="p-3 rounded-lg bg-base-200">
+                                            <div class="font-semibold">{{ slot|date:"D, M d" }}</div>
+                                            <div class="text-sm">{{ slot|date:"g:i A" }}</div>
+                                            <div class="mt-2">
+                                                <div class="text-xs opacity-60">Availability Score</div>
+                                                <div class="text-lg font-bold text-success">{{ score }}</div>
                                             </div>
-                                        {% endfor %}
-                                    </div>
-                                {% else %}
-                                    <p class="text-sm opacity-70">No availability marked yet.</p>
-                                {% endif %}
-                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <p class="text-sm opacity-70">No availability marked yet.</p>
+                            {% endif %}
                         </div>
-                    {% endpartialdef %}
+                    </div>
                     {% if is_admin and proposal.status == 'open' %}
                         <div class="shadow card card-border bg-base-100">
                             <div class="card-body">

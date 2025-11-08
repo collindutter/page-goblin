@@ -228,7 +228,7 @@ def add_member_view(request: HttpRequest, book_club_id: str) -> TemplateResponse
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
     context = {"book_club": book_club, "memberships": all_memberships, "add_member_form": form}
 
-    return TemplateResponse(request, "core/book_club_manage.html#members-list", context)
+    return TemplateResponse(request, "core/book_club_manage.html", context)
 
 
 @require_http_methods(["PATCH"])
@@ -254,7 +254,7 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
     context = {"book_club": book_club, "memberships": all_memberships}
 
-    return TemplateResponse(request, "core/book_club_manage.html#members-list", context)
+    return TemplateResponse(request, "core/book_club_manage.html", context)
 
 
 @require_http_methods(["PATCH"])
@@ -290,7 +290,7 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
     context = {"book_club": book_club, "memberships": all_memberships}
 
-    return TemplateResponse(request, "core/book_club_manage.html#members-list", context)
+    return TemplateResponse(request, "core/book_club_manage.html", context)
 
 
 @require_POST
@@ -370,7 +370,7 @@ def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> Http
     # Return the partial update
     return TemplateResponse(
         request,
-        "core/book_club_detail.html#reading-status",
+        "core/book_club_detail.html",
         {
             "book_club": book_club,
             "current_book": book_club.current_book,
@@ -468,7 +468,7 @@ def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpRespo
     # Return the partial update
     return TemplateResponse(
         request,
-        "core/book_club_detail.html#reading-status",
+        "core/book_club_detail.html",
         {
             "book_club": book_club,
             "current_book": book_club.current_book,

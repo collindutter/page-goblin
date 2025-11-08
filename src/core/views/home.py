@@ -51,7 +51,7 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
             # Return partial update for the profile info section
             return TemplateResponse(
                 request,
-                "core/profile.html#profile-info",
+                "core/profile.html",
                 {
                     "form": form,
                 },
@@ -64,7 +64,7 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
 
         return TemplateResponse(
             request,
-            "core/profile.html#profile-info",
+            "core/profile.html",
             {
                 "form": form,
             },
