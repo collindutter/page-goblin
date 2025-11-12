@@ -51,7 +51,20 @@
                                                 {{ rating.rating }}/10
                                             </span>
                                         {% else %}
-                                            <span class="badge badge-ghost">Marked as read (no rating)</span>
+                                            <form method="post"
+                                                  action="{% url 'rate_book' rating.meeting.book_club.id rating.meeting.id %}"
+                                                  class="flex gap-2 items-center">
+                                                {% csrf_token %}
+                                                <input type="number"
+                                                       name="rating"
+                                                       min="1"
+                                                       max="10"
+                                                       step="0.1"
+                                                       placeholder="Rating"
+                                                       class="w-20 input input-sm input-bordered"
+                                                       required />
+                                                <button type="submit" class="btn btn-primary btn-sm">Rate</button>
+                                            </form>
                                         {% endif %}
                                     </td>
                                 </tr>

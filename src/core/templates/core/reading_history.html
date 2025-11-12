@@ -44,6 +44,25 @@
                                         <span>📅 Meeting: {{ entry.meeting_date|date:"F d, Y - g:i A" }}</span>
                                         {% if entry.meeting.meeting_location %}<span class="ml-2">📍 {{ entry.meeting.meeting_location }}</span>{% endif %}
                                     </div>
+                                    {% if not entry.user_has_rated %}
+                                        <div class="p-4 mb-4 rounded-lg border bg-base-200 border-base-300">
+                                            <h3 class="mb-2 text-sm font-semibold">Rate this book</h3>
+                                            <form method="post"
+                                                  action="{% url 'rate_book' book_club.id entry.meeting.id %}"
+                                                  class="flex gap-2 items-center">
+                                                {% csrf_token %}
+                                                <input type="number"
+                                                       name="rating"
+                                                       min="1"
+                                                       max="10"
+                                                       step="0.1"
+                                                       placeholder="Rating (1-10)"
+                                                       class="w-32 input input-sm input-bordered"
+                                                       required />
+                                                <button type="submit" class="btn btn-primary btn-sm">Submit Rating</button>
+                                            </form>
+                                        </div>
+                                    {% endif %}
                                     <h3 class="mb-3 text-sm font-semibold opacity-80">Member Ratings</h3>
                                     {% if entry.ratings %}
                                         <div class="overflow-x-auto">
