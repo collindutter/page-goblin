@@ -11,6 +11,7 @@ from django.template.response import TemplateResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.forms import UserProfileForm
+from core.models import BookClubRating
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -95,3 +96,33 @@ def set_timezone_view(_request: HttpRequest) -> HttpResponse:
     This view just returns a success response.
     """
     return HttpResponse(status=204)
+
+
+@require_GET
+@login_required
+def user_ratings_view(request: HttpRequest) -> TemplateResponse:
+    """Render the user's ratings page showing all books they've rated across all clubs.
+
+    Displays:
+    - When the user marked the book as read (created_at)
+    - What they rated it (rating)
+    - What book club it was for (book_club)
+    - When the meeting happened (meeting_at)
+    """
+    # Get all ratings for the current user, ordered by most recent first
+    ratings = (
+        BookClubRating.objects.filter(rated_by_user=request.user)
+        .select_related(
+            "meeting__book",
+            "meeting__book_club",
+        )
+        .order_by("-created_at")
+    )
+
+    return TemplateResponse(
+        request,
+        "core/user_ratings.html",
+        {
+            "ratings": ratings,
+        },
+    )
