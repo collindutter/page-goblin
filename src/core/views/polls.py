@@ -192,7 +192,7 @@ def poll_update_closing_time_view(request: HttpRequest, book_club_id: str, poll_
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> DatastarResponse | HttpResponse:
     """Handle adding a poll option via datastar.
 
     Validates the form, creates the book and poll option, and returns
