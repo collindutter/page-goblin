@@ -68,6 +68,9 @@ run = ["uv run python src/manage.py createsuperuser"]
 [tasks.flush]
 run = ["uv run python src/manage.py flush --noinput"]
 
+[tasks.seed]
+run = ["uv run python src/manage.py seed_data --clear"]
+
 # Code
 
 [tasks.check]
