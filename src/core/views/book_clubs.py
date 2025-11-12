@@ -133,6 +133,9 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
         initial={"rating": user_reading_status.rating if user_reading_status and user_reading_status.rating else None}
     )
 
+    # Get reading history with ratings
+    reading_history = book_club.get_reading_history()
+
     return TemplateResponse(
         request,
         "core/book_club_detail.html",
@@ -148,6 +151,7 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "current_book_meeting": current_book_meeting,
             "user_reading_status": user_reading_status,
             "rate_form": rate_form,
+            "reading_history": reading_history,
         },
     )
 
@@ -378,6 +382,37 @@ def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> Http
             "user_reading_status": user_reading_status,
             "rate_form": rate_form,
             "is_admin": book_club.memberships.filter(user=request.user, is_admin=True).exists(),
+        },
+    )
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def reading_history_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+    """Render the full reading history page for a book club.
+
+    Shows all books that have been read with member ratings and meeting details.
+    Only accessible to members of the book club.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+
+    # Get reading history with ratings
+    reading_history = book_club.get_reading_history()
+
+    return TemplateResponse(
+        request,
+        "core/reading_history.html",
+        {
+            "book_club": book_club,
+            "is_admin": membership.is_admin,
+            "reading_history": reading_history,
         },
     )
 

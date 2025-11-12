@@ -293,6 +293,63 @@ class BookClub(TimestampedModel):
             "set_from_poll",
         )
 
+    def get_reading_history(self) -> list[dict]:
+        """Get the reading history for this book club with member ratings.
+
+        Returns a list of books that have had meetings, ordered by most recent meeting first.
+        Each entry includes the book, meeting date, and all member ratings.
+
+        Returns:
+            List of dicts with keys:
+                - book: Book instance
+                - meeting: Meeting instance
+                - meeting_date: datetime of the meeting
+                - ratings: List of dicts with 'user' and 'rating' keys (None if not rated)
+                - average_rating: Average of all ratings (None if no ratings)
+        """
+        # Get all past meetings for this book club, ordered by most recent first
+        past_meetings = (
+            Meeting.objects.filter(
+                book_club=self,
+                meeting_at__lte=timezone.now(),
+            )
+            .select_related("book", "in_charge_user")
+            .prefetch_related(
+                models.Prefetch(
+                    "ratings",
+                    queryset=BookClubRating.objects.select_related("rated_by_user"),
+                ),
+            )
+            .order_by("-meeting_at")
+        )
+
+        history = []
+        for meeting in past_meetings:
+            # Get all ratings for this meeting
+            ratings_data = [
+                {
+                    "user": rating.rated_by_user,
+                    "rating": rating.rating,
+                }
+                for rating in meeting.ratings.all()
+            ]
+
+            # Calculate average rating (only from users who provided a rating)
+            ratings_with_values = [r["rating"] for r in ratings_data if r["rating"] is not None]
+            average_rating = sum(ratings_with_values) / len(ratings_with_values) if ratings_with_values else None
+
+            history.append(
+                {
+                    "book": meeting.book,
+                    "meeting": meeting,
+                    "meeting_date": meeting.meeting_at,
+                    "ratings": ratings_data,
+                    "average_rating": average_rating,
+                },
+            )
+
+        return history
+
 
 class BookClubCurrentBookHistory(models.Model):
     """History of current book changes for a book club."""

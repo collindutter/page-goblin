@@ -27,6 +27,7 @@ from core.views.book_clubs import (
     grant_admin_view,
     mark_current_book_read_view,
     rate_current_book_view,
+    reading_history_view,
     remove_admin_view,
 )
 from core.views.home import index_view, profile_view, set_timezone_view
@@ -58,6 +59,7 @@ urlpatterns = [
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),
     path("book-clubs/<str:book_club_id>/", book_club_detail_view, name="book_club_detail"),
     path("book-clubs/<str:book_club_id>/manage/", book_club_manage_view, name="book_club_manage"),
+    path("book-clubs/<str:book_club_id>/reading-history/", reading_history_view, name="reading_history"),
     path("book-clubs/<str:book_club_id>/members/", add_member_view, name="add_member"),
     path(
         "book-clubs/<str:book_club_id>/mark-current-book-read/",
