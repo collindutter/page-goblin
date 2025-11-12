@@ -109,14 +109,14 @@ def user_ratings_view(request: HttpRequest) -> TemplateResponse:
     - What book club it was for (book_club)
     - When the meeting happened (meeting_at)
     """
-    # Get all ratings for the current user, ordered by most recent first
+    # Get all ratings for the current user, ordered by when marked as read, then by meeting date
     ratings = (
         BookClubRating.objects.filter(rated_by_user=request.user)
         .select_related(
             "meeting__book",
             "meeting__book_club",
         )
-        .order_by("-created_at")
+        .order_by("-created_at", "-meeting__meeting_at")
     )
 
     return TemplateResponse(
