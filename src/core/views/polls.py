@@ -126,6 +126,8 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "option_form": PollOptionForm(),
             "closing_time_form": PollUpdateClosingTimeForm(initial={"poll_closes_at": current_close_time}),
             "current_utc_time": timezone.now(),
+            "is_closed": poll.is_closed(),
+            "is_active": poll.is_active(),
         },
     )
 
@@ -145,6 +147,11 @@ def poll_update_closing_time_view(request: HttpRequest, book_club_id: str, poll_
         id=poll_id,
         book_club=book_club,
     )
+
+    # Prevent editing closed polls
+    if poll.is_closed():
+        messages.error(request, "Cannot update closing time for a closed poll.")
+        return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
     form = PollUpdateClosingTimeForm(request.POST)
 
@@ -185,7 +192,7 @@ def poll_update_closing_time_view(request: HttpRequest, book_club_id: str, poll_
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> DatastarResponse:
+def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
     """Handle adding a poll option via datastar.
 
     Validates the form, creates the book and poll option, and returns
@@ -200,6 +207,11 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
         id=poll_id,
         book_club=book_club,
     )
+
+    # Prevent editing closed polls
+    if poll.is_closed():
+        messages.error(request, "Cannot add options to a closed poll.")
+        return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
     if form.is_valid():
         # Get the next option index
