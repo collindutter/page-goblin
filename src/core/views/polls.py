@@ -7,7 +7,6 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from datastar_py import ServerSentEventGenerator as SSE
-from datastar_py.consts import ElementPatchMode
 from datastar_py.django import DatastarResponse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -231,15 +230,26 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
         )
 
     # Render options-list partial
+    # Format the current poll closing time for datetime-local input
+    current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
+
     context = {
         "book_club": book_club,
         "poll": poll,
         "option_form": form,
+        "closing_time_form": PollUpdateClosingTimeForm(initial={"poll_closes_at": current_close_time}),
+        "current_utc_time": timezone.now(),
     }
 
     partial = render_to_string("core/poll_manage.html", context, request=request)
-    # Default mode is morph which preserves input values
-    return DatastarResponse([SSE.patch_elements(partial, mode=ElementPatchMode.REPLACE)])
+    # Default mode (morph) preserves input values and event listeners
+    # After patching, reset the form to clear all inputs for next entry
+    return DatastarResponse(
+        [
+            SSE.patch_elements(partial),
+            SSE.execute_script("document.getElementById('add-option-form').reset()"),
+        ]
+    )
 
 
 @require_GET
