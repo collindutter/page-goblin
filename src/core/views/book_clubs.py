@@ -406,6 +406,10 @@ def reading_history_view(request: HttpRequest, book_club_id: str) -> TemplateRes
     # Get reading history with ratings
     reading_history = book_club.get_reading_history()
 
+    # Add flag for whether current user has rated each book
+    for entry in reading_history:
+        entry["user_has_rated"] = any(rating["user"].id == request.user.id for rating in entry["ratings"])
+
     return TemplateResponse(
         request,
         "core/reading_history.html",
@@ -513,3 +517,54 @@ def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpRespo
             "is_admin": book_club.memberships.filter(user=request.user, is_admin=True).exists(),
         },
     )
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> HttpResponse:
+    """Rate any book from a past meeting.
+
+    This allows users to rate books they've read from any meeting (not just the current book).
+    Expects a 'rating' POST parameter with a value between 1.0 and 10.0.
+    Creates or updates a BookClubRating entry.
+
+    Returns redirect to the referring page or book club detail page.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+
+    # Validate and get the rating using the form
+    form = RateBookForm(request.POST)
+
+    if not form.is_valid():
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, str(error))
+        return redirect(request.META.get("HTTP_REFERER", "book_club_detail"), book_club_id=book_club_id)
+
+    rating_value = form.cleaned_data["rating"]
+
+    # Create or update the rating
+    existing_rating = BookClubRating.objects.filter(
+        meeting=meeting,
+        rated_by_user=request.user,
+    ).first()
+
+    if existing_rating:
+        existing_rating.rating = rating_value
+        existing_rating.save()
+        messages.success(request, f"Updated your rating for '{meeting.book.title}' to {rating_value}/10!")
+    else:
+        BookClubRating.objects.create(
+            meeting=meeting,
+            rated_by_user=request.user,
+            rating=rating_value,
+        )
+        messages.success(request, f"Rated '{meeting.book.title}' {rating_value}/10!")
+
+    # Redirect back to the referring page
+    referer = request.META.get("HTTP_REFERER")
+    if referer:
+        return redirect(referer)
+    return redirect("book_club_detail", book_club_id=book_club_id)
