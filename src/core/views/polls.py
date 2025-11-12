@@ -466,6 +466,9 @@ def poll_history_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
         for poll in historical_polls
     ]
 
+    # Get the most recent poll ID (polls are ordered most recent first)
+    most_recent_poll_id = historical_polls[0].id if historical_polls else None
+
     return TemplateResponse(
         request,
         "core/poll_history.html",
@@ -473,5 +476,7 @@ def poll_history_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
             "book_club": book_club,
             "is_admin": membership.is_admin,
             "polls_with_winners": polls_with_winners,
+            "most_recent_poll_id": most_recent_poll_id,
+            "current_book": book_club.current_book,
         },
     )
