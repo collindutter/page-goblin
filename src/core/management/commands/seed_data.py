@@ -1,0 +1,478 @@
+"""Management command to seed the database with realistic test data."""
+
+from __future__ import annotations
+
+import random
+from datetime import timedelta
+
+from django.core.management.base import BaseCommand
+from django.db import transaction
+from django.utils import timezone
+from faker import Faker
+
+from core.models import (
+    Book,
+    BookClub,
+    BookClubMembership,
+    BookClubPoll,
+    BookClubPollVote,
+    BookClubPollVoteOption,
+    BookClubRating,
+    Meeting,
+    User,
+)
+
+# Constants for seeding probabilities and ranges
+SECOND_ADMIN_PROBABILITY = 0.5
+ACTIVE_POLL_PROBABILITY = 0.5
+UNRATED_BOOK_PROBABILITY = 0.1
+
+
+class Command(BaseCommand):
+    """Seed database with realistic test data spanning 6 months."""
+
+    help = "Seed the database with realistic test data (users, book clubs, polls, meetings, ratings)"
+
+    def add_arguments(self, parser) -> None:  # noqa: ANN001
+        """Add command line arguments."""
+        parser.add_argument(
+            "--clear",
+            action="store_true",
+            help="Clear existing data before seeding",
+        )
+        parser.add_argument(
+            "--users",
+            type=int,
+            default=5,
+            help="Number of users to create (default: 5)",
+        )
+        parser.add_argument(
+            "--no-superuser",
+            action="store_true",
+            help="Skip superuser creation",
+        )
+
+    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003, ARG002
+        """Execute the command."""
+        self.fake = Faker()
+        Faker.seed(42)  # For reproducible data
+        random.seed(42)
+
+        # Prompt for superuser credentials before clearing
+        superuser = None
+        username = ""
+        if not options["no_superuser"]:
+            self.stdout.write(self.style.SUCCESS("\nCreate a superuser account:"))
+            username = input("Username: ")
+            email = input("Email (optional): ")
+            password = None
+            while not password:
+                password = input("Password: ")
+                if not password:
+                    self.stdout.write(self.style.ERROR("Password cannot be empty"))
+        else:
+            email = ""
+            password = ""
+
+        if options["clear"]:
+            self.stdout.write(self.style.WARNING("\nClearing existing data..."))
+            self._clear_data()
+
+        # Create superuser after clearing
+        if not options["no_superuser"]:
+            superuser = User.objects.create_superuser(
+                username=username,
+                email=email or "",
+                password=password,
+            )
+            self.stdout.write(self.style.SUCCESS(f"Created superuser '{username}'"))
+
+        num_users = options["users"]
+
+        self.stdout.write(self.style.SUCCESS(f"\nSeeding database with {num_users} users..."))
+
+        with transaction.atomic():
+            # Create users
+            users = self._create_users(num_users)
+            self.stdout.write(self.style.SUCCESS(f"Created {len(users)} users"))
+
+            # Add superuser to the users list so they participate in book clubs
+            if superuser:
+                users.insert(0, superuser)  # Add at the beginning so they're likely to be admin
+
+            # Create 2 book clubs with realistic 6-month history
+            for i in range(2):
+                club = self._create_book_club_with_history(i + 1, users, superuser)
+                self.stdout.write(
+                    self.style.SUCCESS(f"Created book club '{club.name}' with 6-month history"),
+                )
+
+        self.stdout.write(self.style.SUCCESS("\nDatabase seeding completed successfully!"))
+
+    def _clear_data(self) -> None:
+        """Clear all existing data."""
+        BookClubRating.objects.all().delete()
+        Meeting.objects.all().delete()
+        BookClubPollVote.objects.all().delete()
+        BookClubPoll.objects.all().delete()
+        BookClubMembership.objects.all().delete()
+        Book.objects.all().delete()
+        BookClub.objects.all().delete()
+        User.objects.all().delete()
+        self.stdout.write(self.style.SUCCESS("Cleared all existing data"))
+
+    def _create_users(self, count: int) -> list[User]:
+        """Create users with realistic data."""
+        users = []
+        for i in range(count):
+            first_name = self.fake.first_name()
+            last_name = self.fake.last_name()
+            username = f"{first_name.lower()}{last_name.lower()}{i + 1}"
+            email = f"{username}@example.com"
+
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password="password123",  # noqa: S106
+                first_name=first_name,
+                last_name=last_name,
+            )
+            users.append(user)
+
+        return users
+
+    def _create_book_club_with_history(
+        self,
+        club_number: int,
+        users: list[User],
+        superuser: User | None = None,
+    ) -> BookClub:
+        """Create a book club with realistic 6-month history.
+
+        Timeline for each club:
+        - 3-4 complete book cycles over 6 months
+        - Each cycle: poll (1 week) -> book selected -> meeting (2-3 weeks later) -> ratings
+        - Maybe one active poll or upcoming meeting
+
+        Args:
+            club_number: The club number (for making superuser admin of first club).
+            users: List of users to choose members from.
+            superuser: Optional superuser to add to all clubs (admin of first club).
+        """
+        # Shuffle users for variety (excluding superuser for now)
+        available_users = [u for u in users if u != superuser]
+        random.shuffle(available_users)
+
+        # Pick members (60-80% of users)
+        num_members = random.randint(int(len(available_users) * 0.6), int(len(available_users) * 0.8))  # noqa: S311
+        members = available_users[:num_members]
+
+        # Determine admin user (superuser is admin of first club)
+        admin_user = superuser if superuser and club_number == 1 else members[0]
+
+        # Create book club
+        club_name = self.fake.catch_phrase()
+        book_club = BookClub.objects.create_with_admin(name=club_name, admin_user=admin_user)
+
+        # Add superuser as member if they're not already the admin
+        if superuser and superuser != admin_user:
+            BookClubMembership.objects.create(
+                user=superuser,
+                book_club=book_club,
+                is_admin=False,
+            )
+
+        # Add additional members (some as admins)
+        start_index = 0 if admin_user == superuser else 1
+        for i, member in enumerate(members[start_index:], start=1):
+            is_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            BookClubMembership.objects.create(
+                user=member,
+                book_club=book_club,
+                is_admin=is_admin,
+            )
+
+        # Build full members list for voting/rating
+        if superuser:
+            members = [admin_user] + [m for m in members if m != admin_user]
+            if superuser not in members:
+                members.insert(0, superuser)
+
+        # Create 6-month history starting from 6 months ago
+        start_date = timezone.now() - timedelta(days=180)
+        current_date = start_date
+
+        # Create 3 complete cycles
+        for cycle in range(3):
+            current_date = self._create_book_cycle(
+                book_club=book_club,
+                members=members,
+                admin_user=admin_user,
+                start_date=current_date,
+                cycle_number=cycle + 1,
+            )
+
+        # Maybe add one more active poll or upcoming meeting
+        if random.random() > ACTIVE_POLL_PROBABILITY:  # noqa: S311
+            self._create_active_poll(
+                book_club=book_club,
+                admin_user=admin_user,
+                start_date=current_date,
+            )
+        else:
+            self._create_upcoming_meeting(
+                book_club=book_club,
+                members=members,
+                admin_user=admin_user,
+            )
+
+        return book_club
+
+    def _create_book_cycle(
+        self,
+        book_club: BookClub,
+        members: list[User],
+        admin_user: User,
+        start_date,  # noqa: ANN001
+        cycle_number: int,
+    ) -> timezone.datetime:
+        """Create one complete book cycle: poll -> book selection -> meeting -> ratings.
+
+        Returns the date after this cycle completes.
+        """
+        # 1. Create and close poll
+        poll_created_date = start_date
+        poll_closes_date = poll_created_date + timedelta(days=7)
+
+        # Alternate between standard and ranked-choice voting
+        voting_type = (
+            BookClubPoll.VotingType.RANKED_CHOICE if cycle_number % 2 == 0 else BookClubPoll.VotingType.STANDARD
+        )
+
+        poll = self._create_poll(
+            book_club=book_club,
+            admin_user=admin_user,
+            created_date=poll_created_date,
+            closes_date=poll_closes_date,
+            voting_type=voting_type,
+        )
+
+        # 2. Members vote on the poll
+        self._create_votes_for_poll(poll, members, voting_type)
+
+        # 3. Set winner as current book (after poll closes)
+        winner_option = poll.calculate_winner()
+        if winner_option:
+            book_club.set_current_book(
+                book=winner_option.book,
+                set_by_user=admin_user,
+                poll=poll,
+            )
+
+            # 4. Schedule meeting 2-3 weeks after poll closes
+            meeting_date = poll_closes_date + timedelta(days=random.randint(14, 21))  # noqa: S311
+            meeting = self._create_meeting(
+                book_club=book_club,
+                book=winner_option.book,
+                members=members,
+                meeting_date=meeting_date,
+            )
+
+            # 5. Add ratings after the meeting (if it's in the past)
+            if meeting_date < timezone.now():
+                self._create_ratings_for_meeting(meeting, members)
+
+        # Return date after this cycle (meeting + buffer)
+        return poll_closes_date + timedelta(days=random.randint(35, 49))  # noqa: S311
+
+    def _create_poll(
+        self,
+        book_club: BookClub,
+        admin_user: User,
+        created_date,  # noqa: ANN001
+        closes_date,  # noqa: ANN001
+        voting_type: str,
+    ) -> BookClubPoll:
+        """Create a poll with 3-5 book options."""
+        num_books = random.randint(3, 5)  # noqa: S311
+        books_data = []
+
+        for _ in range(num_books):
+            # Generate realistic book titles
+            title_templates = [
+                f"The {self.fake.word().title()} of {self.fake.word().title()}",
+                f"{self.fake.word().title()} and {self.fake.word().title()}",
+                f"The {self.fake.word().title()} {self.fake.word().title()}",
+                self.fake.catch_phrase(),
+            ]
+            title = random.choice(title_templates)  # noqa: S311
+            author = self.fake.name()
+
+            books_data.append({"title": title, "author": author})
+
+        poll = BookClubPoll.objects.create_with_books(
+            book_club=book_club,
+            owned_by_user=admin_user,
+            voting_type=voting_type,
+            poll_closes_at=closes_date,
+            books_data=books_data,
+        )
+
+        # Manually set created_at to match timeline
+        poll.created_at = created_date
+        poll.save(update_fields=["created_at"])
+
+        return poll
+
+    def _create_votes_for_poll(
+        self,
+        poll: BookClubPoll,
+        members: list[User],
+        voting_type: str,
+    ) -> None:
+        """Create votes for a poll (60-90% of members vote).
+
+        Note: For historical polls, we bypass the active poll validation
+        by creating vote objects directly.
+        """
+        num_voters = random.randint(int(len(members) * 0.6), int(len(members) * 0.9))  # noqa: S311
+        voters = random.sample(members, num_voters)
+
+        poll_options = list(poll.options.all())
+
+        for voter in voters:
+            if voting_type == BookClubPoll.VotingType.STANDARD:
+                # Standard voting: just pick one option (rank 1)
+                chosen_option = random.choice(poll_options)  # noqa: S311
+                option_ranks = {chosen_option.id: 1}
+            else:
+                # Ranked choice: rank all or most options
+                num_to_rank = random.randint(2, len(poll_options))  # noqa: S311
+                ranked_options = random.sample(poll_options, num_to_rank)
+                option_ranks = {opt.id: rank for rank, opt in enumerate(ranked_options, start=1)}
+
+            # Create vote directly (bypass active poll validation for seeding)
+            vote = BookClubPollVote.objects.create(poll=poll, user=voter)
+
+            # Create vote options with ranks
+            vote_options = [
+                BookClubPollVoteOption(
+                    vote=vote,
+                    option_id=option_id,
+                    rank=rank,
+                )
+                for option_id, rank in option_ranks.items()
+            ]
+            BookClubPollVoteOption.objects.bulk_create(vote_options)
+
+    def _create_meeting(
+        self,
+        book_club: BookClub,
+        book: Book,
+        members: list[User],
+        meeting_date,  # noqa: ANN001
+    ) -> Meeting:
+        """Create a meeting for a book."""
+        # Pick random member to be in charge
+        in_charge = random.choice(members)  # noqa: S311
+
+        # Generate meeting location
+        locations = [
+            self.fake.company() + " Cafe",
+            self.fake.name() + "'s House",
+            "Public Library",
+            "Community Center",
+            self.fake.street_address(),
+        ]
+        location = random.choice(locations)  # noqa: S311
+
+        return Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=in_charge,
+            meeting_at=meeting_date,
+            meeting_location=location,
+        )
+
+    def _create_ratings_for_meeting(
+        self,
+        meeting: Meeting,
+        members: list[User],
+    ) -> None:
+        """Create ratings for a meeting (50-80% of members rate)."""
+        num_raters = random.randint(int(len(members) * 0.5), int(len(members) * 0.8))  # noqa: S311
+        raters = random.sample(members, num_raters)
+
+        for rater in raters:
+            # 10% chance of marking as read but not rated
+            if random.random() < UNRATED_BOOK_PROBABILITY:  # noqa: S311
+                rating_value = None
+            else:
+                # Generate realistic ratings (skewed toward 6-8)
+                rating_value = round(random.gauss(7.0, 1.5), 1)
+                rating_value = max(1.0, min(10.0, rating_value))  # Clamp to valid range
+
+            BookClubRating.objects.create(
+                meeting=meeting,
+                rated_by_user=rater,
+                rating=rating_value,
+            )
+
+    def _create_active_poll(
+        self,
+        book_club: BookClub,
+        admin_user: User,
+        start_date,  # noqa: ANN001
+    ) -> None:
+        """Create an active poll that hasn't closed yet."""
+        poll_created = start_date + timedelta(days=random.randint(1, 5))  # noqa: S311
+        poll_closes = timezone.now() + timedelta(days=random.randint(2, 7))  # noqa: S311
+
+        self._create_poll(
+            book_club=book_club,
+            admin_user=admin_user,
+            created_date=poll_created,
+            closes_date=poll_closes,
+            voting_type=BookClubPoll.VotingType.STANDARD,
+        )
+
+    def _create_upcoming_meeting(
+        self,
+        book_club: BookClub,
+        members: list[User],
+        admin_user: User,
+    ) -> None:
+        """Create an upcoming meeting with book from a recently closed poll."""
+        # Create a poll that closed recently (1-7 days ago)
+        poll_created = timezone.now() - timedelta(days=random.randint(14, 21))  # noqa: S311
+        poll_closes = timezone.now() - timedelta(days=random.randint(1, 7))  # noqa: S311
+
+        poll = self._create_poll(
+            book_club=book_club,
+            admin_user=admin_user,
+            created_date=poll_created,
+            closes_date=poll_closes,
+            voting_type=BookClubPoll.VotingType.STANDARD,
+        )
+
+        # Members vote on the poll
+        self._create_votes_for_poll(poll, members, BookClubPoll.VotingType.STANDARD)
+
+        # Set winner as current book
+        winner_option = poll.calculate_winner()
+        if winner_option:
+            book_club.set_current_book(
+                book=winner_option.book,
+                set_by_user=admin_user,
+                poll=poll,
+            )
+
+            # Schedule upcoming meeting
+            meeting_date = timezone.now() + timedelta(days=random.randint(7, 21))  # noqa: S311
+
+            self._create_meeting(
+                book_club=book_club,
+                book=winner_option.book,
+                members=members,
+                meeting_date=meeting_date,
+            )
