@@ -65,12 +65,16 @@
                                 <a href="{% url 'poll_manage' book_club.id poll.id %}"
                                    class="btn btn-outline">View Poll Details</a>
                                 {% if winner %}
-                                    <form method="post"
-                                          action="{% url 'poll_finalize' book_club.id poll.id %}"
-                                          class="inline">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-primary">Set as Current Book</button>
-                                    </form>
+                                    {% if book_club.current_book and winner.book.id == book_club.current_book.id %}
+                                        <button type="button" class="btn btn-primary" disabled>Already Current Book</button>
+                                    {% else %}
+                                        <form method="post"
+                                              action="{% url 'poll_finalize' book_club.id poll.id %}"
+                                              class="inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-primary">Set as Current Book</button>
+                                        </form>
+                                    {% endif %}
                                 {% endif %}
                             </div>
                         {% endif %}
