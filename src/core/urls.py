@@ -30,7 +30,7 @@ from core.views.book_clubs import (
     reading_history_view,
     remove_admin_view,
 )
-from core.views.home import index_view, profile_view, set_timezone_view
+from core.views.home import index_view, profile_view, set_timezone_view, user_ratings_view
 from core.views.meetings import (
     meeting_ics_download_view,
     meeting_proposal_availability_update_view,
@@ -55,6 +55,7 @@ urlpatterns = [
     path("", index_view, name="index"),
     path("set-timezone/", set_timezone_view, name="set_timezone"),
     path("accounts/profile/", profile_view, name="account_profile"),
+    path("my-ratings/", user_ratings_view, name="user_ratings"),
     path("book-clubs/", book_club_list_view, name="book_club_list"),
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),
     path("book-clubs/<str:book_club_id>/", book_club_detail_view, name="book_club_detail"),
