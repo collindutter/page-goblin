@@ -10,7 +10,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from core.models import BookClubPoll, BookClubPollOption, User
+from core.models import BookClubConfiguration, BookClubPoll, BookClubPollOption, User
 
 if TYPE_CHECKING:
     from datetime import date, datetime
@@ -662,3 +662,87 @@ class UserProfileForm(forms.Form):
             }
         ),
     )
+
+
+class VotingPermissionConfigForm(forms.Form):
+    """Form for configuring voting permissions for a book club.
+
+    Validates that X and Y values are provided when read_x_of_y type is selected,
+    and that X is not greater than Y.
+    """
+
+    voting_permission_type = forms.ChoiceField(
+        choices=BookClubConfiguration.VotingPermissionType.choices,
+        required=True,
+        label="Voting Permission Type",
+        error_messages={"required": "Voting permission type is required."},
+        widget=forms.RadioSelect(
+            attrs={
+                "class": "radio radio-primary",
+            }
+        ),
+        help_text="Choose who is eligible to vote in polls",
+    )
+    voting_permission_x = forms.IntegerField(
+        required=False,
+        min_value=1,
+        label="Books Read (X)",
+        error_messages={
+            "min_value": "Must be at least 1.",
+            "invalid": "Please enter a valid number.",
+        },
+        widget=forms.NumberInput(
+            attrs={
+                "placeholder": "e.g., 2",
+                "class": "input input-bordered w-full max-w-xs",
+                "min": "1",
+            }
+        ),
+        help_text="Number of books that must be read",
+    )
+    voting_permission_y = forms.IntegerField(
+        required=False,
+        min_value=1,
+        label="Out of Last Books (Y)",
+        error_messages={
+            "min_value": "Must be at least 1.",
+            "invalid": "Please enter a valid number.",
+        },
+        widget=forms.NumberInput(
+            attrs={
+                "placeholder": "e.g., 3",
+                "class": "input input-bordered w-full max-w-xs",
+                "min": "1",
+            }
+        ),
+        help_text="Total number of recent books to consider",
+    )
+
+    def clean(self) -> dict[str, Any]:
+        """Validate the voting permission configuration.
+
+        Returns:
+            The cleaned form data.
+
+        Raises:
+            ValidationError: If read_x_of_y type is selected but X or Y values are missing,
+                           or if X is greater than Y.
+        """
+        cleaned_data = super().clean()
+        if cleaned_data is None:
+            cleaned_data = {}
+
+        voting_type = cleaned_data.get("voting_permission_type")
+        x_value = cleaned_data.get("voting_permission_x")
+        y_value = cleaned_data.get("voting_permission_y")
+
+        if voting_type == BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
+            if x_value is None or y_value is None:
+                msg = "Both X and Y values are required for 'Read X of Y' voting permission type."
+                raise ValidationError(msg)
+
+            if x_value > y_value:
+                msg = "Books read (X) cannot be greater than total books (Y)."
+                raise ValidationError(msg)
+
+        return cleaned_data

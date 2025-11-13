@@ -350,6 +350,90 @@ class BookClub(TimestampedModel):
 
         return history
 
+    def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911
+        """Check if a user is eligible to vote based on voting permission configuration.
+
+        Args:
+            user: The user to check voting eligibility for.
+
+        Returns:
+            Tuple of (can_vote, reason) where can_vote is True if eligible,
+            and reason explains the eligibility status.
+        """
+        # User must be a member to vote
+        if not self.is_member(user):
+            return (False, "You must be a member of this book club to vote.")
+
+        config = self.get_configuration()
+        if not config:
+            # No configuration exists, allow voting by default
+            return (True, "")
+
+        # Free voting - everyone can vote
+        if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.FREE:
+            return (True, "")
+
+        # Get past meetings for this book club
+        past_meetings = (
+            Meeting.objects.filter(
+                book_club=self,
+                meeting_at__lte=timezone.now(),
+            )
+            .order_by("-meeting_at")
+            .select_related("book")
+        )
+
+        # Must have read last book
+        if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK:
+            if not past_meetings.exists():
+                # No past meetings, allow voting
+                return (True, "")
+
+            last_meeting = past_meetings.first()
+            if not last_meeting:
+                # No last meeting found, allow voting
+                return (True, "")
+
+            # Check if user has a rating for the last meeting (indicating they've read it)
+            has_read = BookClubRating.objects.filter(meeting=last_meeting, rated_by_user=user).exists()
+
+            if has_read:
+                return (True, "")
+            return (
+                False,
+                f"You must mark '{last_meeting.book.title}' as read before voting.",
+            )
+
+        # Must have read X of last Y books
+        if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
+            if config.voting_permission_x is None or config.voting_permission_y is None:
+                # Configuration error, allow voting by default
+                return (True, "")
+
+            # Get last Y meetings
+            last_y_meetings = list(past_meetings[: config.voting_permission_y])
+
+            if len(last_y_meetings) < config.voting_permission_y:
+                # Not enough past meetings yet, allow voting
+                return (True, "")
+
+            # Count how many of the last Y books the user has read
+            books_read = BookClubRating.objects.filter(
+                meeting__in=last_y_meetings,
+                rated_by_user=user,
+            ).count()
+
+            if books_read >= config.voting_permission_x:
+                return (True, "")
+            return (
+                False,
+                f"You must have read at least {config.voting_permission_x} of the last "
+                f"{config.voting_permission_y} books to vote. You've read {books_read}.",
+            )
+
+        # Unknown permission type, allow voting by default
+        return (True, "")
+
 
 class BookClubCurrentBookHistory(models.Model):
     """History of current book changes for a book club."""
@@ -545,16 +629,74 @@ class BookClubMembership(TimestampedModel):
 class BookClubConfiguration(TimestampedModel):
     """Book club configuration settings."""
 
+    class VotingPermissionType(models.TextChoices):
+        """Voting permission type choices."""
+
+        FREE = "free", "Free Voting (All Members Can Vote)"
+        READ_LAST_BOOK = "read_last_book", "Must Have Read Last Book"
+        READ_X_OF_Y = "read_x_of_y", "Must Have Read X of Last Y Books"
+
     book_club = models.OneToOneField(
         BookClub,
         on_delete=models.CASCADE,
         primary_key=True,
         related_name="configuration",
     )
+    voting_permission_type = models.CharField(
+        max_length=20,
+        choices=VotingPermissionType.choices,
+        default=VotingPermissionType.FREE,
+        help_text="Determines who is eligible to vote in polls",
+    )
+    voting_permission_x = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Number of books required (for read_x_of_y type)",
+    )
+    voting_permission_y = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Out of last Y books (for read_x_of_y type)",
+    )
 
     def __str__(self) -> str:
         """Return string representation."""
         return f"Config for {self.book_club.name}"
+
+    def clean(self) -> None:
+        """Validate configuration fields.
+
+        Raises:
+            ValidationError: If read_x_of_y type is selected but X or Y values are missing,
+                           or if X is greater than Y.
+        """
+        super().clean()
+        if self.voting_permission_type == self.VotingPermissionType.READ_X_OF_Y:
+            if self.voting_permission_x is None or self.voting_permission_y is None:
+                msg = "Both X and Y values are required for 'Read X of Y' voting permission type."
+                raise ValidationError(msg)
+            if self.voting_permission_x > self.voting_permission_y:
+                msg = "X (books read) cannot be greater than Y (total books)."
+                raise ValidationError(msg)
+
+    def get_voting_permission_description(self) -> str:
+        """Get human-readable description of voting permission settings.
+
+        Returns:
+            String describing current voting permission configuration.
+        """
+        if self.voting_permission_type == self.VotingPermissionType.FREE:
+            return "All members can vote freely"
+        if self.voting_permission_type == self.VotingPermissionType.READ_LAST_BOOK:
+            return "Members must have read the last book to vote"
+        if self.voting_permission_type == self.VotingPermissionType.READ_X_OF_Y:
+            return (
+                f"Members must have read {self.voting_permission_x} of the last "
+                f"{self.voting_permission_y} books to vote"
+            )
+        return "Unknown voting permission type"
 
 
 class Book(models.Model):

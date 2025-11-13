@@ -302,9 +302,13 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
     # Check if we're in editing mode
     is_editing = request.GET.get("editing") == "true"
 
+    # Check voting eligibility
+    # Type assertion: we know user is User since @login_required
+    can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
+
     # Create vote form for active polls where user hasn't voted OR is editing
     vote_form = None
-    show_voting_form = poll.is_active() and (not has_voted or is_editing)
+    show_voting_form = poll.is_active() and (not has_voted or is_editing) and can_vote
     if show_voting_form:
         # Type assertion: we know user is User since @login_required
         vote_form = VoteForm(poll=poll, user=user)  # type: ignore[arg-type]
@@ -324,6 +328,8 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "winner": winner,
             "vote_form": vote_form,
             "is_editing": is_editing,
+            "can_vote": can_vote,
+            "voting_ineligibility_reason": voting_ineligibility_reason,
         },
     )
 
@@ -350,6 +356,13 @@ def poll_vote_view(request: HttpRequest, book_club_id: str, poll_id: str) -> Htt
     # Validate poll is active
     if not poll.is_active():
         messages.error(request, "This poll is closed and no longer accepting votes.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Check voting eligibility
+    # Type assertion: we know user is User since @login_required
+    can_vote, reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
+    if not can_vote:
+        messages.error(request, f"You are not eligible to vote. {reason}")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Process the vote

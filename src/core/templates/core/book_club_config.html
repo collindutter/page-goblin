@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block content %}
+    <div class="container py-8 px-4 mx-auto">
+        <div class="mx-auto max-w-4xl">
+            <div class="mb-8">
+                <a href="{% url 'book_club_detail' book_club.id %}"
+                   class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
+                <h1 class="text-4xl font-bold">Voting Permission Configuration</h1>
+                <p class="mt-2 text-sm opacity-70">Configure who is eligible to vote in polls for {{ book_club.name }}</p>
+            </div>
+            {# Configuration Form #}
+            <div class="mb-6 shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Voting Eligibility Settings</h2>
+                    <p class="mb-4 text-sm opacity-70">
+                        Choose the requirements members must meet to be eligible to vote in polls.
+                        This helps ensure active participation in the book club.
+                    </p>
+                    <form method="post" id="voting-config-form">
+                        {% csrf_token %}
+                        <div class="space-y-6">
+                            {# Voting Permission Type #}
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="font-semibold label-text">{{ form.voting_permission_type.label }}</span>
+                                </label>
+                                <div class="pl-2 space-y-3">
+                                    {% for choice_value, choice_label in form.voting_permission_type.field.choices %}
+                                        <label class="flex gap-3 items-start cursor-pointer">
+                                            <input type="radio"
+                                                   name="{{ form.voting_permission_type.name }}"
+                                                   value="{{ choice_value }}"
+                                                   class="mt-1 radio radio-primary"
+                                                   {% if form.voting_permission_type.value == choice_value %}checked{% endif %}
+                                                   onchange="toggleXYFields()" />
+                                            <div>
+                                                <span class="font-medium">{{ choice_label }}</span>
+                                                {% if choice_value == "free" %}
+                                                    <p class="text-xs opacity-70">All members can participate in voting regardless of reading history.</p>
+                                                {% elif choice_value == "read_last_book" %}
+                                                    <p class="text-xs opacity-70">Members must have marked the most recent book as read to vote.</p>
+                                                {% elif choice_value == "read_x_of_y" %}
+                                                    <p class="text-xs opacity-70">Members must have read a minimum number of recent books to vote.</p>
+                                                {% endif %}
+                                            </div>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                                {% if form.voting_permission_type.errors %}
+                                    <label class="label">
+                                        <span class="label-text-alt text-error">{{ form.voting_permission_type.errors.0 }}</span>
+                                    </label>
+                                {% endif %}
+                            </div>
+                            {# X and Y Fields - shown only for read_x_of_y type #}
+                            <div id="xy-fields"
+                                 class="p-4 rounded-lg bg-base-200"
+                                 style="display: {% if form.voting_permission_type.value == 'read_x_of_y' %}block{% else %}none{% endif %}">
+                                <h3 class="mb-3 font-semibold">Configure Reading Requirements</h3>
+                                <p class="mb-4 text-sm opacity-70">
+                                    Specify how many books members must have read out of the most recent books.
+                                    For example: "Must have read 2 of the last 3 books"
+                                </p>
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    {# X Field #}
+                                    <div class="form-control">
+                                        <label class="label">
+                                            <span class="font-medium label-text">{{ form.voting_permission_x.label }}</span>
+                                        </label>
+                                        {{ form.voting_permission_x }}
+                                        <label class="label">
+                                            <span class="opacity-70 label-text-alt">{{ form.voting_permission_x.help_text }}</span>
+                                        </label>
+                                        {% if form.voting_permission_x.errors %}
+                                            <label class="label">
+                                                <span class="label-text-alt text-error">{{ form.voting_permission_x.errors.0 }}</span>
+                                            </label>
+                                        {% endif %}
+                                    </div>
+                                    {# Y Field #}
+                                    <div class="form-control">
+                                        <label class="label">
+                                            <span class="font-medium label-text">{{ form.voting_permission_y.label }}</span>
+                                        </label>
+                                        {{ form.voting_permission_y }}
+                                        <label class="label">
+                                            <span class="opacity-70 label-text-alt">{{ form.voting_permission_y.help_text }}</span>
+                                        </label>
+                                        {% if form.voting_permission_y.errors %}
+                                            <label class="label">
+                                                <span class="label-text-alt text-error">{{ form.voting_permission_y.errors.0 }}</span>
+                                            </label>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="mt-3 alert alert-info">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         class="w-6 h-6 stroke-current shrink-0">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                                        </path>
+                                    </svg>
+                                    <span class="text-sm">Example: If X=2 and Y=3, members must have read at least 2 of the last 3 books to vote.</span>
+                                </div>
+                            </div>
+                            {# Form-level errors #}
+                            {% if form.non_field_errors %}
+                                <div class="alert alert-error">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="w-6 h-6 stroke-current shrink-0"
+                                         fill="none"
+                                         viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span>{{ form.non_field_errors.0 }}</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="mt-6 card-actions">
+                            <button type="submit" class="btn btn-primary">Save Configuration</button>
+                            <a href="{% url 'book_club_detail' book_club.id %}"
+                               class="btn btn-ghost">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {# Current Configuration Info #}
+            <div class="shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Current Settings</h2>
+                    <div class="text-sm">
+                        <p class="font-medium">{{ config.get_voting_permission_description }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        function toggleXYFields() {
+            const radios = document.getElementsByName('voting_permission_type');
+            const xyFields = document.getElementById('xy-fields');
+            let selectedValue = '';
+
+            for (const radio of radios) {
+                if (radio.checked) {
+                    selectedValue = radio.value;
+                    break;
+                }
+            }
+
+            if (selectedValue === 'read_x_of_y') {
+                xyFields.style.display = 'block';
+            } else {
+                xyFields.style.display = 'none';
+            }
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', toggleXYFields);
+    </script>
+{% endblock content %}
