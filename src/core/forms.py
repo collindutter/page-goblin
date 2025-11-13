@@ -252,6 +252,44 @@ class PollOptionForm(forms.Form):
     )
 
 
+class PollOptionEditForm(forms.Form):
+    """Form for editing an existing poll option (book).
+
+    Only allows editing if the option has not received any votes.
+    """
+
+    title = forms.CharField(
+        max_length=500,
+        required=True,
+        error_messages={
+            "required": "Book title is required.",
+            "max_length": "Title cannot exceed 500 characters.",
+        },
+        widget=forms.TextInput(attrs={"placeholder": "Book title", "class": "input input-sm input-bordered w-full"}),
+    )
+    author = forms.CharField(
+        max_length=255,
+        required=False,
+        error_messages={
+            "max_length": "Author name cannot exceed 255 characters.",
+        },
+        widget=forms.TextInput(
+            attrs={"placeholder": "Author name (optional)", "class": "input input-sm input-bordered w-full"}
+        ),
+    )
+    url = forms.URLField(
+        max_length=500,
+        required=False,
+        error_messages={
+            "invalid": "Please enter a valid URL.",
+            "max_length": "URL cannot exceed 500 characters.",
+        },
+        widget=forms.URLInput(
+            attrs={"placeholder": "Book URL (optional)", "class": "input input-sm input-bordered w-full"}
+        ),
+    )
+
+
 class VoteForm(forms.Form):
     """Form for voting on a poll.
 

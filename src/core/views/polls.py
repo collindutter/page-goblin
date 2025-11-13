@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
-from core.forms import PollCreateForm, PollOptionForm, PollUpdateClosingTimeForm, VoteForm
+from core.forms import PollCreateForm, PollOptionEditForm, PollOptionForm, PollUpdateClosingTimeForm, VoteForm
 from core.models import Book, BookClub, BookClubMembership, BookClubPoll, BookClubPollOption, BookClubPollVote
 
 logger = logging.getLogger("django")
@@ -456,6 +456,77 @@ def poll_finalize_view(request: HttpRequest, book_club_id: str, poll_id: str) ->
 
     # Redirect to book club detail page
     return redirect("book_club_detail", book_club_id=book_club.id)
+
+
+@require_POST
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def edit_poll_option_view(
+    request: HttpRequest,
+    book_club_id: str,
+    poll_id: str,
+    option_id: str,
+) -> DatastarResponse | HttpResponse:
+    """Handle editing a poll option via datastar.
+
+    Only allows editing if the option has not received any votes.
+    Validates the form, updates the book, and returns the updated options list.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    poll = get_object_or_404(
+        BookClubPoll.objects.with_options(),
+        id=poll_id,
+        book_club=book_club,
+    )
+    option = get_object_or_404(
+        BookClubPollOption,
+        id=option_id,
+        poll=poll,
+    )
+
+    # Prevent editing closed polls
+    if poll.is_closed():
+        messages.error(request, "Cannot edit options in a closed poll.")
+        return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Prevent editing options that have received votes
+    if option.has_votes():
+        messages.error(request, "Cannot edit a book option that has already received votes.")
+        return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+
+    form = PollOptionEditForm(request.POST)
+
+    if form.is_valid():
+        # Update the book associated with this option
+        book = option.book
+        book.title = form.cleaned_data["title"]
+        book.author = form.cleaned_data["author"]
+        book.url = form.cleaned_data["url"]
+        book.save(update_fields=["title", "author", "url"])
+
+        messages.success(request, f"Updated '{book.title}' successfully!")
+
+        # Refetch the poll to get the updated options list
+        poll = get_object_or_404(
+            BookClubPoll.objects.with_options(),
+            id=poll_id,
+            book_club=book_club,
+        )
+
+    # Render the full page
+    current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
+
+    context = {
+        "book_club": book_club,
+        "poll": poll,
+        "option_form": PollOptionForm(),
+        "closing_time_form": PollUpdateClosingTimeForm(initial={"poll_closes_at": current_close_time}),
+        "current_utc_time": timezone.now(),
+        "is_closed": poll.is_closed(),
+        "is_active": poll.is_active(),
+    }
+
+    return TemplateResponse(request, "core/poll_manage.html", context)
 
 
 @require_GET

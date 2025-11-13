@@ -42,6 +42,7 @@ from core.views.meetings import (
 )
 from core.views.polls import (
     add_poll_option_view,
+    edit_poll_option_view,
     poll_change_vote_view,
     poll_create_view,
     poll_detail_view,
@@ -83,6 +84,11 @@ urlpatterns = [
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/", poll_detail_view, name="poll_detail"),
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/manage/", poll_manage_view, name="poll_manage"),
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/options/", add_poll_option_view, name="add_poll_option"),
+    path(
+        "book-clubs/<str:book_club_id>/polls/<str:poll_id>/options/<str:option_id>/edit/",
+        edit_poll_option_view,
+        name="edit_poll_option",
+    ),
     path(
         "book-clubs/<str:book_club_id>/polls/<str:poll_id>/update-closing-time/",
         poll_update_closing_time_view,

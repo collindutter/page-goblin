@@ -950,6 +950,14 @@ class BookClubPollOption(models.Model):
         """
         return self.vote_options.values("vote").distinct().count()
 
+    def has_votes(self) -> bool:
+        """Check if this option has received any votes.
+
+        Returns:
+            True if the option has at least one vote, False otherwise.
+        """
+        return self.vote_options.exists()
+
 
 class BookClubPollVoteManager(models.Manager["BookClubPollVote"]):
     """Custom manager for BookClubPollVote model."""
