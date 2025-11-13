@@ -13,8 +13,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
-from core.forms import AddMemberForm, BookClubCreateForm, MarkBookReadForm, RateBookForm
-from core.models import BookClub, BookClubMembership, BookClubPoll, BookClubRating, Meeting
+from core.forms import AddMemberForm, BookClubCreateForm, MarkBookReadForm, RateBookForm, VotingPermissionConfigForm
+from core.models import BookClub, BookClubConfiguration, BookClubMembership, BookClubPoll, BookClubRating, Meeting
 
 logger = logging.getLogger("django")
 
@@ -568,3 +568,55 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
     if referer:
         return redirect(referer)
     return redirect("book_club_detail", book_club_id=book_club_id)
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateResponse | HttpResponse:
+    """View for configuring book club voting permissions.
+
+    GET: Display the configuration form with current settings.
+    POST: Update the configuration with new settings.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    config = book_club.get_configuration()
+
+    if not config:
+        # Create default configuration if it doesn't exist
+        config = BookClubConfiguration.objects.create(book_club=book_club)
+
+    if request.method == "POST":
+        form = VotingPermissionConfigForm(request.POST)
+        if form.is_valid():
+            # Update the configuration
+            config.voting_permission_type = form.cleaned_data["voting_permission_type"]
+            config.voting_permission_x = form.cleaned_data.get("voting_permission_x")
+            config.voting_permission_y = form.cleaned_data.get("voting_permission_y")
+
+            # Clear X and Y if not using read_x_of_y type
+            if config.voting_permission_type != BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
+                config.voting_permission_x = None
+                config.voting_permission_y = None
+
+            config.save()
+            messages.success(request, "Voting permission settings updated successfully!")
+            return redirect("book_club_detail", book_club_id=book_club_id)
+    else:
+        # Pre-populate form with current configuration
+        initial_data = {
+            "voting_permission_type": config.voting_permission_type,
+            "voting_permission_x": config.voting_permission_x,
+            "voting_permission_y": config.voting_permission_y,
+        }
+        form = VotingPermissionConfigForm(initial=initial_data)
+
+    return TemplateResponse(
+        request,
+        "core/book_club_config.html",
+        {
+            "book_club": book_club,
+            "form": form,
+            "config": config,
+        },
+    )

@@ -20,6 +20,7 @@ from django.urls import path
 
 from core.views.book_clubs import (
     add_member_view,
+    book_club_config_view,
     book_club_create_view,
     book_club_detail_view,
     book_club_list_view,
@@ -62,6 +63,7 @@ urlpatterns = [
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),
     path("book-clubs/<str:book_club_id>/", book_club_detail_view, name="book_club_detail"),
     path("book-clubs/<str:book_club_id>/manage/", book_club_manage_view, name="book_club_manage"),
+    path("book-clubs/<str:book_club_id>/config/", book_club_config_view, name="book_club_config"),
     path("book-clubs/<str:book_club_id>/reading-history/", reading_history_view, name="reading_history"),
     path("book-clubs/<str:book_club_id>/members/", add_member_view, name="add_member"),
     path(
