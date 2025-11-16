@@ -195,7 +195,7 @@ def add_member_view(request: HttpRequest, book_club_id: str) -> TemplateResponse
 
     if form.is_valid():
         user = form.cleaned_data["username"]
-        book_club.add_member(user, is_admin=False)
+        book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
         messages.success(request, f"{user.username} added to the book club!")
 
     # Render members-list partial
@@ -217,7 +217,7 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
 
     try:
         member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
-        if member.grant_admin():
+        if member.grant_admin(granted_by_user=request.user):  # type: ignore[arg-type]
             messages.success(request, f"{member.user.username} is now an admin!")
         else:
             messages.info(request, f"{member.user.username} is already an admin.")
@@ -315,24 +315,13 @@ def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> Http
         messages.error(request, "No meeting exists for the current book. Please schedule a meeting first.")
         return redirect("book_club_detail", book_club_id=book_club_id)
 
-    # Check if user has already marked as read
-    existing_rating = BookClubRating.objects.filter(
-        meeting=current_book_meeting,
-        rated_by_user=request.user,
-    ).first()
-
-    if existing_rating:
+    # Mark book as read
+    try:
+        BookClubRating.mark_as_read(meeting=current_book_meeting, user=request.user)  # type: ignore[arg-type]
+        messages.success(request, f"Marked '{book_club.current_book.title}' as read!")
+    except ValueError:
         messages.info(request, "You've already marked this book as read.")
         return redirect("book_club_detail", book_club_id=book_club_id)
-
-    # Create the rating entry with rating=None
-    BookClubRating.objects.create(
-        meeting=current_book_meeting,
-        rated_by_user=request.user,
-        rating=None,
-    )
-
-    messages.success(request, f"Marked '{book_club.current_book.title}' as read!")
 
     # Get updated status for partial
     user_reading_status = BookClubRating.objects.get(
@@ -450,22 +439,16 @@ def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpRespo
     rating_value = form.cleaned_data["rating"]
 
     # Create or update the rating
-    existing_rating = BookClubRating.objects.filter(
+    _rating, created = BookClubRating.create_or_update_rating(
         meeting=meeting,
-        rated_by_user=request.user,
-    ).first()
+        user=request.user,  # type: ignore[arg-type]
+        rating_value=rating_value,
+    )
 
-    if existing_rating:
-        existing_rating.rating = rating_value
-        existing_rating.save()
-        messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_value}/10!")
-    else:
-        BookClubRating.objects.create(
-            meeting=meeting,
-            rated_by_user=request.user,
-            rating=rating_value,
-        )
+    if created:
         messages.success(request, f"Rated '{book_club.current_book.title}' {rating_value}/10!")
+    else:
+        messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_value}/10!")
 
     # Get updated status for partial
     user_reading_status = BookClubRating.objects.get(
@@ -516,22 +499,16 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
     rating_value = form.cleaned_data["rating"]
 
     # Create or update the rating
-    existing_rating = BookClubRating.objects.filter(
+    _rating, created = BookClubRating.create_or_update_rating(
         meeting=meeting,
-        rated_by_user=request.user,
-    ).first()
+        user=request.user,  # type: ignore[arg-type]
+        rating_value=rating_value,
+    )
 
-    if existing_rating:
-        existing_rating.rating = rating_value
-        existing_rating.save()
-        messages.success(request, f"Updated your rating for '{meeting.book.title}' to {rating_value}/10!")
-    else:
-        BookClubRating.objects.create(
-            meeting=meeting,
-            rated_by_user=request.user,
-            rating=rating_value,
-        )
+    if created:
         messages.success(request, f"Rated '{meeting.book.title}' {rating_value}/10!")
+    else:
+        messages.success(request, f"Updated your rating for '{meeting.book.title}' to {rating_value}/10!")
 
     # Redirect back to the referring page
     referer = request.META.get("HTTP_REFERER")
