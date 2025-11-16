@@ -489,7 +489,7 @@ class BookClub(TimestampedModel):
             "recent_activities": recent_activities,
         }
 
-    def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911
+    def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912
         """Check if a user is eligible to vote based on voting permission configuration.
 
         Args:
@@ -552,9 +552,18 @@ class BookClub(TimestampedModel):
             # Get last Y meetings
             last_y_meetings = list(past_meetings[: config.voting_permission_y])
 
-            if len(last_y_meetings) < config.voting_permission_y:
-                # Not enough past meetings yet, allow voting
+            if not last_y_meetings:
+                # No past meetings yet, allow voting
                 return (True, "")
+
+            # Calculate required books to read
+            # If there are fewer than Y meetings, apply the fraction (X/Y) to the available meetings
+            actual_meetings_count = len(last_y_meetings)
+            if actual_meetings_count < config.voting_permission_y:
+                # Calculate proportional requirement: floor((X/Y) * actual_meetings_count)
+                required_books = int((config.voting_permission_x / config.voting_permission_y) * actual_meetings_count)
+            else:
+                required_books = config.voting_permission_x
 
             # Count how many of the last Y books the user has read
             books_read = BookClubRating.objects.filter(
@@ -562,12 +571,12 @@ class BookClub(TimestampedModel):
                 rated_by_user=user,
             ).count()
 
-            if books_read >= config.voting_permission_x:
+            if books_read >= required_books:
                 return (True, "")
             return (
                 False,
-                f"You must have read at least {config.voting_permission_x} of the last "
-                f"{config.voting_permission_y} books to vote. You've read {books_read}.",
+                f"You must have read at least {required_books} of the last "
+                f"{actual_meetings_count} books to vote. You've read {books_read}.",
             )
 
         # Unknown permission type, allow voting by default
