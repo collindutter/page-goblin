@@ -51,7 +51,7 @@
     <body class="flex flex-col h-screen">
         <div class="drawer">
             <input id="main-drawer" type="checkbox" class="drawer-toggle" />
-            <div class="drawer-content flex flex-col">
+            <div class="flex flex-col drawer-content">
                 <header>
                     <nav class="navbar bg-base-200">
                         <div class="navbar-start">
@@ -69,18 +69,16 @@
                             {% if user.is_authenticated %}
                                 <div class="dropdown dropdown-end">
                                     <div tabindex="0" role="button" class="btn btn-ghost avatar">
-                                        <div class="w-10 rounded-full bg-primary text-primary-content ring ring-primary ring-offset-base-100 ring-offset-2">
-                                            <div class="flex items-center justify-center h-full">
+                                        <div class="w-10 rounded-full ring ring-offset-2 bg-primary text-primary-content ring-primary ring-offset-base-100">
+                                            <div class="flex justify-center items-center h-full">
                                                 <span class="text-base font-semibold">{{ user.username.0|upper }}</span>
                                             </div>
                                         </div>
                                     </div>
                                     <ul tabindex="0"
-                                        class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-base-100 rounded-box w-52">
+                                        class="p-2 mt-3 w-52 shadow menu menu-sm dropdown-content z-[1] bg-base-100 rounded-box">
                                         <li>
-                                            <a href="{% url 'account_profile' %}" class="justify-between">
-                                                Profile
-                                            </a>
+                                            <a href="{% url 'account_profile' %}" class="justify-between">Profile</a>
                                         </li>
                                         {% url 'account_email' as email_url_ %}
                                         {% url 'socialaccount_connections' as socialaccount_url_ %}
@@ -111,18 +109,18 @@
                     {% endblock body %}
                 </main>
             </div>
-            <div class="drawer-side z-50">
+            <div class="z-50 drawer-side">
                 <label for="main-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
-                <div class="menu bg-base-200 min-h-full w-80 p-4 flex flex-col">
+                <div class="flex flex-col p-4 w-80 min-h-full menu bg-base-200">
                     <div class="mb-8">
-                        <h2 class="text-2xl font-bold px-4">Book Club App</h2>
+                        <h2 class="px-4 text-2xl font-bold">Book Club App</h2>
                     </div>
                     {% if user.is_authenticated %}
                         <ul class="flex-1">
                             <li>
                                 <a href="/" class="text-base">
                                     <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="h-5 w-5"
+                                         class="w-5 h-5"
                                          fill="none"
                                          viewBox="0 0 24 24"
                                          stroke="currentColor">
@@ -134,7 +132,7 @@
                             <li>
                                 <a href="{% url 'book_club_list' %}" class="text-base">
                                     <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="h-5 w-5"
+                                         class="w-5 h-5"
                                          fill="none"
                                          viewBox="0 0 24 24"
                                          stroke="currentColor">
@@ -146,7 +144,7 @@
                             <li>
                                 <a href="{% url 'account_profile' %}" class="text-base">
                                     <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="h-5 w-5"
+                                         class="w-5 h-5"
                                          fill="none"
                                          viewBox="0 0 24 24"
                                          stroke="currentColor">
@@ -162,7 +160,7 @@
                                     <a href="{% if email_url_ %}{{ email_url_ }}{% else %}{{ socialaccount_url_ }}{% endif %}"
                                        class="text-base">
                                         <svg xmlns="http://www.w3.org/2000/svg"
-                                             class="h-5 w-5"
+                                             class="w-5 h-5"
                                              fill="none"
                                              viewBox="0 0 24 24"
                                              stroke="currentColor">
@@ -179,7 +177,7 @@
                             <label class="label">
                                 <span class="label-text">Theme</span>
                             </label>
-                            <select data-choose-theme class="select select-bordered w-full">
+                            <select data-choose-theme class="w-full select select-bordered">
                                 <option value="">Default</option>
                                 <option value="light">Light</option>
                                 <option value="dark">Dark</option>
@@ -193,7 +191,7 @@
                             <li>
                                 <a href="{% url 'account_logout' %}" class="text-base text-error">
                                     <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="h-5 w-5"
+                                         class="w-5 h-5"
                                          fill="none"
                                          viewBox="0 0 24 24"
                                          stroke="currentColor">
@@ -208,7 +206,7 @@
                             <li>
                                 <a href="/" class="text-base">
                                     <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="h-5 w-5"
+                                         class="w-5 h-5"
                                          fill="none"
                                          viewBox="0 0 24 24"
                                          stroke="currentColor">
@@ -223,7 +221,7 @@
                             <label class="label">
                                 <span class="label-text">Theme</span>
                             </label>
-                            <select data-choose-theme class="select select-bordered w-full">
+                            <select data-choose-theme class="w-full select select-bordered">
                                 <option value="">Default</option>
                                 <option value="light">Light</option>
                                 <option value="dark">Dark</option>

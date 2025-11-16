@@ -1,18 +1,5 @@
-{% comment %}
-Breadcrumb navigation component
-
-Usage:
-{% include "core/_breadcrumbs.html" with breadcrumbs=breadcrumb_list %}
-
-Where breadcrumb_list is a list of dicts with 'label' and optional 'url':
-[
-    {'label': 'Dashboard', 'url': '/'},
-    {'label': 'Book Club Name', 'url': '/clubs/123/'},
-    {'label': 'Current Page'}  # No URL for current page
-]
-{% endcomment %}
 {% if breadcrumbs %}
-    <div class="text-sm breadcrumbs mb-4">
+    <div class="mb-4 text-sm breadcrumbs">
         <ul>
             {% for crumb in breadcrumbs %}
                 <li>
