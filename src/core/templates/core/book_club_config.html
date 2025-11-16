@@ -5,8 +5,10 @@
             <div class="mb-8">
                 <a href="{% url 'book_club_detail' book_club.id %}"
                    class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
-                <h1 class="text-4xl font-bold">Voting Permission Configuration</h1>
-                <p class="mt-2 text-sm opacity-70">Configure who is eligible to vote in polls for {{ book_club.name }}</p>
+                <h1 class="text-4xl font-bold">Book Club Configuration</h1>
+                <p class="mt-2 text-sm opacity-70">
+                    Configure voting permissions and poll suggestion settings for {{ book_club.name }}
+                </p>
             </div>
             {# Configuration Form #}
             <div class="mb-6 shadow card card-border bg-base-100">
@@ -104,6 +106,73 @@
                                     <span class="text-sm">Example: If X=2 and Y=3, members must have read at least 2 of the last 3 books to vote.</span>
                                 </div>
                             </div>
+                            {# Poll Suggestor Type #}
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="font-semibold label-text">{{ form.poll_suggestor_type.label }}</span>
+                                </label>
+                                <div class="pl-2 space-y-3">
+                                    {% for choice_value, choice_label in form.poll_suggestor_type.field.choices %}
+                                        <label class="flex gap-3 items-start cursor-pointer">
+                                            <input type="radio"
+                                                   name="{{ form.poll_suggestor_type.name }}"
+                                                   value="{{ choice_value }}"
+                                                   class="mt-1 radio radio-primary"
+                                                   {% if form.poll_suggestor_type.value == choice_value %}checked{% endif %}
+                                                   onchange="togglePollSuggestorXField()" />
+                                            <div>
+                                                <span class="font-medium">{{ choice_label }}</span>
+                                                {% if choice_value == "admin_controlled" %}
+                                                    <p class="text-xs opacity-70">Only book club administrators can add options to polls.</p>
+                                                {% elif choice_value == "one_per_member" %}
+                                                    <p class="text-xs opacity-70">Every member can contribute one option to each poll.</p>
+                                                {% elif choice_value == "pick_x" %}
+                                                    <p class="text-xs opacity-70">A specific number of members can each suggest one poll option.</p>
+                                                {% endif %}
+                                            </div>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                                {% if form.poll_suggestor_type.errors %}
+                                    <label class="label">
+                                        <span class="label-text-alt text-error">{{ form.poll_suggestor_type.errors.0 }}</span>
+                                    </label>
+                                {% endif %}
+                            </div>
+                            {# X Field - shown only for pick_x type #}
+                            <div id="poll-suggestor-x-field"
+                                 class="p-4 rounded-lg bg-base-200"
+                                 style="display: {% if form.poll_suggestor_type.value == 'pick_x' %}block{% else %}none{% endif %}">
+                                <h3 class="mb-3 font-semibold">Configure Member Selection</h3>
+                                <p class="mb-4 text-sm opacity-70">
+                                    Specify how many members can suggest poll options.
+                                    For example: "3 members can each add one option"
+                                </p>
+                                <div class="form-control">
+                                    <label class="label">
+                                        <span class="font-medium label-text">{{ form.poll_suggestor_x.label }}</span>
+                                    </label>
+                                    {{ form.poll_suggestor_x }}
+                                    <label class="label">
+                                        <span class="opacity-70 label-text-alt">{{ form.poll_suggestor_x.help_text }}</span>
+                                    </label>
+                                    {% if form.poll_suggestor_x.errors %}
+                                        <label class="label">
+                                            <span class="label-text-alt text-error">{{ form.poll_suggestor_x.errors.0 }}</span>
+                                        </label>
+                                    {% endif %}
+                                </div>
+                                <div class="mt-3 alert alert-info">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         class="w-6 h-6 stroke-current shrink-0">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                                        </path>
+                                    </svg>
+                                    <span class="text-sm">Example: If X=3, then 3 members will be able to each add one option to the poll.</span>
+                                </div>
+                            </div>
                             {# Form-level errors #}
                             {% if form.non_field_errors %}
                                 <div class="alert alert-error">
@@ -129,8 +198,15 @@
             <div class="shadow card card-border bg-base-100">
                 <div class="card-body">
                     <h2 class="card-title">Current Settings</h2>
-                    <div class="text-sm">
-                        <p class="font-medium">{{ config.get_voting_permission_description }}</p>
+                    <div class="space-y-2 text-sm">
+                        <div>
+                            <p class="text-xs opacity-70">Voting Eligibility</p>
+                            <p class="font-medium">{{ config.get_voting_permission_description }}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs opacity-70">Poll Suggestions</p>
+                            <p class="font-medium">{{ config.get_poll_suggestor_description }}</p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -156,7 +232,29 @@
             }
         }
 
+        function togglePollSuggestorXField() {
+            const radios = document.getElementsByName('poll_suggestor_type');
+            const xField = document.getElementById('poll-suggestor-x-field');
+            let selectedValue = '';
+
+            for (const radio of radios) {
+                if (radio.checked) {
+                    selectedValue = radio.value;
+                    break;
+                }
+            }
+
+            if (selectedValue === 'pick_x') {
+                xField.style.display = 'block';
+            } else {
+                xField.style.display = 'none';
+            }
+        }
+
         // Initialize on page load
-        document.addEventListener('DOMContentLoaded', toggleXYFields);
+        document.addEventListener('DOMContentLoaded', function() {
+            toggleXYFields();
+            togglePollSuggestorXField();
+        });
     </script>
 {% endblock content %}

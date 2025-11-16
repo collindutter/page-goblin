@@ -665,10 +665,11 @@ class UserProfileForm(forms.Form):
 
 
 class VotingPermissionConfigForm(forms.Form):
-    """Form for configuring voting permissions for a book club.
+    """Form for configuring voting permissions and poll suggestor settings for a book club.
 
     Validates that X and Y values are provided when read_x_of_y type is selected,
-    and that X is not greater than Y.
+    and that X is not greater than Y. Also validates that X value is provided when
+    pick_x poll suggestor type is selected.
     """
 
     voting_permission_type = forms.ChoiceField(
@@ -717,16 +718,45 @@ class VotingPermissionConfigForm(forms.Form):
         ),
         help_text="Total number of recent books to consider",
     )
+    poll_suggestor_type = forms.ChoiceField(
+        choices=BookClubConfiguration.PollSuggestorType.choices,
+        required=True,
+        label="Poll Suggestor Type",
+        error_messages={"required": "Poll suggestor type is required."},
+        widget=forms.RadioSelect(
+            attrs={
+                "class": "radio radio-primary",
+            }
+        ),
+        help_text="Choose who can add options to polls",
+    )
+    poll_suggestor_x = forms.IntegerField(
+        required=False,
+        min_value=1,
+        label="Number of Members (X)",
+        error_messages={
+            "min_value": "Must be at least 1.",
+            "invalid": "Please enter a valid number.",
+        },
+        widget=forms.NumberInput(
+            attrs={
+                "placeholder": "e.g., 3",
+                "class": "input input-bordered w-full max-w-xs",
+                "min": "1",
+            }
+        ),
+        help_text="Number of members who can suggest poll options",
+    )
 
     def clean(self) -> dict[str, Any]:
-        """Validate the voting permission configuration.
+        """Validate the voting permission and poll suggestor configuration.
 
         Returns:
             The cleaned form data.
 
         Raises:
             ValidationError: If read_x_of_y type is selected but X or Y values are missing,
-                           or if X is greater than Y.
+                           or if X is greater than Y, or if pick_x type is selected but X value is missing.
         """
         cleaned_data = super().clean()
         if cleaned_data is None:
@@ -744,5 +774,12 @@ class VotingPermissionConfigForm(forms.Form):
             if x_value > y_value:
                 msg = "Books read (X) cannot be greater than total books (Y)."
                 raise ValidationError(msg)
+
+        poll_suggestor_type = cleaned_data.get("poll_suggestor_type")
+        poll_suggestor_x_value = cleaned_data.get("poll_suggestor_x")
+
+        if poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X and poll_suggestor_x_value is None:
+            msg = "Number of members (X) is required for 'Pick X Members' poll suggestor type."
+            raise ValidationError(msg)
 
         return cleaned_data
