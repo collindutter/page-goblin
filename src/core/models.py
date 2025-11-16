@@ -796,6 +796,13 @@ class BookClubConfiguration(TimestampedModel):
         READ_LAST_BOOK = "read_last_book", "Must Have Read Last Book"
         READ_X_OF_Y = "read_x_of_y", "Must Have Read X of Last Y Books"
 
+    class PollSuggestorType(models.TextChoices):
+        """Poll suggestor type choices."""
+
+        ADMIN_CONTROLLED = "admin_controlled", "Admin Controlled"
+        ONE_PER_MEMBER = "one_per_member", "One Option Per Member"
+        PICK_X = "pick_x", "Pick X Members"
+
     book_club = models.OneToOneField(
         BookClub,
         on_delete=models.CASCADE,
@@ -820,6 +827,18 @@ class BookClubConfiguration(TimestampedModel):
         validators=[MinValueValidator(1)],
         help_text="Out of last Y books (for read_x_of_y type)",
     )
+    poll_suggestor_type = models.CharField(
+        max_length=20,
+        choices=PollSuggestorType.choices,
+        default=PollSuggestorType.ADMIN_CONTROLLED,
+        help_text="Determines who can add options to polls",
+    )
+    poll_suggestor_x = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Number of members who can suggest (for pick_x type)",
+    )
 
     def __str__(self) -> str:
         """Return string representation."""
@@ -830,7 +849,7 @@ class BookClubConfiguration(TimestampedModel):
 
         Raises:
             ValidationError: If read_x_of_y type is selected but X or Y values are missing,
-                           or if X is greater than Y.
+                           or if X is greater than Y, or if pick_x type is selected but X value is missing.
         """
         super().clean()
         if self.voting_permission_type == self.VotingPermissionType.READ_X_OF_Y:
@@ -840,6 +859,9 @@ class BookClubConfiguration(TimestampedModel):
             if self.voting_permission_x > self.voting_permission_y:
                 msg = "X (books read) cannot be greater than Y (total books)."
                 raise ValidationError(msg)
+        if self.poll_suggestor_type == self.PollSuggestorType.PICK_X and self.poll_suggestor_x is None:
+            msg = "X value is required for 'Pick X Members' poll suggestor type."
+            raise ValidationError(msg)
 
     def get_voting_permission_description(self) -> str:
         """Get human-readable description of voting permission settings.
@@ -857,6 +879,20 @@ class BookClubConfiguration(TimestampedModel):
                 f"{self.voting_permission_y} books to vote"
             )
         return "Unknown voting permission type"
+
+    def get_poll_suggestor_description(self) -> str:
+        """Get human-readable description of poll suggestor settings.
+
+        Returns:
+            String describing current poll suggestor configuration.
+        """
+        if self.poll_suggestor_type == self.PollSuggestorType.ADMIN_CONTROLLED:
+            return "Only admins can add poll options"
+        if self.poll_suggestor_type == self.PollSuggestorType.ONE_PER_MEMBER:
+            return "Each member can add one poll option"
+        if self.poll_suggestor_type == self.PollSuggestorType.PICK_X:
+            return f"{self.poll_suggestor_x} selected members can each add one poll option"
+        return "Unknown poll suggestor type"
 
 
 class Book(models.Model):

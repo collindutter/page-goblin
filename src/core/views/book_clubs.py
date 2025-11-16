@@ -521,7 +521,7 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
 def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateResponse | HttpResponse:
-    """View for configuring book club voting permissions.
+    """View for configuring book club voting permissions and poll suggestor settings.
 
     GET: Display the configuration form with current settings.
     POST: Update the configuration with new settings.
@@ -540,14 +540,20 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             config.voting_permission_type = form.cleaned_data["voting_permission_type"]
             config.voting_permission_x = form.cleaned_data.get("voting_permission_x")
             config.voting_permission_y = form.cleaned_data.get("voting_permission_y")
+            config.poll_suggestor_type = form.cleaned_data["poll_suggestor_type"]
+            config.poll_suggestor_x = form.cleaned_data.get("poll_suggestor_x")
 
             # Clear X and Y if not using read_x_of_y type
             if config.voting_permission_type != BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
                 config.voting_permission_x = None
                 config.voting_permission_y = None
 
+            # Clear X if not using pick_x type
+            if config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+                config.poll_suggestor_x = None
+
             config.save()
-            messages.success(request, "Voting permission settings updated successfully!")
+            messages.success(request, "Book club configuration updated successfully!")
             return redirect("book_club_detail", book_club_id=book_club_id)
     else:
         # Pre-populate form with current configuration
@@ -555,6 +561,8 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "voting_permission_type": config.voting_permission_type,
             "voting_permission_x": config.voting_permission_x,
             "voting_permission_y": config.voting_permission_y,
+            "poll_suggestor_type": config.poll_suggestor_type,
+            "poll_suggestor_x": config.poll_suggestor_x,
         }
         form = VotingPermissionConfigForm(initial=initial_data)
 
