@@ -49,83 +49,205 @@
         </script>
     </head>
     <body class="flex flex-col h-screen">
-        <header>
-            <nav class="navbar bg-base-200">
-                <div class="navbar-start">
-                    <label for="account-drawer" class="lg:hidden btn btn-square btn-ghost">
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                             fill="none"
-                             viewBox="0 0 24 24"
-                             class="inline-block w-5 h-5 stroke-current">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-                        </svg>
-                    </label>
-                    <a class="text-xl btn btn-ghost" href="/">Book Club App</a>
-                </div>
-                <div class="navbar-end">
-                    <div class="flex flex-col gap-2 items-center whitespace-nowrap sm:flex-row">
-                        <select data-choose-theme class="select select-bordered select-sm">
-                            <option value="">Theme</option>
-                            <option value="light">Light</option>
-                            <option value="dark">Dark</option>
-                            <option value="cupcake">Cupcake</option>
-                            <option value="bumblebee">Bumblebee</option>
-                            <option value="emerald">Emerald</option>
-                            <option value="corporate">Corporate</option>
-                            <option value="synthwave">Synthwave</option>
-                            <option value="retro">Retro</option>
-                            <option value="cyberpunk">Cyberpunk</option>
-                            <option value="valentine">Valentine</option>
-                            <option value="halloween">Halloween</option>
-                            <option value="garden">Garden</option>
-                            <option value="forest">Forest</option>
-                            <option value="aqua">Aqua</option>
-                            <option value="lofi">Lofi</option>
-                            <option value="pastel">Pastel</option>
-                            <option value="fantasy">Fantasy</option>
-                            <option value="wireframe">Wireframe</option>
-                            <option value="black">Black</option>
-                            <option value="luxury">Luxury</option>
-                            <option value="dracula">Dracula</option>
-                            <option value="cmyk">CMYK</option>
-                            <option value="autumn">Autumn</option>
-                            <option value="business">Business</option>
-                            <option value="acid">Acid</option>
-                            <option value="lemonade">Lemonade</option>
-                            <option value="night">Night</option>
-                            <option value="coffee">Coffee</option>
-                            <option value="winter">Winter</option>
-                            <option value="dim">Dim</option>
-                            <option value="nord">Nord</option>
-                            <option value="sunset">Sunset</option>
-                            <option value="caramellatte">Caramellatte</option>
-                            <option value="abyss">Abyss</option>
-                            <option value="silk">Silk</option>
-                        </select>
-                        {% if user.is_authenticated %}
-                            <a href="{% url 'account_profile' %}" class="btn btn-neutral btn-sm">View Profile</a>
+        <div class="drawer">
+            <input id="main-drawer" type="checkbox" class="drawer-toggle" />
+            <div class="drawer-content flex flex-col">
+                <header>
+                    <nav class="navbar bg-base-200">
+                        <div class="navbar-start">
+                            <label for="main-drawer" class="btn btn-square btn-ghost">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     fill="none"
+                                     viewBox="0 0 24 24"
+                                     class="inline-block w-5 h-5 stroke-current">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                                </svg>
+                            </label>
+                            <a class="text-xl btn btn-ghost" href="/">Book Club App</a>
+                        </div>
+                        <div class="navbar-end">
+                            {% if user.is_authenticated %}
+                                <div class="dropdown dropdown-end">
+                                    <div tabindex="0" role="button" class="btn btn-ghost avatar">
+                                        <div class="w-10 rounded-full bg-primary text-primary-content ring ring-primary ring-offset-base-100 ring-offset-2">
+                                            <div class="flex items-center justify-center h-full">
+                                                <span class="text-base font-semibold">{{ user.username.0|upper }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <ul tabindex="0"
+                                        class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-base-100 rounded-box w-52">
+                                        <li>
+                                            <a href="{% url 'account_profile' %}" class="justify-between">
+                                                Profile
+                                            </a>
+                                        </li>
+                                        {% url 'account_email' as email_url_ %}
+                                        {% url 'socialaccount_connections' as socialaccount_url_ %}
+                                        {% if email_url_ or socialaccount_url_ %}
+                                            <li>
+                                                <a href="{% if email_url_ %}{{ email_url_ }}{% else %}{{ socialaccount_url_ }}{% endif %}">Account Settings</a>
+                                            </li>
+                                        {% endif %}
+                                        <li>
+                                            <a href="{% url 'account_logout' %}" class="text-error">Sign Out</a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            {% else %}
+                                <div class="flex gap-2">
+                                    <a href="{% url 'account_login' %}" class="btn btn-outline btn-sm">Sign In</a>
+                                    {% url 'account_signup' as signup_url_ %}
+                                    {% if signup_url_ %}<a href="{{ signup_url_ }}" class="btn btn-primary btn-sm">Sign Up</a>{% endif %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </nav>
+                </header>
+                <main class="overflow-y-auto flex-1 min-h-0">
+                    {% block body %}
+                        {% block content %}
+                        {% endblock content %}
+                    {% endblock body %}
+                </main>
+            </div>
+            <div class="drawer-side z-50">
+                <label for="main-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
+                <div class="menu bg-base-200 min-h-full w-80 p-4 flex flex-col">
+                    <div class="mb-8">
+                        <h2 class="text-2xl font-bold px-4">Book Club App</h2>
+                    </div>
+                    {% if user.is_authenticated %}
+                        <ul class="flex-1">
+                            <li>
+                                <a href="/" class="text-base">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="h-5 w-5"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                                    </svg>
+                                    Dashboard
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{% url 'book_club_list' %}" class="text-base">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="h-5 w-5"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                                    </svg>
+                                    Your Book Clubs
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{% url 'account_profile' %}" class="text-base">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="h-5 w-5"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                    </svg>
+                                    Profile
+                                </a>
+                            </li>
                             {% url 'account_email' as email_url_ %}
                             {% url 'socialaccount_connections' as socialaccount_url_ %}
                             {% if email_url_ or socialaccount_url_ %}
-                                <a href="{% if email_url_ %}{{ email_url_ }}{% else %}{{ socialaccount_url_ }}{% endif %}"
-                                   class="btn btn-neutral btn-sm">Manage Account</a>
+                                <li>
+                                    <a href="{% if email_url_ %}{{ email_url_ }}{% else %}{{ socialaccount_url_ }}{% endif %}"
+                                       class="text-base">
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             class="h-5 w-5"
+                                             fill="none"
+                                             viewBox="0 0 24 24"
+                                             stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        </svg>
+                                        Account Settings
+                                    </a>
+                                </li>
                             {% endif %}
-                            <a href="{% url 'account_logout' %}" class="btn btn-error btn-sm">Sign Out</a>
-                        {% else %}
-                            <a href="{% url 'account_login' %}" class="btn btn-outline btn-sm">Sign In</a>
+                        </ul>
+                        <div class="divider"></div>
+                        <div class="mb-4">
+                            <label class="label">
+                                <span class="label-text">Theme</span>
+                            </label>
+                            <select data-choose-theme class="select select-bordered w-full">
+                                <option value="">Default</option>
+                                <option value="light">Light</option>
+                                <option value="dark">Dark</option>
+                                <option value="corporate">Corporate</option>
+                                <option value="retro">Retro</option>
+                                <option value="synthwave">Synthwave</option>
+                                <option value="cyberpunk">Cyberpunk</option>
+                            </select>
+                        </div>
+                        <ul>
+                            <li>
+                                <a href="{% url 'account_logout' %}" class="text-base text-error">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="h-5 w-5"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                                    </svg>
+                                    Sign Out
+                                </a>
+                            </li>
+                        </ul>
+                    {% else %}
+                        <ul class="flex-1">
+                            <li>
+                                <a href="/" class="text-base">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="h-5 w-5"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                                    </svg>
+                                    Home
+                                </a>
+                            </li>
+                        </ul>
+                        <div class="divider"></div>
+                        <div class="mb-4">
+                            <label class="label">
+                                <span class="label-text">Theme</span>
+                            </label>
+                            <select data-choose-theme class="select select-bordered w-full">
+                                <option value="">Default</option>
+                                <option value="light">Light</option>
+                                <option value="dark">Dark</option>
+                                <option value="corporate">Corporate</option>
+                                <option value="retro">Retro</option>
+                                <option value="synthwave">Synthwave</option>
+                                <option value="cyberpunk">Cyberpunk</option>
+                            </select>
+                        </div>
+                        <ul>
+                            <li>
+                                <a href="{% url 'account_login' %}" class="text-base">Sign In</a>
+                            </li>
                             {% url 'account_signup' as signup_url_ %}
-                            {% if signup_url_ %}<a href="{{ signup_url_ }}" class="btn btn-success btn-sm">Sign Up</a>{% endif %}
-                        {% endif %}
-                    </div>
+                            {% if signup_url_ %}
+                                <li>
+                                    <a href="{{ signup_url_ }}" class="text-base">Sign Up</a>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    {% endif %}
                 </div>
-            </nav>
-        </header>
-        <main class="overflow-y-auto flex-1 min-h-0">
-            {% block body %}
-                {% block content %}
-                {% endblock content %}
-            {% endblock body %}
-        </main>
+            </div>
+        </div>
         {% block extra_body %}
         {% endblock extra_body %}
         {% if messages %}
