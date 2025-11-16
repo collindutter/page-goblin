@@ -9,10 +9,10 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
-import os
 from pathlib import Path
 
 import django_stubs_ext
+import environ
 from django.forms.renderers import TemplatesSetting
 
 # https://github.com/typeddjango/django-stubs/tree/master/ext
@@ -21,20 +21,34 @@ django_stubs_ext.monkeypatch()
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Initialize django-environ
+env = environ.Env(
+    # Set casting and default values
+    DEBUG=(bool, True),
+    ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
+    CSRF_TRUSTED_ORIGINS=(list, []),
+    SECRET_KEY=(str, "django-insecure-%(olqq0siapgab6&bbytck&a-c12=s5!1r-)zljo*bu5%*6qev"),
+    DATABASE_URL=(str, f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
+    DJANGO_LOG_LEVEL=(str, "INFO"),
+    GOOGLE_OAUTH_CLIENT_ID=(str, ""),
+    GOOGLE_OAUTH_SECRET=(str, ""),
+)
+
+# Read .env file
+environ.Env.read_env(BASE_DIR.parent / ".env")
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-%(olqq0siapgab6&bbytck&a-c12=s5!1r-)zljo*bu5%*6qev"  # noqa: S105
+SECRET_KEY = env("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env("DEBUG")
 
-ALLOWED_HOSTS = ["book-club-web-8bhhdw-4d0512-46-62-201-115.traefik.me", "localhost"]
-CSRF_TRUSTED_ORIGINS = [
-    "https://book-club-web-8bhhdw-4d0512-46-62-201-115.traefik.me",
-]
+ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
 
 # Application definition
@@ -129,10 +143,7 @@ ASGI_APPLICATION = "bookclub.asgi.application"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
+    "default": env.db(),
 }
 
 
@@ -210,7 +221,15 @@ AUTHENTICATION_BACKENDS = [
     "guardian.backends.ObjectPermissionBackend",
 ]
 
-SOCIALACCOUNT_PROVIDERS = {"google": {"APP": {"client_id": "123", "secret": "456", "key": ""}}}
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APP": {
+            "client_id": env("GOOGLE_OAUTH_CLIENT_ID"),
+            "secret": env("GOOGLE_OAUTH_SECRET"),
+            "key": "",
+        }
+    }
+}
 
 # Authentication redirects
 LOGIN_REDIRECT_URL = "/"
@@ -246,7 +265,7 @@ LOGGING = {
     "loggers": {
         "django": {
             "handlers": ["console"],
-            "level": os.getenv("DJANGO_LOG_LEVEL", "INFO"),
+            "level": env("DJANGO_LOG_LEVEL"),
             "propagate": False,
         },
     },
