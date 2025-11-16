@@ -51,7 +51,7 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
 
         if form.is_valid():
             # Create poll without options
-            poll = BookClubPoll.objects.create(
+            poll = BookClubPoll.create_poll(
                 book_club=book_club,
                 owned_by_user=user,
                 voting_type=form.cleaned_data["voting_type"],

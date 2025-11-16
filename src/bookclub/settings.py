@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "template_partials",
     "widget_tweaks",
     "guardian",
+    "actstream",
     # django
     "django.contrib.admin",
     "django.contrib.auth",
@@ -59,6 +60,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",
     "django.forms",
     # 1p
     "core",
