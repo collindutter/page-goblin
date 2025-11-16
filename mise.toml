@@ -41,6 +41,19 @@ run = [
 
 
 # Deps
+[tasks.init]
+run = [
+  """
+  if [ ! -f .env ]; then
+    cp .env.example .env
+    echo "✓ Created .env from .env.example"
+    echo "  Please review and update .env with your configuration"
+  else
+    echo "✓ .env already exists, skipping"
+  fi
+  """,
+]
+
 [tasks.install]
 run = ["uv sync --all-groups --all-extras", "npm ci", "pre-commit install"]
 
