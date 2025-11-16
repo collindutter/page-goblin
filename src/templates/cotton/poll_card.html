@@ -1,0 +1,41 @@
+<div class="shadow-sm card bg-base-100">
+    <div class="card-body">
+        <div class="flex gap-4 justify-between items-start">
+            <h3 class="flex-1 text-xl card-title">{{ poll.title }}</h3>
+            <div class="badge {% if poll.voting_type == 'RANKED' %}badge-accent{% else %}badge-primary{% endif %}">
+                {% if poll.voting_type == 'RANKED' %}
+                    Ranked Choice
+                {% else %}
+                    Standard
+                {% endif %}
+            </div>
+        </div>
+        {% if show_details %}
+            <p class="text-sm text-base-content/70">{{ poll.options.count }} option{{ poll.options.count|pluralize }}</p>
+            {% if poll.close_date %}
+                <p class="text-sm text-base-content/70">Closes: {{ poll.close_date|date:"M j, Y g:i A" }}</p>
+            {% endif %}
+        {% endif %}
+        <div class="justify-end mt-4 card-actions">
+            {% if user_voted %}
+                <div class="gap-2 badge badge-success">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="w-4 h-4"
+                         viewBox="0 0 20 20"
+                         fill="currentColor">
+                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                    </svg>
+                    Voted
+                </div>
+            {% endif %}
+            <a href="{% url 'poll_detail' poll.book_club.id poll.id %}"
+               class="btn btn-primary btn-sm">
+                {% if user_voted %}
+                    View Results
+                {% else %}
+                    Vote Now
+                {% endif %}
+            </a>
+        </div>
+    </div>
+</div>

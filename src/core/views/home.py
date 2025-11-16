@@ -4,14 +4,26 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from django.http import HttpResponse
 from django.template.response import TemplateResponse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.forms import UserProfileForm
-from core.models import BookClubRating
+from core.models import (
+    BookClub,
+    BookClubMembership,
+    BookClubPoll,
+    BookClubPollVote,
+    BookClubRating,
+    Meeting,
+    MeetingAvailability,
+    MeetingProposal,
+)
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -32,21 +44,6 @@ def index_view(request: HttpRequest) -> TemplateResponse:
     context = {}
 
     if request.user.is_authenticated:
-        from actstream.models import Action
-        from django.db.models import Exists, OuterRef, Prefetch, Q
-        from django.utils import timezone
-
-        from core.models import (
-            BookClub,
-            BookClubMembership,
-            BookClubPoll,
-            BookClubPollVote,
-            BookClubRating,
-            Meeting,
-            MeetingAvailability,
-            MeetingProposal,
-        )
-
         # Get user's book clubs with current book info
         user_clubs = (
             BookClub.objects.filter(members=request.user)

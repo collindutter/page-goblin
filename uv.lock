@@ -87,6 +87,7 @@ dependencies = [
     { name = "django-allauth", extra = ["socialaccount"] },
     { name = "django-browser-reload" },
     { name = "django-compressor" },
+    { name = "django-cotton" },
     { name = "django-guardian" },
     { name = "django-stubs-ext" },
     { name = "django-template-partials" },
@@ -120,6 +121,7 @@ requires-dist = [
     { name = "django-allauth", extras = ["socialaccount"], specifier = ">=65.12.1" },
     { name = "django-browser-reload", specifier = ">=1.21.0" },
     { name = "django-compressor", specifier = ">=4.5.1" },
+    { name = "django-cotton", specifier = ">=2.4.0" },
     { name = "django-guardian", specifier = ">=3.2.0" },
     { name = "django-stubs-ext", specifier = ">=5.2.7" },
     { name = "django-template-partials", specifier = ">=25.2" },
@@ -502,6 +504,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/15/30/a9994277ae05082ba5df22c5678a87082253a034927c8d9915c3bf3b8c36/django_compressor-4.5.1.tar.gz", hash = "sha256:c1d8a48a2ee4d8b7f23c411eb9c97e2d88db18a18ba1c9e8178d5f5b8366a822", size = 124734, upload-time = "2024-07-22T09:56:47.554Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/00/d9/ac374a1f7a432230cdf4d2ffbe957fd0d4d5d6426bf4d5c17f382b0801c4/django_compressor-4.5.1-py2.py3-none-any.whl", hash = "sha256:87741edee4e7f24f3e0b8072d94a990cfb010cb2ca7cc443944da8e193cdea65", size = 145465, upload-time = "2024-07-22T09:56:45.822Z" },
+]
+
+[[package]]
+name = "django-cotton"
+version = "2.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ae/b6/69cc7b1c8a87bed66eb9cb6d49da4371fcc616230c729a020551a59944df/django_cotton-2.4.0.tar.gz", hash = "sha256:dac19ce5e7a34c1fd722873f935277ec1f35f2fe51b9d23c27c3a4c22a31529e", size = 28876, upload-time = "2025-11-14T17:13:34.665Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d8/dd/e7888b716dd51f981a572c84c6fd5980d97265fd4ae02e2ec452464993d2/django_cotton-2.4.0-py3-none-any.whl", hash = "sha256:f14c9183f0ddc1eb1717a8aab87438023333039b9dbc1f65704c76a87d709d9e", size = 28210, upload-time = "2025-11-14T17:13:33.224Z" },
 ]
 
 [[package]]

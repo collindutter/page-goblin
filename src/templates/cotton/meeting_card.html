@@ -1,17 +1,7 @@
-{% comment %}
-Meeting card component
-
-Required context:
-- meeting: MeetingProposal instance
-- Optional: show_details (bool), user_responded (bool)
-
-Usage:
-{% include "core/_meeting_card.html" with meeting=meeting user_responded=True %}
-{% endcomment %}
-<div class="card bg-base-100 shadow-sm">
+<div class="shadow-sm card bg-base-100">
     <div class="card-body">
-        <div class="flex justify-between items-start gap-4">
-            <h3 class="card-title text-xl flex-1">{{ meeting.title }}</h3>
+        <div class="flex gap-4 justify-between items-start">
+            <h3 class="flex-1 text-xl card-title">{{ meeting.title }}</h3>
             {% if meeting.finalized_date %}
                 <div class="badge badge-success">Scheduled</div>
             {% else %}
@@ -20,9 +10,9 @@ Usage:
         </div>
         {% if meeting.finalized_date %}
             <div class="text-base-content/70">
-                <p class="flex items-center gap-2">
+                <p class="flex gap-2 items-center">
                     <svg xmlns="http://www.w3.org/2000/svg"
-                         class="h-5 w-5"
+                         class="w-5 h-5"
                          fill="none"
                          viewBox="0 0 24 24"
                          stroke="currentColor">
@@ -30,9 +20,9 @@ Usage:
                     </svg>
                     {{ meeting.finalized_date|date:"l, F j, Y" }}
                 </p>
-                <p class="flex items-center gap-2">
+                <p class="flex gap-2 items-center">
                     <svg xmlns="http://www.w3.org/2000/svg"
-                         class="h-5 w-5"
+                         class="w-5 h-5"
                          fill="none"
                          viewBox="0 0 24 24"
                          stroke="currentColor">
@@ -41,9 +31,9 @@ Usage:
                     {{ meeting.finalized_date|date:"g:i A" }}
                 </p>
                 {% if meeting.location %}
-                    <p class="flex items-center gap-2">
+                    <p class="flex gap-2 items-center">
                         <svg xmlns="http://www.w3.org/2000/svg"
-                             class="h-5 w-5"
+                             class="w-5 h-5"
                              fill="none"
                              viewBox="0 0 24 24"
                              stroke="currentColor">
@@ -57,13 +47,17 @@ Usage:
         {% else %}
             <p class="text-base-content/70">Waiting for availability responses</p>
         {% endif %}
-        <div class="card-actions justify-end mt-4">
+        <div class="justify-end mt-4 card-actions">
             {% if not meeting.finalized_date and not user_responded %}
                 <div class="badge badge-warning">Action Needed</div>
             {% endif %}
             <a href="{% url 'meeting_proposal_detail' meeting.book_club.id meeting.id %}"
                class="btn btn-primary btn-sm">
-                {% if meeting.finalized_date %}View Details{% else %}Mark Availability{% endif %}
+                {% if meeting.finalized_date %}
+                    View Details
+                {% else %}
+                    Mark Availability
+                {% endif %}
             </a>
         </div>
     </div>
