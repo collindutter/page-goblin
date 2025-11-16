@@ -10,7 +10,9 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 from pathlib import Path
+from typing import cast
 
+import dj_database_url
 import django_stubs_ext
 import environ
 from django.forms.renderers import TemplatesSetting
@@ -143,7 +145,11 @@ ASGI_APPLICATION = "bookclub.asgi.application"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 DATABASES = {
-    "default": env.db(),
+    "default": dj_database_url.parse(
+        cast("str", env("DATABASE_URL")),
+        conn_max_age=600,
+        conn_health_checks=True,
+    ),
 }
 
 
