@@ -82,12 +82,14 @@ dependencies = [
     { name = "calendar-link" },
     { name = "daphne" },
     { name = "datastar-py" },
+    { name = "dj-database-url" },
     { name = "django" },
     { name = "django-activity-stream" },
     { name = "django-allauth", extra = ["socialaccount"] },
     { name = "django-browser-reload" },
     { name = "django-compressor" },
     { name = "django-cotton" },
+    { name = "django-environ" },
     { name = "django-guardian" },
     { name = "django-stubs-ext" },
     { name = "django-template-partials" },
@@ -116,12 +118,14 @@ requires-dist = [
     { name = "calendar-link", specifier = ">=0.2.0" },
     { name = "daphne", specifier = ">=4.2.1" },
     { name = "datastar-py", specifier = ">=0.7.0" },
+    { name = "dj-database-url", specifier = ">=3.0.1" },
     { name = "django", specifier = ">=5.2.7" },
     { name = "django-activity-stream", specifier = ">=2.0.0" },
     { name = "django-allauth", extras = ["socialaccount"], specifier = ">=65.12.1" },
     { name = "django-browser-reload", specifier = ">=1.21.0" },
     { name = "django-compressor", specifier = ">=4.5.1" },
     { name = "django-cotton", specifier = ">=2.4.0" },
+    { name = "django-environ", specifier = ">=0.12.0" },
     { name = "django-guardian", specifier = ">=3.2.0" },
     { name = "django-stubs-ext", specifier = ">=5.2.7" },
     { name = "django-template-partials", specifier = ">=25.2" },
@@ -424,6 +428,18 @@ wheels = [
 ]
 
 [[package]]
+name = "dj-database-url"
+version = "3.0.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/75/05/2ec51009f4ce424877dbd8ad95868faec0c3494ed0ff1635f9ab53d9e0ee/dj_database_url-3.0.1.tar.gz", hash = "sha256:8994961efb888fc6bf8c41550870c91f6f7691ca751888ebaa71442b7f84eff8", size = 12556, upload-time = "2025-07-02T09:40:11.424Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/aa/5e/86a43c6fdaa41c12d58e4ff3ebbfd6b71a7cb0360a08614e3754ef2e9afb/dj_database_url-3.0.1-py3-none-any.whl", hash = "sha256:43950018e1eeea486bf11136384aec0fe55b29fe6fd8a44553231b85661d9383", size = 8808, upload-time = "2025-07-02T09:40:26.326Z" },
+]
+
+[[package]]
 name = "django"
 version = "5.2.7"
 source = { registry = "https://pypi.org/simple" }
@@ -516,6 +532,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ae/b6/69cc7b1c8a87bed66eb9cb6d49da4371fcc616230c729a020551a59944df/django_cotton-2.4.0.tar.gz", hash = "sha256:dac19ce5e7a34c1fd722873f935277ec1f35f2fe51b9d23c27c3a4c22a31529e", size = 28876, upload-time = "2025-11-14T17:13:34.665Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d8/dd/e7888b716dd51f981a572c84c6fd5980d97265fd4ae02e2ec452464993d2/django_cotton-2.4.0-py3-none-any.whl", hash = "sha256:f14c9183f0ddc1eb1717a8aab87438023333039b9dbc1f65704c76a87d709d9e", size = 28210, upload-time = "2025-11-14T17:13:33.224Z" },
+]
+
+[[package]]
+name = "django-environ"
+version = "0.12.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d6/04/65d2521842c42f4716225f20d8443a50804920606aec018188bbee30a6b0/django_environ-0.12.0.tar.gz", hash = "sha256:227dc891453dd5bde769c3449cf4a74b6f2ee8f7ab2361c93a07068f4179041a", size = 56804, upload-time = "2025-01-13T17:03:37.74Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/83/b3/0a3bec4ecbfee960f39b1842c2f91e4754251e0a6ed443db9fe3f666ba8f/django_environ-0.12.0-py2.py3-none-any.whl", hash = "sha256:92fb346a158abda07ffe6eb23135ce92843af06ecf8753f43adf9d2366dcc0ca", size = 19957, upload-time = "2025-01-13T17:03:32.918Z" },
 ]
 
 [[package]]
