@@ -1,0 +1,70 @@
+{% comment %}
+Meeting card component
+
+Required context:
+- meeting: MeetingProposal instance
+- Optional: show_details (bool), user_responded (bool)
+
+Usage:
+{% include "core/_meeting_card.html" with meeting=meeting user_responded=True %}
+{% endcomment %}
+<div class="card bg-base-100 shadow-sm">
+    <div class="card-body">
+        <div class="flex justify-between items-start gap-4">
+            <h3 class="card-title text-xl flex-1">{{ meeting.title }}</h3>
+            {% if meeting.finalized_date %}
+                <div class="badge badge-success">Scheduled</div>
+            {% else %}
+                <div class="badge badge-warning">Pending</div>
+            {% endif %}
+        </div>
+        {% if meeting.finalized_date %}
+            <div class="text-base-content/70">
+                <p class="flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="h-5 w-5"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    {{ meeting.finalized_date|date:"l, F j, Y" }}
+                </p>
+                <p class="flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="h-5 w-5"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    {{ meeting.finalized_date|date:"g:i A" }}
+                </p>
+                {% if meeting.location %}
+                    <p class="flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             class="h-5 w-5"
+                             fill="none"
+                             viewBox="0 0 24 24"
+                             stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        {{ meeting.location }}
+                    </p>
+                {% endif %}
+            </div>
+        {% else %}
+            <p class="text-base-content/70">Waiting for availability responses</p>
+        {% endif %}
+        <div class="card-actions justify-end mt-4">
+            {% if not meeting.finalized_date and not user_responded %}
+                <div class="badge badge-warning">Action Needed</div>
+            {% endif %}
+            <a href="{% url 'meeting_proposal_detail' meeting.book_club.id meeting.id %}"
+               class="btn btn-primary btn-sm">
+                {% if meeting.finalized_date %}View Details{% else %}Mark Availability{% endif %}
+            </a>
+        </div>
+    </div>
+</div>

@@ -18,15 +18,126 @@ if TYPE_CHECKING:
 
 
 @require_GET
-async def index_view(request: HttpRequest) -> TemplateResponse:
+def index_view(request: HttpRequest) -> TemplateResponse:
     """Render the main index page.
 
     Shows landing page for unauthenticated users and dashboard for authenticated users.
+    For authenticated users, fetches:
+    - Book clubs the user is a member of
+    - Active polls the user hasn't voted on
+    - Upcoming meeting proposals
+    - Unrated books
+    - Recent activity across all clubs
     """
+    context = {}
+
+    if request.user.is_authenticated:
+        from actstream.models import Action
+        from django.db.models import Exists, OuterRef, Prefetch, Q
+        from django.utils import timezone
+
+        from core.models import (
+            BookClub,
+            BookClubMembership,
+            BookClubPoll,
+            BookClubPollVote,
+            BookClubRating,
+            Meeting,
+            MeetingAvailability,
+            MeetingProposal,
+        )
+
+        # Get user's book clubs with current book info
+        user_clubs = (
+            BookClub.objects.filter(members=request.user)
+            .select_related("current_book")
+            .prefetch_related(
+                Prefetch(
+                    "memberships",
+                    queryset=BookClubMembership.objects.filter(user=request.user),
+                )
+            )
+        )
+
+        # Get active polls where user hasn't voted
+        user_votes_subquery = BookClubPollVote.objects.filter(
+            poll=OuterRef("pk"),
+            user=request.user,
+        )
+        active_polls = (
+            BookClubPoll.objects.filter(book_club__members=request.user)
+            .active()
+            .annotate(user_has_voted=Exists(user_votes_subquery))
+            .filter(user_has_voted=False)
+            .select_related("book_club")
+            .prefetch_related("options")[:5]
+        )
+
+        # Get upcoming meeting proposals and scheduled meetings
+        now = timezone.now()
+        user_availability_subquery = MeetingAvailability.objects.filter(
+            proposal=OuterRef("pk"),
+            user=request.user,
+        )
+
+        # Get scheduled meetings (via proposals with meetings) + open proposals
+        upcoming_meetings = (
+            MeetingProposal.objects.filter(
+                book_club__members=request.user,
+                date_end__gte=now.date(),
+            )
+            .filter(Q(status="scheduled") | Q(status="open"))
+            .annotate(user_has_responded=Exists(user_availability_subquery))
+            .select_related("book_club", "meeting")
+            .order_by("date_start")[:5]
+        )
+
+        # Get unrated books from past meetings
+        user_club_ids = list(user_clubs.values_list("id", flat=True))
+        user_ratings_subquery = BookClubRating.objects.filter(
+            meeting=OuterRef("pk"),
+            rated_by_user=request.user,
+        )
+        unrated_meetings = (
+            Meeting.objects.filter(
+                book_club_id__in=user_club_ids,
+                meeting_at__lte=now,
+            )
+            .annotate(user_has_rated=Exists(user_ratings_subquery))
+            .filter(user_has_rated=False)
+            .select_related("book", "book_club")
+            .order_by("-meeting_at")[:5]
+        )
+
+        # Get recent activity from all user's clubs
+        club_ids_list = [str(club.id) for club in user_clubs]
+        recent_activity = Action.objects.filter(
+            action_object_content_type__model="bookclub",
+            action_object_object_id__in=club_ids_list,
+        ).order_by("-timestamp")[:10]
+
+        # Stats
+        total_clubs = user_clubs.count()
+        active_polls_count = active_polls.count()
+        upcoming_meetings_count = upcoming_meetings.count()
+
+        context = {
+            "user_clubs": user_clubs,
+            "active_polls": active_polls,
+            "upcoming_meetings": upcoming_meetings,
+            "unrated_meetings": unrated_meetings,
+            "recent_activity": recent_activity,
+            "stats": {
+                "total_clubs": total_clubs,
+                "active_polls": active_polls_count,
+                "upcoming_meetings": upcoming_meetings_count,
+            },
+        }
+
     return TemplateResponse(
         request,
         "core/index.html",
-        {},
+        context,
     )
 
 
