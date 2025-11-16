@@ -1261,6 +1261,43 @@ class BookClubPoll(TimestampedModel):
         # Return the last remaining option
         return remaining_options.pop() if remaining_options else None
 
+    def can_user_add_option(self, user: User) -> bool:
+        """Check if a user can add an option to this poll.
+
+        Args:
+            user: The user to check permissions for.
+
+        Returns:
+            True if the user can add an option, False otherwise.
+        """
+        # Poll must be active
+        if not self.is_active():
+            return False
+
+        # Get book club configuration
+        config = self.book_club.get_configuration()
+
+        # Default to admin-only if no configuration exists
+        if not config:
+            return self.book_club.is_admin(user)
+
+        # Check based on poll suggestor type
+        suggestor_type = config.poll_suggestor_type
+
+        # Admin-controlled or unknown/PICK_X types default to admin-only
+        if suggestor_type in (
+            BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED,
+            BookClubConfiguration.PollSuggestorType.PICK_X,
+        ):
+            return self.book_club.is_admin(user)
+
+        # One per member - check membership and whether user already added an option
+        if suggestor_type == BookClubConfiguration.PollSuggestorType.ONE_PER_MEMBER:
+            return self.book_club.is_member(user) and not self.options.filter(added_by_user=user).exists()
+
+        # Fallback to admin-only for unknown types
+        return self.book_club.is_admin(user)
+
     def set_winner_as_current_book(self, set_by_user: User) -> tuple[BookClubPollOption | None, bool]:
         """Calculate the poll winner and set it as the book club's current book.
 
@@ -1312,6 +1349,14 @@ class BookClubPollOption(models.Model):
     )
     option_index = models.IntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
+    added_by_user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="poll_options_added",
+        help_text="User who added this poll option",
+    )
 
     class Meta:
         """Meta options."""

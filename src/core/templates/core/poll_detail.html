@@ -287,6 +287,55 @@
                                 </div>
                             </form>
                         {% endif %}
+                        {# Add Option Form for Members #}
+                        {% if can_add_option and option_form %}
+                            <div class="p-6 mt-6 rounded-lg bg-base-200">
+                                <h3 class="mb-4 text-lg font-semibold">Add Your Book Suggestion</h3>
+                                <p class="mb-4 text-sm opacity-70">
+                                    {% if config.poll_suggestor_type == "one_per_member" %}
+                                        You can add one book option to this poll. Once added, you won't be able to add another.
+                                    {% endif %}
+                                </p>
+                                <form method="post"
+                                      action="{% url 'add_poll_option' book_club.id poll.id %}"
+                                      data-on-submit="$$post('/book-clubs/{{ book_club.id }}/polls/{{ poll.id }}/add-option')">
+                                    {% csrf_token %}
+                                    <div class="space-y-4">
+                                        <div class="form-control">
+                                            <label class="label">
+                                                <span class="font-medium label-text">Book Title*</span>
+                                            </label>
+                                            <input type="text"
+                                                   name="title"
+                                                   required
+                                                   class="w-full input input-bordered"
+                                                   placeholder="e.g., The Great Gatsby" />
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label">
+                                                <span class="label-text">Author</span>
+                                            </label>
+                                            <input type="text"
+                                                   name="author"
+                                                   class="w-full input input-bordered"
+                                                   placeholder="e.g., F. Scott Fitzgerald" />
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label">
+                                                <span class="label-text">URL</span>
+                                            </label>
+                                            <input type="url"
+                                                   name="url"
+                                                   class="w-full input input-bordered"
+                                                   placeholder="e.g., https://www.goodreads.com/book/..." />
+                                        </div>
+                                        <div class="card-actions">
+                                            <button type="submit" class="btn btn-primary">Add Book Option</button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        {% endif %}
                         {# Admin Controls #}
                         {% if is_admin %}
                             <div class="mt-6 card-actions">
