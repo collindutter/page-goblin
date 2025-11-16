@@ -16,6 +16,9 @@ from django.db import models, transaction
 from django.db.models import Count
 from django.utils import timezone
 
+if TYPE_CHECKING:
+    from django.http import HttpRequest
+
 
 class TimestampedModel(models.Model):
     """Abstract base model with timestamp fields."""
@@ -349,6 +352,107 @@ class BookClub(TimestampedModel):
             )
 
         return history
+
+    def get_detail_context(self, request: HttpRequest, membership: BookClubMembership) -> dict:
+        """Gather all context data needed for the book club detail page.
+
+        Args:
+            request: The HTTP request
+            membership: The user's membership in the book club
+
+        Returns:
+            Dictionary containing all template context variables
+        """
+        from core.forms import RateBookForm  # noqa: PLC0415
+
+        book_club_with_config = BookClub.objects.with_configuration().with_current_book().get(id=self.id)
+        members_data = self.get_members_data()
+        config = book_club_with_config.get_configuration()
+        active_poll = BookClubPoll.objects.get_active_poll_for_book_club(self)
+        current_book = book_club_with_config.current_book
+
+        # Get most recent closed poll (last 24 hours)
+        most_recent_closed_poll = (
+            BookClubPoll.objects.filter(book_club=self)
+            .recently_closed(hours=24)
+            .with_options()
+            .order_by("-poll_closes_at")
+            .first()
+        )
+
+        # Get upcoming meetings
+        upcoming_meetings = (
+            Meeting.objects.filter(book_club=self)
+            .upcoming()
+            .select_related(
+                "book",
+                "in_charge_user",
+            )
+        )
+
+        # Get meeting and reading status for current book (sync operations)
+        current_book_meeting = None
+        user_reading_status = None
+        if current_book:
+            # Get the meeting for the current book (using sync query)
+            upcoming_meeting = (
+                Meeting.objects.filter(
+                    book_club=self,
+                    book=current_book,
+                    meeting_at__gte=timezone.now(),
+                )
+                .order_by("meeting_at")
+                .first()
+            )
+
+            if upcoming_meeting:
+                current_book_meeting = upcoming_meeting
+            else:
+                # Fall back to the most recent past meeting
+                current_book_meeting = (
+                    Meeting.objects.filter(
+                        book_club=self,
+                        book=current_book,
+                    )
+                    .order_by("-meeting_at")
+                    .first()
+                )
+
+            # Get user's reading status for this meeting
+            if current_book_meeting:
+                try:
+                    user_reading_status = BookClubRating.objects.get(
+                        meeting=current_book_meeting,
+                        rated_by_user=request.user,
+                    )
+                except BookClubRating.DoesNotExist:
+                    user_reading_status = None
+
+        # Initialize forms for rating
+        initial_rating = user_reading_status.rating if user_reading_status and user_reading_status.rating else None
+        rate_form = RateBookForm(initial={"rating": initial_rating})
+
+        # Get reading history with ratings
+        reading_history = self.get_reading_history()
+
+        # Get available books for override (from past polls)
+        available_books = self.get_available_books_for_override() if membership.is_admin else []
+
+        return {
+            "book_club": self,
+            "is_admin": membership.is_admin,
+            "members": members_data,
+            "configuration": config,
+            "active_poll": active_poll,
+            "current_book": current_book,
+            "most_recent_closed_poll": most_recent_closed_poll,
+            "upcoming_meetings": upcoming_meetings,
+            "current_book_meeting": current_book_meeting,
+            "user_reading_status": user_reading_status,
+            "rate_form": rate_form,
+            "reading_history": reading_history,
+            "available_books": available_books,
+        }
 
     def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911
         """Check if a user is eligible to vote based on voting permission configuration.

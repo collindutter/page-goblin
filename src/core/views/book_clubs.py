@@ -7,14 +7,21 @@ from typing import TYPE_CHECKING
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import QueryDict
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
-from core.forms import AddMemberForm, BookClubCreateForm, MarkBookReadForm, RateBookForm, VotingPermissionConfigForm
-from core.models import BookClub, BookClubConfiguration, BookClubMembership, BookClubPoll, BookClubRating, Meeting
+from core.forms import (
+    AddMemberForm,
+    BookClubCreateForm,
+    MarkBookReadForm,
+    RateBookForm,
+    VotingPermissionConfigForm,
+)
+from core.models import Book, BookClub, BookClubConfiguration, BookClubMembership, BookClubRating, Meeting
 
 logger = logging.getLogger("django")
 
@@ -48,13 +55,15 @@ def book_club_list_view(request: HttpRequest) -> TemplateResponse:
     )
 
 
-@require_GET
+@require_http_methods(["GET", "PATCH"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
-    """Render the book club detail page.
+    """Render the book club detail page or update current book.
 
-    Shows configuration, members, active poll, current book, and admin information for a specific book club.
+    GET: Shows configuration, members, active poll, current book, and admin information for a specific book club.
+    PATCH: Updates the current_book field (requires admin permission).
+
     Only accessible to members of the book club.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
@@ -65,95 +74,56 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
         book_club=book_club,
     )
 
-    book_club_with_config = BookClub.objects.with_configuration().with_current_book().get(id=book_club_id)
-    members_data = book_club.get_members_data()
-    config = book_club_with_config.get_configuration()
-    active_poll = BookClubPoll.objects.get_active_poll_for_book_club(book_club)
-    current_book = book_club_with_config.current_book
+    # Handle PATCH request to update current_book
+    if request.method == "PATCH":
+        # Require admin permission for PATCH
+        if not book_club.is_admin(request.user):  # type: ignore[arg-type]
+            messages.error(request, "You don't have permission to change the current book.")
+            context = book_club.get_detail_context(request, membership)
+            return TemplateResponse(request, "core/book_club_detail.html", context)
 
-    # Get most recent closed poll (last 24 hours)
-    most_recent_closed_poll = (
-        BookClubPoll.objects.filter(book_club=book_club)
-        .recently_closed(hours=24)
-        .with_options()
-        .order_by("-poll_closes_at")
-        .first()
-    )
+        # Parse PATCH data from request body
+        try:
+            data = QueryDict(request.body)
+            book_id = data.get("current_book", "").strip()
+        except UnicodeDecodeError:
+            messages.error(request, "Invalid request data.")
+            context = book_club.get_detail_context(request, membership)
+            return TemplateResponse(request, "core/book_club_detail.html", context)
 
-    # Get upcoming meetings
-    upcoming_meetings = (
-        Meeting.objects.filter(book_club=book_club)
-        .upcoming()
-        .select_related(
-            "book",
-            "in_charge_user",
-        )
-    )
+        # If current_book is empty or "null", clear the current book
+        if not book_id or book_id.lower() == "null":
+            if not book_club.current_book:
+                messages.info(request, "No current book is set.")
+            else:
+                previous_book_title = book_club.current_book.title
+                book_club.current_book = None
+                book_club.save(update_fields=["current_book", "updated_at"])
+                messages.success(request, f"Cleared current book (was '{previous_book_title}')")
 
-    # Get meeting and reading status for current book (sync operations)
-    current_book_meeting = None
-    user_reading_status = None
-    if current_book:
-        # Get the meeting for the current book (using sync query)
-        upcoming_meeting = (
-            Meeting.objects.filter(
-                book_club=book_club,
-                book=current_book,
-                meeting_at__gte=timezone.now(),
+            context = book_club.get_detail_context(request, membership)
+            return TemplateResponse(request, "core/book_club_detail.html", context)
+
+        # Otherwise, set the specified book as current
+        logger.info("Setting current book to ID %s for book club %s by user %s", book_id, book_club.id, username)
+        book = get_object_or_404(Book, id=book_id)
+
+        try:
+            book_club.set_current_book(
+                book=book,
+                set_by_user=request.user,  # type: ignore[arg-type]
+                poll=None,
             )
-            .order_by("meeting_at")
-            .first()
-        )
+            messages.success(request, f"Current book set to '{book.title}'")
+        except PermissionError:
+            messages.error(request, "You don't have permission to change the current book.")
 
-        if upcoming_meeting:
-            current_book_meeting = upcoming_meeting
-        else:
-            # Fall back to the most recent past meeting
-            current_book_meeting = (
-                Meeting.objects.filter(
-                    book_club=book_club,
-                    book=current_book,
-                )
-                .order_by("-meeting_at")
-                .first()
-            )
+        context = book_club.get_detail_context(request, membership)
+        return TemplateResponse(request, "core/book_club_detail.html", context)
 
-        # Get user's reading status for this meeting
-        if current_book_meeting:
-            try:
-                user_reading_status = BookClubRating.objects.get(
-                    meeting=current_book_meeting,
-                    rated_by_user=request.user,
-                )
-            except BookClubRating.DoesNotExist:
-                user_reading_status = None
-
-    # Initialize forms for rating
-    rate_form = RateBookForm(
-        initial={"rating": user_reading_status.rating if user_reading_status and user_reading_status.rating else None}
-    )
-
-    # Get reading history with ratings
-    reading_history = book_club.get_reading_history()
-
-    return TemplateResponse(
-        request,
-        "core/book_club_detail.html",
-        {
-            "book_club": book_club,
-            "is_admin": membership.is_admin,
-            "members": members_data,
-            "configuration": config,
-            "active_poll": active_poll,
-            "current_book": current_book,
-            "most_recent_closed_poll": most_recent_closed_poll,
-            "upcoming_meetings": upcoming_meetings,
-            "current_book_meeting": current_book_meeting,
-            "user_reading_status": user_reading_status,
-            "rate_form": rate_form,
-            "reading_history": reading_history,
-        },
-    )
+    # Handle GET request - gather context and render template
+    context = book_club.get_detail_context(request, membership)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 @require_http_methods(["GET", "POST"])
