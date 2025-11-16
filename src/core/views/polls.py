@@ -191,12 +191,14 @@ def poll_update_closing_time_view(request: HttpRequest, book_club_id: str, poll_
 
 @require_POST
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> DatastarResponse | HttpResponse:
     """Handle adding a poll option via datastar.
 
     Validates the form, creates the book and poll option, and returns
     an updated options list fragment with a cleared form.
+
+    Permission is checked based on the book club's poll suggestor configuration.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     form = PollOptionForm(request.POST)
@@ -208,10 +210,15 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
         book_club=book_club,
     )
 
-    # Prevent editing closed polls
+    # Check if user can add option (based on configuration)
+    if not poll.can_user_add_option(request.user):
+        messages.error(request, "You do not have permission to add options to this poll.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Prevent editing closed polls (redundant but explicit check)
     if poll.is_closed():
         messages.error(request, "Cannot add options to a closed poll.")
-        return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     if form.is_valid():
         # Get the next option index
@@ -228,6 +235,7 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
             poll=poll,
             book=book,
             option_index=next_index,
+            added_by_user=request.user,
         )
         messages.success(request, f"Added '{book.title}' to the poll!")
 
@@ -313,6 +321,16 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
         # Type assertion: we know user is User since @login_required
         vote_form = VoteForm(poll=poll, user=user)  # type: ignore[arg-type]
 
+    # Check if user can add options
+    # Type assertion: we know user is User since @login_required
+    can_add_option = poll.can_user_add_option(user)  # type: ignore[arg-type]
+
+    # Create option form if user can add options
+    option_form = PollOptionForm() if can_add_option else None
+
+    # Get book club configuration
+    config = book_club.get_configuration()
+
     return TemplateResponse(
         request,
         "core/poll_detail.html",
@@ -330,6 +348,9 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "is_editing": is_editing,
             "can_vote": can_vote,
             "voting_ineligibility_reason": voting_ineligibility_reason,
+            "can_add_option": can_add_option,
+            "option_form": option_form,
+            "config": config,
         },
     )
 
