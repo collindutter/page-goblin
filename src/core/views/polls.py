@@ -18,7 +18,15 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from guardian.decorators import permission_required
 
 from core.forms import PollCreateForm, PollOptionEditForm, PollOptionForm, PollUpdateClosingTimeForm, VoteForm
-from core.models import Book, BookClub, BookClubMembership, BookClubPoll, BookClubPollOption, BookClubPollVote
+from core.models import (
+    Book,
+    BookClub,
+    BookClubConfiguration,
+    BookClubMembership,
+    BookClubPoll,
+    BookClubPollOption,
+    BookClubPollVote,
+)
 
 logger = logging.getLogger("django")
 
@@ -58,6 +66,12 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
                 poll_closes_at=form.cleaned_data["poll_closes_at"],
             )
 
+            # Check if we need to select suggestors for PICK_X type
+            config = book_club.get_configuration()
+            if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X:
+                messages.success(request, "Poll created! Now select members to suggest books.")
+                return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
+
             messages.success(request, "Poll created! Now add book options.")
             # Add query param to indicate this is a new poll (don't show closing time editor yet)
             return redirect(f"/book-clubs/{book_club.id}/polls/{poll.id}/manage/?new=true")
@@ -95,6 +109,71 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     )
 
 
+@require_http_methods(["GET", "POST"])
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+    """Select random members to suggest books for a PICK_X poll.
+
+    GET: Display the wheel spin page with eligible members
+    POST: Perform random selection and redirect to poll manage page
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    poll = get_object_or_404(BookClubPoll, id=poll_id, book_club=book_club)
+
+    # Verify this is a PICK_X poll
+    config = book_club.get_configuration()
+    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+        messages.error(request, "This poll does not require member selection.")
+        return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Get eligible members
+    if book_club.is_cycle_enabled():
+        active_cycle = book_club.get_active_cycle()
+        if active_cycle:
+            eligible_members = [cm.membership.user for cm in active_cycle.get_in_cycle_members()]
+        else:
+            eligible_members = [m.user for m in book_club.members.all()]
+    else:
+        eligible_members = [m.user for m in book_club.members.all()]
+
+    if request.method == "POST":
+        try:
+            username = str(request.user)
+            membership = get_object_or_404(
+                BookClubMembership,
+                user__username=username,
+                book_club=book_club,
+            )
+            user = membership.user
+
+            # Perform the selection
+            selected = poll.select_random_suggestors(selected_by=user)
+
+            messages.success(
+                request,
+                f"Selected {len(selected)} members: {', '.join(u.username for u in selected)}",
+            )
+            return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+
+        except (ValueError, PermissionError) as e:
+            messages.error(request, str(e))
+            return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
+
+    # GET request - show wheel spin page
+    return TemplateResponse(
+        request,
+        "core/poll_select_suggestors.html",
+        {
+            "book_club": book_club,
+            "poll": poll,
+            "config": config,
+            "eligible_members": eligible_members,
+            "num_to_select": config.poll_suggestor_x,
+        },
+    )
+
+
 @require_GET
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
@@ -117,6 +196,10 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
     # The input expects a naive datetime string in the format YYYY-MM-DDTHH:MM
     current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
 
+    # Get configuration for PICK_X display
+    config = book_club.get_configuration()
+    selected_suggestors = poll.selected_suggestors.all() if config else []
+
     return TemplateResponse(
         request,
         "core/poll_manage.html",
@@ -128,6 +211,8 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "current_utc_time": timezone.now(),
             "is_closed": poll.is_closed(),
             "is_active": poll.is_active(),
+            "config": config,
+            "selected_suggestors": selected_suggestors,
         },
     )
 

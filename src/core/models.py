@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import uuid
 from collections import defaultdict
 from datetime import timedelta
@@ -1777,6 +1778,12 @@ class BookClubPoll(TimestampedModel):
         default=VotingType.STANDARD,
     )
     poll_closes_at = models.DateTimeField()
+    selected_suggestors = models.ManyToManyField(
+        User,
+        related_name="polls_can_suggest_in",
+        blank=True,
+        help_text="Members selected to suggest books for this poll (for PICK_X poll suggestor type)",
+    )
 
     objects = BookClubPollManager()
 
@@ -1937,6 +1944,72 @@ class BookClubPoll(TimestampedModel):
         # Return the last remaining option
         return remaining_options.pop() if remaining_options else None
 
+    def select_random_suggestors(self, selected_by: User) -> list[User]:
+        """Randomly select members to suggest books for this poll (PICK_X type).
+
+        Selects X random members from eligible members (in-cycle if cycles enabled, else all members)
+        and stores them in the selected_suggestors M2M field.
+
+        Args:
+            selected_by: The admin user performing the selection.
+
+        Returns:
+            List of selected users.
+
+        Raises:
+            ValueError: If poll suggestor type is not PICK_X, or not enough eligible members.
+            PermissionError: If the user is not an admin.
+        """
+        # Verify admin permissions
+        if not self.book_club.is_admin(selected_by):
+            msg = "Only admins can select poll suggestors"
+            raise PermissionError(msg)
+
+        # Get configuration
+        config = self.book_club.get_configuration()
+        if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+            msg = "Poll suggestor type must be PICK_X to select random suggestors"
+            raise ValueError(msg)
+
+        if not config.poll_suggestor_x:
+            msg = "poll_suggestor_x must be set for PICK_X type"
+            raise ValueError(msg)
+
+        # Get eligible members
+        if self.book_club.is_cycle_enabled():
+            # Get members in the active cycle
+            active_cycle = self.book_club.get_active_cycle()
+            if active_cycle:
+                eligible_members = [cm.membership.user for cm in active_cycle.get_in_cycle_members()]
+            else:
+                # No active cycle - fall back to all members
+                eligible_members = [m.user for m in self.book_club.members.all()]
+        else:
+            # Cycles not enabled - use all members
+            eligible_members = [m.user for m in self.book_club.members.all()]
+
+        # Verify we have enough eligible members
+        if len(eligible_members) < config.poll_suggestor_x:
+            msg = f"Not enough eligible members ({len(eligible_members)}) to select {config.poll_suggestor_x}"
+            raise ValueError(msg)
+
+        # Randomly select X members
+        selected = random.sample(eligible_members, config.poll_suggestor_x)
+
+        # Store selections
+        self.selected_suggestors.set(selected)
+
+        return selected
+
+    def get_selected_suggestors_display(self) -> str:
+        """Get formatted string of selected suggestors for display.
+
+        Returns:
+            Comma-separated list of usernames, or empty string if no selections.
+        """
+        suggestors = self.selected_suggestors.all().order_by("username")
+        return ", ".join(user.username for user in suggestors)
+
     def can_user_add_option(self, user: User) -> bool:
         """Check if a user can add an option to this poll.
 
@@ -1960,12 +2033,16 @@ class BookClubPoll(TimestampedModel):
         # Check based on poll suggestor type
         suggestor_type = config.poll_suggestor_type
 
-        # Admin-controlled or unknown/PICK_X types default to admin-only
-        if suggestor_type in (
-            BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED,
-            BookClubConfiguration.PollSuggestorType.PICK_X,
-        ):
+        # Admin-controlled defaults to admin-only
+        if suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
             return self.book_club.is_admin(user)
+
+        # PICK_X - check if user is in selected suggestors and hasn't added yet
+        if suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X:
+            return (
+                self.selected_suggestors.filter(id=user.id).exists()
+                and not self.options.filter(added_by_user=user).exists()
+            )
 
         # One per member - check membership and whether user already added an option
         if suggestor_type == BookClubConfiguration.PollSuggestorType.ONE_PER_MEMBER:
