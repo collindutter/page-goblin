@@ -352,20 +352,28 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
     config = book_club.get_configuration()
     selected_suggestors = poll.selected_suggestors.all() if config else []
 
-    context = {
-        "book_club": book_club,
-        "poll": poll,
-        "option_form": form,
-        "closing_time_form": PollUpdateClosingTimeForm(initial={"poll_closes_at": current_close_time}),
-        "current_utc_time": timezone.now(),
-        "is_closed": poll.is_closed(),
-        "is_active": poll.is_active(),
-        "config": config,
-        "selected_suggestors": selected_suggestors,
-    }
+    # Check if user is admin to determine which template to return
+    # Type assertion: we know user is User since @login_required
+    is_admin = book_club.is_admin(request.user)  # type: ignore[arg-type]
 
-    # Return full page template - datastar will morph only changed elements
-    return TemplateResponse(request, "core/poll_manage.html", context)
+    if is_admin:
+        # Admins get the full manage page
+        context = {
+            "book_club": book_club,
+            "poll": poll,
+            "option_form": form,
+            "closing_time_form": PollUpdateClosingTimeForm(initial={"poll_closes_at": current_close_time}),
+            "current_utc_time": timezone.now(),
+            "is_closed": poll.is_closed(),
+            "is_active": poll.is_active(),
+            "config": config,
+            "selected_suggestors": selected_suggestors,
+        }
+        return TemplateResponse(request, "core/poll_manage.html", context)
+
+    # Non-admins (selected suggestors) get redirected to poll detail page
+    # Note: success message already set at line 335
+    return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
 
 @require_GET
