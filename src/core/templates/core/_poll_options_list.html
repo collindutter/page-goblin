@@ -1,0 +1,131 @@
+{# Add Option Card - only show for active polls #}
+{% if not is_closed %}
+    <div class="mb-6 shadow card card-border bg-base-100">
+        <div class="card-body">
+            <h2 class="card-title">Add Book Option</h2>
+            <form id="add-option-form"
+                  data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})">
+                {% csrf_token %}
+                {{ option_form }}
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary">Add Book</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endif %}
+{# Current Options #}
+<div class="shadow card card-border bg-base-100">
+    <div class="card-body">
+        <h2 class="card-title">
+            {% if is_closed %}
+                Poll Options ({{ poll.options.all|length }})
+            {% else %}
+                Book Options ({{ poll.options.all|length }})
+            {% endif %}
+        </h2>
+        {% if poll.options.all %}
+            <div class="space-y-3">
+                {% for option in poll.options.all %}
+                    <div class="p-4 rounded-lg bg-base-200" id="option-{{ option.id }}">
+                        <div class="flex gap-3 items-start">
+                            <div class="flex justify-center items-center w-10 h-10 rounded-full bg-primary text-primary-content shrink-0">
+                                <span class="font-bold">{{ option.option_index }}</span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                {# Display mode - default view #}
+                                <div id="option-display-{{ option.id }}" class="space-y-1">
+                                    <h3 class="text-lg font-semibold break-words">{{ option.book.title }}</h3>
+                                    {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
+                                    {% if option.book.url %}
+                                        <a href="{{ option.book.url }}"
+                                           target="_blank"
+                                           rel="noopener noreferrer"
+                                           class="text-sm link link-primary">View on external site →</a>
+                                    {% endif %}
+                                    {# Show edit button only if poll is not closed and option has no votes #}
+                                    {% if not is_closed and not option.has_votes %}
+                                        <div class="mt-2">
+                                            <button type="button"
+                                                    class="btn btn-xs btn-outline"
+                                                    onclick="document.getElementById('option-display-{{ option.id }}').classList.add('hidden'); document.getElementById('option-edit-{{ option.id }}').classList.remove('hidden');">
+                                                Edit
+                                            </button>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                {# Edit mode - hidden by default #}
+                                <div id="option-edit-{{ option.id }}" class="hidden space-y-3">
+                                    <form method="post"
+                                          data-on:submit="@post('{% url 'edit_poll_option' book_club.id poll.id option.id %}', {contentType: 'form'})">
+                                        {% csrf_token %}
+                                        <div class="space-y-2">
+                                            <div>
+                                                <label class="text-xs label label-text">Title</label>
+                                                <input type="text"
+                                                       name="title"
+                                                       value="{{ option.book.title }}"
+                                                       required
+                                                       class="w-full input input-sm input-bordered"
+                                                       placeholder="Book title">
+                                            </div>
+                                            <div>
+                                                <label class="text-xs label label-text">Author</label>
+                                                <input type="text"
+                                                       name="author"
+                                                       value="{{ option.book.author }}"
+                                                       class="w-full input input-sm input-bordered"
+                                                       placeholder="Author (optional)">
+                                            </div>
+                                            <div>
+                                                <label class="text-xs label label-text">URL</label>
+                                                <input type="url"
+                                                       name="url"
+                                                       value="{{ option.book.url }}"
+                                                       class="w-full input input-sm input-bordered"
+                                                       placeholder="Book URL (optional)">
+                                            </div>
+                                            <div class="flex gap-2">
+                                                <button type="submit" class="btn btn-xs btn-primary">Save</button>
+                                                <button type="button"
+                                                        class="btn btn-xs btn-ghost"
+                                                        onclick="document.getElementById('option-edit-{{ option.id }}').classList.add('hidden'); document.getElementById('option-display-{{ option.id }}').classList.remove('hidden');">
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="py-8 text-center">
+                <p class="text-sm opacity-70">No book options added yet. Add your first book above!</p>
+            </div>
+        {% endif %}
+        {# Actions #}
+        <div class="mt-6 card-actions">
+            <a href="{% url 'book_club_detail' book_club.id %}"
+               class="btn btn-outline">
+                {% if is_closed %}
+                    Back to Book Club
+                {% else %}
+                    Done
+                {% endif %}
+            </a>
+            {% if poll.options.all %}
+                <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                   class="btn btn-primary">
+                    {% if is_closed %}
+                        View Results
+                    {% else %}
+                        View Poll
+                    {% endif %}
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
