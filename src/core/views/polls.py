@@ -6,12 +6,9 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from datastar_py import ServerSentEventGenerator as SSE
-from datastar_py.django import DatastarResponse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect
-from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -220,7 +217,11 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def poll_update_closing_time_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def poll_update_closing_time_view(
+    request: HttpRequest,
+    book_club_id: str,
+    poll_id: str,
+) -> TemplateResponse | HttpResponse:
     """Handle updating a poll's closing time via datastar.
 
     Validates the new time, updates the poll, and returns the updated
@@ -263,12 +264,21 @@ def poll_update_closing_time_view(request: HttpRequest, book_club_id: str, poll_
             book_club=book_club,
         )
 
-    # Render poll-details partial
+    # Get configuration for PICK_X display
+    config = book_club.get_configuration()
+    selected_suggestors = poll.selected_suggestors.all() if config else []
+
+    # Return full page template - datastar will morph only changed elements
     context = {
         "book_club": book_club,
         "poll": poll,
+        "option_form": PollOptionForm(),
         "closing_time_form": form,
         "current_utc_time": timezone.now(),
+        "is_closed": poll.is_closed(),
+        "is_active": poll.is_active(),
+        "config": config,
+        "selected_suggestors": selected_suggestors,
     }
 
     return TemplateResponse(request, "core/poll_manage.html", context)
@@ -277,7 +287,7 @@ def poll_update_closing_time_view(request: HttpRequest, book_club_id: str, poll_
 @require_POST
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> DatastarResponse | HttpResponse:
+def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> TemplateResponse | HttpResponse:
     """Handle adding a poll option via datastar.
 
     Validates the form, creates the book and poll option, and returns
@@ -338,23 +348,24 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
     # Format the current poll closing time for datetime-local input
     current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
 
+    # Get configuration for PICK_X display
+    config = book_club.get_configuration()
+    selected_suggestors = poll.selected_suggestors.all() if config else []
+
     context = {
         "book_club": book_club,
         "poll": poll,
         "option_form": form,
         "closing_time_form": PollUpdateClosingTimeForm(initial={"poll_closes_at": current_close_time}),
         "current_utc_time": timezone.now(),
+        "is_closed": poll.is_closed(),
+        "is_active": poll.is_active(),
+        "config": config,
+        "selected_suggestors": selected_suggestors,
     }
 
-    partial = render_to_string("core/poll_manage.html", context, request=request)
-    # Default mode (morph) preserves input values and event listeners
-    # After patching, reset the form to clear all inputs for next entry
-    return DatastarResponse(
-        [
-            SSE.patch_elements(partial),
-            SSE.execute_script("document.getElementById('add-option-form').reset()"),
-        ]
-    )
+    # Return full page template - datastar will morph only changed elements
+    return TemplateResponse(request, "core/poll_manage.html", context)
 
 
 @require_GET
@@ -585,7 +596,7 @@ def edit_poll_option_view(
     book_club_id: str,
     poll_id: str,
     option_id: str,
-) -> DatastarResponse | HttpResponse:
+) -> TemplateResponse | HttpResponse:
     """Handle editing a poll option via datastar.
 
     Only allows editing if the option has not received any votes.
@@ -632,8 +643,12 @@ def edit_poll_option_view(
             book_club=book_club,
         )
 
-    # Render the full page
+    # Render options-list partial
     current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
+
+    # Get configuration for PICK_X display
+    config = book_club.get_configuration()
+    selected_suggestors = poll.selected_suggestors.all() if config else []
 
     context = {
         "book_club": book_club,
@@ -643,6 +658,8 @@ def edit_poll_option_view(
         "current_utc_time": timezone.now(),
         "is_closed": poll.is_closed(),
         "is_active": poll.is_active(),
+        "config": config,
+        "selected_suggestors": selected_suggestors,
     }
 
     return TemplateResponse(request, "core/poll_manage.html", context)
