@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+    <div class="container py-8 px-4 mx-auto">
+        <div class="mx-auto max-w-4xl">
+            <div class="mb-8">
+                <a href="{% url 'book_club_detail' book_club.id %}"
+                   class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
+                <h1 class="text-4xl font-bold">Select Poll Suggestors</h1>
+                <p class="mt-2 text-sm opacity-70">
+                    Randomly select {{ num_to_select }} member{{ num_to_select|pluralize }} to suggest books for this poll
+                </p>
+            </div>
+            <div class="shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h2 class="card-title">Poll Details</h2>
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <div class="text-sm opacity-70">Voting Type</div>
+                            <div class="font-semibold">{{ poll.get_voting_type_display }}</div>
+                        </div>
+                        <div>
+                            <div class="text-sm opacity-70">Poll Closes</div>
+                            <div class="font-semibold">{{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</div>
+                        </div>
+                    </div>
+                    <div class="divider"></div>
+                    <h3 class="text-lg font-semibold">Eligible Members ({{ eligible_members|length }})</h3>
+                    {% if eligible_members %}
+                        <div class="grid grid-cols-2 gap-2 p-4 rounded-lg md:grid-cols-3 bg-base-200">
+                            {% for member in eligible_members %}
+                                <div class="flex gap-2 items-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="w-4 h-4 opacity-70"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                    </svg>
+                                    <span>{{ member.username }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div class="mt-6 alert alert-info">
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 fill="none"
+                                 viewBox="0 0 24 24"
+                                 class="w-6 h-6 stroke-current shrink-0">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                                </path>
+                            </svg>
+                            <div>
+                                <div class="font-semibold">{{ num_to_select }} member{{ num_to_select|pluralize }} will be randomly selected</div>
+                                <div class="text-sm">
+                                    Each selected member will be able to add one book to the poll.
+                                    This selection cannot be changed once made.
+                                </div>
+                            </div>
+                        </div>
+                        <form method="post" class="mt-6">
+                            {% csrf_token %}
+                            <div class="justify-center card-actions">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="w-5 h-5"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                    </svg>
+                                    Select Random Members
+                                </button>
+                            </div>
+                        </form>
+                    {% else %}
+                        <div class="alert alert-warning">
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 class="w-6 h-6 stroke-current shrink-0"
+                                 fill="none"
+                                 viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                            <span>No eligible members available. Cannot proceed with member selection.</span>
+                        </div>
+                        <div class="mt-4 card-actions">
+                            <a href="{% url 'book_club_detail' book_club.id %}"
+                               class="btn btn-ghost">Back to Book Club</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock content %}

@@ -34,6 +34,24 @@
                     <span>This poll closed on {{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC. Poll options and settings can no longer be modified.</span>
                 </div>
             {% endif %}
+            {# Selected Suggestors Info - show for PICK_X polls #}
+            {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and selected_suggestors %}
+                <div class="mb-6 alert alert-success">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         class="w-6 h-6 stroke-current shrink-0">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
+                        </path>
+                    </svg>
+                    <div>
+                        <div class="font-semibold">Selected Members Can Suggest Books</div>
+                        <div class="flex flex-wrap gap-2 mt-2">
+                            {% for suggestor in selected_suggestors %}<span class="badge badge-lg">{{ suggestor.username }}</span>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
             <div id="options-list">
                 {# Add Option Card - only show for active polls #}
                 {% if not is_closed %}
