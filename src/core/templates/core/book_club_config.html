@@ -173,6 +173,36 @@
                                     <span class="text-sm">Example: If X=3, then 3 members will be able to each add one option to the poll.</span>
                                 </div>
                             </div>
+                            {# Book Club Cycle #}
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="font-semibold label-text">{{ form.cycle_enabled.label }}</span>
+                                </label>
+                                <div class="p-4 rounded-lg bg-base-200">
+                                    <div class="flex gap-4 items-center">
+                                        <label class="flex gap-3 items-center cursor-pointer">
+                                            {{ form.cycle_enabled }}
+                                            <span class="label-text">Enable cycle tracking for member rotation</span>
+                                        </label>
+                                    </div>
+                                    <p class="mt-3 text-sm opacity-70">{{ form.cycle_enabled.help_text }}</p>
+                                    <div class="mt-3 alert alert-info">
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             fill="none"
+                                             viewBox="0 0 24 24"
+                                             class="w-6 h-6 stroke-current shrink-0">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                                            </path>
+                                        </svg>
+                                        <span class="text-sm">When enabled, you can track which members are currently in the rotation cycle. Admins can remove members from the cycle or reset it to start fresh.</span>
+                                    </div>
+                                    {% if form.cycle_enabled.errors %}
+                                        <label class="label">
+                                            <span class="label-text-alt text-error">{{ form.cycle_enabled.errors.0 }}</span>
+                                        </label>
+                                    {% endif %}
+                                </div>
+                            </div>
                             {# Form-level errors #}
                             {% if form.non_field_errors %}
                                 <div class="alert alert-error">
@@ -206,6 +236,16 @@
                         <div>
                             <p class="text-xs opacity-70">Poll Suggestions</p>
                             <p class="font-medium">{{ config.get_poll_suggestor_description }}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs opacity-70">Member Cycle</p>
+                            <p class="font-medium">
+                                {% if config.cycle_enabled %}
+                                    <span class="badge badge-success badge-sm">Enabled</span>
+                                {% else %}
+                                    <span class="badge badge-ghost badge-sm">Disabled</span>
+                                {% endif %}
+                            </p>
                         </div>
                     </div>
                 </div>

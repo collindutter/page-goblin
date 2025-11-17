@@ -747,6 +747,16 @@ class VotingPermissionConfigForm(forms.Form):
         ),
         help_text="Number of members who can suggest poll options",
     )
+    cycle_enabled = forms.BooleanField(
+        required=False,
+        label="Enable Book Club Cycle",
+        widget=forms.CheckboxInput(
+            attrs={
+                "class": "toggle toggle-primary",
+            }
+        ),
+        help_text="Track member rotation with an in-cycle/out-of-cycle system",
+    )
 
     def clean(self) -> dict[str, Any]:
         """Validate the voting permission and poll suggestor configuration.

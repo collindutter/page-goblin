@@ -473,6 +473,16 @@ class BookClub(TimestampedModel):
             .order_by("-timestamp")[:20]
         )
 
+        # Get cycle data if enabled
+        active_cycle = None
+        in_cycle_members = []
+        out_of_cycle_members = []
+        if config and config.cycle_enabled:
+            active_cycle = self.get_active_cycle()
+            if active_cycle:
+                in_cycle_members = list(active_cycle.get_in_cycle_members())
+                out_of_cycle_members = list(active_cycle.get_out_of_cycle_members())
+
         return {
             "book_club": self,
             "is_admin": membership.is_admin,
@@ -488,6 +498,9 @@ class BookClub(TimestampedModel):
             "reading_history": reading_history,
             "available_books": available_books,
             "recent_activities": recent_activities,
+            "active_cycle": active_cycle,
+            "in_cycle_members": in_cycle_members,
+            "out_of_cycle_members": out_of_cycle_members,
         }
 
     def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912
@@ -1236,7 +1249,7 @@ class BookClubCycle(models.Model):
             The updated BookClubCycleMembership instance.
 
         Raises:
-            ValueError: If the member is not in the cycle or if trying to remove the last member.
+            ValueError: If the member is not in the cycle.
             PermissionError: If removed_by is not an admin of the book club.
         """
         if not self.book_club.is_admin(removed_by):
@@ -1256,12 +1269,6 @@ class BookClubCycle(models.Model):
 
         if not cycle_membership.is_in_cycle:
             msg = f"{membership.user.username} is already out of cycle."
-            raise ValueError(msg)
-
-        # Prevent removing the last member from the cycle
-        in_cycle_count = self.cycle_memberships.filter(is_in_cycle=True).count()
-        if in_cycle_count <= 1:
-            msg = "Cannot remove the last member from the cycle."
             raise ValueError(msg)
 
         # Update the cycle membership
