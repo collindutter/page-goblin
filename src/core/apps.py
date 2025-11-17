@@ -15,9 +15,10 @@ class CoreConfig(AppConfig):
         from actstream import registry  # noqa: PLC0415
 
         import core.signals  # noqa: F401, PLC0415
-        from core.models import Book, BookClub, BookClubPoll, User  # noqa: PLC0415
+        from core.models import Book, BookClub, BookClubCycle, BookClubPoll, User  # noqa: PLC0415
 
         registry.register(User)
         registry.register(Book)
         registry.register(BookClub)
         registry.register(BookClubPoll)
+        registry.register(BookClubCycle)
