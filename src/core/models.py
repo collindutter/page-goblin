@@ -137,6 +137,7 @@ class BookClub(TimestampedModel):
 
     if TYPE_CHECKING:
         memberships: models.Manager[BookClubMembership]
+        cycles: models.Manager[BookClubCycle]
 
     class Meta:  # type: ignore[reportIncompatibleVariableOverride]
         """Meta options."""
@@ -582,6 +583,133 @@ class BookClub(TimestampedModel):
         # Unknown permission type, allow voting by default
         return (True, "")
 
+    def is_cycle_enabled(self) -> bool:
+        """Check if the cycle feature is enabled for this book club.
+
+        Returns:
+            True if cycle feature is enabled, False otherwise.
+        """
+        config = self.get_configuration()
+        return config.cycle_enabled if config else False
+
+    def get_active_cycle(self) -> BookClubCycle | None:
+        """Get the active cycle for this book club.
+
+        Returns:
+            The active cycle if one exists, None otherwise.
+        """
+        try:
+            return self.cycles.get(is_active=True)
+        except BookClubCycle.DoesNotExist:
+            return None
+
+    def start_cycle(self, started_by: User) -> BookClubCycle:
+        """Create a new cycle with all current members.
+
+        Args:
+            started_by: The admin user starting the cycle.
+
+        Returns:
+            The created BookClubCycle instance.
+
+        Raises:
+            PermissionError: If started_by is not an admin of this book club.
+            ValueError: If an active cycle already exists.
+        """
+        if not self.is_admin(started_by):
+            msg = f"{started_by.username} is not an admin of this book club."
+            raise PermissionError(msg)
+
+        # Check if there's already an active cycle
+        if self.get_active_cycle():
+            msg = "An active cycle already exists for this book club."
+            raise ValueError(msg)
+
+        with transaction.atomic():
+            # Determine the next cycle number
+            last_cycle = self.cycles.order_by("-cycle_number").first()
+            next_cycle_number = (last_cycle.cycle_number + 1) if last_cycle else 1
+
+            # Create the new cycle
+            cycle = BookClubCycle.objects.create(
+                book_club=self,
+                cycle_number=next_cycle_number,
+                started_by=started_by,
+                is_active=True,
+            )
+
+            # Add all current members to the cycle
+            current_memberships = self.memberships.all()
+            for membership in current_memberships:
+                BookClubCycleMembership.objects.create(
+                    cycle=cycle,
+                    membership=membership,
+                    is_in_cycle=True,
+                )
+
+            # Create history entry
+            BookClubCycleHistory.objects.create(
+                cycle=cycle,
+                action_type=BookClubCycleHistory.ActionType.CYCLE_STARTED,
+                performed_by=started_by,
+            )
+
+            # Log activity
+            action.send(
+                started_by,
+                verb="started cycle",
+                target=cycle,
+                action_object=self,
+            )
+
+        return cycle
+
+    def reset_cycle(self, performed_by: User) -> BookClubCycle:
+        """End the current cycle and start a new one with all current members.
+
+        Args:
+            performed_by: The admin user resetting the cycle.
+
+        Returns:
+            The newly created BookClubCycle instance.
+
+        Raises:
+            PermissionError: If performed_by is not an admin of this book club.
+            ValueError: If no active cycle exists to reset.
+        """
+        if not self.is_admin(performed_by):
+            msg = f"{performed_by.username} is not an admin of this book club."
+            raise PermissionError(msg)
+
+        active_cycle = self.get_active_cycle()
+        if not active_cycle:
+            msg = "No active cycle exists to reset."
+            raise ValueError(msg)
+
+        with transaction.atomic():
+            # End the current cycle
+            active_cycle.end_cycle(ended_by=performed_by)
+
+            # Create history entry for the reset action
+            BookClubCycleHistory.objects.create(
+                cycle=active_cycle,
+                action_type=BookClubCycleHistory.ActionType.CYCLE_RESET,
+                performed_by=performed_by,
+            )
+
+            # Start a new cycle
+            new_cycle = self.start_cycle(started_by=performed_by)
+
+            # Log activity
+            action.send(
+                performed_by,
+                verb="reset cycle",
+                target=new_cycle,
+                action_object=self,
+            )
+
+        return new_cycle
+
 
 class BookClubCurrentBookHistory(models.Model):
     """History of current book changes for a book club."""
@@ -785,6 +913,37 @@ class BookClubMembership(TimestampedModel):
         self.save(update_fields=["is_admin", "updated_at"])
         return True
 
+    def get_cycle_status(self, cycle: BookClubCycle | None = None) -> BookClubCycleMembership | None:
+        """Get the cycle membership status for this member.
+
+        Args:
+            cycle: Optional specific cycle to check. If None, uses the active cycle.
+
+        Returns:
+            The BookClubCycleMembership object if it exists, None otherwise.
+        """
+        if cycle is None:
+            cycle = self.book_club.get_active_cycle()
+            if cycle is None:
+                return None
+
+        try:
+            return self.cycle_memberships.get(cycle=cycle)
+        except BookClubCycleMembership.DoesNotExist:
+            return None
+
+    def is_in_cycle(self, cycle: BookClubCycle | None = None) -> bool:
+        """Check if this member is currently in the cycle.
+
+        Args:
+            cycle: Optional specific cycle to check. If None, uses the active cycle.
+
+        Returns:
+            True if the member is in the cycle, False otherwise.
+        """
+        cycle_status = self.get_cycle_status(cycle)
+        return cycle_status.is_in_cycle if cycle_status else False
+
 
 class BookClubConfiguration(TimestampedModel):
     """Book club configuration settings."""
@@ -838,6 +997,10 @@ class BookClubConfiguration(TimestampedModel):
         blank=True,
         validators=[MinValueValidator(1)],
         help_text="Number of members who can suggest (for pick_x type)",
+    )
+    cycle_enabled = models.BooleanField(
+        default=False,
+        help_text="Enable the book club cycle feature for tracking member rotation",
     )
 
     def __str__(self) -> str:
@@ -893,6 +1056,512 @@ class BookClubConfiguration(TimestampedModel):
         if self.poll_suggestor_type == self.PollSuggestorType.PICK_X:
             return f"{self.poll_suggestor_x} selected members can each add one poll option"
         return "Unknown poll suggestor type"
+
+    def enable_cycle(self, enabled_by: User) -> BookClubCycle:
+        """Enable the cycle feature and create the initial cycle.
+
+        Args:
+            enabled_by: The admin user enabling the cycle.
+
+        Returns:
+            The created BookClubCycle instance.
+        """
+        if self.cycle_enabled:
+            msg = "Cycle feature is already enabled for this book club."
+            raise ValueError(msg)
+
+        self.cycle_enabled = True
+        self.save(update_fields=["cycle_enabled", "updated_at"])
+
+        # Create the initial cycle with all current members
+        return self.book_club.start_cycle(started_by=enabled_by)
+
+    def disable_cycle(self, disabled_by: User) -> None:
+        """Disable the cycle feature and end any active cycle.
+
+        Args:
+            disabled_by: The admin user disabling the cycle.
+        """
+        if not self.cycle_enabled:
+            return
+
+        # End the active cycle if one exists
+        active_cycle = self.book_club.get_active_cycle()
+        if active_cycle:
+            active_cycle.end_cycle(ended_by=disabled_by)
+
+        self.cycle_enabled = False
+        self.save(update_fields=["cycle_enabled", "updated_at"])
+
+
+class BookClubCycleQuerySet(models.QuerySet):
+    """Custom QuerySet for BookClubCycle."""
+
+    def for_book_club(self, book_club: BookClub) -> Self:
+        """Filter cycles for a specific book club.
+
+        Args:
+            book_club: The book club to filter by.
+
+        Returns:
+            Filtered queryset of cycles for the book club.
+        """
+        return self.filter(book_club=book_club)
+
+    def active_only(self) -> Self:
+        """Filter to only active cycles.
+
+        Returns:
+            Filtered queryset of active cycles.
+        """
+        return self.filter(is_active=True)
+
+    def with_member_counts(self) -> Self:
+        """Annotate cycles with counts of in-cycle and out-of-cycle members.
+
+        Returns:
+            Queryset annotated with in_cycle_count and out_of_cycle_count.
+        """
+        return self.annotate(
+            in_cycle_count=Count(
+                "cycle_memberships",
+                filter=models.Q(cycle_memberships__is_in_cycle=True),
+            ),
+            out_of_cycle_count=Count(
+                "cycle_memberships",
+                filter=models.Q(cycle_memberships__is_in_cycle=False),
+            ),
+        )
+
+
+class BookClubCycleManager(models.Manager["BookClubCycle"]):
+    """Custom manager for BookClubCycle."""
+
+    def get_queryset(self) -> BookClubCycleQuerySet:
+        """Return custom QuerySet."""
+        return BookClubCycleQuerySet(self.model, using=self._db)
+
+    def for_book_club(self, book_club: BookClub) -> BookClubCycleQuerySet:
+        """Get cycles for a specific book club.
+
+        Args:
+            book_club: The book club to filter by.
+
+        Returns:
+            Filtered queryset of cycles.
+        """
+        return self.get_queryset().for_book_club(book_club)
+
+    def active_only(self) -> BookClubCycleQuerySet:
+        """Get only active cycles.
+
+        Returns:
+            Filtered queryset of active cycles.
+        """
+        return self.get_queryset().active_only()
+
+
+class BookClubCycle(models.Model):
+    """Represents a single cycle instance for a book club.
+
+    A cycle tracks which members are currently "in cycle" vs "out of cycle".
+    Only one cycle can be active per book club at a time.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        BookClub,
+        on_delete=models.CASCADE,
+        related_name="cycles",
+    )
+    cycle_number = models.PositiveIntegerField(
+        help_text="Sequential number for this cycle (1st, 2nd, 3rd, etc.)",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Only one active cycle per book club",
+    )
+    started_at = models.DateTimeField(auto_now_add=True)
+    started_by = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="cycles_started",
+        help_text="Admin who started this cycle",
+    )
+    ended_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When this cycle was ended/reset",
+    )
+    ended_by = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="cycles_ended",
+        help_text="Admin who ended/reset this cycle",
+    )
+
+    objects = BookClubCycleManager()
+
+    if TYPE_CHECKING:
+        cycle_memberships: models.Manager[BookClubCycleMembership]
+        history: models.Manager[BookClubCycleHistory]
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        ordering: ClassVar = ["-cycle_number"]
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["book_club", "is_active"],
+                condition=models.Q(is_active=True),
+                name="unique_active_cycle_per_book_club",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        status = "Active" if self.is_active else "Ended"
+        return f"{self.book_club.name} - Cycle {self.cycle_number} ({status})"
+
+    def remove_member(self, membership: BookClubMembership, removed_by: User) -> BookClubCycleMembership:
+        """Remove a member from the cycle (mark as out of cycle).
+
+        Args:
+            membership: The membership to remove from the cycle.
+            removed_by: The admin user removing the member.
+
+        Returns:
+            The updated BookClubCycleMembership instance.
+
+        Raises:
+            ValueError: If the member is not in the cycle or if trying to remove the last member.
+            PermissionError: If removed_by is not an admin of the book club.
+        """
+        if not self.book_club.is_admin(removed_by):
+            msg = f"{removed_by.username} is not an admin of this book club."
+            raise PermissionError(msg)
+
+        if not self.is_active:
+            msg = "Cannot remove members from an inactive cycle."
+            raise ValueError(msg)
+
+        # Get the cycle membership
+        try:
+            cycle_membership = self.cycle_memberships.get(membership=membership)
+        except BookClubCycleMembership.DoesNotExist:
+            msg = f"{membership.user.username} is not in this cycle."
+            raise ValueError(msg) from None
+
+        if not cycle_membership.is_in_cycle:
+            msg = f"{membership.user.username} is already out of cycle."
+            raise ValueError(msg)
+
+        # Prevent removing the last member from the cycle
+        in_cycle_count = self.cycle_memberships.filter(is_in_cycle=True).count()
+        if in_cycle_count <= 1:
+            msg = "Cannot remove the last member from the cycle."
+            raise ValueError(msg)
+
+        # Update the cycle membership
+        cycle_membership.is_in_cycle = False
+        cycle_membership.removed_at = timezone.now()
+        cycle_membership.removed_by = removed_by
+        cycle_membership.save(update_fields=["is_in_cycle", "removed_at", "removed_by", "updated_at"])
+
+        # Create history entry
+        BookClubCycleHistory.objects.create(
+            cycle=self,
+            action_type=BookClubCycleHistory.ActionType.MEMBER_REMOVED,
+            membership=membership,
+            performed_by=removed_by,
+        )
+
+        # Log activity
+        action.send(
+            removed_by,
+            verb="removed from cycle",
+            target=membership.user,
+            action_object=self.book_club,
+        )
+
+        return cycle_membership
+
+    def add_member_to_cycle(self, membership: BookClubMembership) -> BookClubCycleMembership:
+        """Add or restore a member to the cycle.
+
+        Args:
+            membership: The membership to add to the cycle.
+
+        Returns:
+            The created or updated BookClubCycleMembership instance.
+        """
+        if not self.is_active:
+            msg = "Cannot add members to an inactive cycle."
+            raise ValueError(msg)
+
+        # Get or create the cycle membership
+        cycle_membership, created = self.cycle_memberships.get_or_create(
+            membership=membership,
+            defaults={
+                "is_in_cycle": True,
+                "removed_at": None,
+                "removed_by": None,
+            },
+        )
+
+        if not created and not cycle_membership.is_in_cycle:
+            # Restore member to cycle
+            cycle_membership.is_in_cycle = True
+            cycle_membership.removed_at = None
+            cycle_membership.removed_by = None
+            cycle_membership.save(update_fields=["is_in_cycle", "removed_at", "removed_by", "updated_at"])
+
+        return cycle_membership
+
+    def get_in_cycle_members(self) -> models.QuerySet[BookClubCycleMembership]:
+        """Get members currently in the cycle.
+
+        Returns:
+            QuerySet of BookClubCycleMembership objects for members in cycle.
+        """
+        return self.cycle_memberships.filter(is_in_cycle=True).select_related("membership__user")
+
+    def get_out_of_cycle_members(self) -> models.QuerySet[BookClubCycleMembership]:
+        """Get members currently out of the cycle.
+
+        Returns:
+            QuerySet of BookClubCycleMembership objects for members out of cycle.
+        """
+        return self.cycle_memberships.filter(is_in_cycle=False).select_related("membership__user", "removed_by")
+
+    def end_cycle(self, ended_by: User) -> None:
+        """End this cycle (mark as inactive).
+
+        Args:
+            ended_by: The admin user ending the cycle.
+
+        Raises:
+            PermissionError: If ended_by is not an admin of the book club.
+        """
+        if not self.book_club.is_admin(ended_by):
+            msg = f"{ended_by.username} is not an admin of this book club."
+            raise PermissionError(msg)
+
+        if not self.is_active:
+            return
+
+        self.is_active = False
+        self.ended_at = timezone.now()
+        self.ended_by = ended_by
+        self.save(update_fields=["is_active", "ended_at", "ended_by"])
+
+        # Create history entry
+        BookClubCycleHistory.objects.create(
+            cycle=self,
+            action_type=BookClubCycleHistory.ActionType.CYCLE_ENDED,
+            performed_by=ended_by,
+        )
+
+
+class BookClubCycleMembershipQuerySet(models.QuerySet):
+    """Custom QuerySet for BookClubCycleMembership."""
+
+    def for_cycle(self, cycle: BookClubCycle) -> Self:
+        """Filter memberships for a specific cycle.
+
+        Args:
+            cycle: The cycle to filter by.
+
+        Returns:
+            Filtered queryset of cycle memberships.
+        """
+        return self.filter(cycle=cycle)
+
+    def in_cycle_only(self) -> Self:
+        """Filter to only members in cycle.
+
+        Returns:
+            Filtered queryset of members in cycle.
+        """
+        return self.filter(is_in_cycle=True)
+
+    def out_of_cycle_only(self) -> Self:
+        """Filter to only members out of cycle.
+
+        Returns:
+            Filtered queryset of members out of cycle.
+        """
+        return self.filter(is_in_cycle=False)
+
+    def for_membership(self, membership: BookClubMembership) -> Self:
+        """Filter by book club membership.
+
+        Args:
+            membership: The book club membership to filter by.
+
+        Returns:
+            Filtered queryset of cycle memberships for this membership.
+        """
+        return self.filter(membership=membership)
+
+
+class BookClubCycleMembershipManager(models.Manager["BookClubCycleMembership"]):
+    """Custom manager for BookClubCycleMembership."""
+
+    def get_queryset(self) -> BookClubCycleMembershipQuerySet:
+        """Return custom QuerySet."""
+        return BookClubCycleMembershipQuerySet(self.model, using=self._db)
+
+    def for_cycle(self, cycle: BookClubCycle) -> BookClubCycleMembershipQuerySet:
+        """Get memberships for a specific cycle.
+
+        Args:
+            cycle: The cycle to filter by.
+
+        Returns:
+            Filtered queryset.
+        """
+        return self.get_queryset().for_cycle(cycle)
+
+    def in_cycle_only(self) -> BookClubCycleMembershipQuerySet:
+        """Get only members in cycle.
+
+        Returns:
+            Filtered queryset.
+        """
+        return self.get_queryset().in_cycle_only()
+
+    def out_of_cycle_only(self) -> BookClubCycleMembershipQuerySet:
+        """Get only members out of cycle.
+
+        Returns:
+            Filtered queryset.
+        """
+        return self.get_queryset().out_of_cycle_only()
+
+    def for_membership(self, membership: BookClubMembership) -> BookClubCycleMembershipQuerySet:
+        """Get cycle memberships for a book club membership.
+
+        Args:
+            membership: The book club membership to filter by.
+
+        Returns:
+            Filtered queryset.
+        """
+        return self.get_queryset().for_membership(membership)
+
+
+class BookClubCycleMembership(TimestampedModel):
+    """Junction table tracking each member's status within a specific cycle."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    cycle = models.ForeignKey(
+        BookClubCycle,
+        on_delete=models.CASCADE,
+        related_name="cycle_memberships",
+    )
+    membership = models.ForeignKey(
+        BookClubMembership,
+        on_delete=models.CASCADE,
+        related_name="cycle_memberships",
+    )
+    is_in_cycle = models.BooleanField(
+        default=True,
+        help_text="True if member is in cycle, False if out of cycle",
+    )
+    removed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the member was removed from the cycle",
+    )
+    removed_by = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="cycle_members_removed",
+        help_text="Admin who removed this member from the cycle",
+    )
+
+    objects = BookClubCycleMembershipManager()
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        unique_together: ClassVar = [["cycle", "membership"]]
+        ordering: ClassVar = ["membership__user__username"]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        status = "in cycle" if self.is_in_cycle else "out of cycle"
+        return (
+            f"{self.membership.user.username} - {self.cycle.book_club.name} Cycle {self.cycle.cycle_number} ({status})"
+        )
+
+
+class BookClubCycleHistory(models.Model):
+    """Event log for all cycle-related actions.
+
+    Tracks cycle starts, member removals, member additions, and cycle resets.
+    """
+
+    class ActionType(models.TextChoices):
+        """Action type choices for cycle history."""
+
+        CYCLE_STARTED = "cycle_started", "Cycle Started"
+        MEMBER_REMOVED = "member_removed", "Member Removed from Cycle"
+        MEMBER_ADDED = "member_added", "Member Added to Cycle"
+        CYCLE_ENDED = "cycle_ended", "Cycle Ended"
+        CYCLE_RESET = "cycle_reset", "Cycle Reset"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    cycle = models.ForeignKey(
+        BookClubCycle,
+        on_delete=models.CASCADE,
+        related_name="history",
+    )
+    action_type = models.CharField(
+        max_length=20,
+        choices=ActionType.choices,
+        help_text="Type of action performed",
+    )
+    membership = models.ForeignKey(
+        BookClubMembership,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="cycle_history",
+        help_text="Relevant for member-specific actions (removed/added)",
+    )
+    performed_by = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="cycle_actions_performed",
+        help_text="Admin who performed this action",
+    )
+    performed_at = models.DateTimeField(auto_now_add=True)
+    notes = models.TextField(
+        blank=True,
+        default="",
+        help_text="Optional notes about this action (for future extensibility)",
+    )
+
+    class Meta:
+        """Meta options."""
+
+        ordering: ClassVar = ["-performed_at"]
+        verbose_name_plural = "Book club cycle histories"
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        if self.membership:
+            return (
+                f"{self.get_action_type_display()}: {self.membership.user.username} "
+                f"in {self.cycle.book_club.name} Cycle {self.cycle.cycle_number}"
+            )
+        return f"{self.get_action_type_display()} - {self.cycle.book_club.name} Cycle {self.cycle.cycle_number}"
 
 
 class Book(models.Model):
