@@ -25,6 +25,8 @@ from core.views.book_clubs import (
     book_club_detail_view,
     book_club_list_view,
     book_club_manage_view,
+    cycle_remove_member_view,
+    cycle_reset_view,
     grant_admin_view,
     mark_current_book_read_view,
     rate_book_view,
@@ -80,6 +82,17 @@ urlpatterns = [
         "book-clubs/<str:book_club_id>/meetings/<str:meeting_id>/rate/",
         rate_book_view,
         name="rate_book",
+    ),
+    # Cycle management URLs
+    path(
+        "book-clubs/<str:book_club_id>/cycle/reset/",
+        cycle_reset_view,
+        name="cycle_reset",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/cycle/remove/<str:membership_id>/",
+        cycle_remove_member_view,
+        name="cycle_remove_member",
     ),
     path("book-clubs/<str:book_club_id>/polls/create/", poll_create_view, name="poll_create"),
     path("book-clubs/<str:book_club_id>/polls/history/", poll_history_view, name="poll_history"),

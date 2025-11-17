@@ -542,6 +542,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             config.voting_permission_y = form.cleaned_data.get("voting_permission_y")
             config.poll_suggestor_type = form.cleaned_data["poll_suggestor_type"]
             config.poll_suggestor_x = form.cleaned_data.get("poll_suggestor_x")
+            cycle_enabled = form.cleaned_data.get("cycle_enabled", False)
 
             # Clear X and Y if not using read_x_of_y type
             if config.voting_permission_type != BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
@@ -551,6 +552,14 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             # Clear X if not using pick_x type
             if config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
                 config.poll_suggestor_x = None
+
+            # Handle cycle enable/disable
+            if cycle_enabled and not config.cycle_enabled:
+                # Enabling cycle for the first time
+                config.enable_cycle(enabled_by=request.user)  # type: ignore[arg-type]
+            elif not cycle_enabled and config.cycle_enabled:
+                # Disabling cycle
+                config.disable_cycle(disabled_by=request.user)  # type: ignore[arg-type]
 
             config.save()
             messages.success(request, "Book club configuration updated successfully!")
@@ -563,6 +572,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "voting_permission_y": config.voting_permission_y,
             "poll_suggestor_type": config.poll_suggestor_type,
             "poll_suggestor_x": config.poll_suggestor_x,
+            "cycle_enabled": config.cycle_enabled,
         }
         form = VotingPermissionConfigForm(initial=initial_data)
 
@@ -575,3 +585,49 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "config": config,
         },
     )
+
+
+@require_POST
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def cycle_remove_member_view(request: HttpRequest, book_club_id: str, membership_id: str) -> HttpResponse:
+    """Remove a member from the active book club cycle.
+
+    Requires admin permission. Redirects back to book club detail page.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    membership = get_object_or_404(BookClubMembership, id=membership_id, book_club=book_club)
+
+    # Get the active cycle
+    active_cycle = book_club.get_active_cycle()
+    if not active_cycle:
+        messages.error(request, "No active cycle found.")
+        return redirect("book_club_detail", book_club_id=book_club_id)
+
+    try:
+        active_cycle.remove_member(membership, removed_by=request.user)  # type: ignore[arg-type]
+        messages.success(request, f"Removed {membership.user.username} from the cycle.")
+    except (ValueError, PermissionError) as e:
+        messages.error(request, str(e))
+
+    return redirect("book_club_detail", book_club_id=book_club_id)
+
+
+@require_POST
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def cycle_reset_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+    """Reset the book club cycle.
+
+    Ends the current cycle and starts a new one with all members in-cycle.
+    Requires admin permission. Redirects back to book club detail page.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    try:
+        new_cycle = book_club.reset_cycle(performed_by=request.user)  # type: ignore[arg-type]
+        messages.success(request, f"Cycle reset successfully! Starting Cycle #{new_cycle.cycle_number}.")
+    except (ValueError, PermissionError) as e:
+        messages.error(request, str(e))
+
+    return redirect("book_club_detail", book_club_id=book_club_id)
