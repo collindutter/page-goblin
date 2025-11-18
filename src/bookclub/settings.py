@@ -57,6 +57,7 @@ CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
 INSTALLED_APPS = [
     # 3p
+    "django_http_compression",
     "daphne",
     "django_browser_reload",
     "allauth",
@@ -87,6 +88,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     # 3p - servestatic should be right after SecurityMiddleware
     "servestatic.middleware.ServeStaticMiddleware",
+    "django_http_compression.middleware.HttpCompressionMiddleware",
     # django
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
