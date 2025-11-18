@@ -262,9 +262,9 @@ def poll_update_closing_time_view(
         book_club=book_club,
     )
 
-    # Prevent editing closed polls
-    if poll.is_closed():
-        messages.error(request, "Cannot update times for a closed poll.")
+    # Only allow updating times during suggestion phase (before poll opens)
+    if not poll.is_accepting_suggestions():
+        messages.error(request, "Cannot update times once the poll has started.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
     form = PollUpdateTimesForm(request.POST)
@@ -339,14 +339,17 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
         book_club=book_club,
     )
 
+    # Check if poll is accepting suggestions (before voting opens)
+    if not poll.is_accepting_suggestions():
+        if poll.is_closed():
+            messages.error(request, "Cannot add options to a closed poll.")
+        else:
+            messages.error(request, "Cannot add options once voting has started.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
     # Check if user can add option (based on configuration)
     if not poll.can_user_add_option(request.user):
         messages.error(request, "You do not have permission to add options to this poll.")
-        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
-
-    # Prevent editing closed polls (redundant but explicit check)
-    if poll.is_closed():
-        messages.error(request, "Cannot add options to a closed poll.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     if form.is_valid():
@@ -666,12 +669,12 @@ def edit_poll_option_view(
         poll=poll,
     )
 
-    # Prevent editing closed polls
-    if poll.is_closed():
-        messages.error(request, "Cannot edit options in a closed poll.")
+    # Prevent editing once poll has started (only allow during suggestion phase)
+    if not poll.is_accepting_suggestions():
+        messages.error(request, "Cannot edit options once the poll has started.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
-    # Prevent editing options that have received votes
+    # Prevent editing options that have received votes (redundant but kept for clarity)
     if option.has_votes():
         messages.error(request, "Cannot edit a book option that has already received votes.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)

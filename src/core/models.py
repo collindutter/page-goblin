@@ -2037,8 +2037,8 @@ class BookClubPoll(TimestampedModel):
     def can_user_add_option(self, user: User) -> bool:
         """Check if a user can add an option to this poll.
 
-        Options can be added during the suggestion phase (before voting opens) or by admins
-        at any time before poll closes.
+        Options can only be added during the suggestion phase (before voting opens).
+        Once the poll starts, no one (including admins) can add or modify options.
 
         Args:
             user: The user to check permissions for.
@@ -2046,20 +2046,16 @@ class BookClubPoll(TimestampedModel):
         Returns:
             True if the user can add an option, False otherwise.
         """
-        # Poll must not be closed; admins can add until poll closes
-        if self.is_closed():
-            return False
-        if self.book_club.is_admin(user):
-            return True
-
-        # Non-admins can only add during suggestion phase
+        # Options can only be added during suggestion phase (before poll opens)
         if not self.is_accepting_suggestions():
             return False
 
         # Get book club configuration
         config = self.book_club.get_configuration()
+
+        # Admin-controlled: only admins can add
         if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
-            return False
+            return self.book_club.is_admin(user)
 
         # Check based on poll suggestor type
         suggestor_type = config.poll_suggestor_type

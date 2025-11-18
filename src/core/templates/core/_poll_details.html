@@ -30,8 +30,8 @@
         </div>
     </div>
 </div>
-{# Update Poll Times Card - only show if not in initial creation flow and poll is not closed #}
-{% if request.GET.new != "true" and not is_closed %}
+{# Update Poll Times Card - only show during suggestion phase (before voting starts) #}
+{% if request.GET.new != "true" and is_accepting_suggestions %}
     <div class="mb-6 shadow card card-border bg-base-100">
         <div class="card-body">
             <h2 class="card-title">Update Poll Times</h2>
