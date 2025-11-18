@@ -101,29 +101,9 @@
                     {% if user_clubs %}
                         <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                             {% for club in user_clubs %}
-                                <div class="shadow-sm card bg-base-100">
-                                    <div class="card-body">
-                                        <div class="flex gap-2 justify-between items-start">
-                                            <h3 class="text-xl card-title">{{ club.name }}</h3>
-                                            {% for membership in club.memberships.all %}
-                                                {% if membership.is_admin %}<div class="badge badge-primary badge-sm">Admin</div>{% endif %}
-                                            {% endfor %}
-                                        </div>
-                                        {% if club.current_book %}
-                                            <div class="text-base-content/70">
-                                                <p class="text-sm">Currently reading:</p>
-                                                <p class="font-semibold">{{ club.current_book.title }}</p>
-                                                <p class="text-sm">by {{ club.current_book.author }}</p>
-                                            </div>
-                                        {% else %}
-                                            <p class="text-sm text-base-content/70">No book selected yet</p>
-                                        {% endif %}
-                                        <div class="justify-end mt-4 card-actions">
-                                            <a href="{% url 'book_club_detail' club.id %}"
-                                               class="btn btn-primary btn-sm">View Club</a>
-                                        </div>
-                                    </div>
-                                </div>
+                                {% with is_admin=club.memberships.all.0.is_admin %}
+                                    <c-book_club_card :book_club="club" :is_admin="is_admin" />
+                                {% endwith %}
                             {% endfor %}
                         </div>
                     {% else %}

@@ -38,7 +38,7 @@ def book_club_list_view(request: HttpRequest) -> TemplateResponse:
     with manage buttons for clubs where the user is an admin.
     """
     username = str(request.user)
-    memberships = BookClubMembership.objects.for_user(username).with_book_club()
+    memberships = BookClubMembership.objects.for_user(username).select_related("book_club__current_book")
 
     book_clubs_data = [
         {
