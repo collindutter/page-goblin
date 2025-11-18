@@ -1,5 +1,5 @@
 #!/bin/bash
-entrypset -e
+set -e
 
 echo "Migrating database..."
 ./.venv/bin/python src/manage.py migrate --noinput
