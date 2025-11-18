@@ -8,17 +8,33 @@
                 <div class="font-semibold">{{ poll.get_voting_type_display }}</div>
             </div>
             <div>
+                <div class="text-sm opacity-70">Status</div>
+                <div class="font-semibold">
+                    {% if is_closed %}
+                        <span class="text-error">Closed</span>
+                    {% elif is_active %}
+                        <span class="text-success">Voting Open</span>
+                    {% elif is_accepting_suggestions %}
+                        <span class="text-info">Accepting Suggestions</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div>
+                <div class="text-sm opacity-70">Poll Opens</div>
+                <div class="font-semibold">{{ poll.poll_opens_at|date:"M d, Y g:i A" }} UTC</div>
+            </div>
+            <div>
                 <div class="text-sm opacity-70">Poll Closes</div>
                 <div class="font-semibold">{{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</div>
             </div>
         </div>
     </div>
 </div>
-{# Update Poll Closing Time Card - only show if not in initial creation flow and poll is not closed #}
+{# Update Poll Times Card - only show if not in initial creation flow and poll is not closed #}
 {% if request.GET.new != "true" and not is_closed %}
     <div class="mb-6 shadow card card-border bg-base-100">
         <div class="card-body">
-            <h2 class="card-title">Update Poll Closing Time</h2>
+            <h2 class="card-title">Update Poll Times</h2>
             <p class="mb-4 text-sm opacity-70">Current UTC time: {{ current_utc_time|date:"M d, Y g:i A" }} UTC</p>
             <form method="post"
                   id="update-closing-time-form"
@@ -26,7 +42,7 @@
                 {% csrf_token %}
                 {{ closing_time_form }}
                 <div class="mt-4">
-                    <button type="submit" class="btn btn-primary">Update Closing Time</button>
+                    <button type="submit" class="btn btn-primary">Update Times</button>
                 </div>
             </form>
         </div>

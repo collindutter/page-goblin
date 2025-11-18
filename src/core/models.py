@@ -1777,7 +1777,11 @@ class BookClubPoll(TimestampedModel):
         choices=VotingType.choices,
         default=VotingType.STANDARD,
     )
-    poll_closes_at = models.DateTimeField()
+    poll_opens_at = models.DateTimeField(
+        default=timezone.now,
+        help_text="When voting opens (suggestions can be added before this time)",
+    )
+    poll_closes_at = models.DateTimeField(help_text="When voting closes and poll results are finalized")
     selected_suggestors = models.ManyToManyField(
         User,
         related_name="polls_can_suggest_in",
@@ -1789,7 +1793,7 @@ class BookClubPoll(TimestampedModel):
 
     def __str__(self) -> str:
         """Return string representation."""
-        return f"Poll for {self.book_club.name} - closes {self.poll_closes_at}"
+        return f"Poll for {self.book_club.name} - opens {self.poll_opens_at}, closes {self.poll_closes_at}"
 
     @classmethod
     def create_poll(
@@ -1797,6 +1801,7 @@ class BookClubPoll(TimestampedModel):
         book_club: BookClub,
         owned_by_user: User,
         voting_type: str,
+        poll_opens_at: timezone.datetime,
         poll_closes_at: timezone.datetime,
     ) -> Self:
         """Create a new poll and log the activity.
@@ -1805,6 +1810,7 @@ class BookClubPoll(TimestampedModel):
             book_club: The book club for this poll.
             owned_by_user: The user creating the poll.
             voting_type: The voting type (RANKED_CHOICE or STANDARD).
+            poll_opens_at: When voting opens.
             poll_closes_at: When the poll closes.
 
         Returns:
@@ -1814,6 +1820,7 @@ class BookClubPoll(TimestampedModel):
             book_club=book_club,
             owned_by_user=owned_by_user,
             voting_type=voting_type,
+            poll_opens_at=poll_opens_at,
             poll_closes_at=poll_closes_at,
         )
 
@@ -1849,13 +1856,30 @@ class BookClubPoll(TimestampedModel):
         """
         return self.votes.filter(user=user).first()
 
+    def has_started(self) -> bool:
+        """Check if the poll voting period has started.
+
+        Returns:
+            True if voting has started (poll_opens_at has passed), False otherwise.
+        """
+        return timezone.now() >= self.poll_opens_at
+
+    def is_accepting_suggestions(self) -> bool:
+        """Check if the poll is in the suggestion phase (before voting opens).
+
+        Returns:
+            True if suggestions can be added (before poll_opens_at), False otherwise.
+        """
+        return timezone.now() < self.poll_opens_at
+
     def is_active(self) -> bool:
         """Check if the poll is currently active (open for voting).
 
         Returns:
-            True if the poll is open for voting, False otherwise.
+            True if the poll is open for voting (between poll_opens_at and poll_closes_at), False otherwise.
         """
-        return timezone.now() < self.poll_closes_at
+        now = timezone.now()
+        return self.poll_opens_at <= now < self.poll_closes_at
 
     def is_closed(self) -> bool:
         """Check if the poll has closed.
@@ -2013,29 +2037,32 @@ class BookClubPoll(TimestampedModel):
     def can_user_add_option(self, user: User) -> bool:
         """Check if a user can add an option to this poll.
 
+        Options can be added during the suggestion phase (before voting opens) or by admins
+        at any time before poll closes.
+
         Args:
             user: The user to check permissions for.
 
         Returns:
             True if the user can add an option, False otherwise.
         """
-        # Poll must be active
-        if not self.is_active():
+        # Poll must not be closed; admins can add until poll closes
+        if self.is_closed():
+            return False
+        if self.book_club.is_admin(user):
+            return True
+
+        # Non-admins can only add during suggestion phase
+        if not self.is_accepting_suggestions():
             return False
 
         # Get book club configuration
         config = self.book_club.get_configuration()
-
-        # Default to admin-only if no configuration exists
-        if not config:
-            return self.book_club.is_admin(user)
+        if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
+            return False
 
         # Check based on poll suggestor type
         suggestor_type = config.poll_suggestor_type
-
-        # Admin-controlled defaults to admin-only
-        if suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
-            return self.book_club.is_admin(user)
 
         # PICK_X - check if user is in selected suggestors and hasn't added yet
         if suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X:
@@ -2044,12 +2071,11 @@ class BookClubPoll(TimestampedModel):
                 and not self.options.filter(added_by_user=user).exists()
             )
 
-        # One per member - check membership and whether user already added an option
-        if suggestor_type == BookClubConfiguration.PollSuggestorType.ONE_PER_MEMBER:
-            return self.book_club.is_member(user) and not self.options.filter(added_by_user=user).exists()
-
-        # Fallback to admin-only for unknown types
-        return self.book_club.is_admin(user)
+        # ONE_PER_MEMBER - check membership and whether user already added an option
+        # Return False for all other types (including unknown)
+        return suggestor_type == BookClubConfiguration.PollSuggestorType.ONE_PER_MEMBER and (
+            self.book_club.is_member(user) and not self.options.filter(added_by_user=user).exists()
+        )
 
     def set_winner_as_current_book(self, set_by_user: User) -> tuple[BookClubPollOption | None, bool]:
         """Calculate the poll winner and set it as the book club's current book.
