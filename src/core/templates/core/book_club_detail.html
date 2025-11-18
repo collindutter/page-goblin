@@ -17,7 +17,7 @@
                 </div>
             </div>
             {# Current Book Banner #}
-            <div class="mb-8 shadow-lg card bg-primary text-primary-content">
+            <div class="mb-8 shadow-sm card bg-primary text-primary-content">
                 <div class="card-body">
                     <div class="flex justify-between items-start">
                         <div class="flex-1">
@@ -74,7 +74,7 @@
                                                   class="inline-flex gap-2 items-center">
                                                 {% csrf_token %}
                                                 <label class="text-sm opacity-90">Rate directly:</label>
-                                                {{ rate_form.rating }}
+                                                {{ rate_form.rating.as_field_group }}
                                                 <button type="submit" class="btn btn-sm btn-ghost">Submit Rating</button>
                                             </form>
                                         {% endif %}
