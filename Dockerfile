@@ -95,4 +95,4 @@ ENTRYPOINT ["/entrypoint.sh"]
 
 # Start django and tailwindcss in reload mode
 CMD ./.venv/bin/python src/manage.py runserver 0.0.0.0:8000 & \
-    ./node_modules/.bin/tailwindcss -i src/static/src/input.css -o ./src/static/src/output.css --watch=always
+    ./node_modules/.bin/tailwindcss -i src/css/input.css -o ./src/static/src/output.css --watch=always
