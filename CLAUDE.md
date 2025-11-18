@@ -79,7 +79,7 @@ async def index_view(request: HttpRequest) -> HttpResponse:
 - Tailwind output: `src/static/src/output.css`
 - Collected static files: `staticfiles/` (gitignored)
 - User uploads: `mediafiles/` (gitignored)
-- Django Compressor handles CSS/JS compression in production
+- ServeStatic handles static file serving with compression and cache busting
 
 ### Code Quality Standards
 
