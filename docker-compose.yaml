@@ -3,6 +3,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    # Override production CMD with development setup
+    command: >
+      sh -c "./.venv/bin/python src/manage.py runserver 0.0.0.0:8000 &
+      ./node_modules/.bin/tailwindcss -i src/css/input.css -o ./src/static/src/output.css --watch=always"
     ports:
       - "8000:8000"
     volumes:
