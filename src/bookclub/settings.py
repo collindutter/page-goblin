@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     "django_http_compression",
     "daphne",
     "django_browser_reload",
+    "compressor",
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
@@ -203,6 +204,8 @@ STATICFILES_FINDERS = (
     # django
     "django.contrib.staticfiles.finders.FileSystemFinder",
     "django.contrib.staticfiles.finders.AppDirectoriesFinder",
+    # 3p
+    "compressor.finders.CompressorFinder",
 )
 
 # Default primary key field type
@@ -275,3 +278,12 @@ LOGGING = {
         },
     },
 }
+
+# Django Compressor
+# https://django-compressor.readthedocs.io/en/latest/settings/
+
+# Enable compression only in production (when DEBUG=False)
+COMPRESS_ENABLED = not DEBUG
+
+# Use offline compression (pre-compress during build for faster startup)
+COMPRESS_OFFLINE = True

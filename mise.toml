@@ -86,6 +86,9 @@ run = ["uv run python src/manage.py flush --noinput"]
 [tasks.seed]
 run = ["uv run python src/manage.py seed_data --clear"]
 
+[tasks.compress]
+run = ["uv run python src/manage.py compress --force"]
+
 # Code
 
 [tasks.check]
