@@ -145,12 +145,13 @@ ASGI_APPLICATION = "bookclub.asgi.application"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 DATABASES = {
-    "default": dj_database_url.parse(
-        cast("str", env("DATABASE_URL")),
-        conn_max_age=600,
-        conn_health_checks=True,
-    ),
+    "default": dj_database_url.parse(cast("str", env("DATABASE_URL"))),
 }
+# dj-database-url doesn't support connection pooling args yet https://github.com/jazzband/dj-database-url/issues/263
+if "ENGINE" in DATABASES["default"] and "postgresql" in DATABASES["default"]["ENGINE"]:
+    if "OPTIONS" not in DATABASES["default"]:
+        DATABASES["default"]["OPTIONS"] = {}
+    DATABASES["default"]["OPTIONS"]["pool"] = True
 
 
 # Password validation
