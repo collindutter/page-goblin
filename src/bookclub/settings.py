@@ -59,7 +59,6 @@ INSTALLED_APPS = [
     # 3p
     "daphne",
     "django_browser_reload",
-    "compressor",
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
@@ -198,24 +197,10 @@ STATIC_ROOT = BASE_DIR.parent / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR.parent / "mediafiles"
 
-# Static files storage with compression and cache busting
-STORAGES = {
-    "staticfiles": {
-        "BACKEND": "servestatic.storage.CompressedManifestStaticFilesStorage",
-    },
-}
-
-# Compressor settings
-COMPRESS_OFFLINE = not DEBUG  # In prod we want to compress files offline
-
-COMPRESS_ENABLED = True
-
 STATICFILES_FINDERS = (
     # django
     "django.contrib.staticfiles.finders.FileSystemFinder",
     "django.contrib.staticfiles.finders.AppDirectoriesFinder",
-    # 3p
-    "compressor.finders.CompressorFinder",
 )
 
 # Default primary key field type
