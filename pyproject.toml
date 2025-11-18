@@ -23,7 +23,7 @@ dependencies = [
   "django-widget-tweaks>=1.5.0",
   "djlint>=1.36.4",
   "faker>=36.3.0",
-  "psycopg[pool]>=3.2.12",
+  "psycopg[binary,pool]>=3.2.12",
   "uvicorn>=0.38.0",
 ]
 
