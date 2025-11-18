@@ -63,7 +63,9 @@ run = ["uv run python src/manage.py runserver 0.0.0.0:8000"]
 wait_for = ["build:tailwind"]
 
 [tasks."serve:django:prod"]
-run = ["uv run uvicorn src.bookclub.asgi:application --bind 0.0.0.0:8000"]
+run = [
+  "uv run uvicorn bookclub.asgi:application --host 0.0.0.0 --port 8000 --app-dir src/",
+]
 wait_for = ["build:tailwind"]
 
 [tasks.makemigrations]

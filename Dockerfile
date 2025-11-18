@@ -93,6 +93,5 @@ RUN source .venv/bin/activate
 
 ENTRYPOINT ["/entrypoint.sh"]
 
-# Start django and tailwindcss in reload mode
-CMD ./.venv/bin/python src/manage.py runserver 0.0.0.0:8000 & \
-    ./node_modules/.bin/tailwindcss -i src/css/input.css -o ./src/static/src/output.css --watch=always
+# Start production ASGI server
+CMD ["./.venv/bin/uvicorn", "bookclub.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--app-dir", "src/"]
