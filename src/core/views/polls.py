@@ -14,7 +14,13 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
-from core.forms import PollCreateForm, PollOptionEditForm, PollOptionForm, PollUpdateClosingTimeForm, VoteForm
+from core.forms import (
+    PollCreateForm,
+    PollOptionEditForm,
+    PollOptionForm,
+    PollUpdateTimesForm,
+    VoteForm,
+)
 from core.models import (
     Book,
     BookClub,
@@ -60,6 +66,7 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
                 book_club=book_club,
                 owned_by_user=user,
                 voting_type=form.cleaned_data["voting_type"],
+                poll_opens_at=form.cleaned_data["poll_opens_at"],
                 poll_closes_at=form.cleaned_data["poll_closes_at"],
             )
 
@@ -82,8 +89,9 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
             },
         )
 
-    # GET request - show initial form with default close time
-    # Default to tomorrow at the next hour (in UTC)
+    # GET request - show initial form with default times
+    # Default open time: tomorrow at the next hour (suggestion phase)
+    # Default close time: 7 days from now (voting phase)
     now = timezone.now()
     tomorrow = now + timedelta(days=1)
     # Round up to the next hour
@@ -91,15 +99,27 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     if tomorrow.minute > 0 or tomorrow.second > 0:
         next_hour += timedelta(hours=1)
 
-    # Format the datetime for datetime-local input (without timezone info)
-    # The form will interpret this as UTC
-    default_close_time = next_hour.strftime("%Y-%m-%dT%H:%M")
+    # Default close time is 7 days from now
+    week_from_now = now + timedelta(days=7)
+    default_close_hour = week_from_now.replace(minute=0, second=0, microsecond=0)
+    if week_from_now.minute > 0 or week_from_now.second > 0:
+        default_close_hour += timedelta(hours=1)
+
+    # Format the datetimes for datetime-local input (without timezone info)
+    # The form will interpret these as UTC
+    default_open_time = next_hour.strftime("%Y-%m-%dT%H:%M")
+    default_close_time = default_close_hour.strftime("%Y-%m-%dT%H:%M")
 
     return TemplateResponse(
         request,
         "core/poll_create.html",
         {
-            "form": PollCreateForm(initial={"poll_closes_at": default_close_time}),
+            "form": PollCreateForm(
+                initial={
+                    "poll_opens_at": default_open_time,
+                    "poll_closes_at": default_close_time,
+                }
+            ),
             "book_club": book_club,
             "current_utc_time": now,
         },
@@ -189,8 +209,9 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
         book_club=book_club,
     )
 
-    # Format the current poll closing time for datetime-local input
+    # Format the current poll times for datetime-local input
     # The input expects a naive datetime string in the format YYYY-MM-DDTHH:MM
+    current_open_time = poll.poll_opens_at.strftime("%Y-%m-%dT%H:%M")
     current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
 
     # Get configuration for PICK_X display
@@ -204,10 +225,17 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "book_club": book_club,
             "poll": poll,
             "option_form": PollOptionForm(),
-            "closing_time_form": PollUpdateClosingTimeForm(initial={"poll_closes_at": current_close_time}),
+            "closing_time_form": PollUpdateTimesForm(
+                initial={
+                    "poll_opens_at": current_open_time,
+                    "poll_closes_at": current_close_time,
+                }
+            ),
             "current_utc_time": timezone.now(),
             "is_closed": poll.is_closed(),
             "is_active": poll.is_active(),
+            "is_accepting_suggestions": poll.is_accepting_suggestions(),
+            "has_started": poll.has_started(),
             "config": config,
             "selected_suggestors": selected_suggestors,
         },
@@ -222,9 +250,9 @@ def poll_update_closing_time_view(
     book_club_id: str,
     poll_id: str,
 ) -> TemplateResponse | HttpResponse:
-    """Handle updating a poll's closing time via datastar.
+    """Handle updating a poll's opening and closing times via datastar.
 
-    Validates the new time, updates the poll, and returns the updated
+    Validates the new times, updates the poll, and returns the updated
     poll details partial with a fresh form.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
@@ -236,26 +264,32 @@ def poll_update_closing_time_view(
 
     # Prevent editing closed polls
     if poll.is_closed():
-        messages.error(request, "Cannot update closing time for a closed poll.")
+        messages.error(request, "Cannot update times for a closed poll.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
-    form = PollUpdateClosingTimeForm(request.POST)
+    form = PollUpdateTimesForm(request.POST)
 
     if form.is_valid():
+        new_open_time = form.cleaned_data["poll_opens_at"]
         new_close_time = form.cleaned_data["poll_closes_at"]
-        old_close_time = poll.poll_closes_at
 
+        poll.poll_opens_at = new_open_time
         poll.poll_closes_at = new_close_time
-        poll.save(update_fields=["poll_closes_at"])
+        poll.save(update_fields=["poll_opens_at", "poll_closes_at"])
 
         messages.success(
             request,
-            f"Poll closing time updated from {old_close_time.strftime('%Y-%m-%d %H:%M UTC')} "
-            f"to {new_close_time.strftime('%Y-%m-%d %H:%M UTC')}",
+            f"Poll times updated: Opens {new_open_time.strftime('%Y-%m-%d %H:%M UTC')}, "
+            f"Closes {new_close_time.strftime('%Y-%m-%d %H:%M UTC')}",
         )
 
         # Clear the form for next update
-        form = PollUpdateClosingTimeForm(initial={"poll_closes_at": new_close_time.strftime("%Y-%m-%dT%H:%M")})
+        form = PollUpdateTimesForm(
+            initial={
+                "poll_opens_at": new_open_time.strftime("%Y-%m-%dT%H:%M"),
+                "poll_closes_at": new_close_time.strftime("%Y-%m-%dT%H:%M"),
+            }
+        )
 
         # Refetch the poll to get updated data
         poll = get_object_or_404(
@@ -345,7 +379,8 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
         )
 
     # Render options-list partial
-    # Format the current poll closing time for datetime-local input
+    # Format the current poll times for datetime-local input
+    current_open_time = poll.poll_opens_at.strftime("%Y-%m-%dT%H:%M")
     current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
 
     # Get configuration for PICK_X display
@@ -362,10 +397,17 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
             "book_club": book_club,
             "poll": poll,
             "option_form": form,
-            "closing_time_form": PollUpdateClosingTimeForm(initial={"poll_closes_at": current_close_time}),
+            "closing_time_form": PollUpdateTimesForm(
+                initial={
+                    "poll_opens_at": current_open_time,
+                    "poll_closes_at": current_close_time,
+                }
+            ),
             "current_utc_time": timezone.now(),
             "is_closed": poll.is_closed(),
             "is_active": poll.is_active(),
+            "is_accepting_suggestions": poll.is_accepting_suggestions(),
+            "has_started": poll.has_started(),
             "config": config,
             "selected_suggestors": selected_suggestors,
         }
@@ -447,6 +489,8 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "user_ranked_options": user_ranked_options,
             "is_active": poll.is_active(),
             "is_closed": poll.is_closed(),
+            "is_accepting_suggestions": poll.is_accepting_suggestions(),
+            "has_started": poll.has_started(),
             "winner": winner,
             "vote_form": vote_form,
             "is_editing": is_editing,
@@ -652,6 +696,7 @@ def edit_poll_option_view(
         )
 
     # Render options-list partial
+    current_open_time = poll.poll_opens_at.strftime("%Y-%m-%dT%H:%M")
     current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
 
     # Get configuration for PICK_X display
@@ -662,10 +707,17 @@ def edit_poll_option_view(
         "book_club": book_club,
         "poll": poll,
         "option_form": PollOptionForm(),
-        "closing_time_form": PollUpdateClosingTimeForm(initial={"poll_closes_at": current_close_time}),
+        "closing_time_form": PollUpdateTimesForm(
+            initial={
+                "poll_opens_at": current_open_time,
+                "poll_closes_at": current_close_time,
+            }
+        ),
         "current_utc_time": timezone.now(),
         "is_closed": poll.is_closed(),
         "is_active": poll.is_active(),
+        "is_accepting_suggestions": poll.is_accepting_suggestions(),
+        "has_started": poll.has_started(),
         "config": config,
         "selected_suggestors": selected_suggestors,
     }
