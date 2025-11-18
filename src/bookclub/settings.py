@@ -205,11 +205,6 @@ STORAGES = {
     },
 }
 
-# Compressor settings
-COMPRESS_OFFLINE = not DEBUG  # In prod we want to compress files offline
-
-COMPRESS_ENABLED = True
-
 STATICFILES_FINDERS = (
     # django
     "django.contrib.staticfiles.finders.FileSystemFinder",
