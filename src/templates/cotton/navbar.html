@@ -10,7 +10,7 @@
                 </svg>
             </label>
         {% endif %}
-        <a class="text-xl btn btn-ghost" href="/">Book Club App</a>
+        {% if not user.is_authenticated %}<a class="text-xl btn btn-ghost" href="/">Book Club App</a>{% endif %}
     </div>
     <div class="navbar-end">
         <label class="flex gap-2 items-center mr-4 cursor-pointer">
@@ -21,33 +21,7 @@
                    data-act-class="ACTIVECLASS" />
             <span class="text-xl">🌙</span>
         </label>
-        {% if user.is_authenticated %}
-            <div class="lg:hidden dropdown dropdown-end">
-                <div tabindex="0" role="button" class="btn btn-ghost avatar">
-                    <div class="w-10 rounded-full ring ring-offset-2 bg-primary text-primary-content ring-primary ring-offset-base-100">
-                        <div class="flex justify-center items-center h-full">
-                            <span class="text-base font-semibold">{{ user.username.0|upper }}</span>
-                        </div>
-                    </div>
-                </div>
-                <ul tabindex="0"
-                    class="p-2 mt-3 w-52 shadow menu menu-sm dropdown-content z-[1] bg-base-100 rounded-box">
-                    <li>
-                        <a href="{% url 'account_profile' %}" class="justify-between">Profile</a>
-                    </li>
-                    {% url 'account_email' as email_url_ %}
-                    {% url 'socialaccount_connections' as socialaccount_url_ %}
-                    {% if email_url_ or socialaccount_url_ %}
-                        <li>
-                            <a href="{% if email_url_ %}{{ email_url_ }}{% else %}{{ socialaccount_url_ }}{% endif %}">Account Settings</a>
-                        </li>
-                    {% endif %}
-                    <li>
-                        <a href="{% url 'account_logout' %}" class="text-error">Sign Out</a>
-                    </li>
-                </ul>
-            </div>
-        {% else %}
+        {% if not user.is_authenticated %}
             <div class="flex gap-2">
                 <a href="{% url 'account_login' %}" class="btn btn-outline btn-sm">Sign In</a>
                 {% url 'account_signup' as signup_url_ %}
