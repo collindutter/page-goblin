@@ -18,7 +18,7 @@ depends = ["build:dev"]
 
 [tasks."build:tailwind"]
 run = [
-  "npx @tailwindcss/cli -i src/static/src/input.css -o ./src/static/src/output.css",
+  "npx @tailwindcss/cli -i src/css/input.css -o ./src/static/src/output.css",
 ]
 
 [tasks."build:dev"]
@@ -36,7 +36,7 @@ depends = ["serve:tailwind", "serve:django:dev"]
 
 [tasks."serve:tailwind"]
 run = [
-  "npx @tailwindcss/cli -i src/static/src/input.css -o ./src/static/src/output.css --watch=always",
+  "npx @tailwindcss/cli -i src/css/input.css -o ./src/static/src/output.css --watch=always",
 ]
 
 

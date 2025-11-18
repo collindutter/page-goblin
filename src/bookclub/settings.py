@@ -86,6 +86,9 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     # django
     "django.middleware.security.SecurityMiddleware",
+    # 3p - servestatic should be right after SecurityMiddleware
+    "servestatic.middleware.ServeStaticMiddleware",
+    # django
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -195,8 +198,14 @@ STATIC_ROOT = BASE_DIR.parent / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR.parent / "mediafiles"
 
+# Static files storage with compression and cache busting
+STORAGES = {
+    "staticfiles": {
+        "BACKEND": "servestatic.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
 # Compressor settings
-COMPRESS_ROOT = BASE_DIR / "static"
 COMPRESS_OFFLINE = not DEBUG  # In prod we want to compress files offline
 
 COMPRESS_ENABLED = True
