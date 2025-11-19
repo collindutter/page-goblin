@@ -34,16 +34,6 @@
                 </li>
             </ul>
             <div class="divider"></div>
-            <div class="px-4 mb-4">
-                <label class="flex gap-2 items-center cursor-pointer">
-                    <span class="text-xl">☀️</span>
-                    <input type="checkbox"
-                           class="toggle"
-                           data-toggle-theme="light,dark"
-                           data-act-class="ACTIVECLASS" />
-                    <span class="text-xl">🌙</span>
-                </label>
-            </div>
             <div class="dropdown dropdown-top dropdown-end">
                 <div tabindex="0"
                      role="button"
@@ -110,43 +100,6 @@
                     </li>
                 </ul>
             </div>
-        {% else %}
-            <ul class="flex-1">
-                <li>
-                    <a href="/" class="text-base">
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                             class="w-5 h-5"
-                             fill="none"
-                             viewBox="0 0 24 24"
-                             stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                        </svg>
-                        Home
-                    </a>
-                </li>
-            </ul>
-            <div class="divider"></div>
-            <div class="px-4 mb-4">
-                <label class="flex gap-2 items-center cursor-pointer">
-                    <span class="text-xl">☀️</span>
-                    <input type="checkbox"
-                           class="toggle"
-                           data-toggle-theme="light,dark"
-                           data-act-class="ACTIVECLASS" />
-                    <span class="text-xl">🌙</span>
-                </label>
-            </div>
-            <ul>
-                <li>
-                    <a href="{% url 'account_login' %}" class="text-base">Sign In</a>
-                </li>
-                {% url 'account_signup' as signup_url_ %}
-                {% if signup_url_ %}
-                    <li>
-                        <a href="{{ signup_url_ }}" class="text-base">Sign Up</a>
-                    </li>
-                {% endif %}
-            </ul>
         {% endif %}
     </div>
 </div>

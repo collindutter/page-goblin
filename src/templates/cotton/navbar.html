@@ -1,16 +1,26 @@
 <nav class="navbar bg-base-200">
     <div class="navbar-start">
-        <label for="main-drawer" class="lg:hidden btn btn-square btn-ghost">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                 fill="none"
-                 viewBox="0 0 24 24"
-                 class="inline-block w-5 h-5 stroke-current">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-            </svg>
-        </label>
+        {% if user.is_authenticated %}
+            <label for="main-drawer" class="lg:hidden btn btn-square btn-ghost">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     fill="none"
+                     viewBox="0 0 24 24"
+                     class="inline-block w-5 h-5 stroke-current">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+            </label>
+        {% endif %}
         <a class="text-xl btn btn-ghost" href="/">Book Club App</a>
     </div>
     <div class="navbar-end">
+        <label class="flex gap-2 items-center mr-4 cursor-pointer">
+            <span class="text-xl">☀️</span>
+            <input type="checkbox"
+                   class="toggle"
+                   data-toggle-theme="light,dark"
+                   data-act-class="ACTIVECLASS" />
+            <span class="text-xl">🌙</span>
+        </label>
         {% if user.is_authenticated %}
             <div class="lg:hidden dropdown dropdown-end">
                 <div tabindex="0" role="button" class="btn btn-ghost avatar">
