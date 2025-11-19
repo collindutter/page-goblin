@@ -807,6 +807,33 @@ class BookClubMembershipQuerySet(models.QuerySet):
         """
         return self.select_related("book_club")
 
+    def with_status(self, status: str) -> Self:
+        """Filter memberships by status.
+
+        Args:
+            status: The status to filter by (e.g., 'good', 'bad').
+
+        Returns:
+            Filtered queryset of memberships with the specified status.
+        """
+        return self.filter(status=status)
+
+    def good_members(self) -> Self:
+        """Filter to only members in good standing.
+
+        Returns:
+            Filtered queryset of members with good status.
+        """
+        return self.filter(status=BookClubMembership.Status.GOOD)
+
+    def bad_members(self) -> Self:
+        """Filter to only members in bad standing.
+
+        Returns:
+            Filtered queryset of members with bad status.
+        """
+        return self.filter(status=BookClubMembership.Status.BAD)
+
 
 class BookClubMembershipManager(models.Manager["BookClubMembership"]):
     """Custom manager for BookClubMembership."""
@@ -856,6 +883,12 @@ class BookClubMembershipManager(models.Manager["BookClubMembership"]):
 class BookClubMembership(TimestampedModel):
     """Junction table linking users to book clubs."""
 
+    class Status(models.TextChoices):
+        """Membership status choices."""
+
+        GOOD = "good", "Good Standing"
+        BAD = "bad", "Bad Standing"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
         User,
@@ -868,6 +901,12 @@ class BookClubMembership(TimestampedModel):
         related_name="memberships",
     )
     is_admin = models.BooleanField(default=False)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.GOOD,
+        help_text="Member's current standing in the book club",
+    )
 
     objects = BookClubMembershipManager()
 
@@ -958,6 +997,150 @@ class BookClubMembership(TimestampedModel):
         """
         cycle_status = self.get_cycle_status(cycle)
         return cycle_status.is_in_cycle if cycle_status else False
+
+    def set_status(self, new_status: str, changed_by_user: User) -> bool:
+        """Set the membership status and create history record.
+
+        Args:
+            new_status: The new status value (must be valid Status choice).
+            changed_by_user: The user making the status change.
+
+        Returns:
+            True if status was changed, False if already at that status.
+
+        Raises:
+            ValueError: If new_status is not a valid choice.
+        """
+        # Validate status choice
+        if new_status not in dict(self.Status.choices):
+            msg = f"Invalid status: {new_status}"
+            raise ValueError(msg)
+
+        # Check if status is actually changing
+        if self.status == new_status:
+            return False
+
+        old_status = self.status
+        self.status = new_status
+        self.save(update_fields=["status", "updated_at"])
+
+        # Create status history record
+        MembershipStatusHistory.objects.create(
+            membership=self,
+            old_status=old_status,
+            new_status=new_status,
+            changed_by=changed_by_user,
+        )
+
+        # Log activity
+        action.send(
+            changed_by_user,
+            verb=f"changed status to {self.get_status_display()}",
+            target=self.user,
+            action_object=self.book_club,
+        )
+
+        return True
+
+    def can_vote(self) -> bool:
+        """Check if this member can vote on polls.
+
+        Returns:
+            True if member is in good standing, False otherwise.
+        """
+        return self.status == self.Status.GOOD
+
+    def can_suggest_books(self) -> bool:
+        """Check if this member can suggest books for polls.
+
+        Returns:
+            True if member is in good standing, False otherwise.
+        """
+        return self.status == self.Status.GOOD
+
+
+class MembershipStatusHistoryQuerySet(models.QuerySet["MembershipStatusHistory"]):
+    """Custom QuerySet for MembershipStatusHistory."""
+
+    def for_membership(self, membership: BookClubMembership) -> Self:
+        """Filter status history for a specific membership.
+
+        Args:
+            membership: The membership to get history for.
+
+        Returns:
+            Filtered queryset ordered by most recent first.
+        """
+        return self.filter(membership=membership).order_by("-changed_at")
+
+
+class MembershipStatusHistoryManager(models.Manager["MembershipStatusHistory"]):
+    """Custom manager for MembershipStatusHistory."""
+
+    def get_queryset(self) -> MembershipStatusHistoryQuerySet:
+        """Return custom QuerySet."""
+        return MembershipStatusHistoryQuerySet(self.model, using=self._db)
+
+    def for_membership(self, membership: BookClubMembership) -> MembershipStatusHistoryQuerySet:
+        """Get status history for a specific membership.
+
+        Args:
+            membership: The membership to get history for.
+
+        Returns:
+            Filtered queryset ordered by most recent first.
+        """
+        return self.get_queryset().for_membership(membership)
+
+
+class MembershipStatusHistory(models.Model):
+    """Tracks the history of membership status changes."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    membership = models.ForeignKey(
+        BookClubMembership,
+        on_delete=models.CASCADE,
+        related_name="status_history",
+    )
+    old_status = models.CharField(
+        max_length=20,
+        help_text="Previous status before the change",
+    )
+    new_status = models.CharField(
+        max_length=20,
+        help_text="New status after the change",
+    )
+    changed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="membership_status_changes",
+        help_text="User who made the status change",
+    )
+    changed_at = models.DateTimeField(
+        auto_now_add=True,
+        help_text="When the status change occurred",
+    )
+    reason = models.TextField(
+        blank=True,
+        help_text="Optional reason for the status change",
+    )
+
+    objects = MembershipStatusHistoryManager()
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        verbose_name: ClassVar = "Membership Status History"
+        verbose_name_plural: ClassVar = "Membership Status Histories"
+        ordering: ClassVar = ["-changed_at"]
+        indexes: ClassVar = [
+            models.Index(fields=["membership", "-changed_at"]),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.membership.user.username}: {self.old_status} → {self.new_status}"
 
 
 class BookClubConfiguration(TimestampedModel):

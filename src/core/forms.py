@@ -10,7 +10,13 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from core.models import BookClubConfiguration, BookClubPoll, BookClubPollOption, User
+from core.models import (
+    BookClubConfiguration,
+    BookClubMembership,
+    BookClubPoll,
+    BookClubPollOption,
+    User,
+)
 
 if TYPE_CHECKING:
     from datetime import date, datetime
@@ -118,6 +124,36 @@ class ManageMemberForm(forms.Form):
         required=True,
         error_messages={"required": "Membership ID is required."},
     )
+
+
+class UpdateMemberStatusForm(forms.Form):
+    """Form for updating member status.
+
+    Validates the status choice.
+    """
+
+    status = forms.CharField(
+        required=True,
+        error_messages={"required": "Status is required."},
+    )
+
+    def clean_status(self) -> str:
+        """Validate that status is a valid choice.
+
+        Returns:
+            The cleaned status value.
+
+        Raises:
+            ValidationError: If status is not a valid choice.
+        """
+        status = self.cleaned_data["status"]
+        valid_statuses = dict(BookClubMembership.Status.choices)
+
+        if status not in valid_statuses:
+            msg = f"Invalid status. Must be one of: {', '.join(valid_statuses.keys())}"
+            raise forms.ValidationError(msg)
+
+        return status
 
 
 class PollCreateForm(forms.Form):

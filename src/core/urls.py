@@ -33,6 +33,7 @@ from core.views.book_clubs import (
     rate_current_book_view,
     reading_history_view,
     remove_admin_view,
+    update_member_status_view,
 )
 from core.views.home import index_view, profile_view, set_timezone_view, user_ratings_view
 from core.views.meetings import (
@@ -141,6 +142,11 @@ urlpatterns = [
         "book-clubs/<str:book_club_id>/memberships/<str:membership_id>/remove-admin/",
         remove_admin_view,
         name="remove_admin",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/memberships/<str:membership_id>/status/",
+        update_member_status_view,
+        name="update_member_status",
     ),
     # Meeting proposals
     path(

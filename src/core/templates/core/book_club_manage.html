@@ -33,6 +33,7 @@
                                         <th>Username</th>
                                         <th>Display Name</th>
                                         <th>Role</th>
+                                        <th>Status</th>
                                         <th>Actions</th>
                                     </tr>
                                 </thead>
@@ -51,21 +52,51 @@
                                                 {% endif %}
                                             </td>
                                             <td>
-                                                {% if not membership.is_admin %}
-                                                    <button type="button"
-                                                            class="btn btn-outline btn-xs"
-                                                            data-on:click="@patch('{% url 'grant_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                        Make Admin
-                                                    </button>
-                                                {% elif membership.user.username != user.username %}
-                                                    <button type="button"
-                                                            class="btn btn-outline btn-xs"
-                                                            data-on:click="@patch('{% url 'remove_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                        Remove Admin
-                                                    </button>
+                                                {% if membership.status == status_choices.GOOD %}
+                                                    <span class="badge badge-success badge-sm">{{ membership.get_status_display }}</span>
+                                                {% elif membership.status == status_choices.BAD %}
+                                                    <span class="badge badge-error badge-sm">{{ membership.get_status_display }}</span>
                                                 {% else %}
-                                                    <span class="text-xs opacity-50">You</span>
+                                                    <span class="badge badge-ghost badge-sm">{{ membership.get_status_display }}</span>
                                                 {% endif %}
+                                            </td>
+                                            <td>
+                                                <div class="flex flex-wrap gap-1">
+                                                    {% if not membership.is_admin %}
+                                                        <button type="button"
+                                                                class="btn btn-outline btn-xs"
+                                                                data-on:click="@patch('{% url 'grant_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                            Make Admin
+                                                        </button>
+                                                    {% elif membership.user.username != user.username %}
+                                                        <button type="button"
+                                                                class="btn btn-outline btn-xs"
+                                                                data-on:click="@patch('{% url 'remove_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                            Remove Admin
+                                                        </button>
+                                                    {% else %}
+                                                        <span class="text-xs opacity-50">You</span>
+                                                    {% endif %}
+                                                    {% if membership.user.username != user.username %}
+                                                        {% if membership.status == status_choices.GOOD %}
+                                                            <form method="post"
+                                                                  class="inline"
+                                                                  data-on:submit="@post('{% url 'update_member_status' book_club.id membership.id %}', {contentType: 'form'})">
+                                                                {% csrf_token %}
+                                                                <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
+                                                                <button type="submit" class="btn btn-error btn-xs">Mark as Bad</button>
+                                                            </form>
+                                                        {% elif membership.status == status_choices.BAD %}
+                                                            <form method="post"
+                                                                  class="inline"
+                                                                  data-on:submit="@post('{% url 'update_member_status' book_club.id membership.id %}', {contentType: 'form'})">
+                                                                {% csrf_token %}
+                                                                <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
+                                                                <button type="submit" class="btn btn-success btn-xs">Mark as Good</button>
+                                                            </form>
+                                                        {% endif %}
+                                                    {% endif %}
+                                                </div>
                                             </td>
                                         </tr>
                                     {% endfor %}

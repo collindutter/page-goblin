@@ -19,6 +19,7 @@ from core.forms import (
     BookClubCreateForm,
     MarkBookReadForm,
     RateBookForm,
+    UpdateMemberStatusForm,
     VotingPermissionConfigForm,
 )
 from core.models import Book, BookClub, BookClubConfiguration, BookClubMembership, BookClubRating, Meeting
@@ -178,6 +179,7 @@ def book_club_manage_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "book_club": book_club,
             "memberships": all_memberships,
             "add_member_form": AddMemberForm(),
+            "status_choices": BookClubMembership.Status,
         },
     )
 
@@ -200,7 +202,12 @@ def add_member_view(request: HttpRequest, book_club_id: str) -> TemplateResponse
 
     # Render members-list partial
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
-    context = {"book_club": book_club, "memberships": all_memberships, "add_member_form": form}
+    context = {
+        "book_club": book_club,
+        "memberships": all_memberships,
+        "add_member_form": form,
+        "status_choices": BookClubMembership.Status,
+    }
 
     return TemplateResponse(request, "core/book_club_manage.html", context)
 
@@ -217,7 +224,14 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
 
     try:
         member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
-        if member.grant_admin(granted_by_user=request.user):  # type: ignore[arg-type]
+
+        # Check if member is in good standing
+        if member.status != BookClubMembership.Status.GOOD:
+            messages.error(
+                request,
+                f"Cannot grant admin privileges to {member.user.username}. Member must be in good standing.",
+            )
+        elif member.grant_admin(granted_by_user=request.user):  # type: ignore[arg-type]
             messages.success(request, f"{member.user.username} is now an admin!")
         else:
             messages.info(request, f"{member.user.username} is already an admin.")
@@ -226,7 +240,12 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
 
     # Render members-list partial
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
-    context = {"book_club": book_club, "memberships": all_memberships, "add_member_form": AddMemberForm()}
+    context = {
+        "book_club": book_club,
+        "memberships": all_memberships,
+        "add_member_form": AddMemberForm(),
+        "status_choices": BookClubMembership.Status,
+    }
 
     return TemplateResponse(request, "core/book_club_manage.html", context)
 
@@ -262,7 +281,57 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
 
     # Render members-list partial
     all_memberships = BookClubMembership.objects.for_book_club(book_club)
-    context = {"book_club": book_club, "memberships": all_memberships, "add_member_form": AddMemberForm()}
+    context = {
+        "book_club": book_club,
+        "memberships": all_memberships,
+        "add_member_form": AddMemberForm(),
+        "status_choices": BookClubMembership.Status,
+    }
+
+    return TemplateResponse(request, "core/book_club_manage.html", context)
+
+
+@require_POST
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def update_member_status_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
+    """Handle updating member status via datastar.
+
+    Uses the membership_id from the URL and status from request body.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    form = UpdateMemberStatusForm(request.POST)
+
+    if form.is_valid():
+        status = form.cleaned_data["status"]
+
+        try:
+            member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
+            if member.set_status(new_status=status, changed_by_user=request.user):  # type: ignore[arg-type]
+                status_display = member.get_status_display()
+                messages.success(request, f"{member.user.username}'s status updated to {status_display}.")
+            else:
+                messages.info(request, f"{member.user.username} already has that status.")
+        except BookClubMembership.DoesNotExist:
+            messages.error(request, "Member not found.")
+        except ValueError as e:
+            messages.error(request, str(e))
+    else:
+        # Form validation failed
+        errors = form.errors.get("status")
+        if errors:
+            messages.error(request, str(errors[0]))
+        else:
+            messages.error(request, "Invalid status value.")
+
+    # Render members-list partial
+    all_memberships = BookClubMembership.objects.for_book_club(book_club)
+    context = {
+        "book_club": book_club,
+        "memberships": all_memberships,
+        "add_member_form": AddMemberForm(),
+        "status_choices": BookClubMembership.Status,
+    }
 
     return TemplateResponse(request, "core/book_club_manage.html", context)
 
