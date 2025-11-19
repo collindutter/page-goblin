@@ -1,18 +1,23 @@
-{# Add Option Card - only show for active polls #}
+{# Add Option Card - only show for active polls and when members are selected for PICK_X polls #}
 {% if not is_closed %}
-    <div class="mb-6 shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">Add Book Option</h2>
-            <form id="add-option-form"
-                  data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})">
-                {% csrf_token %}
-                {{ option_form }}
-                <div class="mt-4">
-                    <button type="submit" class="btn btn-primary">Add Book</button>
-                </div>
-            </form>
+    {# For PICK_X polls, only show add form if members have been selected #}
+    {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and not selected_suggestors %}
+        {# Don't show add form - the warning alert in poll_manage.html will guide user to select members #}
+    {% else %}
+        <div class="mb-6 shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h2 class="card-title">Add Book Option</h2>
+                <form id="add-option-form"
+                      data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})">
+                    {% csrf_token %}
+                    {{ option_form }}
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">Add Book</button>
+                    </div>
+                </form>
+            </div>
         </div>
-    </div>
+    {% endif %}
 {% endif %}
 {# Current Options #}
 <div class="shadow card card-border bg-base-100">

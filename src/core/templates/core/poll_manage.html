@@ -34,6 +34,25 @@
                     <span>This poll closed on {{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC. Poll options and settings can no longer be modified.</span>
                 </div>
             {% endif %}
+            {# No Members Selected Alert - show for PICK_X polls with no selections during suggestion phase #}
+            {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and not selected_suggestors and is_accepting_suggestions %}
+                <div class="mb-6 alert alert-warning">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         class="w-6 h-6 stroke-current shrink-0">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <div>
+                        <div class="font-semibold">No Members Selected</div>
+                        <div class="text-sm">
+                            You need to select members who can suggest books for this poll. Click the button below to select members.
+                        </div>
+                    </div>
+                    <a href="{% url 'poll_select_suggestors' book_club.id poll.id %}"
+                       class="btn btn-warning btn-sm">Select Members</a>
+                </div>
+            {% endif %}
             {# Selected Suggestors Info - show for PICK_X polls #}
             {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and selected_suggestors %}
                 <div class="mb-6 alert alert-success">
