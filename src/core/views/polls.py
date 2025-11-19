@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -167,15 +168,29 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
             # Perform the selection
             selected = poll.select_random_suggestors(selected_by=user)
 
-            messages.success(
-                request,
-                f"Selected {len(selected)} members: {', '.join(u.username for u in selected)}",
-            )
+            # Create success message with info about suggestions per member
+            suggestions_per = poll.get_suggestions_per_member()
+            member_list = ", ".join(u.username for u in selected)
+            if suggestions_per > 1:
+                msg = f"Selected {len(selected)} members: {member_list}. Each can suggest {suggestions_per} books."
+            else:
+                msg = f"Selected {len(selected)} members: {member_list}"
+
+            messages.success(request, msg)
             return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
         except (ValueError, PermissionError) as e:
             messages.error(request, str(e))
             return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Calculate if there's a member shortage and how many suggestions per member
+    num_eligible = len(eligible_members)
+    num_requested = config.poll_suggestor_x or 0
+    has_shortage = num_eligible < num_requested
+    num_to_select = min(num_eligible, num_requested)
+
+    # Calculate suggestions per member (using same logic as model method)
+    suggestions_per_member = math.ceil(num_requested / num_to_select) if has_shortage and num_to_select > 0 else 1
 
     # GET request - show wheel spin page
     return TemplateResponse(
@@ -186,7 +201,10 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
             "poll": poll,
             "config": config,
             "eligible_members": eligible_members,
-            "num_to_select": config.poll_suggestor_x,
+            "num_to_select": num_to_select,
+            "num_requested": num_requested,
+            "has_shortage": has_shortage,
+            "suggestions_per_member": suggestions_per_member,
         },
     )
 
@@ -217,6 +235,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
     # Get configuration for PICK_X display
     config = book_club.get_configuration()
     selected_suggestors = poll.selected_suggestors.all() if config else []
+    suggestions_per_member = poll.get_suggestions_per_member()
 
     return TemplateResponse(
         request,
@@ -238,6 +257,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "has_started": poll.has_started(),
             "config": config,
             "selected_suggestors": selected_suggestors,
+            "suggestions_per_member": suggestions_per_member,
         },
     )
 
