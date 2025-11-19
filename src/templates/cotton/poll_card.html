@@ -12,8 +12,8 @@
         </div>
         {% if show_details %}
             <p class="text-sm text-base-content/70">{{ poll.options.count }} option{{ poll.options.count|pluralize }}</p>
-            {% if poll.close_date %}
-                <p class="text-sm text-base-content/70">Closes: {{ poll.close_date|date:"M j, Y g:i A" }}</p>
+            {% if poll.poll_closes_at %}
+                <p class="text-sm text-base-content/70">Closes: {{ poll.poll_closes_at|date:"M j, Y g:i A" }}</p>
             {% endif %}
         {% endif %}
         <div class="justify-end mt-4 card-actions">

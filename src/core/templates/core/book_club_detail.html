@@ -475,7 +475,7 @@
                                 </div>
                                 <div>
                                     <div class="text-sm opacity-70">Poll Closes</div>
-                                    <div class="font-semibold">{{ active_poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</div>
+                                    <div class="font-semibold">{{ active_poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
                                 </div>
                                 {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggestorType.PICK_X %}
                                     <div>
@@ -525,7 +525,7 @@
                             <div class="p-4 rounded-lg bg-base-200">
                                 <div class="mb-2">
                                     <span class="badge badge-sm badge-primary">Most Recent</span>
-                                    <span class="ml-2 text-xs opacity-70">Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</span>
+                                    <span class="ml-2 text-xs opacity-70">Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y g:i A" }}</span>
                                 </div>
                                 <div class="flex gap-2 mb-4">
                                     <span class="badge badge-sm">{{ most_recent_closed_poll.get_voting_type_display }}</span>

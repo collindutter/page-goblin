@@ -21,23 +21,25 @@
         {% endcompress %}
         <script>
             // Detect and send user's timezone to server (only if not already set)
-            if (!sessionStorage.getItem('timezone_sent')) {
-                const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-                if (timezone) {
-                    // Send timezone to server to store in session
-                    fetch('/set-timezone/', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded',
-                            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
-                        },
-                        body: new URLSearchParams({ timezone: timezone })
-                    }).then(() => {
-                        sessionStorage.setItem('timezone_sent', 'true');
-                    }).catch(() => {
-                        // Silently fail - not critical
-                    });
-                }
+            const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            if (timezone) {
+                // Send timezone to server to store in session
+                fetch('/set-timezone/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: new URLSearchParams({
+                        'timezone': timezone
+                    })
+                }).then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    sessionStorage.setItem('timezone_set', 'true');
+                    return response.json();
+                });
             }
         </script>
         <script>

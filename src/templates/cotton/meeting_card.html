@@ -2,13 +2,13 @@
     <div class="card-body">
         <div class="flex gap-4 justify-between items-start">
             <h3 class="flex-1 text-xl card-title">{{ meeting.title }}</h3>
-            {% if meeting.finalized_date %}
+            {% if meeting.meeting_at %}
                 <div class="badge badge-success">Scheduled</div>
             {% else %}
                 <div class="badge badge-warning">Pending</div>
             {% endif %}
         </div>
-        {% if meeting.finalized_date %}
+        {% if meeting.meeting_at %}
             <div class="text-base-content/70">
                 <p class="flex gap-2 items-center">
                     <svg xmlns="http://www.w3.org/2000/svg"
@@ -18,7 +18,7 @@
                          stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
-                    {{ meeting.finalized_date|date:"l, F j, Y" }}
+                    {{ meeting.meeting_at|date:"l, F j, Y" }}
                 </p>
                 <p class="flex gap-2 items-center">
                     <svg xmlns="http://www.w3.org/2000/svg"
@@ -28,7 +28,7 @@
                          stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    {{ meeting.finalized_date|date:"g:i A" }}
+                    {{ meeting.meeting_at|date:"g:i A" }}
                 </p>
                 {% if meeting.location %}
                     <p class="flex gap-2 items-center">
@@ -48,12 +48,10 @@
             <p class="text-base-content/70">Waiting for availability responses</p>
         {% endif %}
         <div class="justify-end mt-4 card-actions">
-            {% if not meeting.finalized_date and not user_responded %}
-                <div class="badge badge-warning">Action Needed</div>
-            {% endif %}
+            {% if not meeting.meeting_at and not user_responded %}<div class="badge badge-warning">Action Needed</div>{% endif %}
             <a href="{% url 'meeting_proposal_detail' meeting.book_club.id meeting.id %}"
                class="btn btn-primary btn-sm">
-                {% if meeting.finalized_date %}
+                {% if meeting.meeting_at %}
                     View Details
                 {% else %}
                     Mark Availability
