@@ -255,13 +255,26 @@ class BookClubPollVoteOptionAdmin(admin.ModelAdmin):
         return obj.option.book.title
 
 
+class BookClubRatingInline(admin.TabularInline):
+    """Inline admin for BookClubRating."""
+
+    model = models.BookClubRating
+    extra = 0
+    fields = ["rated_by_user", "rating", "created_at"]
+    readonly_fields = ["created_at"]
+    autocomplete_fields = ["rated_by_user"]
+
+
 @admin.register(models.Meeting)
 class MeetingAdmin(admin.ModelAdmin):
     """Admin interface for Meeting model."""
 
     list_display = ["book_club", "book", "meeting_at", "meeting_location", "in_charge_user"]
-    list_filter = ["book_club"]
+    list_filter = ["book_club", "meeting_at"]
+    search_fields = ["book_club__name", "book__title", "meeting_location"]
+    autocomplete_fields = ["book_club", "in_charge_user", "book", "proposal"]
     date_hierarchy = "meeting_at"
+    inlines = [BookClubRatingInline]
 
 
 @admin.register(models.MeetingProposal)
@@ -269,8 +282,10 @@ class MeetingProposalAdmin(admin.ModelAdmin):
     """Admin interface for MeetingProposal model."""
 
     list_display = ["title", "book_club", "status", "date_start", "date_end", "created_by", "created_at"]
-    list_filter = ["status", "book_club"]
-    search_fields = ["title", "description"]
+    list_filter = ["status", "book_club", "date_start"]
+    search_fields = ["title", "description", "book_club__name"]
+    autocomplete_fields = ["book_club", "created_by"]
+    readonly_fields = ["created_at", "updated_at"]
     date_hierarchy = "date_start"
 
 
@@ -279,7 +294,9 @@ class MeetingAvailabilityAdmin(admin.ModelAdmin):
     """Admin interface for MeetingAvailability model."""
 
     list_display = ["proposal", "user", "datetime", "availability_level"]
-    list_filter = ["proposal", "availability_level"]
+    list_filter = ["proposal", "availability_level", "datetime"]
+    search_fields = ["proposal__title", "user__username"]
+    autocomplete_fields = ["proposal", "user"]
     date_hierarchy = "datetime"
 
 
