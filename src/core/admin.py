@@ -176,8 +176,14 @@ class BookClubCurrentBookHistoryAdmin(admin.ModelAdmin):
 class BookAdmin(admin.ModelAdmin):
     """Admin interface for Book model."""
 
-    list_display = ["title", "author"]
+    list_display = ["title", "author", "get_usage_count"]
     search_fields = ["title", "author"]
+    list_filter = ["author"]
+
+    @admin.display(description="Times Used")
+    def get_usage_count(self, obj: models.Book) -> int:
+        """Get the total number of times this book has been used in polls and meetings."""
+        return obj.poll_options.count() + obj.meetings.count()
 
 
 class BookClubPollOptionInline(admin.TabularInline):
@@ -304,5 +310,13 @@ class MeetingAvailabilityAdmin(admin.ModelAdmin):
 class BookClubRatingAdmin(admin.ModelAdmin):
     """Admin interface for BookClubRating model."""
 
-    list_display = ["meeting", "rated_by_user", "rating", "created_at"]
-    list_filter = ["meeting"]
+    list_display = ["meeting", "rated_by_user", "rating", "get_book", "created_at"]
+    list_filter = ["meeting__book_club", "rating", "created_at"]
+    search_fields = ["rated_by_user__username", "meeting__book__title"]
+    autocomplete_fields = ["meeting", "rated_by_user"]
+    readonly_fields = ["created_at"]
+
+    @admin.display(description="Book")
+    def get_book(self, obj: models.BookClubRating) -> str:
+        """Get the book title from the meeting."""
+        return obj.meeting.book.title
