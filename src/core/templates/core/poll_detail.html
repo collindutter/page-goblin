@@ -74,6 +74,14 @@
                                     <h3 class="text-2xl font-bold">Winner</h3>
                                     <p class="mt-4 text-xl font-semibold">{{ winner.book.title }}</p>
                                     {% if winner.book.author %}<p class="text-sm opacity-70">by {{ winner.book.author }}</p>{% endif %}
+                                    {% if winner.added_by_user %}
+                                        <p class="mt-2 text-xs opacity-60">
+                                            Suggested by {{ winner.added_by_user.username }}
+                                            {% if winner.added_by_user.first_name or winner.added_by_user.last_name %}
+                                                ({{ winner.added_by_user.first_name }} {{ winner.added_by_user.last_name }})
+                                            {% endif %}
+                                        </p>
+                                    {% endif %}
                                     {% if winner.book.url %}
                                         <a href="{{ winner.book.url }}"
                                            target="_blank"

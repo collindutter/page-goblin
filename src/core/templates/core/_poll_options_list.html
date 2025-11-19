@@ -42,6 +42,14 @@
                                 <div id="option-display-{{ option.id }}" class="space-y-1">
                                     <h3 class="text-lg font-semibold break-words">{{ option.book.title }}</h3>
                                     {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
+                                    {% if option.added_by_user %}
+                                        <p class="text-xs opacity-60">
+                                            Suggested by {{ option.added_by_user.username }}
+                                            {% if option.added_by_user.first_name or option.added_by_user.last_name %}
+                                                ({{ option.added_by_user.first_name }} {{ option.added_by_user.last_name }})
+                                            {% endif %}
+                                        </p>
+                                    {% endif %}
                                     {% if option.book.url %}
                                         <a href="{{ option.book.url }}"
                                            target="_blank"
