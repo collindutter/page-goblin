@@ -180,21 +180,48 @@ class BookAdmin(admin.ModelAdmin):
     search_fields = ["title", "author"]
 
 
+class BookClubPollOptionInline(admin.TabularInline):
+    """Inline admin for BookClubPollOption."""
+
+    model = models.BookClubPollOption
+    extra = 0
+    fields = ["option_index", "book", "added_by_user", "created_at"]
+    readonly_fields = ["created_at"]
+    autocomplete_fields = ["book", "added_by_user"]
+
+
 @admin.register(models.BookClubPoll)
 class BookClubPollAdmin(admin.ModelAdmin):
     """Admin interface for BookClubPoll model."""
 
-    list_display = ["book_club", "voting_type", "poll_closes_at", "owned_by_user"]
+    list_display = ["book_club", "voting_type", "poll_opens_at", "poll_closes_at", "owned_by_user"]
     list_filter = ["voting_type", "book_club"]
+    search_fields = ["book_club__name"]
+    autocomplete_fields = ["book_club", "owned_by_user"]
+    filter_horizontal = ["selected_suggestors"]
+    readonly_fields = ["created_at", "updated_at"]
     date_hierarchy = "poll_closes_at"
+    inlines = [BookClubPollOptionInline]
 
 
 @admin.register(models.BookClubPollOption)
 class BookClubPollOptionAdmin(admin.ModelAdmin):
     """Admin interface for BookClubPollOption model."""
 
-    list_display = ["poll", "book", "option_index"]
-    list_filter = ["poll"]
+    list_display = ["poll", "book", "option_index", "added_by_user", "created_at"]
+    list_filter = ["poll__book_club", "created_at"]
+    search_fields = ["book__title", "book__author", "poll__book_club__name"]
+    autocomplete_fields = ["poll", "book", "added_by_user"]
+    readonly_fields = ["created_at"]
+
+
+class BookClubPollVoteOptionInline(admin.TabularInline):
+    """Inline admin for BookClubPollVoteOption."""
+
+    model = models.BookClubPollVoteOption
+    extra = 0
+    fields = ["option", "rank"]
+    autocomplete_fields = ["option"]
 
 
 @admin.register(models.BookClubPollVote)
@@ -202,14 +229,30 @@ class BookClubPollVoteAdmin(admin.ModelAdmin):
     """Admin interface for BookClubPollVote model."""
 
     list_display = ["poll", "user", "created_at"]
-    list_filter = ["poll"]
+    list_filter = ["poll__book_club", "created_at"]
+    search_fields = ["user__username", "poll__book_club__name"]
+    autocomplete_fields = ["poll", "user"]
+    readonly_fields = ["created_at"]
+    inlines = [BookClubPollVoteOptionInline]
 
 
 @admin.register(models.BookClubPollVoteOption)
 class BookClubPollVoteOptionAdmin(admin.ModelAdmin):
     """Admin interface for BookClubPollVoteOption model."""
 
-    list_display = ["vote", "option", "rank"]
+    list_display = ["vote", "option", "rank", "get_voter", "get_book"]
+    list_filter = ["rank"]
+    autocomplete_fields = ["vote", "option"]
+
+    @admin.display(description="Voter")
+    def get_voter(self, obj: models.BookClubPollVoteOption) -> str:
+        """Get the voter's username."""
+        return obj.vote.user.username
+
+    @admin.display(description="Book")
+    def get_book(self, obj: models.BookClubPollVoteOption) -> str:
+        """Get the book title."""
+        return obj.option.book.title
 
 
 @admin.register(models.Meeting)
