@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 import uuid
 from collections import defaultdict
@@ -1972,7 +1973,8 @@ class BookClubPoll(TimestampedModel):
         """Randomly select members to suggest books for this poll (PICK_X type).
 
         Selects X random members from eligible members (in-cycle if cycles enabled, else all members)
-        and stores them in the selected_suggestors M2M field.
+        and stores them in the selected_suggestors M2M field. If there are fewer than X eligible
+        members, all eligible members are selected.
 
         Args:
             selected_by: The admin user performing the selection.
@@ -1981,7 +1983,7 @@ class BookClubPoll(TimestampedModel):
             List of selected users.
 
         Raises:
-            ValueError: If poll suggestor type is not PICK_X, or not enough eligible members.
+            ValueError: If poll suggestor type is not PICK_X.
             PermissionError: If the user is not an admin.
         """
         # Verify admin permissions
@@ -2012,13 +2014,9 @@ class BookClubPoll(TimestampedModel):
             # Cycles not enabled - use all members
             eligible_members = [m.user for m in self.book_club.members.all()]
 
-        # Verify we have enough eligible members
-        if len(eligible_members) < config.poll_suggestor_x:
-            msg = f"Not enough eligible members ({len(eligible_members)}) to select {config.poll_suggestor_x}"
-            raise ValueError(msg)
-
-        # Randomly select X members
-        selected = random.sample(eligible_members, config.poll_suggestor_x)
+        # Select members: if we have enough, randomly select X; otherwise, select all
+        num_to_select = min(len(eligible_members), config.poll_suggestor_x)
+        selected = random.sample(eligible_members, num_to_select) if num_to_select > 0 else []
 
         # Store selections
         self.selected_suggestors.set(selected)
@@ -2033,6 +2031,37 @@ class BookClubPoll(TimestampedModel):
         """
         suggestors = self.selected_suggestors.all().order_by("username")
         return ", ".join(user.username for user in suggestors)
+
+    def get_suggestions_per_member(self) -> int:
+        """Calculate how many suggestions each selected member can make.
+
+        When there are fewer selected members (M) than the ideal number of options (X),
+        this calculates N such that M * N >= X, ensuring enough poll options.
+
+        Returns:
+            Number of suggestions each member can add (minimum 1).
+
+        Example:
+            - If X=3 and M=3: returns 1 (normal case, 3*1=3)
+            - If X=3 and M=2: returns 2 (shortage case, 2*2=4 >= 3)
+            - If X=5 and M=2: returns 3 (shortage case, 2*3=6 >= 5)
+        """
+        config = self.book_club.get_configuration()
+        if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+            return 1
+
+        selected_count = self.selected_suggestors.count()
+        if selected_count == 0:
+            return 1
+
+        ideal_options = config.poll_suggestor_x or 1
+
+        # If we have enough members, each adds 1
+        if selected_count >= ideal_options:
+            return 1
+
+        # Otherwise, calculate ceil(X / M) to ensure M * N >= X
+        return math.ceil(ideal_options / selected_count)
 
     def can_user_add_option(self, user: User) -> bool:
         """Check if a user can add an option to this poll.
@@ -2060,12 +2089,13 @@ class BookClubPoll(TimestampedModel):
         # Check based on poll suggestor type
         suggestor_type = config.poll_suggestor_type
 
-        # PICK_X - check if user is in selected suggestors and hasn't added yet
+        # PICK_X - check if user is in selected suggestors and hasn't reached their limit
         if suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X:
-            return (
-                self.selected_suggestors.filter(id=user.id).exists()
-                and not self.options.filter(added_by_user=user).exists()
-            )
+            if not self.selected_suggestors.filter(id=user.id).exists():
+                return False
+            options_added = self.options.filter(added_by_user=user).count()
+            allowed_suggestions = self.get_suggestions_per_member()
+            return options_added < allowed_suggestions
 
         # ONE_PER_MEMBER - check membership and whether user already added an option
         # Return False for all other types (including unknown)

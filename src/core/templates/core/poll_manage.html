@@ -45,10 +45,20 @@
                         </path>
                     </svg>
                     <div>
-                        <div class="font-semibold">Selected Members Can Suggest Books</div>
+                        <div class="font-semibold">
+                            Selected Members Can Suggest
+                            {% if suggestions_per_member > 1 %}
+                                {{ suggestions_per_member }} Books Each
+                            {% else %}
+                                Books
+                            {% endif %}
+                        </div>
                         <div class="flex flex-wrap gap-2 mt-2">
                             {% for suggestor in selected_suggestors %}<span class="badge badge-lg">{{ suggestor.username }}</span>{% endfor %}
                         </div>
+                        {% if suggestions_per_member > 1 %}
+                            <div class="mt-2 text-sm opacity-70">Each member can suggest up to {{ suggestions_per_member }} books.</div>
+                        {% endif %}
                     </div>
                 </div>
             {% endif %}

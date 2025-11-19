@@ -7,7 +7,11 @@
                    class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
                 <h1 class="text-4xl font-bold">Select Poll Suggestors</h1>
                 <p class="mt-2 text-sm opacity-70">
-                    Randomly select {{ num_to_select }} member{{ num_to_select|pluralize }} to suggest books for this poll
+                    {% if has_shortage %}
+                        Select all {{ num_to_select }} available member{{ num_to_select|pluralize }} to suggest books for this poll
+                    {% else %}
+                        Randomly select {{ num_to_select }} member{{ num_to_select|pluralize }} to suggest books for this poll
+                    {% endif %}
                 </p>
             </div>
             <div class="shadow card card-border bg-base-100">
@@ -40,6 +44,22 @@
                                 </div>
                             {% endfor %}
                         </div>
+                        {% if has_shortage %}
+                            <div class="mt-6 alert alert-warning">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     fill="none"
+                                     viewBox="0 0 24 24"
+                                     class="w-6 h-6 stroke-current shrink-0">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                </svg>
+                                <div>
+                                    <div class="font-semibold">Not enough members for goal of {{ num_requested }} options</div>
+                                    <div class="text-sm">
+                                        Only {{ num_to_select }} member{{ num_to_select|pluralize }} available. All will be selected, and each can suggest {{ suggestions_per_member }} book{{ suggestions_per_member|pluralize }} to reach the goal.
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
                         <div class="mt-6 alert alert-info">
                             <svg xmlns="http://www.w3.org/2000/svg"
                                  fill="none"
@@ -49,9 +69,19 @@
                                 </path>
                             </svg>
                             <div>
-                                <div class="font-semibold">{{ num_to_select }} member{{ num_to_select|pluralize }} will be randomly selected</div>
+                                <div class="font-semibold">
+                                    {% if has_shortage %}
+                                        All {{ num_to_select }} member{{ num_to_select|pluralize }} will be selected
+                                    {% else %}
+                                        {{ num_to_select }} member{{ num_to_select|pluralize }} will be randomly selected
+                                    {% endif %}
+                                </div>
                                 <div class="text-sm">
-                                    Each selected member will be able to add one book to the poll.
+                                    {% if suggestions_per_member > 1 %}
+                                        Each selected member will be able to add {{ suggestions_per_member }} books to the poll.
+                                    {% else %}
+                                        Each selected member will be able to add one book to the poll.
+                                    {% endif %}
                                     This selection cannot be changed once made.
                                 </div>
                             </div>
