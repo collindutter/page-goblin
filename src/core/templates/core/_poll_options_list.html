@@ -8,7 +8,8 @@
             <div class="card-body">
                 <h2 class="card-title">Add Book Option</h2>
                 <form id="add-option-form"
-                      data-on:submit="@post('{% url 'add_poll_option' book_club.id poll.id %}', {contentType: 'form'})">
+                      method="post"
+                      action="{% url 'add_poll_option' book_club.id poll.id %}">
                     {% csrf_token %}
                     {{ option_form }}
                     <div class="mt-4">

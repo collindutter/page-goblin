@@ -11,7 +11,8 @@
             <div class="shadow card card-border bg-base-100">
                 <div class="card-body">
                     <h2 class="card-title">Proposal Details</h2>
-                    <form data-on:submit="@post('{% url 'meeting_proposal_create' book_club.id %}', {contentType: 'form'})"
+                    <form method="post"
+                          action="{% url 'meeting_proposal_create' book_club.id %}"
                           class="space-y-6">
                         {% csrf_token %}
                         {# Title Field #}
