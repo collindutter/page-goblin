@@ -500,6 +500,17 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
     # Get book club configuration
     config = book_club.get_configuration()
 
+    # For PICK_X polls with no selected members, redirect admins to selection page
+    if (
+        config
+        and config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X
+        and not poll.selected_suggestors.exists()
+        and poll.is_accepting_suggestions()
+        and membership.is_admin
+    ):
+        messages.info(request, "Please select members to suggest books for this poll.")
+        return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
+
     return TemplateResponse(
         request,
         "core/poll_detail.html",
