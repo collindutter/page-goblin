@@ -71,7 +71,44 @@ class MembershipStatusHistoryAdmin(admin.ModelAdmin):
 class BookClubConfigurationAdmin(admin.ModelAdmin):
     """Admin interface for BookClubConfiguration model."""
 
-    list_display = ["book_club"]
+    list_display = ["book_club", "voting_permission_type", "poll_suggestor_type", "cycle_enabled"]
+    list_filter = ["voting_permission_type", "poll_suggestor_type", "cycle_enabled"]
+    search_fields = ["book_club__name"]
+    autocomplete_fields = ["book_club"]
+    readonly_fields = ["created_at", "updated_at"]
+
+    fieldsets = [
+        (
+            "Book Club",
+            {
+                "fields": ["book_club"],
+            },
+        ),
+        (
+            "Voting Permissions",
+            {
+                "fields": ["voting_permission_type", "voting_permission_x", "voting_permission_y"],
+            },
+        ),
+        (
+            "Poll Suggestors",
+            {
+                "fields": ["poll_suggestor_type", "poll_suggestor_x"],
+            },
+        ),
+        (
+            "Cycle Settings",
+            {
+                "fields": ["cycle_enabled"],
+            },
+        ),
+        (
+            "Timestamps",
+            {
+                "fields": ["created_at", "updated_at"],
+            },
+        ),
+    ]
 
 
 @admin.register(models.BookClubCycle)
