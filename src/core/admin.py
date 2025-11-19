@@ -48,9 +48,23 @@ class UserAdmin(admin.ModelAdmin):
 class BookClubMembershipAdmin(admin.ModelAdmin):
     """Admin interface for BookClubMembership model."""
 
-    list_display = ["user", "book_club", "is_admin", "created_at"]
-    list_filter = ["is_admin", "book_club"]
+    list_display = ["user", "book_club", "is_admin", "status", "created_at"]
+    list_filter = ["is_admin", "status", "book_club"]
     search_fields = ["user__username", "book_club__name"]
+    autocomplete_fields = ["user", "book_club"]
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(models.MembershipStatusHistory)
+class MembershipStatusHistoryAdmin(admin.ModelAdmin):
+    """Admin interface for MembershipStatusHistory model."""
+
+    list_display = ["membership", "old_status", "new_status", "changed_by", "changed_at"]
+    list_filter = ["old_status", "new_status", "changed_at"]
+    search_fields = ["membership__user__username", "membership__book_club__name", "reason"]
+    autocomplete_fields = ["membership", "changed_by"]
+    readonly_fields = ["changed_at"]
+    date_hierarchy = "changed_at"
 
 
 @admin.register(models.BookClubConfiguration)
