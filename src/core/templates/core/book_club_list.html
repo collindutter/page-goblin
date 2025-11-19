@@ -7,25 +7,9 @@
                 <h1 class="text-4xl font-bold">My Book Clubs</h1>
             </div>
             {% if book_clubs %}
-                <div class="grid grid-cols-1 gap-6">
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     {% for club_data in book_clubs %}
-                        <div class="shadow card card-border bg-base-100">
-                            <div class="card-body">
-                                <h2 class="card-title">{{ club_data.book_club.name }}</h2>
-                                <div class="text-sm opacity-70">
-                                    <p>Member since {{ club_data.book_club.created_at|date:"F d, Y" }}</p>
-                                    {% if club_data.is_admin %}
-                                        <div class="mt-2">
-                                            <span class="badge badge-primary">Admin</span>
-                                        </div>
-                                    {% endif %}
-                                </div>
-                                <div class="card-actions">
-                                    <a href="{% url 'book_club_detail' club_data.book_club.id %}"
-                                       class="btn btn-outline">View Details</a>
-                                </div>
-                            </div>
-                        </div>
+                        <c-book_club_card :book_club="club_data.book_club" :is_admin="club_data.is_admin" />
                     {% endfor %}
                 </div>
             {% else %}
