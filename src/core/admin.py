@@ -107,6 +107,23 @@ class BookClubCycleMembershipAdmin(admin.ModelAdmin):
         return obj.cycle.book_club.name
 
 
+@admin.register(models.BookClubCycleHistory)
+class BookClubCycleHistoryAdmin(admin.ModelAdmin):
+    """Admin interface for BookClubCycleHistory model."""
+
+    list_display = ["cycle", "action_type", "get_user", "performed_by", "performed_at"]
+    list_filter = ["action_type", "cycle__book_club", "performed_at"]
+    search_fields = ["cycle__book_club__name", "membership__user__username", "notes"]
+    autocomplete_fields = ["cycle", "membership", "performed_by"]
+    readonly_fields = ["performed_at"]
+    date_hierarchy = "performed_at"
+
+    @admin.display(description="Member")
+    def get_user(self, obj: models.BookClubCycleHistory) -> str:
+        """Get the username from the membership if available."""
+        return obj.membership.user.username if obj.membership else "N/A"
+
+
 @admin.register(models.BookClubCurrentBookHistory)
 class BookClubCurrentBookHistoryAdmin(admin.ModelAdmin):
     """Admin interface for BookClubCurrentBookHistory model."""
