@@ -11,24 +11,6 @@
                     <a href="{% url 'book_club_create' %}"
                        class="btn btn-primary btn-sm lg:btn-md">Create Book Club</a>
                 </div>
-                {# Quick Stats #}
-                <div class="w-full shadow-sm stats stats-vertical lg:stats-horizontal">
-                    <div class="stat">
-                        <div class="stat-title">Book Clubs</div>
-                        <div class="stat-value text-primary">{{ stats.total_clubs }}</div>
-                        <div class="stat-desc">Your memberships</div>
-                    </div>
-                    <div class="stat">
-                        <div class="stat-title">Active Polls</div>
-                        <div class="stat-value text-secondary">{{ stats.active_polls }}</div>
-                        <div class="stat-desc">Need your vote</div>
-                    </div>
-                    <div class="stat">
-                        <div class="stat-title">Upcoming</div>
-                        <div class="stat-value text-accent">{{ stats.upcoming_meetings }}</div>
-                        <div class="stat-desc">Meetings & proposals</div>
-                    </div>
-                </div>
                 {# What Needs Your Attention #}
                 {% if active_polls or upcoming_meetings or unrated_meetings %}
                     <div class="space-y-4">
