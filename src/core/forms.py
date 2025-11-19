@@ -241,7 +241,6 @@ class PollUpdateTimesForm(forms.Form):
         widget=forms.DateTimeInput(
             attrs={
                 "type": "datetime-local",
-                "class": "input input-bordered w-full",
             }
         ),
         help_text="Time is in UTC - voting starts at this time",
@@ -256,7 +255,6 @@ class PollUpdateTimesForm(forms.Form):
         widget=forms.DateTimeInput(
             attrs={
                 "type": "datetime-local",
-                "class": "input input-bordered w-full",
             }
         ),
         help_text="Time is in UTC - voting ends at this time",
@@ -385,7 +383,7 @@ class PollOptionEditForm(forms.Form):
             "required": "Book title is required.",
             "max_length": "Title cannot exceed 500 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Book title", "class": "input input-sm input-bordered w-full"}),
+        widget=forms.TextInput(attrs={"placeholder": "Book title"}),
     )
     author = forms.CharField(
         max_length=255,
@@ -393,9 +391,7 @@ class PollOptionEditForm(forms.Form):
         error_messages={
             "max_length": "Author name cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(
-            attrs={"placeholder": "Author name (optional)", "class": "input input-sm input-bordered w-full"}
-        ),
+        widget=forms.TextInput(attrs={"placeholder": "Author name (optional)"}),
     )
     url = forms.URLField(
         max_length=500,
@@ -743,7 +739,6 @@ class RateBookForm(forms.Form):
                 "max": "10",
                 "step": "0.1",
                 "placeholder": "1.0 - 10.0",
-                "class": "input input-sm max-w-28 input-bordered",
             }
         ),
     )
@@ -762,12 +757,7 @@ class UserProfileForm(forms.Form):
         error_messages={
             "max_length": "First name cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(
-            attrs={
-                "placeholder": "First name",
-                "class": "input input-bordered w-full",
-            }
-        ),
+        widget=forms.TextInput(attrs={"placeholder": "First name"}),
     )
     last_name = forms.CharField(
         max_length=150,
@@ -775,12 +765,7 @@ class UserProfileForm(forms.Form):
         error_messages={
             "max_length": "Last name cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(
-            attrs={
-                "placeholder": "Last name",
-                "class": "input input-bordered w-full",
-            }
-        ),
+        widget=forms.TextInput(attrs={"placeholder": "Last name"}),
     )
 
 
@@ -797,11 +782,7 @@ class VotingPermissionConfigForm(forms.Form):
         required=True,
         label="Voting Permission Type",
         error_messages={"required": "Voting permission type is required."},
-        widget=forms.RadioSelect(
-            attrs={
-                "class": "radio radio-primary",
-            }
-        ),
+        widget=forms.RadioSelect(),
         help_text="Choose who is eligible to vote in polls",
     )
     voting_permission_x = forms.IntegerField(
@@ -812,13 +793,7 @@ class VotingPermissionConfigForm(forms.Form):
             "min_value": "Must be at least 1.",
             "invalid": "Please enter a valid number.",
         },
-        widget=forms.NumberInput(
-            attrs={
-                "placeholder": "e.g., 2",
-                "class": "input input-bordered w-full max-w-xs",
-                "min": "1",
-            }
-        ),
+        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1"}),
         help_text="Number of books that must be read",
     )
     voting_permission_y = forms.IntegerField(
@@ -832,7 +807,6 @@ class VotingPermissionConfigForm(forms.Form):
         widget=forms.NumberInput(
             attrs={
                 "placeholder": "e.g., 3",
-                "class": "input input-bordered w-full max-w-xs",
                 "min": "1",
             }
         ),
@@ -843,11 +817,7 @@ class VotingPermissionConfigForm(forms.Form):
         required=True,
         label="Poll Suggestor Type",
         error_messages={"required": "Poll suggestor type is required."},
-        widget=forms.RadioSelect(
-            attrs={
-                "class": "radio radio-primary",
-            }
-        ),
+        widget=forms.RadioSelect(),
         help_text="Choose who can add options to polls",
     )
     poll_suggestor_x = forms.IntegerField(
@@ -861,7 +831,6 @@ class VotingPermissionConfigForm(forms.Form):
         widget=forms.NumberInput(
             attrs={
                 "placeholder": "e.g., 3",
-                "class": "input input-bordered w-full max-w-xs",
                 "min": "1",
             }
         ),
@@ -870,11 +839,7 @@ class VotingPermissionConfigForm(forms.Form):
     cycle_enabled = forms.BooleanField(
         required=False,
         label="Enable Book Club Cycle",
-        widget=forms.CheckboxInput(
-            attrs={
-                "class": "toggle toggle-primary",
-            }
-        ),
+        widget=forms.CheckboxInput(attrs={}),
         help_text="Track member rotation with an in-cycle/out-of-cycle system",
     )
 
