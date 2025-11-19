@@ -44,8 +44,10 @@
                                        data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []">
                                     <thead>
                                         <tr>
-                                            <th class="sticky left-0 z-10 bg-base-100">Time</th>
-                                            {% for date in unique_dates %}<th class="text-center whitespace-nowrap">{{ date|date:"D, M d" }}</th>{% endfor %}
+                                            <th class="sticky top-0 left-0 z-30 bg-base-100">Time</th>
+                                            {% for date in unique_dates %}
+                                                <th class="sticky top-0 z-20 text-center whitespace-nowrap bg-base-100">{{ date|date:"D, M d" }}</th>
+                                            {% endfor %}
                                         </tr>
                                     </thead>
                                     <tbody>
