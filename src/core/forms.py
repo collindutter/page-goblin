@@ -632,6 +632,17 @@ class MeetingProposalForm(forms.Form):
         help_text="Latest time each day",
     )
 
+    def __init__(  # type: ignore[no-untyped-def]
+        self,
+        *args,  # noqa: ANN002
+        **kwargs,  # noqa: ANN003
+    ) -> None:
+        """Initialize form and set minimum date to today for date fields."""
+        super().__init__(*args, **kwargs)
+        today = timezone.now().date().isoformat()
+        self.fields["date_start"].widget.attrs["min"] = today
+        self.fields["date_end"].widget.attrs["min"] = today
+
     def clean_title(self) -> str:
         """Validate and normalize the meeting title.
 

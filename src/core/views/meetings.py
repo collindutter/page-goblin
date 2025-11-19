@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from datastar_py.django import read_signals
@@ -78,7 +78,8 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: str) -> Htt
     Only book club admins can create proposals.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    today_date = timezone.now().date().isoformat()
+    today_date = timezone.now().date()
+    end_date = today_date + timedelta(days=5)
 
     if request.method == "POST":
         form = MeetingProposalForm(request.POST)
@@ -101,13 +102,14 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: str) -> Htt
         return TemplateResponse(
             request,
             "core/meetings/meeting_proposal_create.html",
-            {"form": form, "book_club": book_club, "today_date": today_date},
+            {"form": form, "book_club": book_club, "today_date": today_date.isoformat()},
         )
 
+    form = MeetingProposalForm(initial={"date_start": today_date, "date_end": end_date})
     return TemplateResponse(
         request,
         "core/meetings/meeting_proposal_create.html",
-        {"form": MeetingProposalForm(), "book_club": book_club, "today_date": today_date},
+        {"form": form, "book_club": book_club, "today_date": today_date.isoformat()},
     )
 
 
