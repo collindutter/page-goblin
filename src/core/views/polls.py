@@ -423,50 +423,9 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
         # Clear the form for next entry
         form = PollOptionForm()
 
-        # Refetch the poll to get the updated options list
-        poll = get_object_or_404(
-            BookClubPoll.objects.with_options(),
-            id=poll_id,
-            book_club=book_club,
-        )
-
-    # Render options-list partial
-    # Format the current poll times for datetime-local input
-    current_open_time = poll.poll_opens_at.strftime("%Y-%m-%dT%H:%M")
-    current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
-
-    # Get configuration for PICK_X display
-    config = book_club.get_configuration()
-    selected_suggestors = poll.selected_suggestors.all() if config else []
-
-    # Check if user is admin to determine which template to return
-    # Type assertion: we know user is User since @login_required
-    is_admin = book_club.is_admin(request.user)  # type: ignore[arg-type]
-
-    if is_admin:
-        # Admins get the full manage page
-        context = {
-            "book_club": book_club,
-            "poll": poll,
-            "option_form": form,
-            "closing_time_form": PollUpdateTimesForm(
-                initial={
-                    "poll_opens_at": current_open_time,
-                    "poll_closes_at": current_close_time,
-                }
-            ),
-            "current_utc_time": timezone.now(),
-            "is_closed": poll.is_closed(),
-            "is_active": poll.is_active(),
-            "is_accepting_suggestions": poll.is_accepting_suggestions(),
-            "has_started": poll.has_started(),
-            "config": config,
-            "selected_suggestors": selected_suggestors,
-        }
-        return TemplateResponse(request, "core/poll_manage.html", context)
-
-    # Non-admins (selected suggestors) get redirected to poll detail page
-    # Note: success message already set at line 335
+    # Always redirect to poll detail page after adding an option
+    # The detail page has a separate "Manage Poll" button for admins to access the manage page
+    # Note: success message already set at line 421
     return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
 
