@@ -19,6 +19,7 @@ from core.forms import (
     PollCreateForm,
     PollOptionEditForm,
     PollOptionForm,
+    PollSuggestorSelectionForm,
     PollUpdateTimesForm,
     VoteForm,
 )
@@ -30,6 +31,7 @@ from core.models import (
     BookClubPoll,
     BookClubPollOption,
     BookClubPollVote,
+    User,
 )
 
 logger = logging.getLogger("django")
@@ -126,14 +128,88 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     )
 
 
+def _get_eligible_members_for_poll(book_club: BookClub) -> list[User]:
+    """Get eligible members for poll suggestor selection.
+
+    Args:
+        book_club: The book club to get eligible members for.
+
+    Returns:
+        List of eligible User objects based on cycle tracking settings.
+    """
+    if book_club.is_cycle_enabled():
+        active_cycle = book_club.get_active_cycle()
+        if active_cycle:
+            return [cm.membership.user for cm in active_cycle.get_in_cycle_members()]
+        return [m.user for m in book_club.members.all()]
+    return [m.user for m in book_club.members.all()]
+
+
+def _process_manual_selection(
+    poll: BookClubPoll,
+    selected_member_ids: list[str],
+    eligible_members: list[User],
+) -> tuple[list[User], str | None]:
+    """Process manual member selection for a poll.
+
+    Args:
+        poll: The poll to select suggestors for.
+        selected_member_ids: List of user IDs to select.
+        eligible_members: List of eligible users.
+
+    Returns:
+        Tuple of (selected users, error message or None).
+    """
+    selected = []
+    for member_id in selected_member_ids:
+        try:
+            user_obj = User.objects.get(id=member_id)
+            if user_obj not in eligible_members:
+                return [], f"User {user_obj.username} is not eligible for selection."
+            selected.append(user_obj)
+        except User.DoesNotExist:
+            return [], f"User with ID {member_id} does not exist."
+
+    poll.selected_suggestors.set(selected)
+    poll.save()
+    return selected, None
+
+
+def _create_selection_success_message(
+    selected: list[User],
+    num_requested: int,
+    *,
+    has_shortage: bool,
+) -> str:
+    """Create a success message for member selection.
+
+    Args:
+        selected: List of selected users.
+        num_requested: Number of members originally requested.
+        has_shortage: Whether there's a member shortage.
+
+    Returns:
+        Success message string.
+    """
+    if len(selected) == 0:
+        return "No members selected. Members can be selected later if needed."
+
+    member_list = ", ".join(u.username for u in selected)
+    suggestions_per = math.ceil(num_requested / len(selected)) if has_shortage else 1
+
+    if suggestions_per > 1:
+        return f"Selected {len(selected)} members: {member_list}. Each can suggest {suggestions_per} books."
+    return f"Selected {len(selected)} members: {member_list}"
+
+
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
 def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
-    """Select random members to suggest books for a PICK_X poll.
+    """Select members to suggest books for a PICK_X poll (random or manual).
 
-    GET: Display the wheel spin page with eligible members
-    POST: Perform random selection and redirect to poll manage page
+    GET: Display the selection page with toggle between random/manual modes
+    POST: Perform random or manual selection and redirect to poll manage page
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     poll = get_object_or_404(BookClubPoll, id=poll_id, book_club=book_club)
@@ -145,16 +221,21 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
     # Get eligible members
-    if book_club.is_cycle_enabled():
-        active_cycle = book_club.get_active_cycle()
-        if active_cycle:
-            eligible_members = [cm.membership.user for cm in active_cycle.get_in_cycle_members()]
-        else:
-            eligible_members = [m.user for m in book_club.members.all()]
-    else:
-        eligible_members = [m.user for m in book_club.members.all()]
+    eligible_members = _get_eligible_members_for_poll(book_club)
 
-    if request.method == "POST":
+    # Calculate constraints
+    num_eligible = len(eligible_members)
+    num_requested = config.poll_suggestor_x or 0
+    has_shortage = num_eligible < num_requested
+    num_to_select = min(num_eligible, num_requested)
+
+    # Initialize the form
+    form = PollSuggestorSelectionForm(
+        request.POST or None,
+        max_members=num_to_select,
+    )
+
+    if request.method == "POST" and form.is_valid():
         try:
             username = str(request.user)
             membership = get_object_or_404(
@@ -164,17 +245,18 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
             )
             user = membership.user
 
-            # Perform the selection
-            selected = poll.select_random_suggestors(selected_by=user)
+            selection_mode = form.cleaned_data["selection_mode"]
 
-            # Create success message with info about suggestions per member
-            suggestions_per = poll.get_suggestions_per_member()
-            member_list = ", ".join(u.username for u in selected)
-            if suggestions_per > 1:
-                msg = f"Selected {len(selected)} members: {member_list}. Each can suggest {suggestions_per} books."
+            if selection_mode == "random":
+                selected = poll.select_random_suggestors(selected_by=user)
             else:
-                msg = f"Selected {len(selected)} members: {member_list}"
+                selected_member_ids = form.cleaned_data["selected_members"]
+                selected, error = _process_manual_selection(poll, selected_member_ids, eligible_members)
+                if error:
+                    messages.error(request, error)
+                    return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
 
+            msg = _create_selection_success_message(selected, num_requested, has_shortage=has_shortage)
             messages.success(request, msg)
             return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
@@ -182,16 +264,10 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
             messages.error(request, str(e))
             return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
 
-    # Calculate if there's a member shortage and how many suggestions per member
-    num_eligible = len(eligible_members)
-    num_requested = config.poll_suggestor_x or 0
-    has_shortage = num_eligible < num_requested
-    num_to_select = min(num_eligible, num_requested)
-
     # Calculate suggestions per member (using same logic as model method)
     suggestions_per_member = math.ceil(num_requested / num_to_select) if has_shortage and num_to_select > 0 else 1
 
-    # GET request - show wheel spin page
+    # GET request - show selection page
     return TemplateResponse(
         request,
         "core/poll_select_suggestors.html",
@@ -199,6 +275,7 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
             "book_club": book_club,
             "poll": poll,
             "config": config,
+            "form": form,
             "eligible_members": eligible_members,
             "num_to_select": num_to_select,
             "num_requested": num_requested,

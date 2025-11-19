@@ -887,3 +887,104 @@ class VotingPermissionConfigForm(forms.Form):
             raise ValidationError(msg)
 
         return cleaned_data
+
+
+class PollSuggestorSelectionForm(forms.Form):
+    """Form for manually selecting poll suggestors for PICK_X polls.
+
+    Validates that no more than X members are selected and allows fewer than X.
+    """
+
+    selection_mode = forms.ChoiceField(
+        choices=[
+            ("random", "Random Selection"),
+            ("manual", "Manual Selection"),
+        ],
+        initial="random",
+        required=True,
+        widget=forms.RadioSelect,
+    )
+
+    selected_members = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput,
+        help_text="Comma-separated list of user IDs",
+    )
+
+    def __init__(self, *args: object, max_members: int, **kwargs: object) -> None:
+        """Initialize the form with the maximum number of members that can be selected.
+
+        Args:
+            max_members: Maximum number of members that can be selected.
+            *args: Variable length argument list.
+            **kwargs: Arbitrary keyword arguments.
+        """
+        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        self.max_members = max_members
+
+    def clean_selected_members(self) -> list[str]:
+        """Validate the selected members.
+
+        Returns:
+            List of selected member user IDs.
+
+        Raises:
+            ValidationError: If more than max_members are selected or if any ID is invalid.
+        """
+        selected_members_str = self.cleaned_data.get("selected_members", "")
+
+        # If selection mode is random, no validation needed
+        if self.cleaned_data.get("selection_mode") == "random":
+            return []
+
+        # If no members selected in manual mode, that's okay (allow 0 to X)
+        if not selected_members_str or selected_members_str.strip() == "":
+            return []
+
+        # Parse the comma-separated list
+        try:
+            member_ids = [mid.strip() for mid in selected_members_str.split(",") if mid.strip()]
+        except (ValueError, AttributeError) as e:
+            msg = "Invalid member selection format."
+            raise ValidationError(msg) from e
+
+        # Validate each ID is a valid integer (User model uses default Django integer IDs)
+        validated_ids = []
+        for member_id in member_ids:
+            try:
+                # Try to convert to int to validate it's a valid ID
+                int(member_id)
+                validated_ids.append(member_id)
+            except (ValueError, TypeError) as e:
+                msg = f"Invalid member ID: {member_id}"
+                raise ValidationError(msg) from e
+
+        # Check that no more than max_members are selected
+        if len(validated_ids) > self.max_members:
+            msg = f"Cannot select more than {self.max_members} member{'s' if self.max_members != 1 else ''}."
+            raise ValidationError(msg)
+
+        return validated_ids
+
+    def clean(self) -> dict[str, Any]:
+        """Validate the entire form.
+
+        Returns:
+            The cleaned form data.
+
+        Raises:
+            ValidationError: If manual mode is selected but no members are provided.
+        """
+        cleaned_data = super().clean()
+        if cleaned_data is None:
+            cleaned_data = {}
+
+        selection_mode = cleaned_data.get("selection_mode")
+        selected_members = cleaned_data.get("selected_members", [])
+
+        # Manual mode requires at least one member to be selected
+        if selection_mode == "manual" and len(selected_members) == 0:
+            msg = "Please select at least one member for manual selection mode."
+            raise ValidationError(msg)
+
+        return cleaned_data
