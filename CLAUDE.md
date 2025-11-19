@@ -122,3 +122,4 @@ Watch mode volumes: `src/`, `staticfiles/`, `mediafiles/`
 - UV is used instead of pip/poetry for faster dependency resolution
 - Use context7 when writing daisyUI or datastar code.
 - ALWAYS check with me before adding a noqa to suppress a linting error
+- Never start the static server yourself.
