@@ -125,7 +125,6 @@ class PollCreateForm(forms.Form):
 
     Simplified form that only captures the basic poll information.
     Poll options are added separately after creation.
-    All times are stored and displayed in UTC.
     """
 
     voting_type = forms.ChoiceField(
@@ -141,7 +140,7 @@ class PollCreateForm(forms.Form):
             "invalid": "Please enter a valid date and time.",
         },
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
-        help_text="Time is in UTC - members can add suggestions before this time",
+        help_text="Members can add suggestions before this time",
     )
     poll_closes_at = forms.DateTimeField(
         required=True,
@@ -150,7 +149,7 @@ class PollCreateForm(forms.Form):
             "invalid": "Please enter a valid date and time.",
         },
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
-        help_text="Time is in UTC - voting period ends at this time",
+        help_text="Voting period ends at this time",
     )
 
     def clean_poll_opens_at(self) -> datetime:
@@ -228,7 +227,6 @@ class PollUpdateTimesForm(forms.Form):
     """Form for updating a poll's opening and closing times.
 
     Allows admins to modify when an active poll opens and closes.
-    All times are stored and displayed in UTC.
     """
 
     poll_opens_at = forms.DateTimeField(
@@ -243,7 +241,7 @@ class PollUpdateTimesForm(forms.Form):
                 "type": "datetime-local",
             }
         ),
-        help_text="Time is in UTC - voting starts at this time",
+        help_text="Voting starts at this time",
     )
     poll_closes_at = forms.DateTimeField(
         required=True,
@@ -257,7 +255,7 @@ class PollUpdateTimesForm(forms.Form):
                 "type": "datetime-local",
             }
         ),
-        help_text="Time is in UTC - voting ends at this time",
+        help_text="Voting ends at this time",
     )
 
     def clean_poll_opens_at(self) -> datetime:

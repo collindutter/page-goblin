@@ -218,12 +218,13 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
 
 
 @require_POST
-def set_timezone_view(_request: HttpRequest) -> HttpResponse:
+def set_timezone_view(request: HttpRequest) -> HttpResponse:
     """Handle timezone setting from client-side JavaScript.
 
     The TimezoneMiddleware handles storing the timezone in the session.
     This view just returns a success response.
     """
+    request.session["django_timezone"] = request.POST["timezone"]
     return HttpResponse(status=204)
 
 

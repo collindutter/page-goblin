@@ -31,7 +31,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
                         </path>
                     </svg>
-                    <span>This poll closed on {{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC. Poll options and settings can no longer be modified.</span>
+                    <span>This poll closed on {{ poll.poll_closes_at|date:"M d, Y g:i A" }}. Poll options and settings can no longer be modified.</span>
                 </div>
             {% endif %}
             {# No Members Selected Alert - show for PICK_X polls with no selections during suggestion phase (admin only) #}

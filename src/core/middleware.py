@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import zoneinfo
 from typing import TYPE_CHECKING
-from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
@@ -40,28 +40,9 @@ class TimezoneMiddleware:
         Returns:
             The HTTP response from the next middleware or view.
         """
-        # Check if timezone is being set via POST
-        if request.method == "POST" and "timezone" in request.POST:
-            tzname = request.POST.get("timezone")
-            if tzname:
-                try:
-                    # Validate the timezone
-                    ZoneInfo(tzname)
-                    request.session["django_timezone"] = tzname
-                except Exception:  # noqa: BLE001, S110
-                    # Invalid timezone, ignore
-                    pass
-
-        # Activate the timezone from session
         tzname = request.session.get("django_timezone")
         if tzname:
-            try:
-                timezone.activate(ZoneInfo(tzname))
-            except Exception:  # noqa: BLE001
-                # Invalid timezone in session, deactivate to use UTC
-                timezone.deactivate()
+            timezone.activate(zoneinfo.ZoneInfo(tzname))
         else:
-            # No timezone set, use UTC
             timezone.deactivate()
-
         return self.get_response(request)

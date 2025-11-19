@@ -92,6 +92,9 @@ MIDDLEWARE = [
     "django_http_compression.middleware.HttpCompressionMiddleware",
     # django
     "django.contrib.sessions.middleware.SessionMiddleware",
+    # 1p - timezone middleware needs session to be available
+    "core.middleware.TimezoneMiddleware",
+    # django
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",

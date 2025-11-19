@@ -107,7 +107,6 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
         default_close_hour += timedelta(hours=1)
 
     # Format the datetimes for datetime-local input (without timezone info)
-    # The form will interpret these as UTC
     default_open_time = next_hour.strftime("%Y-%m-%dT%H:%M")
     default_close_time = default_close_hour.strftime("%Y-%m-%dT%H:%M")
 
@@ -323,8 +322,8 @@ def poll_update_closing_time_view(
 
         messages.success(
             request,
-            f"Poll times updated: Opens {new_open_time.strftime('%Y-%m-%d %H:%M UTC')}, "
-            f"Closes {new_close_time.strftime('%Y-%m-%d %H:%M UTC')}",
+            f"Poll times updated: Opens {new_open_time.strftime('%Y-%m-%d %H:%M')}, "
+            f"Closes {new_close_time.strftime('%Y-%m-%d %H:%M')}",
         )
 
         # Clear the form for next update
