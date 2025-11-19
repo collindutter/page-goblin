@@ -424,38 +424,9 @@
                                 <form method="post"
                                       action="{% url 'add_poll_option' book_club.id poll.id %}">
                                     {% csrf_token %}
-                                    <div class="space-y-4">
-                                        <div class="form-control">
-                                            <label class="label">
-                                                <span class="font-medium label-text">Book Title*</span>
-                                            </label>
-                                            <input type="text"
-                                                   name="title"
-                                                   required
-                                                   class="w-full input input-bordered"
-                                                   placeholder="e.g., The Great Gatsby" />
-                                        </div>
-                                        <div class="form-control">
-                                            <label class="label">
-                                                <span class="label-text">Author</span>
-                                            </label>
-                                            <input type="text"
-                                                   name="author"
-                                                   class="w-full input input-bordered"
-                                                   placeholder="e.g., F. Scott Fitzgerald" />
-                                        </div>
-                                        <div class="form-control">
-                                            <label class="label">
-                                                <span class="label-text">URL</span>
-                                            </label>
-                                            <input type="url"
-                                                   name="url"
-                                                   class="w-full input input-bordered"
-                                                   placeholder="e.g., https://www.goodreads.com/book/..." />
-                                        </div>
-                                        <div class="card-actions">
-                                            <button type="submit" class="btn btn-primary">Add Book Option</button>
-                                        </div>
+                                    {{ option_form }}
+                                    <div class="card-actions">
+                                        <button type="submit" class="btn btn-primary">Add Book Option</button>
                                     </div>
                                 </form>
                             </div>
