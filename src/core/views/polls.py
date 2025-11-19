@@ -79,7 +79,11 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
                 messages.success(request, "Poll created! Now select members to suggest books.")
                 return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
 
-            messages.success(request, "Poll created! Now add book options.")
+            # Check if the creator can add options (is a suggester)
+            if poll.can_user_add_option(user):
+                messages.success(request, "Poll created! Now add book options.")
+                return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+            messages.success(request, "Poll created successfully!")
             # Add query param to indicate this is a new poll (don't show closing time editor yet)
             return redirect(f"/book-clubs/{book_club.id}/polls/{poll.id}/manage/?new=true")
 
@@ -258,6 +262,10 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
 
             msg = _create_selection_success_message(selected, num_requested, has_shortage=has_shortage)
             messages.success(request, msg)
+
+            # Check if the current user is a selected suggester
+            if poll.can_user_add_option(user):
+                return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
             return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
         except (ValueError, PermissionError) as e:
