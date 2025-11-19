@@ -1600,15 +1600,15 @@ class BookClubPollQuerySet(models.QuerySet):
         return self.filter(poll_closes_at__gt=timezone.now())
 
     def with_options(self) -> Self:
-        """Eagerly load poll options with related books.
+        """Eagerly load poll options with related books and suggesters.
 
         Returns:
-            Queryset with poll options and books prefetched.
+            Queryset with poll options, books, and added_by_user prefetched.
         """
         return self.prefetch_related(
             models.Prefetch(
                 "options",
-                queryset=BookClubPollOption.objects.select_related("book").order_by("option_index"),
+                queryset=BookClubPollOption.objects.select_related("book", "added_by_user").order_by("option_index"),
             ),
         )
 

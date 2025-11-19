@@ -47,6 +47,14 @@
                                                         <div class="text-sm opacity-80">Winner</div>
                                                         <div class="text-lg font-bold">{{ poll_data.winner.book.title }}</div>
                                                         <div class="text-sm opacity-80">by {{ poll_data.winner.book.author }}</div>
+                                                        {% if poll_data.winner.added_by_user %}
+                                                            <div class="text-xs opacity-60">
+                                                                Suggested by {{ poll_data.winner.added_by_user.username }}
+                                                                {% if poll_data.winner.added_by_user.first_name or poll_data.winner.added_by_user.last_name %}
+                                                                    ({{ poll_data.winner.added_by_user.first_name }} {{ poll_data.winner.added_by_user.last_name }})
+                                                                {% endif %}
+                                                            </div>
+                                                        {% endif %}
                                                     </div>
                                                 </div>
                                             </div>
