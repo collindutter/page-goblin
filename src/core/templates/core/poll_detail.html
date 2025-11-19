@@ -315,6 +315,87 @@
                                 </div>
                             </form>
                         {% endif %}
+                        {# User's Suggestions - show during suggestion phase #}
+                        {% if is_accepting_suggestions and user_suggestions %}
+                            <div class="p-6 mt-6 rounded-lg bg-base-200">
+                                <h3 class="mb-4 text-lg font-semibold">Your Book Suggestions</h3>
+                                <div class="space-y-3">
+                                    {% for suggestion in user_suggestions %}
+                                        <div class="p-4 rounded-lg bg-base-100"
+                                             id="suggestion-{{ suggestion.id }}">
+                                            {# Display mode - default view #}
+                                            <div id="suggestion-display-{{ suggestion.id }}" class="space-y-1">
+                                                <h4 class="font-semibold">{{ suggestion.book.title }}</h4>
+                                                {% if suggestion.book.author %}<p class="text-sm opacity-70">by {{ suggestion.book.author }}</p>{% endif %}
+                                                {% if suggestion.book.url %}
+                                                    <a href="{{ suggestion.book.url }}"
+                                                       target="_blank"
+                                                       rel="noopener noreferrer"
+                                                       class="text-sm link link-primary">View on external site →</a>
+                                                {% endif %}
+                                                {# Edit/Delete buttons #}
+                                                <div class="flex gap-2 mt-3">
+                                                    <button type="button"
+                                                            class="btn btn-xs btn-outline"
+                                                            onclick="document.getElementById('suggestion-display-{{ suggestion.id }}').classList.add('hidden'); document.getElementById('suggestion-edit-{{ suggestion.id }}').classList.remove('hidden');">
+                                                        Edit
+                                                    </button>
+                                                    <form method="post"
+                                                          action="{% url 'delete_poll_option' book_club.id poll.id suggestion.id %}"
+                                                          onsubmit="return confirm('Are you sure you want to delete this suggestion?');"
+                                                          class="inline">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="btn btn-xs btn-error btn-outline">Delete</button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                            {# Edit mode - hidden by default #}
+                                            <div id="suggestion-edit-{{ suggestion.id }}" class="hidden space-y-3">
+                                                <form method="post"
+                                                      action="{% url 'edit_poll_option' book_club.id poll.id suggestion.id %}">
+                                                    {% csrf_token %}
+                                                    <div class="space-y-2">
+                                                        <div>
+                                                            <label class="text-xs label label-text">Title</label>
+                                                            <input type="text"
+                                                                   name="title"
+                                                                   value="{{ suggestion.book.title }}"
+                                                                   required
+                                                                   class="w-full input input-sm input-bordered"
+                                                                   placeholder="Book title">
+                                                        </div>
+                                                        <div>
+                                                            <label class="text-xs label label-text">Author</label>
+                                                            <input type="text"
+                                                                   name="author"
+                                                                   value="{{ suggestion.book.author }}"
+                                                                   class="w-full input input-sm input-bordered"
+                                                                   placeholder="Author (optional)">
+                                                        </div>
+                                                        <div>
+                                                            <label class="text-xs label label-text">URL</label>
+                                                            <input type="url"
+                                                                   name="url"
+                                                                   value="{{ suggestion.book.url }}"
+                                                                   class="w-full input input-sm input-bordered"
+                                                                   placeholder="URL (optional)">
+                                                        </div>
+                                                        <div class="flex gap-2">
+                                                            <button type="submit" class="btn btn-sm btn-primary">Save Changes</button>
+                                                            <button type="button"
+                                                                    class="btn btn-sm btn-ghost"
+                                                                    onclick="document.getElementById('suggestion-edit-{{ suggestion.id }}').classList.add('hidden'); document.getElementById('suggestion-display-{{ suggestion.id }}').classList.remove('hidden');">
+                                                                Cancel
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        {% endif %}
                         {# Add Option Form for Members #}
                         {% if can_add_option and option_form %}
                             <div class="p-6 mt-6 rounded-lg bg-base-200">

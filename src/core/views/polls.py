@@ -497,6 +497,12 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
     # Create option form if user can add options
     option_form = PollOptionForm() if can_add_option else None
 
+    # Get user's suggestions for PICK_X polls during suggestion phase
+    user_suggestions = []
+    if poll.is_accepting_suggestions():
+        # Type assertion: we know user is User since @login_required
+        user_suggestions = list(poll.options.filter(added_by_user=user))  # type: ignore[arg-type]
+
     # Get book club configuration
     config = book_club.get_configuration()
 
@@ -533,6 +539,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "can_add_option": can_add_option,
             "option_form": option_form,
             "config": config,
+            "user_suggestions": user_suggestions,
         },
     )
 
@@ -710,6 +717,10 @@ def edit_poll_option_view(
         messages.error(request, "Cannot edit a book option that has already received votes.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
+    # Check if user is admin to determine redirect destination
+    # Type assertion: we know user is User since @login_required
+    is_admin = book_club.is_admin(request.user)  # type: ignore[arg-type]
+
     form = PollOptionEditForm(request.POST)
 
     if form.is_valid():
@@ -722,41 +733,106 @@ def edit_poll_option_view(
 
         messages.success(request, f"Updated '{book.title}' successfully!")
 
-        # Refetch the poll to get the updated options list
-        poll = get_object_or_404(
-            BookClubPoll.objects.with_options(),
-            id=poll_id,
-            book_club=book_club,
-        )
+        # Redirect based on user role
+        if is_admin:
+            # Admins go back to poll_manage (for datastar updates)
+            # Refetch the poll to get the updated options list
+            poll = get_object_or_404(
+                BookClubPoll.objects.with_options(),
+                id=poll_id,
+                book_club=book_club,
+            )
 
-    # Render options-list partial
-    current_open_time = poll.poll_opens_at.strftime("%Y-%m-%dT%H:%M")
-    current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
+            # Render options-list partial
+            current_open_time = poll.poll_opens_at.strftime("%Y-%m-%dT%H:%M")
+            current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
 
-    # Get configuration for PICK_X display
-    config = book_club.get_configuration()
-    selected_suggestors = poll.selected_suggestors.all() if config else []
+            # Get configuration for PICK_X display
+            config = book_club.get_configuration()
+            selected_suggestors = poll.selected_suggestors.all() if config else []
 
-    context = {
-        "book_club": book_club,
-        "poll": poll,
-        "option_form": PollOptionForm(),
-        "closing_time_form": PollUpdateTimesForm(
-            initial={
-                "poll_opens_at": current_open_time,
-                "poll_closes_at": current_close_time,
+            context = {
+                "book_club": book_club,
+                "poll": poll,
+                "option_form": PollOptionForm(),
+                "closing_time_form": PollUpdateTimesForm(
+                    initial={
+                        "poll_opens_at": current_open_time,
+                        "poll_closes_at": current_close_time,
+                    }
+                ),
+                "current_utc_time": timezone.now(),
+                "is_closed": poll.is_closed(),
+                "is_active": poll.is_active(),
+                "is_accepting_suggestions": poll.is_accepting_suggestions(),
+                "has_started": poll.has_started(),
+                "config": config,
+                "selected_suggestors": selected_suggestors,
             }
-        ),
-        "current_utc_time": timezone.now(),
-        "is_closed": poll.is_closed(),
-        "is_active": poll.is_active(),
-        "is_accepting_suggestions": poll.is_accepting_suggestions(),
-        "has_started": poll.has_started(),
-        "config": config,
-        "selected_suggestors": selected_suggestors,
-    }
 
-    return TemplateResponse(request, "core/poll_manage.html", context)
+            return TemplateResponse(request, "core/poll_manage.html", context)
+        # Non-admin suggestors go back to poll_detail
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Form invalid - redirect with error message
+    messages.error(request, "Failed to update book option. Please try again.")
+    if is_admin:
+        return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+    return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def delete_poll_option_view(
+    request: HttpRequest,
+    book_club_id: str,
+    poll_id: str,
+    option_id: str,
+) -> HttpResponse:
+    """Delete a poll option if user has permission.
+
+    Only allows deletion during suggestion phase and by the user who added it.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    poll = get_object_or_404(
+        BookClubPoll.objects.with_options(),
+        id=poll_id,
+        book_club=book_club,
+    )
+    option = get_object_or_404(
+        BookClubPollOption,
+        id=option_id,
+        poll=poll,
+    )
+
+    # Only allow deletion during suggestion phase
+    if not poll.is_accepting_suggestions():
+        messages.error(request, "Cannot delete options once the poll has started.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Only allow deletion by the user who added it or admins
+    # Type assertion: we know user is User since @login_required
+    is_admin = book_club.is_admin(request.user)  # type: ignore[arg-type]
+    is_owner = option.added_by_user == request.user
+
+    if not (is_admin or is_owner):
+        messages.error(request, "You don't have permission to delete this option.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Store book title for success message
+    book_title = option.book.title
+
+    # Delete the option (and the book if it's not used elsewhere)
+    book = option.book
+    option.delete()
+
+    # Delete the book if it's not referenced by any other poll options
+    if not BookClubPollOption.objects.filter(book=book).exists():
+        book.delete()
+
+    messages.success(request, f"Deleted '{book_title}' from the poll.")
+    return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
 
 @require_GET
