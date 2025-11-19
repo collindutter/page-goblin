@@ -74,6 +74,18 @@ class BookClubConfigurationAdmin(admin.ModelAdmin):
     list_display = ["book_club"]
 
 
+@admin.register(models.BookClubCycle)
+class BookClubCycleAdmin(admin.ModelAdmin):
+    """Admin interface for BookClubCycle model."""
+
+    list_display = ["book_club", "cycle_number", "is_active", "started_at", "started_by", "ended_at", "ended_by"]
+    list_filter = ["is_active", "book_club", "started_at"]
+    search_fields = ["book_club__name"]
+    autocomplete_fields = ["book_club", "started_by", "ended_by"]
+    readonly_fields = ["started_at", "ended_at"]
+    date_hierarchy = "started_at"
+
+
 @admin.register(models.BookClubCurrentBookHistory)
 class BookClubCurrentBookHistoryAdmin(admin.ModelAdmin):
     """Admin interface for BookClubCurrentBookHistory model."""
