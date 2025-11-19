@@ -211,14 +211,18 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
 
 @require_GET
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
     """Render the poll management page for adding/managing options.
 
     Shows poll information and interface to add book options.
-    Only accessible to admins of the book club.
+    Accessible to admins and poll owners (suggesters).
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
+    user = request.user
+
+    # Check if user is admin
+    is_admin = book_club.is_admin(user)  # type: ignore[arg-type]
 
     # Get the poll with prefetched options
     poll = get_object_or_404(
@@ -226,6 +230,14 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
         id=poll_id,
         book_club=book_club,
     )
+
+    # Check if user is poll owner
+    is_owner = poll.owned_by_user == user
+
+    # Only admins or poll owners can access this view
+    if not (is_admin or is_owner):
+        messages.error(request, "You don't have permission to manage this poll.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Format the current poll times for datetime-local input
     # The input expects a naive datetime string in the format YYYY-MM-DDTHH:MM
@@ -243,6 +255,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
         {
             "book_club": book_club,
             "poll": poll,
+            "is_admin": is_admin,
             "option_form": PollOptionForm(),
             "closing_time_form": PollUpdateTimesForm(
                 initial={
@@ -264,7 +277,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 
 @require_POST
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def poll_update_closing_time_view(
     request: HttpRequest,
     book_club_id: str,
@@ -274,13 +287,24 @@ def poll_update_closing_time_view(
 
     Validates the new times, updates the poll, and returns the updated
     poll details partial with a fresh form.
+    Accessible to admins and poll owners during suggestion phase.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
+    user = request.user
     poll = get_object_or_404(
         BookClubPoll,
         id=poll_id,
         book_club=book_club,
     )
+
+    # Check if user is admin or poll owner
+    is_admin = book_club.is_admin(user)  # type: ignore[arg-type]
+    is_owner = poll.owned_by_user == user
+
+    # Only admins or poll owners can update times
+    if not (is_admin or is_owner):
+        messages.error(request, "You don't have permission to update this poll.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Only allow updating times during suggestion phase (before poll opens)
     if not poll.is_accepting_suggestions():
@@ -321,18 +345,23 @@ def poll_update_closing_time_view(
     # Get configuration for PICK_X display
     config = book_club.get_configuration()
     selected_suggestors = poll.selected_suggestors.all() if config else []
+    suggestions_per_member = poll.get_suggestions_per_member()
 
     # Return full page template - datastar will morph only changed elements
     context = {
         "book_club": book_club,
         "poll": poll,
+        "is_admin": is_admin,
         "option_form": PollOptionForm(),
         "closing_time_form": form,
         "current_utc_time": timezone.now(),
         "is_closed": poll.is_closed(),
         "is_active": poll.is_active(),
+        "is_accepting_suggestions": poll.is_accepting_suggestions(),
+        "has_started": poll.has_started(),
         "config": config,
         "selected_suggestors": selected_suggestors,
+        "suggestions_per_member": suggestions_per_member,
     }
 
     return TemplateResponse(request, "core/poll_manage.html", context)

@@ -34,8 +34,8 @@
                     <span>This poll closed on {{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC. Poll options and settings can no longer be modified.</span>
                 </div>
             {% endif %}
-            {# No Members Selected Alert - show for PICK_X polls with no selections during suggestion phase #}
-            {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and not selected_suggestors and is_accepting_suggestions %}
+            {# No Members Selected Alert - show for PICK_X polls with no selections during suggestion phase (admin only) #}
+            {% if is_admin and config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and not selected_suggestors and is_accepting_suggestions %}
                 <div class="mb-6 alert alert-warning">
                     <svg xmlns="http://www.w3.org/2000/svg"
                          fill="none"

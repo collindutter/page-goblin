@@ -87,12 +87,13 @@
                                 <span>No votes were cast in this poll.</span>
                             </div>
                         {% endif %}
-                        {# Admin Controls #}
-                        {% if is_admin %}
+                        {# Admin and Poll Owner Controls #}
+                        {% if is_admin or poll.owned_by_user == request.user %}
                             <div class="mt-6 card-actions">
                                 <a href="{% url 'poll_manage' book_club.id poll.id %}"
-                                   class="btn btn-outline">View Poll Details</a>
-                                {% if winner %}
+                                   class="btn btn-outline">Manage Poll</a>
+                                {# Only admins can finalize polls #}
+                                {% if is_admin and winner %}
                                     {% if book_club.current_book and winner.book.id == book_club.current_book.id %}
                                         <button type="button" class="btn btn-primary" disabled>Already Current Book</button>
                                     {% else %}
@@ -112,7 +113,14 @@
                 {# Poll Active - Show Options and Voting #}
                 <div class="shadow card card-border bg-base-100">
                     <div class="card-body">
-                        <h2 class="card-title">Book Options</h2>
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="card-title">Book Options</h2>
+                            {# Admin and Poll Owner Controls #}
+                            {% if is_admin or poll.owned_by_user == request.user %}
+                                <a href="{% url 'poll_manage' book_club.id poll.id %}"
+                                   class="btn btn-outline btn-sm">Manage Poll</a>
+                            {% endif %}
+                        </div>
                         {# User Has Already Voted and Not Editing #}
                         {% if has_voted and not is_editing %}
                             <div class="p-4 mb-4 rounded-lg alert alert-success">
