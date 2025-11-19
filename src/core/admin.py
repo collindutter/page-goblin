@@ -86,6 +86,27 @@ class BookClubCycleAdmin(admin.ModelAdmin):
     date_hierarchy = "started_at"
 
 
+@admin.register(models.BookClubCycleMembership)
+class BookClubCycleMembershipAdmin(admin.ModelAdmin):
+    """Admin interface for BookClubCycleMembership model."""
+
+    list_display = ["get_user", "get_book_club", "cycle", "is_in_cycle", "removed_at", "removed_by"]
+    list_filter = ["is_in_cycle", "cycle__book_club", "removed_at"]
+    search_fields = ["membership__user__username", "cycle__book_club__name"]
+    autocomplete_fields = ["cycle", "membership", "removed_by"]
+    readonly_fields = ["created_at", "updated_at", "removed_at"]
+
+    @admin.display(description="User")
+    def get_user(self, obj: models.BookClubCycleMembership) -> str:
+        """Get the username from the membership."""
+        return obj.membership.user.username
+
+    @admin.display(description="Book Club")
+    def get_book_club(self, obj: models.BookClubCycleMembership) -> str:
+        """Get the book club name from the cycle."""
+        return obj.cycle.book_club.name
+
+
 @admin.register(models.BookClubCurrentBookHistory)
 class BookClubCurrentBookHistoryAdmin(admin.ModelAdmin):
     """Admin interface for BookClubCurrentBookHistory model."""
