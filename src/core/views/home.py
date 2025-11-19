@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Value, When
 from django.http import HttpResponse
 from django.template.response import TemplateResponse
 from django.utils import timezone
@@ -27,6 +27,9 @@ from core.models import (
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
+
+# Maximum number of items to show in dashboard sections
+MAX_DASHBOARD_POLLS = 5
 
 
 @require_GET
@@ -61,17 +64,35 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             poll=OuterRef("pk"),
             user=request.user,
         )
-        active_polls = (
+        now = timezone.now()
+        active_polls_queryset = (
             BookClubPoll.objects.filter(book_club__members=request.user)
             .active()
-            .annotate(user_has_voted=Exists(user_votes_subquery))
+            .annotate(
+                user_has_voted=Exists(user_votes_subquery),
+                has_started=Case(
+                    When(poll_opens_at__lte=now, then=Value(value=True)),
+                    default=Value(value=False),
+                    output_field=BooleanField(),
+                ),
+            )
             .filter(user_has_voted=False)
             .select_related("book_club")
-            .prefetch_related("options")[:5]
+            .prefetch_related("options")
         )
 
+        # Filter and annotate polls for display
+        # Show polls that have started OR polls where user can suggest books
+        active_polls = []
+        for poll in active_polls_queryset:
+            poll.user_can_suggest = poll.can_user_add_option(request.user)
+            # Include poll if it has started (voting phase) or user can suggest (suggestion phase)
+            if poll.has_started or poll.user_can_suggest:
+                active_polls.append(poll)
+                if len(active_polls) >= MAX_DASHBOARD_POLLS:
+                    break
+
         # Get upcoming meeting proposals and scheduled meetings
-        now = timezone.now()
         user_availability_subquery = MeetingAvailability.objects.filter(
             proposal=OuterRef("pk"),
             user=request.user,
@@ -115,7 +136,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
 
         # Stats
         total_clubs = user_clubs.count()
-        active_polls_count = active_polls.count()
+        active_polls_count = len(active_polls)
         upcoming_meetings_count = upcoming_meetings.count()
 
         context = {

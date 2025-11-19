@@ -34,7 +34,7 @@
                     <div class="space-y-4">
                         <h2 class="text-2xl font-bold">What Needs Your Attention</h2>
                         <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                            {# Active Polls - Need Votes #}
+                            {# Active Polls - Need Votes or Suggestions #}
                             {% if active_polls %}
                                 {% for poll in active_polls %}
                                     <div class="shadow-sm alert alert-warning">
@@ -48,8 +48,13 @@
                                             <h3 class="font-bold">{{ poll.title }}</h3>
                                             <div class="text-xs">{{ poll.book_club.name }}</div>
                                         </div>
-                                        <a href="{% url 'poll_detail' poll.book_club.id poll.id %}"
-                                           class="btn btn-sm">Vote Now</a>
+                                        {% if poll.has_started %}
+                                            <a href="{% url 'poll_detail' poll.book_club.id poll.id %}"
+                                               class="btn btn-sm">Vote Now</a>
+                                        {% else %}
+                                            <a href="{% url 'poll_detail' poll.book_club.id poll.id %}"
+                                               class="btn btn-sm">Suggest Books</a>
+                                        {% endif %}
                                     </div>
                                 {% endfor %}
                             {% endif %}
