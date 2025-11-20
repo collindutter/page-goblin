@@ -757,7 +757,6 @@ def poll_change_vote_view(request: HttpRequest, book_club_id: str, poll_id: str)
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Redirect to poll detail with editing mode
-    messages.info(request, "Make your changes and submit to update your vote.")
     return redirect(f"{request.path.replace('/change-vote', '')}?editing=true")
 
 
