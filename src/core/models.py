@@ -2316,6 +2316,12 @@ class BookClubPoll(TimestampedModel):
         # Get book club configuration
         config = self.book_club.get_configuration()
 
+        # Check if user is in bad standing and suggesting is restricted
+        if config and config.restrict_suggesting_bad_standing:
+            membership = self.book_club.memberships.filter(user=user).first()
+            if not membership or membership.status == BookClubMembership.Status.BAD:
+                return False
+
         # Admin-controlled: only admins can add
         if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
             return self.book_club.is_admin(user)
