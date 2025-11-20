@@ -140,14 +140,29 @@ def _get_eligible_members_for_poll(book_club: BookClub) -> list[User]:
         book_club: The book club to get eligible members for.
 
     Returns:
-        List of eligible User objects based on cycle tracking settings.
+        List of eligible User objects based on cycle tracking settings and bad standing restrictions.
     """
+    # Get base eligible members based on cycle tracking
     if book_club.is_cycle_enabled():
         active_cycle = book_club.get_active_cycle()
         if active_cycle:
-            return [cm.membership.user for cm in active_cycle.get_in_cycle_members()]
-        return [m.user for m in book_club.members.all()]
-    return [m.user for m in book_club.members.all()]
+            eligible_members = [cm.membership.user for cm in active_cycle.get_in_cycle_members()]
+        else:
+            eligible_members = [m.user for m in book_club.members.all()]
+    else:
+        eligible_members = [m.user for m in book_club.members.all()]
+
+    # Filter out bad standing members if restriction is enabled
+    config = book_club.get_configuration()
+    if config and config.restrict_suggesting_bad_standing:
+        # Get bad standing member user IDs
+        bad_standing_user_ids = set(
+            book_club.memberships.filter(status=BookClubMembership.Status.BAD).values_list("user_id", flat=True)
+        )
+        # Filter out bad standing members
+        eligible_members = [user for user in eligible_members if user.id not in bad_standing_user_ids]
+
+    return eligible_members
 
 
 def _process_manual_selection(
@@ -228,6 +243,14 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
     # Get eligible members
     eligible_members = _get_eligible_members_for_poll(book_club)
 
+    # Get excluded members due to bad standing
+    excluded_members = []
+    if config and config.restrict_suggesting_bad_standing:
+        bad_standing_memberships = book_club.memberships.filter(status=BookClubMembership.Status.BAD).select_related(
+            "user"
+        )
+        excluded_members = [m.user for m in bad_standing_memberships]
+
     # Calculate constraints
     num_eligible = len(eligible_members)
     num_requested = config.poll_suggestor_x or 0
@@ -286,6 +309,7 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
             "config": config,
             "form": form,
             "eligible_members": eligible_members,
+            "excluded_members": excluded_members,
             "num_to_select": num_to_select,
             "num_requested": num_requested,
             "has_shortage": has_shortage,
