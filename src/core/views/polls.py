@@ -617,6 +617,8 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "book_club": book_club,
             "poll": poll,
             "is_admin": membership.is_admin,
+            "membership": membership,
+            "status_choices": BookClubMembership.Status,
             "has_voted": has_voted,
             "user_vote": user_vote,
             "user_ranked_options": user_ranked_options,
