@@ -1233,6 +1233,14 @@ class BookClubConfiguration(TimestampedModel):
         default=False,
         help_text="Enable the book club cycle feature for tracking member rotation",
     )
+    restrict_voting_bad_standing = models.BooleanField(
+        default=False,
+        help_text="Prevent members in bad standing from voting in polls",
+    )
+    restrict_suggesting_bad_standing = models.BooleanField(
+        default=False,
+        help_text="Prevent members in bad standing from suggesting books for polls",
+    )
 
     def __str__(self) -> str:
         """Return string representation."""
