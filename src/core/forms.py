@@ -887,6 +887,18 @@ class VotingPermissionConfigForm(forms.Form):
         widget=forms.CheckboxInput(attrs={}),
         help_text="Track member rotation with an in-cycle/out-of-cycle system",
     )
+    restrict_voting_bad_standing = forms.BooleanField(
+        required=False,
+        label="Restrict voting for bad standing members",
+        widget=forms.CheckboxInput(attrs={}),
+        help_text="Prevent members in bad standing from voting in polls",
+    )
+    restrict_suggesting_bad_standing = forms.BooleanField(
+        required=False,
+        label="Restrict suggesting for bad standing members",
+        widget=forms.CheckboxInput(attrs={}),
+        help_text="Prevent members in bad standing from suggesting books for polls",
+    )
 
     def clean(self) -> dict[str, Any]:
         """Validate the voting permission and poll suggestor configuration.

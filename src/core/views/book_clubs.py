@@ -616,6 +616,8 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             config.poll_suggestor_type = form.cleaned_data["poll_suggestor_type"]
             config.poll_suggestor_x = form.cleaned_data.get("poll_suggestor_x")
             cycle_enabled = form.cleaned_data.get("cycle_enabled", False)
+            config.restrict_voting_bad_standing = form.cleaned_data.get("restrict_voting_bad_standing", False)
+            config.restrict_suggesting_bad_standing = form.cleaned_data.get("restrict_suggesting_bad_standing", False)
 
             # Clear X and Y if not using read_x_of_y type
             if config.voting_permission_type != BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
@@ -646,6 +648,8 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "poll_suggestor_type": config.poll_suggestor_type,
             "poll_suggestor_x": config.poll_suggestor_x,
             "cycle_enabled": config.cycle_enabled,
+            "restrict_voting_bad_standing": config.restrict_voting_bad_standing,
+            "restrict_suggesting_bad_standing": config.restrict_suggesting_bad_standing,
         }
         form = VotingPermissionConfigForm(initial=initial_data)
 
