@@ -557,6 +557,16 @@ class BookClub(TimestampedModel):
             # No configuration exists, allow voting by default
             return (True, "")
 
+        # Check if user is in bad standing and voting is restricted
+        if config.restrict_voting_bad_standing:
+            try:
+                membership = self.memberships.get(user=user)
+                if membership.status == BookClubMembership.Status.BAD:
+                    return (False, "You cannot vote while in bad standing.")
+            except BookClubMembership.DoesNotExist:
+                # User is not a member, already handled above
+                pass
+
         # Free voting - everyone can vote
         if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.FREE:
             return (True, "")
