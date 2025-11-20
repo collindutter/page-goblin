@@ -97,10 +97,14 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             if not book_club.current_book:
                 messages.info(request, "No current book is set.")
             else:
-                previous_book_title = book_club.current_book.title
-                book_club.current_book = None
-                book_club.save(update_fields=["current_book", "updated_at"])
-                messages.success(request, f"Cleared current book (was '{previous_book_title}')")
+                try:
+                    _, previous_book = book_club.clear_current_book(
+                        cleared_by_user=request.user,  # type: ignore[arg-type]
+                    )
+                    if previous_book:
+                        messages.success(request, f"Cleared current book (was '{previous_book.title}')")
+                except PermissionError:
+                    messages.error(request, "You must be an admin to clear the current book.")
 
             context = book_club.get_detail_context(request, membership)
             return TemplateResponse(request, "core/book_club_detail.html", context)
