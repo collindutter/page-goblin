@@ -1,0 +1,28 @@
+window_prefix: wm-
+
+panes:
+  - command: nvim
+  - command: lazygit
+    split: horizontal
+  - command: <agent>
+    split: vertical
+    focus: true
+
+post_create:
+  - mise trust
+  - mise install
+
+files:
+  # Glob patterns for files to copy from the repo root.
+  # Useful for files that need to be unique per worktree.
+  copy:
+    - .env
+
+  # Glob patterns for files/directories to symlink from the repo root.
+  # Ideal for shared resources like dependency caches to save disk space and time.
+  # Use "<global>" to inherit patterns from your global config.
+  symlink:
+    - node_modules
+    - .venv.
+
+agent: claude
