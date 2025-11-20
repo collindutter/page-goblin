@@ -297,6 +297,39 @@ class BookClub(TimestampedModel):
 
         return self
 
+    def clear_current_book(self, cleared_by_user: User) -> tuple[Self, Book | None]:
+        """Clear the current book for this book club and record activity.
+
+        Args:
+            cleared_by_user: The admin user clearing the book.
+
+        Returns:
+            Tuple of (updated BookClub instance, previous book if any).
+
+        Raises:
+            PermissionError: If the user is not an admin of this book club.
+        """
+        if not self.is_admin(cleared_by_user):
+            msg = f"{cleared_by_user.username} is not an admin of this book club."
+            raise PermissionError(msg)
+
+        previous_book = self.current_book
+
+        with transaction.atomic():
+            self.current_book = None
+            self.save(update_fields=["current_book", "updated_at"])
+
+            # Log activity if there was a book to clear
+            if previous_book:
+                action.send(
+                    cleared_by_user,
+                    verb="cleared current book",
+                    target=previous_book,
+                    action_object=self,
+                )
+
+        return self, previous_book
+
     def get_available_books_for_override(self) -> models.QuerySet[Book]:
         """Get books that appeared in past polls for this club.
 
