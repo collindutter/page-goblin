@@ -10,7 +10,7 @@ panes:
 
 post_create:
   - mise trust
-  - mise install
+  - mise run install
 
 files:
   # Glob patterns for files to copy from the repo root.
