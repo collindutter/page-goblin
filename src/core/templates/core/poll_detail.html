@@ -98,6 +98,8 @@
                         {# Admin and Poll Owner Controls #}
                         {% if is_admin or poll.owned_by_user == request.user %}
                             <div class="mt-6 card-actions">
+                                <a href="{% url 'poll_manage' book_club.id poll.id %}"
+                                   class="btn btn-outline">Manage Poll</a>
                                 {# Only admins can finalize polls #}
                                 {% if is_admin and winner %}
                                     {% if book_club.current_book and winner.book.id == book_club.current_book.id %}
