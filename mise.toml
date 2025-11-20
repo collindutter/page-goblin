@@ -42,8 +42,7 @@ run = [
 
 # Deps
 [tasks.init]
-run = [
-  """
+run = ["""
   if [ ! -f .env ]; then
     cp .env.example .env
     echo "✓ Created .env from .env.example"
@@ -51,8 +50,7 @@ run = [
   else
     echo "✓ .env already exists, skipping"
   fi
-  """,
-]
+  """]
 
 [tasks.install]
 depends = ["install:uv", "install:npm", "install:precommit"]
@@ -64,7 +62,7 @@ run = ["uv sync --all-groups --all-extras"]
 run = ["npm ci"]
 
 [tasks."install:precommit"]
-run = ["pre-commit install"]
+run = ["uv run pre-commit install"]
 depends = ["install:uv"]
 
 # Django
