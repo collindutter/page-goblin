@@ -379,7 +379,7 @@ class PollOptionForm(forms.Form):
             "required": "Book title is required.",
             "max_length": "Title cannot exceed 500 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Book title"}),
+        widget=forms.TextInput(attrs={"placeholder": "Book title", "data-bind:book-title": ""}),
     )
     author = forms.CharField(
         max_length=255,
@@ -398,8 +398,9 @@ class PollOptionForm(forms.Form):
         },
         widget=forms.URLInput(attrs={"placeholder": "Book URL (optional)"}),
         help_text=(
-            'Find books on <a href="https://www.goodreads.com/search" target="_blank" '
-            'rel="noopener noreferrer" class="link link-primary">Goodreads</a>'
+            "<a data-attr:href=\"'https://www.goodreads.com/search?q=' + encodeURIComponent($bookTitle || '')\" "
+            'target="_blank" rel="noopener noreferrer" class="link link-primary" '
+            "data-text=\"$bookTitle ? `Search for \\'${$bookTitle}\\' on Goodreads` : 'Search on Goodreads'\"></a>"
         ),
     )
 
