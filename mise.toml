@@ -55,11 +55,21 @@ run = [
 ]
 
 [tasks.install]
-run = ["uv sync --all-groups --all-extras", "npm ci", "pre-commit install"]
+depends = ["install:uv", "install:npm", "install:precommit"]
+
+[tasks."install:uv"]
+run = ["uv sync --all-groups --all-extras"]
+
+[tasks."install:npm"]
+run = ["npm ci"]
+
+[tasks."install:precommit"]
+run = ["pre-commit install"]
+depends = ["install:uv"]
 
 # Django
 [tasks."serve:django:dev"]
-run = ["uv run python src/manage.py runserver 0.0.0.0:8000"]
+run = ["uv run python src/manage.py runserver"]
 wait_for = ["build:tailwind"]
 
 [tasks."serve:django:prod"]
