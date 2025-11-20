@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
@@ -548,6 +549,26 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
     # Calculate winner if poll is closed
     winner = poll.calculate_winner() if poll.is_closed() else None
 
+    # Calculate vote statistics for closed polls with a winner
+    winner_votes = None
+    total_votes = None
+    winner_percentage = None
+    if winner and poll.is_closed():
+        # Get total votes cast in the poll
+        total_votes = poll.votes.count()
+
+        # Count first-choice votes for the winner (consistent across both voting types)
+        if total_votes > 0:
+            winner_option = (
+                poll.options.filter(id=winner.id)
+                .annotate(vote_count=Count("vote_options", filter=Q(vote_options__rank=1)))
+                .first()
+            )
+
+            if winner_option:
+                winner_votes = winner_option.vote_count
+                winner_percentage = (winner_votes / total_votes) * 100 if winner_votes else 0
+
     # Check if we're in editing mode
     is_editing = request.GET.get("editing") == "true"
 
@@ -604,6 +625,9 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "is_accepting_suggestions": poll.is_accepting_suggestions(),
             "has_started": poll.has_started(),
             "winner": winner,
+            "winner_votes": winner_votes,
+            "total_votes": total_votes,
+            "winner_percentage": winner_percentage,
             "vote_form": vote_form,
             "is_editing": is_editing,
             "can_vote": can_vote,
@@ -927,15 +951,40 @@ def poll_history_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     # Get all historical (closed) polls with options and winners
     historical_polls = BookClubPoll.objects.get_poll_history_for_book_club(book_club)
 
-    # Calculate winners for each poll
-    polls_with_winners = [
-        {
-            "poll": poll,
-            "winner": poll.calculate_winner(),
-            "has_user_voted": poll.has_user_voted(request.user),
-        }
-        for poll in historical_polls
-    ]
+    # Calculate winners and vote statistics for each poll
+    polls_with_winners = []
+    for poll in historical_polls:
+        winner = poll.calculate_winner()
+        winner_votes = None
+        total_votes = None
+        winner_percentage = None
+
+        if winner:
+            # Get total votes cast in the poll
+            total_votes = poll.votes.count()
+
+            # Count first-choice votes for the winner
+            if total_votes > 0:
+                winner_option = (
+                    poll.options.filter(id=winner.id)
+                    .annotate(vote_count=Count("vote_options", filter=Q(vote_options__rank=1)))
+                    .first()
+                )
+
+                if winner_option:
+                    winner_votes = winner_option.vote_count
+                    winner_percentage = (winner_votes / total_votes) * 100 if winner_votes else 0
+
+        polls_with_winners.append(
+            {
+                "poll": poll,
+                "winner": winner,
+                "winner_votes": winner_votes,
+                "total_votes": total_votes,
+                "winner_percentage": winner_percentage,
+                "has_user_voted": poll.has_user_voted(request.user),
+            }
+        )
 
     # Get the most recent poll ID (polls are ordered most recent first)
     most_recent_poll_id = historical_polls[0].id if historical_polls else None
