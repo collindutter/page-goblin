@@ -2248,6 +2248,17 @@ class BookClubPoll(TimestampedModel):
             # Cycles not enabled - use all members
             eligible_members = [m.user for m in self.book_club.members.all()]
 
+        # Filter out bad standing members if restriction is enabled
+        if config.restrict_suggesting_bad_standing:
+            # Get bad standing member user IDs
+            bad_standing_user_ids = set(
+                self.book_club.memberships.filter(status=BookClubMembership.Status.BAD).values_list(
+                    "user_id", flat=True
+                )
+            )
+            # Filter out bad standing members
+            eligible_members = [user for user in eligible_members if user.id not in bad_standing_user_ids]
+
         # Select members: if we have enough, randomly select X; otherwise, select all
         num_to_select = min(len(eligible_members), config.poll_suggestor_x)
         selected = random.sample(eligible_members, num_to_select) if num_to_select > 0 else []
