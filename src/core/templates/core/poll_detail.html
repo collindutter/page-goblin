@@ -382,6 +382,28 @@
                                 </div>
                             </form>
                         {% endif %}
+                        {# Suggestion Counter for PICK_X polls - show for selected suggestors #}
+                        {% if is_accepting_suggestions and config.poll_suggestor_type == "pick_x" %}
+                            {% if can_add_option or user_suggestions %}
+                                <div class="p-4 mt-6 rounded-lg alert alert-info">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         fill="none"
+                                         viewBox="0 0 24 24"
+                                         class="w-6 h-6 stroke-current shrink-0">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                                        </path>
+                                    </svg>
+                                    <div>
+                                        <span class="font-semibold">Your Suggestion Progress</span>
+                                        <p class="text-sm">
+                                            You have suggested {{ user_suggestions|length }} of {{ poll.get_suggestions_per_member }} book
+                                            {% if poll.get_suggestions_per_member != 1 %}s{% endif %}
+                                            for this poll.
+                                        </p>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endif %}
                         {# User's Suggestions - show during suggestion phase #}
                         {% if is_accepting_suggestions and user_suggestions %}
                             <div class="p-6 mt-6 rounded-lg bg-base-200">
