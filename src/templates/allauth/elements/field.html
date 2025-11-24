@@ -28,9 +28,7 @@
             <span>{% slot label %}{% endslot %}</span>
         </label>
         {% if attrs.errors %}
-            {% for error in attrs.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
-        {% else %}
-            <div class="hidden validator-hint"></div>
+            {% for error in attrs.errors %}<div class="mt-2 text-sm text-error" role="alert">{{ error }}</div>{% endfor %}
         {% endif %}
         {% if slots.help_text %}
             <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
@@ -54,9 +52,7 @@
             <span>{% slot label %}{% endslot %}</span>
         </label>
         {% if attrs.errors %}
-            {% for error in attrs.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
-        {% else %}
-            <div class="hidden validator-hint"></div>
+            {% for error in attrs.errors %}<div class="mt-2 text-sm text-error" role="alert">{{ error }}</div>{% endfor %}
         {% endif %}
         {% if slots.help_text %}
             <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
@@ -80,9 +76,7 @@
             <span>{% slot label %}{% endslot %}</span>
         </label>
         {% if attrs.errors %}
-            {% for error in attrs.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
-        {% else %}
-            <div class="hidden validator-hint"></div>
+            {% for error in attrs.errors %}<div class="mt-2 text-sm text-error" role="alert">{{ error }}</div>{% endfor %}
         {% endif %}
         {% if slots.help_text %}
             <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
