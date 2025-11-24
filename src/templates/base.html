@@ -57,9 +57,11 @@
             {% if user.is_authenticated %}<input id="main-drawer" type="checkbox" class="drawer-toggle" />{% endif %}
             {% if user.is_authenticated %}<c-sidebar :user="user" />{% endif %}
             <div class="flex flex-col flex-1 min-h-0{% if user.is_authenticated %} drawer-content{% endif %}">
-                <header>
-                    <c-navbar :user="user" />
-                </header>
+                {% if user.is_authenticated %}
+                    <header>
+                        <c-navbar :user="user" />
+                    </header>
+                {% endif %}
                 <main class="overflow-y-auto flex-1 min-h-0">
                     {% block body %}
                         {% block content %}
