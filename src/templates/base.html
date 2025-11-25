@@ -5,7 +5,7 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport"
-              content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
+              content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover" />
         <meta name="description"
               content="Manage your book club with ease - organize meetings, vote on books, track reading progress, and connect with fellow readers." />
         <meta name="keywords"
@@ -57,12 +57,7 @@
             {% if user.is_authenticated %}<input id="main-drawer" type="checkbox" class="drawer-toggle" />{% endif %}
             {% if user.is_authenticated %}<c-sidebar :user="user" />{% endif %}
             <div class="flex flex-col flex-1 min-h-0{% if user.is_authenticated %} drawer-content{% endif %}">
-                {% if user.is_authenticated %}
-                    <header>
-                        <c-navbar :user="user" />
-                    </header>
-                {% endif %}
-                <main class="overflow-y-auto flex-1 min-h-0">
+                <main class="overflow-y-auto flex-1 min-h-0{% if user.is_authenticated %} pb-16 lg:pb-0{% endif %}">
                     {% block body %}
                         {% block content %}
                         {% endblock content %}
@@ -79,5 +74,6 @@
                 {% endfor %}
             </div>
         {% endif %}
+        {% if user.is_authenticated %}<c-dock />{% endif %}
     </body>
 </html>

@@ -1,67 +1,51 @@
 {% extends "allauth/layouts/base.html" %}
 {% load allauth %}
 {% block body %}
-    <div class="h-full drawer lg:drawer-open">
-        <input id="account-drawer" type="checkbox" class="drawer-toggle" />
-        <div class="flex flex-col h-full drawer-content">
-            <main class="flex-grow p-4 lg:p-8 bg-base-200">
-                <div class="mx-auto max-w-4xl">
-                    <div class="shadow-sm card card-bordered bg-base-100">
-                        <div id="content" class="card-body">
-                            {% block content %}{% endblock %}
-                        </div>
-                    </div>
-                </div>
-            </main>
-        </div>
-        <div class="h-full drawer-side">
-            <label for="account-drawer"
-                   aria-label="close sidebar"
-                   class="drawer-overlay"></label>
-            <ul class="p-4 w-64 min-h-full bg-base-200 menu">
+    <div class="container py-8 px-4 mx-auto">
+        <div class="mx-auto max-w-4xl">
+            <div role="tablist" class="overflow-x-auto flex-nowrap tabs tabs-lift">
                 {% url 'account_email' as email_url_ %}
                 {% if email_url_ %}
-                    <li>
-                        <a class="{% block nav_class_email %}{% endblock %}"
-                           href="{{ email_url_ }}">Change Email</a>
-                    </li>
+                    <a role="tab"
+                       class="tab whitespace-nowrap {% if request.path == email_url_ %}tab-active{% endif %}"
+                       href="{{ email_url_ }}">Change Email</a>
                 {% endif %}
                 {% url 'account_change_password' as change_password_url_ %}
                 {% if change_password_url_ %}
-                    <li>
-                        <a class="{% block nav_class_password %}{% endblock %}"
-                           href="{{ change_password_url_ }}">Change Password</a>
-                    </li>
+                    <a role="tab"
+                       class="tab whitespace-nowrap {% if request.path == change_password_url_ %}tab-active{% endif %}"
+                       href="{{ change_password_url_ }}">Change Password</a>
                 {% endif %}
                 {% url 'account_change_phone' as phone_url_ %}
                 {% if phone_url_ %}
-                    <li>
-                        <a class="{% block nav_class_phone %}{% endblock %}"
-                           href="{{ phone_url_ }}">Change Phone</a>
-                    </li>
+                    <a role="tab"
+                       class="tab whitespace-nowrap {% if request.path == phone_url_ %}tab-active{% endif %}"
+                       href="{{ phone_url_ }}">Change Phone</a>
                 {% endif %}
                 {% url 'socialaccount_connections' as connections_url_ %}
                 {% if connections_url_ %}
-                    <li>
-                        <a class="{% block nav_class_socialaccount %}{% endblock %}"
-                           href="{{ connections_url_ }}">Third-Party Accounts</a>
-                    </li>
+                    <a role="tab"
+                       class="tab whitespace-nowrap {% if request.path == connections_url_ %}tab-active{% endif %}"
+                       href="{{ connections_url_ }}">Third-Party Accounts</a>
                 {% endif %}
                 {% url 'mfa_index' as mfa_index_url_ %}
                 {% if mfa_index_url_ %}
-                    <li>
-                        <a class="{% block nav_class_mfa %}{% endblock %}"
-                           href="{{ mfa_index_url_ }}">Two-Factor Authentication</a>
-                    </li>
+                    <a role="tab"
+                       class="tab whitespace-nowrap {% if request.path == mfa_index_url_ %}tab-active{% endif %}"
+                       href="{{ mfa_index_url_ }}">Two-Factor Authentication</a>
                 {% endif %}
                 {% url 'usersessions_list' as usersessions_list_url_ %}
                 {% if usersessions_list_url_ %}
-                    <li>
-                        <a class="{% block nav_class_usersessions %}{% endblock %}"
-                           href="{{ usersessions_list_url_ }}">Sessions</a>
-                    </li>
+                    <a role="tab"
+                       class="tab whitespace-nowrap {% if request.path == usersessions_list_url_ %}tab-active{% endif %}"
+                       href="{{ usersessions_list_url_ }}">Sessions</a>
                 {% endif %}
-            </ul>
+            </div>
+            <div class="mt-4 shadow card card-border bg-base-100">
+                <div class="card-body">
+                    {% block content %}{% endblock %}
+                </div>
+            </div>
         </div>
     </div>
 {% endblock body %}
