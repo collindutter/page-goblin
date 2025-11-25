@@ -1,89 +1,81 @@
 {% extends "base.html" %}
 {% block content %}
-    <div class="container py-8 px-4 mx-auto">
-        <div class="mx-auto max-w-6xl">
-            <div class="mb-8">
-                <a href="{% url 'index' %}" class="mb-2 text-sm link link-hover">← Back to Dashboard</a>
-                <h1 class="text-4xl font-bold">My Ratings</h1>
-                <p class="mt-2 text-sm opacity-70">All books you've rated across all your book clubs</p>
-            </div>
-            {% if ratings %}
-                <div class="overflow-x-auto">
-                    <table class="table table-zebra">
-                        <thead>
-                            <tr>
-                                <th>Book</th>
-                                <th>Book Club</th>
-                                <th>Meeting Date</th>
-                                <th>Marked as Read</th>
-                                <th>Rating</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for rating in ratings %}
-                                <tr>
-                                    <td>
-                                        <div class="font-medium">{{ rating.meeting.book.title }}</div>
-                                        {% if rating.meeting.book.author %}
-                                            <div class="text-sm opacity-70">by {{ rating.meeting.book.author }}</div>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        <a href="{% url 'book_club_detail' rating.meeting.book_club.id %}"
-                                           class="link link-hover link-primary">{{ rating.meeting.book_club.name }}</a>
-                                    </td>
-                                    <td>
-                                        <div>{{ rating.meeting.meeting_at|date:"M d, Y" }}</div>
-                                        <div class="text-xs opacity-60">{{ rating.meeting.meeting_at|date:"g:i A" }}</div>
-                                    </td>
-                                    <td>
-                                        <div>{{ rating.created_at|date:"M d, Y" }}</div>
-                                        <div class="text-xs opacity-60">{{ rating.created_at|date:"g:i A" }}</div>
-                                    </td>
-                                    <td>
-                                        {% if rating.rating %}
-                                            <span class="font-semibold text-primary">
-                                                <svg class="inline mr-1 w-4 h-4 fill-current"
-                                                     xmlns="http://www.w3.org/2000/svg"
-                                                     viewBox="0 0 24 24">
-                                                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                                                </svg>
-                                                {{ rating.rating }}/10
-                                            </span>
-                                        {% else %}
-                                            <form method="post"
-                                                  action="{% url 'rate_book' rating.meeting.book_club.id rating.meeting.id %}"
-                                                  class="flex gap-2 items-center">
-                                                {% csrf_token %}
-                                                <input type="number"
-                                                       name="rating"
-                                                       min="1"
-                                                       max="10"
-                                                       step="0.1"
-                                                       placeholder="Rating"
-                                                       class="w-20 input input-sm input-bordered"
-                                                       required />
-                                                <button type="submit" class="btn btn-primary btn-sm">Rate</button>
-                                            </form>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="shadow card card-border bg-base-100">
-                    <div class="card-body">
-                        <p class="text-center opacity-70">
-                            You haven't rated any books yet. After your book club meetings, you can mark books as read and rate them!
-                        </p>
-                        <div class="justify-center card-actions">
-                            <a href="{% url 'book_club_list' %}" class="btn btn-primary">View My Book Clubs</a>
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
+    <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="My Ratings" subtitle="All books you've rated across all your book clubs" />
+    {% if ratings %}
+        <div class="overflow-x-auto">
+            <table class="table table-zebra">
+                <thead>
+                    <tr>
+                        <th>Book</th>
+                        <th>Book Club</th>
+                        <th>Meeting Date</th>
+                        <th>Marked as Read</th>
+                        <th>Rating</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rating in ratings %}
+                        <tr>
+                            <td>
+                                <div class="font-medium">{{ rating.meeting.book.title }}</div>
+                                {% if rating.meeting.book.author %}
+                                    <div class="text-sm opacity-70">by {{ rating.meeting.book.author }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'book_club_detail' rating.meeting.book_club.id %}"
+                                   class="link link-hover link-primary">{{ rating.meeting.book_club.name }}</a>
+                            </td>
+                            <td>
+                                <div>{{ rating.meeting.meeting_at|date:"M d, Y" }}</div>
+                                <div class="text-xs opacity-60">{{ rating.meeting.meeting_at|date:"g:i A" }}</div>
+                            </td>
+                            <td>
+                                <div>{{ rating.created_at|date:"M d, Y" }}</div>
+                                <div class="text-xs opacity-60">{{ rating.created_at|date:"g:i A" }}</div>
+                            </td>
+                            <td>
+                                {% if rating.rating %}
+                                    <span class="font-semibold text-primary">
+                                        <svg class="inline mr-1 w-4 h-4 fill-current"
+                                             xmlns="http://www.w3.org/2000/svg"
+                                             viewBox="0 0 24 24">
+                                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                                        </svg>
+                                        {{ rating.rating }}/10
+                                    </span>
+                                {% else %}
+                                    <form method="post"
+                                          action="{% url 'rate_book' rating.meeting.book_club.id rating.meeting.id %}"
+                                          class="flex gap-2 items-center">
+                                        {% csrf_token %}
+                                        <input type="number"
+                                               name="rating"
+                                               min="1"
+                                               max="10"
+                                               step="0.1"
+                                               placeholder="Rating"
+                                               class="w-20 input input-sm input-bordered"
+                                               required />
+                                        <button type="submit" class="btn btn-primary btn-sm">Rate</button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-    </div>
+    {% else %}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <p class="text-center opacity-70">
+                    You haven't rated any books yet. After your book club meetings, you can mark books as read and rate them!
+                </p>
+                <div class="justify-center card-actions">
+                    <a href="{% url 'book_club_list' %}" class="btn btn-primary">View My Book Clubs</a>
+                </div>
+            </div>
+        </div>
+    {% endif %}
 {% endblock content %}

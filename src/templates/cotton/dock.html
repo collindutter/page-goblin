@@ -1,4 +1,5 @@
-<div class="fixed right-0 bottom-0 left-0 z-50 lg:hidden dock">
+<nav class="fixed right-0 bottom-0 left-0 z-50 lg:hidden dock"
+     aria-label="Mobile navigation">
     <a href="{% url 'index' %}"
        class="{% if request.resolver_match.url_name == 'index' %}dock-active{% endif %}">
         <svg xmlns="http://www.w3.org/2000/svg"
@@ -21,4 +22,4 @@
         </svg>
         <span class="dock-label">Profile</span>
     </a>
-</div>
+</nav>

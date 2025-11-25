@@ -1,29 +1,22 @@
 {% extends "base.html" %}
 {% block content %}
-    <div class="container py-8 px-4 mx-auto">
-        <div class="mx-auto max-w-2xl">
-            <div class="mb-8">
-                <a href="{% url 'index' %}" class="mb-2 text-sm link link-hover">← Back to Dashboard</a>
-                <h1 class="text-4xl font-bold">Create a Book Club</h1>
-            </div>
-            <div class="shadow card card-border bg-base-100">
-                <div class="card-body">
-                    <h2 class="card-title">Book Club Details</h2>
-                    <form method="post">
-                        {% csrf_token %}
-                        {{ form }}
-                        {# Admin Notice #}
-                        <div class="mt-4 mb-6 alert alert-info">
-                            <span>You will be automatically added as an admin of this book club.</span>
-                        </div>
-                        {# Form Actions #}
-                        <div class="card-actions">
-                            <a href="{% url 'index' %}" class="btn btn-ghost">Cancel</a>
-                            <button type="submit" class="btn btn-primary">Create Book Club</button>
-                        </div>
-                    </form>
+    <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Create a Book Club" />
+    <div class="shadow card card-border bg-base-100">
+        <div class="card-body">
+            <h2 class="card-title">Book Club Details</h2>
+            <form method="post">
+                {% csrf_token %}
+                {{ form }}
+                {# Admin Notice #}
+                <div class="mt-4 mb-6 alert alert-info">
+                    <span>You will be automatically added as an admin of this book club.</span>
                 </div>
-            </div>
+                {# Form Actions #}
+                <div class="card-actions">
+                    <a href="{% url 'index' %}" class="btn btn-ghost">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Create Book Club</button>
+                </div>
+            </form>
         </div>
     </div>
 {% endblock content %}

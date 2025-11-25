@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load allauth %}
+{% block body %}
+    <div class="h-full hero bg-base-200">
+        <div class="text-center hero-content">
+            <div class="max-w-md">
+                <h1 class="text-5xl font-bold">Book Club Manager</h1>
+                <p class="py-6">
+                    Organize your book clubs, schedule meetings, vote on book selections, and rate the books you've read.
+                    Join or create book clubs with friends and fellow readers.
+                </p>
+                <div class="flex gap-4 justify-center">
+                    <a href="{% url 'account_signup' %}" class="btn btn-primary">Sign Up</a>
+                    <a href="{% url 'account_login' %}" class="btn btn-outline">Sign In</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock body %}
