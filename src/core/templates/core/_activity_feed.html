@@ -24,7 +24,7 @@ Context variables:
                     {% endif %}
                 {% endif %}
             </div>
-            <div class="text-xs text-right opacity-50">{{ activity.timestamp|naturaltime }}</div>
+            <div class="text-xs opacity-50 list-col-wrap">{{ activity.timestamp|naturaltime }}</div>
         </li>
     {% empty %}
         <li class="py-8 text-center opacity-50">
