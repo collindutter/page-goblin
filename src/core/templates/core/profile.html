@@ -49,7 +49,12 @@
                     <a href="{% if email_url_ %}{{ email_url_ }}{% else %}{{ socialaccount_url_ }}{% endif %}"
                        class="btn btn-neutral">Manage Account</a>
                 {% endif %}
-                <a href="{% url 'account_logout' %}" class="btn btn-outline btn-error">Sign Out</a>
+                <form method="post"
+                      data-on:submit="@post('{% url 'account_logout' %}', {contentType: 'form'})"
+                      class="inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline btn-error">Sign Out</button>
+                </form>
             </div>
         </div>
     </div>
