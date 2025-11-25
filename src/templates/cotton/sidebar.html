@@ -35,7 +35,9 @@
                         {% for membership in user.memberships.select_related.all %}
                             <li>
                                 <a href="{% url 'book_club_detail' membership.book_club.id %}"
-                                   class="text-base">{{ membership.book_club.name|truncatechars:20 }}</a>
+                                   class="text-base">
+                                    <span class="block truncate">{{ membership.book_club.name }}</span>
+                                </a>
                             </li>
                         {% empty %}
                             <li>
