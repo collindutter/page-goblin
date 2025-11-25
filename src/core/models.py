@@ -1825,13 +1825,44 @@ class Book(models.Model):
 class BookClubPollQuerySet(models.QuerySet):
     """Custom QuerySet for BookClubPoll."""
 
+    def process_status_transitions(self) -> None:
+        """Process poll status transitions based on current time.
+
+        Updates poll statuses from DRAFT to ACTIVE/CANCELLED and ACTIVE to CLOSED.
+        Auto-cancels polls that reached their start time with no options.
+        """
+        now = timezone.now()
+
+        # Check DRAFT polls that should transition
+        draft_polls = self.filter(status=BookClubPoll.Status.DRAFT, poll_opens_at__lte=now)
+        for poll in draft_polls:
+            if not poll.options.exists():
+                # Auto-cancel polls with no options
+                poll.auto_cancel()
+            else:
+                # Transition to ACTIVE
+                poll.status = BookClubPoll.Status.ACTIVE
+                poll.save(update_fields=["status"])
+
+        # Check ACTIVE polls that have no options (edge case from migration or manual status changes)
+        active_polls = self.filter(status=BookClubPoll.Status.ACTIVE)
+        for poll in active_polls:
+            if not poll.options.exists():
+                # Auto-cancel ACTIVE polls with no options
+                poll.auto_cancel()
+
+        # Close ACTIVE polls that reached their end time
+        self.filter(status=BookClubPoll.Status.ACTIVE, poll_closes_at__lte=now).update(
+            status=BookClubPoll.Status.CLOSED
+        )
+
     def active(self) -> Self:
-        """Filter to active polls (poll_closes_at is in the future).
+        """Filter to active polls (currently open for voting).
 
         Returns:
-            Filtered queryset of polls that haven't closed yet.
+            Filtered queryset of polls with ACTIVE status.
         """
-        return self.filter(poll_closes_at__gt=timezone.now())
+        return self.filter(status=BookClubPoll.Status.ACTIVE)
 
     def with_options(self) -> Self:
         """Eagerly load poll options with related books and suggesters.
@@ -1847,12 +1878,12 @@ class BookClubPollQuerySet(models.QuerySet):
         )
 
     def closed(self) -> Self:
-        """Filter to closed polls (poll_closes_at is in the past).
+        """Filter to closed polls (including cancelled polls).
 
         Returns:
-            Filtered queryset of polls that have closed.
+            Filtered queryset of polls that have closed or been cancelled.
         """
-        return self.filter(poll_closes_at__lte=timezone.now())
+        return self.filter(status__in=[BookClubPoll.Status.CLOSED, BookClubPoll.Status.CANCELLED])
 
     def recently_closed(self, hours: int = 24) -> Self:
         """Filter to recently closed polls within specified hours.
@@ -1867,7 +1898,7 @@ class BookClubPollQuerySet(models.QuerySet):
 
         cutoff_time = timezone.now() - timedelta(hours=hours)
         return self.filter(
-            poll_closes_at__lte=timezone.now(),
+            status__in=[BookClubPoll.Status.CLOSED, BookClubPoll.Status.CANCELLED],
             poll_closes_at__gte=cutoff_time,
         )
 
@@ -1996,6 +2027,14 @@ class BookClubPoll(TimestampedModel):
         RANKED_CHOICE = "ranked_choice", "Ranked Choice"
         STANDARD = "standard", "Standard"
 
+    class Status(models.TextChoices):
+        """Poll status choices."""
+
+        DRAFT = "draft", "Draft"
+        ACTIVE = "active", "Active"
+        CLOSED = "closed", "Closed"
+        CANCELLED = "cancelled", "Cancelled"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     book_club = models.ForeignKey(
         BookClub,
@@ -2011,6 +2050,12 @@ class BookClubPoll(TimestampedModel):
         max_length=20,
         choices=VotingType.choices,
         default=VotingType.STANDARD,
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.DRAFT,
+        help_text="Current poll status",
     )
     poll_opens_at = models.DateTimeField(
         default=timezone.now,
@@ -2113,8 +2158,7 @@ class BookClubPoll(TimestampedModel):
         Returns:
             True if the poll is open for voting (between poll_opens_at and poll_closes_at), False otherwise.
         """
-        now = timezone.now()
-        return self.poll_opens_at <= now < self.poll_closes_at
+        return self.status == self.Status.ACTIVE
 
     def is_closed(self) -> bool:
         """Check if the poll has closed.
@@ -2122,7 +2166,56 @@ class BookClubPoll(TimestampedModel):
         Returns:
             True if the poll has closed, False otherwise.
         """
-        return timezone.now() >= self.poll_closes_at
+        return self.status in (self.Status.CLOSED, self.Status.CANCELLED)
+
+    def is_cancelled(self) -> bool:
+        """Check if the poll has been cancelled.
+
+        Returns:
+            True if the poll has been cancelled, False otherwise.
+        """
+        return self.status == self.Status.CANCELLED
+
+    def should_auto_cancel(self) -> bool:
+        """Check if the poll should be auto-cancelled.
+
+        A poll should be auto-cancelled if:
+        - The voting period has started (poll_opens_at has passed)
+        - There are no options to vote on
+        - The poll is still in DRAFT status
+
+        Returns:
+            True if the poll should be auto-cancelled, False otherwise.
+        """
+        now = timezone.now()
+        return self.status == self.Status.DRAFT and now >= self.poll_opens_at and not self.options.exists()
+
+    def auto_cancel(self) -> None:
+        """Cancel the poll and log the activity.
+
+        This is typically called when a poll reaches its start time with no options.
+        """
+        self.status = self.Status.CANCELLED
+        self.save(update_fields=["status"])
+
+        # Log activity
+        action.send(
+            self.owned_by_user,
+            verb="cancelled poll (no options)",
+            target=self,
+            action_object=self.book_club,
+        )
+
+    def check_and_auto_cancel(self) -> bool:
+        """Check if poll should be auto-cancelled and cancel it if needed.
+
+        Returns:
+            True if the poll was auto-cancelled, False otherwise.
+        """
+        if self.should_auto_cancel():
+            self.auto_cancel()
+            return True
+        return False
 
     def calculate_winner(self) -> BookClubPollOption | None:
         """Calculate the winning option based on voting type.
