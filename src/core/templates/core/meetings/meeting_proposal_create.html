@@ -13,20 +13,16 @@
                 {# Description Field #}
                 {{ form.description.as_field_group }}
                 {# Date Range Fields #}
-                <div class="space-y-4">
-                    <h3 class="text-lg font-semibold">What dates might work?</h3>
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        {{ form.date_start.as_field_group }}
-                        {{ form.date_end.as_field_group }}
-                    </div>
+                <h3 class="text-lg font-semibold">What dates might work?</h3>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {{ form.date_start.as_field_group }}
+                    {{ form.date_end.as_field_group }}
                 </div>
                 {# Time Range Fields #}
-                <div class="space-y-4">
-                    <h3 class="text-lg font-semibold">What times might work?</h3>
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        {{ form.time_start.as_field_group }}
-                        {{ form.time_end.as_field_group }}
-                    </div>
+                <h3 class="text-lg font-semibold">What times might work?</h3>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {{ form.time_start.as_field_group }}
+                    {{ form.time_end.as_field_group }}
                 </div>
                 {# Non-field errors #}
                 {% if form.non_field_errors %}

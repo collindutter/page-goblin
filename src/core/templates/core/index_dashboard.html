@@ -5,106 +5,100 @@
     <h1 class="text-3xl font-bold">Dashboard</h1>
     {# What Needs Your Attention #}
     {% if active_polls or upcoming_meetings or unrated_meetings %}
-        <div class="space-y-4">
-            <h2 class="text-2xl font-bold">What Needs Your Attention</h2>
-            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {# Active Polls - Need Votes or Suggestions #}
-                {% if active_polls %}
-                    {% for poll in active_polls %}
-                        <div class="shadow-sm alert alert-warning">
-                            <svg xmlns="http://www.w3.org/2000/svg"
-                                 class="w-6 h-6 stroke-current shrink-0"
-                                 fill="none"
-                                 viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            <div class="flex-1">
-                                <h3 class="font-bold">{{ poll.title }}</h3>
-                                <div class="text-xs">{{ poll.book_club.name }}</div>
-                            </div>
-                            {% if poll.has_started %}
-                                <a href="{% url 'poll_detail' poll.book_club.id poll.id %}"
-                                   class="btn btn-sm">Vote Now</a>
-                            {% else %}
-                                <a href="{% url 'poll_detail' poll.book_club.id poll.id %}"
-                                   class="btn btn-sm">Suggest Books</a>
-                            {% endif %}
-                        </div>
-                    {% endfor %}
-                {% endif %}
-                {# Meetings Needing Availability #}
-                {% for proposal in upcoming_meetings %}
-                    {% if proposal.status == 'open' and not proposal.user_has_responded %}
-                        <div class="shadow-sm alert alert-info">
-                            <svg xmlns="http://www.w3.org/2000/svg"
-                                 class="w-6 h-6 stroke-current shrink-0"
-                                 fill="none"
-                                 viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                            </svg>
-                            <div class="flex-1">
-                                <h3 class="font-bold">{{ proposal.title }}</h3>
-                                <div class="text-xs">{{ proposal.book_club.name }}</div>
-                            </div>
-                            <a href="{% url 'meeting_proposal_detail' proposal.book_club.id proposal.id %}"
-                               class="btn btn-sm">Mark Availability</a>
-                        </div>
-                    {% endif %}
-                {% endfor %}
-                {# Unrated Books #}
-                {% for meeting in unrated_meetings %}
-                    <div class="shadow-sm alert alert-success">
+        <h2 class="text-2xl font-bold">What Needs Your Attention</h2>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {# Active Polls - Need Votes or Suggestions #}
+            {% if active_polls %}
+                {% for poll in active_polls %}
+                    <div class="shadow-sm alert alert-warning">
                         <svg xmlns="http://www.w3.org/2000/svg"
                              class="w-6 h-6 stroke-current shrink-0"
                              fill="none"
                              viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                         </svg>
                         <div class="flex-1">
-                            <h3 class="font-bold">{{ meeting.book.title }}</h3>
-                            <div class="text-xs">{{ meeting.book_club.name }} • Ready to rate</div>
+                            <h3 class="font-bold">{{ poll.title }}</h3>
+                            <div class="text-xs">{{ poll.book_club.name }}</div>
                         </div>
-                        <a href="{% url 'book_club_detail' meeting.book_club.id %}"
-                           class="btn btn-sm">Rate Now</a>
+                        {% if poll.has_started %}
+                            <a href="{% url 'poll_detail' poll.book_club.id poll.id %}"
+                               class="btn btn-sm">Vote Now</a>
+                        {% else %}
+                            <a href="{% url 'poll_detail' poll.book_club.id poll.id %}"
+                               class="btn btn-sm">Suggest Books</a>
+                        {% endif %}
                     </div>
                 {% endfor %}
-            </div>
+            {% endif %}
+            {# Meetings Needing Availability #}
+            {% for proposal in upcoming_meetings %}
+                {% if proposal.status == 'open' and not proposal.user_has_responded %}
+                    <div class="shadow-sm alert alert-info">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             class="w-6 h-6 stroke-current shrink-0"
+                             fill="none"
+                             viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        <div class="flex-1">
+                            <h3 class="font-bold">{{ proposal.title }}</h3>
+                            <div class="text-xs">{{ proposal.book_club.name }}</div>
+                        </div>
+                        <a href="{% url 'meeting_proposal_detail' proposal.book_club.id proposal.id %}"
+                           class="btn btn-sm">Mark Availability</a>
+                    </div>
+                {% endif %}
+            {% endfor %}
+            {# Unrated Books #}
+            {% for meeting in unrated_meetings %}
+                <div class="shadow-sm alert alert-success">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="w-6 h-6 stroke-current shrink-0"
+                         fill="none"
+                         viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                    </svg>
+                    <div class="flex-1">
+                        <h3 class="font-bold">{{ meeting.book.title }}</h3>
+                        <div class="text-xs">{{ meeting.book_club.name }} • Ready to rate</div>
+                    </div>
+                    <a href="{% url 'book_club_detail' meeting.book_club.id %}"
+                       class="btn btn-sm">Rate Now</a>
+                </div>
+            {% endfor %}
         </div>
     {% endif %}
     {# Your Book Clubs #}
-    <div class="space-y-4">
-        <div class="flex justify-between items-center">
-            <h2 class="text-2xl font-bold">Your Book Clubs</h2>
-            <a href="{% url 'book_club_list' %}" class="text-sm link link-primary">View All</a>
-        </div>
-        {% if user_clubs %}
-            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {% for club in user_clubs %}
-                    {% with is_admin=club.memberships.all.0.is_admin %}
-                        <c-book_club_card :book_club="club" :is_admin="is_admin" />
-                    {% endwith %}
-                {% endfor %}
-            </div>
-        {% else %}
-            <c-empty-state message="No book clubs yet" description="Create your first book club to get started organizing meetings and voting on books." action_text="Create Book Club" action_url="{% url 'book_club_create' %}" />
-        {% endif %}
+    <div class="flex justify-between items-center">
+        <h2 class="text-2xl font-bold">Your Book Clubs</h2>
+        <a href="{% url 'book_club_list' %}" class="text-sm link link-primary">View All</a>
     </div>
+    {% if user_clubs %}
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {% for club in user_clubs %}
+                {% with is_admin=club.memberships.all.0.is_admin %}
+                    <c-book_club_card :book_club="club" :is_admin="is_admin" />
+                {% endwith %}
+            {% endfor %}
+        </div>
+    {% else %}
+        <c-empty-state message="No book clubs yet" description="Create your first book club to get started organizing meetings and voting on books." action_text="Create Book Club" action_url="{% url 'book_club_create' %}" />
+    {% endif %}
     {# Recent Activity #}
     {% if recent_activity %}
-        <div class="space-y-4">
-            <h2 class="text-2xl font-bold">Recent Activity</h2>
-            <ul class="list">
-                {% for activity in recent_activity|slice:":5" %}
-                    <li class="list-row">
-                        <div class="text-sm">
-                            <span class="font-semibold">{{ activity.actor.username }}</span>
-                            <span class="opacity-70">{{ activity.verb }}</span>
-                            {% if activity.target %}<span class="font-medium">{{ activity.target }}</span>{% endif %}
-                        </div>
-                        <div class="text-xs opacity-50 list-col-wrap">{{ activity.timestamp|naturaltime }}</div>
-                    </li>
-                {% endfor %}
-            </ul>
-        </div>
+        <h2 class="text-2xl font-bold">Recent Activity</h2>
+        <ul class="list">
+            {% for activity in recent_activity|slice:":5" %}
+                <li class="list-row">
+                    <div class="text-sm">
+                        <span class="font-semibold">{{ activity.actor.username }}</span>
+                        <span class="opacity-70">{{ activity.verb }}</span>
+                        {% if activity.target %}<span class="font-medium">{{ activity.target }}</span>{% endif %}
+                    </div>
+                    <div class="text-xs opacity-50 list-col-wrap">{{ activity.timestamp|naturaltime }}</div>
+                </li>
+            {% endfor %}
+        </ul>
     {% endif %}
 {% endblock content %}
