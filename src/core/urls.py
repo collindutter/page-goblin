@@ -50,6 +50,7 @@ from core.views.polls import (
     add_poll_option_view,
     delete_poll_option_view,
     edit_poll_option_view,
+    poll_cancel_view,
     poll_change_vote_view,
     poll_create_view,
     poll_detail_view,
@@ -137,6 +138,11 @@ urlpatterns = [
         "book-clubs/<str:book_club_id>/polls/<str:poll_id>/finalize/",
         poll_finalize_view,
         name="poll_finalize",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/polls/<str:poll_id>/cancel/",
+        poll_cancel_view,
+        name="poll_cancel",
     ),
     path(
         "book-clubs/<str:book_club_id>/memberships/<str:membership_id>/grant-admin/",

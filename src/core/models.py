@@ -2313,6 +2313,34 @@ class BookClubPoll(TimestampedModel):
             return True
         return False
 
+    def cancel_poll(self, cancelled_by_user: User) -> None:
+        """Cancel the poll manually (admin action).
+
+        This method allows admins to manually cancel a poll before it closes.
+        Can only cancel DRAFT or ACTIVE polls. CLOSED or already CANCELLED polls
+        cannot be cancelled.
+
+        Args:
+            cancelled_by_user: The user who is cancelling the poll.
+
+        Raises:
+            ValueError: If the poll is already CLOSED or CANCELLED.
+        """
+        if self.status in (self.Status.CLOSED, self.Status.CANCELLED):
+            msg = f"Cannot cancel poll with status {self.status}"
+            raise ValueError(msg)
+
+        self.status = self.Status.CANCELLED
+        self.save(update_fields=["status"])
+
+        # Log activity
+        action.send(
+            cancelled_by_user,
+            verb="cancelled poll",
+            target=self,
+            action_object=self.book_club,
+        )
+
     def calculate_winner(self) -> BookClubPollOption | None:
         """Calculate the winning option based on voting type.
 
