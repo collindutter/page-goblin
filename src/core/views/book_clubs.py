@@ -22,7 +22,15 @@ from core.forms import (
     UpdateMemberStatusForm,
     VotingPermissionConfigForm,
 )
-from core.models import Book, BookClub, BookClubConfiguration, BookClubMembership, BookClubRating, Meeting
+from core.models import (
+    Book,
+    BookClub,
+    BookClubConfiguration,
+    BookClubMembership,
+    BookClubRating,
+    Meeting,
+    MeetingProposal,
+)
 
 logger = logging.getLogger("django")
 
@@ -716,4 +724,12 @@ def book_club_meetings_view(request: HttpRequest, book_club_id: str) -> Template
     context = book_club.get_detail_context(request, membership)
     context["active_tab"] = "meetings"
     context["members_count"] = len(context["members"])
+
+    # Add proposals data for the meetings tab
+    # Only show open and draft proposals (scheduled ones are in upcoming_meetings)
+    proposals = book_club.meeting_proposals.select_related("created_by").filter(
+        status__in=[MeetingProposal.Status.OPEN, MeetingProposal.Status.DRAFT]
+    )
+    context["proposals"] = proposals
+
     return TemplateResponse(request, "core/book_club_tabs/meetings.html", context)
