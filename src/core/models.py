@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import random
+import urllib.parse
 import uuid
 from collections import defaultdict
 from datetime import timedelta
@@ -1820,6 +1821,19 @@ class Book(models.Model):
         if self.author:
             return f"{self.title} by {self.author}"
         return self.title
+
+    @property
+    def url_site_name(self) -> str:
+        """Return the domain name from the book's URL.
+
+        Returns:
+            The domain name (e.g., "goodreads.com") or empty string if no URL.
+        """
+        if not self.url:
+            return ""
+        parsed = urllib.parse.urlparse(self.url)
+        hostname = parsed.hostname or ""
+        return hostname.removeprefix("www.")
 
 
 class BookClubPollQuerySet(models.QuerySet):

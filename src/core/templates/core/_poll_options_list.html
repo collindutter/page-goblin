@@ -55,7 +55,7 @@
                                         <a href="{{ option.book.url }}"
                                            target="_blank"
                                            rel="noopener noreferrer"
-                                           class="text-sm link link-primary">View on external site →</a>
+                                           class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
                                     {% endif %}
                                     {# Show edit button only if poll is not closed and option has no votes #}
                                     {% if not is_closed and not option.has_votes %}
