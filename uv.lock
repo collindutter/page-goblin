@@ -139,6 +139,7 @@ dependencies = [
     { name = "django" },
     { name = "django-activity-stream" },
     { name = "django-allauth", extra = ["socialaccount"] },
+    { name = "django-anymail" },
     { name = "django-browser-reload" },
     { name = "django-compressor" },
     { name = "django-cotton" },
@@ -179,6 +180,7 @@ requires-dist = [
     { name = "django", specifier = ">=5.2.7" },
     { name = "django-activity-stream", specifier = ">=2.0.0" },
     { name = "django-allauth", extras = ["socialaccount"], specifier = ">=65.12.1" },
+    { name = "django-anymail", extras = ["mailgun"], specifier = ">=13.1" },
     { name = "django-browser-reload", specifier = ">=1.21.0" },
     { name = "django-compressor", specifier = ">=4.6.0" },
     { name = "django-cotton", specifier = ">=2.4.0" },
@@ -541,6 +543,20 @@ socialaccount = [
     { name = "oauthlib" },
     { name = "pyjwt", extra = ["crypto"] },
     { name = "requests" },
+]
+
+[[package]]
+name = "django-anymail"
+version = "13.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+    { name = "requests" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a3/a5/258d7b7bc1b0ca91791c25c704fa4c2d500727d0c3e29843c182f9f9c4be/django_anymail-13.1.tar.gz", hash = "sha256:b51783176f8a8382e958808151551558e4a46d1375fbc343742d1ebd06ce8e9e", size = 96518, upload-time = "2025-09-03T20:00:21.071Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c9/ba/d34a011cb8da04ed4a7c60b9a7aa25eed61348d1f6113af66ba725b56ae4/django_anymail-13.1-py3-none-any.whl", hash = "sha256:63e48402ec8258f17640eb73c8c64141f16d2f8ae7d448d0fb1c66e82b7cbcf6", size = 134063, upload-time = "2025-09-03T20:00:19.427Z" },
 ]
 
 [[package]]
