@@ -41,11 +41,12 @@ if TYPE_CHECKING:
 
 @require_GET
 @login_required
-def book_club_list_view(request: HttpRequest) -> TemplateResponse:
+def book_club_list_view(request: HttpRequest) -> HttpResponse:
     """Render the book club list page.
 
     Shows all book clubs the authenticated user is a member of,
     with manage buttons for clubs where the user is an admin.
+    Redirects to dashboard if user has no book clubs.
     """
     username = str(request.user)
     memberships = BookClubMembership.objects.for_user(username).select_related("book_club__current_book")
@@ -57,6 +58,10 @@ def book_club_list_view(request: HttpRequest) -> TemplateResponse:
         }
         for membership in memberships
     ]
+
+    # Redirect to dashboard if user has no book clubs
+    if not book_clubs_data:
+        return redirect("index")
 
     return TemplateResponse(
         request,
