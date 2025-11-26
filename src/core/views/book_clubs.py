@@ -223,6 +223,42 @@ def join_book_club_view(request: HttpRequest) -> HttpResponse:
     return redirect("index")
 
 
+@require_GET
+@login_required
+def join_book_club_link_view(request: HttpRequest, shortcode: str) -> HttpResponse:
+    """Handle one-click joining via shareable link.
+
+    GET: Join book club via shortcode URL parameter
+
+    This view supports automatic redirect-after-login via @login_required.
+    If user is not authenticated, they'll be redirected to login, then back here.
+    """
+    # Normalize shortcode (uppercase, strip whitespace)
+    shortcode = shortcode.strip().upper()
+
+    # Lookup book club by shortcode
+    book_club = get_object_or_404(BookClub, shortcode=shortcode)
+
+    # Check if user is already a member
+    if book_club.is_member(request.user):  # type: ignore[arg-type]
+        messages.info(request, f"You're already a member of '{book_club.name}'!")
+        return redirect("book_club_detail", book_club_id=book_club.id)
+
+    # Add user as a regular member (not admin)
+    try:
+        book_club.add_member(
+            user=request.user,  # type: ignore[arg-type]
+            is_admin=False,
+            added_by_user=request.user,  # type: ignore[arg-type]
+        )
+        messages.success(request, f"You've joined '{book_club.name}'!")
+        return redirect("book_club_detail", book_club_id=book_club.id)
+    except ValueError as e:
+        # This shouldn't happen since we check is_member above, but handle it anyway
+        messages.error(request, str(e))
+        return redirect("index")
+
+
 @require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
