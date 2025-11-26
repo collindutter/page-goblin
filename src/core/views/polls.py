@@ -128,7 +128,6 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
                 }
             ),
             "book_club": book_club,
-            "current_utc_time": now,
         },
     )
 
