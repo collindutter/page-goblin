@@ -1,3 +1,4 @@
+{% load static %}
 <aside class="z-50 drawer-side">
     <label for="main-drawer"
            aria-label="close sidebar"
@@ -5,7 +6,13 @@
     <nav class="flex flex-col p-4 w-80 min-h-full menu bg-base-200"
          aria-label="Main navigation">
         <div class="mb-8">
-            <h2 class="px-4 text-2xl font-bold">Book Club App</h2>
+            <a href="/" class="block px-4">
+                <img src="{% static 'images/logo.png' %}"
+                     alt="PageGoblin.club"
+                     width="48"
+                     height="48"
+                     class="h-12">
+            </a>
         </div>
         {% if user.is_authenticated %}
             <ul class="flex-1">

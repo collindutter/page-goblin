@@ -1,10 +1,14 @@
 {% extends "base.html" %}
-{% load allauth %}
+{% load allauth static %}
 {% block body %}
     <div class="h-full hero bg-base-200">
         <div class="text-center hero-content">
             <div class="max-w-md">
-                <h1 class="text-5xl font-bold">Book Club Manager</h1>
+                <img src="{% static 'images/logo.png' %}"
+                     alt="PageGoblin.club"
+                     width="192"
+                     height="192"
+                     class="mx-auto h-48">
                 <p class="py-6">
                     Organize your book clubs, schedule meetings, vote on book selections, and rate the books you've read.
                     Join or create book clubs with friends and fellow readers.
