@@ -76,12 +76,20 @@
             <a href="{% url 'book_club_list' %}" class="text-sm link link-primary">View All</a>
         </div>
         {% if user_clubs %}
-            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div id="book-clubs-carousel"
+                 class="gap-4 p-4 space-x-4 w-full carousel carousel-center rounded-box bg-base-200">
                 {% for club in user_clubs %}
-                    {% with is_admin=club.memberships.all.0.is_admin %}
-                        <c-book_club_card :book_club="club" :is_admin="is_admin" />
-                    {% endwith %}
+                    <div id="club-{{ club.id }}"
+                         class="w-full md:w-1/2 lg:w-1/3 carousel-item">
+                        {% with is_admin=club.memberships.all.0.is_admin %}
+                            <c-book_club_card :book_club="club" :is_admin="is_admin" />
+                        {% endwith %}
+                    </div>
                 {% endfor %}
+            </div>
+            <!-- Indicator Dots -->
+            <div class="flex gap-2 justify-center py-2 w-full">
+                {% for club in user_clubs %}<a href="#club-{{ club.id }}" class="btn btn-xs">{{ forloop.counter }}</a>{% endfor %}
             </div>
         {% else %}
             <c-empty-state message="No book clubs yet" description="Create your first book club to get started organizing meetings and voting on books." action_text="Create Book Club" action_url="{% url 'book_club_create' %}" />
