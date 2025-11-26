@@ -17,6 +17,7 @@ from guardian.decorators import permission_required
 from core.forms import (
     AddMemberForm,
     BookClubCreateForm,
+    JoinBookClubForm,
     MarkBookReadForm,
     RateBookForm,
     UpdateMemberStatusForm,
@@ -180,6 +181,46 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
         "core/book_club_create.html",
         {"form": BookClubCreateForm()},
     )
+
+
+@require_POST
+@login_required
+def join_book_club_view(request: HttpRequest) -> HttpResponse:
+    """Handle joining a book club via shortcode.
+
+    POST: Validate shortcode and add user as member
+    """
+    form = JoinBookClubForm(request.POST)
+
+    if form.is_valid():
+        shortcode = form.cleaned_data["shortcode"]
+        book_club = get_object_or_404(BookClub, shortcode=shortcode)
+
+        # Check if user is already a member
+        if book_club.is_member(request.user):  # type: ignore[arg-type]
+            messages.info(request, f"You're already a member of '{book_club.name}'!")
+            return redirect("book_club_detail", book_club_id=book_club.id)
+
+        # Add user as a regular member (not admin)
+        try:
+            book_club.add_member(
+                user=request.user,  # type: ignore[arg-type]
+                is_admin=False,
+                added_by_user=request.user,  # type: ignore[arg-type]
+            )
+            messages.success(request, f"You've joined '{book_club.name}'!")
+            return redirect("book_club_detail", book_club_id=book_club.id)
+        except ValueError as e:
+            # This shouldn't happen since we check is_member above, but handle it anyway
+            messages.error(request, str(e))
+            return redirect("index")
+
+    # Form is invalid - show error and redirect back
+    for error_list in form.errors.values():
+        for error in error_list:
+            messages.error(request, str(error))
+
+    return redirect("index")
 
 
 @require_http_methods(["PATCH"])
