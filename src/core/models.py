@@ -473,7 +473,7 @@ class BookClub(TimestampedModel):
         book_club_with_config = BookClub.objects.with_configuration().with_current_book().get(id=self.id)
         members_data = self.get_members_data()
         config = book_club_with_config.get_configuration()
-        active_poll = BookClubPoll.objects.get_active_poll_for_book_club(self)
+        active_poll = BookClubPoll.objects.get_visible_poll_for_book_club(self, request.user)
         current_book = book_club_with_config.current_book
 
         # Get most recent closed poll (last 24 hours)
@@ -2041,6 +2041,46 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         return (
             self.get_queryset().filter(book_club=book_club).active().with_options().order_by("poll_closes_at").first()
         )
+
+    def get_visible_poll_for_book_club(self, book_club: BookClub, user: User) -> BookClubPoll | None:
+        """Get the soonest closing poll visible to a user for a book club.
+
+        A poll is visible to a user if:
+        - The poll is ACTIVE (visible to all members), OR
+        - The poll is DRAFT and the user is an admin, OR
+        - The poll is DRAFT and the user can add options to it
+
+        Args:
+            book_club: The book club to get the visible poll for.
+            user: The user to check visibility for.
+
+        Returns:
+            The visible poll with the soonest close time, or None if no visible polls exist.
+        """
+        # Get all DRAFT and ACTIVE polls for this book club, ordered by close time
+        polls = (
+            self.get_queryset()
+            .filter(
+                book_club=book_club,
+                status__in=[BookClubPoll.Status.DRAFT, BookClubPoll.Status.ACTIVE],
+            )
+            .with_options()
+            .order_by("poll_closes_at")
+        )
+
+        # Filter polls based on visibility rules
+        for poll in polls:
+            # ACTIVE polls are visible to all members
+            if poll.status == BookClubPoll.Status.ACTIVE:
+                return poll
+
+            # DRAFT polls are visible if user is admin or can add options
+            if poll.status == BookClubPoll.Status.DRAFT and (
+                book_club.is_admin(user) or poll.can_user_add_option(user)
+            ):
+                return poll
+
+        return None
 
     def closed(self) -> BookClubPollQuerySet:
         """Get queryset of closed polls.
