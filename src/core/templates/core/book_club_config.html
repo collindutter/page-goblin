@@ -261,53 +261,6 @@
             </form>
         </div>
     </div>
-    {# Current Configuration Info #}
-    <div class="shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">Current Settings</h2>
-            <div class="space-y-2 text-sm">
-                <div>
-                    <p class="text-xs opacity-70">Voting Eligibility</p>
-                    <p class="font-medium">{{ config.get_voting_permission_description }}</p>
-                </div>
-                <div>
-                    <p class="text-xs opacity-70">Poll Suggestions</p>
-                    <p class="font-medium">{{ config.get_poll_suggestor_description }}</p>
-                </div>
-                <div>
-                    <p class="text-xs opacity-70">Member Cycle</p>
-                    <p class="font-medium">
-                        {% if config.cycle_enabled %}
-                            <span class="badge badge-success badge-sm">Enabled</span>
-                        {% else %}
-                            <span class="badge badge-ghost badge-sm">Disabled</span>
-                        {% endif %}
-                    </p>
-                </div>
-                <div>
-                    <p class="text-xs opacity-70">Bad Standing Restrictions</p>
-                    <div class="mt-1 space-y-1">
-                        <p class="text-xs">
-                            Voting:
-                            {% if config.restrict_voting_bad_standing %}
-                                <span class="badge badge-error badge-sm">Restricted</span>
-                            {% else %}
-                                <span class="badge badge-ghost badge-sm">Allowed</span>
-                            {% endif %}
-                        </p>
-                        <p class="text-xs">
-                            Suggesting:
-                            {% if config.restrict_suggesting_bad_standing %}
-                                <span class="badge badge-error badge-sm">Restricted</span>
-                            {% else %}
-                                <span class="badge badge-ghost badge-sm">Allowed</span>
-                            {% endif %}
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
     <script>
         function toggleXYFields() {
             const radios = document.getElementsByName('voting_permission_type');
