@@ -101,7 +101,7 @@
                             <span class="opacity-70">{{ activity.verb }}</span>
                             {% if activity.target %}<span class="font-medium">{{ activity.target }}</span>{% endif %}
                         </div>
-                        <div class="text-xs text-right opacity-50">{{ activity.timestamp|naturaltime }}</div>
+                        <div class="text-xs opacity-50 list-col-wrap">{{ activity.timestamp|naturaltime }}</div>
                     </li>
                 {% endfor %}
             </ul>
