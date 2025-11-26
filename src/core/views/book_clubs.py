@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import QueryDict
+from django.http import HttpResponseForbidden, QueryDict
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
@@ -174,58 +174,6 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
     )
 
 
-@require_GET
-@login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def book_club_manage_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
-    """Render the book club management page.
-
-    Displays forms to add members and manage admin privileges.
-    Form submissions are handled by separate datastar endpoints.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    all_memberships = BookClubMembership.objects.for_book_club(book_club)
-
-    return TemplateResponse(
-        request,
-        "core/book_club_manage.html",
-        {
-            "book_club": book_club,
-            "memberships": all_memberships,
-            "add_member_form": AddMemberForm(),
-            "status_choices": BookClubMembership.Status,
-        },
-    )
-
-
-@require_POST
-@login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def add_member_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
-    """Handle adding a member to the book club via datastar.
-
-    Validates the form, adds the member, and returns an updated members list fragment.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    form = AddMemberForm(request.POST, book_club=book_club)
-
-    if form.is_valid():
-        user = form.cleaned_data["username"]
-        book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
-        messages.success(request, f"{user.username} added to the book club!")
-
-    # Render members-list partial
-    all_memberships = BookClubMembership.objects.for_book_club(book_club)
-    context = {
-        "book_club": book_club,
-        "memberships": all_memberships,
-        "add_member_form": form,
-        "status_choices": BookClubMembership.Status,
-    }
-
-    return TemplateResponse(request, "core/book_club_manage.html", context)
-
-
 @require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
@@ -252,16 +200,16 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
     except BookClubMembership.DoesNotExist:
         messages.error(request, "Member not found.")
 
-    # Render members-list partial
-    all_memberships = BookClubMembership.objects.for_book_club(book_club)
-    context = {
-        "book_club": book_club,
-        "memberships": all_memberships,
-        "add_member_form": AddMemberForm(),
-        "status_choices": BookClubMembership.Status,
-    }
+    # Render members tab with full context
+    username = str(request.user)
+    membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
+    context = book_club.get_detail_context(request, membership)
+    context["active_tab"] = "members"
+    context["members"] = BookClubMembership.objects.for_book_club(book_club)
+    context["add_member_form"] = AddMemberForm()
+    context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_manage.html", context)
+    return TemplateResponse(request, "core/book_club_tabs/members.html", context)
 
 
 @require_http_methods(["PATCH"])
@@ -293,16 +241,14 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
     except BookClubMembership.DoesNotExist:
         messages.error(request, "Member not found.")
 
-    # Render members-list partial
-    all_memberships = BookClubMembership.objects.for_book_club(book_club)
-    context = {
-        "book_club": book_club,
-        "memberships": all_memberships,
-        "add_member_form": AddMemberForm(),
-        "status_choices": BookClubMembership.Status,
-    }
+    # Render members tab with full context
+    context = book_club.get_detail_context(request, membership)
+    context["active_tab"] = "members"
+    context["members"] = BookClubMembership.objects.for_book_club(book_club)
+    context["add_member_form"] = AddMemberForm()
+    context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_manage.html", context)
+    return TemplateResponse(request, "core/book_club_tabs/members.html", context)
 
 
 @require_POST
@@ -338,16 +284,16 @@ def update_member_status_view(request: HttpRequest, book_club_id: str, membershi
         else:
             messages.error(request, "Invalid status value.")
 
-    # Render members-list partial
-    all_memberships = BookClubMembership.objects.for_book_club(book_club)
-    context = {
-        "book_club": book_club,
-        "memberships": all_memberships,
-        "add_member_form": AddMemberForm(),
-        "status_choices": BookClubMembership.Status,
-    }
+    # Render members tab with full context
+    username = str(request.user)
+    membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
+    context = book_club.get_detail_context(request, membership)
+    context["active_tab"] = "members"
+    context["members"] = BookClubMembership.objects.for_book_club(book_club)
+    context["add_member_form"] = AddMemberForm()
+    context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_manage.html", context)
+    return TemplateResponse(request, "core/book_club_tabs/members.html", context)
 
 
 @require_POST
@@ -412,7 +358,7 @@ def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> Http
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def reading_history_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+def book_club_books_history_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
     """Render the full reading history page for a book club.
 
     Shows all books that have been read with member ratings and meeting details.
@@ -682,11 +628,15 @@ def cycle_reset_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     return redirect("book_club_detail", book_club_id=book_club_id)
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_members_tab_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
-    """Render the Members tab of the book club detail page."""
+def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpResponseForbidden | TemplateResponse:
+    """Handle Members tab with full management interface.
+
+    GET: Display members list with management UI for admins
+    POST: Add new member (admin only)
+    """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     username = str(request.user)
     membership = get_object_or_404(
@@ -694,17 +644,47 @@ def book_club_members_tab_view(request: HttpRequest, book_club_id: str) -> Templ
         user__username=username,
         book_club=book_club,
     )
+    is_admin = membership.is_admin
 
+    if request.method == "POST":
+        # Admin-only check
+        if not is_admin:
+            return HttpResponseForbidden("Admin permission required")
+
+        # Add member logic (from add_member_view)
+        form = AddMemberForm(request.POST, book_club=book_club)
+        if form.is_valid():
+            user = form.cleaned_data["username"]
+            book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
+            messages.success(request, f"{user.username} added to the book club!")
+
+        # Return partial update for datastar
+        context = book_club.get_detail_context(request, membership)
+        context["active_tab"] = "members"
+        context["members"] = BookClubMembership.objects.for_book_club(book_club)
+        context["add_member_form"] = form
+        context["status_choices"] = BookClubMembership.Status
+        return TemplateResponse(request, "core/book_club_tabs/members.html", context)
+
+    # GET request - show members tab
     context = book_club.get_detail_context(request, membership)
     context["active_tab"] = "members"
-    context["members_count"] = len(context["members"])
+
+    # Override members with full membership objects (needed for admin actions)
+    context["members"] = BookClubMembership.objects.for_book_club(book_club)
+
+    # Add admin-specific context
+    if is_admin:
+        context["add_member_form"] = AddMemberForm()
+        context["status_choices"] = BookClubMembership.Status
+
     return TemplateResponse(request, "core/book_club_tabs/members.html", context)
 
 
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_books_tab_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+def book_club_books_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
     """Render the Books tab of the book club detail page."""
     book_club = get_object_or_404(BookClub, id=book_club_id)
     username = str(request.user)
@@ -723,7 +703,7 @@ def book_club_books_tab_view(request: HttpRequest, book_club_id: str) -> Templat
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_meetings_tab_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+def book_club_meetings_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
     """Render the Meetings tab of the book club detail page."""
     book_club = get_object_or_404(BookClub, id=book_club_id)
     username = str(request.user)
@@ -737,22 +717,3 @@ def book_club_meetings_tab_view(request: HttpRequest, book_club_id: str) -> Temp
     context["active_tab"] = "meetings"
     context["members_count"] = len(context["members"])
     return TemplateResponse(request, "core/book_club_tabs/meetings.html", context)
-
-
-@require_GET
-@login_required
-@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_settings_tab_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
-    """Render the Settings tab of the book club detail page."""
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
-    membership = get_object_or_404(
-        BookClubMembership,
-        user__username=username,
-        book_club=book_club,
-    )
-
-    context = book_club.get_detail_context(request, membership)
-    context["active_tab"] = "settings"
-    context["members_count"] = len(context["members"])
-    return TemplateResponse(request, "core/book_club_tabs/settings.html", context)
