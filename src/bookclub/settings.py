@@ -34,6 +34,9 @@ env = environ.Env(
     DJANGO_LOG_LEVEL=(str, "INFO"),
     GOOGLE_OAUTH_CLIENT_ID=(str, ""),
     GOOGLE_OAUTH_SECRET=(str, ""),
+    MAILGUN_API_KEY=(str, ""),
+    MAILGUN_SENDER_DOMAIN=(str, ""),
+    DEFAULT_FROM_EMAIL=(str, "noreply@example.com"),
 )
 
 # Read .env file
@@ -61,6 +64,7 @@ INSTALLED_APPS = [
     "daphne",
     "django_browser_reload",
     "compressor",
+    "anymail",
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
@@ -290,3 +294,14 @@ COMPRESS_ENABLED = not DEBUG
 
 # Use offline compression (pre-compress during build for faster startup)
 COMPRESS_OFFLINE = True
+
+# Email
+# https://anymail.dev/en/stable/esps/mailgun/
+
+EMAIL_BACKEND = "anymail.backends.mailgun.EmailBackend"
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
+
+ANYMAIL = {
+    "MAILGUN_API_KEY": env("MAILGUN_API_KEY"),
+    "MAILGUN_SENDER_DOMAIN": env("MAILGUN_SENDER_DOMAIN"),
+}
