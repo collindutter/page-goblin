@@ -76,7 +76,7 @@
             <a href="{% url 'book_club_list' %}" class="text-sm link link-primary">View All</a>
         </div>
         {% if user_clubs %}
-            <div class="gap-4 w-full carousel rounded-box">
+            <div class="gap-4 p-4 w-full carousel rounded-box">
                 {% for club in user_clubs %}
                     <div id="club-{{ club.id }}"
                          class="w-11/12 md:w-[48%] lg:w-[32%] carousel-item">
