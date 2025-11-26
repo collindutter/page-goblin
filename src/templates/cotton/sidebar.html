@@ -5,15 +5,13 @@
            class="lg:hidden drawer-overlay"></label>
     <nav class="flex flex-col p-4 w-80 min-h-full menu bg-base-200"
          aria-label="Main navigation">
-        <div class="mb-8">
-            <a href="/" class="block px-4">
-                <img src="{% static 'images/logo.png' %}"
-                     alt="PageGoblin.club"
-                     width="128"
-                     height="128"
-                     class="h-32">
-            </a>
-        </div>
+        <a href="/" class="block">
+            <img src="{% static 'images/logo-long.png' %}"
+                 alt="PageGoblin.club"
+                 width="192"
+                 height="128"
+                 class="mx-auto h-32">
+        </a>
         {% if user.is_authenticated %}
             <ul class="flex-1">
                 <li>
