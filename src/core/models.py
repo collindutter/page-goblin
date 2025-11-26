@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import random
+import secrets
 import urllib.parse
 import uuid
 from collections import defaultdict
@@ -106,7 +107,8 @@ class BookClubManager(models.Manager["BookClub"]):
             The created book club instance.
         """
         with transaction.atomic():
-            book_club = self.create(name=name)
+            shortcode = BookClub.generate_unique_shortcode()
+            book_club = self.create(name=name, shortcode=shortcode)
             BookClubConfiguration.objects.create(
                 book_club=book_club,
             )
@@ -121,8 +123,18 @@ class BookClubManager(models.Manager["BookClub"]):
 class BookClub(TimestampedModel):
     """Book club model."""
 
+    # Character set for shortcode generation (excludes confusing characters: 0, O, 1, I, l)
+    SHORTCODE_CHARSET: ClassVar[str] = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+    SHORTCODE_LENGTH: ClassVar[int] = 6
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=255)
+    shortcode = models.CharField(
+        max_length=6,
+        unique=True,
+        db_index=True,
+        help_text="Unique 6-character code for joining this book club",
+    )
     members = models.ManyToManyField(
         User,
         through="BookClubMembership",
@@ -153,6 +165,27 @@ class BookClub(TimestampedModel):
     def __str__(self) -> str:
         """Return string representation."""
         return self.name
+
+    @classmethod
+    def generate_unique_shortcode(cls) -> str:
+        """Generate a globally unique shortcode for a book club.
+
+        Uses cryptographically secure random generation with collision detection.
+
+        Returns:
+            A unique 6-character shortcode.
+
+        Raises:
+            RuntimeError: If unable to generate a unique code after 10 attempts.
+        """
+        max_attempts = 10
+        for _attempt in range(max_attempts):
+            shortcode = "".join(secrets.choice(cls.SHORTCODE_CHARSET) for _ in range(cls.SHORTCODE_LENGTH))
+            if not cls.objects.filter(shortcode=shortcode).exists():
+                return shortcode
+
+        msg = "Unable to generate unique shortcode after maximum attempts"
+        raise RuntimeError(msg)
 
     def add_member(
         self,
