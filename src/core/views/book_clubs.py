@@ -404,7 +404,7 @@ def book_club_books_history_view(request: HttpRequest, book_club_id: str) -> Tem
 def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpResponse | TemplateResponse:
     """Rate the current book for the authenticated user.
 
-    Expects a 'rating' POST parameter with a value between 1.0 and 10.0.
+    Expects a 'rating' POST parameter with a value between 0.5 and 5.0.
     Creates or updates a BookClubRating entry. Rating a book implicitly
     marks it as read.
 
@@ -464,9 +464,9 @@ def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpRespo
     )
 
     if created:
-        messages.success(request, f"Rated '{book_club.current_book.title}' {rating_value}/10!")
+        messages.success(request, f"Rated '{book_club.current_book.title}' {rating_value}/5!")
     else:
-        messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_value}/10!")
+        messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_value}/5!")
 
     return redirect("book_club_detail", book_club_id=book_club_id)
 
@@ -478,7 +478,7 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
     """Rate any book from a past meeting.
 
     This allows users to rate books they've read from any meeting (not just the current book).
-    Expects a 'rating' POST parameter with a value between 1.0 and 10.0.
+    Expects a 'rating' POST parameter with a value between 0.5 and 5.0.
     Creates or updates a BookClubRating entry.
 
     Returns redirect to the referring page or book club detail page.
@@ -505,9 +505,9 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
     )
 
     if created:
-        messages.success(request, f"Rated '{meeting.book.title}' {rating_value}/10!")
+        messages.success(request, f"Rated '{meeting.book.title}' {rating_value}/5!")
     else:
-        messages.success(request, f"Updated your rating for '{meeting.book.title}' to {rating_value}/10!")
+        messages.success(request, f"Updated your rating for '{meeting.book.title}' to {rating_value}/5!")
 
     # Redirect back to the referring page
     referer = request.META.get("HTTP_REFERER")

@@ -16,51 +16,55 @@
                                     {# User has marked as read #}
                                     {% if user_reading_status.rating %}
                                         {# User has rated the book #}
-                                        <div class="flex gap-4 items-center">
-                                            <div class="flex gap-2 items-center">
-                                                <span class="badge badge-success badge-sm">Read</span>
-                                                <span class="text-sm opacity-90">Your rating: {{ user_reading_status.rating }}/10</span>
-                                            </div>
+                                        <div class="flex flex-wrap gap-3 items-start">
+                                            <span class="badge badge-success badge-sm">Read</span>
+                                            <span class="text-sm leading-8 opacity-90">Your rating: {{ user_reading_status.rating }}/5</span>
                                             {# Update rating form #}
                                             <form method="post"
                                                   data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
-                                                  class="flex gap-2 items-center">
-                                                {% csrf_token %}
-                                                {{ rate_form.rating }}
+                                                  class="flex gap-3 items-start">
+                                                <div class="py-1">
+                                                    {% csrf_token %}
+                                                    {{ rate_form.rating }}
+                                                </div>
                                                 <button type="submit" class="btn btn-sm btn-ghost">Update Rating</button>
                                             </form>
                                         </div>
                                     {% else %}
                                         {# User has marked as read but not rated #}
-                                        <div class="flex gap-4 items-center">
+                                        <div class="flex flex-wrap gap-3 items-start">
                                             <span class="badge badge-success badge-sm">Read</span>
                                             <form method="post"
                                                   data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
-                                                  class="flex gap-2 items-center">
-                                                {% csrf_token %}
-                                                <label class="text-sm opacity-90">Rate this book:</label>
-                                                {{ rate_form.rating }}
+                                                  class="flex gap-3 items-start">
+                                                <div class="py-1">
+                                                    {% csrf_token %}
+                                                    {{ rate_form.rating }}
+                                                </div>
                                                 <button type="submit" class="btn btn-sm btn-ghost">Submit Rating</button>
                                             </form>
                                         </div>
                                     {% endif %}
                                 {% else %}
                                     {# User has not marked as read #}
-                                    <form method="post"
-                                          data-on:submit="@post('{% url 'mark_current_book_read' book_club.id %}', {contentType: 'form'})"
-                                          class="inline">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-sm btn-ghost">Mark as Read</button>
-                                    </form>
-                                    <span class="mx-2 opacity-70">or</span>
-                                    <form method="post"
-                                          data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
-                                          class="inline-flex gap-2 items-center">
-                                        {% csrf_token %}
-                                        <label class="text-sm opacity-90">Rate directly:</label>
-                                        {{ rate_form.rating.as_field_group }}
-                                        <button type="submit" class="btn btn-sm btn-ghost">Submit Rating</button>
-                                    </form>
+                                    <div class="flex flex-wrap gap-3 items-start">
+                                        <form method="post"
+                                              data-on:submit="@post('{% url 'mark_current_book_read' book_club.id %}', {contentType: 'form'})"
+                                              class="inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-ghost">Mark as Read</button>
+                                        </form>
+                                        <span class="leading-8 opacity-70">or</span>
+                                        <form method="post"
+                                              data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
+                                              class="flex gap-3 items-start">
+                                            <div class="py-1">
+                                                {% csrf_token %}
+                                                {{ rate_form.rating }}
+                                            </div>
+                                            <button type="submit" class="btn btn-sm btn-ghost">Submit Rating</button>
+                                        </form>
+                                    </div>
                                 {% endif %}
                             {% else %}
                                 {# No meeting scheduled for current book #}

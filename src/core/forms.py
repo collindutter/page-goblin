@@ -10,6 +10,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from core import widgets
 from core.models import (
     BookClubConfiguration,
     BookClubMembership,
@@ -761,32 +762,26 @@ class MarkBookReadForm(forms.Form):
 
 
 class RateBookForm(forms.Form):
-    """Form for rating a book on a scale of 1.0 to 10.0.
+    """Form for rating a book on a scale of 0.5 to 5.0.
 
     Validates that the rating is within the valid range and has
-    at most one decimal place.
+    at most one decimal place. Uses a 5-star rating widget with
+    half-star support.
     """
 
     rating = forms.DecimalField(
-        max_digits=3,
+        max_digits=2,
         decimal_places=1,
-        min_value=1.0,
-        max_value=10.0,
+        min_value=0.5,
+        max_value=5.0,
         required=True,
         error_messages={
             "required": "Rating is required.",
-            "min_value": "Rating must be at least 1.0.",
-            "max_value": "Rating cannot exceed 10.0.",
-            "invalid": "Please enter a valid rating (e.g., 7.5).",
+            "min_value": "Rating must be at least 0.5.",
+            "max_value": "Rating cannot exceed 5.0.",
+            "invalid": "Please enter a valid rating (e.g., 3.5).",
         },
-        widget=forms.NumberInput(
-            attrs={
-                "min": "1",
-                "max": "10",
-                "step": "0.1",
-                "placeholder": "1.0 - 10.0",
-            }
-        ),
+        widget=widgets.StarRatingWidget(),
     )
 
 
