@@ -106,7 +106,7 @@
                                    target="_blank"
                                    rel="noopener noreferrer"
                                    class="gap-2 btn btn-success btn-outline">
-                                    View on external site
+                                    View on {{ winner.book.url_site_name }}
                                     <svg xmlns="http://www.w3.org/2000/svg"
                                          fill="none"
                                          viewBox="0 0 24 24"
@@ -186,7 +186,7 @@
                                             <a href="{{ option.book.url }}"
                                                target="_blank"
                                                rel="noopener noreferrer"
-                                               class="text-sm link link-primary">View on external site →</a>
+                                               class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
                                         {% endif %}
                                     </div>
                                 </div>
@@ -229,7 +229,7 @@
                                             <a href="{{ option.book.url }}"
                                                target="_blank"
                                                rel="noopener noreferrer"
-                                               class="text-sm link link-primary">View on external site →</a>
+                                               class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
                                         {% endif %}
                                     </div>
                                 </div>
@@ -276,7 +276,7 @@
                                                     <a href="{{ option.book.url }}"
                                                        target="_blank"
                                                        rel="noopener noreferrer"
-                                                       class="text-sm link link-primary">View on external site →</a>
+                                                       class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
                                                 {% endif %}
                                             </div>
                                         </div>
@@ -313,7 +313,7 @@
                                                         <a href="{{ option.book.url }}"
                                                            target="_blank"
                                                            rel="noopener noreferrer"
-                                                           class="text-sm link link-primary">View on external site →</a>
+                                                           class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
                                                     {% endif %}
                                                 </div>
                                                 <svg xmlns="http://www.w3.org/2000/svg"
@@ -340,7 +340,7 @@
                                                         <a href="{{ option.book.url }}"
                                                            target="_blank"
                                                            rel="noopener noreferrer"
-                                                           class="text-sm link link-primary">View on external site →</a>
+                                                           class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
                                                     {% endif %}
                                                 </div>
                                                 <svg xmlns="http://www.w3.org/2000/svg"
@@ -409,7 +409,7 @@
                                             <a href="{{ suggestion.book.url }}"
                                                target="_blank"
                                                rel="noopener noreferrer"
-                                               class="text-sm link link-primary">View on external site →</a>
+                                               class="text-sm link link-primary">View on {{ suggestion.book.url_site_name }} →</a>
                                         {% endif %}
                                         {# Edit/Delete buttons #}
                                         <div class="flex gap-2 mt-3">
