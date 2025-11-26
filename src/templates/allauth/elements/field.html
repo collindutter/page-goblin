@@ -78,7 +78,7 @@
         {% if attrs.errors %}
             {% for error in attrs.errors %}<div class="mt-2 text-sm text-error" role="alert">{{ error }}</div>{% endfor %}
         {% endif %}
-        {% if slots.help_text %}
+        {% if slots.help_text and attrs.type != "password" %}
             <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
         {% endif %}
     </div>
