@@ -39,7 +39,7 @@
                             </div>
                             {% if not entry.user_has_rated %}
                                 <div class="p-4 mb-4 rounded-lg border bg-base-200 border-base-300">
-                                    <h3 class="mb-2 text-sm font-semibold">Rate this book</h3>
+                                    <h3 class="text-sm font-semibold">Rate this book</h3>
                                     <form method="post"
                                           action="{% url 'rate_book' book_club.id entry.meeting.id %}"
                                           class="flex gap-2 items-center">
@@ -56,7 +56,7 @@
                                     </form>
                                 </div>
                             {% endif %}
-                            <h3 class="mb-3 text-sm font-semibold opacity-80">Member Ratings</h3>
+                            <h3 class="text-sm font-semibold opacity-80">Member Ratings</h3>
                             {% if entry.ratings %}
                                 <div class="overflow-x-auto">
                                     <table class="table table-sm table-zebra">

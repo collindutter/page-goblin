@@ -3,10 +3,10 @@
 {% block content %}
     <div class="space-y-6">
         {# Header #}
-        <h1 class="mb-4 text-3xl font-bold md:mb-8">Dashboard</h1>
+        <h1 class="text-3xl font-bold">Dashboard</h1>
         {# What Needs Your Attention #}
         {% if active_polls or upcoming_meetings or unrated_meetings %}
-            <h2 class="mb-4 text-2xl font-bold">What Needs Your Attention</h2>
+            <h2 class="text-2xl font-bold">What Needs Your Attention</h2>
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
                 {% if active_polls %}
@@ -94,7 +94,7 @@
         {% endif %}
         {# Recent Activity #}
         {% if recent_activity %}
-            <h2 class="mb-4 text-2xl font-bold">Recent Activity</h2>
+            <h2 class="text-2xl font-bold">Recent Activity</h2>
             <c-activity_feed :activities="recent_activity|slice:':5'" />
         {% endif %}
     </div>
