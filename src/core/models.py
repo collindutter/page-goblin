@@ -2341,6 +2341,38 @@ class BookClubPoll(TimestampedModel):
             action_object=self.book_club,
         )
 
+    def close_poll_early(self, closed_by_user: User) -> None:
+        """Close an active poll early (admin action).
+
+        This method allows admins to manually close an active poll before the scheduled
+        close time. The poll will be set to CLOSED status and can be finalized like any
+        normally completed poll. Can only close ACTIVE polls that have at least one vote.
+
+        Args:
+            closed_by_user: The user who is closing the poll early.
+
+        Raises:
+            ValueError: If the poll is not ACTIVE or has no votes.
+        """
+        if self.status != self.Status.ACTIVE:
+            msg = f"Cannot close poll early with status {self.status}. Poll must be ACTIVE."
+            raise ValueError(msg)
+
+        if not self.votes.exists():
+            msg = "Cannot close poll early. Poll must have at least one vote."
+            raise ValueError(msg)
+
+        self.status = self.Status.CLOSED
+        self.save(update_fields=["status"])
+
+        # Log activity
+        action.send(
+            closed_by_user,
+            verb="ended poll early",
+            target=self,
+            action_object=self.book_club,
+        )
+
     def calculate_winner(self) -> BookClubPollOption | None:
         """Calculate the winning option based on voting type.
 
