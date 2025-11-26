@@ -51,9 +51,7 @@
                                             {% endif %}
                                         </td>
                                         <td>
-                                            {% if member.user.username == user.username %}
-                                                <span class="text-xs opacity-50">You</span>
-                                            {% else %}
+                                            {% if member.user.username != user.username %}
                                                 <div class="dropdown dropdown-end">
                                                     <div tabindex="0" role="button" class="btn btn-outline btn-xs">
                                                         Actions
