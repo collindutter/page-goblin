@@ -51,44 +51,63 @@
                                             {% endif %}
                                         </td>
                                         <td>
-                                            <div class="flex flex-wrap gap-1">
-                                                {# Admin action buttons #}
-                                                {% if not member.is_admin %}
-                                                    <button type="button"
-                                                            class="btn btn-outline btn-xs"
-                                                            data-on:click="@patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                        Make Admin
-                                                    </button>
-                                                {% elif member.user.username != user.username %}
-                                                    <button type="button"
-                                                            class="btn btn-outline btn-xs"
-                                                            data-on:click="@patch('{% url 'remove_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                        Remove Admin
-                                                    </button>
-                                                {% else %}
-                                                    <span class="text-xs opacity-50">You</span>
-                                                {% endif %}
-                                                {# Status toggle buttons #}
-                                                {% if member.user.username != user.username %}
-                                                    {% if member.status == status_choices.GOOD %}
-                                                        <form method="post"
-                                                              class="inline"
-                                                              data-on:submit="@post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
-                                                            {% csrf_token %}
-                                                            <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
-                                                            <button type="submit" class="btn btn-error btn-xs">Mark as Bad</button>
-                                                        </form>
-                                                    {% elif member.status == status_choices.BAD %}
-                                                        <form method="post"
-                                                              class="inline"
-                                                              data-on:submit="@post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
-                                                            {% csrf_token %}
-                                                            <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
-                                                            <button type="submit" class="btn btn-success btn-xs">Mark as Good</button>
-                                                        </form>
-                                                    {% endif %}
-                                                {% endif %}
-                                            </div>
+                                            {% if member.user.username == user.username %}
+                                                <span class="text-xs opacity-50">You</span>
+                                            {% else %}
+                                                <div class="dropdown dropdown-end">
+                                                    <div tabindex="0" role="button" class="btn btn-outline btn-xs">
+                                                        Actions
+                                                        <svg class="fill-current"
+                                                             xmlns="http://www.w3.org/2000/svg"
+                                                             width="12"
+                                                             height="12"
+                                                             viewBox="0 0 24 24">
+                                                            <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" />
+                                                        </svg>
+                                                    </div>
+                                                    <ul tabindex="0"
+                                                        class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-[1]">
+                                                        {# Admin action #}
+                                                        {% if not member.is_admin %}
+                                                            <li>
+                                                                <button type="button"
+                                                                        class="text-left"
+                                                                        data-on:click="@patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                                    Make Admin
+                                                                </button>
+                                                            </li>
+                                                        {% else %}
+                                                            <li>
+                                                                <button type="button"
+                                                                        class="text-left"
+                                                                        data-on:click="@patch('{% url 'remove_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                                    Remove Admin
+                                                                </button>
+                                                            </li>
+                                                        {% endif %}
+                                                        {# Status toggle action #}
+                                                        {% if member.status == status_choices.GOOD %}
+                                                            <li>
+                                                                <form method="post"
+                                                                      data-on:submit="@post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                                                    {% csrf_token %}
+                                                                    <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
+                                                                    <button type="submit" class="w-full text-left text-error">Mark as Bad</button>
+                                                                </form>
+                                                            </li>
+                                                        {% elif member.status == status_choices.BAD %}
+                                                            <li>
+                                                                <form method="post"
+                                                                      data-on:submit="@post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                                                    {% csrf_token %}
+                                                                    <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
+                                                                    <button type="submit" class="w-full text-left text-success">Mark as Good</button>
+                                                                </form>
+                                                            </li>
+                                                        {% endif %}
+                                                    </ul>
+                                                </div>
+                                            {% endif %}
                                         </td>
                                     {% else %}
                                         <td class="text-sm opacity-70">{{ member.joined_at|date:"M d, Y" }}</td>
