@@ -2,7 +2,6 @@
 {% block content %}
     <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" />
     <c-join_code_banner />
-    <c-current_book_banner />
     {# Tab Navigation #}
     {% url 'book_club_detail' book_club.id as overview_url %}
     {% url 'book_club_members_tab' book_club.id as members_url %}
