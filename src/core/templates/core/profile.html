@@ -1,50 +1,40 @@
-{% extends "base.html" %}
+{% extends "core/base_manage_profile.html" %}
 {% load partials %}
 {% block content %}
-    <div class="shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">Profile</h2>
-            <div id="profile-info">
-                <div>
-                    <label class="label">
-                        <span class="font-semibold label-text">Username</span>
-                    </label>
-                    <p class="text-lg text-base-content">{{ user.username }}</p>
-                    <p class="mt-1 text-sm opacity-60">Username cannot be changed</p>
-                </div>
-                {% if user.email %}
-                    <div>
-                        <label class="label">
-                            <span class="font-semibold label-text">Email</span>
-                        </label>
-                        <p class="text-lg text-base-content">{{ user.email }}</p>
-                    </div>
-                {% endif %}
-                <div class="divider"></div>
-                <form method="post"
-                      data-on:submit="@post('{% url 'account_profile' %}', {contentType: 'form'})">
-                    {% csrf_token %}
-                    {{ form }}
-                    <div class="flex gap-2">
-                        <button type="submit" class="btn btn-primary">Save Changes</button>
-                    </div>
-                </form>
-            </div>
-            <div class="divider"></div>
-            <div class="flex justify-between card-actions">
-                {% url 'account_email' as email_url_ %}
-                {% url 'socialaccount_connections' as socialaccount_url_ %}
-                {% if email_url_ or socialaccount_url_ %}
-                    <a href="{% if email_url_ %}{{ email_url_ }}{% else %}{{ socialaccount_url_ }}{% endif %}"
-                       class="btn btn-neutral">Manage Account</a>
-                {% endif %}
-                <form method="post"
-                      data-on:submit="@post('{% url 'account_logout' %}', {contentType: 'form'})"
-                      class="inline">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-outline btn-error">Sign Out</button>
-                </form>
-            </div>
+    <h2 class="card-title">Profile</h2>
+    <div id="profile-info">
+        <div>
+            <label class="label">
+                <span class="font-semibold label-text">Username</span>
+            </label>
+            <p class="text-lg text-base-content">{{ user.username }}</p>
+            <p class="mt-1 text-sm opacity-60">Username cannot be changed</p>
         </div>
+        {% if user.email %}
+            <div>
+                <label class="label">
+                    <span class="font-semibold label-text">Email</span>
+                </label>
+                <p class="text-lg text-base-content">{{ user.email }}</p>
+            </div>
+        {% endif %}
+        <div class="divider"></div>
+        <form method="post"
+              data-on:submit="@post('{% url 'account_profile' %}', {contentType: 'form'})">
+            {% csrf_token %}
+            {{ form }}
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+    <div class="divider"></div>
+    <div class="flex justify-end card-actions">
+        <form method="post"
+              data-on:submit="@post('{% url 'account_logout' %}', {contentType: 'form'})"
+              class="inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline btn-error">Sign Out</button>
+        </form>
     </div>
 {% endblock content %}
