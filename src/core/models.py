@@ -3036,7 +3036,7 @@ class BookClubRating(models.Model):
     """User rating for a book club meeting.
 
     The rating field can be null, which indicates the user has marked the book as read
-    but hasn't provided a rating yet. When rating is set, it must be between 1.0 and 10.0
+    but hasn't provided a rating yet. When rating is set, it must be between 0.5 and 5.0
     with a maximum of one decimal place.
     """
 
@@ -3054,8 +3054,8 @@ class BookClubRating(models.Model):
         null=True,
         blank=True,
         validators=[
-            MinValueValidator(Decimal("1.0")),
-            MaxValueValidator(Decimal("10.0")),
+            MinValueValidator(Decimal("0.5")),
+            MaxValueValidator(Decimal("5.0")),
         ],
     )
     created_at = models.DateTimeField(auto_now_add=True)
@@ -3118,7 +3118,7 @@ class BookClubRating(models.Model):
         Args:
             meeting: The meeting to rate.
             user: The user providing the rating.
-            rating_value: The rating value (1.0-10.0).
+            rating_value: The rating value (0.5-5.0).
 
         Returns:
             Tuple of (rating, created) where created is True if a new rating was created.

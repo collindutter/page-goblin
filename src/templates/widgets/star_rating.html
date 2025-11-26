@@ -1,0 +1,17 @@
+<div class="rating rating-half rating-lg">
+    {# Hidden radio for clearing selection #}
+    <input type="radio"
+           name="{{ widget.name }}"
+           class="rating-hidden"
+           value=""
+           {% if not widget.value %}checked{% endif %}>
+    {# 10 half-star radio inputs #}
+    {% for star in widget.star_options %}
+        <input type="radio"
+               name="{{ widget.name }}"
+               class="mask mask-star-2 {{ star.mask_class }} bg-yellow-400"
+               value="{{ star.value }}"
+               aria-label="{{ star.aria_label }}"
+               {% if star.checked %}checked{% endif %}>
+    {% endfor %}
+</div>

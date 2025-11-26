@@ -408,9 +408,9 @@ class Command(BaseCommand):
             if random.random() < UNRATED_BOOK_PROBABILITY:  # noqa: S311
                 rating_value = None
             else:
-                # Generate realistic ratings (skewed toward 6-8)
-                rating_value = round(random.gauss(7.0, 1.5), 1)
-                rating_value = max(1.0, min(10.0, rating_value))  # Clamp to valid range
+                # Generate realistic ratings (skewed toward 3-4)
+                rating_value = round(random.gauss(3.5, 0.75), 1)
+                rating_value = max(0.5, min(5.0, rating_value))  # Clamp to valid range
 
             BookClubRating.objects.create(
                 meeting=meeting,
