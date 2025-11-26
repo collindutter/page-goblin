@@ -556,6 +556,9 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
     )
     user = request.user
 
+    # Process poll status transitions (draft→active/cancelled, active→closed)
+    BookClubPoll.objects.filter(book_club=book_club).process_status_transitions()
+
     # Get the poll with prefetched options
     poll = get_object_or_404(
         BookClubPoll.objects.with_options(),

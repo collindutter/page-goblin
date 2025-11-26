@@ -30,8 +30,21 @@
             <span>Voting is now open! Cast your vote before {{ poll.poll_closes_at|date:"M d, Y g:i A" }}.</span>
         </div>
     {% endif %}
+    {# Poll Cancelled - No Options #}
+    {% if poll.is_cancelled %}
+        <div class="mb-6 alert alert-warning">
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 fill="none"
+                 viewBox="0 0 24 24"
+                 class="w-6 h-6 stroke-current shrink-0">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
+                </path>
+            </svg>
+            <span>This poll was cancelled because no book options were submitted before voting was scheduled to begin.</span>
+        </div>
+    {% endif %}
     {# Poll Closed - Show Winner #}
-    {% if is_closed %}
+    {% if is_closed and not poll.is_cancelled %}
         <div class="shadow-xl card bg-base-100">
             <div class="card-body">
                 <h2 class="card-title">Poll Results</h2>
@@ -112,23 +125,25 @@
                 {% endif %}
                 {# Admin and Poll Owner Controls #}
                 {% if is_admin or poll.owned_by_user == request.user %}
-                    <div class="mt-6 card-actions">
-                        <a href="{% url 'poll_manage' book_club.id poll.id %}"
-                           class="btn btn-outline">Manage Poll</a>
-                        {# Only admins can finalize polls #}
-                        {% if is_admin and winner %}
-                            {% if book_club.current_book and winner.book.id == book_club.current_book.id %}
-                                <button type="button" class="btn btn-primary" disabled>Already Current Book</button>
-                            {% else %}
-                                <form method="post"
-                                      action="{% url 'poll_finalize' book_club.id poll.id %}"
-                                      class="inline">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-primary">Set as Current Book</button>
-                                </form>
+                    {% if not poll.is_cancelled %}
+                        <div class="mt-6 card-actions">
+                            <a href="{% url 'poll_manage' book_club.id poll.id %}"
+                               class="btn btn-outline">Manage Poll</a>
+                            {# Only admins can finalize polls #}
+                            {% if is_admin and winner %}
+                                {% if book_club.current_book and winner.book.id == book_club.current_book.id %}
+                                    <button type="button" class="btn btn-primary" disabled>Already Current Book</button>
+                                {% else %}
+                                    <form method="post"
+                                          action="{% url 'poll_finalize' book_club.id poll.id %}"
+                                          class="inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-primary">Set as Current Book</button>
+                                    </form>
+                                {% endif %}
                             {% endif %}
-                        {% endif %}
-                    </div>
+                        </div>
+                    {% endif %}
                 {% endif %}
             </div>
         </div>
@@ -139,9 +154,11 @@
                 <div class="flex justify-between items-center mb-4">
                     <h2 class="card-title">Book Options</h2>
                     {# Admin and Poll Owner Controls #}
-                    {% if is_admin or poll.owned_by_user == request.user %}
-                        <a href="{% url 'poll_manage' book_club.id poll.id %}"
-                           class="btn btn-outline btn-sm">Manage Poll</a>
+                    {% if not poll.is_cancelled %}
+                        {% if is_admin or poll.owned_by_user == request.user %}
+                            <a href="{% url 'poll_manage' book_club.id poll.id %}"
+                               class="btn btn-outline btn-sm">Manage Poll</a>
+                        {% endif %}
                     {% endif %}
                 </div>
                 {# User Has Already Voted and Not Editing #}

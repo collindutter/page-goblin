@@ -513,7 +513,11 @@
                     <div class="p-4 rounded-lg bg-base-200">
                         <div class="mb-2">
                             <span class="badge badge-sm badge-primary">Most Recent</span>
-                            <span class="ml-2 text-xs opacity-70">Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y g:i A" }}</span>
+                            {% if most_recent_closed_poll.is_cancelled %}
+                                <span class="ml-2 text-xs opacity-70 text-warning">Cancelled</span>
+                            {% else %}
+                                <span class="ml-2 text-xs opacity-70">Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y g:i A" }}</span>
+                            {% endif %}
                         </div>
                         <div class="flex gap-2 mb-4">
                             <span class="badge badge-sm">{{ most_recent_closed_poll.get_voting_type_display }}</span>

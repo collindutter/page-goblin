@@ -59,6 +59,9 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             )
         )
 
+        # Process poll status transitions for all user's book clubs
+        BookClubPoll.objects.filter(book_club__members=request.user).process_status_transitions()
+
         # Get active polls where user hasn't voted
         user_votes_subquery = BookClubPollVote.objects.filter(
             poll=OuterRef("pk"),
