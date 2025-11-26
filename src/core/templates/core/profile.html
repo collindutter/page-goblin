@@ -4,7 +4,7 @@
     <div class="shadow card card-border bg-base-100">
         <div class="card-body">
             <h2 class="card-title">Profile</h2>
-            <div id="profile-info" class="space-y-4">
+            <div id="profile-info">
                 <div>
                     <label class="label">
                         <span class="font-semibold label-text">Username</span>
@@ -22,8 +22,7 @@
                 {% endif %}
                 <div class="divider"></div>
                 <form method="post"
-                      data-on:submit="@post('{% url 'account_profile' %}', {contentType: 'form'})"
-                      class="space-y-4">
+                      data-on:submit="@post('{% url 'account_profile' %}', {contentType: 'form'})">
                     {% csrf_token %}
                     <div>
                         <label for="{{ form.first_name.id_for_label }}" class="label">

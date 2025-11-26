@@ -18,55 +18,53 @@
     </c-page-header>
     {# Proposals List #}
     {% if proposals %}
-        <div class="space-y-4">
-            {% for proposal in proposals %}
-                <div class="shadow card card-border bg-base-100">
-                    <div class="card-body">
-                        <div class="flex justify-between items-start">
-                            <div class="flex-1">
-                                <h2 class="card-title">
-                                    {{ proposal.title }}
-                                    {% if proposal.status == 'open' %}
-                                        <span class="badge badge-success badge-sm">Open</span>
-                                    {% elif proposal.status == 'scheduled' %}
-                                        <span class="badge badge-info badge-sm">Scheduled</span>
-                                    {% elif proposal.status == 'cancelled' %}
-                                        <span class="badge badge-error badge-sm">Cancelled</span>
-                                    {% else %}
-                                        <span class="badge badge-ghost badge-sm">Draft</span>
-                                    {% endif %}
-                                </h2>
-                                {% if proposal.description %}<p class="mt-2 text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
-                                <div class="grid grid-cols-2 gap-6 mt-4 md:grid-cols-4">
-                                    <div>
-                                        <div class="text-xs opacity-60">Date Range</div>
-                                        <div class="text-sm font-semibold">{{ proposal.date_start|date:"M d" }} - {{ proposal.date_end|date:"M d, Y" }}</div>
-                                    </div>
-                                    <div>
-                                        <div class="text-xs opacity-60">Time Range</div>
-                                        <div class="text-sm font-semibold">{{ proposal.time_start|date:"g:i A" }} - {{ proposal.time_end|date:"g:i A" }}</div>
-                                    </div>
-                                    <div>
-                                        <div class="text-xs opacity-60">Created By</div>
-                                        <div class="text-sm font-semibold">{{ proposal.created_by.username }}</div>
-                                    </div>
+        {% for proposal in proposals %}
+            <div class="shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <h2 class="card-title">
+                                {{ proposal.title }}
+                                {% if proposal.status == 'open' %}
+                                    <span class="badge badge-success badge-sm">Open</span>
+                                {% elif proposal.status == 'scheduled' %}
+                                    <span class="badge badge-info badge-sm">Scheduled</span>
+                                {% elif proposal.status == 'cancelled' %}
+                                    <span class="badge badge-error badge-sm">Cancelled</span>
+                                {% else %}
+                                    <span class="badge badge-ghost badge-sm">Draft</span>
+                                {% endif %}
+                            </h2>
+                            {% if proposal.description %}<p class="mt-2 text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
+                            <div class="grid grid-cols-2 gap-6 mt-4 md:grid-cols-4">
+                                <div>
+                                    <div class="text-xs opacity-60">Date Range</div>
+                                    <div class="text-sm font-semibold">{{ proposal.date_start|date:"M d" }} - {{ proposal.date_end|date:"M d, Y" }}</div>
+                                </div>
+                                <div>
+                                    <div class="text-xs opacity-60">Time Range</div>
+                                    <div class="text-sm font-semibold">{{ proposal.time_start|date:"g:i A" }} - {{ proposal.time_end|date:"g:i A" }}</div>
+                                </div>
+                                <div>
+                                    <div class="text-xs opacity-60">Created By</div>
+                                    <div class="text-sm font-semibold">{{ proposal.created_by.username }}</div>
                                 </div>
                             </div>
                         </div>
-                        <div class="card-actions">
-                            <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
-                               class="btn btn-primary btn-sm">
-                                {% if proposal.status == 'open' %}
-                                    Mark Availability
-                                {% else %}
-                                    View Details
-                                {% endif %}
-                            </a>
-                        </div>
+                    </div>
+                    <div class="card-actions">
+                        <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
+                           class="btn btn-primary btn-sm">
+                            {% if proposal.status == 'open' %}
+                                Mark Availability
+                            {% else %}
+                                View Details
+                            {% endif %}
+                        </a>
                     </div>
                 </div>
-            {% endfor %}
-        </div>
+            </div>
+        {% endfor %}
     {% else %}
         <div class="shadow card card-border bg-base-100">
             <div class="text-center card-body">
