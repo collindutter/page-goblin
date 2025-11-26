@@ -81,7 +81,9 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
         if not book_club.is_admin(request.user):  # type: ignore[arg-type]
             messages.error(request, "You don't have permission to change the current book.")
             context = book_club.get_detail_context(request, membership)
-            return TemplateResponse(request, "core/book_club_detail.html", context)
+            context["active_tab"] = "overview"
+            context["members_count"] = len(context["members"])
+            return TemplateResponse(request, "core/book_club_tabs/overview.html", context)
 
         # Parse PATCH data from request body
         try:
@@ -90,7 +92,9 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
         except UnicodeDecodeError:
             messages.error(request, "Invalid request data.")
             context = book_club.get_detail_context(request, membership)
-            return TemplateResponse(request, "core/book_club_detail.html", context)
+            context["active_tab"] = "overview"
+            context["members_count"] = len(context["members"])
+            return TemplateResponse(request, "core/book_club_tabs/overview.html", context)
 
         # If current_book is empty or "null", clear the current book
         if not book_id or book_id.lower() == "null":
@@ -107,7 +111,9 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
                     messages.error(request, "You must be an admin to clear the current book.")
 
             context = book_club.get_detail_context(request, membership)
-            return TemplateResponse(request, "core/book_club_detail.html", context)
+            context["active_tab"] = "overview"
+            context["members_count"] = len(context["members"])
+            return TemplateResponse(request, "core/book_club_tabs/overview.html", context)
 
         # Otherwise, set the specified book as current
         logger.info("Setting current book to ID %s for book club %s by user %s", book_id, book_club.id, username)
@@ -124,11 +130,15 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             messages.error(request, "You don't have permission to change the current book.")
 
         context = book_club.get_detail_context(request, membership)
-        return TemplateResponse(request, "core/book_club_detail.html", context)
+        context["active_tab"] = "overview"
+        context["members_count"] = len(context["members"])
+        return TemplateResponse(request, "core/book_club_tabs/overview.html", context)
 
     # Handle GET request - gather context and render template
     context = book_club.get_detail_context(request, membership)
-    return TemplateResponse(request, "core/book_club_detail.html", context)
+    context["active_tab"] = "overview"
+    context["members_count"] = len(context["members"])
+    return TemplateResponse(request, "core/book_club_tabs/overview.html", context)
 
 
 @require_http_methods(["GET", "POST"])
@@ -396,26 +406,7 @@ def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> Http
         messages.info(request, "You've already marked this book as read.")
         return redirect("book_club_detail", book_club_id=book_club_id)
 
-    # Get updated status for partial
-    user_reading_status = BookClubRating.objects.get(
-        meeting=current_book_meeting,
-        rated_by_user=request.user,
-    )
-    rate_form = RateBookForm()
-
-    # Return the partial update
-    return TemplateResponse(
-        request,
-        "core/book_club_detail.html",
-        {
-            "book_club": book_club,
-            "current_book": book_club.current_book,
-            "current_book_meeting": current_book_meeting,
-            "user_reading_status": user_reading_status,
-            "rate_form": rate_form,
-            "is_admin": book_club.memberships.filter(user=request.user, is_admin=True).exists(),
-        },
-    )
+    return redirect("book_club_detail", book_club_id=book_club_id)
 
 
 @require_GET
@@ -523,26 +514,7 @@ def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpRespo
     else:
         messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_value}/10!")
 
-    # Get updated status for partial
-    user_reading_status = BookClubRating.objects.get(
-        meeting=meeting,
-        rated_by_user=request.user,
-    )
-    rate_form = RateBookForm(initial={"rating": user_reading_status.rating})
-
-    # Return the partial update
-    return TemplateResponse(
-        request,
-        "core/book_club_detail.html",
-        {
-            "book_club": book_club,
-            "current_book": book_club.current_book,
-            "current_book_meeting": meeting,
-            "user_reading_status": user_reading_status,
-            "rate_form": rate_form,
-            "is_admin": book_club.memberships.filter(user=request.user, is_admin=True).exists(),
-        },
-    )
+    return redirect("book_club_detail", book_club_id=book_club_id)
 
 
 @require_POST
@@ -708,3 +680,79 @@ def cycle_reset_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
         messages.error(request, str(e))
 
     return redirect("book_club_detail", book_club_id=book_club_id)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_members_tab_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+    """Render the Members tab of the book club detail page."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+
+    context = book_club.get_detail_context(request, membership)
+    context["active_tab"] = "members"
+    context["members_count"] = len(context["members"])
+    return TemplateResponse(request, "core/book_club_tabs/members.html", context)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_books_tab_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+    """Render the Books tab of the book club detail page."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+
+    context = book_club.get_detail_context(request, membership)
+    context["active_tab"] = "books"
+    context["members_count"] = len(context["members"])
+    return TemplateResponse(request, "core/book_club_tabs/books.html", context)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_meetings_tab_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+    """Render the Meetings tab of the book club detail page."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+
+    context = book_club.get_detail_context(request, membership)
+    context["active_tab"] = "meetings"
+    context["members_count"] = len(context["members"])
+    return TemplateResponse(request, "core/book_club_tabs/meetings.html", context)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_settings_tab_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+    """Render the Settings tab of the book club detail page."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+
+    context = book_club.get_detail_context(request, membership)
+    context["active_tab"] = "settings"
+    context["members_count"] = len(context["members"])
+    return TemplateResponse(request, "core/book_club_tabs/settings.html", context)

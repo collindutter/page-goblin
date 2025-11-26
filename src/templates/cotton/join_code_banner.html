@@ -1,0 +1,50 @@
+{# Admin Join Code Section #}
+{% if is_admin %}
+    <div class="mb-6 shadow-sm alert alert-info">
+        <div class="flex gap-4 justify-between items-center w-full">
+            <div class="flex flex-1 gap-3 items-center min-w-0">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="w-6 h-6 shrink-0"
+                     fill="none"
+                     viewBox="0 0 24 24"
+                     stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                </svg>
+                <div class="min-w-0">
+                    <div class="font-semibold">Book Club Join Code</div>
+                    <div class="text-sm opacity-80">Share this code with others to invite them to join</div>
+                </div>
+            </div>
+            <button type="button"
+                    onclick="copyShortcode('{{ book_club.shortcode }}')"
+                    class="gap-2 font-mono text-lg shrink-0 btn btn-outline"
+                    id="shortcode-btn">
+                <span>{{ book_club.shortcode }}</span>
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="w-5 h-5"
+                     fill="none"
+                     viewBox="0 0 24 24"
+                     stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+            </button>
+        </div>
+    </div>
+    <script>
+        function copyShortcode(shortcode) {
+            navigator.clipboard.writeText(shortcode).then(() => {
+                const btn = document.getElementById('shortcode-btn');
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<span class="text-success">✓ Copied!</span>';
+                btn.classList.add('btn-success');
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.classList.remove('btn-success');
+                }, 2000);
+            }).catch(err => {
+                console.error('Failed to copy shortcode:', err);
+                alert('Failed to copy shortcode. Please copy manually: ' + shortcode);
+            });
+        }
+    </script>
+{% endif %}

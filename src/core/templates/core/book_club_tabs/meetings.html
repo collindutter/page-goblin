@@ -1,0 +1,68 @@
+{% extends "core/book_club_tabs/_base.html" %}
+{% block tab_content %}
+    <div class="shadow card card-border bg-base-100">
+        <div class="card-body">
+            <h2 class="card-title">Meetings</h2>
+            {% if upcoming_meetings %}
+                <div class="space-y-3">
+                    {% for meeting in upcoming_meetings %}
+                        <div class="p-3 rounded-lg border border-base-300">
+                            <div class="mb-2 font-semibold">{{ meeting.book.title }}</div>
+                            <div class="space-y-1 text-sm opacity-70">
+                                <div>{{ meeting.meeting_at|date:"M d, Y - g:i A" }}</div>
+                                {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
+                                <div>Led by {{ meeting.in_charge_user.username }}</div>
+                            </div>
+                            <div class="mt-2">
+                                <div class="dropdown">
+                                    <div tabindex="0" role="button" class="btn btn-outline btn-sm btn-xs">
+                                        📅 Add to Calendar
+                                        <svg class="fill-current"
+                                             xmlns="http://www.w3.org/2000/svg"
+                                             width="12"
+                                             height="12"
+                                             viewBox="0 0 24 24">
+                                            <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" />
+                                        </svg>
+                                    </div>
+                                    <ul tabindex="0"
+                                        class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-[1]">
+                                        {% with links=meeting.generate_calendar_links %}
+                                            <li>
+                                                <a href="{{ links.google }}" target="_blank" rel="noopener noreferrer">Google Calendar</a>
+                                            </li>
+                                            <li>
+                                                <a href="{{ links.outlook }}" target="_blank" rel="noopener noreferrer">Outlook</a>
+                                            </li>
+                                            <li>
+                                                <a href="{{ links.office365 }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer">Office 365</a>
+                                            </li>
+                                            <li>
+                                                <a href="{{ links.yahoo }}" target="_blank" rel="noopener noreferrer">Yahoo Calendar</a>
+                                            </li>
+                                            <li>
+                                                <a href="{% url 'meeting_ics_download' book_club.id meeting.id %}">Apple Calendar (ICS)</a>
+                                            </li>
+                                        {% endwith %}
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-sm opacity-70">No upcoming meetings scheduled.</p>
+            {% endif %}
+            <div class="card-actions">
+                <a href="{% url 'meeting_proposal_list' book_club.id %}"
+                   class="btn btn-outline btn-sm">View Proposals</a>
+                {% if is_admin %}
+                    <a href="{% url 'meeting_proposal_create' book_club.id %}"
+                       class="btn btn-primary btn-sm">Schedule Meeting</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock tab_content %}
