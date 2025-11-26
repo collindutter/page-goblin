@@ -2048,7 +2048,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         A poll is visible to a user if:
         - The poll is ACTIVE (visible to all members), OR
         - The poll is DRAFT and the user is an admin, OR
-        - The poll is DRAFT and the user can add options to it
+        - The poll is DRAFT and the user is a designated poll suggestor
 
         Args:
             book_club: The book club to get the visible poll for.
@@ -2074,10 +2074,8 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
             if poll.status == BookClubPoll.Status.ACTIVE:
                 return poll
 
-            # DRAFT polls are visible if user is admin or can add options
-            if poll.status == BookClubPoll.Status.DRAFT and (
-                book_club.is_admin(user) or poll.can_user_add_option(user)
-            ):
+            # DRAFT polls are visible if user is admin or a designated suggestor
+            if poll.status == BookClubPoll.Status.DRAFT and (book_club.is_admin(user) or poll.is_poll_suggestor(user)):
                 return poll
 
         return None
@@ -2498,6 +2496,44 @@ class BookClubPoll(TimestampedModel):
 
         # Otherwise, calculate ceil(X / M) to ensure M * N >= X
         return math.ceil(ideal_options / selected_count)
+
+    def is_poll_suggestor(self, user: User) -> bool:
+        """Check if a user is a designated suggestor for this poll.
+
+        This checks if the user is eligible to participate in the suggestion phase,
+        regardless of whether they've used their suggestion quota. Used for determining
+        poll visibility and access to edit existing suggestions.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user is a designated suggestor, False otherwise.
+        """
+        # Get book club configuration
+        config = self.book_club.get_configuration()
+
+        # Check if user is in bad standing and suggesting is restricted
+        if config and config.restrict_suggesting_bad_standing:
+            membership = self.book_club.memberships.filter(user=user).first()
+            if not membership or membership.status == BookClubMembership.Status.BAD:
+                return False
+
+        # Admin-controlled: only admins can suggest
+        if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
+            return self.book_club.is_admin(user)
+
+        # Check based on poll suggestor type
+        suggestor_type = config.poll_suggestor_type
+
+        # PICK_X - check if user is in selected suggestors
+        if suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X:
+            return self.selected_suggestors.filter(id=user.id).exists()
+
+        # ONE_PER_MEMBER - any member can suggest
+        return suggestor_type == BookClubConfiguration.PollSuggestorType.ONE_PER_MEMBER and (
+            self.book_club.is_member(user)
+        )
 
     def can_user_add_option(self, user: User) -> bool:
         """Check if a user can add an option to this poll.
