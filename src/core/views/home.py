@@ -152,11 +152,8 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             },
         }
 
-    return TemplateResponse(
-        request,
-        "core/index.html",
-        context,
-    )
+    template = "core/index_dashboard.html" if request.user.is_authenticated else "core/index_landing.html"
+    return TemplateResponse(request, template, context)
 
 
 @require_http_methods(["GET", "POST"])

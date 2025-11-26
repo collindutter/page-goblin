@@ -1,108 +1,99 @@
 {% extends "base.html" %}
 {% block content %}
-    <div class="container py-8 px-4 mx-auto">
-        <div class="mx-auto max-w-6xl">
-            {# Header #}
-            <div class="flex justify-between items-center mb-8">
-                <div>
-                    <a href="{% url 'book_club_detail' book_club.id %}"
-                       class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
-                    <h1 class="text-4xl font-bold">Meeting Proposals</h1>
-                    <p class="mt-2 text-sm opacity-70">Schedule meetings using when2meet-style availability selection</p>
-                </div>
-                {% if is_admin %}
-                    <a href="{% url 'meeting_proposal_create' book_club.id %}"
-                       class="btn btn-primary">
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                             class="w-5 h-5"
-                             viewBox="0 0 20 20"
-                             fill="currentColor">
-                            <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
-                        </svg>
-                        New Proposal
-                    </a>
-                {% endif %}
-            </div>
-            {# Proposals List #}
-            {% if proposals %}
-                <div class="space-y-4">
-                    {% for proposal in proposals %}
-                        <div class="shadow card card-border bg-base-100">
-                            <div class="card-body">
-                                <div class="flex justify-between items-start">
-                                    <div class="flex-1">
-                                        <h2 class="card-title">
-                                            {{ proposal.title }}
-                                            {% if proposal.status == 'open' %}
-                                                <span class="badge badge-success badge-sm">Open</span>
-                                            {% elif proposal.status == 'scheduled' %}
-                                                <span class="badge badge-info badge-sm">Scheduled</span>
-                                            {% elif proposal.status == 'cancelled' %}
-                                                <span class="badge badge-error badge-sm">Cancelled</span>
-                                            {% else %}
-                                                <span class="badge badge-ghost badge-sm">Draft</span>
-                                            {% endif %}
-                                        </h2>
-                                        {% if proposal.description %}<p class="mt-2 text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
-                                        <div class="grid grid-cols-2 gap-6 mt-4 md:grid-cols-4">
-                                            <div>
-                                                <div class="text-xs opacity-60">Date Range</div>
-                                                <div class="text-sm font-semibold">{{ proposal.date_start|date:"M d" }} - {{ proposal.date_end|date:"M d, Y" }}</div>
-                                            </div>
-                                            <div>
-                                                <div class="text-xs opacity-60">Time Range</div>
-                                                <div class="text-sm font-semibold">{{ proposal.time_start|date:"g:i A" }} - {{ proposal.time_end|date:"g:i A" }}</div>
-                                            </div>
-                                            <div>
-                                                <div class="text-xs opacity-60">Created By</div>
-                                                <div class="text-sm font-semibold">{{ proposal.created_by.username }}</div>
-                                            </div>
-                                        </div>
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Meeting Proposals" subtitle="Schedule meetings using when2meet-style availability selection">
+    <c-slot name="actions_slot">
+    {% if is_admin %}
+        <a href="{% url 'meeting_proposal_create' book_club.id %}"
+           class="btn btn-primary">
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 class="w-5 h-5"
+                 viewBox="0 0 20 20"
+                 fill="currentColor">
+                <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+            </svg>
+            New Proposal
+        </a>
+    {% endif %}
+    </c-slot>
+    </c-page-header>
+    {# Proposals List #}
+    {% if proposals %}
+        <div class="space-y-4">
+            {% for proposal in proposals %}
+                <div class="shadow card card-border bg-base-100">
+                    <div class="card-body">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <h2 class="card-title">
+                                    {{ proposal.title }}
+                                    {% if proposal.status == 'open' %}
+                                        <span class="badge badge-success badge-sm">Open</span>
+                                    {% elif proposal.status == 'scheduled' %}
+                                        <span class="badge badge-info badge-sm">Scheduled</span>
+                                    {% elif proposal.status == 'cancelled' %}
+                                        <span class="badge badge-error badge-sm">Cancelled</span>
+                                    {% else %}
+                                        <span class="badge badge-ghost badge-sm">Draft</span>
+                                    {% endif %}
+                                </h2>
+                                {% if proposal.description %}<p class="mt-2 text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
+                                <div class="grid grid-cols-2 gap-6 mt-4 md:grid-cols-4">
+                                    <div>
+                                        <div class="text-xs opacity-60">Date Range</div>
+                                        <div class="text-sm font-semibold">{{ proposal.date_start|date:"M d" }} - {{ proposal.date_end|date:"M d, Y" }}</div>
                                     </div>
-                                </div>
-                                <div class="card-actions">
-                                    <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
-                                       class="btn btn-primary btn-sm">
-                                        {% if proposal.status == 'open' %}
-                                            Mark Availability
-                                        {% else %}
-                                            View Details
-                                        {% endif %}
-                                    </a>
+                                    <div>
+                                        <div class="text-xs opacity-60">Time Range</div>
+                                        <div class="text-sm font-semibold">{{ proposal.time_start|date:"g:i A" }} - {{ proposal.time_end|date:"g:i A" }}</div>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs opacity-60">Created By</div>
+                                        <div class="text-sm font-semibold">{{ proposal.created_by.username }}</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="shadow card card-border bg-base-100">
-                    <div class="text-center card-body">
-                        <div class="py-12">
-                            <svg xmlns="http://www.w3.org/2000/svg"
-                                 class="mx-auto w-16 h-16 opacity-30"
-                                 fill="none"
-                                 viewBox="0 0 24 24"
-                                 stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                            </svg>
-                            <h3 class="mt-4 text-lg font-semibold">No Meeting Proposals Yet</h3>
-                            <p class="mt-2 text-sm opacity-70">
-                                {% if is_admin %}
-                                    Create a proposal to start scheduling your next book club meeting.
+                        <div class="card-actions">
+                            <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
+                               class="btn btn-primary btn-sm">
+                                {% if proposal.status == 'open' %}
+                                    Mark Availability
                                 {% else %}
-                                    Ask an admin to create a meeting proposal.
+                                    View Details
                                 {% endif %}
-                            </p>
-                            {% if is_admin %}
-                                <div class="mt-6">
-                                    <a href="{% url 'meeting_proposal_create' book_club.id %}"
-                                       class="btn btn-primary">Create First Proposal</a>
-                                </div>
-                            {% endif %}
+                            </a>
                         </div>
                     </div>
                 </div>
-            {% endif %}
+            {% endfor %}
         </div>
-    </div>
+    {% else %}
+        <div class="shadow card card-border bg-base-100">
+            <div class="text-center card-body">
+                <div class="py-12">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="mx-auto w-16 h-16 opacity-30"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <h3 class="mt-4 text-lg font-semibold">No Meeting Proposals Yet</h3>
+                    <p class="mt-2 text-sm opacity-70">
+                        {% if is_admin %}
+                            Create a proposal to start scheduling your next book club meeting.
+                        {% else %}
+                            Ask an admin to create a meeting proposal.
+                        {% endif %}
+                    </p>
+                    {% if is_admin %}
+                        <div class="mt-6">
+                            <a href="{% url 'meeting_proposal_create' book_club.id %}"
+                               class="btn btn-primary">Create First Proposal</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    {% endif %}
 {% endblock content %}

@@ -1,109 +1,100 @@
 {% extends "base.html" %}
 {% load partials %}
 {% block content %}
-    <div class="container py-8 px-4 mx-auto">
-        <div class="mx-auto max-w-4xl">
-            <div class="mb-8">
-                <a href="{% url 'book_club_detail' book_club.id %}"
-                   class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
-                <h1 class="text-4xl font-bold">Manage Book Club</h1>
-                <p class="mt-2 text-sm opacity-70">Add members and manage admin privileges for {{ book_club.name }}</p>
-            </div>
-            {# Add Member Card #}
-            <div class="mb-6 shadow card card-border bg-base-100">
-                <div class="card-body">
-                    <h2 class="card-title">Add Member</h2>
-                    <form method="post"
-                          data-on:submit="@post('{% url 'add_member' book_club.id %}', {contentType: 'form'})">
-                        {% csrf_token %}
-                        {{ add_member_form }}
-                        <button type="submit" class="btn btn-primary">Add Member</button>
-                    </form>
-                </div>
-            </div>
-            <div id="members-list">
-                {# Current Members #}
-                <div class="shadow card card-border bg-base-100">
-                    <div class="card-body">
-                        <h2 class="card-title">Current Members ({{ memberships|length }})</h2>
-                        <div class="overflow-x-auto">
-                            <table class="table table-zebra">
-                                <thead>
-                                    <tr>
-                                        <th>Username</th>
-                                        <th>Display Name</th>
-                                        <th>Role</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for membership in memberships %}
-                                        <tr>
-                                            <td>
-                                                <div class="font-medium">{{ membership.user.username }}</div>
-                                            </td>
-                                            <td>{{ membership.user.email }}</td>
-                                            <td>
-                                                {% if membership.is_admin %}
-                                                    <span class="badge badge-primary badge-sm">Admin</span>
-                                                {% else %}
-                                                    <span class="badge badge-ghost badge-sm">Member</span>
-                                                {% endif %}
-                                            </td>
-                                            <td>
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Manage Book Club" subtitle="Add members and manage admin privileges for {{ book_club.name }}" />
+    {# Add Member Card #}
+    <div class="mb-6 shadow card card-border bg-base-100">
+        <div class="card-body">
+            <h2 class="card-title">Add Member</h2>
+            <form method="post"
+                  data-on:submit="@post('{% url 'add_member' book_club.id %}', {contentType: 'form'})">
+                {% csrf_token %}
+                {{ add_member_form }}
+                <button type="submit" class="btn btn-primary">Add Member</button>
+            </form>
+        </div>
+    </div>
+    <div id="members-list">
+        {# Current Members #}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h2 class="card-title">Current Members ({{ memberships|length }})</h2>
+                <div class="overflow-x-auto">
+                    <table class="table table-zebra">
+                        <thead>
+                            <tr>
+                                <th>Username</th>
+                                <th>Display Name</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for membership in memberships %}
+                                <tr>
+                                    <td>
+                                        <div class="font-medium">{{ membership.user.username }}</div>
+                                    </td>
+                                    <td>{{ membership.user.email }}</td>
+                                    <td>
+                                        {% if membership.is_admin %}
+                                            <span class="badge badge-primary badge-sm">Admin</span>
+                                        {% else %}
+                                            <span class="badge badge-ghost badge-sm">Member</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if membership.status == status_choices.GOOD %}
+                                            <span class="badge badge-success badge-sm">{{ membership.get_status_display }}</span>
+                                        {% elif membership.status == status_choices.BAD %}
+                                            <span class="badge badge-error badge-sm">{{ membership.get_status_display }}</span>
+                                        {% else %}
+                                            <span class="badge badge-ghost badge-sm">{{ membership.get_status_display }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="flex flex-wrap gap-1">
+                                            {% if not membership.is_admin %}
+                                                <button type="button"
+                                                        class="btn btn-outline btn-xs"
+                                                        data-on:click="@patch('{% url 'grant_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    Make Admin
+                                                </button>
+                                            {% elif membership.user.username != user.username %}
+                                                <button type="button"
+                                                        class="btn btn-outline btn-xs"
+                                                        data-on:click="@patch('{% url 'remove_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    Remove Admin
+                                                </button>
+                                            {% else %}
+                                                <span class="text-xs opacity-50">You</span>
+                                            {% endif %}
+                                            {% if membership.user.username != user.username %}
                                                 {% if membership.status == status_choices.GOOD %}
-                                                    <span class="badge badge-success badge-sm">{{ membership.get_status_display }}</span>
+                                                    <form method="post"
+                                                          class="inline"
+                                                          data-on:submit="@post('{% url 'update_member_status' book_club.id membership.id %}', {contentType: 'form'})">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
+                                                        <button type="submit" class="btn btn-error btn-xs">Mark as Bad</button>
+                                                    </form>
                                                 {% elif membership.status == status_choices.BAD %}
-                                                    <span class="badge badge-error badge-sm">{{ membership.get_status_display }}</span>
-                                                {% else %}
-                                                    <span class="badge badge-ghost badge-sm">{{ membership.get_status_display }}</span>
+                                                    <form method="post"
+                                                          class="inline"
+                                                          data-on:submit="@post('{% url 'update_member_status' book_club.id membership.id %}', {contentType: 'form'})">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
+                                                        <button type="submit" class="btn btn-success btn-xs">Mark as Good</button>
+                                                    </form>
                                                 {% endif %}
-                                            </td>
-                                            <td>
-                                                <div class="flex flex-wrap gap-1">
-                                                    {% if not membership.is_admin %}
-                                                        <button type="button"
-                                                                class="btn btn-outline btn-xs"
-                                                                data-on:click="@patch('{% url 'grant_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                            Make Admin
-                                                        </button>
-                                                    {% elif membership.user.username != user.username %}
-                                                        <button type="button"
-                                                                class="btn btn-outline btn-xs"
-                                                                data-on:click="@patch('{% url 'remove_admin' book_club.id membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                            Remove Admin
-                                                        </button>
-                                                    {% else %}
-                                                        <span class="text-xs opacity-50">You</span>
-                                                    {% endif %}
-                                                    {% if membership.user.username != user.username %}
-                                                        {% if membership.status == status_choices.GOOD %}
-                                                            <form method="post"
-                                                                  class="inline"
-                                                                  data-on:submit="@post('{% url 'update_member_status' book_club.id membership.id %}', {contentType: 'form'})">
-                                                                {% csrf_token %}
-                                                                <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
-                                                                <button type="submit" class="btn btn-error btn-xs">Mark as Bad</button>
-                                                            </form>
-                                                        {% elif membership.status == status_choices.BAD %}
-                                                            <form method="post"
-                                                                  class="inline"
-                                                                  data-on:submit="@post('{% url 'update_member_status' book_club.id membership.id %}', {contentType: 'form'})">
-                                                                {% csrf_token %}
-                                                                <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
-                                                                <button type="submit" class="btn btn-success btn-xs">Mark as Good</button>
-                                                            </form>
-                                                        {% endif %}
-                                                    {% endif %}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>

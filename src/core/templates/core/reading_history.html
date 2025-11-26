@@ -1,119 +1,110 @@
 {% extends "base.html" %}
 {% block content %}
-    <div class="container py-8 px-4 mx-auto">
-        <div class="mx-auto max-w-6xl">
-            <div class="mb-8">
-                <a href="{% url 'book_club_detail' book_club.id %}"
-                   class="mb-2 text-sm link link-hover">← Back to {{ book_club.name }}</a>
-                <h1 class="text-4xl font-bold">Reading History</h1>
-                <p class="mt-2 text-sm opacity-70">All books your club has read with member ratings</p>
-            </div>
-            {% if reading_history %}
-                <div class="space-y-3">
-                    {% for entry in reading_history %}
-                        <div class="border collapse collapse-arrow border-base-300 bg-base-100">
-                            <input type="checkbox" />
-                            <div class="text-xl font-medium collapse-title">
-                                <div class="flex justify-between items-center">
-                                    <div class="flex-1">
-                                        <div class="mb-1">
-                                            <span class="font-bold">{{ entry.book.title }}</span>
-                                            {% if entry.book.author %}<span class="ml-2 text-base opacity-70">by {{ entry.book.author }}</span>{% endif %}
-                                        </div>
-                                    </div>
-                                    <div class="flex gap-3 items-center text-sm">
-                                        {% if entry.average_rating %}
-                                            <span class="badge badge-lg badge-primary">
-                                                <svg class="mr-1 w-4 h-4 fill-current"
-                                                     xmlns="http://www.w3.org/2000/svg"
-                                                     viewBox="0 0 24 24">
-                                                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                                                </svg>
-                                                {{ entry.average_rating|floatformat:1 }}/10
-                                            </span>
-                                        {% else %}
-                                            <span class="badge badge-lg badge-ghost">No ratings yet</span>
-                                        {% endif %}
-                                        <span class="opacity-70">{{ entry.meeting_date|date:"M d, Y" }}</span>
-                                    </div>
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Reading History" subtitle="All books your club has read with member ratings" />
+    {% if reading_history %}
+        <div class="space-y-3">
+            {% for entry in reading_history %}
+                <div class="border collapse collapse-arrow border-base-300 bg-base-100">
+                    <input type="checkbox" />
+                    <div class="text-xl font-medium collapse-title">
+                        <div class="flex justify-between items-center">
+                            <div class="flex-1">
+                                <div class="mb-1">
+                                    <span class="font-bold">{{ entry.book.title }}</span>
+                                    {% if entry.book.author %}<span class="ml-2 text-base opacity-70">by {{ entry.book.author }}</span>{% endif %}
                                 </div>
                             </div>
-                            <div class="collapse-content">
-                                <div class="pt-2">
-                                    <div class="mb-3 text-xs opacity-60">
-                                        <span>📅 Meeting: {{ entry.meeting_date|date:"F d, Y - g:i A" }}</span>
-                                        {% if entry.meeting.meeting_location %}<span class="ml-2">📍 {{ entry.meeting.meeting_location }}</span>{% endif %}
-                                    </div>
-                                    {% if not entry.user_has_rated %}
-                                        <div class="p-4 mb-4 rounded-lg border bg-base-200 border-base-300">
-                                            <h3 class="mb-2 text-sm font-semibold">Rate this book</h3>
-                                            <form method="post"
-                                                  action="{% url 'rate_book' book_club.id entry.meeting.id %}"
-                                                  class="flex gap-2 items-center">
-                                                {% csrf_token %}
-                                                <input type="number"
-                                                       name="rating"
-                                                       min="1"
-                                                       max="10"
-                                                       step="0.1"
-                                                       placeholder="Rating (1-10)"
-                                                       class="w-32 input input-sm input-bordered"
-                                                       required />
-                                                <button type="submit" class="btn btn-primary btn-sm">Submit Rating</button>
-                                            </form>
-                                        </div>
-                                    {% endif %}
-                                    <h3 class="mb-3 text-sm font-semibold opacity-80">Member Ratings</h3>
-                                    {% if entry.ratings %}
-                                        <div class="overflow-x-auto">
-                                            <table class="table table-sm table-zebra">
-                                                <thead>
-                                                    <tr>
-                                                        <th>Member</th>
-                                                        <th>Display Name</th>
-                                                        <th>Rating</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {% for rating in entry.ratings %}
-                                                        <tr>
-                                                            <td class="font-medium">{{ rating.user.username }}</td>
-                                                            <td>
-                                                                {% if rating.user.first_name or rating.user.last_name %}
-                                                                    {{ rating.user.first_name }} {{ rating.user.last_name }}
-                                                                {% else %}
-                                                                    <span class="opacity-60">Not set</span>
-                                                                {% endif %}
-                                                            </td>
-                                                            <td>
-                                                                {% if rating.rating %}
-                                                                    <span class="font-semibold text-primary">{{ rating.rating }}/10</span>
-                                                                {% else %}
-                                                                    <span class="badge badge-sm badge-ghost">Marked as read (no rating)</span>
-                                                                {% endif %}
-                                                            </td>
-                                                        </tr>
-                                                    {% endfor %}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    {% else %}
-                                        <p class="text-sm opacity-70">No members have marked this book as read yet.</p>
-                                    {% endif %}
-                                </div>
+                            <div class="flex gap-3 items-center text-sm">
+                                {% if entry.average_rating %}
+                                    <span class="badge badge-lg badge-primary">
+                                        <svg class="mr-1 w-4 h-4 fill-current"
+                                             xmlns="http://www.w3.org/2000/svg"
+                                             viewBox="0 0 24 24">
+                                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                                        </svg>
+                                        {{ entry.average_rating|floatformat:1 }}/10
+                                    </span>
+                                {% else %}
+                                    <span class="badge badge-lg badge-ghost">No ratings yet</span>
+                                {% endif %}
+                                <span class="opacity-70">{{ entry.meeting_date|date:"M d, Y" }}</span>
                             </div>
                         </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="shadow card card-border bg-base-100">
-                    <div class="card-body">
-                        <p class="text-center opacity-70">
-                            No reading history yet. Complete a meeting and members can rate books to start building your club's reading history!
-                        </p>
+                    </div>
+                    <div class="collapse-content">
+                        <div class="pt-2">
+                            <div class="mb-3 text-xs opacity-60">
+                                <span>📅 Meeting: {{ entry.meeting_date|date:"F d, Y - g:i A" }}</span>
+                                {% if entry.meeting.meeting_location %}<span class="ml-2">📍 {{ entry.meeting.meeting_location }}</span>{% endif %}
+                            </div>
+                            {% if not entry.user_has_rated %}
+                                <div class="p-4 mb-4 rounded-lg border bg-base-200 border-base-300">
+                                    <h3 class="mb-2 text-sm font-semibold">Rate this book</h3>
+                                    <form method="post"
+                                          action="{% url 'rate_book' book_club.id entry.meeting.id %}"
+                                          class="flex gap-2 items-center">
+                                        {% csrf_token %}
+                                        <input type="number"
+                                               name="rating"
+                                               min="1"
+                                               max="10"
+                                               step="0.1"
+                                               placeholder="Rating (1-10)"
+                                               class="w-32 input input-sm input-bordered"
+                                               required />
+                                        <button type="submit" class="btn btn-primary btn-sm">Submit Rating</button>
+                                    </form>
+                                </div>
+                            {% endif %}
+                            <h3 class="mb-3 text-sm font-semibold opacity-80">Member Ratings</h3>
+                            {% if entry.ratings %}
+                                <div class="overflow-x-auto">
+                                    <table class="table table-sm table-zebra">
+                                        <thead>
+                                            <tr>
+                                                <th>Member</th>
+                                                <th>Display Name</th>
+                                                <th>Rating</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for rating in entry.ratings %}
+                                                <tr>
+                                                    <td class="font-medium">{{ rating.user.username }}</td>
+                                                    <td>
+                                                        {% if rating.user.first_name or rating.user.last_name %}
+                                                            {{ rating.user.first_name }} {{ rating.user.last_name }}
+                                                        {% else %}
+                                                            <span class="opacity-60">Not set</span>
+                                                        {% endif %}
+                                                    </td>
+                                                    <td>
+                                                        {% if rating.rating %}
+                                                            <span class="font-semibold text-primary">{{ rating.rating }}/10</span>
+                                                        {% else %}
+                                                            <span class="badge badge-sm badge-ghost">Marked as read (no rating)</span>
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <p class="text-sm opacity-70">No members have marked this book as read yet.</p>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
-            {% endif %}
+            {% endfor %}
         </div>
-    </div>
+    {% else %}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <p class="text-center opacity-70">
+                    No reading history yet. Complete a meeting and members can rate books to start building your club's reading history!
+                </p>
+            </div>
+        </div>
+    {% endif %}
 {% endblock content %}
