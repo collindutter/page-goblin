@@ -1,0 +1,175 @@
+{% extends "core/book_club_tabs/_base.html" %}
+{% block tab_content %}
+    <div class="space-y-6">
+        {# Configuration Card #}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h2 class="card-title">Configuration</h2>
+                {% if config %}
+                    <div class="space-y-3">
+                        <div>
+                            <div class="text-sm font-semibold opacity-70">Voting Permissions</div>
+                            <div class="mt-1 text-sm">{{ config.get_voting_permission_description }}</div>
+                        </div>
+                    </div>
+                    {% if is_admin %}
+                        <div class="card-actions">
+                            <a href="{% url 'book_club_config' book_club.id %}"
+                               class="btn btn-outline btn-sm">Edit Configuration</a>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-sm opacity-70">No configuration set yet.</div>
+                    {% if is_admin %}
+                        <div class="card-actions">
+                            <a href="{% url 'book_club_config' book_club.id %}"
+                               class="btn btn-outline btn-sm">Configure Book Club</a>
+                        </div>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
+        {# Book Club Cycle Card #}
+        {% if configuration.cycle_enabled and active_cycle %}
+            <div class="shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="card-title">Member Cycle</h2>
+                            <p class="text-sm opacity-70">
+                                Cycle #{{ active_cycle.cycle_number }} (started {{ active_cycle.started_at|date:"m/d/Y" }})
+                            </p>
+                        </div>
+                        {% if is_admin %}
+                            <button type="button"
+                                    class="btn btn-outline btn-sm"
+                                    onclick="cycle_reset_modal.showModal()">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     class="w-4 h-4"
+                                     fill="none"
+                                     viewBox="0 0 24 24"
+                                     stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                                Reset Cycle
+                            </button>
+                        {% endif %}
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 mt-4 md:grid-cols-2">
+                        {# In Cycle Members #}
+                        <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-success border-success">
+                            <h3 class="mb-3 font-semibold text-success">
+                                <span class="mr-2">✓</span>In Cycle ({{ in_cycle_members|length }})
+                            </h3>
+                            {% if in_cycle_members %}
+                                <div class="space-y-2">
+                                    {% for cycle_member in in_cycle_members %}
+                                        <div class="flex justify-between items-center p-2 rounded bg-base-100">
+                                            <div>
+                                                <div class="font-medium">{{ cycle_member.membership.user.username }}</div>
+                                                {% if cycle_member.membership.user.first_name or cycle_member.membership.user.last_name %}
+                                                    <div class="text-xs opacity-70">
+                                                        {{ cycle_member.membership.user.first_name }} {{ cycle_member.membership.user.last_name }}
+                                                    </div>
+                                                {% endif %}
+                                            </div>
+                                            {% if is_admin %}
+                                                <button type="button"
+                                                        class="btn btn-ghost btn-xs"
+                                                        onclick="showRemoveMemberModal('{{ cycle_member.membership.id }}', '{{ cycle_member.membership.user.username }}')">
+                                                    Remove
+                                                </button>
+                                            {% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <p class="text-sm opacity-70">No members in cycle</p>
+                            {% endif %}
+                        </div>
+                        {# Out of Cycle Members #}
+                        <div class="p-4 rounded-lg bg-base-200">
+                            <h3 class="mb-3 font-semibold opacity-70">
+                                <span class="mr-2">○</span>Out of Cycle ({{ out_of_cycle_members|length }})
+                            </h3>
+                            {% if out_of_cycle_members %}
+                                <div class="space-y-2">
+                                    {% for cycle_member in out_of_cycle_members %}
+                                        <div class="p-2 rounded bg-base-100">
+                                            <div class="font-medium">{{ cycle_member.membership.user.username }}</div>
+                                            {% if cycle_member.membership.user.first_name or cycle_member.membership.user.last_name %}
+                                                <div class="text-xs opacity-70">
+                                                    {{ cycle_member.membership.user.first_name }} {{ cycle_member.membership.user.last_name }}
+                                                </div>
+                                            {% endif %}
+                                            <div class="mt-1 text-xs opacity-60">
+                                                Removed {{ cycle_member.removed_at|date:"M d, Y" }}
+                                                {% if cycle_member.removed_by %}by {{ cycle_member.removed_by.username }}{% endif %}
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <p class="text-sm opacity-70">All members are in cycle</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {# Cycle Reset Confirmation Modal #}
+            {% if is_admin %}
+                <dialog id="cycle_reset_modal" class="modal">
+                    <div class="modal-box">
+                        <h3 class="text-lg font-bold">Reset Cycle?</h3>
+                        <p class="py-4">
+                            Are you sure you want to reset Cycle #{{ active_cycle.cycle_number }}?
+                            All members will be moved back into the cycle and a new cycle will start.
+                        </p>
+                        <div class="modal-action">
+                            <form method="post" action="{% url 'cycle_reset' book_club.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary">Yes, Reset Cycle</button>
+                            </form>
+                            <form method="dialog">
+                                <button class="btn">Cancel</button>
+                            </form>
+                        </div>
+                    </div>
+                    <form method="dialog" class="modal-backdrop">
+                        <button>close</button>
+                    </form>
+                </dialog>
+                {# Remove Member from Cycle Modal #}
+                <dialog id="cycle_remove_member_modal" class="modal">
+                    <div class="modal-box">
+                        <h3 class="text-lg font-bold">Remove Member from Cycle?</h3>
+                        <p class="py-4">
+                            Are you sure you want to remove <span id="remove_member_username" class="font-semibold"></span> from the cycle?
+                            They will be moved to the "Out of Cycle" section.
+                        </p>
+                        <div class="modal-action">
+                            <form method="post" id="remove_member_form" action="">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-warning">Yes, Remove from Cycle</button>
+                            </form>
+                            <form method="dialog">
+                                <button class="btn">Cancel</button>
+                            </form>
+                        </div>
+                    </div>
+                    <form method="dialog" class="modal-backdrop">
+                        <button>close</button>
+                    </form>
+                </dialog>
+                <script>
+                    function showRemoveMemberModal(membershipId, username) {
+                        document.getElementById('remove_member_username').textContent = username;
+                        document.getElementById('remove_member_form').action =
+                            "{% url 'cycle_remove_member' book_club.id 'MEMBERSHIP_ID' %}".replace('MEMBERSHIP_ID', membershipId);
+                        cycle_remove_member_modal.showModal();
+                    }
+                </script>
+            {% endif %}
+        {% endif %}
+    </div>
+{% endblock tab_content %}

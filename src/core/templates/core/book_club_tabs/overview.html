@@ -1,0 +1,9 @@
+{% extends "core/book_club_tabs/_base.html" %}
+{% block tab_content %}
+    <div class="shadow card card-border bg-base-100">
+        <div class="card-body">
+            <h2 class="card-title">Recent Activity</h2>
+            {% include "core/_activity_feed.html" with activities=recent_activities %}
+        </div>
+    </div>
+{% endblock tab_content %}

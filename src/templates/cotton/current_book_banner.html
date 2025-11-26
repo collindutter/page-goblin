@@ -1,0 +1,116 @@
+{# Current Book Banner #}
+<div class="mb-8 shadow-sm card bg-primary text-primary-content">
+    <div class="card-body">
+        <div class="flex justify-between items-start">
+            <div class="flex-1">
+                <div class="mb-2 text-sm opacity-90">Currently Reading</div>
+                {% if current_book %}
+                    <h2 class="mb-1 text-3xl font-bold">{{ current_book.title }}</h2>
+                    <p class="text-lg opacity-90">by {{ current_book.author }}</p>
+                    {# Reading Status and Rating Section #}
+                    <div id="reading-status" class="mt-4">
+                        {% if current_book_meeting %}
+                            {% if user_reading_status %}
+                                {# User has marked as read #}
+                                {% if user_reading_status.rating %}
+                                    {# User has rated the book #}
+                                    <div class="flex gap-4 items-center">
+                                        <div class="flex gap-2 items-center">
+                                            <span class="badge badge-success badge-sm">Read</span>
+                                            <span class="text-sm opacity-90">Your rating: {{ user_reading_status.rating }}/10</span>
+                                        </div>
+                                        {# Update rating form #}
+                                        <form method="post"
+                                              data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
+                                              class="flex gap-2 items-center">
+                                            {% csrf_token %}
+                                            {{ rate_form.rating }}
+                                            <button type="submit" class="btn btn-sm btn-ghost">Update Rating</button>
+                                        </form>
+                                    </div>
+                                {% else %}
+                                    {# User has marked as read but not rated #}
+                                    <div class="flex gap-4 items-center">
+                                        <span class="badge badge-success badge-sm">Read</span>
+                                        <form method="post"
+                                              data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
+                                              class="flex gap-2 items-center">
+                                            {% csrf_token %}
+                                            <label class="text-sm opacity-90">Rate this book:</label>
+                                            {{ rate_form.rating }}
+                                            <button type="submit" class="btn btn-sm btn-ghost">Submit Rating</button>
+                                        </form>
+                                    </div>
+                                {% endif %}
+                            {% else %}
+                                {# User has not marked as read #}
+                                <form method="post"
+                                      data-on:submit="@post('{% url 'mark_current_book_read' book_club.id %}', {contentType: 'form'})"
+                                      class="inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-ghost">Mark as Read</button>
+                                </form>
+                                <span class="mx-2 opacity-70">or</span>
+                                <form method="post"
+                                      data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
+                                      class="inline-flex gap-2 items-center">
+                                    {% csrf_token %}
+                                    <label class="text-sm opacity-90">Rate directly:</label>
+                                    {{ rate_form.rating.as_field_group }}
+                                    <button type="submit" class="btn btn-sm btn-ghost">Submit Rating</button>
+                                </form>
+                            {% endif %}
+                        {% else %}
+                            {# No meeting scheduled for current book #}
+                            <div class="mt-2">
+                                <p class="text-sm opacity-80">
+                                    <span class="mr-1">ℹ️</span>
+                                    Schedule a meeting for this book to mark it as read or rate it.
+                                    {% if is_admin %}
+                                        <a href="{% url 'meeting_proposal_create' book_club.id %}"
+                                           class="ml-2 underline hover:opacity-80">Schedule Meeting</a>
+                                    {% endif %}
+                                </p>
+                            </div>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <h2 class="mb-1 text-2xl font-bold">No book selected yet</h2>
+                    <p class="opacity-80">
+                        {% if is_admin %}
+                            Create a poll and select a winner to set the current book
+                        {% else %}
+                            The admins haven't selected a book yet
+                        {% endif %}
+                    </p>
+                {% endif %}
+            </div>
+            {% if is_admin and available_books %}
+                <form data-on:change="@patch('{% url 'book_club_detail' book_club.id %}', {contentType: 'form', headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                    <select name="current_book"
+                            class="w-full max-w-xs select select-bordered select-sm">
+                        {% if current_book %}
+                            {% for book in available_books %}
+                                <option value="{{ book.id }}"
+                                        {% if book.id == current_book.id %}selected{% endif %}>
+                                    {{ book.title }}
+                                    {% if book.author %}by {{ book.author }}{% endif %}
+                                </option>
+                            {% endfor %}
+                            <hr>
+                            <option value="">⚠ Clear current book</option>
+                        {% else %}
+                            <option value="" disabled selected>Select a book</option>
+                            {% for book in available_books %}
+                                <option value="{{ book.id }}">
+                                    {{ book.title }}
+                                    {% if book.author %}by {{ book.author }}{% endif %}
+                                </option>
+                            {% endfor %}
+                        {% endif %}
+                    </select>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</div>

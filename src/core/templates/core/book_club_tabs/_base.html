@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+    <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" />
+    <c-join_code_banner />
+    <c-current_book_banner />
+    {# Tab Navigation #}
+    {% url 'book_club_detail' book_club.id as overview_url %}
+    {% url 'book_club_members_tab' book_club.id as members_url %}
+    {% url 'book_club_books_tab' book_club.id as books_url %}
+    {% url 'book_club_meetings_tab' book_club.id as meetings_url %}
+    {% url 'book_club_settings_tab' book_club.id as settings_url %}
+    <div role="tablist" class="overflow-x-auto flex-nowrap tabs tabs-lift">
+        <a role="tab"
+           class="tab whitespace-nowrap {% if active_tab == 'overview' %}tab-active{% endif %}"
+           href="{{ overview_url }}">Overview</a>
+        <a role="tab"
+           class="tab whitespace-nowrap {% if active_tab == 'members' %}tab-active{% endif %}"
+           href="{{ members_url }}">Members ({{ members_count }})</a>
+        <a role="tab"
+           class="tab whitespace-nowrap {% if active_tab == 'books' %}tab-active{% endif %}"
+           href="{{ books_url }}">Books</a>
+        <a role="tab"
+           class="tab whitespace-nowrap {% if active_tab == 'meetings' %}tab-active{% endif %}"
+           href="{{ meetings_url }}">Meetings</a>
+        <a role="tab"
+           class="tab whitespace-nowrap {% if active_tab == 'settings' %}tab-active{% endif %}"
+           href="{{ settings_url }}">Settings</a>
+    </div>
+    {# Tab Content #}
+    <div class="mt-6">
+        {% block tab_content %}
+        {% endblock tab_content %}
+    </div>
+{% endblock content %}
