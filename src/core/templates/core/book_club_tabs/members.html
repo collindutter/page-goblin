@@ -43,11 +43,11 @@
                                     {% if is_admin %}
                                         <td>
                                             {% if member.status == status_choices.GOOD %}
-                                                <span class="badge badge-success badge-sm">{{ member.get_status_display }}</span>
+                                                <span class="whitespace-nowrap badge badge-success badge-sm">{{ member.get_status_display }}</span>
                                             {% elif member.status == status_choices.BAD %}
-                                                <span class="badge badge-error badge-sm">{{ member.get_status_display }}</span>
+                                                <span class="whitespace-nowrap badge badge-error badge-sm">{{ member.get_status_display }}</span>
                                             {% else %}
-                                                <span class="badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
+                                                <span class="whitespace-nowrap badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
                                             {% endif %}
                                         </td>
                                         <td>
