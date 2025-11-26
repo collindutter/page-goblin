@@ -24,18 +24,7 @@
                 <form method="post"
                       data-on:submit="@post('{% url 'account_profile' %}', {contentType: 'form'})">
                     {% csrf_token %}
-                    <div>
-                        <label for="{{ form.first_name.id_for_label }}" class="label">
-                            <span class="font-semibold label-text">First Name</span>
-                        </label>
-                        {{ form.first_name }}
-                    </div>
-                    <div>
-                        <label for="{{ form.last_name.id_for_label }}" class="label">
-                            <span class="font-semibold label-text">Last Name</span>
-                        </label>
-                        {{ form.last_name }}
-                    </div>
+                    {{ form }}
                     <div class="flex gap-2">
                         <button type="submit" class="btn btn-primary">Save Changes</button>
                     </div>
