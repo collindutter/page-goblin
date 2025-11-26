@@ -61,20 +61,26 @@
         {% if most_recent_closed_poll %}
             <div class="mb-4 shadow card bg-base-200">
                 <div class="card-body">
-                    <div class="mb-2">
-                        <span class="badge badge-sm badge-primary">Most Recent</span>
+                    {% if most_recent_closed_poll.is_cancelled %}
+                        <div class="mb-3">
+                            <span class="badge badge-warning">Cancelled</span>
+                        </div>
+                    {% endif %}
+                    <div class="mb-3 text-sm opacity-70">
                         {% if most_recent_closed_poll.is_cancelled %}
-                            <span class="ml-2 text-xs opacity-70 text-warning">Cancelled</span>
+                            Cancelled on {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y" }}
                         {% else %}
-                            <span class="ml-2 text-xs opacity-70">Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y g:i A" }}</span>
+                            Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y" }}
                         {% endif %}
                     </div>
                     <div class="flex gap-2 mb-4">
                         <span class="badge badge-sm">{{ most_recent_closed_poll.get_voting_type_display }}</span>
-                        <span class="badge badge-sm badge-ghost">{{ most_recent_closed_poll.options.all|length }} books</span>
+                        <span class="badge badge-sm badge-ghost">{{ most_recent_closed_poll.options.all|length }} book{{ most_recent_closed_poll.options.all|length|pluralize }}</span>
                     </div>
-                    <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}"
-                       class="btn btn-sm btn-outline">View Results</a>
+                    <div class="card-actions">
+                        <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}"
+                           class="btn btn-sm btn-outline">View Results</a>
+                    </div>
                 </div>
             </div>
         {% else %}
