@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from actstream import action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden, QueryDict
@@ -17,6 +18,7 @@ from guardian.decorators import permission_required
 from core.forms import (
     AddMemberForm,
     BookClubCreateForm,
+    BookClubMetadataForm,
     JoinBookClubForm,
     MarkBookReadForm,
     RateBookForm,
@@ -598,58 +600,21 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
     return redirect("book_club_detail", book_club_id=book_club_id)
 
 
-@require_http_methods(["GET", "POST"])
-@login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateResponse | HttpResponse:
-    """View for configuring book club voting permissions and poll suggestor settings.
+def _create_config_forms(
+    book_club: BookClub, config: BookClubConfiguration
+) -> tuple[BookClubMetadataForm, VotingPermissionConfigForm]:
+    """Create configuration forms with initial data.
 
-    GET: Display the configuration form with current settings.
-    POST: Update the configuration with new settings.
+    Args:
+        book_club: The book club being configured.
+        config: The book club configuration.
+
+    Returns:
+        Tuple of (metadata_form, voting_form) with initial data.
     """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    config = book_club.get_configuration()
-
-    if not config:
-        # Create default configuration if it doesn't exist
-        config = BookClubConfiguration.objects.create(book_club=book_club)
-
-    if request.method == "POST":
-        form = VotingPermissionConfigForm(request.POST)
-        if form.is_valid():
-            # Update the configuration
-            config.voting_permission_type = form.cleaned_data["voting_permission_type"]
-            config.voting_permission_x = form.cleaned_data.get("voting_permission_x")
-            config.voting_permission_y = form.cleaned_data.get("voting_permission_y")
-            config.poll_suggestor_type = form.cleaned_data["poll_suggestor_type"]
-            config.poll_suggestor_x = form.cleaned_data.get("poll_suggestor_x")
-            cycle_enabled = form.cleaned_data.get("cycle_enabled", False)
-            config.restrict_voting_bad_standing = form.cleaned_data.get("restrict_voting_bad_standing", False)
-            config.restrict_suggesting_bad_standing = form.cleaned_data.get("restrict_suggesting_bad_standing", False)
-
-            # Clear X and Y if not using read_x_of_y type
-            if config.voting_permission_type != BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
-                config.voting_permission_x = None
-                config.voting_permission_y = None
-
-            # Clear X if not using pick_x type
-            if config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
-                config.poll_suggestor_x = None
-
-            # Handle cycle enable/disable
-            if cycle_enabled and not config.cycle_enabled:
-                # Enabling cycle for the first time
-                config.enable_cycle(enabled_by=request.user)  # type: ignore[arg-type]
-            elif not cycle_enabled and config.cycle_enabled:
-                # Disabling cycle
-                config.disable_cycle(disabled_by=request.user)  # type: ignore[arg-type]
-
-            config.save()
-            messages.success(request, "Book club configuration updated successfully!")
-            return redirect("book_club_detail", book_club_id=book_club_id)
-    else:
-        # Pre-populate form with current configuration
-        initial_data = {
+    metadata_form = BookClubMetadataForm(initial={"name": book_club.name})
+    voting_form = VotingPermissionConfigForm(
+        initial={
             "voting_permission_type": config.voting_permission_type,
             "voting_permission_x": config.voting_permission_x,
             "voting_permission_y": config.voting_permission_y,
@@ -659,14 +624,147 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "restrict_voting_bad_standing": config.restrict_voting_bad_standing,
             "restrict_suggesting_bad_standing": config.restrict_suggesting_bad_standing,
         }
-        form = VotingPermissionConfigForm(initial=initial_data)
+    )
+    return metadata_form, voting_form
+
+
+def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
+    """Handle book club metadata form submission.
+
+    Args:
+        request: The HTTP request.
+        book_club: The book club being configured.
+
+    Returns:
+        HttpResponse redirect if form is valid, None otherwise.
+    """
+    metadata_form = BookClubMetadataForm(request.POST)
+
+    if metadata_form.is_valid():
+        old_name = book_club.name
+        new_name = metadata_form.cleaned_data["name"]
+
+        # Only update and create activity if name actually changed
+        if old_name != new_name:
+            book_club.name = new_name
+            book_club.save()
+
+            # Log activity
+            action.send(
+                request.user,  # type: ignore[arg-type]
+                verb=f'renamed book club "{new_name}" from "{old_name}"',
+                action_object=book_club,
+            )
+
+            messages.success(request, f'Book club renamed to "{new_name}"!')
+        else:
+            messages.info(request, "No changes made to book club name.")
+
+        return redirect("book_club_detail", book_club_id=book_club.id)
+
+    return None
+
+
+def _handle_voting_config_form_submission(
+    request: HttpRequest, book_club: BookClub, config: BookClubConfiguration
+) -> HttpResponse | None:
+    """Handle voting configuration form submission.
+
+    Args:
+        request: The HTTP request.
+        book_club: The book club being configured.
+        config: The book club configuration.
+
+    Returns:
+        HttpResponse redirect if form is valid, None otherwise.
+    """
+    voting_form = VotingPermissionConfigForm(request.POST)
+
+    if voting_form.is_valid():
+        # Update the configuration
+        config.voting_permission_type = voting_form.cleaned_data["voting_permission_type"]
+        config.voting_permission_x = voting_form.cleaned_data.get("voting_permission_x")
+        config.voting_permission_y = voting_form.cleaned_data.get("voting_permission_y")
+        config.poll_suggestor_type = voting_form.cleaned_data["poll_suggestor_type"]
+        config.poll_suggestor_x = voting_form.cleaned_data.get("poll_suggestor_x")
+        cycle_enabled = voting_form.cleaned_data.get("cycle_enabled", False)
+        config.restrict_voting_bad_standing = voting_form.cleaned_data.get("restrict_voting_bad_standing", False)
+        config.restrict_suggesting_bad_standing = voting_form.cleaned_data.get(
+            "restrict_suggesting_bad_standing", False
+        )
+
+        # Clear X and Y if not using read_x_of_y type
+        if config.voting_permission_type != BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
+            config.voting_permission_x = None
+            config.voting_permission_y = None
+
+        # Clear X if not using pick_x type
+        if config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+            config.poll_suggestor_x = None
+
+        # Handle cycle enable/disable
+        if cycle_enabled and not config.cycle_enabled:
+            # Enabling cycle for the first time
+            config.enable_cycle(enabled_by=request.user)  # type: ignore[arg-type]
+        elif not cycle_enabled and config.cycle_enabled:
+            # Disabling cycle
+            config.disable_cycle(disabled_by=request.user)  # type: ignore[arg-type]
+
+        config.save()
+        messages.success(request, "Book club configuration updated successfully!")
+        return redirect("book_club_detail", book_club_id=book_club.id)
+
+    return None
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateResponse | HttpResponse:
+    """View for configuring book club metadata and voting permissions.
+
+    GET: Display the configuration forms with current settings.
+    POST: Update the metadata or configuration with new settings.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    config = book_club.get_configuration()
+
+    if not config:
+        # Create default configuration if it doesn't exist
+        config = BookClubConfiguration.objects.create(book_club=book_club)
+
+    if request.method == "POST":
+        # Determine which form was submitted and handle accordingly
+        if "save_metadata" in request.POST:
+            response = _handle_metadata_form_submission(request, book_club)
+            if response:
+                return response
+            # If validation failed, recreate forms to show errors
+            metadata_form = BookClubMetadataForm(request.POST)
+            _, voting_form = _create_config_forms(book_club, config)
+
+        elif "save_voting_config" in request.POST:
+            response = _handle_voting_config_form_submission(request, book_club, config)
+            if response:
+                return response
+            # If validation failed, recreate forms to show errors
+            metadata_form, _ = _create_config_forms(book_club, config)
+            voting_form = VotingPermissionConfigForm(request.POST)
+
+        else:
+            # No valid form identifier found, re-render with initial forms
+            metadata_form, voting_form = _create_config_forms(book_club, config)
+    else:
+        # GET request - create forms with initial data
+        metadata_form, voting_form = _create_config_forms(book_club, config)
 
     return TemplateResponse(
         request,
         "core/book_club_config.html",
         {
             "book_club": book_club,
-            "form": form,
+            "metadata_form": metadata_form,
+            "voting_form": voting_form,
             "config": config,
         },
     )

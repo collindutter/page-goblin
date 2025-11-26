@@ -1,8 +1,35 @@
 {% extends "base.html" %}
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Book Club Configuration" subtitle="Configure voting permissions and poll suggestion settings for {{ book_club.name }}" />
-    {# Configuration Form #}
-    <div class="mb-6 shadow card card-border bg-base-100">
+    {# Book Club Settings Card #}
+    <div class="shadow card card-border bg-base-100">
+        <div class="card-body">
+            <h2 class="card-title">Book Club Settings</h2>
+            <p class="text-sm opacity-70">Manage general settings for your book club.</p>
+            <form method="post" id="metadata-form">
+                {% csrf_token %}
+                <div class="form-control">
+                    <label class="label">
+                        <span class="font-semibold label-text">{{ metadata_form.name.label }}</span>
+                    </label>
+                    {{ metadata_form.name }}
+                    {% if metadata_form.name.errors %}
+                        <label class="label">
+                            <span class="label-text-alt text-error">{{ metadata_form.name.errors.0 }}</span>
+                        </label>
+                    {% endif %}
+                    <label class="label">
+                        <span class="label-text-alt">The display name for your book club</span>
+                    </label>
+                </div>
+                <div class="card-actions">
+                    <button type="submit" name="save_metadata" class="btn btn-primary">Save Book Club Settings</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {# Voting Configuration Form #}
+    <div class="shadow card card-border bg-base-100">
         <div class="card-body">
             <h2 class="card-title">Voting Eligibility Settings</h2>
             <p class="text-sm opacity-70">
@@ -14,16 +41,16 @@
                 {# Voting Permission Type #}
                 <div class="form-control">
                     <label class="label">
-                        <span class="font-semibold label-text">{{ form.voting_permission_type.label }}</span>
+                        <span class="font-semibold label-text">{{ voting_form.voting_permission_type.label }}</span>
                     </label>
                     <div class="pl-2">
-                        {% for choice_value, choice_label in form.voting_permission_type.field.choices %}
+                        {% for choice_value, choice_label in voting_form.voting_permission_type.field.choices %}
                             <label class="flex gap-3 items-start cursor-pointer">
                                 <input type="radio"
-                                       name="{{ form.voting_permission_type.name }}"
+                                       name="{{ voting_form.voting_permission_type.name }}"
                                        value="{{ choice_value }}"
-                                       class="mt-1 radio radio-primary"
-                                       {% if form.voting_permission_type.value == choice_value %}checked{% endif %}
+                                       class="radio radio-primary"
+                                       {% if voting_form.voting_permission_type.value == choice_value %}checked{% endif %}
                                        onchange="toggleXYFields()" />
                                 <div>
                                     <span class="font-medium">{{ choice_label }}</span>
@@ -38,54 +65,54 @@
                             </label>
                         {% endfor %}
                     </div>
-                    {% if form.voting_permission_type.errors %}
+                    {% if voting_form.voting_permission_type.errors %}
                         <label class="label">
-                            <span class="label-text-alt text-error">{{ form.voting_permission_type.errors.0 }}</span>
+                            <span class="label-text-alt text-error">{{ voting_form.voting_permission_type.errors.0 }}</span>
                         </label>
                     {% endif %}
                 </div>
                 {# X and Y Fields - shown only for read_x_of_y type #}
                 <div id="xy-fields"
                      class="p-4 rounded-lg bg-base-200"
-                     style="display: {% if form.voting_permission_type.value == 'read_x_of_y' %}block{% else %}none{% endif %}">
+                     style="display: {% if voting_form.voting_permission_type.value == 'read_x_of_y' %}block{% else %}none{% endif %}">
                     <h3 class="font-semibold">Configure Reading Requirements</h3>
                     <p class="text-sm opacity-70">
                         Specify how many books members must have read out of the most recent books.
                         For example: "Must have read 2 of the last 3 books"
                     </p>
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div class="grid grid-cols-1 md:grid-cols-2">
                         {# X Field #}
                         <div class="form-control">
                             <label class="label">
-                                <span class="font-medium label-text">{{ form.voting_permission_x.label }}</span>
+                                <span class="font-medium label-text">{{ voting_form.voting_permission_x.label }}</span>
                             </label>
-                            {{ form.voting_permission_x }}
+                            {{ voting_form.voting_permission_x }}
                             <label class="label">
-                                <span class="opacity-70 label-text-alt">{{ form.voting_permission_x.help_text }}</span>
+                                <span class="opacity-70 label-text-alt">{{ voting_form.voting_permission_x.help_text }}</span>
                             </label>
-                            {% if form.voting_permission_x.errors %}
+                            {% if voting_form.voting_permission_x.errors %}
                                 <label class="label">
-                                    <span class="label-text-alt text-error">{{ form.voting_permission_x.errors.0 }}</span>
+                                    <span class="label-text-alt text-error">{{ voting_form.voting_permission_x.errors.0 }}</span>
                                 </label>
                             {% endif %}
                         </div>
                         {# Y Field #}
                         <div class="form-control">
                             <label class="label">
-                                <span class="font-medium label-text">{{ form.voting_permission_y.label }}</span>
+                                <span class="font-medium label-text">{{ voting_form.voting_permission_y.label }}</span>
                             </label>
-                            {{ form.voting_permission_y }}
+                            {{ voting_form.voting_permission_y }}
                             <label class="label">
-                                <span class="opacity-70 label-text-alt">{{ form.voting_permission_y.help_text }}</span>
+                                <span class="opacity-70 label-text-alt">{{ voting_form.voting_permission_y.help_text }}</span>
                             </label>
-                            {% if form.voting_permission_y.errors %}
+                            {% if voting_form.voting_permission_y.errors %}
                                 <label class="label">
-                                    <span class="label-text-alt text-error">{{ form.voting_permission_y.errors.0 }}</span>
+                                    <span class="label-text-alt text-error">{{ voting_form.voting_permission_y.errors.0 }}</span>
                                 </label>
                             {% endif %}
                         </div>
                     </div>
-                    <div class="mt-3 alert alert-info">
+                    <div class="alert alert-info">
                         <svg xmlns="http://www.w3.org/2000/svg"
                              fill="none"
                              viewBox="0 0 24 24"
@@ -99,16 +126,16 @@
                 {# Poll Suggestor Type #}
                 <div class="form-control">
                     <label class="label">
-                        <span class="font-semibold label-text">{{ form.poll_suggestor_type.label }}</span>
+                        <span class="font-semibold label-text">{{ voting_form.poll_suggestor_type.label }}</span>
                     </label>
                     <div class="pl-2">
-                        {% for choice_value, choice_label in form.poll_suggestor_type.field.choices %}
+                        {% for choice_value, choice_label in voting_form.poll_suggestor_type.field.choices %}
                             <label class="flex gap-3 items-start cursor-pointer">
                                 <input type="radio"
-                                       name="{{ form.poll_suggestor_type.name }}"
+                                       name="{{ voting_form.poll_suggestor_type.name }}"
                                        value="{{ choice_value }}"
-                                       class="mt-1 radio radio-primary"
-                                       {% if form.poll_suggestor_type.value == choice_value %}checked{% endif %}
+                                       class="radio radio-primary"
+                                       {% if voting_form.poll_suggestor_type.value == choice_value %}checked{% endif %}
                                        onchange="togglePollSuggestorXField()" />
                                 <div>
                                     <span class="font-medium">{{ choice_label }}</span>
@@ -123,16 +150,16 @@
                             </label>
                         {% endfor %}
                     </div>
-                    {% if form.poll_suggestor_type.errors %}
+                    {% if voting_form.poll_suggestor_type.errors %}
                         <label class="label">
-                            <span class="label-text-alt text-error">{{ form.poll_suggestor_type.errors.0 }}</span>
+                            <span class="label-text-alt text-error">{{ voting_form.poll_suggestor_type.errors.0 }}</span>
                         </label>
                     {% endif %}
                 </div>
                 {# X Field - shown only for pick_x type #}
                 <div id="poll-suggestor-x-field"
                      class="p-4 rounded-lg bg-base-200"
-                     style="display: {% if form.poll_suggestor_type.value == 'pick_x' %}block{% else %}none{% endif %}">
+                     style="display: {% if voting_form.poll_suggestor_type.value == 'pick_x' %}block{% else %}none{% endif %}">
                     <h3 class="font-semibold">Configure Member Selection</h3>
                     <p class="text-sm opacity-70">
                         Specify how many members can suggest poll options.
@@ -140,19 +167,19 @@
                     </p>
                     <div class="form-control">
                         <label class="label">
-                            <span class="font-medium label-text">{{ form.poll_suggestor_x.label }}</span>
+                            <span class="font-medium label-text">{{ voting_form.poll_suggestor_x.label }}</span>
                         </label>
-                        {{ form.poll_suggestor_x }}
+                        {{ voting_form.poll_suggestor_x }}
                         <label class="label">
-                            <span class="opacity-70 label-text-alt">{{ form.poll_suggestor_x.help_text }}</span>
+                            <span class="opacity-70 label-text-alt">{{ voting_form.poll_suggestor_x.help_text }}</span>
                         </label>
-                        {% if form.poll_suggestor_x.errors %}
+                        {% if voting_form.poll_suggestor_x.errors %}
                             <label class="label">
-                                <span class="label-text-alt text-error">{{ form.poll_suggestor_x.errors.0 }}</span>
+                                <span class="label-text-alt text-error">{{ voting_form.poll_suggestor_x.errors.0 }}</span>
                             </label>
                         {% endif %}
                     </div>
-                    <div class="mt-3 alert alert-info">
+                    <div class="alert alert-info">
                         <svg xmlns="http://www.w3.org/2000/svg"
                              fill="none"
                              viewBox="0 0 24 24"
@@ -166,17 +193,17 @@
                 {# Book Club Cycle #}
                 <div class="form-control">
                     <label class="label">
-                        <span class="font-semibold label-text">{{ form.cycle_enabled.label }}</span>
+                        <span class="font-semibold label-text">{{ voting_form.cycle_enabled.label }}</span>
                     </label>
                     <div class="p-4 rounded-lg bg-base-200">
-                        <div class="flex gap-4 items-center">
+                        <div class="flex items-center">
                             <label class="flex gap-3 items-center cursor-pointer">
-                                {{ form.cycle_enabled }}
+                                {{ voting_form.cycle_enabled }}
                                 <span class="label-text">Enable cycle tracking for member rotation</span>
                             </label>
                         </div>
-                        <p class="mt-3 text-sm opacity-70">{{ form.cycle_enabled.help_text }}</p>
-                        <div class="mt-3 alert alert-info">
+                        <p class="text-sm opacity-70">{{ voting_form.cycle_enabled.help_text }}</p>
+                        <div class="alert alert-info">
                             <svg xmlns="http://www.w3.org/2000/svg"
                                  fill="none"
                                  viewBox="0 0 24 24"
@@ -186,9 +213,9 @@
                             </svg>
                             <span class="text-sm">When enabled, you can track which members are currently in the rotation cycle. Admins can remove members from the cycle or reset it to start fresh.</span>
                         </div>
-                        {% if form.cycle_enabled.errors %}
+                        {% if voting_form.cycle_enabled.errors %}
                             <label class="label">
-                                <span class="label-text-alt text-error">{{ form.cycle_enabled.errors.0 }}</span>
+                                <span class="label-text-alt text-error">{{ voting_form.cycle_enabled.errors.0 }}</span>
                             </label>
                         {% endif %}
                     </div>
@@ -199,25 +226,25 @@
                         <span class="font-semibold label-text">Bad Standing Restrictions</span>
                     </label>
                     <div class="p-4 rounded-lg bg-base-200">
-                        <div class="flex gap-4 items-start">
+                        <div class="flex items-start">
                             <label class="flex gap-3 items-start cursor-pointer">
-                                {{ form.restrict_voting_bad_standing }}
+                                {{ voting_form.restrict_voting_bad_standing }}
                                 <div>
-                                    <span class="label-text">{{ form.restrict_voting_bad_standing.label }}</span>
-                                    <p class="mt-1 text-xs opacity-70">{{ form.restrict_voting_bad_standing.help_text }}</p>
+                                    <span class="label-text">{{ voting_form.restrict_voting_bad_standing.label }}</span>
+                                    <p class="text-xs opacity-70">{{ voting_form.restrict_voting_bad_standing.help_text }}</p>
                                 </div>
                             </label>
                         </div>
-                        <div class="flex gap-4 items-start">
+                        <div class="flex items-start">
                             <label class="flex gap-3 items-start cursor-pointer">
-                                {{ form.restrict_suggesting_bad_standing }}
+                                {{ voting_form.restrict_suggesting_bad_standing }}
                                 <div>
-                                    <span class="label-text">{{ form.restrict_suggesting_bad_standing.label }}</span>
-                                    <p class="mt-1 text-xs opacity-70">{{ form.restrict_suggesting_bad_standing.help_text }}</p>
+                                    <span class="label-text">{{ voting_form.restrict_suggesting_bad_standing.label }}</span>
+                                    <p class="text-xs opacity-70">{{ voting_form.restrict_suggesting_bad_standing.help_text }}</p>
                                 </div>
                             </label>
                         </div>
-                        <div class="mt-3 alert alert-info">
+                        <div class="alert alert-info">
                             <svg xmlns="http://www.w3.org/2000/svg"
                                  fill="none"
                                  viewBox="0 0 24 24"
@@ -227,20 +254,20 @@
                             </svg>
                             <span class="text-sm">Use these settings to control what members in bad standing can do. They will still be able to view polls and books, but won't be able to participate if restricted.</span>
                         </div>
-                        {% if form.restrict_voting_bad_standing.errors %}
+                        {% if voting_form.restrict_voting_bad_standing.errors %}
                             <label class="label">
-                                <span class="label-text-alt text-error">{{ form.restrict_voting_bad_standing.errors.0 }}</span>
+                                <span class="label-text-alt text-error">{{ voting_form.restrict_voting_bad_standing.errors.0 }}</span>
                             </label>
                         {% endif %}
-                        {% if form.restrict_suggesting_bad_standing.errors %}
+                        {% if voting_form.restrict_suggesting_bad_standing.errors %}
                             <label class="label">
-                                <span class="label-text-alt text-error">{{ form.restrict_suggesting_bad_standing.errors.0 }}</span>
+                                <span class="label-text-alt text-error">{{ voting_form.restrict_suggesting_bad_standing.errors.0 }}</span>
                             </label>
                         {% endif %}
                     </div>
                 </div>
                 {# Form-level errors #}
-                {% if form.non_field_errors %}
+                {% if voting_form.non_field_errors %}
                     <div class="alert alert-error">
                         <svg xmlns="http://www.w3.org/2000/svg"
                              class="w-6 h-6 stroke-current shrink-0"
@@ -248,11 +275,11 @@
                              viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        <span>{{ form.non_field_errors.0 }}</span>
+                        <span>{{ voting_form.non_field_errors.0 }}</span>
                     </div>
                 {% endif %}
-                <div class="mt-6 card-actions">
-                    <button type="submit" class="btn btn-primary">Save Configuration</button>
+                <div class="card-actions">
+                    <button type="submit" name="save_voting_config" class="btn btn-primary">Save Voting Configuration</button>
                     <a href="{% url 'book_club_detail' book_club.id %}"
                        class="btn btn-ghost">Cancel</a>
                 </div>
@@ -261,47 +288,15 @@
     </div>
     <script>
         function toggleXYFields() {
-            const radios = document.getElementsByName('voting_permission_type');
+            const selectedType = document.querySelector('input[name="voting_permission_type"]:checked').value;
             const xyFields = document.getElementById('xy-fields');
-            let selectedValue = '';
-
-            for (const radio of radios) {
-                if (radio.checked) {
-                    selectedValue = radio.value;
-                    break;
-                }
-            }
-
-            if (selectedValue === 'read_x_of_y') {
-                xyFields.style.display = 'block';
-            } else {
-                xyFields.style.display = 'none';
-            }
+            xyFields.style.display = selectedType === 'read_x_of_y' ? 'block' : 'none';
         }
 
         function togglePollSuggestorXField() {
-            const radios = document.getElementsByName('poll_suggestor_type');
+            const selectedType = document.querySelector('input[name="poll_suggestor_type"]:checked').value;
             const xField = document.getElementById('poll-suggestor-x-field');
-            let selectedValue = '';
-
-            for (const radio of radios) {
-                if (radio.checked) {
-                    selectedValue = radio.value;
-                    break;
-                }
-            }
-
-            if (selectedValue === 'pick_x') {
-                xField.style.display = 'block';
-            } else {
-                xField.style.display = 'none';
-            }
+            xField.style.display = selectedType === 'pick_x' ? 'block' : 'none';
         }
-
-        // Initialize on page load
-        document.addEventListener('DOMContentLoaded', function() {
-            toggleXYFields();
-            togglePollSuggestorXField();
-        });
     </script>
-{% endblock content %}
+{% endblock %}
