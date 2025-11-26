@@ -11,7 +11,10 @@
         <div class="text-center shadow card card-border bg-base-100">
             <div class="card-body">
                 <h2 class="card-title">No Book Clubs Yet</h2>
-                <p>You're not a member of any book clubs. Ask an admin to add you to a club!</p>
+                <p>You're not a member of any book clubs. Create your own or ask an admin to add you to an existing club!</p>
+                <div class="justify-center card-actions">
+                    <a href="{% url 'book_club_create' %}" class="btn btn-primary">Create Book Club</a>
+                </div>
             </div>
         </div>
     {% endif %}

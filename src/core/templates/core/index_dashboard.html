@@ -1,12 +1,8 @@
 {% extends "base.html" %}
 {% load allauth humanize %}
 {% block content %}
-    {# Header with Create Club button #}
-    <div class="flex flex-col gap-4 justify-between items-start sm:flex-row sm:items-center">
-        <h1 class="text-3xl font-bold">Dashboard</h1>
-        <a href="{% url 'book_club_create' %}"
-           class="btn btn-primary btn-sm lg:btn-md">Create Book Club</a>
-    </div>
+    {# Header #}
+    <h1 class="text-3xl font-bold">Dashboard</h1>
     {# What Needs Your Attention #}
     {% if active_polls or upcoming_meetings or unrated_meetings %}
         <div class="space-y-4">
