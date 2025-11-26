@@ -43,7 +43,6 @@ from core.views.meetings import (
     meeting_proposal_create_view,
     meeting_proposal_detail_view,
     meeting_proposal_finalize_view,
-    meeting_proposal_list_view,
 )
 from core.views.polls import (
     add_poll_option_view,
@@ -151,11 +150,6 @@ urlpatterns = [
         name="update_member_status",
     ),
     # Meeting proposals
-    path(
-        "book-clubs/<str:book_club_id>/meetings/proposals/",
-        meeting_proposal_list_view,
-        name="meeting_proposal_list",
-    ),
     path(
         "book-clubs/<str:book_club_id>/meetings/proposals/create/",
         meeting_proposal_create_view,
