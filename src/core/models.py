@@ -25,6 +25,9 @@ from django.utils import timezone
 if TYPE_CHECKING:
     from django.http import HttpRequest
 
+# Maximum number of recent activities to display
+MAX_RECENT_ACTIVITIES = 5
+
 
 class TimestampedModel(models.Model):
     """Abstract base model with timestamp fields."""
@@ -549,7 +552,7 @@ class BookClub(TimestampedModel):
         recent_activities = (
             Action.objects.filter(action_object_object_id=str(self.id))
             .select_related("actor_content_type", "target_content_type", "action_object_content_type")
-            .order_by("-timestamp")[:20]
+            .order_by("-timestamp")[:MAX_RECENT_ACTIVITIES]
         )
 
         # Get cycle data if enabled
