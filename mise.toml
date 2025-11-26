@@ -67,7 +67,10 @@ depends = ["install:uv"]
 
 # Django
 [tasks."serve:django:dev"]
-run = ["uv run python src/manage.py runserver"]
+usage = '''
+arg "[port]" help="Port to run the Django dev server on" default="8000"
+'''
+run = ["uv run python src/manage.py runserver ${usage_port}"]
 wait_for = ["build:tailwind"]
 
 [tasks."serve:django:prod"]
