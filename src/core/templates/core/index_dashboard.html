@@ -95,18 +95,7 @@
         {# Recent Activity #}
         {% if recent_activity %}
             <h2 class="mb-4 text-2xl font-bold">Recent Activity</h2>
-            <ul class="list">
-                {% for activity in recent_activity|slice:":5" %}
-                    <li class="gap-3 list-row">
-                        <div class="text-sm">
-                            <span class="font-semibold">{{ activity.actor.username }}</span>
-                            <span class="opacity-70">{{ activity.verb }}</span>
-                            {% if activity.target %}<span class="font-medium">{{ activity.target }}</span>{% endif %}
-                        </div>
-                        <div class="text-xs opacity-50 list-col-wrap">{{ activity.timestamp|naturaltime }}</div>
-                    </li>
-                {% endfor %}
-            </ul>
+            <c-activity_feed :activities="recent_activity|slice:':5'" />
         {% endif %}
     </div>
 {% endblock content %}
