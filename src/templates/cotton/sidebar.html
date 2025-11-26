@@ -3,9 +3,9 @@
     <label for="main-drawer"
            aria-label="close sidebar"
            class="lg:hidden drawer-overlay"></label>
-    <nav class="flex flex-col p-4 w-80 min-h-full menu bg-base-200"
+    <nav class="flex flex-col gap-4 p-4 w-80 min-h-full menu bg-base-200"
          aria-label="Main navigation">
-        <a href="{% url 'index' %}" class="hidden mb-4 lg:block">
+        <a href="{% url 'index' %}" class="hidden lg:block">
             <img src="{% static 'images/logo.png' %}"
                  alt="PageGoblin.club"
                  width="192"
@@ -103,7 +103,7 @@
                     </svg>
                 </div>
                 <ul tabindex="0"
-                    class="p-2 mb-2 w-64 shadow menu dropdown-content z-[1] bg-base-100 rounded-box">
+                    class="p-2 w-64 shadow menu dropdown-content z-[1] bg-base-100 rounded-box">
                     <li>
                         <a href="{% url 'account_profile' %}" class="text-base">
                             <svg xmlns="http://www.w3.org/2000/svg"

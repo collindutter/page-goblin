@@ -1,6 +1,6 @@
 {% load widget_tweaks %}
 {% if not field.is_hidden %}
-    <div class="mb-3 w-full">
+    <div class="w-full">
         <label class="floating-label {% if field.errors %}validator{% endif %}">
             {% if field.field.widget.input_type == "select" %}
                 {{ field | add_class:"select" }}

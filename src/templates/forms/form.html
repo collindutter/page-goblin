@@ -1,7 +1,9 @@
 {% if form.non_field_errors %}
-    {% for error in form.non_field_errors %}<div role="alert" class="mb-4 alert alert-error">{{ error }}</div>{% endfor %}
+    <div class="space-y-3">
+        {% for error in form.non_field_errors %}<div role="alert" class="alert alert-error">{{ error }}</div>{% endfor %}
+    </div>
 {% endif %}
-<fieldset class="fieldset">
+<fieldset class="space-y-3 fieldset">
     {% for field in form %}
         {% include "forms/field.html" %}
     {% endfor %}
