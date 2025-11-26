@@ -8,3 +8,17 @@
     @apply link;
   }
 }
+
+@layer base {
+  h1 {
+    @apply mb-4;
+  }
+
+  h2 {
+    @apply mb-3;
+  }
+
+  h3, h4, h5, h6 {
+    @apply mb-2;
+  }
+}
