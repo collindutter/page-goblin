@@ -5,7 +5,7 @@
     <div class="mb-6 shadow card card-border bg-base-100">
         <div class="card-body">
             <h2 class="card-title">Voting Eligibility Settings</h2>
-            <p class="mb-4 text-sm opacity-70">
+            <p class="text-sm opacity-70">
                 Choose the requirements members must meet to be eligible to vote in polls.
                 This helps ensure active participation in the book club.
             </p>
@@ -50,7 +50,7 @@
                          class="p-4 rounded-lg bg-base-200"
                          style="display: {% if form.voting_permission_type.value == 'read_x_of_y' %}block{% else %}none{% endif %}">
                         <h3 class="font-semibold">Configure Reading Requirements</h3>
-                        <p class="mb-4 text-sm opacity-70">
+                        <p class="text-sm opacity-70">
                             Specify how many books members must have read out of the most recent books.
                             For example: "Must have read 2 of the last 3 books"
                         </p>
@@ -135,7 +135,7 @@
                          class="p-4 rounded-lg bg-base-200"
                          style="display: {% if form.poll_suggestor_type.value == 'pick_x' %}block{% else %}none{% endif %}">
                         <h3 class="font-semibold">Configure Member Selection</h3>
-                        <p class="mb-4 text-sm opacity-70">
+                        <p class="text-sm opacity-70">
                             Specify how many members can suggest poll options.
                             For example: "3 members can each add one option"
                         </p>

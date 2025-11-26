@@ -4,7 +4,7 @@
         {# Upcoming Meetings Section #}
         <h2 class="text-xl font-semibold">Upcoming Meetings</h2>
         {% if upcoming_meetings %}
-            <div class="mb-4 space-y-3">
+            <div class="space-y-3">
                 {% for meeting in upcoming_meetings %}
                     <div class="shadow card card-border bg-base-100">
                         <div class="card-body">
@@ -14,7 +14,7 @@
                                 {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
                                 <div>Led by {{ meeting.in_charge_user.username }}</div>
                             </div>
-                            <div class="mt-2 card-actions">
+                            <div class="card-actions">
                                 <div class="dropdown">
                                     <div tabindex="0" role="button" class="btn btn-outline btn-sm btn-xs">
                                         📅 Add to Calendar
@@ -55,13 +55,13 @@
                 {% endfor %}
             </div>
         {% else %}
-            <p class="mb-4 text-sm opacity-70">No upcoming meetings scheduled.</p>
+            <p class="text-sm opacity-70">No upcoming meetings scheduled.</p>
         {% endif %}
         {# Meeting Proposals Section #}
         <h2 class="text-xl font-semibold">Meeting Proposals</h2>
-        <p class="mb-4 text-sm opacity-70">Schedule meetings using when2meet-style availability selection</p>
+        <p class="text-sm opacity-70">Schedule meetings using when2meet-style availability selection</p>
         {% if proposals %}
-            <div class="mb-4 space-y-3">
+            <div class="space-y-3">
                 {% for proposal in proposals %}
                     <div class="shadow card card-border bg-base-100">
                         <div class="card-body">
@@ -77,8 +77,8 @@
                                     <span class="badge badge-ghost badge-sm">Draft</span>
                                 {% endif %}
                             </div>
-                            {% if proposal.description %}<p class="mt-2 text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
-                            <div class="grid grid-cols-2 gap-4 mt-3 md:grid-cols-3">
+                            {% if proposal.description %}<p class="text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
+                            <div class="grid grid-cols-2 gap-4 md:grid-cols-3">
                                 <div>
                                     <div class="text-xs opacity-60">Date Range</div>
                                     <div class="text-sm font-semibold">{{ proposal.date_start|date:"M d" }} - {{ proposal.date_end|date:"M d, Y" }}</div>
@@ -92,7 +92,7 @@
                                     <div class="text-sm font-semibold">{{ proposal.created_by.username }}</div>
                                 </div>
                             </div>
-                            <div class="mt-3 card-actions">
+                            <div class="card-actions">
                                 <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
                                    class="btn btn-primary btn-sm">
                                     {% if proposal.status == 'open' %}
@@ -108,7 +108,7 @@
             </div>
         {% else %}
             {# Empty state for proposals #}
-            <div class="py-12 mb-4 text-center">
+            <div class="py-12 text-center">
                 <svg xmlns="http://www.w3.org/2000/svg"
                      class="mx-auto w-16 h-16 opacity-30"
                      fill="none"
@@ -117,7 +117,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
                 <h3 class="text-lg font-semibold">No Meeting Proposals Yet</h3>
-                <p class="mt-2 text-sm opacity-70">
+                <p class="text-sm opacity-70">
                     {% if is_admin %}
                         Create a proposal to start scheduling your next book club meeting.
                     {% else %}

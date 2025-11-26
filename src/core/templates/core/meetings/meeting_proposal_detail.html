@@ -2,7 +2,7 @@
 {% load meeting_tags partials %}
 {% block content %}
     {% if proposal.status == 'scheduled' and proposal.meeting %}
-        <div class="mb-6 alert alert-success">
+        <div class="alert alert-success">
             <svg xmlns="http://www.w3.org/2000/svg"
                  class="w-6 h-6 stroke-current shrink-0"
                  fill="none"
@@ -11,7 +11,7 @@
             </svg>
             <div class="flex-1">
                 <h3 class="font-bold">Meeting Scheduled!</h3>
-                <div class="mt-2 space-y-1 text-sm">
+                <div class="space-y-1 text-sm">
                     <p>
                         <strong>Date & Time:</strong> {{ proposal.meeting.meeting_at|date:"l, F j, Y" }} at {{ proposal.meeting.meeting_at|date:"g:i A" }}
                     </p>
@@ -30,7 +30,7 @@
         <div class="h-full min-h-0 shadow lg:col-span-2 card card-border bg-base-100">
             <div class="flex flex-col min-h-0 card-body">
                 <h2 class="card-title">Select Your Availability</h2>
-                <p class="flex-none mb-2 text-xs opacity-70">
+                <p class="flex-none text-xs opacity-70">
                     Click cells to cycle through availability levels, or drag to select multiple cells at once.
                 </p>
                 {# Grid Container #}
@@ -80,7 +80,7 @@
                         </table>
                     </div>
                 </div>
-                <div class="flex flex-none gap-4 items-center mt-4">
+                <div class="flex flex-none gap-4 items-center">
                     <div class="flex gap-2 items-center">
                         <div class="w-6 h-6 bg-white rounded border"></div>
                         <span class="text-xs">Unavailable</span>
@@ -106,7 +106,7 @@
                             {% for slot, score in best_times %}
                                 <div class="p-2 rounded-lg bg-base-200">
                                     <div class="font-semibold">{{ slot|date:"D, M d" }} • {{ slot|date:"g:i A" }}</div>
-                                    <div class="flex gap-1 items-baseline mt-1 text-xs">
+                                    <div class="flex gap-1 items-baseline text-xs">
                                         <span class="opacity-60">Availability Score:</span>
                                         <span class="text-base font-bold text-success">{{ score }}</span>
                                     </div>

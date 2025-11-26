@@ -27,7 +27,7 @@
     </c-page-header>
     {# Closed Poll Alert #}
     {% if is_closed %}
-        <div class="mb-6 alert alert-info">
+        <div class="alert alert-info">
             <svg xmlns="http://www.w3.org/2000/svg"
                  fill="none"
                  viewBox="0 0 24 24"
@@ -40,7 +40,7 @@
     {% endif %}
     {# No Members Selected Alert - show for PICK_X polls with no selections during suggestion phase (admin only) #}
     {% if is_admin and config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and not selected_suggestors and is_accepting_suggestions %}
-        <div class="mb-6 alert alert-warning">
+        <div class="alert alert-warning">
             <svg xmlns="http://www.w3.org/2000/svg"
                  fill="none"
                  viewBox="0 0 24 24"
@@ -59,7 +59,7 @@
     {% endif %}
     {# Selected Suggestors Info - show for PICK_X polls #}
     {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and selected_suggestors %}
-        <div class="mb-6 alert alert-success">
+        <div class="alert alert-success">
             <svg xmlns="http://www.w3.org/2000/svg"
                  fill="none"
                  viewBox="0 0 24 24"
@@ -76,11 +76,11 @@
                         Books
                     {% endif %}
                 </div>
-                <div class="flex flex-wrap gap-2 mt-2">
+                <div class="flex flex-wrap gap-2">
                     {% for suggestor in selected_suggestors %}<span class="badge badge-lg">{{ suggestor.username }}</span>{% endfor %}
                 </div>
                 {% if suggestions_per_member > 1 %}
-                    <div class="mt-2 text-sm opacity-70">Each member can suggest up to {{ suggestions_per_member }} books.</div>
+                    <div class="text-sm opacity-70">Each member can suggest up to {{ suggestions_per_member }} books.</div>
                 {% endif %}
             </div>
         </div>
