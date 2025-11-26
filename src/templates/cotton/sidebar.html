@@ -5,12 +5,12 @@
            class="lg:hidden drawer-overlay"></label>
     <nav class="flex flex-col p-4 w-80 min-h-full menu bg-base-200"
          aria-label="Main navigation">
-        <a href="/" class="block">
-            <img src="{% static 'images/logo-long.png' %}"
+        <a href="{% url 'index' %}" class="hidden mb-4 lg:block">
+            <img src="{% static 'images/logo.png' %}"
                  alt="PageGoblin.club"
                  width="192"
                  height="128"
-                 class="mx-auto h-32">
+                 class="mx-auto">
         </a>
         {% if user.is_authenticated %}
             <ul class="flex-1">
@@ -27,7 +27,7 @@
                     </a>
                 </li>
                 <li>
-                    <span class="flex gap-2 items-center py-2 px-4 text-base">
+                    <span class="flex text-base">
                         <svg xmlns="http://www.w3.org/2000/svg"
                              class="w-5 h-5"
                              fill="none"
@@ -110,3 +110,21 @@
         {% endif %}
     </nav>
 </aside>
+<script>
+// Auto-close drawer on mobile when clicking navigation links
+document.addEventListener('DOMContentLoaded', function() {
+    const drawerCheckbox = document.getElementById('main-drawer');
+    const sidebarNav = document.querySelector('.drawer-side nav');
+
+    if (drawerCheckbox && sidebarNav) {
+        // Add click listener to all navigation links
+        sidebarNav.addEventListener('click', function(e) {
+            const link = e.target.closest('a');
+            // Only close on mobile (width < 1024px = below lg breakpoint)
+            if (link && window.innerWidth < 1024) {
+                drawerCheckbox.checked = false;
+            }
+        });
+    }
+});
+</script>

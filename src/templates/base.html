@@ -57,7 +57,30 @@
         <div class="flex flex-1 min-h-0{% if user.is_authenticated %} drawer lg:drawer-open{% endif %}">
             {% if user.is_authenticated %}<input id="main-drawer" type="checkbox" class="drawer-toggle" />{% endif %}
             {% if user.is_authenticated %}<c-sidebar :user="user" />{% endif %}
-            <main class="flex flex-col flex-1 min-h-0 overflow-y-auto{% if user.is_authenticated %} drawer-content pb-16 lg:pb-0{% endif %}">
+            <main class="flex flex-col flex-1 min-h-0 overflow-y-auto{% if user.is_authenticated %} drawer-content{% endif %}">
+                {% if user.is_authenticated %}
+                    <div class="sticky top-0 z-40 w-full shadow-sm lg:hidden navbar bg-base-200">
+                        <div class="flex-none lg:hidden">
+                            <label for="main-drawer"
+                                   aria-label="open sidebar"
+                                   class="btn btn-square btn-ghost">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     fill="none"
+                                     viewBox="0 0 24 24"
+                                     class="inline-block w-5 h-5 stroke-current">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                                </svg>
+                            </label>
+                        </div>
+                        <div class="flex flex-1 justify-center lg:hidden">
+                            <a href="{% url 'index' %}" class="normal-case btn btn-ghost">
+                                <img src="{% static 'images/logo.png' %}"
+                                     alt="PageGoblin.club"
+                                     class="w-auto h-10 sm:h-12 md:h-14" />
+                            </a>
+                        </div>
+                    </div>
+                {% endif %}
                 {% block body %}
                     <div class="container py-4 px-4 mx-auto max-w-4xl md:py-8">
                         {% block content %}
@@ -75,6 +98,5 @@
                 {% endfor %}
             </div>
         {% endif %}
-        {% if user.is_authenticated %}<c-dock />{% endif %}
     </body>
 </html>
