@@ -92,7 +92,7 @@
         {% block extra_body %}
         {% endblock extra_body %}
         {% if messages %}
-            <div id="toast-container" class="toast toast-top toast-end">
+            <div id="toast-container" class="toast toast-bottom">
                 {% for message in messages %}
                     {% include "core/_toast.html" %}
                 {% endfor %}
