@@ -1,5 +1,5 @@
 <div class="shadow-sm card bg-base-100">
-    <div class="card-body">
+    <div class="space-y-4 card-body">
         <div class="flex gap-4 justify-between items-start">
             <h3 class="flex-1 text-xl card-title">{{ meeting.title }}</h3>
             {% if meeting.meeting_at %}
@@ -47,7 +47,7 @@
         {% else %}
             <p class="text-base-content/70">Waiting for availability responses</p>
         {% endif %}
-        <div class="justify-end mt-4 card-actions">
+        <div class="justify-end card-actions">
             {% if not meeting.meeting_at and not user_responded %}<div class="badge badge-warning">Action Needed</div>{% endif %}
             <a href="{% url 'meeting_proposal_detail' meeting.book_club.id meeting.id %}"
                class="btn btn-primary btn-sm">

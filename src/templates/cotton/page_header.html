@@ -1,18 +1,18 @@
 {% if actions_slot %}
-    <header class="flex flex-col gap-4 justify-between items-start mb-4 md:flex-row md:items-center md:mb-8">
-        <div>
-            <a href="{{ back_url }}" class="mb-2 text-sm link link-hover">← Back to {{ back_text }}</a>
+    <header class="flex flex-col gap-4 justify-between items-start md:flex-row md:items-center">
+        <div class="space-y-2 md:space-y-3">
+            <a href="{{ back_url }}" class="text-sm link link-hover">← Back to {{ back_text }}</a>
             <h1 class="text-2xl font-bold md:text-4xl">{{ title }}</h1>
-            {% if subtitle %}<p class="mt-2 text-sm opacity-70">{{ subtitle }}</p>{% endif %}
-            {% if c_slot %}<div class="flex flex-wrap gap-1.5 mt-2 md:gap-2 md:mt-3">{{ c_slot }}</div>{% endif %}
+            {% if subtitle %}<p class="text-sm opacity-70">{{ subtitle }}</p>{% endif %}
+            {% if c_slot %}<div class="flex flex-wrap gap-1.5 md:gap-2">{{ c_slot }}</div>{% endif %}
         </div>
         <div class="flex gap-2">{{ actions_slot }}</div>
     </header>
 {% else %}
-    <header class="mb-4 md:mb-8">
-        <a href="{{ back_url }}" class="mb-2 text-sm link link-hover">← Back to {{ back_text }}</a>
+    <header class="space-y-2 md:space-y-3">
+        <a href="{{ back_url }}" class="text-sm link link-hover">← Back to {{ back_text }}</a>
         <h1 class="text-2xl font-bold md:text-4xl">{{ title }}</h1>
-        {% if subtitle %}<p class="mt-2 text-sm opacity-70">{{ subtitle }}</p>{% endif %}
-        {% if c_slot %}<div class="flex flex-wrap gap-1.5 mt-2 md:gap-2 md:mt-3">{{ c_slot }}</div>{% endif %}
+        {% if subtitle %}<p class="text-sm opacity-70">{{ subtitle }}</p>{% endif %}
+        {% if c_slot %}<div class="flex flex-wrap gap-1.5 md:gap-2">{{ c_slot }}</div>{% endif %}
     </header>
 {% endif %}
