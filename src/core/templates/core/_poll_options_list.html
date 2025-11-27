@@ -105,38 +105,37 @@
                                             Cancel
                                         </button>
                                     </div>
-                                </div>
-                            </form>
+                                </form>
+                            </div>
                         </div>
                     </div>
                 </div>
+            {% endfor %}
+        {% else %}
+            <div class="py-8 text-center">
+                <p class="text-sm opacity-70">No book options added yet. Add your first book above!</p>
             </div>
-        {% endfor %}
-    {% else %}
-        <div class="py-8 text-center">
-            <p class="text-sm opacity-70">No book options added yet. Add your first book above!</p>
-        </div>
-    {% endif %}
-    {# Actions #}
-    <div class="mt-6 card-actions">
-        <a href="{% url 'book_club_detail' book_club.id %}"
-           class="btn btn-outline">
-            {% if is_closed %}
-                Back to Book Club
-            {% else %}
-                Done
-            {% endif %}
-        </a>
-        {% if poll.options.all %}
-            <a href="{% url 'poll_detail' book_club.id poll.id %}"
-               class="btn btn-primary">
+        {% endif %}
+        {# Actions #}
+        <div class="mt-6 card-actions">
+            <a href="{% url 'book_club_detail' book_club.id %}"
+               class="btn btn-outline">
                 {% if is_closed %}
-                    View Results
+                    Back to Book Club
                 {% else %}
-                    View Poll
+                    Done
                 {% endif %}
             </a>
-        {% endif %}
+            {% if poll.options.all %}
+                <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                   class="btn btn-primary">
+                    {% if is_closed %}
+                        View Results
+                    {% else %}
+                        View Poll
+                    {% endif %}
+                </a>
+            {% endif %}
+        </div>
     </div>
-</div>
 </div>

@@ -76,13 +76,15 @@
                             <a href="{% url 'index' %}" class="normal-case btn btn-ghost">
                                 <img src="{% static 'images/logo.png' %}"
                                      alt="PageGoblin.club"
+                                     width="1398"
+                                     height="554"
                                      class="w-auto h-10 sm:h-12 md:h-14" />
                             </a>
                         </div>
                     </div>
                 {% endif %}
                 {% block body %}
-                    <div class="container py-4 px-4 mx-auto max-w-4xl md:py-8">
+                    <div class="container flex flex-col gap-6 py-4 px-4 mx-auto max-w-4xl md:py-8">
                         {% block content %}
                         {% endblock content %}
                     </div>
