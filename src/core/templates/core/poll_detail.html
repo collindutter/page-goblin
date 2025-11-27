@@ -8,7 +8,7 @@
     </c-page-header>
     {# Poll Status Alert #}
     {% if is_accepting_suggestions %}
-        <div class="mb-6 alert alert-info">
+        <div class="alert alert-info">
             <svg xmlns="http://www.w3.org/2000/svg"
                  fill="none"
                  viewBox="0 0 24 24"
@@ -19,7 +19,7 @@
             <span>This poll is accepting book suggestions until {{ poll.poll_opens_at|date:"M d, Y g:i A" }}. Voting will open after that time.</span>
         </div>
     {% elif is_active %}
-        <div class="mb-6 alert alert-success">
+        <div class="alert alert-success">
             <svg xmlns="http://www.w3.org/2000/svg"
                  fill="none"
                  viewBox="0 0 24 24"
@@ -32,7 +32,7 @@
     {% endif %}
     {# Poll Cancelled - No Options #}
     {% if poll.is_cancelled %}
-        <div class="mb-6 alert alert-warning">
+        <div class="alert alert-warning">
             <svg xmlns="http://www.w3.org/2000/svg"
                  fill="none"
                  viewBox="0 0 24 24"
@@ -55,12 +55,12 @@
                             <svg xmlns="http://www.w3.org/2000/svg"
                                  fill="currentColor"
                                  viewBox="0 0 24 24"
-                                 class="mx-auto mb-4 w-20 h-20 text-success">
+                                 class="mx-auto w-20 h-20 text-success">
                                 <path d="M5.166 2.621v.858c-1.035.148-2.059.33-3.071.543a.75.75 0 0 0-.584.859 6.753 6.753 0 0 0 6.138 5.6 6.73 6.73 0 0 0 2.743 1.346A6.707 6.707 0 0 1 9.279 15H8.54c-1.036 0-1.875.84-1.875 1.875V19.5h-.75a2.25 2.25 0 0 0-2.25 2.25c0 .414.336.75.75.75h15a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-2.25-2.25h-.75v-2.625c0-1.036-.84-1.875-1.875-1.875h-.739a6.706 6.706 0 0 1-1.112-3.173 6.73 6.73 0 0 0 2.743-1.347 6.753 6.753 0 0 0 6.139-5.6.75.75 0 0 0-.585-.858 47.077 47.077 0 0 0-3.07-.543V2.62a.75.75 0 0 0-.658-.744 49.22 49.22 0 0 0-6.093-.377c-2.063 0-4.096.128-6.093.377a.75.75 0 0 0-.657.744Zm0 2.629c0 1.196.312 2.32.857 3.294A5.266 5.266 0 0 1 3.16 5.337a45.6 45.6 0 0 1 2.006-.343v.256Zm13.5 0v-.256c.674.1 1.343.214 2.006.343a5.265 5.265 0 0 1-2.863 3.207 6.72 6.72 0 0 0 .857-3.294Z">
                                 </path>
                             </svg>
                             {# Winner Badge #}
-                            <div class="inline-flex gap-2 justify-center items-center mb-4">
+                            <div class="inline-flex gap-2 justify-center items-center">
                                 <div class="gap-2 badge badge-success badge-lg">
                                     <svg xmlns="http://www.w3.org/2000/svg"
                                          fill="none"
@@ -73,11 +73,11 @@
                                 </div>
                             </div>
                             {# Book Information #}
-                            <div class="mx-auto mb-6 max-w-2xl">
+                            <div class="mx-auto max-w-2xl">
                                 <h3 class="text-3xl font-bold">{{ winner.book.title }}</h3>
                                 {% if winner.book.author %}<p class="text-lg opacity-80">by {{ winner.book.author }}</p>{% endif %}
                                 {% if winner.added_by_user %}
-                                    <p class="mt-3 text-sm opacity-70">
+                                    <p class="text-sm opacity-70">
                                         Suggested by {{ winner.added_by_user.username }}
                                         {% if winner.added_by_user.first_name or winner.added_by_user.last_name %}
                                             ({{ winner.added_by_user.first_name }} {{ winner.added_by_user.last_name }})
@@ -87,7 +87,7 @@
                             </div>
                             {# Vote Statistics #}
                             {% if total_votes %}
-                                <div class="flex gap-4 justify-center items-center mx-auto mb-6 max-w-md">
+                                <div class="flex gap-4 justify-center items-center mx-auto max-w-md">
                                     <div class="shadow-sm stat bg-base-100/80 rounded-box">
                                         <div class="stat-title">First-Choice Votes</div>
                                         <div class="stat-value text-success">{{ winner_votes }}</div>
@@ -126,7 +126,7 @@
                 {# Admin and Poll Owner Controls #}
                 {% if is_admin or poll.owned_by_user == request.user %}
                     {% if not poll.is_cancelled %}
-                        <div class="mt-6 card-actions">
+                        <div class="card-actions">
                             <a href="{% url 'poll_manage' book_club.id poll.id %}"
                                class="btn btn-outline">Manage Poll</a>
                             {# Only admins can finalize polls #}
@@ -151,7 +151,7 @@
         {# Poll Active - Show Options and Voting #}
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
-                <div class="flex justify-between items-center mb-4">
+                <div class="flex justify-between items-center">
                     <h2 class="card-title">Book Options</h2>
                     {# Admin and Poll Owner Controls #}
                     {% if not poll.is_cancelled %}
@@ -163,7 +163,7 @@
                 </div>
                 {# User Has Already Voted and Not Editing #}
                 {% if has_voted and not is_editing %}
-                    <div class="p-4 mb-4 rounded-lg alert alert-success">
+                    <div class="p-4 rounded-lg alert alert-success">
                         <svg xmlns="http://www.w3.org/2000/svg"
                              fill="none"
                              viewBox="0 0 24 24"
@@ -193,7 +193,7 @@
                             </div>
                         {% endfor %}
                     </div>
-                    <div class="mt-6 card-actions">
+                    <div class="card-actions">
                         <form method="post"
                               action="{% url 'poll_change_vote' book_club.id poll.id %}">
                             {% csrf_token %}
@@ -203,7 +203,7 @@
                 {% endif %}
                 {# Not Eligible to Vote - Show Warning #}
                 {% if not can_vote and not has_voted %}
-                    <div class="p-4 mb-4 rounded-lg alert alert-warning">
+                    <div class="p-4 rounded-lg alert alert-warning">
                         <svg xmlns="http://www.w3.org/2000/svg"
                              fill="none"
                              viewBox="0 0 24 24"
@@ -241,7 +241,7 @@
                 {% if vote_form %}
                     {# Editing Alert #}
                     {% if is_editing %}
-                        <div class="p-4 mb-4 rounded-lg alert alert-info">
+                        <div class="p-4 rounded-lg alert alert-info">
                             <svg xmlns="http://www.w3.org/2000/svg"
                                  fill="none"
                                  viewBox="0 0 24 24"
@@ -356,7 +356,7 @@
                             </div>
                             <input type="hidden" name="ranked_options" id="ranked-options-input" />
                         {% endif %}
-                        <div class="mt-6 card-actions">
+                        <div class="card-actions">
                             <button type="submit" class="btn btn-primary">
                                 {% if is_editing %}
                                     Update Vote
@@ -374,7 +374,7 @@
                 {# Suggestion Counter for PICK_X polls - show for selected suggestors #}
                 {% if is_accepting_suggestions and config.poll_suggestor_type == "pick_x" %}
                     {% if can_add_option or user_suggestions %}
-                        <div class="p-4 mt-6 rounded-lg alert alert-info">
+                        <div class="p-4 rounded-lg alert alert-info">
                             <svg xmlns="http://www.w3.org/2000/svg"
                                  fill="none"
                                  viewBox="0 0 24 24"
@@ -395,7 +395,7 @@
                 {% endif %}
                 {# User's Suggestions - show during suggestion phase #}
                 {% if is_accepting_suggestions and user_suggestions %}
-                    <div class="p-6 mt-6 rounded-lg bg-base-200">
+                    <div class="p-6 rounded-lg bg-base-200">
                         <h3 class="text-lg font-semibold">Your Book Suggestions</h3>
                         <div class="space-y-3">
                             {% for suggestion in user_suggestions %}
@@ -412,7 +412,7 @@
                                                class="text-sm link link-primary">View on {{ suggestion.book.url_site_name }} →</a>
                                         {% endif %}
                                         {# Edit/Delete buttons #}
-                                        <div class="flex gap-2 mt-3">
+                                        <div class="flex gap-2">
                                             <button type="button"
                                                     class="btn btn-xs btn-outline"
                                                     onclick="document.getElementById('suggestion-display-{{ suggestion.id }}').classList.add('hidden'); document.getElementById('suggestion-edit-{{ suggestion.id }}').classList.remove('hidden');">
@@ -478,7 +478,7 @@
                 {% if is_accepting_suggestions and not can_add_option %}
                     {% if config.poll_suggestor_type == "pick_x" and user_suggestions %}
                         {# Success message for completed suggestors #}
-                        <div class="p-4 mt-6 rounded-lg alert alert-success">
+                        <div class="p-4 rounded-lg alert alert-success">
                             <svg xmlns="http://www.w3.org/2000/svg"
                                  fill="none"
                                  viewBox="0 0 24 24"
@@ -495,7 +495,7 @@
                         </div>
                     {% else %}
                         {# Warning message for other cases #}
-                        <div class="p-4 mt-6 rounded-lg alert alert-warning">
+                        <div class="p-4 rounded-lg alert alert-warning">
                             <svg xmlns="http://www.w3.org/2000/svg"
                                  fill="none"
                                  viewBox="0 0 24 24"
@@ -522,9 +522,9 @@
                 {% endif %}
                 {# Add Option Form for Members #}
                 {% if can_add_option and option_form %}
-                    <div class="p-6 mt-6 rounded-lg bg-base-200">
+                    <div class="p-6 rounded-lg bg-base-200">
                         <h3 class="text-lg font-semibold">Add Your Book Suggestion</h3>
-                        <p class="mb-4 text-sm opacity-70">
+                        <p class="text-sm opacity-70">
                             {% if config.poll_suggestor_type == "one_per_member" %}
                                 You can add one book option to this poll. Once added, you won't be able to add another.
                             {% endif %}
