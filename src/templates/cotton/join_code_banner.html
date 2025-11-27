@@ -19,6 +19,7 @@
                     data-signals="{copied: false}"
                     data-on:click="copyJoinCode(el, '{{ request.scheme }}://{{ request.get_host }}{% url 'book_club_join_link' book_club.shortcode %}')"
                     data-on:joincode-copied="$copied=true"
+                    data-on:joincode-reset="$copied=false"
                     data-class="{'btn-success': $copied}"
                     class="gap-2 font-mono text-lg shrink-0 btn btn-outline">
                 <span data-show="!$copied" class="flex gap-2 items-center">
@@ -32,17 +33,25 @@
                     </svg>
                 </span>
                 <span data-show="$copied" class="text-success">✓ Link copied!</span>
-                <div data-show="$copied"
-                     data-init__delay.2s="$copied=false"
-                     class="hidden"></div>
             </button>
         </div>
     </div>
     <script>
         function copyJoinCode(element, joinUrl) {
+            // Clear any existing timeout to restart the timer
+            if (element._resetTimeout) {
+                clearTimeout(element._resetTimeout);
+            }
+
             navigator.clipboard.writeText(joinUrl)
                 .then(() => {
                     element.dispatchEvent(new CustomEvent('joincode-copied'));
+
+                    // Reset after 2 seconds
+                    element._resetTimeout = setTimeout(() => {
+                        element.dispatchEvent(new CustomEvent('joincode-reset'));
+                        element._resetTimeout = null;
+                    }, 2000);
                 })
                 .catch((err) => {
                     console.error('Failed to copy join link:', err);
