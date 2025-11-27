@@ -216,13 +216,22 @@ class BookClub(TimestampedModel):
             msg = f"{user.username} is already a member of this book club."
             raise ValueError(msg)
 
-        # Log activity
-        action.send(
-            added_by_user,
-            verb="added member",
-            target=user,
-            action_object=self,
-        )
+        # Log activity - distinguish between self-join and admin-add
+        if added_by_user == user:
+            # User joined themselves (via shortcode or link)
+            action.send(
+                user,
+                verb="joined via link",
+                action_object=self,
+            )
+        else:
+            # Admin added the user
+            action.send(
+                added_by_user,
+                verb="added member",
+                target=user,
+                action_object=self,
+            )
 
         return membership, created
 
