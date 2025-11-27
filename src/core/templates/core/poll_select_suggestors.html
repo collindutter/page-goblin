@@ -68,8 +68,8 @@
                                        name="selection_mode"
                                        value="random"
                                        class="radio radio-primary"
-                                       checked
-                                       onchange="toggleSelectionMode()" />
+                                       {% if selection_mode == "random" %}checked{% endif %}
+                                       data-on:change="$mode='random'; @patch('{% url 'poll_toggle_selection_mode' book_club.id poll.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
                                 <span class="label-text">Random Selection</span>
                             </label>
                             <label class="gap-2 cursor-pointer label">
@@ -77,13 +77,15 @@
                                        name="selection_mode"
                                        value="manual"
                                        class="radio radio-primary"
-                                       onchange="toggleSelectionMode()" />
+                                       {% if selection_mode == "manual" %}checked{% endif %}
+                                       data-on:change="$mode='manual'; @patch('{% url 'poll_toggle_selection_mode' book_club.id poll.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
                                 <span class="label-text">Manual Selection</span>
                             </label>
                         </div>
                     </div>
                     {# Random Selection Interface #}
-                    <div id="random-interface">
+                    <div id="random-interface"
+                         {% if selection_mode == "manual" %}class="hidden"{% endif %}>
                         <h3 class="text-lg font-semibold">Eligible Members ({{ eligible_members|length }})</h3>
                         <div class="grid grid-cols-2 gap-2 p-4 rounded-lg md:grid-cols-3 bg-base-200">
                             {% for member in eligible_members %}
@@ -155,62 +157,87 @@
                         </div>
                     </div>
                     {# Manual Selection Interface #}
-                    <div id="manual-interface" class="hidden">
+                    <div id="manual-interface"
+                         {% if selection_mode == "random" %}class="hidden"{% endif %}>
                         <h3 class="text-lg font-semibold">
                             Manual Selection
-                            <span id="selection-counter" class="ml-2 text-sm font-normal opacity-70">(0 of {{ num_to_select }} selected)</span>
+                            <span class="ml-2 text-sm font-normal opacity-70">({{ selected_member_ids|length }} of {{ num_to_select }} selected)</span>
                         </h3>
                         <p class="text-sm opacity-70">Click members to move them between available and selected</p>
-                        {% if has_shortage %}
+                        {% if has_shortage and selected_member_ids|length > 0 %}
                             <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
                                 <p class="text-sm">
                                     <strong>Note:</strong> Only {{ num_to_select }} member{{ num_to_select|pluralize }} available (goal: {{ num_requested }}).
-                                    <span id="books-per-member-text">Select members to see how many books each can suggest.</span>
+                                    Books per member will be calculated based on final selection.
+                                </p>
+                            </div>
+                        {% elif selected_member_ids|length > 0 %}
+                            <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
+                                <p class="text-sm">
+                                    Each of the {{ selected_member_ids|length }} selected member{{ selected_member_ids|length|pluralize }} will be able to suggest 1 book.
                                 </p>
                             </div>
                         {% else %}
                             <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
-                                <p class="text-sm" id="books-per-member-text">Each selected member will be able to suggest 1 book.</p>
+                                <p class="text-sm">Select members to see how many books each can suggest.</p>
                             </div>
                         {% endif %}
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                             {# Available Members Column #}
                             <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-base-300 border-base-300">
                                 <h4 class="font-semibold">
-                                    <span class="mr-2">○</span>Available Members (<span id="available-count">{{ eligible_members|length }}</span>)
+                                    <span class="mr-2">○</span>Available Members
                                 </h4>
-                                <div id="available-members">
+                                <div>
                                     {% for member in eligible_members %}
-                                        <div class="flex justify-between items-center p-2 rounded transition-colors cursor-pointer bg-base-100 hover:bg-base-200"
-                                             data-user-id="{{ member.id }}"
-                                             data-username="{{ member.username }}"
-                                             onclick="selectMember(this)">
-                                            <div>
-                                                <div class="font-medium">{{ member.username }}</div>
-                                                {% if member.first_name or member.last_name %}
-                                                    <div class="text-xs opacity-70">{{ member.first_name }} {{ member.last_name }}</div>
-                                                {% endif %}
+                                        {% if member.id|stringformat:"s" not in selected_member_ids %}
+                                            <div class="flex justify-between items-center p-2 mb-2 rounded transition-colors bg-base-100">
+                                                <div>
+                                                    <div class="font-medium">{{ member.username }}</div>
+                                                    {% if member.first_name or member.last_name %}
+                                                        <div class="text-xs opacity-70">{{ member.first_name }} {{ member.last_name }}</div>
+                                                    {% endif %}
+                                                </div>
+                                                <button type="button"
+                                                        class="btn btn-ghost btn-xs"
+                                                        data-on:click="$selected=true; @patch('{% url 'poll_suggestor_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    Select →
+                                                </button>
                                             </div>
-                                            <button type="button" class="btn btn-ghost btn-xs">Select →</button>
-                                        </div>
+                                        {% endif %}
                                     {% endfor %}
                                 </div>
                             </div>
                             {# Selected Suggestors Column #}
                             <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-success border-success">
                                 <h4 class="font-semibold text-success">
-                                    <span class="mr-2">✓</span>Selected Suggestors (<span id="selected-count">0</span>)
+                                    <span class="mr-2">✓</span>Selected Suggestors (<span>{{ selected_member_ids|length }}</span>)
                                 </h4>
-                                <div id="selected-members" class="min-h-[100px]">
-                                    <p id="empty-message" class="text-sm opacity-70">No members selected yet</p>
+                                <div class="min-h-[100px]">
+                                    {% if selected_member_ids|length == 0 %}
+                                        <p class="text-sm opacity-70">No members selected yet</p>
+                                    {% else %}
+                                        {% for member in eligible_members %}
+                                            {% if member.id|stringformat:"s" in selected_member_ids %}
+                                                <div class="flex justify-between items-center p-2 mb-2 rounded transition-colors bg-base-100">
+                                                    <div>
+                                                        <div class="font-medium">{{ member.username }}</div>
+                                                        {% if member.first_name or member.last_name %}
+                                                            <div class="text-xs opacity-70">{{ member.first_name }} {{ member.last_name }}</div>
+                                                        {% endif %}
+                                                    </div>
+                                                    <button type="button"
+                                                            class="btn btn-ghost btn-xs"
+                                                            data-on:click="$selected=false; @patch('{% url 'poll_suggestor_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                        ← Remove
+                                                    </button>
+                                                </div>
+                                            {% endif %}
+                                        {% endfor %}
+                                    {% endif %}
                                 </div>
                             </div>
                         </div>
-                        {# Hidden field for form submission #}
-                        <input type="hidden"
-                               name="selected_members"
-                               id="selected-members-input"
-                               value="" />
                         {% if has_shortage %}
                             <div class="mt-6 alert alert-warning">
                                 <svg xmlns="http://www.w3.org/2000/svg"
@@ -246,8 +273,7 @@
                         <div class="justify-center card-actions">
                             <button type="submit"
                                     class="btn btn-primary btn-lg"
-                                    id="confirm-selection-btn"
-                                    disabled>
+                                    {% if selected_member_ids|length == 0 %}disabled{% endif %}>
                                 <svg xmlns="http://www.w3.org/2000/svg"
                                      class="w-5 h-5"
                                      fill="none"
@@ -277,157 +303,4 @@
             {% endif %}
         </div>
     </div>
-    <script>
-        const maxMembers = {{ num_to_select }};
-        const numRequested = {{ num_requested }};
-        const hasShortage = {{ has_shortage|yesno:"true,false" }};
-        let selectedMembers = [];
-
-        function toggleSelectionMode() {
-            const mode = document.querySelector('input[name="selection_mode"]:checked').value;
-            const randomInterface = document.getElementById('random-interface');
-            const manualInterface = document.getElementById('manual-interface');
-
-            if (mode === 'random') {
-                randomInterface.classList.remove('hidden');
-                manualInterface.classList.add('hidden');
-            } else {
-                randomInterface.classList.add('hidden');
-                manualInterface.classList.remove('hidden');
-            }
-        }
-
-        function selectMember(element) {
-            const userId = element.dataset.userId;
-            const username = element.dataset.username;
-
-            // Check if we've reached the max
-            if (selectedMembers.length >= maxMembers) {
-                alert(`Cannot select more than ${maxMembers} member${maxMembers !== 1 ? 's' : ''}.`);
-                return;
-            }
-
-            // Add to selected list
-            selectedMembers.push(userId);
-
-            // Move element to selected column
-            const selectedContainer = document.getElementById('selected-members');
-            const emptyMessage = document.getElementById('empty-message');
-            if (emptyMessage) {
-                emptyMessage.remove();
-            }
-
-            // Create new element for selected column
-            const newElement = document.createElement('div');
-            newElement.className = 'flex justify-between items-center p-2 rounded transition-colors cursor-pointer bg-base-100 hover:bg-base-200';
-            newElement.dataset.userId = userId;
-            newElement.dataset.username = username;
-            newElement.onclick = () => deselectMember(newElement);
-            newElement.innerHTML = element.innerHTML.replace('Select →', '← Remove');
-
-            selectedContainer.appendChild(newElement);
-
-            // Remove from available column
-            element.remove();
-
-            updateCounts();
-        }
-
-        function deselectMember(element) {
-            const userId = element.dataset.userId;
-            const username = element.dataset.username;
-
-            // Remove from selected list
-            selectedMembers = selectedMembers.filter(id => id !== userId);
-
-            // Move element back to available column
-            const availableContainer = document.getElementById('available-members');
-
-            // Create new element for available column
-            const newElement = document.createElement('div');
-            newElement.className = 'flex justify-between items-center p-2 rounded transition-colors cursor-pointer bg-base-100 hover:bg-base-200';
-            newElement.dataset.userId = userId;
-            newElement.dataset.username = username;
-            newElement.onclick = () => selectMember(newElement);
-            newElement.innerHTML = element.innerHTML.replace('← Remove', 'Select →');
-
-            availableContainer.appendChild(newElement);
-
-            // Remove from selected column
-            element.remove();
-
-            // Show empty message if no members selected
-            const selectedContainer = document.getElementById('selected-members');
-            if (selectedContainer.children.length === 0) {
-                const emptyMessage = document.createElement('p');
-                emptyMessage.id = 'empty-message';
-                emptyMessage.className = 'text-sm opacity-70';
-                emptyMessage.textContent = 'No members selected yet';
-                selectedContainer.appendChild(emptyMessage);
-            }
-
-            updateCounts();
-        }
-
-        function updateCounts() {
-            const selectedCount = selectedMembers.length;
-            const availableCount = {{ eligible_members|length }} - selectedCount;
-
-            document.getElementById('selected-count').textContent = selectedCount;
-            document.getElementById('available-count').textContent = availableCount;
-            document.getElementById('selection-counter').textContent = `(${selectedCount} of ${maxMembers} selected)`;
-
-            // Update hidden input
-            document.getElementById('selected-members-input').value = selectedMembers.join(',');
-
-            // Update books per member calculation
-            updateBooksPerMember(selectedCount);
-
-            // Enable/disable confirm button based on selection count
-            const confirmButton = document.getElementById('confirm-selection-btn');
-            if (selectedCount > 0) {
-                confirmButton.disabled = false;
-            } else {
-                confirmButton.disabled = true;
-            }
-        }
-
-        function updateBooksPerMember(selectedCount) {
-            const booksPerMemberElement = document.getElementById('books-per-member-text');
-
-            if (selectedCount === 0) {
-                if (hasShortage) {
-                    booksPerMemberElement.textContent = 'Select members to see how many books each can suggest.';
-                } else {
-                    booksPerMemberElement.textContent = 'Each selected member will be able to suggest 1 book.';
-                }
-                return;
-            }
-
-            // Calculate books per member: ceil(numRequested / selectedCount)
-            const booksPerMember = Math.ceil(numRequested / selectedCount);
-
-            if (booksPerMember > 1) {
-                booksPerMemberElement.textContent =
-                    `Each of the ${selectedCount} selected member${selectedCount !== 1 ? 's' : ''} will be able to suggest ${booksPerMember} book${booksPerMember !== 1 ? 's' : ''}.`;
-            } else {
-                booksPerMemberElement.textContent =
-                    `Each of the ${selectedCount} selected member${selectedCount !== 1 ? 's' : ''} will be able to suggest 1 book.`;
-            }
-        }
-
-        // Prevent form submission if manual mode and validation fails
-        document.getElementById('selection-form').addEventListener('submit', function(e) {
-            const mode = document.querySelector('input[name="selection_mode"]:checked').value;
-
-            if (mode === 'manual') {
-                // Allow 0 to maxMembers selections (as per requirements)
-                if (selectedMembers.length > maxMembers) {
-                    e.preventDefault();
-                    alert(`Cannot select more than ${maxMembers} member${maxMembers !== 1 ? 's' : ''}.`);
-                    return false;
-                }
-            }
-    });
-    </script>
 {% endblock content %}

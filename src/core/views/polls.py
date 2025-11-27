@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 from datetime import timedelta
@@ -220,6 +221,86 @@ def _create_selection_success_message(
     return f"Selected {len(selected)} members: {member_list}"
 
 
+def _get_poll_selection_state_key(poll_id: str, key: str) -> str:
+    """Generate session key for poll selection state.
+
+    Args:
+        poll_id: The poll ID.
+        key: The state key (e.g., 'selected_suggestors', 'selection_mode').
+
+    Returns:
+        Session key string.
+    """
+    return f"poll_{poll_id}_{key}"
+
+
+def _get_selected_suggestors(request: HttpRequest, poll_id: str) -> list[str]:
+    """Get selected suggestor IDs from session.
+
+    Args:
+        request: The HTTP request.
+        poll_id: The poll ID.
+
+    Returns:
+        List of selected user IDs.
+    """
+    key = _get_poll_selection_state_key(poll_id, "selected_suggestors")
+    return request.session.get(key, [])
+
+
+def _set_selected_suggestors(request: HttpRequest, poll_id: str, member_ids: list[str]) -> None:
+    """Set selected suggestor IDs in session.
+
+    Args:
+        request: The HTTP request.
+        poll_id: The poll ID.
+        member_ids: List of user IDs to store.
+    """
+    key = _get_poll_selection_state_key(poll_id, "selected_suggestors")
+    request.session[key] = member_ids
+    request.session.modified = True
+
+
+def _get_selection_mode(request: HttpRequest, poll_id: str) -> str:
+    """Get selection mode from session.
+
+    Args:
+        request: The HTTP request.
+        poll_id: The poll ID.
+
+    Returns:
+        Selection mode ('random' or 'manual'), defaults to 'random'.
+    """
+    key = _get_poll_selection_state_key(poll_id, "selection_mode")
+    return request.session.get(key, "random")
+
+
+def _set_selection_mode(request: HttpRequest, poll_id: str, mode: str) -> None:
+    """Set selection mode in session.
+
+    Args:
+        request: The HTTP request.
+        poll_id: The poll ID.
+        mode: The selection mode ('random' or 'manual').
+    """
+    key = _get_poll_selection_state_key(poll_id, "selection_mode")
+    request.session[key] = mode
+    request.session.modified = True
+
+
+def _clear_poll_selection_state(request: HttpRequest, poll_id: str) -> None:
+    """Clear all session state for a poll selection.
+
+    Args:
+        request: The HTTP request.
+        poll_id: The poll ID.
+    """
+    for key_suffix in ["selected_suggestors", "selection_mode"]:
+        key = _get_poll_selection_state_key(poll_id, key_suffix)
+        request.session.pop(key, None)
+    request.session.modified = True
+
+
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
@@ -271,12 +352,14 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
             )
             user = membership.user
 
-            selection_mode = form.cleaned_data["selection_mode"]
+            # Get selection mode from session (no longer from form)
+            selection_mode = _get_selection_mode(request, poll_id)
 
             if selection_mode == "random":
                 selected = poll.select_random_suggestors(selected_by=user)
             else:
-                selected_member_ids = form.cleaned_data["selected_members"]
+                # Get selected members from session instead of form
+                selected_member_ids = _get_selected_suggestors(request, poll_id)
                 selected, error = _process_manual_selection(poll, selected_member_ids, eligible_members)
                 if error:
                     messages.error(request, error)
@@ -284,6 +367,9 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
 
             msg = _create_selection_success_message(selected, num_requested, has_shortage=has_shortage)
             messages.success(request, msg)
+
+            # Clear session state after successful selection
+            _clear_poll_selection_state(request, poll_id)
 
             # Check if the current user is a selected suggester
             if poll.can_user_add_option(user):
@@ -296,6 +382,10 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
 
     # Calculate suggestions per member (using same logic as model method)
     suggestions_per_member = math.ceil(num_requested / num_to_select) if has_shortage and num_to_select > 0 else 1
+
+    # Get current session state (initialize if not present)
+    selected_member_ids = _get_selected_suggestors(request, poll_id)
+    selection_mode = _get_selection_mode(request, poll_id)
 
     # GET request - show selection page
     return TemplateResponse(
@@ -312,6 +402,192 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
             "num_requested": num_requested,
             "has_shortage": has_shortage,
             "suggestions_per_member": suggestions_per_member,
+            "selected_member_ids": selected_member_ids,
+            "selection_mode": selection_mode,
+        },
+    )
+
+
+@require_http_methods(["PATCH"])
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def poll_toggle_selection_mode_view(
+    request: HttpRequest,
+    book_club_id: str,
+    poll_id: str,
+) -> TemplateResponse:
+    """Toggle between random and manual selection modes.
+
+    Expects JSON body with {"mode": "random"/"manual"}.
+    Returns full poll_select_suggestors template for DataStar merging.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    poll = get_object_or_404(BookClubPoll, id=poll_id, book_club=book_club)
+
+    # Verify this is a PICK_X poll
+    config = book_club.get_configuration()
+    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+        messages.error(request, "This poll does not require member selection.")
+        return TemplateResponse(request, "core/poll_select_suggestors.html", {})
+
+    # Parse JSON body
+    try:
+        data = json.loads(request.body)
+        mode = data.get("mode")
+
+        if mode not in ["random", "manual"]:
+            messages.error(request, "Invalid selection mode. Must be 'random' or 'manual'.")
+        else:
+            _set_selection_mode(request, poll_id, mode)
+    except json.JSONDecodeError:
+        messages.error(request, "Invalid JSON in request body.")
+
+    # Get eligible and excluded members
+    eligible_members = _get_eligible_members_for_poll(book_club)
+    excluded_members = []
+    if config and config.restrict_suggesting_bad_standing:
+        bad_standing_memberships = book_club.memberships.filter(status=BookClubMembership.Status.BAD).select_related(
+            "user"
+        )
+        excluded_members = [m.user for m in bad_standing_memberships]
+
+    # Calculate constraints
+    num_eligible = len(eligible_members)
+    num_requested = config.poll_suggestor_x or 0
+    has_shortage = num_eligible < num_requested
+    num_to_select = min(num_eligible, num_requested)
+    suggestions_per_member = math.ceil(num_requested / num_to_select) if has_shortage and num_to_select > 0 else 1
+
+    # Get current session state
+    selected_member_ids = _get_selected_suggestors(request, poll_id)
+    selection_mode = _get_selection_mode(request, poll_id)
+
+    # Return full template for DataStar merging
+    return TemplateResponse(
+        request,
+        "core/poll_select_suggestors.html",
+        {
+            "book_club": book_club,
+            "poll": poll,
+            "config": config,
+            "form": PollSuggestorSelectionForm(max_members=num_to_select),
+            "eligible_members": eligible_members,
+            "excluded_members": excluded_members,
+            "num_to_select": num_to_select,
+            "num_requested": num_requested,
+            "has_shortage": has_shortage,
+            "suggestions_per_member": suggestions_per_member,
+            "selected_member_ids": selected_member_ids,
+            "selection_mode": selection_mode,
+        },
+    )
+
+
+@require_http_methods(["PATCH"])
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def poll_suggestor_toggle_view(
+    request: HttpRequest,
+    book_club_id: str,
+    poll_id: str,
+    user_id: str,
+) -> TemplateResponse:
+    """Add or remove a member from the temporary selection.
+
+    Expects JSON body with {"selected": true/false}.
+    Returns full poll_select_suggestors template for DataStar merging.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    poll = get_object_or_404(BookClubPoll, id=poll_id, book_club=book_club)
+
+    # Verify this is a PICK_X poll
+    config = book_club.get_configuration()
+    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+        messages.error(request, "This poll does not require member selection.")
+        return TemplateResponse(request, "core/poll_select_suggestors.html", {})
+
+    # Get eligible members
+    eligible_members = _get_eligible_members_for_poll(book_club)
+    eligible_user_ids = {str(user.id) for user in eligible_members}
+
+    # Verify user is eligible
+    if user_id not in eligible_user_ids:
+        messages.error(request, "Selected user is not eligible for this poll.")
+    else:
+        # Parse JSON body
+        try:
+            data = json.loads(request.body)
+            selected = data.get("selected")
+
+            if selected is None:
+                messages.error(request, "Missing 'selected' field in request body.")
+            elif not isinstance(selected, bool):
+                messages.error(request, "'selected' must be a boolean value.")
+            else:
+                # Get current selection
+                selected_member_ids = _get_selected_suggestors(request, poll_id)
+
+                # Calculate constraints
+                num_eligible = len(eligible_members)
+                num_requested = config.poll_suggestor_x or 0
+                has_shortage = num_eligible < num_requested
+                num_to_select = min(num_eligible, num_requested)
+
+                # Update selection (idempotent)
+                if selected and user_id not in selected_member_ids:
+                    # Check max limit
+                    if len(selected_member_ids) >= num_to_select:
+                        messages.error(
+                            request,
+                            f"Cannot select more than {num_to_select} member{'s' if num_to_select != 1 else ''}.",
+                        )
+                    else:
+                        selected_member_ids.append(user_id)
+                        _set_selected_suggestors(request, poll_id, selected_member_ids)
+                elif not selected and user_id in selected_member_ids:
+                    selected_member_ids.remove(user_id)
+                    _set_selected_suggestors(request, poll_id, selected_member_ids)
+                # else: already in desired state, no-op
+
+        except json.JSONDecodeError:
+            messages.error(request, "Invalid JSON in request body.")
+
+    # Get excluded members
+    excluded_members = []
+    if config and config.restrict_suggesting_bad_standing:
+        bad_standing_memberships = book_club.memberships.filter(status=BookClubMembership.Status.BAD).select_related(
+            "user"
+        )
+        excluded_members = [m.user for m in bad_standing_memberships]
+
+    # Calculate constraints
+    num_eligible = len(eligible_members)
+    num_requested = config.poll_suggestor_x or 0
+    has_shortage = num_eligible < num_requested
+    num_to_select = min(num_eligible, num_requested)
+    suggestions_per_member = math.ceil(num_requested / num_to_select) if has_shortage and num_to_select > 0 else 1
+
+    # Get current session state
+    selected_member_ids = _get_selected_suggestors(request, poll_id)
+    selection_mode = _get_selection_mode(request, poll_id)
+
+    # Return full template for DataStar merging
+    return TemplateResponse(
+        request,
+        "core/poll_select_suggestors.html",
+        {
+            "book_club": book_club,
+            "poll": poll,
+            "config": config,
+            "form": PollSuggestorSelectionForm(max_members=num_to_select),
+            "eligible_members": eligible_members,
+            "excluded_members": excluded_members,
+            "num_to_select": num_to_select,
+            "num_requested": num_requested,
+            "has_shortage": has_shortage,
+            "suggestions_per_member": suggestions_per_member,
+            "selected_member_ids": selected_member_ids,
+            "selection_mode": selection_mode,
         },
     )
 
