@@ -201,11 +201,11 @@ async def meeting_proposal_updates_stream(
 ) -> AsyncGenerator[DatastarEvent]:
     """Stream real-time availability grid updates via SSE.
 
-    Yields updated page HTML every 2 seconds. Datastar will intelligently morph only changed elements.
+    Yields updated page HTML every 5 seconds. Datastar will intelligently morph only changed elements.
     """
-    # Get book club and user once at the start (avoid repeated sync_to_async calls)
+    # Get book club and user once at the start
     book_club = await BookClub.objects.select_related().aget(id=book_club_id)
-    user = await sync_to_async(lambda: request.user)()
+    user = await request.auser()
 
     async def event_generator() -> AsyncGenerator[DatastarEvent]:
         while True:
@@ -215,9 +215,6 @@ async def meeting_proposal_updates_stream(
                     id=proposal_id,
                     book_club=book_club,
                 )
-
-                # Check if user is admin
-                await sync_to_async(lambda: user.groups.filter(name=f"admin_{book_club.id}").exists())()
 
                 # Get time slots (sync method, no DB queries)
                 time_slots = proposal.get_time_slots()
@@ -252,13 +249,19 @@ async def meeting_proposal_updates_stream(
                 # Yield SSE event to update only the grid container
                 yield SSE.patch_elements(html)
 
-                # Wait 2 seconds before next update
-                await asyncio.sleep(2)
+                # Wait 5 seconds before next update
+                await asyncio.sleep(5)
 
+            except MeetingProposal.DoesNotExist:
+                logger.warning("Proposal %s no longer exists, closing SSE stream", proposal_id)
+                break
+            except BookClub.DoesNotExist:
+                logger.warning("Book club %s no longer exists, closing SSE stream", book_club_id)
+                break
             except Exception:
-                logger.exception("Error in meeting proposal SSE stream")
+                logger.exception("Recoverable error in meeting proposal SSE stream")
                 # Continue streaming even if one update fails
-                await asyncio.sleep(2)
+                await asyncio.sleep(5)
 
     return event_generator()
 
@@ -391,14 +394,14 @@ def _build_availability_grid_data(
     unique_dates = sorted({slot.date() for slot in time_slots})
     unique_times = sorted({slot.time() for slot in time_slots})
 
+    # Build lookup dict for O(1) slot access instead of O(n) search per cell
+    slot_lookup = {(s.date(), s.time()): s for s in time_slots}
+
     grid_data = {}
     for date in unique_dates:
         grid_data[date] = {}
         for time in unique_times:
-            matching_slot = next(
-                (s for s in time_slots if s.date() == date and s.time() == time),
-                None,
-            )
+            matching_slot = slot_lookup.get((date, time))
             if matching_slot:
                 summary = availability_summary.get(matching_slot, {"unavailable": 0, "available": 0, "prefer": 0})
                 grid_data[date][time] = {

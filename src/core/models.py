@@ -8,7 +8,7 @@ import secrets
 import urllib.parse
 import uuid
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, ClassVar, Self
 
@@ -3282,7 +3282,7 @@ class MeetingProposal(TimestampedModel):
         availabilities = self.availabilities.filter(user=user)
         return {avail.datetime: avail.availability_level for avail in availabilities}
 
-    async def aget_user_availability(self, user: User) -> dict[models.DateTimeField, int]:
+    async def aget_user_availability(self, user: User) -> dict[datetime, int]:
         """Async version of get_user_availability.
 
         Args:
@@ -3294,7 +3294,7 @@ class MeetingProposal(TimestampedModel):
         availabilities = [a async for a in self.availabilities.filter(user=user)]
         return {avail.datetime: avail.availability_level for avail in availabilities}
 
-    async def aget_availability_summary(self) -> dict[models.DateTimeField, dict[str, int]]:
+    async def aget_availability_summary(self) -> dict[datetime, dict[str, int]]:
         """Async version of get_availability_summary.
 
         Returns:
