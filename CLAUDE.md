@@ -21,18 +21,13 @@ This is a Book Club Management System built with Django 5.2.7 and Python 3.12+. 
 All development commands use mise as the task runner:
 
 - `mise run install` - Install Python, Node dependencies, and pre-commit hooks
-- `mise run serve` - Run Django dev server with Tailwind watch mode (port 8000)
 - `mise run up` - Start full Docker Compose stack with watch mode
 - `mise run migrate` - Run Django migrations
 - `mise run makemigrations` - Create new migrations
 - `mise run format` - Format code (ruff, djlint, rustywind for Tailwind classes)
 - `mise run fix` - Auto-fix linting issues
 - `mise run check` - Run all checks (ruff + pyright)
-- `mise run test` - Run pytest suite
 
-Single test: `mise run test -- path/to/test.py::test_name`
-
-Docker development: `docker compose up --watch --build` (auto-rebuilds on changes)
 
 ## Architecture Patterns
 
@@ -48,30 +43,6 @@ Here's a quick set of recommendations for how to implement things:
 
 The base pattern is “things that involve one model instance go on the model class; things involving multiple or all instances go on the model’s QuerySet or manager”.
 
-### Models
-
-All models use UUID primary keys for better distribution and security. The `TimestampedModel` abstract base class provides `created_at` and `updated_at` fields using Django's `DateTimeField` with `auto_now_add` and `auto_now`.
-
-Key relationships:
-- `BookClub` ↔ `User` through `BookClubMembership` (with `is_admin` flag)
-- `BookClub` → `BookClubConfiguration` (OneToOne)
-- `BookClubPoll` supports both ranked-choice and standard voting via `VotingType` choices
-- `BookClubPollVoteOption` junction table enables ranked voting with rank ordering
-
-All models include:
-- Type-annotated `__str__` methods returning `str`
-- Google-style docstrings
-- Proper `related_name` on all ForeignKeys
-- `ClassVar` type annotations on Meta attributes
-
-### Views
-
-Views use async patterns (`async def`) to support Django's async features. Example:
-```python
-async def index_view(request: HttpRequest) -> HttpResponse:
-    """View docstring."""
-    return HttpResponse("content")
-```
 
 ### Template Spacing
 
@@ -105,10 +76,6 @@ async def index_view(request: HttpRequest) -> HttpResponse:
 ### Static Files
 
 - Tailwind source: `src/static/src/input.css`
-- Tailwind output: `src/static/src/output.css`
-- Collected static files: `staticfiles/` (gitignored)
-- User uploads: `mediafiles/` (gitignored)
-- ServeStatic handles static file serving with compression and cache busting
 
 ### Code Quality Standards
 
@@ -132,23 +99,8 @@ src/
 └── static/src/        # Tailwind source files
 ```
 
-Database schema documented in `docs/database_model.md` (Mermaid ERD).
-
-## Docker
-
-Multi-stage build with non-root user (appuser, UID 1000). The entrypoint script automatically:
-1. Runs migrations
-2. Compiles Tailwind CSS
-3. Collects static files
-4. Starts Uvicorn server
-
-Watch mode volumes: `src/`, `staticfiles/`, `mediafiles/`
 
 ## Notes
 
-- Settings are development defaults (DEBUG=True)
-- Pre-commit hooks run format + check on staged files
-- UV is used instead of pip/poetry for faster dependency resolution
-- Use context7 when writing daisyUI or datastar code.
 - ALWAYS check with me before adding a noqa to suppress a linting error
 - Never start the static server yourself.
