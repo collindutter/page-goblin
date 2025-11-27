@@ -3,34 +3,30 @@
     {# Section 1: Current Book Management #}
     <h2 class="text-xl font-semibold">Current Book</h2>
     {% if available_books %}
-        <div class="shadow card bg-base-100 card-border">
-            <div class="card-body">
-                <p class="text-sm opacity-70">Select which book the club is currently reading</p>
-                <form data-on:change="@patch('{% url 'book_club_detail' book_club.id %}', {contentType: 'form', headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                    <select name="current_book" class="w-full max-w-xs select">
-                        {% if current_book %}
-                            {% for book in available_books %}
-                                <option value="{{ book.id }}"
-                                        {% if book.id == current_book.id %}selected{% endif %}>
-                                    {{ book.title }}
-                                    {% if book.author %}by {{ book.author }}{% endif %}
-                                </option>
-                            {% endfor %}
-                            <hr>
-                            <option value="">⚠ Clear current book</option>
-                        {% else %}
-                            <option value="">Select a book</option>
-                            {% for book in available_books %}
-                                <option value="{{ book.id }}">
-                                    {{ book.title }}
-                                    {% if book.author %}by {{ book.author }}{% endif %}
-                                </option>
-                            {% endfor %}
-                        {% endif %}
-                    </select>
-                </form>
-            </div>
-        </div>
+        <p class="text-sm opacity-70">Select which book the club is currently reading</p>
+        <form data-on:change="@patch('{% url 'book_club_detail' book_club.id %}', {contentType: 'form', headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+            <select name="current_book" class="w-full max-w-xs select">
+                {% if current_book %}
+                    {% for book in available_books %}
+                        <option value="{{ book.id }}"
+                                {% if book.id == current_book.id %}selected{% endif %}>
+                            {{ book.title }}
+                            {% if book.author %}by {{ book.author }}{% endif %}
+                        </option>
+                    {% endfor %}
+                    <hr>
+                    <option value="">⚠ Clear current book</option>
+                {% else %}
+                    <option value="">Select a book</option>
+                    {% for book in available_books %}
+                        <option value="{{ book.id }}">
+                            {{ book.title }}
+                            {% if book.author %}by {{ book.author }}{% endif %}
+                        </option>
+                    {% endfor %}
+                {% endif %}
+            </select>
+        </form>
     {% else %}
         <div class="shadow alert">
             <svg xmlns="http://www.w3.org/2000/svg"
