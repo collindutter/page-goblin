@@ -62,7 +62,7 @@
                     {% endif %}
                     {# Selection Mode Toggle #}
                     <div class="mb-6">
-                        <h3 class="mb-3 text-lg font-semibold">Selection Method</h3>
+                        <h3 class="text-lg font-semibold">Selection Method</h3>
                         <div class="flex gap-4">
                             <label class="gap-2 cursor-pointer label">
                                 <input type="radio"
@@ -179,7 +179,7 @@
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                             {# Available Members Column #}
                             <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-base-300 border-base-300">
-                                <h4 class="mb-3 font-semibold">
+                                <h4 class="font-semibold">
                                     <span class="mr-2">○</span>Available Members (<span id="available-count">{{ eligible_members|length }}</span>)
                                 </h4>
                                 <div id="available-members" class="space-y-2">
@@ -201,7 +201,7 @@
                             </div>
                             {# Selected Suggestors Column #}
                             <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-success border-success">
-                                <h4 class="mb-3 font-semibold text-success">
+                                <h4 class="font-semibold text-success">
                                     <span class="mr-2">✓</span>Selected Suggestors (<span id="selected-count">0</span>)
                                 </h4>
                                 <div id="selected-members" class="space-y-2 min-h-[100px]">

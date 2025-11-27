@@ -2,7 +2,7 @@
 {% block tab_content %}
     <div class="space-y-6">
         {# Upcoming Meetings Section #}
-        <h2 class="mb-3 text-xl font-semibold">Upcoming Meetings</h2>
+        <h2 class="text-xl font-semibold">Upcoming Meetings</h2>
         {% if upcoming_meetings %}
             <div class="mb-4 space-y-3">
                 {% for meeting in upcoming_meetings %}
@@ -58,7 +58,7 @@
             <p class="mb-4 text-sm opacity-70">No upcoming meetings scheduled.</p>
         {% endif %}
         {# Meeting Proposals Section #}
-        <h2 class="mb-3 text-xl font-semibold">Meeting Proposals</h2>
+        <h2 class="text-xl font-semibold">Meeting Proposals</h2>
         <p class="mb-4 text-sm opacity-70">Schedule meetings using when2meet-style availability selection</p>
         {% if proposals %}
             <div class="mb-4 space-y-3">
@@ -116,7 +116,7 @@
                      stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
-                <h3 class="mt-4 text-lg font-semibold">No Meeting Proposals Yet</h3>
+                <h3 class="text-lg font-semibold">No Meeting Proposals Yet</h3>
                 <p class="mt-2 text-sm opacity-70">
                     {% if is_admin %}
                         Create a proposal to start scheduling your next book club meeting.

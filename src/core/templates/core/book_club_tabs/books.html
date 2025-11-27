@@ -2,7 +2,7 @@
 {% block tab_content %}
     <div class="space-y-6">
         {# Active Poll Card #}
-        <h2 class="mb-3 text-xl font-semibold">Active Poll</h2>
+        <h2 class="text-xl font-semibold">Active Poll</h2>
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
                 {% if active_poll %}
@@ -56,7 +56,7 @@
             </div>
         </div>
         {# Poll History Section #}
-        <h2 class="mb-3 text-xl font-semibold">Poll History</h2>
+        <h2 class="text-xl font-semibold">Poll History</h2>
         <p class="mb-4 text-sm opacity-70">View all past book selection polls</p>
         {% if most_recent_closed_poll %}
             <div class="mb-4 shadow card bg-base-200">
@@ -89,7 +89,7 @@
         <a href="{% url 'poll_history' book_club.id %}"
            class="btn btn-outline btn-sm">View All Polls</a>
         {# Reading History Section #}
-        <h2 class="mb-3 text-xl font-semibold">Most Recently Read</h2>
+        <h2 class="text-xl font-semibold">Most Recently Read</h2>
         <p class="mb-4 text-sm opacity-70">Latest book your club has finished</p>
         {% if reading_history %}
             {% with entry=reading_history.0 %}
@@ -120,7 +120,7 @@
                     </div>
                     <div class="collapse-content">
                         <div class="pt-2">
-                            <h4 class="mb-3 text-sm font-semibold opacity-80">Member Ratings</h4>
+                            <h4 class="text-sm font-semibold opacity-80">Member Ratings</h4>
                             {% if entry.ratings %}
                                 <div class="overflow-x-auto">
                                     <table class="table table-sm table-zebra">

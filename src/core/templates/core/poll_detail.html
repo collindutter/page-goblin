@@ -74,7 +74,7 @@
                             </div>
                             {# Book Information #}
                             <div class="mx-auto mb-6 max-w-2xl">
-                                <h3 class="mb-2 text-3xl font-bold">{{ winner.book.title }}</h3>
+                                <h3 class="text-3xl font-bold">{{ winner.book.title }}</h3>
                                 {% if winner.book.author %}<p class="text-lg opacity-80">by {{ winner.book.author }}</p>{% endif %}
                                 {% if winner.added_by_user %}
                                     <p class="mt-3 text-sm opacity-70">
@@ -173,7 +173,7 @@
                         </svg>
                         <span>You've voted in this poll!</span>
                     </div>
-                    <h3 class="mb-3 text-lg font-semibold">Your Vote:</h3>
+                    <h3 class="text-lg font-semibold">Your Vote:</h3>
                     <div class="space-y-3">
                         {% for option in user_ranked_options %}
                             <div class="p-4 rounded-lg bg-base-200">
@@ -217,7 +217,7 @@
                         </div>
                     </div>
                     {# Show poll options in read-only mode #}
-                    <h3 class="mb-3 text-lg font-semibold">Poll Options:</h3>
+                    <h3 class="text-lg font-semibold">Poll Options:</h3>
                     <div class="space-y-3">
                         {% for option in poll.options.all %}
                             <div class="p-4 rounded-lg bg-base-200">
@@ -396,7 +396,7 @@
                 {# User's Suggestions - show during suggestion phase #}
                 {% if is_accepting_suggestions and user_suggestions %}
                     <div class="p-6 mt-6 rounded-lg bg-base-200">
-                        <h3 class="mb-4 text-lg font-semibold">Your Book Suggestions</h3>
+                        <h3 class="text-lg font-semibold">Your Book Suggestions</h3>
                         <div class="space-y-3">
                             {% for suggestion in user_suggestions %}
                                 <div class="p-4 rounded-lg bg-base-100"
@@ -523,7 +523,7 @@
                 {# Add Option Form for Members #}
                 {% if can_add_option and option_form %}
                     <div class="p-6 mt-6 rounded-lg bg-base-200">
-                        <h3 class="mb-4 text-lg font-semibold">Add Your Book Suggestion</h3>
+                        <h3 class="text-lg font-semibold">Add Your Book Suggestion</h3>
                         <p class="mb-4 text-sm opacity-70">
                             {% if config.poll_suggestor_type == "one_per_member" %}
                                 You can add one book option to this poll. Once added, you won't be able to add another.
