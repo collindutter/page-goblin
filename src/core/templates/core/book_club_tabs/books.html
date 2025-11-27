@@ -59,21 +59,23 @@
         <h2 class="mb-3 text-xl font-semibold">Poll History</h2>
         <p class="mb-4 text-sm opacity-70">View all past book selection polls</p>
         {% if most_recent_closed_poll %}
-            <div class="p-4 mb-4 rounded-lg bg-base-200">
-                <div class="mb-2">
-                    <span class="badge badge-sm badge-primary">Most Recent</span>
-                    {% if most_recent_closed_poll.is_cancelled %}
-                        <span class="ml-2 text-xs opacity-70 text-warning">Cancelled</span>
-                    {% else %}
-                        <span class="ml-2 text-xs opacity-70">Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y g:i A" }}</span>
-                    {% endif %}
+            <div class="mb-4 shadow card bg-base-200">
+                <div class="card-body">
+                    <div class="mb-2">
+                        <span class="badge badge-sm badge-primary">Most Recent</span>
+                        {% if most_recent_closed_poll.is_cancelled %}
+                            <span class="ml-2 text-xs opacity-70 text-warning">Cancelled</span>
+                        {% else %}
+                            <span class="ml-2 text-xs opacity-70">Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y g:i A" }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="flex gap-2 mb-4">
+                        <span class="badge badge-sm">{{ most_recent_closed_poll.get_voting_type_display }}</span>
+                        <span class="badge badge-sm badge-ghost">{{ most_recent_closed_poll.options.all|length }} books</span>
+                    </div>
+                    <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}"
+                       class="btn btn-sm btn-outline">View Results</a>
                 </div>
-                <div class="flex gap-2 mb-4">
-                    <span class="badge badge-sm">{{ most_recent_closed_poll.get_voting_type_display }}</span>
-                    <span class="badge badge-sm badge-ghost">{{ most_recent_closed_poll.options.all|length }} books</span>
-                </div>
-                <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}"
-                   class="btn btn-sm btn-outline">View Results</a>
             </div>
         {% else %}
             <p class="mb-4 text-sm opacity-70">No polls have closed in the last 24 hours.</p>
