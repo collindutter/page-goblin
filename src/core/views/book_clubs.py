@@ -626,7 +626,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: str) -> Templa
 
     return TemplateResponse(
         request,
-        "core/reading_history.html",
+        "core/book_club_books_list.html",
         {
             "book_club": book_club,
             "is_admin": membership.is_admin,
