@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Value, When
@@ -130,13 +129,6 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             .order_by("-meeting_at")[:5]
         )
 
-        # Get recent activity from all user's clubs
-        club_ids_list = [str(club.id) for club in user_clubs]
-        recent_activity = Action.objects.filter(
-            action_object_content_type__model="bookclub",
-            action_object_object_id__in=club_ids_list,
-        ).order_by("-timestamp")[:10]
-
         # Stats
         total_clubs = user_clubs.count()
         active_polls_count = len(active_polls)
@@ -147,7 +139,6 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             "active_polls": active_polls,
             "upcoming_meetings": upcoming_meetings,
             "unrated_meetings": unrated_meetings,
-            "recent_activity": recent_activity,
             "stats": {
                 "total_clubs": total_clubs,
                 "active_polls": active_polls_count,

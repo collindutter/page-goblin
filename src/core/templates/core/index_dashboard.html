@@ -92,10 +92,5 @@
         {% else %}
             <c-empty-state message="No book clubs yet" description="Create your first book club to get started organizing meetings and voting on books." action_text="Create Book Club" action_url="{% url 'book_club_create' %}" />
         {% endif %}
-        {# Recent Activity #}
-        {% if recent_activity %}
-            <h2 class="text-2xl font-bold">Recent Activity</h2>
-            <c-activity_feed :activities="recent_activity|slice:':5'" />
-        {% endif %}
     </div>
 {% endblock content %}
