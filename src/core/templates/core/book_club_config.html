@@ -37,7 +37,10 @@
                 This helps ensure active participation in the book club.
             </p>
         </div>
-        <form method="post" id="voting-config-form" class="flex flex-col gap-4">
+        <form method="post"
+              id="voting-config-form"
+              class="flex flex-col gap-4"
+              data-signals="{votingPermissionType: '{{ voting_form.voting_permission_type.value }}', pollSuggestorType: '{{ voting_form.poll_suggestor_type.value }}'}">
             {% csrf_token %}
             {# Voting Permission Type #}
             <div class="form-control">
@@ -52,7 +55,7 @@
                                    value="{{ choice_value }}"
                                    class="radio radio-primary"
                                    {% if voting_form.voting_permission_type.value == choice_value %}checked{% endif %}
-                                   onchange="toggleXYFields()" />
+                                   data-bind:votingPermissionType />
                             <div>
                                 <span class="font-medium">{{ choice_label }}</span>
                                 {% if choice_value == "free" %}
@@ -75,7 +78,7 @@
             {# X and Y Fields - shown only for read_x_of_y type #}
             <div id="xy-fields"
                  class="p-4 rounded-lg bg-base-200"
-                 style="display: {% if voting_form.voting_permission_type.value == 'read_x_of_y' %}block{% else %}none{% endif %}">
+                 data-show="$votingPermissionType === 'read_x_of_y'">
                 <h3 class="font-semibold">Configure Reading Requirements</h3>
                 <p class="text-sm opacity-70">
                     Specify how many books members must have read out of the most recent books.
@@ -137,7 +140,7 @@
                                    value="{{ choice_value }}"
                                    class="radio radio-primary"
                                    {% if voting_form.poll_suggestor_type.value == choice_value %}checked{% endif %}
-                                   onchange="togglePollSuggestorXField()" />
+                                   data-bind:pollSuggestorType />
                             <div>
                                 <span class="font-medium">{{ choice_label }}</span>
                                 {% if choice_value == "admin_controlled" %}
@@ -160,7 +163,7 @@
             {# X Field - shown only for pick_x type #}
             <div id="poll-suggestor-x-field"
                  class="p-4 rounded-lg bg-base-200"
-                 style="display: {% if voting_form.poll_suggestor_type.value == 'pick_x' %}block{% else %}none{% endif %}">
+                 data-show="$pollSuggestorType === 'pick_x'">
                 <h3 class="font-semibold">Configure Member Selection</h3>
                 <p class="text-sm opacity-70">
                     Specify how many members can suggest poll options.
@@ -286,17 +289,4 @@
             </div>
         </form>
     </div>
-    <script>
-        function toggleXYFields() {
-            const selectedType = document.querySelector('input[name="voting_permission_type"]:checked').value;
-            const xyFields = document.getElementById('xy-fields');
-            xyFields.style.display = selectedType === 'read_x_of_y' ? 'block' : 'none';
-        }
-
-        function togglePollSuggestorXField() {
-            const selectedType = document.querySelector('input[name="poll_suggestor_type"]:checked').value;
-            const xField = document.getElementById('poll-suggestor-x-field');
-            xField.style.display = selectedType === 'pick_x' ? 'block' : 'none';
-        }
-    </script>
 {% endblock %}
