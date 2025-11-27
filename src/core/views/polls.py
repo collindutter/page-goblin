@@ -807,6 +807,41 @@ def poll_finalize_view(request: HttpRequest, book_club_id: str, poll_id: str) ->
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def poll_cancel_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+    """Cancel an active or draft poll (admin only).
+
+    Only accessible to admins. The poll must be DRAFT or ACTIVE.
+    Cannot cancel CLOSED or already CANCELLED polls.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    # Get the poll
+    poll = get_object_or_404(
+        BookClubPoll,
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    # Validate poll can be cancelled
+    if poll.is_closed():
+        messages.error(request, "This poll is already closed and cannot be cancelled.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Cancel the poll (request.user is guaranteed to be User due to @login_required)
+    try:
+        poll.cancel_poll(cancelled_by_user=request.user)  # type: ignore[arg-type]
+        messages.success(request, "Poll cancelled successfully.")
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Redirect to book club detail page
+    return redirect("book_club_detail", book_club_id=book_club.id)
+
+
+@require_POST
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
 def edit_poll_option_view(
     request: HttpRequest,
     book_club_id: str,

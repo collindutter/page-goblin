@@ -530,6 +530,17 @@
                     </form>
                 </div>
             {% endif %}
+            {# Admin Cancel Poll Button - show at bottom of active poll card #}
+            {% if is_admin and not poll.is_closed %}
+                <div class="pt-6 mt-6 border-t card-actions border-base-300">
+                    <form method="post"
+                          action="{% url 'poll_cancel' book_club.id poll.id %}"
+                          onsubmit="return confirm('Are you sure you want to cancel this poll? This cannot be undone.');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-error btn-sm">Cancel Poll</button>
+                    </form>
+                </div>
+            {% endif %}
         </div>
     </div>
 {% endif %}
