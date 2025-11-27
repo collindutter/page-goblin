@@ -458,102 +458,101 @@
                                                 Cancel
                                             </button>
                                         </div>
-                                    </div>
-                                </form>
+                                    </form>
+                                </div>
                             </div>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-            {# Unable to Add Suggestions - Show Warning or Success #}
-            {% if is_accepting_suggestions and not can_add_option %}
-                {% if config.poll_suggestor_type == "pick_x" and user_suggestions %}
-                    {# Success message for completed suggestors #}
-                    <div class="p-4 rounded-lg alert alert-success">
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                             fill="none"
-                             viewBox="0 0 24 24"
-                             class="w-6 h-6 stroke-current shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
-                            </path>
-                        </svg>
-                        <div>
-                            <span class="font-semibold">You cannot suggest more books for this poll</span>
-                            <p class="text-sm">
-                                You have already submitted all your allowed book suggestions ({{ user_suggestions|length }} of {{ poll.get_suggestions_per_member }}).
-                            </p>
-                        </div>
-                    </div>
-                {% else %}
-                    {# Warning message for other cases #}
-                    <div class="p-4 rounded-lg alert alert-warning">
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                             fill="none"
-                             viewBox="0 0 24 24"
-                             class="w-6 h-6 stroke-current shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
-                            </path>
-                        </svg>
-                        <div>
-                            <span class="font-semibold">You cannot suggest books for this poll</span>
-                            <p class="text-sm">
-                                {% if config.restrict_suggesting_bad_standing and membership.status == status_choices.BAD %}
-                                    You are in bad standing and cannot suggest books.
-                                {% elif config.poll_suggestor_type == "admin_controlled" %}
-                                    Only admins can suggest books for this poll.
-                                {% elif config.poll_suggestor_type == "pick_x" %}
-                                    You were not selected to suggest books for this poll.
-                                {% else %}
-                                    You have already added your book suggestion.
-                                {% endif %}
-                            </p>
-                        </div>
+                        {% endfor %}
                     </div>
                 {% endif %}
-            {% endif %}
-            {# Add Option Form for Members #}
-            {% if can_add_option and option_form %}
-                <div class="p-6 rounded-lg bg-base-200">
-                    <h3 class="text-lg font-semibold">Add Your Book Suggestion</h3>
-                    <p class="text-sm opacity-70">
-                        {% if config.poll_suggestor_type == "one_per_member" %}
-                            You can add one book option to this poll. Once added, you won't be able to add another.
-                        {% endif %}
-                    </p>
-                    <form method="post"
-                          action="{% url 'add_poll_option' book_club.id poll.id %}">
-                        {% csrf_token %}
-                        {{ option_form }}
-                        <div class="card-actions">
-                            <button type="submit" class="btn btn-primary">Add Book Option</button>
+                {# Unable to Add Suggestions - Show Warning or Success #}
+                {% if is_accepting_suggestions and not can_add_option %}
+                    {% if config.poll_suggestor_type == "pick_x" and user_suggestions %}
+                        {# Success message for completed suggestors #}
+                        <div class="p-4 rounded-lg alert alert-success">
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 fill="none"
+                                 viewBox="0 0 24 24"
+                                 class="w-6 h-6 stroke-current shrink-0">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
+                                </path>
+                            </svg>
+                            <div>
+                                <span class="font-semibold">You cannot suggest more books for this poll</span>
+                                <p class="text-sm">
+                                    You have already submitted all your allowed book suggestions ({{ user_suggestions|length }} of {{ poll.get_suggestions_per_member }}).
+                                </p>
+                            </div>
                         </div>
-                    </form>
-                </div>
-            {% endif %}
-            {# Admin Poll Management Buttons - show at bottom of poll card #}
-            {% if is_admin and not poll.is_closed %}
-                <div class="pt-6 mt-6 border-t card-actions border-base-300">
-                    {# End Poll Early - only for active polls with votes #}
-                    {% if poll.is_active and poll.votes.count > 0 %}
-                        <form method="post"
-                              action="{% url 'poll_close_early' book_club.id poll.id %}"
-                              onsubmit="return confirm('Are you sure you want to end this poll early? The winner will be calculated from current votes.');">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-primary btn-sm">End Poll Early</button>
-                        </form>
+                    {% else %}
+                        {# Warning message for other cases #}
+                        <div class="p-4 rounded-lg alert alert-warning">
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 fill="none"
+                                 viewBox="0 0 24 24"
+                                 class="w-6 h-6 stroke-current shrink-0">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
+                                </path>
+                            </svg>
+                            <div>
+                                <span class="font-semibold">You cannot suggest books for this poll</span>
+                                <p class="text-sm">
+                                    {% if config.restrict_suggesting_bad_standing and membership.status == status_choices.BAD %}
+                                        You are in bad standing and cannot suggest books.
+                                    {% elif config.poll_suggestor_type == "admin_controlled" %}
+                                        Only admins can suggest books for this poll.
+                                    {% elif config.poll_suggestor_type == "pick_x" %}
+                                        You were not selected to suggest books for this poll.
+                                    {% else %}
+                                        You have already added your book suggestion.
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
                     {% endif %}
-                    {# Cancel Poll #}
-                    <form method="post"
-                          action="{% url 'poll_cancel' book_club.id poll.id %}"
-                          onsubmit="return confirm('Are you sure you want to cancel this poll? This cannot be undone.');">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-error btn-sm">Cancel Poll</button>
-                    </form>
-                </div>
-            {% endif %}
+                {% endif %}
+                {# Add Option Form for Members #}
+                {% if can_add_option and option_form %}
+                    <div class="p-6 rounded-lg bg-base-200">
+                        <h3 class="text-lg font-semibold">Add Your Book Suggestion</h3>
+                        <p class="text-sm opacity-70">
+                            {% if config.poll_suggestor_type == "one_per_member" %}
+                                You can add one book option to this poll. Once added, you won't be able to add another.
+                            {% endif %}
+                        </p>
+                        <form method="post"
+                              action="{% url 'add_poll_option' book_club.id poll.id %}">
+                            {% csrf_token %}
+                            {{ option_form }}
+                            <div class="card-actions">
+                                <button type="submit" class="btn btn-primary">Add Book Option</button>
+                            </div>
+                        </form>
+                    </div>
+                {% endif %}
+                {# Admin Poll Management Buttons - show at bottom of poll card #}
+                {% if is_admin and not poll.is_closed %}
+                    <div class="pt-6 mt-6 border-t card-actions border-base-300">
+                        {# End Poll Early - only for active polls with votes #}
+                        {% if poll.is_active and poll.votes.count > 0 %}
+                            <form method="post"
+                                  action="{% url 'poll_close_early' book_club.id poll.id %}"
+                                  onsubmit="return confirm('Are you sure you want to end this poll early? The winner will be calculated from current votes.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary btn-sm">End Poll Early</button>
+                            </form>
+                        {% endif %}
+                        {# Cancel Poll #}
+                        <form method="post"
+                              action="{% url 'poll_cancel' book_club.id poll.id %}"
+                              onsubmit="return confirm('Are you sure you want to cancel this poll? This cannot be undone.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-error btn-sm">Cancel Poll</button>
+                        </form>
+                    </div>
+                {% endif %}
+            </div>
         </div>
-    </div>
-{% endif %}
+    {% endif %}
 {% endblock content %}
 {% block extra_body %}
     {% if poll.voting_type == "ranked_choice" and vote_form %}

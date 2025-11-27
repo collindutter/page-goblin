@@ -10,15 +10,8 @@
 }
 
 @layer base {
-  h1 {
-    @apply mb-4;
-  }
-
-  h2 {
-    @apply mb-3;
-  }
-
-  h3, h4, h5, h6 {
-    @apply mb-2;
+  /* Remove default margins within flex containers to prevent double spacing with gap */
+  .flex h1, .flex h2, .flex h3, .flex h4, .flex h5, .flex h6 {
+    @apply mb-0;
   }
 }
