@@ -132,10 +132,7 @@
                     Started {{ active_cycle.started_at|date:"M d, Y" }}
                     • {{ in_cycle_count }} of {{ members|length }} member{{ members|length|pluralize }} in cycle
                 </p>
-                <p class="text-sm opacity-70">
-                    Use the actions menu next to each member to add or remove them from the current cycle.
-                </p>
-                <div class="justify-end card-actions">
+                <div class="card-actions">
                     <button type="button"
                             class="btn btn-outline btn-sm"
                             onclick="cycle_reset_modal.showModal()">
