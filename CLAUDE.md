@@ -73,6 +73,15 @@ The base pattern is “things that involve one model instance go on the model cl
 
 **Note:** Heading margins are automatically removed within flex containers to prevent double spacing with gap utilities.
 
+### Client-Side Interactivity
+
+**Datastar should only be used when traditional POST-Redirect-GET (PRG) patterns do not suffice.** When client-side interactivity is necessary, ALWAYS prefer Datastar over native JavaScript.
+
+- **Documentation**: https://data-star.dev/docs
+- **Use cases**: Dynamic UI updates, form handling, conditional rendering, AJAX requests, etc.
+
+Always refer to the Datastar documentation when implementing interactive features in templates.
+
 ### Static Files
 
 - Tailwind source: `src/static/src/input.css`
