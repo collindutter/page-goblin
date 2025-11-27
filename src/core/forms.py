@@ -56,6 +56,39 @@ class BookClubCreateForm(forms.Form):
         return name
 
 
+class BookClubMetadataForm(forms.Form):
+    """Form for updating book club metadata settings.
+
+    Validates book club name changes.
+    """
+
+    name = forms.CharField(
+        max_length=255,
+        required=True,
+        label="Book Club Name",
+        error_messages={
+            "required": "Book club name is required.",
+            "max_length": "Book club name cannot exceed 255 characters.",
+        },
+        widget=forms.TextInput(attrs={"class": "input input-bordered w-full"}),
+    )
+
+    def clean_name(self) -> str:
+        """Validate and normalize the book club name.
+
+        Returns:
+            The cleaned book club name.
+
+        Raises:
+            ValidationError: If the name is empty after stripping whitespace.
+        """
+        name = self.cleaned_data["name"].strip()
+        if not name:
+            msg = "Book club name cannot be empty."
+            raise ValidationError(msg)
+        return name
+
+
 class AddMemberForm(forms.Form):
     """Form for adding a member to a book club.
 
