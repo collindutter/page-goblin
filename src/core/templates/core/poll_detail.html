@@ -480,43 +480,35 @@
         {% endif %}
         {# Add Option Form for Members #}
         {% if can_add_option and option_form %}
-            <div class="p-6 rounded-lg bg-base-200">
-                <h3 class="text-lg font-semibold">Add Your Book Suggestion</h3>
-                <p class="text-sm opacity-70">
+            <div class="flex flex-col gap-4">
+                <div>
+                    <h3 class="text-lg font-semibold">Add Your Book Suggestion</h3>
                     {% if config.poll_suggestor_type == "one_per_member" %}
-                        You can add one book option to this poll. Once added, you won't be able to add another.
+                        <p class="text-sm opacity-70">
+                            You can add one book option to this poll. Once added, you won't be able to add another.
+                        </p>
                     {% endif %}
-                </p>
+                </div>
                 <form method="post"
-                      action="{% url 'add_poll_option' book_club.id poll.id %}">
+                      action="{% url 'add_poll_option' book_club.id poll.id %}"
+                      class="flex flex-col gap-4">
                     {% csrf_token %}
                     {{ option_form }}
-                    <div class="card-actions">
-                        <button type="submit" class="btn btn-primary">Add Book Option</button>
-                    </div>
+                    <button type="submit" class="btn btn-primary">Add Book Option</button>
                 </form>
             </div>
         {% endif %}
         {# Admin Poll Management Buttons - show at bottom of poll card #}
         {% if is_admin and not poll.is_closed %}
-            <div class="pt-6 mt-6 border-t card-actions border-base-300">
-                {# End Poll Early - only for active polls with votes #}
-                {% if poll.is_active and poll.votes.count > 0 %}
-                    <form method="post"
-                          action="{% url 'poll_close_early' book_club.id poll.id %}"
-                          onsubmit="return confirm('Are you sure you want to end this poll early? The winner will be calculated from current votes.');">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-primary btn-sm">End Poll Early</button>
-                    </form>
-                {% endif %}
-                {# Cancel Poll #}
+            {# End Poll Early - only for active polls with votes #}
+            {% if poll.is_active and poll.votes.count > 0 %}
                 <form method="post"
-                      action="{% url 'poll_cancel' book_club.id poll.id %}"
-                      onsubmit="return confirm('Are you sure you want to cancel this poll? This cannot be undone.');">
+                      action="{% url 'poll_close_early' book_club.id poll.id %}"
+                      onsubmit="return confirm('Are you sure you want to end this poll early? The winner will be calculated from current votes.');">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-error btn-sm">Cancel Poll</button>
+                    <button type="submit" class="btn btn-primary btn-sm">End Poll Early</button>
                 </form>
-            </div>
+            {% endif %}
         {% endif %}
     {% endif %}
 {% endblock content %}
