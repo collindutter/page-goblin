@@ -1,133 +1,130 @@
 {% extends "core/book_club_tabs/_base.html" %}
 {% block tab_content %}
     {# Section 1: Members List (all users see this) #}
-    <div>
-        <h2 class="text-xl font-semibold">Members ({{ members|length }})</h2>
-        <ul class="shadow list bg-base-100 rounded-box">
-            {% for member in members %}
-                <li class="py-4 list-row">
-                    {# Column 1: User Info #}
-                    <div class="flex-1 min-w-0">
-                        <div class="text-base font-semibold">{{ member.user.username }}</div>
-                        {% if member.user.first_name or member.user.last_name %}
-                            <div class="text-sm opacity-60">{{ member.user.first_name }} {{ member.user.last_name }}</div>
+    <h2 class="text-xl font-semibold">Members ({{ members|length }})</h2>
+    <ul class="shadow list bg-base-100 rounded-box">
+        {% for member in members %}
+            <li class="py-4 list-row">
+                {# Column 1: User Info #}
+                <div class="flex-1 min-w-0">
+                    <div class="text-base font-semibold">{{ member.user.username }}</div>
+                    {% if member.user.first_name or member.user.last_name %}
+                        <div class="text-sm opacity-60">{{ member.user.first_name }} {{ member.user.last_name }}</div>
+                    {% endif %}
+                    <div class="flex flex-wrap gap-2 mt-1">
+                        {% if member.is_admin %}<span class="badge badge-primary badge-sm">Admin</span>{% endif %}
+                        {% if is_admin %}
+                            {% if member.status == status_choices.GOOD %}
+                                <span class="whitespace-nowrap badge badge-success badge-sm">{{ member.get_status_display }}</span>
+                            {% elif member.status == status_choices.BAD %}
+                                <span class="whitespace-nowrap badge badge-error badge-sm">{{ member.get_status_display }}</span>
+                            {% elif member.status != status_choices.NEUTRAL %}
+                                <span class="whitespace-nowrap badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
+                            {% endif %}
                         {% endif %}
-                        <div class="flex flex-wrap gap-2 mt-1">
-                            {% if member.is_admin %}<span class="badge badge-primary badge-sm">Admin</span>{% endif %}
-                            {% if is_admin %}
-                                {% if member.status == status_choices.GOOD %}
-                                    <span class="whitespace-nowrap badge badge-success badge-sm">{{ member.get_status_display }}</span>
-                                {% elif member.status == status_choices.BAD %}
-                                    <span class="whitespace-nowrap badge badge-error badge-sm">{{ member.get_status_display }}</span>
-                                {% elif member.status != status_choices.NEUTRAL %}
-                                    <span class="whitespace-nowrap badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
-                                {% endif %}
+                        {# Cycle Status Badge (if cycle is enabled and active) #}
+                        {% if configuration.cycle_enabled and active_cycle %}
+                            {% if member.is_in_cycle %}
+                                <span class="badge badge-success badge-sm">In Cycle</span>
+                            {% else %}
+                                <span class="badge badge-ghost badge-sm">Out of Cycle</span>
                             {% endif %}
-                            {# Cycle Status Badge (if cycle is enabled and active) #}
-                            {% if configuration.cycle_enabled and active_cycle %}
-                                {% if member.is_in_cycle %}
-                                    <span class="badge badge-success badge-sm">In Cycle</span>
-                                {% else %}
-                                    <span class="badge badge-ghost badge-sm">Out of Cycle</span>
-                                {% endif %}
-                            {% endif %}
-                        </div>
+                        {% endif %}
                     </div>
-                    {# Column 2: Actions #}
-                    <div class="flex flex-none justify-end items-start">
-                        {% if is_admin and member.user.username != user.username %}
-                            <details class="dropdown dropdown-end">
-                                <summary class="btn btn-ghost btn-sm btn-square">
-                                    <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="w-5 h-5"
-                                         fill="currentColor"
-                                         viewBox="0 0 16 16">
-                                        <path d="M3 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z" />
-                                    </svg>
-                                </summary>
-                                <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
-                                    {# Admin action #}
-                                    {% if not member.is_admin %}
+                </div>
+                {# Column 2: Actions #}
+                <div class="flex flex-none justify-end items-start">
+                    {% if is_admin and member.user.username != user.username %}
+                        <details class="dropdown dropdown-end">
+                            <summary class="btn btn-ghost btn-sm btn-square">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     class="w-5 h-5"
+                                     fill="currentColor"
+                                     viewBox="0 0 16 16">
+                                    <path d="M3 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z" />
+                                </svg>
+                            </summary>
+                            <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
+                                {# Admin action #}
+                                {% if not member.is_admin %}
+                                    <li>
+                                        <button type="button"
+                                                class="text-left"
+                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                            Make Admin
+                                        </button>
+                                    </li>
+                                {% else %}
+                                    <li>
+                                        <button type="button"
+                                                class="text-left"
+                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'remove_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                            Remove Admin
+                                        </button>
+                                    </li>
+                                {% endif %}
+                                {# Cycle status action #}
+                                {% if configuration.cycle_enabled and active_cycle %}
+                                    {% if member.is_in_cycle %}
                                         <li>
                                             <button type="button"
                                                     class="text-left"
-                                                    data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                Make Admin
+                                                    data-on:click="$in_cycle=false; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'cycle_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                Remove from Cycle
                                             </button>
                                         </li>
                                     {% else %}
                                         <li>
                                             <button type="button"
                                                     class="text-left"
-                                                    data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'remove_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                Remove Admin
+                                                    data-on:click="$in_cycle=true; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'cycle_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                Add to Cycle
                                             </button>
                                         </li>
                                     {% endif %}
-                                    {# Cycle status action #}
-                                    {% if configuration.cycle_enabled and active_cycle %}
-                                        {% if member.is_in_cycle %}
-                                            <li>
-                                                <button type="button"
-                                                        class="text-left"
-                                                        data-on:click="$in_cycle=false; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'cycle_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                    Remove from Cycle
-                                                </button>
-                                            </li>
-                                        {% else %}
-                                            <li>
-                                                <button type="button"
-                                                        class="text-left"
-                                                        data-on:click="$in_cycle=true; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'cycle_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                    Add to Cycle
-                                                </button>
-                                            </li>
-                                        {% endif %}
-                                    {% endif %}
-                                    {# Status toggle action #}
-                                    {% if member.status == status_choices.GOOD %}
-                                        <li>
-                                            <form method="post"
-                                                  data-on:submit="el.closest('.dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
-                                                {% csrf_token %}
-                                                <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
-                                                <button type="submit" class="w-full text-left text-error">Mark as Bad</button>
-                                            </form>
-                                        </li>
-                                    {% elif member.status == status_choices.BAD %}
-                                        <li>
-                                            <form method="post"
-                                                  data-on:submit="el.closest('.dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
-                                                {% csrf_token %}
-                                                <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
-                                                <button type="submit" class="w-full text-left text-success">Mark as Good</button>
-                                            </form>
-                                        </li>
-                                    {% endif %}
-                                </ul>
-                            </details>
-                        {% else %}
-                            {% if not is_admin %}<p class="text-sm opacity-70">{{ member.joined_at|date:"M d, Y" }}</p>{% endif %}
-                        {% endif %}
-                    </div>
-                </li>
-            {% endfor %}
-        </ul>
-    </div>
+                                {% endif %}
+                                {# Status toggle action #}
+                                {% if member.status == status_choices.GOOD %}
+                                    <li>
+                                        <form method="post"
+                                              data-on:submit="el.closest('.dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
+                                            <button type="submit" class="w-full text-left text-error">Mark as Bad</button>
+                                        </form>
+                                    </li>
+                                {% elif member.status == status_choices.BAD %}
+                                    <li>
+                                        <form method="post"
+                                              data-on:submit="el.closest('.dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
+                                            <button type="submit" class="w-full text-left text-success">Mark as Good</button>
+                                        </form>
+                                    </li>
+                                {% endif %}
+                            </ul>
+                        </details>
+                    {% else %}
+                        {% if not is_admin %}<p class="text-sm opacity-70">{{ member.joined_at|date:"M d, Y" }}</p>{% endif %}
+                    {% endif %}
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
     {# Section 2: Add Member Form (admins only) #}
     {% if is_admin %}
-        <div>
-            <h2 class="text-xl font-semibold">Add Member</h2>
-            <form method="post"
-                  data-on:submit="@post('{% url 'book_club_members' book_club.id %}', {contentType: 'form'})">
-                {% csrf_token %}
-                {{ add_member_form }}
-                <button type="submit" class="btn btn-primary">Add Member</button>
-            </form>
-        </div>
+        <h2 class="text-xl font-semibold">Add Member</h2>
+        <form method="post"
+              data-on:submit="@post('{% url 'book_club_members' book_club.id %}', {contentType: 'form'})">
+            {% csrf_token %}
+            {{ add_member_form }}
+            <button type="submit" class="btn btn-primary">Add Member</button>
+        </form>
     {% endif %}
-    {# Section 3: Cycle Info Card (admins only, if enabled) #}
+    {# Section 3: Cycle Management (admins only, if enabled) #}
     {% if is_admin and configuration.cycle_enabled and active_cycle %}
+        <h2 class="text-xl font-semibold">Cycle Management</h2>
         <div class="shadow card bg-base-100 card-border">
             <div class="card-body">
                 <div class="flex justify-between items-center">
