@@ -24,7 +24,7 @@
         <script>
             // Detect and send user's timezone to server (only if not already set)
             const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-            if (timezone) {
+            if (timezone && !sessionStorage.getItem('timezone_set')) {
                 // Send timezone to server to store in session
                 fetch('/set-timezone/', {
                     method: 'POST',
