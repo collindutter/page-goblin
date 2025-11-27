@@ -191,7 +191,7 @@
                                 <div>
                                     {% for member in eligible_members %}
                                         {% if member.id|stringformat:"s" not in selected_member_ids %}
-                                            <div class="flex justify-between items-center p-2 mb-2 rounded transition-colors bg-base-100">
+                                            <div class="flex justify-between items-center p-2 rounded transition-colors bg-base-100">
                                                 <div>
                                                     <div class="font-medium">{{ member.username }}</div>
                                                     {% if member.first_name or member.last_name %}
@@ -219,7 +219,7 @@
                                     {% else %}
                                         {% for member in eligible_members %}
                                             {% if member.id|stringformat:"s" in selected_member_ids %}
-                                                <div class="flex justify-between items-center p-2 mb-2 rounded transition-colors bg-base-100">
+                                                <div class="flex justify-between items-center p-2 rounded transition-colors bg-base-100">
                                                     <div>
                                                         <div class="font-medium">{{ member.username }}</div>
                                                         {% if member.first_name or member.last_name %}
