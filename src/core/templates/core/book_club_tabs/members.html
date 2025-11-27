@@ -70,7 +70,7 @@
                                             <li>
                                                 <button type="button"
                                                         class="text-left"
-                                                        data-on:click="el.closest('.dropdown').removeAttribute('open'); @post('{% url 'cycle_toggle_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                        data-on:click="$in_cycle=false; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'cycle_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                     Remove from Cycle
                                                 </button>
                                             </li>
@@ -78,7 +78,7 @@
                                             <li>
                                                 <button type="button"
                                                         class="text-left"
-                                                        data-on:click="el.closest('.dropdown').removeAttribute('open'); @post('{% url 'cycle_toggle_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                        data-on:click="$in_cycle=true; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'cycle_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                     Add to Cycle
                                                 </button>
                                             </li>

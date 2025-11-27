@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import TYPE_CHECKING
 
@@ -817,13 +818,14 @@ def cycle_reset_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     return redirect("book_club_detail", book_club_id=book_club_id)
 
 
-@require_POST
+@require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def cycle_toggle_member_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
-    """Toggle a member's cycle status (in cycle <-> out of cycle).
+def cycle_membership_update_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
+    """Update a member's cycle status to explicit in_cycle state.
 
-    Requires admin permission. Returns full members tab for datastar merging.
+    Requires admin permission. Expects JSON body with {"in_cycle": true/false}.
+    Returns full members tab for datastar merging.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     membership = get_object_or_404(BookClubMembership, id=membership_id, book_club=book_club)
@@ -833,16 +835,37 @@ def cycle_toggle_member_view(request: HttpRequest, book_club_id: str, membership
         book_club=book_club,
     )
 
-    # Get the active cycle
-    active_cycle = book_club.get_active_cycle()
-    if not active_cycle:
-        messages.error(request, "No active cycle found.")
-    else:
-        try:
-            active_cycle.toggle_member_cycle_status(membership, toggled_by=request.user)  # type: ignore[arg-type]
-            # Success message will be added by datastar auto-merge
-        except (ValueError, PermissionError) as e:
-            messages.error(request, str(e))
+    # Parse JSON body
+    try:
+        data = json.loads(request.body)
+        in_cycle = data.get("in_cycle")
+
+        if in_cycle is None:
+            messages.error(request, "Missing 'in_cycle' field in request body.")
+        elif not isinstance(in_cycle, bool):
+            messages.error(request, "'in_cycle' must be a boolean value.")
+        else:
+            # Get the active cycle
+            active_cycle = book_club.get_active_cycle()
+            if not active_cycle:
+                messages.error(request, "No active cycle found.")
+            else:
+                try:
+                    # Get current cycle membership state
+                    cycle_membership = active_cycle.cycle_memberships.filter(membership=membership).first()
+                    current_state = cycle_membership.is_in_cycle if cycle_membership else False
+
+                    # Update to desired state (idempotent)
+                    if in_cycle and not current_state:
+                        active_cycle.add_member_to_cycle(membership, added_by=request.user)  # type: ignore[arg-type]
+                    elif not in_cycle and current_state:
+                        active_cycle.remove_member(membership, removed_by=request.user)  # type: ignore[arg-type]
+                    # else: already in desired state, no-op
+                except (ValueError, PermissionError) as e:
+                    messages.error(request, str(e))
+
+    except json.JSONDecodeError:
+        messages.error(request, "Invalid JSON in request body.")
 
     # Return full members tab view for datastar merging
     context = book_club.get_detail_context(request, current_user_membership)
