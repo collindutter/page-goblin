@@ -29,6 +29,7 @@ from core.models import (
     Book,
     BookClub,
     BookClubConfiguration,
+    BookClubCycle,
     BookClubMembership,
     BookClubRating,
     Meeting,
@@ -816,6 +817,77 @@ def cycle_reset_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     return redirect("book_club_detail", book_club_id=book_club_id)
 
 
+@require_POST
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def cycle_toggle_member_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
+    """Toggle a member's cycle status (in cycle <-> out of cycle).
+
+    Requires admin permission. Returns full members tab for datastar merging.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    membership = get_object_or_404(BookClubMembership, id=membership_id, book_club=book_club)
+    current_user_membership = get_object_or_404(
+        BookClubMembership,
+        user=request.user,
+        book_club=book_club,
+    )
+
+    # Get the active cycle
+    active_cycle = book_club.get_active_cycle()
+    if not active_cycle:
+        messages.error(request, "No active cycle found.")
+    else:
+        try:
+            active_cycle.toggle_member_cycle_status(membership, toggled_by=request.user)  # type: ignore[arg-type]
+            # Success message will be added by datastar auto-merge
+        except (ValueError, PermissionError) as e:
+            messages.error(request, str(e))
+
+    # Return full members tab view for datastar merging
+    context = book_club.get_detail_context(request, current_user_membership)
+    context["active_tab"] = "members"
+
+    # Add cycle status to members
+    members = list(BookClubMembership.objects.for_book_club(book_club))
+    active_cycle = book_club.get_active_cycle()
+    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
+    context["members"] = members
+    context["add_member_form"] = AddMemberForm()
+    context["status_choices"] = BookClubMembership.Status
+    return TemplateResponse(request, "core/book_club_tabs/members.html", context)
+
+
+def _add_cycle_status_to_members(members: list[BookClubMembership], active_cycle: BookClubCycle | None) -> int:
+    """Add cycle status to member objects and return count of in-cycle members.
+
+    Args:
+        members: List of BookClubMembership objects to annotate.
+        active_cycle: The active cycle, if any.
+
+    Returns:
+        Number of members currently in cycle.
+    """
+    if not active_cycle:
+        for member in members:
+            member.is_in_cycle = False
+        return 0
+
+    # Get cycle memberships
+    cycle_memberships = {
+        cm.membership_id: cm for cm in active_cycle.cycle_memberships.all().select_related("membership")
+    }
+
+    in_cycle_count = 0
+    for member in members:
+        cycle_membership = cycle_memberships.get(member.id)
+        member.is_in_cycle = cycle_membership.is_in_cycle if cycle_membership else False
+        if member.is_in_cycle:
+            in_cycle_count += 1
+
+    return in_cycle_count
+
+
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
@@ -849,7 +921,12 @@ def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpRespo
         # Return partial update for datastar
         context = book_club.get_detail_context(request, membership)
         context["active_tab"] = "members"
-        context["members"] = BookClubMembership.objects.for_book_club(book_club)
+
+        # Add cycle status to members
+        members = list(BookClubMembership.objects.for_book_club(book_club))
+        active_cycle = book_club.get_active_cycle()
+        context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
+        context["members"] = members
         context["add_member_form"] = form
         context["status_choices"] = BookClubMembership.Status
         return TemplateResponse(request, "core/book_club_tabs/members.html", context)
@@ -859,7 +936,12 @@ def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpRespo
     context["active_tab"] = "members"
 
     # Override members with full membership objects (needed for admin actions)
-    context["members"] = BookClubMembership.objects.for_book_club(book_club)
+    members = list(BookClubMembership.objects.for_book_club(book_club))
+
+    # Add cycle status to each member
+    active_cycle = book_club.get_active_cycle()
+    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
+    context["members"] = members
 
     # Add admin-specific context
     if is_admin:

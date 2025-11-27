@@ -1579,11 +1579,72 @@ class BookClubCycle(models.Model):
 
         return cycle_membership
 
-    def add_member_to_cycle(self, membership: BookClubMembership) -> BookClubCycleMembership:
+    def toggle_member_cycle_status(self, membership: BookClubMembership, toggled_by: User) -> BookClubCycleMembership:
+        """Toggle a member's cycle status (in cycle <-> out of cycle).
+
+        Args:
+            membership: The membership to toggle.
+            toggled_by: The admin user toggling the status.
+
+        Returns:
+            The updated BookClubCycleMembership instance.
+
+        Raises:
+            PermissionError: If toggled_by is not an admin of the book club.
+            ValueError: If the cycle is not active.
+        """
+        if not self.book_club.is_admin(toggled_by):
+            msg = f"{toggled_by.username} is not an admin of this book club."
+            raise PermissionError(msg)
+
+        if not self.is_active:
+            msg = "Cannot toggle member status in an inactive cycle."
+            raise ValueError(msg)
+
+        # Get or create the cycle membership
+        cycle_membership, created = self.cycle_memberships.get_or_create(
+            membership=membership,
+            defaults={
+                "is_in_cycle": True,
+                "removed_at": None,
+                "removed_by": None,
+            },
+        )
+
+        # If just created, they're now in cycle
+        if created:
+            # Create history entry
+            BookClubCycleHistory.objects.create(
+                cycle=self,
+                action_type=BookClubCycleHistory.ActionType.MEMBER_ADDED,
+                membership=membership,
+                performed_by=toggled_by,
+            )
+
+            # Log activity
+            action.send(
+                toggled_by,
+                verb="added to cycle",
+                target=membership.user,
+                action_object=self.book_club,
+            )
+        elif cycle_membership.is_in_cycle:
+            # Remove from cycle
+            return self.remove_member(membership, toggled_by)
+        else:
+            # Add back to cycle
+            return self.add_member_to_cycle(membership, toggled_by)
+
+        return cycle_membership
+
+    def add_member_to_cycle(
+        self, membership: BookClubMembership, added_by: User | None = None
+    ) -> BookClubCycleMembership:
         """Add or restore a member to the cycle.
 
         Args:
             membership: The membership to add to the cycle.
+            added_by: The admin user adding the member (optional, used for logging).
 
         Returns:
             The created or updated BookClubCycleMembership instance.
@@ -1602,12 +1663,32 @@ class BookClubCycle(models.Model):
             },
         )
 
+        restored = False
         if not created and not cycle_membership.is_in_cycle:
             # Restore member to cycle
             cycle_membership.is_in_cycle = True
             cycle_membership.removed_at = None
             cycle_membership.removed_by = None
             cycle_membership.save(update_fields=["is_in_cycle", "removed_at", "removed_by", "updated_at"])
+            restored = True
+
+        # Log activity and create history if a member was added or restored
+        if (created or restored) and added_by:
+            # Create history entry
+            BookClubCycleHistory.objects.create(
+                cycle=self,
+                action_type=BookClubCycleHistory.ActionType.MEMBER_ADDED,
+                membership=membership,
+                performed_by=added_by,
+            )
+
+            # Log activity
+            action.send(
+                added_by,
+                verb="added to cycle",
+                target=membership.user,
+                action_object=self.book_club,
+            )
 
         return cycle_membership
 
@@ -1653,6 +1734,13 @@ class BookClubCycle(models.Model):
             cycle=self,
             action_type=BookClubCycleHistory.ActionType.CYCLE_ENDED,
             performed_by=ended_by,
+        )
+
+        # Log activity
+        action.send(
+            ended_by,
+            verb="ended cycle",
+            action_object=self.book_club,
         )
 
 
