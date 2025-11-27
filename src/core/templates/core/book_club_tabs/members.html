@@ -54,7 +54,7 @@
                                         <li>
                                             <button type="button"
                                                     class="text-left"
-                                                    data-on:click="@patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    data-on:click="el.closest('.dropdown').querySelector('button[tabindex]').blur(); @patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                 Make Admin
                                             </button>
                                         </li>
@@ -62,7 +62,7 @@
                                         <li>
                                             <button type="button"
                                                     class="text-left"
-                                                    data-on:click="@patch('{% url 'remove_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    data-on:click="el.closest('.dropdown').querySelector('button[tabindex]').blur(); @patch('{% url 'remove_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                 Remove Admin
                                             </button>
                                         </li>
@@ -73,7 +73,7 @@
                                             <li>
                                                 <button type="button"
                                                         class="text-left"
-                                                        data-on:click="@post('{% url 'cycle_toggle_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                        data-on:click="el.closest('.dropdown').querySelector('button[tabindex]').blur(); @post('{% url 'cycle_toggle_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                     Remove from Cycle
                                                 </button>
                                             </li>
@@ -81,7 +81,7 @@
                                             <li>
                                                 <button type="button"
                                                         class="text-left"
-                                                        data-on:click="@post('{% url 'cycle_toggle_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                        data-on:click="el.closest('.dropdown').querySelector('button[tabindex]').blur(); @post('{% url 'cycle_toggle_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                     Add to Cycle
                                                 </button>
                                             </li>
@@ -91,7 +91,7 @@
                                     {% if member.status == status_choices.GOOD %}
                                         <li>
                                             <form method="post"
-                                                  data-on:submit="@post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                                  data-on:submit="el.closest('.dropdown').querySelector('button[tabindex]').blur(); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
                                                 {% csrf_token %}
                                                 <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
                                                 <button type="submit" class="w-full text-left text-error">Mark as Bad</button>
@@ -100,7 +100,7 @@
                                     {% elif member.status == status_choices.BAD %}
                                         <li>
                                             <form method="post"
-                                                  data-on:submit="@post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                                  data-on:submit="el.closest('.dropdown').querySelector('button[tabindex]').blur(); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
                                                 {% csrf_token %}
                                                 <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
                                                 <button type="submit" class="w-full text-left text-success">Mark as Good</button>
