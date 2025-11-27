@@ -252,8 +252,7 @@ class PollCreateForm(forms.Form):
 
     title = forms.CharField(
         max_length=255,
-        required=True,
-        error_messages={"required": "Poll title is required."},
+        required=False,
         widget=forms.TextInput(attrs={"placeholder": "Poll title"}),
     )
     voting_type = forms.ChoiceField(

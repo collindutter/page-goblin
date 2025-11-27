@@ -2295,21 +2295,23 @@ class BookClubPoll(TimestampedModel):
     )
     title = models.CharField(
         max_length=255,
-        help_text="Title for the poll.",
+        blank=True,
+        default="",
+        help_text="Title for the poll. Pre-filled with a default but can be customized or left blank.",
     )
 
     objects = BookClubPollManager()
 
     def __str__(self) -> str:
         """Return string representation."""
-        return self.title
+        return self.title or f"Poll for {self.book_club.name}"
 
     @property
     def display_title(self) -> str:
         """Return the poll title.
 
         Returns:
-            The poll title.
+            The poll title (may be an empty string).
         """
         return self.title
 
