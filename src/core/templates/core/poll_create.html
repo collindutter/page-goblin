@@ -1,33 +1,13 @@
 {% extends "base.html" %}
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Create a Poll" subtitle="Set up a poll to let members vote on the next book" />
-    <div class="shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">
-                Poll Details
-                <div class="z-50 tooltip tooltip-bottom"
-                     data-tip="Poll Timeline: 1) Members can add book suggestions until the poll opens 2) Voting is active between open and close times 3) After the poll closes, results are finalized">
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                         fill="none"
-                         viewBox="0 0 24 24"
-                         class="w-5 h-5 opacity-70 stroke-current cursor-help">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
-                        </path>
-                    </svg>
-                </div>
-            </h2>
-            <form method="post" id="poll-form">
-                {% csrf_token %}
-                {# Render hidden fields directly #}
-                {% for field in form.hidden_fields %}{{ field }}{% endfor %}
-                {# Render visible fields with template #}
-                {% for field in form.visible_fields %}{{ field.as_field_group }}{% endfor %}
-                <div class="mt-6 card-actions">
-                    <a href="{% url 'book_club_detail' book_club.id %}"
-                       class="btn btn-ghost">Cancel</a>
-                    <button type="submit" class="btn btn-primary">Create Poll</button>
-                </div>
-            </form>
+    <form method="post" id="poll-form" class="flex flex-col gap-4">
+        {% csrf_token %}
+        {{ form }}
+        <div class="flex gap-2">
+            <a href="{% url 'book_club_detail' book_club.id %}"
+               class="btn btn-ghost">Cancel</a>
+            <button type="submit" class="btn btn-primary">Create Poll</button>
         </div>
-    </div>
+    </form>
 {% endblock content %}
