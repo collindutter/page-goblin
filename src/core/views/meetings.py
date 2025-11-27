@@ -252,7 +252,20 @@ def _build_proposal_context(
     time_slots = proposal.get_time_slots()
     user_availability = {} if not isinstance(request.user, User) else proposal.get_user_availability(request.user)
     availability_summary = proposal.get_availability_summary()
-    best_times = proposal.get_best_time_slots(limit=5, summary=availability_summary)
+
+    # Build enhanced best_times structure with counts for display
+    best_times_with_counts = []
+    for slot, score in proposal.get_best_time_slots(limit=5, summary=availability_summary):
+        counts = availability_summary.get(slot, {"unavailable": 0, "available": 0, "prefer": 0})
+        best_times_with_counts.append(
+            {
+                "slot": slot,
+                "score": score,
+                "prefer": counts["prefer"],
+                "available": counts["available"],
+            }
+        )
+
     is_admin = is_book_club_admin(request, book_club)
 
     unique_dates, unique_times, grid_data = _build_availability_grid_data(
@@ -274,7 +287,7 @@ def _build_proposal_context(
         "unique_dates": unique_dates,
         "unique_times": unique_times,
         "grid_data": grid_data,
-        "best_times": best_times,
+        "best_times": best_times_with_counts,
         "available_books": available_books,
     }
 
