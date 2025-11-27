@@ -877,12 +877,22 @@ class RateBookForm(forms.Form):
 
 
 class UserProfileForm(forms.Form):
-    """Form for updating user profile information (first and last name).
+    """Form for updating user profile information.
 
-    Allows users to modify their changeable attributes while
-    username remains read-only.
+    Allows users to modify their username, first name, and last name.
+    Username must be unique across all users.
     """
 
+    username = forms.CharField(
+        max_length=150,
+        required=True,
+        help_text="Username must be unique",
+        error_messages={
+            "required": "Username is required.",
+            "max_length": "Username cannot exceed 150 characters.",
+        },
+        widget=forms.TextInput(attrs={"placeholder": "Username"}),
+    )
     first_name = forms.CharField(
         max_length=150,
         required=False,
