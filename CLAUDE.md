@@ -82,6 +82,14 @@ The base pattern is “things that involve one model instance go on the model cl
 
 Always refer to the Datastar documentation when implementing interactive features in templates.
 
+### Styling with DaisyUI
+
+**Always prefer DaisyUI semantic classes over custom Tailwind classes.**
+
+- **Documentation**: https://daisyui.com/
+- Use DaisyUI components (btn, card, badge, alert, etc.) instead of building with raw Tailwind utilities
+- Only fall back to custom Tailwind when DaisyUI doesn't provide the needed component or styling
+
 ### Static Files
 
 - Tailwind source: `src/static/src/input.css`
