@@ -347,10 +347,9 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Format the current poll times for datetime-local input
-    # The input expects a naive datetime string in the user's local timezone
-    # Convert from UTC to local time before formatting
-    current_open_time = timezone.localtime(poll.poll_opens_at).strftime("%Y-%m-%dT%H:%M")
-    current_close_time = timezone.localtime(poll.poll_closes_at).strftime("%Y-%m-%dT%H:%M")
+    # The input expects a naive datetime string in the format YYYY-MM-DDTHH:MM
+    current_open_time = poll.poll_opens_at.strftime("%Y-%m-%dT%H:%M")
+    current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
 
     # Get configuration for PICK_X display
     config = book_club.get_configuration()
@@ -436,11 +435,10 @@ def poll_update_closing_time_view(
         )
 
         # Clear the form for next update
-        # Convert UTC times to local time for display
         form = PollUpdateTimesForm(
             initial={
-                "poll_opens_at": timezone.localtime(new_open_time).strftime("%Y-%m-%dT%H:%M"),
-                "poll_closes_at": timezone.localtime(new_close_time).strftime("%Y-%m-%dT%H:%M"),
+                "poll_opens_at": new_open_time.strftime("%Y-%m-%dT%H:%M"),
+                "poll_closes_at": new_close_time.strftime("%Y-%m-%dT%H:%M"),
             }
         )
 
@@ -933,9 +931,8 @@ def edit_poll_option_view(
             )
 
             # Render options-list partial
-            # Convert UTC times to local time for display
-            current_open_time = timezone.localtime(poll.poll_opens_at).strftime("%Y-%m-%dT%H:%M")
-            current_close_time = timezone.localtime(poll.poll_closes_at).strftime("%Y-%m-%dT%H:%M")
+            current_open_time = poll.poll_opens_at.strftime("%Y-%m-%dT%H:%M")
+            current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
 
             # Get configuration for PICK_X display
             config = book_club.get_configuration()
