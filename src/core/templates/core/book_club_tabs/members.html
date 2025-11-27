@@ -2,215 +2,209 @@
 {% block tab_content %}
     <div class="space-y-6">
         {# Section 1: Members List (all users see this) #}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <h2 class="card-title">Members ({{ members|length }})</h2>
-                <div class="overflow-x-auto">
-                    <table class="table table-zebra">
-                        <thead>
+        <div>
+            <h2 class="mb-4 text-xl font-semibold">Members ({{ members|length }})</h2>
+            <div class="overflow-x-auto">
+                <table class="table table-zebra">
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Display Name</th>
+                            <th>Role</th>
+                            {% if is_admin %}
+                                <th>Status</th>
+                                <th>Actions</th>
+                            {% else %}
+                                <th>Joined</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for member in members %}
                             <tr>
-                                <th>Username</th>
-                                <th>Display Name</th>
-                                <th>Role</th>
+                                <td>
+                                    <div class="font-medium">{{ member.user.username }}</div>
+                                </td>
+                                <td>
+                                    {% if member.user.first_name or member.user.last_name %}
+                                        {{ member.user.first_name }} {{ member.user.last_name }}
+                                    {% else %}
+                                        <span class="opacity-60">Not set</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if member.is_admin %}
+                                        <span class="badge badge-primary badge-sm">Admin</span>
+                                    {% else %}
+                                        <span class="badge badge-ghost badge-sm">Member</span>
+                                    {% endif %}
+                                </td>
                                 {% if is_admin %}
-                                    <th>Status</th>
-                                    <th>Actions</th>
+                                    <td>
+                                        {% if member.status == status_choices.GOOD %}
+                                            <span class="whitespace-nowrap badge badge-success badge-sm">{{ member.get_status_display }}</span>
+                                        {% elif member.status == status_choices.BAD %}
+                                            <span class="whitespace-nowrap badge badge-error badge-sm">{{ member.get_status_display }}</span>
+                                        {% else %}
+                                            <span class="whitespace-nowrap badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if member.user.username != user.username %}
+                                            <div class="dropdown dropdown-end">
+                                                <div tabindex="0" role="button" class="btn btn-outline btn-xs">
+                                                    Actions
+                                                    <svg class="fill-current"
+                                                         xmlns="http://www.w3.org/2000/svg"
+                                                         width="12"
+                                                         height="12"
+                                                         viewBox="0 0 24 24">
+                                                        <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" />
+                                                    </svg>
+                                                </div>
+                                                <ul tabindex="0"
+                                                    class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-[1]">
+                                                    {# Admin action #}
+                                                    {% if not member.is_admin %}
+                                                        <li>
+                                                            <button type="button"
+                                                                    class="text-left"
+                                                                    data-on:click="@patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                                Make Admin
+                                                            </button>
+                                                        </li>
+                                                    {% else %}
+                                                        <li>
+                                                            <button type="button"
+                                                                    class="text-left"
+                                                                    data-on:click="@patch('{% url 'remove_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                                Remove Admin
+                                                            </button>
+                                                        </li>
+                                                    {% endif %}
+                                                    {# Status toggle action #}
+                                                    {% if member.status == status_choices.GOOD %}
+                                                        <li>
+                                                            <form method="post"
+                                                                  data-on:submit="@post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                                                {% csrf_token %}
+                                                                <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
+                                                                <button type="submit" class="w-full text-left text-error">Mark as Bad</button>
+                                                            </form>
+                                                        </li>
+                                                    {% elif member.status == status_choices.BAD %}
+                                                        <li>
+                                                            <form method="post"
+                                                                  data-on:submit="@post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                                                {% csrf_token %}
+                                                                <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
+                                                                <button type="submit" class="w-full text-left text-success">Mark as Good</button>
+                                                            </form>
+                                                        </li>
+                                                    {% endif %}
+                                                </ul>
+                                            </div>
+                                        {% endif %}
+                                    </td>
                                 {% else %}
-                                    <th>Joined</th>
+                                    <td class="text-sm opacity-70">{{ member.joined_at|date:"M d, Y" }}</td>
                                 {% endif %}
                             </tr>
-                        </thead>
-                        <tbody>
-                            {% for member in members %}
-                                <tr>
-                                    <td>
-                                        <div class="font-medium">{{ member.user.username }}</div>
-                                    </td>
-                                    <td>
-                                        {% if member.user.first_name or member.user.last_name %}
-                                            {{ member.user.first_name }} {{ member.user.last_name }}
-                                        {% else %}
-                                            <span class="opacity-60">Not set</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        {% if member.is_admin %}
-                                            <span class="badge badge-primary badge-sm">Admin</span>
-                                        {% else %}
-                                            <span class="badge badge-ghost badge-sm">Member</span>
-                                        {% endif %}
-                                    </td>
-                                    {% if is_admin %}
-                                        <td>
-                                            {% if member.status == status_choices.GOOD %}
-                                                <span class="whitespace-nowrap badge badge-success badge-sm">{{ member.get_status_display }}</span>
-                                            {% elif member.status == status_choices.BAD %}
-                                                <span class="whitespace-nowrap badge badge-error badge-sm">{{ member.get_status_display }}</span>
-                                            {% else %}
-                                                <span class="whitespace-nowrap badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            {% if member.user.username != user.username %}
-                                                <div class="dropdown dropdown-end">
-                                                    <div tabindex="0" role="button" class="btn btn-outline btn-xs">
-                                                        Actions
-                                                        <svg class="fill-current"
-                                                             xmlns="http://www.w3.org/2000/svg"
-                                                             width="12"
-                                                             height="12"
-                                                             viewBox="0 0 24 24">
-                                                            <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" />
-                                                        </svg>
-                                                    </div>
-                                                    <ul tabindex="0"
-                                                        class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-[1]">
-                                                        {# Admin action #}
-                                                        {% if not member.is_admin %}
-                                                            <li>
-                                                                <button type="button"
-                                                                        class="text-left"
-                                                                        data-on:click="@patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                                    Make Admin
-                                                                </button>
-                                                            </li>
-                                                        {% else %}
-                                                            <li>
-                                                                <button type="button"
-                                                                        class="text-left"
-                                                                        data-on:click="@patch('{% url 'remove_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                                    Remove Admin
-                                                                </button>
-                                                            </li>
-                                                        {% endif %}
-                                                        {# Status toggle action #}
-                                                        {% if member.status == status_choices.GOOD %}
-                                                            <li>
-                                                                <form method="post"
-                                                                      data-on:submit="@post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
-                                                                    {% csrf_token %}
-                                                                    <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
-                                                                    <button type="submit" class="w-full text-left text-error">Mark as Bad</button>
-                                                                </form>
-                                                            </li>
-                                                        {% elif member.status == status_choices.BAD %}
-                                                            <li>
-                                                                <form method="post"
-                                                                      data-on:submit="@post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
-                                                                    {% csrf_token %}
-                                                                    <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
-                                                                    <button type="submit" class="w-full text-left text-success">Mark as Good</button>
-                                                                </form>
-                                                            </li>
-                                                        {% endif %}
-                                                    </ul>
-                                                </div>
-                                            {% endif %}
-                                        </td>
-                                    {% else %}
-                                        <td class="text-sm opacity-70">{{ member.joined_at|date:"M d, Y" }}</td>
-                                    {% endif %}
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
         </div>
         {# Section 2: Add Member Form (admins only) #}
         {% if is_admin %}
-            <div class="shadow card card-border bg-base-100">
-                <div class="card-body">
-                    <h2 class="card-title">Add Member</h2>
-                    <form method="post"
-                          data-on:submit="@post('{% url 'book_club_members' book_club.id %}', {contentType: 'form'})">
-                        {% csrf_token %}
-                        {{ add_member_form }}
-                        <button type="submit" class="btn btn-primary">Add Member</button>
-                    </form>
-                </div>
+            <div>
+                <h2 class="mb-4 text-xl font-semibold">Add Member</h2>
+                <form method="post"
+                      data-on:submit="@post('{% url 'book_club_members' book_club.id %}', {contentType: 'form'})">
+                    {% csrf_token %}
+                    {{ add_member_form }}
+                    <button type="submit" class="btn btn-primary">Add Member</button>
+                </form>
             </div>
         {% endif %}
         {# Section 3: Cycle Management (admins only, if enabled) #}
         {% if is_admin and configuration.cycle_enabled and active_cycle %}
-            <div class="shadow card card-border bg-base-100">
-                <div class="card-body">
-                    <div class="flex justify-between items-center">
-                        <div>
-                            <h2 class="card-title">Member Cycle</h2>
-                            <p class="text-sm opacity-70">
-                                Cycle #{{ active_cycle.cycle_number }} (started {{ active_cycle.started_at|date:"m/d/Y" }})
-                            </p>
-                        </div>
-                        <button type="button"
-                                class="btn btn-outline btn-sm"
-                                onclick="cycle_reset_modal.showModal()">
-                            <svg xmlns="http://www.w3.org/2000/svg"
-                                 class="w-4 h-4"
-                                 fill="none"
-                                 viewBox="0 0 24 24"
-                                 stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
-                            Reset Cycle
-                        </button>
+            <div>
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-xl font-semibold">Member Cycle</h2>
+                        <p class="text-sm opacity-70">
+                            Cycle #{{ active_cycle.cycle_number }} (started {{ active_cycle.started_at|date:"m/d/Y" }})
+                        </p>
                     </div>
-                    <div class="grid grid-cols-1 gap-4 mt-4 md:grid-cols-2">
-                        {# In Cycle Members #}
-                        <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-success border-success">
-                            <h3 class="mb-3 font-semibold text-success">
-                                <span class="mr-2">✓</span>In Cycle ({{ in_cycle_members|length }})
-                            </h3>
-                            {% if in_cycle_members %}
-                                <div class="space-y-2">
-                                    {% for cycle_member in in_cycle_members %}
-                                        <div class="flex justify-between items-center p-2 rounded bg-base-100">
-                                            <div>
-                                                <div class="font-medium">{{ cycle_member.membership.user.username }}</div>
-                                                {% if cycle_member.membership.user.first_name or cycle_member.membership.user.last_name %}
-                                                    <div class="text-xs opacity-70">
-                                                        {{ cycle_member.membership.user.first_name }} {{ cycle_member.membership.user.last_name }}
-                                                    </div>
-                                                {% endif %}
-                                            </div>
-                                            <button type="button"
-                                                    class="btn btn-ghost btn-xs"
-                                                    onclick="showRemoveMemberModal('{{ cycle_member.membership.id }}', '{{ cycle_member.membership.user.username }}')">
-                                                Remove
-                                            </button>
-                                        </div>
-                                    {% endfor %}
-                                </div>
-                            {% else %}
-                                <p class="text-sm opacity-70">No members in cycle</p>
-                            {% endif %}
-                        </div>
-                        {# Out of Cycle Members #}
-                        <div class="p-4 rounded-lg bg-base-200">
-                            <h3 class="mb-3 font-semibold opacity-70">
-                                <span class="mr-2">○</span>Out of Cycle ({{ out_of_cycle_members|length }})
-                            </h3>
-                            {% if out_of_cycle_members %}
-                                <div class="space-y-2">
-                                    {% for cycle_member in out_of_cycle_members %}
-                                        <div class="p-2 rounded bg-base-100">
+                    <button type="button"
+                            class="btn btn-outline btn-sm"
+                            onclick="cycle_reset_modal.showModal()">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             class="w-4 h-4"
+                             fill="none"
+                             viewBox="0 0 24 24"
+                             stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        Reset Cycle
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 gap-4 mt-4 md:grid-cols-2">
+                    {# In Cycle Members #}
+                    <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-success border-success">
+                        <h3 class="mb-3 font-semibold text-success">
+                            <span class="mr-2">✓</span>In Cycle ({{ in_cycle_members|length }})
+                        </h3>
+                        {% if in_cycle_members %}
+                            <div class="space-y-2">
+                                {% for cycle_member in in_cycle_members %}
+                                    <div class="flex justify-between items-center p-2 rounded bg-base-100">
+                                        <div>
                                             <div class="font-medium">{{ cycle_member.membership.user.username }}</div>
                                             {% if cycle_member.membership.user.first_name or cycle_member.membership.user.last_name %}
                                                 <div class="text-xs opacity-70">
                                                     {{ cycle_member.membership.user.first_name }} {{ cycle_member.membership.user.last_name }}
                                                 </div>
                                             {% endif %}
-                                            <div class="mt-1 text-xs opacity-60">
-                                                Removed {{ cycle_member.removed_at|date:"M d, Y" }}
-                                                {% if cycle_member.removed_by %}by {{ cycle_member.removed_by.username }}{% endif %}
-                                            </div>
                                         </div>
-                                    {% endfor %}
-                                </div>
-                            {% else %}
-                                <p class="text-sm opacity-70">All members are in cycle</p>
-                            {% endif %}
-                        </div>
+                                        <button type="button"
+                                                class="btn btn-ghost btn-xs"
+                                                onclick="showRemoveMemberModal('{{ cycle_member.membership.id }}', '{{ cycle_member.membership.user.username }}')">
+                                            Remove
+                                        </button>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="text-sm opacity-70">No members in cycle</p>
+                        {% endif %}
+                    </div>
+                    {# Out of Cycle Members #}
+                    <div class="p-4 rounded-lg bg-base-200">
+                        <h3 class="mb-3 font-semibold opacity-70">
+                            <span class="mr-2">○</span>Out of Cycle ({{ out_of_cycle_members|length }})
+                        </h3>
+                        {% if out_of_cycle_members %}
+                            <div class="space-y-2">
+                                {% for cycle_member in out_of_cycle_members %}
+                                    <div class="p-2 rounded bg-base-100">
+                                        <div class="font-medium">{{ cycle_member.membership.user.username }}</div>
+                                        {% if cycle_member.membership.user.first_name or cycle_member.membership.user.last_name %}
+                                            <div class="text-xs opacity-70">
+                                                {{ cycle_member.membership.user.first_name }} {{ cycle_member.membership.user.last_name }}
+                                            </div>
+                                        {% endif %}
+                                        <div class="mt-1 text-xs opacity-60">
+                                            Removed {{ cycle_member.removed_at|date:"M d, Y" }}
+                                            {% if cycle_member.removed_by %}by {{ cycle_member.removed_by.username }}{% endif %}
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="text-sm opacity-70">All members are in cycle</p>
+                        {% endif %}
                     </div>
                 </div>
             </div>
