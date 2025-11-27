@@ -61,7 +61,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
         # Process poll status transitions for all user's book clubs
         BookClubPoll.objects.filter(book_club__members=request.user).process_status_transitions()
 
-        # Get active polls where user hasn't voted
+        # Get active and draft polls where user hasn't voted
         user_votes_subquery = BookClubPollVote.objects.filter(
             poll=OuterRef("pk"),
             user=request.user,
@@ -69,7 +69,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
         now = timezone.now()
         active_polls_queryset = (
             BookClubPoll.objects.filter(book_club__members=request.user)
-            .active()
+            .filter(status__in=[BookClubPoll.Status.ACTIVE, BookClubPoll.Status.DRAFT])
             .annotate(
                 user_has_voted=Exists(user_votes_subquery),
                 has_started=Case(
@@ -87,7 +87,8 @@ def index_view(request: HttpRequest) -> TemplateResponse:
         # Show polls that have started OR polls where user can suggest books
         active_polls = []
         for poll in active_polls_queryset:
-            poll.user_can_suggest = poll.can_user_add_option(request.user)
+            # Type assertion: we know user is User since is_authenticated check passed
+            poll.user_can_suggest = poll.can_user_add_option(request.user)  # type: ignore[arg-type]
             # Include poll if it has started (voting phase) or user can suggest (suggestion phase)
             if poll.has_started or poll.user_can_suggest:
                 active_polls.append(poll)
