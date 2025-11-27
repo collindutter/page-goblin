@@ -2,9 +2,9 @@
 {% block tab_content %}
     <div class="space-y-6">
         {# Upcoming Meetings Section #}
+        <h2 class="mb-3 text-xl font-semibold">Upcoming Meetings</h2>
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
-                <h2 class="card-title">Upcoming Meetings</h2>
                 {% if upcoming_meetings %}
                     <div class="space-y-3">
                         {% for meeting in upcoming_meetings %}
@@ -60,10 +60,10 @@
             </div>
         </div>
         {# Meeting Proposals Section #}
+        <h2 class="mb-3 text-xl font-semibold">Meeting Proposals</h2>
+        <p class="mb-4 text-sm opacity-70">Schedule meetings using when2meet-style availability selection</p>
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
-                <h2 class="card-title">Meeting Proposals</h2>
-                <p class="text-sm opacity-70">Schedule meetings using when2meet-style availability selection</p>
                 {% if proposals %}
                     <div class="mt-4 space-y-3">
                         {% for proposal in proposals %}
