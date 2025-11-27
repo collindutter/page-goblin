@@ -2756,14 +2756,6 @@ class BookClubPoll(TimestampedModel):
             poll=self,
         )
 
-        # Log activity for poll finalization
-        action.send(
-            set_by_user,
-            verb="finalized poll",
-            target=self,
-            action_object=self.book_club,
-        )
-
         return (winner_option, True)
 
 
