@@ -12,11 +12,11 @@
                 </svg>
                 <div class="min-w-0">
                     <div class="font-semibold">Book Club Join Code</div>
-                    <div class="text-sm opacity-80">Share this code with others to invite them to join</div>
+                    <div class="text-sm opacity-80">Share this link with others to invite them to join</div>
                 </div>
             </div>
             <button type="button"
-                    onclick="copyShortcode('{{ book_club.shortcode }}')"
+                    onclick="copyJoinLink('{{ request.scheme }}://{{ request.get_host }}{% url 'book_club_join_link' book_club.shortcode %}')"
                     class="gap-2 font-mono text-lg shrink-0 btn btn-outline"
                     id="shortcode-btn">
                 <span>{{ book_club.shortcode }}</span>
@@ -31,19 +31,19 @@
         </div>
     </div>
     <script>
-        function copyShortcode(shortcode) {
-            navigator.clipboard.writeText(shortcode).then(() => {
+        function copyJoinLink(joinUrl) {
+            navigator.clipboard.writeText(joinUrl).then(() => {
                 const btn = document.getElementById('shortcode-btn');
                 const originalText = btn.innerHTML;
-                btn.innerHTML = '<span class="text-success">✓ Copied!</span>';
+                btn.innerHTML = '<span class="text-success">✓ Link copied!</span>';
                 btn.classList.add('btn-success');
                 setTimeout(() => {
                     btn.innerHTML = originalText;
                     btn.classList.remove('btn-success');
                 }, 2000);
             }).catch(err => {
-                console.error('Failed to copy shortcode:', err);
-                alert('Failed to copy shortcode. Please copy manually: ' + shortcode);
+                console.error('Failed to copy join link:', err);
+                alert('Failed to copy link. Please copy manually: ' + joinUrl);
             });
         }
     </script>
