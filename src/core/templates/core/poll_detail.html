@@ -530,9 +530,19 @@
                     </form>
                 </div>
             {% endif %}
-            {# Admin Cancel Poll Button - show at bottom of active poll card #}
+            {# Admin Poll Management Buttons - show at bottom of poll card #}
             {% if is_admin and not poll.is_closed %}
                 <div class="pt-6 mt-6 border-t card-actions border-base-300">
+                    {# End Poll Early - only for active polls with votes #}
+                    {% if poll.is_active and poll.votes.count > 0 %}
+                        <form method="post"
+                              action="{% url 'poll_close_early' book_club.id poll.id %}"
+                              onsubmit="return confirm('Are you sure you want to end this poll early? The winner will be calculated from current votes.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-primary btn-sm">End Poll Early</button>
+                        </form>
+                    {% endif %}
+                    {# Cancel Poll #}
                     <form method="post"
                           action="{% url 'poll_cancel' book_club.id poll.id %}"
                           onsubmit="return confirm('Are you sure you want to cancel this poll? This cannot be undone.');">

@@ -842,6 +842,36 @@ def poll_cancel_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def poll_close_early_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+    """Close an active poll early (admin only).
+
+    Only accessible to admins. The poll must be ACTIVE and have at least one vote.
+    Once closed, the poll can be finalized like any normally completed poll.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    # Get the poll
+    poll = get_object_or_404(
+        BookClubPoll,
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    # Close the poll early (request.user is guaranteed to be User due to @login_required)
+    try:
+        poll.close_poll_early(closed_by_user=request.user)  # type: ignore[arg-type]
+        messages.success(request, "Poll closed successfully. You can now set the winning book.")
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Redirect to poll detail page to show the winner
+    return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+
+@require_POST
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
 def edit_poll_option_view(
     request: HttpRequest,
     book_club_id: str,

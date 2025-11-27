@@ -16,21 +16,3 @@
         </div>
     </div>
 {% endif %}
-{# Cancel Poll Card - only show for admins if poll is not closed #}
-{% if is_admin and not is_closed %}
-    <div class="mb-6 shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title text-error">Cancel Poll</h2>
-            <p class="text-sm opacity-70">
-                Cancelling this poll will prevent any further voting and mark it as cancelled.
-                This action cannot be undone.
-            </p>
-            <form method="post"
-                  action="{% url 'poll_cancel' book_club.id poll.id %}"
-                  onsubmit="return confirm('Are you sure you want to cancel this poll? This cannot be undone.');">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-error">Cancel Poll</button>
-            </form>
-        </div>
-    </div>
-{% endif %}
