@@ -250,6 +250,12 @@ class PollCreateForm(forms.Form):
     Poll options are added separately after creation.
     """
 
+    title = forms.CharField(
+        max_length=255,
+        required=True,
+        error_messages={"required": "Poll title is required."},
+        widget=forms.TextInput(attrs={"placeholder": "Poll title"}),
+    )
     voting_type = forms.ChoiceField(
         choices=BookClubPoll.VotingType.choices,
         required=True,

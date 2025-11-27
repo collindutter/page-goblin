@@ -2293,12 +2293,67 @@ class BookClubPoll(TimestampedModel):
         blank=True,
         help_text="Members selected to suggest books for this poll (for PICK_X poll suggestor type)",
     )
+    title = models.CharField(
+        max_length=255,
+        help_text="Title for the poll.",
+    )
 
     objects = BookClubPollManager()
 
     def __str__(self) -> str:
         """Return string representation."""
-        return f"Poll for {self.book_club.name} - opens {self.poll_opens_at}, closes {self.poll_closes_at}"
+        return self.title
+
+    @property
+    def display_title(self) -> str:
+        """Return the poll title.
+
+        Returns:
+            The poll title.
+        """
+        return self.title
+
+    @classmethod
+    def create_poll(  # noqa: PLR0913
+        cls,
+        book_club: BookClub,
+        owned_by_user: User,
+        voting_type: str,
+        poll_opens_at: timezone.datetime,
+        poll_closes_at: timezone.datetime,
+        title: str = "",
+    ) -> Self:
+        """Create a new poll and log the activity.
+
+        Args:
+            book_club: The book club for this poll.
+            owned_by_user: The user creating the poll.
+            voting_type: The voting type (RANKED_CHOICE or STANDARD).
+            poll_opens_at: When voting opens.
+            poll_closes_at: When the poll closes.
+            title: Optional custom title for the poll.
+
+        Returns:
+            The created poll instance.
+        """
+        poll = cls.objects.create(
+            book_club=book_club,
+            owned_by_user=owned_by_user,
+            voting_type=voting_type,
+            poll_opens_at=poll_opens_at,
+            poll_closes_at=poll_closes_at,
+            title=title,
+        )
+
+        # Log activity
+        action.send(
+            owned_by_user,
+            verb="created poll",
+            target=poll,
+            action_object=book_club,
+        )
+
+        return poll
 
     def has_user_voted(self, user: User) -> bool:
         """Check if a user has voted in this poll.

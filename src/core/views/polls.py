@@ -73,6 +73,7 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
                 voting_type=form.cleaned_data["voting_type"],
                 poll_opens_at=form.cleaned_data["poll_opens_at"],
                 poll_closes_at=form.cleaned_data["poll_closes_at"],
+                title=form.cleaned_data.get("title", ""),
             )
 
             # Check if we need to select suggestors for PICK_X type
@@ -117,12 +118,18 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     default_open_time = next_hour.strftime("%Y-%m-%dT%H:%M")
     default_close_time = default_close_hour.strftime("%Y-%m-%dT%H:%M")
 
+    # Generate default poll title
+    owner_name = user.get_full_name() or user.username
+    date_str = now.strftime("%b %-d")
+    default_title = f"{owner_name}'s poll on {date_str}"
+
     return TemplateResponse(
         request,
         "core/poll_create.html",
         {
             "form": PollCreateForm(
                 initial={
+                    "title": default_title,
                     "poll_opens_at": default_open_time,
                     "poll_closes_at": default_close_time,
                 }

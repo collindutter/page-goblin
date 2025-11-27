@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Book Poll" subtitle="Vote for the next book to read">
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="{{ poll.display_title }}" subtitle="Vote for the next book to read">
     <span class="badge badge-neutral">{{ poll.get_voting_type_display }}</span>
     <span class="badge badge-neutral">{{ poll.options.all|length }} Book{{ poll.options.all|length|pluralize }}</span>
     <span class="badge badge-neutral">Opens: {{ poll.poll_opens_at|date:"M d, Y g:i A" }}</span>
