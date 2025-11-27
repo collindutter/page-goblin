@@ -217,7 +217,7 @@ async def meeting_proposal_updates_stream(
                 )
 
                 # Check if user is admin
-                is_admin = await sync_to_async(lambda: user.groups.filter(name=f"admin_{book_club.id}").exists())()
+                await sync_to_async(lambda: user.groups.filter(name=f"admin_{book_club.id}").exists())()
 
                 # Get time slots (sync method, no DB queries)
                 time_slots = proposal.get_time_slots()
@@ -228,9 +228,6 @@ async def meeting_proposal_updates_stream(
                 # Get availability summary (async)
                 availability_summary = await proposal.aget_availability_summary()
 
-                # Get best time slots
-                best_times = proposal.get_best_time_slots(limit=5, summary=availability_summary)
-
                 # Build grid data structure (sync helper)
                 unique_dates, unique_times, grid_data = _build_availability_grid_data(
                     time_slots,
@@ -238,31 +235,22 @@ async def meeting_proposal_updates_stream(
                     availability_summary,
                 )
 
-                # Get available books for finalization (if admin)
-                available_books = []
-                if is_admin:
-                    available_books = [b async for b in book_club.get_available_books_for_override()]
-                    if book_club.current_book and book_club.current_book not in available_books:
-                        available_books.append(await Book.objects.aget(id=book_club.current_book.id))
-
-                # Render full page template (wrapped in sync_to_async as template rendering is sync)
+                # Render only the availability grid partial (not the entire page)
+                # This avoids issues with CSRF tokens and keeps the finalize form intact
                 html = await sync_to_async(render_to_string)(
-                    "core/meetings/meeting_proposal_detail.html",
+                    "core/meetings/_availability_grid.html",
                     {
                         "book_club": book_club,
                         "proposal": proposal,
-                        "is_admin": is_admin,
                         "unique_dates": unique_dates,
                         "unique_times": unique_times,
                         "grid_data": grid_data,
-                        "best_times": best_times,
-                        "available_books": available_books,
                     },
                     request=request,
                 )
 
-                # Yield SSE event to update the page
-                yield SSE.patch_elements(html)
+                # Yield SSE event to update only the grid container
+                yield SSE.merge_fragments(html)
 
                 # Wait 2 seconds before next update
                 await asyncio.sleep(2)
