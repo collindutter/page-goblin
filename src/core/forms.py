@@ -533,6 +533,113 @@ class PollOptionEditForm(forms.Form):
     )
 
 
+class BookForm(forms.Form):
+    """Form for adding a book directly to the club library."""
+
+    title = forms.CharField(
+        max_length=500,
+        required=True,
+        error_messages={
+            "required": "Book title is required.",
+            "max_length": "Title cannot exceed 500 characters.",
+        },
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "Book title",
+                "class": "input input-bordered w-full",
+            },
+        ),
+    )
+    author = forms.CharField(
+        max_length=255,
+        required=False,
+        error_messages={
+            "max_length": "Author name cannot exceed 255 characters.",
+        },
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "Author name (optional)",
+                "class": "input input-bordered w-full",
+            },
+        ),
+    )
+    url = forms.URLField(
+        max_length=500,
+        required=False,
+        error_messages={
+            "invalid": "Please enter a valid URL.",
+            "max_length": "URL cannot exceed 500 characters.",
+        },
+        widget=forms.URLInput(
+            attrs={
+                "placeholder": "Book URL (optional)",
+                "class": "input input-bordered w-full",
+            },
+        ),
+    )
+
+
+class MeetingForm(forms.Form):
+    """Form for creating a meeting directly (without proposal)."""
+
+    book = forms.ModelChoiceField(
+        queryset=None,  # Set in __init__
+        required=True,
+        error_messages={
+            "required": "Please select a book for this meeting.",
+        },
+        widget=forms.Select(
+            attrs={
+                "class": "select select-bordered w-full",
+            }
+        ),
+        empty_label="Select a book",
+    )
+    meeting_at = forms.DateTimeField(
+        required=True,
+        error_messages={
+            "required": "Meeting date and time is required.",
+            "invalid": "Please enter a valid date and time.",
+        },
+        widget=forms.DateTimeInput(
+            attrs={
+                "type": "datetime-local",
+                "class": "input input-bordered w-full",
+            }
+        ),
+    )
+    meeting_location = forms.CharField(
+        max_length=500,
+        required=False,
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "Meeting location (optional)",
+                "class": "input input-bordered w-full",
+            }
+        ),
+    )
+
+    def __init__(self, book_club: BookClub, *args: object, **kwargs: object) -> None:
+        """Initialize form with book queryset filtered to club's books."""
+        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        self.book_club = book_club
+
+        # Get all books associated with this club
+        self.fields["book"].queryset = book_club.get_all_books()
+
+        # Set initial value to current book if exists
+        if book_club.current_book:
+            self.fields["book"].initial = book_club.current_book
+
+    def clean_meeting_at(self) -> datetime:
+        """Validate meeting is in the future."""
+        meeting_at = self.cleaned_data["meeting_at"]
+        if meeting_at <= timezone.now():
+            msg = "Meeting must be scheduled in the future."
+            raise forms.ValidationError(msg)
+        return meeting_at
+
+
 class VoteForm(forms.Form):
     """Form for voting on a poll.
 
@@ -874,6 +981,52 @@ class RateBookForm(forms.Form):
         },
         widget=widgets.StarRatingWidget(),
     )
+
+
+class CurrentBookStatusForm(forms.Form):
+    """Form for updating current book reading status (read/unread) and rating.
+
+    This form handles both marking a book as read and rating it. Either field
+    can be provided independently or together. Rating a book implicitly marks
+    it as read.
+    """
+
+    read = forms.BooleanField(
+        required=False,
+        error_messages={
+            "invalid": "Invalid read status value.",
+        },
+    )
+
+    rating = forms.DecimalField(
+        max_digits=2,
+        decimal_places=1,
+        min_value=0.5,
+        max_value=5.0,
+        required=False,
+        error_messages={
+            "min_value": "Rating must be at least 0.5.",
+            "max_value": "Rating cannot exceed 5.0.",
+            "invalid": "Please enter a valid rating (e.g., 3.5).",
+        },
+        widget=widgets.StarRatingWidget(),
+    )
+
+    def clean(self) -> dict[str, object]:
+        """Validate that at least one field is provided."""
+        cleaned_data = super().clean()
+        if cleaned_data is None:
+            cleaned_data = {}
+
+        read = cleaned_data.get("read")
+        rating = cleaned_data.get("rating")
+
+        # At least one field must be provided
+        if read is None and rating is None:
+            msg = "Either read status or rating must be provided."
+            raise forms.ValidationError(msg)
+
+        return cleaned_data
 
 
 class UserProfileForm(forms.Form):

@@ -12,6 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden, QueryDict
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
@@ -19,8 +20,9 @@ from core.forms import (
     AddMemberForm,
     BookClubCreateForm,
     BookClubMetadataForm,
+    BookForm,
+    CurrentBookStatusForm,
     JoinBookClubForm,
-    MarkBookReadForm,
     RateBookForm,
     UpdateMemberStatusForm,
     VotingPermissionConfigForm,
@@ -29,11 +31,13 @@ from core.models import (
     Book,
     BookClub,
     BookClubConfiguration,
+    BookClubCurrentBookHistory,
     BookClubCycle,
     BookClubMembership,
     BookClubRating,
     Meeting,
     MeetingProposal,
+    User,
 )
 
 logger = logging.getLogger("django")
@@ -73,13 +77,109 @@ def book_club_list_view(request: HttpRequest) -> HttpResponse:
     )
 
 
-@require_http_methods(["GET", "PATCH"])
+def _build_full_page_context(
+    request: HttpRequest,
+    book_club: BookClub,
+    membership: BookClubMembership,
+) -> dict:
+    """Build full context for book club detail page including all tabs."""
+    context = book_club.get_detail_context(request, membership)
+    context["members_count"] = len(context["members"])
+
+    # Members tab context
+    members = list(BookClubMembership.objects.for_book_club(book_club))
+    active_cycle = book_club.get_active_cycle()
+    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
+    context["members"] = members
+    context["add_member_form"] = AddMemberForm() if membership.is_admin else None
+    context["status_choices"] = BookClubMembership.Status
+
+    # Books tab context
+    context["all_books"] = book_club.get_all_books()
+
+    # Meetings tab context
+    next_meeting = (
+        Meeting.objects.filter(book_club=book_club, meeting_at__gte=timezone.now())
+        .select_related("book", "in_charge_user", "proposal")
+        .order_by("meeting_at")
+        .first()
+    )
+    context["next_meeting"] = next_meeting
+    proposals = book_club.meeting_proposals.select_related("created_by").filter(
+        status__in=[MeetingProposal.Status.OPEN, MeetingProposal.Status.DRAFT]
+    )
+    context["proposals"] = proposals
+
+    # Admin tab context (if admin)
+    if membership.is_admin:
+        context["available_books"] = book_club.get_all_books()
+
+    return context
+
+
+def _handle_current_book_update(
+    request: HttpRequest,
+    book_club: BookClub,
+    membership: BookClubMembership,
+) -> TemplateResponse:
+    """Handle PATCH request to update or clear current book."""
+    username = str(request.user)
+
+    # Require admin permission
+    if not book_club.is_admin(request.user):  # type: ignore[arg-type]
+        messages.error(request, "You don't have permission to change the current book.")
+        context = _build_full_page_context(request, book_club, membership)
+        return TemplateResponse(request, "core/book_club_detail.html", context)
+
+    # Parse PATCH data
+    try:
+        data = QueryDict(request.body)
+        book_id = data.get("current_book", "").strip()
+    except UnicodeDecodeError:
+        messages.error(request, "Invalid request data.")
+        context = _build_full_page_context(request, book_club, membership)
+        return TemplateResponse(request, "core/book_club_detail.html", context)
+
+    # Clear current book if empty/null
+    if not book_id or book_id.lower() == "null":
+        if not book_club.current_book:
+            messages.info(request, "No current book is set.")
+        else:
+            try:
+                _, previous_book = book_club.clear_current_book(cleared_by_user=request.user)  # type: ignore[arg-type]
+                if previous_book:
+                    messages.success(request, f"Cleared current book (was '{previous_book.title}')")
+            except PermissionError:
+                messages.error(request, "You must be an admin to clear the current book.")
+
+        context = _build_full_page_context(request, book_club, membership)
+        return TemplateResponse(request, "core/book_club_detail.html", context)
+
+    # Set specified book as current
+    logger.info("Setting current book to ID %s for book club %s by user %s", book_id, book_club.id, username)
+    book = get_object_or_404(Book, id=book_id)
+
+    try:
+        book_club.set_current_book(book=book, set_by_user=request.user, poll=None)  # type: ignore[arg-type]
+        messages.success(request, f"Current book set to '{book.title}'")
+    except PermissionError:
+        messages.error(request, "You don't have permission to change the current book.")
+
+    context = _build_full_page_context(request, book_club, membership)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
+
+
+@require_http_methods(["GET", "POST", "PATCH"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
-    """Render the book club detail page or update current book.
+def book_club_detail_view(
+    request: HttpRequest, book_club_id: str
+) -> HttpResponse | HttpResponseForbidden | TemplateResponse:
+    """Render the unified book club detail page with all tabs or handle tab actions.
 
-    GET: Shows configuration, members, active poll, current book, and admin information for a specific book club.
+    GET: Shows all tabs (overview, members, books, meetings, admin) in a single page.
+         Client-side Datastar handles tab visibility based on URL hash.
+    POST: Add new member (admin only) - returns updated members tab content.
     PATCH: Updates the current_book field (requires admin permission).
 
     Only accessible to members of the book club.
@@ -92,70 +192,37 @@ def book_club_detail_view(request: HttpRequest, book_club_id: str) -> TemplateRe
         book_club=book_club,
     )
 
-    # Handle PATCH request to update current_book
+    # Handle PATCH request
     if request.method == "PATCH":
-        # Require admin permission for PATCH
-        if not book_club.is_admin(request.user):  # type: ignore[arg-type]
-            messages.error(request, "You don't have permission to change the current book.")
-            context = book_club.get_detail_context(request, membership)
-            context["active_tab"] = "overview"
-            context["members_count"] = len(context["members"])
-            return TemplateResponse(request, "core/book_club_tabs/overview.html", context)
+        return _handle_current_book_update(request, book_club, membership)
 
-        # Parse PATCH data from request body
-        try:
-            data = QueryDict(request.body)
-            book_id = data.get("current_book", "").strip()
-        except UnicodeDecodeError:
-            messages.error(request, "Invalid request data.")
-            context = book_club.get_detail_context(request, membership)
-            context["active_tab"] = "overview"
-            context["members_count"] = len(context["members"])
-            return TemplateResponse(request, "core/book_club_tabs/overview.html", context)
+    # Handle POST request - add member
+    if request.method == "POST":
+        # Admin-only check
+        if not membership.is_admin:
+            return HttpResponseForbidden("Admin permission required")
 
-        # If current_book is empty or "null", clear the current book
-        if not book_id or book_id.lower() == "null":
-            if not book_club.current_book:
-                messages.info(request, "No current book is set.")
-            else:
-                try:
-                    _, previous_book = book_club.clear_current_book(
-                        cleared_by_user=request.user,  # type: ignore[arg-type]
-                    )
-                    if previous_book:
-                        messages.success(request, f"Cleared current book (was '{previous_book.title}')")
-                except PermissionError:
-                    messages.error(request, "You must be an admin to clear the current book.")
+        form = AddMemberForm(request.POST, book_club=book_club)
+        if form.is_valid():
+            user = form.cleaned_data["username"]
+            book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
+            messages.success(request, f"{user.username} added to the book club!")
 
-            context = book_club.get_detail_context(request, membership)
-            context["active_tab"] = "overview"
-            context["members_count"] = len(context["members"])
-            return TemplateResponse(request, "core/book_club_tabs/overview.html", context)
-
-        # Otherwise, set the specified book as current
-        logger.info("Setting current book to ID %s for book club %s by user %s", book_id, book_club.id, username)
-        book = get_object_or_404(Book, id=book_id)
-
-        try:
-            book_club.set_current_book(
-                book=book,
-                set_by_user=request.user,  # type: ignore[arg-type]
-                poll=None,
-            )
-            messages.success(request, f"Current book set to '{book.title}'")
-        except PermissionError:
-            messages.error(request, "You don't have permission to change the current book.")
-
+        # Return partial update for datastar
         context = book_club.get_detail_context(request, membership)
-        context["active_tab"] = "overview"
-        context["members_count"] = len(context["members"])
-        return TemplateResponse(request, "core/book_club_tabs/overview.html", context)
 
-    # Handle GET request - gather context and render template
-    context = book_club.get_detail_context(request, membership)
-    context["active_tab"] = "overview"
-    context["members_count"] = len(context["members"])
-    return TemplateResponse(request, "core/book_club_tabs/overview.html", context)
+        # Add cycle status to members
+        members = list(BookClubMembership.objects.for_book_club(book_club))
+        active_cycle = book_club.get_active_cycle()
+        context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
+        context["members"] = members
+        context["add_member_form"] = form
+        context["status_choices"] = BookClubMembership.Status
+        return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+
+    # Handle GET request - gather context for ALL tabs
+    context = _build_full_page_context(request, book_club, membership)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 @require_http_methods(["GET", "POST"])
@@ -302,7 +369,7 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
     context["add_member_form"] = AddMemberForm()
     context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_tabs/members.html", context)
+    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
 
 
 @require_http_methods(["PATCH"])
@@ -341,7 +408,7 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
     context["add_member_form"] = AddMemberForm()
     context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_tabs/members.html", context)
+    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
 
 
 @require_POST
@@ -386,31 +453,120 @@ def update_member_status_view(request: HttpRequest, book_club_id: str, membershi
     context["add_member_form"] = AddMemberForm()
     context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_tabs/members.html", context)
+    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
 
 
-@require_POST
+def _handle_rating_update(
+    request: HttpRequest,
+    book_club: BookClub,
+    user: User,
+    rating_value: float,
+    current_book_meeting: Meeting | None,
+) -> None:
+    """Handle creating or updating a book rating.
+
+    Args:
+        request: The HTTP request
+        book_club: The book club
+        user: The user rating the book
+        rating_value: The rating value (0.5-5.0)
+        current_book_meeting: Optional associated meeting
+    """
+    _rating, created = BookClubRating.objects.create_or_update_rating(
+        book=book_club.current_book,  # type: ignore[arg-type]
+        book_club=book_club,
+        user=user,
+        rating_value=rating_value,
+        meeting=current_book_meeting,
+    )
+    if created:
+        messages.success(request, f"Rated '{book_club.current_book.title}' {rating_value}/5!")  # type: ignore[arg-type]
+    else:
+        messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_value}/5!")  # type: ignore[arg-type]
+
+
+def _handle_mark_as_read(
+    request: HttpRequest,
+    book_club: BookClub,
+    user: User,
+    existing_rating: BookClubRating | None,
+    current_book_meeting: Meeting | None,
+) -> None:
+    """Mark a book as read.
+
+    Args:
+        request: The HTTP request
+        book_club: The book club
+        user: The user marking the book as read
+        existing_rating: Any existing rating for this book
+        current_book_meeting: Optional associated meeting
+    """
+    if existing_rating:
+        messages.info(request, "You've already marked this book as read.")
+    else:
+        try:
+            BookClubRating.objects.mark_as_read(
+                book=book_club.current_book,  # type: ignore[arg-type]
+                book_club=book_club,
+                user=user,
+                meeting=current_book_meeting,
+            )
+            messages.success(request, f"Marked '{book_club.current_book.title}' as read!")  # type: ignore[arg-type]
+        except ValueError:
+            messages.error(request, "Failed to mark book as read.")
+
+
+def _handle_unmark_as_read(
+    request: HttpRequest,
+    book_club: BookClub,
+    existing_rating: BookClubRating | None,
+) -> None:
+    """Unmark a book as read.
+
+    Args:
+        request: The HTTP request
+        book_club: The book club
+        existing_rating: Any existing rating for this book
+    """
+    if not existing_rating:
+        messages.info(request, "Book is not marked as read.")
+    elif existing_rating.rating is not None:
+        messages.info(request, "You've rated this book. Remove the rating first to unmark as read.")
+    else:
+        existing_rating.delete()
+        messages.success(request, f"Unmarked '{book_club.current_book.title}' as read.")  # type: ignore[arg-type]
+
+
+@require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> HttpResponse | TemplateResponse:
-    """Mark the current book as read for the authenticated user.
+def update_current_book_status_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+    """Update the reading status and/or rating for the current book.
 
-    Creates a BookClubRating entry with rating=None to indicate the book
-    has been marked as read but not yet rated.
+    Accepts PATCH requests with optional 'read' (boolean) and 'rating' (decimal) fields.
+    - If rating is provided: creates/updates rating (implicitly marks as read)
+    - If read=true: marks as read without rating
+    - If read=false: unmarks as read (only if no rating exists)
 
-    Returns a partial update via Datastar or redirects on error.
+    Returns redirect with success/error messages.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    form = MarkBookReadForm(request.POST)
-
-    if not form.is_valid():
-        messages.error(request, "Invalid request.")
-        return redirect("book_club_detail", book_club_id=book_club_id)
 
     # Check if there's a current book
     if not book_club.current_book:
         messages.error(request, "No current book is set for this book club.")
         return redirect("book_club_detail", book_club_id=book_club_id)
+
+    # Validate form data
+    form = CurrentBookStatusForm(request.POST)
+    if not form.is_valid():
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, str(error))
+        return redirect("book_club_detail", book_club_id=book_club_id)
+
+    read_status = form.cleaned_data.get("read")
+    rating_value = form.cleaned_data.get("rating")
 
     # Try to find a meeting for the current book (for association, but not required)
     current_book_meeting = (
@@ -418,22 +574,28 @@ def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> Http
             book_club=book_club,
             book=book_club.current_book,
         )
-        .order_by("-meeting_at")  # Get most recent meeting (past or future)
+        .order_by("-meeting_at")
         .first()
     )
 
-    # Mark book as read (no longer fails if meeting doesn't exist)
-    try:
-        BookClubRating.objects.mark_as_read(
-            book=book_club.current_book,
-            book_club=book_club,
-            user=request.user,  # type: ignore[arg-type]
-            meeting=current_book_meeting,  # Optional association
-        )
-        messages.success(request, f"Marked '{book_club.current_book.title}' as read!")
-    except ValueError:
-        messages.info(request, "You've already marked this book as read.")
+    # Check if user has existing rating
+    existing_rating = BookClubRating.objects.filter(
+        book=book_club.current_book,
+        book_club=book_club,
+        rated_by_user=request.user,
+    ).first()
+
+    # Handle rating update/creation
+    if rating_value is not None:
+        _handle_rating_update(request, book_club, request.user, rating_value, current_book_meeting)  # type: ignore[arg-type]
         return redirect("book_club_detail", book_club_id=book_club_id)
+
+    # Handle read status toggle (only if no rating was provided)
+    if read_status is not None:
+        if read_status:
+            _handle_mark_as_read(request, book_club, request.user, existing_rating, current_book_meeting)  # type: ignore[arg-type]
+        elif read_status is False:
+            _handle_unmark_as_read(request, book_club, existing_rating)
 
     return redirect("book_club_detail", book_club_id=book_club_id)
 
@@ -441,8 +603,8 @@ def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> Http
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_books_history_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
-    """Render the full reading history page for a book club.
+def book_club_books_list_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+    """Render the full books list page for a book club.
 
     Shows all books that have been read with member ratings and meeting details.
     Only accessible to members of the book club.
@@ -471,63 +633,6 @@ def book_club_books_history_view(request: HttpRequest, book_club_id: str) -> Tem
             "reading_history": reading_history,
         },
     )
-
-
-@require_POST
-@login_required
-@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpResponse | TemplateResponse:
-    """Rate the current book for the authenticated user.
-
-    Expects a 'rating' POST parameter with a value between 0.5 and 5.0.
-    Creates or updates a BookClubRating entry. Rating a book implicitly
-    marks it as read.
-
-    Returns a partial update via Datastar or redirects on error.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-
-    # Check if there's a current book
-    if not book_club.current_book:
-        messages.error(request, "No current book is set for this book club.")
-        return redirect("book_club_detail", book_club_id=book_club_id)
-
-    # Validate and get the rating using the form
-    form = RateBookForm(request.POST)
-
-    if not form.is_valid():
-        for errors in form.errors.values():
-            for error in errors:
-                messages.error(request, str(error))
-        return redirect("book_club_detail", book_club_id=book_club_id)
-
-    rating_value = form.cleaned_data["rating"]
-
-    # Try to find a meeting for the current book (for association, but not required)
-    current_book_meeting = (
-        Meeting.objects.filter(
-            book_club=book_club,
-            book=book_club.current_book,
-        )
-        .order_by("-meeting_at")  # Get most recent meeting (past or future)
-        .first()
-    )
-
-    # Create or update the rating
-    _rating, created = BookClubRating.objects.create_or_update_rating(
-        book=book_club.current_book,
-        book_club=book_club,
-        user=request.user,  # type: ignore[arg-type]
-        rating_value=rating_value,
-        meeting=current_book_meeting,  # Optional association
-    )
-
-    if created:
-        messages.success(request, f"Rated '{book_club.current_book.title}' {rating_value}/5!")
-    else:
-        messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_value}/5!")
-
-    return redirect("book_club_detail", book_club_id=book_club_id)
 
 
 @require_POST
@@ -853,7 +958,7 @@ def cycle_membership_update_view(request: HttpRequest, book_club_id: str, member
     context["members"] = members
     context["add_member_form"] = AddMemberForm()
     context["status_choices"] = BookClubMembership.Status
-    return TemplateResponse(request, "core/book_club_tabs/members.html", context)
+    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
 
 
 def _add_cycle_status_to_members(members: list[BookClubMembership], active_cycle: BookClubCycle | None) -> int:
@@ -927,7 +1032,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpRespo
         context["members"] = members
         context["add_member_form"] = form
         context["status_choices"] = BookClubMembership.Status
-        return TemplateResponse(request, "core/book_club_tabs/members.html", context)
+        return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
 
     # GET request - show members tab
     context = book_club.get_detail_context(request, membership)
@@ -946,7 +1051,44 @@ def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpRespo
         context["add_member_form"] = AddMemberForm()
         context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_tabs/members.html", context)
+    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+@permission_required("core.is_book_club_admin", (BookClub, "id", "book_club_id"))
+def book_add_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+    """Handle adding a book directly to the club library."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    if request.method == "POST":
+        form = BookForm(request.POST)
+        if form.is_valid():
+            book = Book.objects.create(
+                title=form.cleaned_data["title"],
+                author=form.cleaned_data["author"],
+                url=form.cleaned_data["url"],
+            )
+            # Create history entry to associate book with club
+            BookClubCurrentBookHistory.objects.create(
+                book_club=book_club,
+                book=book,
+                set_by_user=request.user,
+                set_from_poll=None,  # Manually added, not from a poll
+            )
+            messages.success(request, f"'{book.title}' has been added to the club library.")
+            return redirect("book_club_detail", book_club_id=book_club.id)
+    else:
+        form = BookForm()
+
+    return TemplateResponse(
+        request,
+        "core/book_add.html",
+        {
+            "book_club": book_club,
+            "form": form,
+        },
+    )
 
 
 @require_GET
@@ -962,10 +1104,8 @@ def book_club_books_view(request: HttpRequest, book_club_id: str) -> TemplateRes
         book_club=book_club,
     )
 
-    context = book_club.get_detail_context(request, membership)
-    context["active_tab"] = "books"
-    context["members_count"] = len(context["members"])
-    return TemplateResponse(request, "core/book_club_tabs/books.html", context)
+    context = _build_full_page_context(request, book_club, membership)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 @require_GET
@@ -981,18 +1121,8 @@ def book_club_meetings_view(request: HttpRequest, book_club_id: str) -> Template
         book_club=book_club,
     )
 
-    context = book_club.get_detail_context(request, membership)
-    context["active_tab"] = "meetings"
-    context["members_count"] = len(context["members"])
-
-    # Add proposals data for the meetings tab
-    # Only show open and draft proposals (scheduled ones are in upcoming_meetings)
-    proposals = book_club.meeting_proposals.select_related("created_by").filter(
-        status__in=[MeetingProposal.Status.OPEN, MeetingProposal.Status.DRAFT]
-    )
-    context["proposals"] = proposals
-
-    return TemplateResponse(request, "core/book_club_tabs/meetings.html", context)
+    context = _build_full_page_context(request, book_club, membership)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 @require_GET
@@ -1015,13 +1145,5 @@ def book_club_admin_view(request: HttpRequest, book_club_id: str) -> HttpRespons
     if not membership.is_admin:
         return HttpResponseForbidden("Admin permission required")
 
-    context = book_club.get_detail_context(request, membership)
-    context["active_tab"] = "admin"
-
-    # Add cycle member count for cycle management section
-    members = list(BookClubMembership.objects.for_book_club(book_club))
-    active_cycle = book_club.get_active_cycle()
-    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
-    context["members"] = members
-
-    return TemplateResponse(request, "core/book_club_tabs/admin.html", context)
+    context = _build_full_page_context(request, book_club, membership)
+    return TemplateResponse(request, "core/book_club_detail.html", context)

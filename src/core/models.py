@@ -461,6 +461,30 @@ class BookClub(TimestampedModel):
 
         return history
 
+    def get_all_books(self) -> models.QuerySet[Book]:
+        """Get all books ever associated with this book club.
+
+        Returns books from:
+        - Poll options (books suggested in any poll)
+        - Reading history (books that were set as current)
+
+        Returns:
+            QuerySet of Book objects, ordered by most recently added.
+        """
+        # Get book IDs from poll options
+        poll_book_ids = self.polls.values_list("options__book_id", flat=True)
+
+        # Get book IDs from reading history
+        history_book_ids = self.current_book_history.values_list("book_id", flat=True)
+
+        # Combine and get unique books
+        return (
+            Book.objects.filter(models.Q(id__in=poll_book_ids) | models.Q(id__in=history_book_ids))
+            .distinct()
+            .annotate(last_added=models.Max("poll_options__created_at"))
+            .order_by("-last_added")
+        )
+
     def get_detail_context(self, request: HttpRequest, membership: BookClubMembership) -> dict:
         """Gather all context data needed for the book club detail page.
 
@@ -477,6 +501,7 @@ class BookClub(TimestampedModel):
         members_data = self.get_members_data()
         config = book_club_with_config.get_configuration()
         active_poll = BookClubPoll.objects.get_visible_poll_for_book_club(self, request.user)
+        active_polls = BookClubPoll.objects.get_visible_polls_for_book_club(self, request.user)
         current_book = book_club_with_config.current_book
 
         # Get most recent closed poll (last 24 hours)
@@ -572,6 +597,7 @@ class BookClub(TimestampedModel):
             "members": members_data,
             "configuration": config,
             "active_poll": active_poll,
+            "active_polls": active_polls,
             "current_book": current_book,
             "most_recent_closed_poll": most_recent_closed_poll,
             "upcoming_meetings": upcoming_meetings,
@@ -2173,6 +2199,42 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
                 return poll
 
         return None
+
+    def get_visible_polls_for_book_club(self, book_club: BookClub, user: User) -> list[BookClubPoll]:
+        """Get all polls visible to a user for a book club.
+
+        A poll is visible to a user if:
+        - The poll is ACTIVE (visible to all members), OR
+        - The poll is DRAFT and the user is an admin, OR
+        - The poll is DRAFT and the user is a designated poll suggestor
+
+        Args:
+            book_club: The book club to get visible polls for.
+            user: The user to check visibility for.
+
+        Returns:
+            List of all visible polls, ordered by close time.
+        """
+        # Get all DRAFT and ACTIVE polls for this book club, ordered by close time
+        polls = (
+            self.get_queryset()
+            .filter(
+                book_club=book_club,
+                status__in=[BookClubPoll.Status.DRAFT, BookClubPoll.Status.ACTIVE],
+            )
+            .with_options()
+            .order_by("poll_closes_at")
+        )
+
+        # Filter polls based on visibility rules
+        # ACTIVE polls are visible to all members
+        # DRAFT polls are visible if user is admin or a designated suggestor
+        return [
+            poll
+            for poll in polls
+            if poll.status == BookClubPoll.Status.ACTIVE
+            or (poll.status == BookClubPoll.Status.DRAFT and (book_club.is_admin(user) or poll.is_poll_suggestor(user)))
+        ]
 
     def closed(self) -> BookClubPollQuerySet:
         """Get queryset of closed polls.

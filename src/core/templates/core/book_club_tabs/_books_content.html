@@ -1,0 +1,90 @@
+<div class="flex flex-col gap-4">
+    {# Admin Actions #}
+    {% if is_admin %}
+        <div class="flex gap-2">
+            <a href="{% url 'book_add' book_club.id %}"
+               class="btn btn-primary btn-sm">Add Book</a>
+            <a href="{% url 'poll_create' book_club.id %}"
+               class="btn btn-outline btn-sm">Create Poll</a>
+        </div>
+    {% endif %}
+    {# Current Book Section #}
+    <h2 class="text-xl font-semibold">Current Book</h2>
+    {% if current_book %}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h3 class="card-title">{{ current_book.title }}</h3>
+                {% if current_book.author %}<p class="text-sm opacity-70">by {{ current_book.author }}</p>{% endif %}
+                {% if current_book.url %}
+                    <a href="{{ current_book.url }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="text-sm link link-primary">View on {{ current_book.url_site_name }}</a>
+                {% endif %}
+            </div>
+        </div>
+    {% else %}
+        <p class="text-sm opacity-70">No current book selected.</p>
+    {% endif %}
+    <a href="{% url 'book_club_books_list' book_club.id %}"
+       class="btn btn-outline btn-sm">View Book History</a>
+    {# Active Polls Section #}
+    <h3 class="text-base font-medium opacity-80">Active Polls</h3>
+    {% if active_polls %}
+        {% for poll in active_polls %}
+            <div class="shadow card card-compact bg-base-200">
+                <div class="card-body">
+                    <div class="grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                            <div class="text-xs opacity-70">Voting Type</div>
+                            <div class="font-medium">{{ poll.get_voting_type_display }}</div>
+                        </div>
+                        <div>
+                            <div class="text-xs opacity-70">Number of Books</div>
+                            <div class="font-medium">{{ poll.options.all|length }}</div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs opacity-70">Poll Closes</div>
+                        <div class="text-sm font-medium">{{ poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
+                    </div>
+                    {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggestorType.PICK_X %}
+                        <div>
+                            <div class="text-xs opacity-70">Selected Suggestors</div>
+                            {% with selected=poll.selected_suggestors.all %}
+                                {% if selected %}
+                                    <div class="flex flex-wrap gap-1">
+                                        {% for suggestor in selected %}<span class="badge badge-xs">{{ suggestor.username }}</span>{% endfor %}
+                                    </div>
+                                {% else %}
+                                    <div class="text-sm font-medium text-warning">Not yet selected</div>
+                                {% endif %}
+                            {% endwith %}
+                        </div>
+                    {% endif %}
+                    <div class="card-actions">
+                        {% if poll.has_started %}
+                            <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                               class="btn btn-primary btn-xs">View Poll & Vote</a>
+                        {% else %}
+                            <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                               class="btn btn-primary btn-xs">Suggest Books</a>
+                        {% endif %}
+                        {% if is_admin or poll.owned_by_user == request.user %}
+                            <a href="{% url 'poll_manage' book_club.id poll.id %}"
+                               class="btn btn-outline btn-xs">Manage Poll</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <p class="text-sm opacity-70">No active polls.</p>
+        {% if is_admin %}
+            <a href="{% url 'poll_create' book_club.id %}"
+               class="btn btn-outline btn-xs">Create Poll</a>
+        {% endif %}
+    {% endif %}
+    <a href="{% url 'poll_list' book_club.id %}"
+       class="btn btn-outline btn-sm">View Poll History</a>
+</div>

@@ -19,14 +19,12 @@ Including another URLconf
 from django.urls import path
 
 from core.views.book_clubs import (
-    book_club_admin_view,
-    book_club_books_history_view,
-    book_club_books_view,
+    book_add_view,
+    book_club_books_list_view,
     book_club_config_view,
     book_club_create_view,
     book_club_detail_view,
     book_club_list_view,
-    book_club_meetings_view,
     book_club_members_view,
     cycle_membership_update_view,
     cycle_remove_member_view,
@@ -34,19 +32,21 @@ from core.views.book_clubs import (
     grant_admin_view,
     join_book_club_link_view,
     join_book_club_view,
-    mark_current_book_read_view,
     rate_book_view,
-    rate_current_book_view,
     remove_admin_view,
+    update_current_book_status_view,
     update_member_status_view,
 )
 from core.views.home import index_view, profile_view, set_timezone_view, user_ratings_view
 from core.views.meetings import (
+    meeting_create_view,
     meeting_ics_download_view,
+    meeting_list_view,
     meeting_proposal_availability_update_view,
     meeting_proposal_create_view,
     meeting_proposal_detail_view,
     meeting_proposal_finalize_view,
+    meeting_proposal_list_view,
     meeting_proposal_updates_stream,
 )
 from core.views.polls import (
@@ -59,7 +59,7 @@ from core.views.polls import (
     poll_create_view,
     poll_detail_view,
     poll_finalize_view,
-    poll_history_view,
+    poll_list_view,
     poll_manage_view,
     poll_select_suggestors_view,
     poll_suggestor_toggle_view,
@@ -79,20 +79,13 @@ urlpatterns = [
     path("book-clubs/join/<str:shortcode>/", join_book_club_link_view, name="book_club_join_link"),
     path("book-clubs/<str:book_club_id>/", book_club_detail_view, name="book_club_detail"),
     path("book-clubs/<str:book_club_id>/members/", book_club_members_view, name="book_club_members"),
-    path("book-clubs/<str:book_club_id>/books/", book_club_books_view, name="book_club_books"),
-    path("book-clubs/<str:book_club_id>/meetings/", book_club_meetings_view, name="book_club_meetings"),
-    path("book-clubs/<str:book_club_id>/admin/", book_club_admin_view, name="book_club_admin"),
-    path("book-clubs/<str:book_club_id>/books/history/", book_club_books_history_view, name="book_club_books_history"),
+    path("book-clubs/<str:book_club_id>/books/", book_club_books_list_view, name="book_club_books_list"),
+    path("book-clubs/<str:book_club_id>/books/add/", book_add_view, name="book_add"),
     path("book-clubs/<str:book_club_id>/config/", book_club_config_view, name="book_club_config"),
     path(
-        "book-clubs/<str:book_club_id>/mark-current-book-read/",
-        mark_current_book_read_view,
-        name="mark_current_book_read",
-    ),
-    path(
-        "book-clubs/<str:book_club_id>/rate-current-book/",
-        rate_current_book_view,
-        name="rate_current_book",
+        "book-clubs/<str:book_club_id>/current-book-status/",
+        update_current_book_status_view,
+        name="update_current_book_status",
     ),
     path(
         "book-clubs/<str:book_club_id>/meetings/<str:meeting_id>/rate/",
@@ -115,8 +108,8 @@ urlpatterns = [
         cycle_membership_update_view,
         name="cycle_membership_update",
     ),
+    path("book-clubs/<str:book_club_id>/polls/", poll_list_view, name="poll_list"),
     path("book-clubs/<str:book_club_id>/polls/create/", poll_create_view, name="poll_create"),
-    path("book-clubs/<str:book_club_id>/polls/history/", poll_history_view, name="poll_history"),
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/", poll_detail_view, name="poll_detail"),
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/manage/", poll_manage_view, name="poll_manage"),
     path(
@@ -186,7 +179,23 @@ urlpatterns = [
         update_member_status_view,
         name="update_member_status",
     ),
+    # Meetings
+    path(
+        "book-clubs/<str:book_club_id>/meetings/",
+        meeting_list_view,
+        name="meeting_list",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/meetings/create/",
+        meeting_create_view,
+        name="meeting_create",
+    ),
     # Meeting proposals
+    path(
+        "book-clubs/<str:book_club_id>/proposals/",
+        meeting_proposal_list_view,
+        name="meeting_proposal_list",
+    ),
     path(
         "book-clubs/<str:book_club_id>/meetings/proposals/create/",
         meeting_proposal_create_view,
@@ -212,7 +221,7 @@ urlpatterns = [
         meeting_proposal_finalize_view,
         name="meeting_proposal_finalize",
     ),
-    # Meetings
+    # Meeting ICS download
     path(
         "book-clubs/<str:book_club_id>/meetings/<str:meeting_id>/ics/",
         meeting_ics_download_view,

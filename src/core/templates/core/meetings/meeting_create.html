@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+    <c-breadcrumbs items='[ {"label": "Book Clubs", "url": "{% url ''book_club_list'' %}"}, {"label": "{{ book_club.name }}", "url": "{% url ''book_club_detail'' book_club.id %}#meetings"}, {"label": "Schedule Meeting"} ]'></c-breadcrumbs>
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Schedule Meeting" subtitle="Create a meeting for {{ book_club.name }} without polling members"></c-page-header>
+    <form method="post" class="flex flex-col gap-4">
+        {% csrf_token %}
+        {{ form.book.as_field_group }}
+        {{ form.meeting_at.as_field_group }}
+        {{ form.meeting_location.as_field_group }}
+        <div class="flex gap-2">
+            <button type="submit" class="btn btn-primary">Schedule Meeting</button>
+            <a href="{% url 'book_club_detail' book_club.id %}#meetings"
+               class="btn btn-ghost">Cancel</a>
+        </div>
+    </form>
+    <div class="alert alert-info">
+        <svg xmlns="http://www.w3.org/2000/svg"
+             fill="none"
+             viewBox="0 0 24 24"
+             class="w-6 h-6 stroke-current shrink-0">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+            </path>
+        </svg>
+        <span>Use <strong>Create Proposal</strong> if you want to poll members for availability first.</span>
+    </div>
+{% endblock content %}

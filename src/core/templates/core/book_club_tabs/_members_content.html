@@ -1,6 +1,17 @@
-{% extends "core/book_club_tabs/_base.html" %}
-{% block tab_content %}
-    {# Section 1: Members List (all users see this) #}
+<div class="flex flex-col gap-4">
+    {# Join Code Banner #}
+    <c-join_code_banner />
+    {# Section 1: Add Member Form (admins only) #}
+    {% if is_admin %}
+        <h2 class="text-xl font-semibold">Add Member</h2>
+        <form method="post"
+              data-on:submit="@post('{% url 'book_club_detail' book_club.id %}', {contentType: 'form'})">
+            {% csrf_token %}
+            {{ add_member_form }}
+            <button type="submit" class="btn btn-primary">Add Member</button>
+        </form>
+    {% endif %}
+    {# Section 2: Members List (all users see this) #}
     <h2 class="text-xl font-semibold">Members ({{ members|length }})</h2>
     <ul class="shadow list bg-base-100 rounded-box">
         {% for member in members %}
@@ -112,14 +123,4 @@
             </li>
         {% endfor %}
     </ul>
-    {# Section 2: Add Member Form (admins only) #}
-    {% if is_admin %}
-        <h2 class="text-xl font-semibold">Add Member</h2>
-        <form method="post"
-              data-on:submit="@post('{% url 'book_club_members' book_club.id %}', {contentType: 'form'})">
-            {% csrf_token %}
-            {{ add_member_form }}
-            <button type="submit" class="btn btn-primary">Add Member</button>
-        </form>
-    {% endif %}
-{% endblock tab_content %}
+</div>

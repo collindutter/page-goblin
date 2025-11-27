@@ -21,7 +21,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
-from core.forms import MeetingProposalForm
+from core.forms import MeetingForm, MeetingProposalForm
 from core.models import Book, BookClub, Meeting, MeetingAvailability, MeetingProposal, User
 
 logger = logging.getLogger("django")
@@ -70,6 +70,75 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: str) -> Templ
             "book_club": book_club,
             "proposals": proposals,
             "is_admin": is_admin,
+        },
+    )
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_list_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+    """Render the meeting list page showing all meetings (past and future).
+
+    Shows all scheduled meetings for a book club, ordered chronologically.
+    Only book club members can view this page.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    is_admin = is_book_club_admin(request, book_club)
+
+    # Get all meetings, ordered by meeting date (most recent first)
+    meetings = (
+        Meeting.objects.filter(book_club=book_club)
+        .select_related("book", "in_charge_user", "proposal")
+        .order_by("-meeting_at")
+    )
+
+    # Split into upcoming and past
+    now = timezone.now()
+    upcoming_meetings = [m for m in meetings if m.meeting_at >= now]
+    past_meetings = [m for m in meetings if m.meeting_at < now]
+
+    return TemplateResponse(
+        request,
+        "core/meetings/meeting_list.html",
+        {
+            "book_club": book_club,
+            "upcoming_meetings": upcoming_meetings,
+            "past_meetings": past_meetings,
+            "is_admin": is_admin,
+        },
+    )
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+@permission_required("core.is_book_club_admin", (BookClub, "id", "book_club_id"))
+def meeting_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+    """Handle creating a meeting directly without a proposal."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    if request.method == "POST":
+        form = MeetingForm(book_club, request.POST)
+        if form.is_valid():
+            meeting = Meeting.objects.create(
+                book_club=book_club,
+                in_charge_user=request.user,
+                book=form.cleaned_data["book"],
+                meeting_at=form.cleaned_data["meeting_at"],
+                meeting_location=form.cleaned_data["meeting_location"],
+                proposal=None,  # Direct meeting, no proposal
+            )
+            messages.success(request, f"Meeting scheduled for {meeting.meeting_at.strftime('%B %d, %Y at %I:%M %p')}.")
+            return redirect("book_club_detail", book_club_id=book_club.id)
+    else:
+        form = MeetingForm(book_club)
+
+    return TemplateResponse(
+        request,
+        "core/meetings/meeting_create.html",
+        {
+            "book_club": book_club,
+            "form": form,
         },
     )
 
