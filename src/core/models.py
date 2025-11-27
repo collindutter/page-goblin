@@ -19,6 +19,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Count
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 if TYPE_CHECKING:
@@ -862,9 +863,9 @@ class BookClubMembershipQuerySet(models.QuerySet):
             username: The username to filter by.
 
         Returns:
-            Filtered queryset of memberships for the user.
+            Filtered queryset of memberships for the user, ordered alphabetically by book club name (case-insensitive).
         """
-        return self.filter(user__username=username)
+        return self.filter(user__username=username).order_by(Lower("book_club__name"))
 
     def for_book_club(self, book_club: BookClub) -> Self:
         """Filter memberships for a specific book club with optimized queries.
@@ -1000,6 +1001,7 @@ class BookClubMembership(TimestampedModel):
         """Meta options."""
 
         unique_together: ClassVar = [["user", "book_club"]]
+        ordering: ClassVar = [Lower("book_club__name")]
 
     def __str__(self) -> str:
         """Return string representation."""
