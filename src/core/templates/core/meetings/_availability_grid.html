@@ -56,9 +56,13 @@
                                                                 data-on:touchmove="evt.preventDefault(); $datetimes = addSlotIfDraggingTouch($dragging, $datetimes, evt)"
                                                                 data-class="{'shadow-[inset_0_0_0_2px_rgb(96_165_250)]': $datetimes.includes('{{ slot.isoformat }}')}"
                                                                 class="touch-none flex justify-center items-center w-full h-12 text-xs font-semibold cursor-pointer hover:opacity-80 transition-all {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %} {% if total_count >= 5 %}bg-success/10{% elif total_count >= 3 %}bg-success/5{% endif %}">
-                                                            <div class="flex flex-col gap-0.5 justify-center items-center">
-                                                                {% if summary.prefer > 0 %}<span class="font-bold opacity-80 text-[9px]">{{ summary.prefer }} prefer</span>{% endif %}
-                                                                {% if summary.available > 0 %}<span class="opacity-70 text-[9px]">{{ summary.available }} avail</span>{% endif %}
+                                                            <div class="flex flex-wrap gap-1 justify-center items-center">
+                                                                {% if summary.prefer > 0 %}
+                                                                    <span class="text-white bg-green-600 border-0 badge badge-xs">{{ summary.prefer }}</span>
+                                                                {% endif %}
+                                                                {% if summary.available > 0 %}
+                                                                    <span class="text-black bg-green-400 border-0 badge badge-xs">{{ summary.available }}</span>
+                                                                {% endif %}
                                                             </div>
                                                         </button>
                                                     {% endwith %}
