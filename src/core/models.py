@@ -2204,13 +2204,14 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         """
         return self.get_queryset().filter(book_club=book_club).closed().with_options().order_by("-poll_closes_at")
 
-    def create_poll(
+    def create_poll(  # noqa: PLR0913
         self,
         book_club: BookClub,
         owned_by_user: User,
         voting_type: str,
         poll_opens_at: timezone.datetime,
         poll_closes_at: timezone.datetime,
+        title: str = "",
     ) -> BookClubPoll:
         """Create a new poll and log the activity.
 
@@ -2220,6 +2221,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
             voting_type: The voting type (RANKED_CHOICE or STANDARD).
             poll_opens_at: When voting opens.
             poll_closes_at: When the poll closes.
+            title: Optional custom title for the poll.
 
         Returns:
             The created poll instance.
@@ -2230,6 +2232,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
             voting_type=voting_type,
             poll_opens_at=poll_opens_at,
             poll_closes_at=poll_closes_at,
+            title=title,
         )
 
         # Log activity
