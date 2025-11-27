@@ -12,16 +12,16 @@ from . import models
 class BookClubAdmin(admin.ModelAdmin):
     """Admin interface for BookClub model."""
 
-    list_display = ["name", "current_book", "created_at"]
-    search_fields = ["name"]
+    list_display = ["name", "shortcode", "current_book", "created_at"]
+    search_fields = ["name", "shortcode"]
     autocomplete_fields = ["current_book"]
-    readonly_fields = ["members"]
+    readonly_fields = ["shortcode", "members"]
 
     fieldsets = [
         (
             None,
             {
-                "fields": ["name", "current_book"],
+                "fields": ["name", "shortcode", "current_book"],
             },
         ),
         (
