@@ -5,26 +5,8 @@
         <h2 class="text-xl font-semibold">Members ({{ members|length }})</h2>
         <ul class="shadow list bg-base-100 rounded-box">
             {% for member in members %}
-                <li class="gap-3 items-start py-4 list-row">
-                    {# Column 1: Avatar #}
-                    <div class="flex-none">
-                        <div class="avatar placeholder">
-                            <div class="w-12 rounded-full bg-neutral text-neutral-content">
-                                <span class="text-lg">
-                                    {% if member.user.first_name %}
-                                        {% if member.user.last_name %}
-                                            {{ member.user.first_name.0|upper }}{{ member.user.last_name.0|upper }}
-                                        {% else %}
-                                            {{ member.user.first_name.0|upper }}
-                                        {% endif %}
-                                    {% else %}
-                                        {{ member.user.username|slice:":2"|upper }}
-                                    {% endif %}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                    {# Column 2: User Info #}
+                <li class="py-4 list-row">
+                    {# Column 1: User Info #}
                     <div class="flex-1 min-w-0">
                         <div class="text-base font-semibold">{{ member.user.username }}</div>
                         {% if member.user.first_name or member.user.last_name %}
@@ -51,7 +33,7 @@
                             {% endif %}
                         </div>
                     </div>
-                    {# Column 3: Actions #}
+                    {# Column 2: Actions #}
                     <div class="flex-none">
                         {% if is_admin and member.user.username != user.username %}
                             <div class="dropdown dropdown-end">
