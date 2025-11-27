@@ -526,11 +526,12 @@ class BookClub(TimestampedModel):
                     .first()
                 )
 
-            # Get user's reading status for this meeting
-            if current_book_meeting:
+            # Get user's reading status for the current book
+            if current_book:
                 try:
                     user_reading_status = BookClubRating.objects.get(
-                        meeting=current_book_meeting,
+                        book_club=self,
+                        book=current_book,
                         rated_by_user=request.user,
                     )
                 except BookClubRating.DoesNotExist:
@@ -639,8 +640,10 @@ class BookClub(TimestampedModel):
                 # No last meeting found, allow voting
                 return (True, "")
 
-            # Check if user has a rating for the last meeting (indicating they've read it)
-            has_read = BookClubRating.objects.filter(meeting=last_meeting, rated_by_user=user).exists()
+            # Check if user has a rating for the last meeting's book (indicating they've read it)
+            has_read = BookClubRating.objects.filter(
+                book_club=self, book=last_meeting.book, rated_by_user=user
+            ).exists()
 
             if has_read:
                 return (True, "")
@@ -3324,12 +3327,20 @@ class MeetingAvailability(models.Model):
 class BookClubRatingManager(models.Manager["BookClubRating"]):
     """Custom manager for BookClubRating."""
 
-    def mark_as_read(self, meeting: Meeting, user: User) -> BookClubRating:
+    def mark_as_read(
+        self,
+        book: Book,
+        book_club: BookClub,
+        user: User,
+        meeting: Meeting | None = None,
+    ) -> BookClubRating:
         """Mark a book as read for a user without providing a rating.
 
         Args:
-            meeting: The meeting to mark as read.
+            book: The book to mark as read.
+            book_club: The book club context.
             user: The user marking the book as read.
+            meeting: Optional meeting to associate with (for historical context).
 
         Returns:
             The created rating instance.
@@ -3337,12 +3348,14 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         Raises:
             ValueError: If the user has already marked this book as read.
         """
-        existing = self.filter(meeting=meeting, rated_by_user=user).first()
+        existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
         if existing:
             msg = "User has already marked this book as read."
             raise ValueError(msg)
 
         rating = self.create(
+            book_club=book_club,
+            book=book,
             meeting=meeting,
             rated_by_user=user,
             rating=None,
@@ -3352,43 +3365,52 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         action.send(
             user,
             verb="marked as read",
-            target=meeting.book,
-            action_object=meeting.book_club,
+            target=book,
+            action_object=book_club,
         )
 
         return rating
 
     def create_or_update_rating(
         self,
-        meeting: Meeting,
+        book: Book,
+        book_club: BookClub,
         user: User,
         rating_value: float,
+        meeting: Meeting | None = None,
     ) -> tuple[BookClubRating, bool]:
         """Create or update a rating for a book.
 
         Args:
-            meeting: The meeting to rate.
+            book: The book to rate.
+            book_club: The book club context.
             user: The user providing the rating.
             rating_value: The rating value (0.5-5.0).
+            meeting: Optional meeting to associate with (for historical context).
 
         Returns:
             Tuple of (rating, created) where created is True if a new rating was created.
         """
-        existing = self.filter(meeting=meeting, rated_by_user=user).first()
+        existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
 
         if existing:
             existing.rating = rating_value
+            # Update meeting association if provided and not already set
+            if meeting and not existing.meeting:
+                existing.meeting = meeting
             existing.save()
             # Log activity for updated rating
             action.send(
                 user,
                 verb="updated rating",
-                target=meeting.book,
-                action_object=meeting.book_club,
+                target=book,
+                action_object=book_club,
             )
             return (existing, False)
 
         rating = self.create(
+            book_club=book_club,
+            book=book,
             meeting=meeting,
             rated_by_user=user,
             rating=rating_value,
@@ -3397,24 +3419,38 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         action.send(
             user,
             verb="rated",
-            target=meeting.book,
-            action_object=meeting.book_club,
+            target=book,
+            action_object=book_club,
         )
         return (rating, True)
 
 
 class BookClubRating(models.Model):
-    """User rating for a book club meeting.
+    """User rating for a book within a book club.
 
-    The rating field can be null, which indicates the user has marked the book as read
-    but hasn't provided a rating yet. When rating is set, it must be between 0.5 and 5.0
-    with a maximum of one decimal place.
+    The rating can be associated with a specific meeting, or can exist
+    independently to track personal reading progress. The rating field can
+    be null, which indicates the user has marked the book as read but
+    hasn't provided a rating yet. When rating is set, it must be between
+    0.5 and 5.0 with a maximum of one decimal place.
     """
 
-    meeting = models.ForeignKey(
-        Meeting,
+    book_club = models.ForeignKey(
+        "BookClub",
         on_delete=models.CASCADE,
         related_name="ratings",
+    )
+    book = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="book_club_ratings",
+    )
+    meeting = models.ForeignKey(
+        Meeting,
+        on_delete=models.SET_NULL,
+        related_name="ratings",
+        null=True,
+        blank=True,
     )
     rated_by_user = models.ForeignKey(
         User,
@@ -3436,7 +3472,7 @@ class BookClubRating(models.Model):
     class Meta:
         """Meta options."""
 
-        unique_together: ClassVar = [["meeting", "rated_by_user"]]
+        unique_together: ClassVar = [["book_club", "book", "rated_by_user"]]
 
     def __str__(self) -> str:
         """Return string representation."""
