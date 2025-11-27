@@ -24,7 +24,7 @@ Note: To limit the number of items displayed, slice the queryset before passing 
                         <span class="font-medium">"{{ activity.target }}"</span>
                     {% elif activity.verb == "added member" or activity.verb == "promoted to admin" %}
                         <span class="font-medium">{{ activity.target.username }}</span>
-                    {% elif activity.verb == "created poll" or activity.verb == "finalized poll" %}
+                    {% elif activity.verb == "created poll" %}
                         <span class="font-medium">{{ activity.target }}</span>
                     {% else %}
                         <span class="font-medium">{{ activity.target }}</span>
