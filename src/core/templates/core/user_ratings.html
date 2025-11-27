@@ -67,14 +67,13 @@
             </table>
         </div>
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <p class="text-center opacity-70">
-                    You haven't rated any books yet. After your book club meetings, you can mark books as read and rate them!
-                </p>
-                <div class="justify-center card-actions">
-                    <a href="{% url 'book_club_list' %}" class="btn btn-primary">View My Book Clubs</a>
-                </div>
+        <div class="py-12 text-center">
+            <h3 class="text-lg font-semibold opacity-70">No Ratings Yet</h3>
+            <p class="mt-2 text-sm opacity-50">
+                You haven't rated any books yet. After your book club meetings, you can mark books as read and rate them!
+            </p>
+            <div class="mt-4">
+                <a href="{% url 'book_club_list' %}" class="btn btn-primary">View My Book Clubs</a>
             </div>
         </div>
     {% endif %}

@@ -66,32 +66,21 @@
             </div>
         {% endfor %}
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="text-center card-body">
-                <div class="py-12">
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                         class="mx-auto w-16 h-16 opacity-30"
-                         fill="none"
-                         viewBox="0 0 24 24"
-                         stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                    <h3 class="text-lg font-semibold">No Meeting Proposals Yet</h3>
-                    <p class="text-sm opacity-70">
-                        {% if is_admin %}
-                            Create a proposal to start scheduling your next book club meeting.
-                        {% else %}
-                            Ask an admin to create a meeting proposal.
-                        {% endif %}
-                    </p>
-                    {% if is_admin %}
-                        <div>
-                            <a href="{% url 'meeting_proposal_create' book_club.id %}"
-                               class="btn btn-primary">Create First Proposal</a>
-                        </div>
-                    {% endif %}
+        <div class="py-12 text-center">
+            <h3 class="text-lg font-semibold opacity-70">No Meeting Proposals Yet</h3>
+            <p class="mt-2 text-sm opacity-50">
+                {% if is_admin %}
+                    Create a proposal to start scheduling your next book club meeting.
+                {% else %}
+                    Ask an admin to create a meeting proposal.
+                {% endif %}
+            </p>
+            {% if is_admin %}
+                <div class="mt-4">
+                    <a href="{% url 'meeting_proposal_create' book_club.id %}"
+                       class="btn btn-primary">Create First Proposal</a>
                 </div>
-            </div>
+            {% endif %}
         </div>
     {% endif %}
 {% endblock content %}

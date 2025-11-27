@@ -1,22 +1,18 @@
 {% extends "base.html" %}
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Create a Book Club" />
-    <div class="shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">Book Club Details</h2>
-            <form method="post">
-                {% csrf_token %}
-                {{ form }}
-                {# Admin Notice #}
-                <div class="alert alert-info">
-                    <span>You will be automatically added as an admin of this book club.</span>
-                </div>
-                {# Form Actions #}
-                <div class="card-actions">
-                    <a href="{% url 'index' %}" class="btn btn-ghost">Cancel</a>
-                    <button type="submit" class="btn btn-primary">Create Book Club</button>
-                </div>
-            </form>
+    <h2 class="text-lg font-semibold">Book Club Details</h2>
+    <form method="post" class="flex flex-col gap-4">
+        {% csrf_token %}
+        {{ form }}
+        {# Admin Notice #}
+        <div class="alert alert-info">
+            <span>You will be automatically added as an admin of this book club.</span>
         </div>
-    </div>
+        {# Form Actions #}
+        <div class="flex gap-2">
+            <a href="{% url 'index' %}" class="btn btn-ghost">Cancel</a>
+            <button type="submit" class="btn btn-primary">Create Book Club</button>
+        </div>
+    </form>
 {% endblock content %}

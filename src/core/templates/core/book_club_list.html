@@ -8,13 +8,13 @@
             {% endfor %}
         </div>
     {% else %}
-        <div class="text-center shadow card card-border bg-base-100">
-            <div class="card-body">
-                <h2 class="card-title">No Book Clubs Yet</h2>
-                <p>You're not a member of any book clubs. Create your own or ask an admin to add you to an existing club!</p>
-                <div class="justify-center card-actions">
-                    <a href="{% url 'book_club_create' %}" class="btn btn-primary">Create Book Club</a>
-                </div>
+        <div class="py-12 text-center">
+            <h3 class="text-lg font-semibold opacity-70">No Book Clubs Yet</h3>
+            <p class="mt-2 text-sm opacity-50">
+                You're not a member of any book clubs. Create your own or ask an admin to add you to an existing club!
+            </p>
+            <div class="mt-4">
+                <a href="{% url 'book_club_create' %}" class="btn btn-primary">Create Book Club</a>
             </div>
         </div>
     {% endif %}

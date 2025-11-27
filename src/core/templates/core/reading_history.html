@@ -97,12 +97,11 @@
             </div>
         {% endfor %}
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <p class="text-center opacity-70">
-                    No reading history yet. Complete a meeting and members can rate books to start building your club's reading history!
-                </p>
-            </div>
+        <div class="py-12 text-center">
+            <h3 class="text-lg font-semibold opacity-70">No Reading History Yet</h3>
+            <p class="mt-2 text-sm opacity-50">
+                Complete a meeting and members can rate books to start building your club's reading history!
+            </p>
         </div>
     {% endif %}
 {% endblock content %}
