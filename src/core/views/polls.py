@@ -301,6 +301,40 @@ def _clear_poll_selection_state(request: HttpRequest, poll_id: str) -> None:
     request.session.modified = True
 
 
+def _update_suggestor_selection(
+    request: HttpRequest,
+    poll_id: str,
+    user_id: str,
+    *,
+    selected: bool,
+    num_to_select: int,
+) -> None:
+    """Update the suggestor selection state.
+
+    Args:
+        request: The HTTP request.
+        poll_id: The poll ID.
+        user_id: The user ID to add or remove.
+        selected: True to add, False to remove.
+        num_to_select: Maximum number of members that can be selected.
+    """
+    selected_member_ids = _get_selected_suggestors(request, poll_id)
+
+    if selected and user_id not in selected_member_ids:
+        # Check max limit
+        if len(selected_member_ids) >= num_to_select:
+            messages.error(
+                request,
+                f"Cannot select more than {num_to_select} member{'s' if num_to_select != 1 else ''}.",
+            )
+        else:
+            selected_member_ids.append(user_id)
+            _set_selected_suggestors(request, poll_id, selected_member_ids)
+    elif not selected and user_id in selected_member_ids:
+        selected_member_ids.remove(user_id)
+        _set_selected_suggestors(request, poll_id, selected_member_ids)
+
+
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
@@ -387,6 +421,11 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
     selected_member_ids = _get_selected_suggestors(request, poll_id)
     selection_mode = _get_selection_mode(request, poll_id)
 
+    # Calculate books per member for manual mode based on current selection
+    books_per_member = 1
+    if selection_mode == "manual" and len(selected_member_ids) > 0:
+        books_per_member = math.ceil(num_requested / len(selected_member_ids))
+
     # GET request - show selection page
     return TemplateResponse(
         request,
@@ -404,6 +443,7 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
             "suggestions_per_member": suggestions_per_member,
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
+            "books_per_member": books_per_member,
         },
     )
 
@@ -462,6 +502,11 @@ def poll_toggle_selection_mode_view(
     selected_member_ids = _get_selected_suggestors(request, poll_id)
     selection_mode = _get_selection_mode(request, poll_id)
 
+    # Calculate books per member for manual mode based on current selection
+    books_per_member = 1
+    if selection_mode == "manual" and len(selected_member_ids) > 0:
+        books_per_member = math.ceil(num_requested / len(selected_member_ids))
+
     # Return full template for DataStar merging
     return TemplateResponse(
         request,
@@ -479,6 +524,7 @@ def poll_toggle_selection_mode_view(
             "suggestions_per_member": suggestions_per_member,
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
+            "books_per_member": books_per_member,
         },
     )
 
@@ -524,30 +570,14 @@ def poll_suggestor_toggle_view(
             elif not isinstance(selected, bool):
                 messages.error(request, "'selected' must be a boolean value.")
             else:
-                # Get current selection
-                selected_member_ids = _get_selected_suggestors(request, poll_id)
-
                 # Calculate constraints
                 num_eligible = len(eligible_members)
                 num_requested = config.poll_suggestor_x or 0
                 has_shortage = num_eligible < num_requested
                 num_to_select = min(num_eligible, num_requested)
 
-                # Update selection (idempotent)
-                if selected and user_id not in selected_member_ids:
-                    # Check max limit
-                    if len(selected_member_ids) >= num_to_select:
-                        messages.error(
-                            request,
-                            f"Cannot select more than {num_to_select} member{'s' if num_to_select != 1 else ''}.",
-                        )
-                    else:
-                        selected_member_ids.append(user_id)
-                        _set_selected_suggestors(request, poll_id, selected_member_ids)
-                elif not selected and user_id in selected_member_ids:
-                    selected_member_ids.remove(user_id)
-                    _set_selected_suggestors(request, poll_id, selected_member_ids)
-                # else: already in desired state, no-op
+                # Update selection using helper
+                _update_suggestor_selection(request, poll_id, user_id, selected=selected, num_to_select=num_to_select)
 
         except json.JSONDecodeError:
             messages.error(request, "Invalid JSON in request body.")
@@ -571,6 +601,11 @@ def poll_suggestor_toggle_view(
     selected_member_ids = _get_selected_suggestors(request, poll_id)
     selection_mode = _get_selection_mode(request, poll_id)
 
+    # Calculate books per member for manual mode based on current selection
+    books_per_member = 1
+    if selection_mode == "manual" and len(selected_member_ids) > 0:
+        books_per_member = math.ceil(num_requested / len(selected_member_ids))
+
     # Return full template for DataStar merging
     return TemplateResponse(
         request,
@@ -588,6 +623,7 @@ def poll_suggestor_toggle_view(
             "suggestions_per_member": suggestions_per_member,
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
+            "books_per_member": books_per_member,
         },
     )
 
