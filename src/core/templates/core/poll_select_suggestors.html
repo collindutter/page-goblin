@@ -164,17 +164,17 @@
                             <span class="ml-2 text-sm font-normal opacity-70">({{ selected_member_ids|length }} of {{ num_to_select }} selected)</span>
                         </h3>
                         <p class="text-sm opacity-70">Click members to move them between available and selected</p>
-                        {% if has_shortage and selected_member_ids|length > 0 %}
+                        {% if selected_member_ids|length > 0 %}
                             <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
                                 <p class="text-sm">
-                                    <strong>Note:</strong> Only {{ num_to_select }} member{{ num_to_select|pluralize }} available (goal: {{ num_requested }}).
-                                    Books per member will be calculated based on final selection.
-                                </p>
-                            </div>
-                        {% elif selected_member_ids|length > 0 %}
-                            <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
-                                <p class="text-sm">
-                                    Each of the {{ selected_member_ids|length }} selected member{{ selected_member_ids|length|pluralize }} will be able to suggest 1 book.
+                                    {% if has_shortage %}
+                                        <strong>Note:</strong> Only {{ num_to_select }} member{{ num_to_select|pluralize }} available (goal: {{ num_requested }}).
+                                    {% endif %}
+                                    {% if books_per_member > 1 %}
+                                        Each of the {{ selected_member_ids|length }} selected member{{ selected_member_ids|length|pluralize }} will be able to suggest {{ books_per_member }} book{{ books_per_member|pluralize }}.
+                                    {% else %}
+                                        Each of the {{ selected_member_ids|length }} selected member{{ selected_member_ids|length|pluralize }} will be able to suggest 1 book.
+                                    {% endif %}
                                 </p>
                             </div>
                         {% else %}
