@@ -19,6 +19,7 @@ Including another URLconf
 from django.urls import path
 
 from core.views.book_clubs import (
+    book_club_admin_view,
     book_club_books_history_view,
     book_club_books_view,
     book_club_config_view,
@@ -79,6 +80,7 @@ urlpatterns = [
     path("book-clubs/<str:book_club_id>/members/", book_club_members_view, name="book_club_members"),
     path("book-clubs/<str:book_club_id>/books/", book_club_books_view, name="book_club_books"),
     path("book-clubs/<str:book_club_id>/meetings/", book_club_meetings_view, name="book_club_meetings"),
+    path("book-clubs/<str:book_club_id>/admin/", book_club_admin_view, name="book_club_admin"),
     path("book-clubs/<str:book_club_id>/books/history/", book_club_books_history_view, name="book_club_books_history"),
     path("book-clubs/<str:book_club_id>/config/", book_club_config_view, name="book_club_config"),
     path(

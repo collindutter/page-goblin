@@ -1,0 +1,95 @@
+{% extends "core/book_club_tabs/_base.html" %}
+{% block tab_content %}
+    {# Section 1: Current Book Management #}
+    <h2 class="text-xl font-semibold">Current Book</h2>
+    {% if available_books %}
+        <div class="shadow card bg-base-100 card-border">
+            <div class="card-body">
+                <p class="text-sm opacity-70">Select which book the club is currently reading</p>
+                <form data-on:change="@patch('{% url 'book_club_detail' book_club.id %}', {contentType: 'form', headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                    <select name="current_book" class="w-full max-w-xs select">
+                        {% if current_book %}
+                            {% for book in available_books %}
+                                <option value="{{ book.id }}"
+                                        {% if book.id == current_book.id %}selected{% endif %}>
+                                    {{ book.title }}
+                                    {% if book.author %}by {{ book.author }}{% endif %}
+                                </option>
+                            {% endfor %}
+                            <hr>
+                            <option value="">⚠ Clear current book</option>
+                        {% else %}
+                            <option value="">Select a book</option>
+                            {% for book in available_books %}
+                                <option value="{{ book.id }}">
+                                    {{ book.title }}
+                                    {% if book.author %}by {{ book.author }}{% endif %}
+                                </option>
+                            {% endfor %}
+                        {% endif %}
+                    </select>
+                </form>
+            </div>
+        </div>
+    {% else %}
+        <div class="shadow alert">
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 fill="none"
+                 viewBox="0 0 24 24"
+                 class="w-6 h-6 stroke-info shrink-0">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                </path>
+            </svg>
+            <span>No books have been added yet. Add books from the Books tab.</span>
+        </div>
+    {% endif %}
+    {# Section 2: Cycle Management (if enabled) #}
+    {% if configuration.cycle_enabled and active_cycle %}
+        <h2 class="text-xl font-semibold">Cycle Management</h2>
+        <div class="shadow card bg-base-100 card-border">
+            <div class="card-body">
+                <h3 class="card-title">Cycle #{{ active_cycle.cycle_number }}</h3>
+                <p class="text-sm opacity-70">
+                    Started {{ active_cycle.started_at|date:"M d, Y" }}
+                    • {{ in_cycle_count }} of {{ members|length }} member{{ members|length|pluralize }} in cycle
+                </p>
+                <div class="card-actions">
+                    <button type="button"
+                            class="btn btn-outline btn-sm"
+                            onclick="cycle_reset_modal.showModal()">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             class="w-4 h-4"
+                             fill="none"
+                             viewBox="0 0 24 24"
+                             stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        Reset Cycle
+                    </button>
+                </div>
+            </div>
+        </div>
+        {# Cycle Reset Confirmation Modal #}
+        <dialog id="cycle_reset_modal" class="modal">
+            <div class="modal-box">
+                <h3 class="text-lg font-bold">Reset Cycle?</h3>
+                <p class="py-4">
+                    Are you sure you want to reset Cycle #{{ active_cycle.cycle_number }}?
+                    All members will be moved back into the cycle and a new cycle will start.
+                </p>
+                <div class="modal-action">
+                    <form method="post" action="{% url 'cycle_reset' book_club.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary">Yes, Reset Cycle</button>
+                    </form>
+                    <form method="dialog">
+                        <button class="btn">Cancel</button>
+                    </form>
+                </div>
+            </div>
+            <form method="dialog" class="modal-backdrop">
+                <button>close</button>
+            </form>
+        </dialog>
+    {% endif %}
+{% endblock tab_content %}

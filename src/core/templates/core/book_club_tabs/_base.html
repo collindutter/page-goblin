@@ -18,7 +18,7 @@
         {% endif %}
     </div>
     <c-join_code_banner />
-    {# Tab Navigation - 3 tabs + overview #}
+    {# Tab Navigation #}
     {% url 'book_club_detail' book_club.id as overview_url %}
     {% url 'book_club_members' book_club.id as members_url %}
     {% url 'book_club_books' book_club.id as books_url %}
@@ -36,6 +36,11 @@
         <a role="tab"
            class="tab whitespace-nowrap {% if active_tab == 'meetings' %}tab-active{% endif %}"
            href="{{ meetings_url }}">Meetings</a>
+        {% if is_admin %}
+            <a role="tab"
+               class="tab whitespace-nowrap {% if active_tab == 'admin' %}tab-active{% endif %}"
+               href="{% url 'book_club_admin' book_club.id %}">Admin</a>
+        {% endif %}
     </div>
     {# Tab Content #}
     <div class="flex flex-col gap-4">

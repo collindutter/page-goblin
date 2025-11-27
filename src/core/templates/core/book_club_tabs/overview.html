@@ -23,31 +23,6 @@
                         </p>
                     {% endif %}
                 </div>
-                {% if is_admin and available_books %}
-                    <form data-on:change="@patch('{% url 'book_club_detail' book_club.id %}', {contentType: 'form', headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                        <select name="current_book" class="w-full max-w-xs select">
-                            {% if current_book %}
-                                {% for book in available_books %}
-                                    <option value="{{ book.id }}"
-                                            {% if book.id == current_book.id %}selected{% endif %}>
-                                        {{ book.title }}
-                                        {% if book.author %}by {{ book.author }}{% endif %}
-                                    </option>
-                                {% endfor %}
-                                <hr>
-                                <option value="">⚠ Clear current book</option>
-                            {% else %}
-                                <option value="">Select a book</option>
-                                {% for book in available_books %}
-                                    <option value="{{ book.id }}">
-                                        {{ book.title }}
-                                        {% if book.author %}by {{ book.author }}{% endif %}
-                                    </option>
-                                {% endfor %}
-                            {% endif %}
-                        </select>
-                    </form>
-                {% endif %}
             </div>
             {% if current_book %}
                 {# Reading Status and Rating Section #}

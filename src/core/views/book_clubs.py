@@ -993,3 +993,35 @@ def book_club_meetings_view(request: HttpRequest, book_club_id: str) -> Template
     context["proposals"] = proposals
 
     return TemplateResponse(request, "core/book_club_tabs/meetings.html", context)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_admin_view(request: HttpRequest, book_club_id: str) -> HttpResponseForbidden | TemplateResponse:
+    """Render the Admin tab of the book club detail page.
+
+    Admin-only tab for managing current book selection and cycle management.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+
+    # Admin-only check
+    if not membership.is_admin:
+        return HttpResponseForbidden("Admin permission required")
+
+    context = book_club.get_detail_context(request, membership)
+    context["active_tab"] = "admin"
+
+    # Add cycle member count for cycle management section
+    members = list(BookClubMembership.objects.for_book_club(book_club))
+    active_cycle = book_club.get_active_cycle()
+    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
+    context["members"] = members
+
+    return TemplateResponse(request, "core/book_club_tabs/admin.html", context)
