@@ -2,9 +2,9 @@
 {% block tab_content %}
     {# Current Poll Card #}
     <h2 class="text-xl font-semibold">Current Poll</h2>
-    <div class="shadow card card-border bg-base-100">
-        <div class="card-body">
-            {% if active_poll %}
+    {% if active_poll %}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <div class="text-sm opacity-70">Voting Type</div>
@@ -46,20 +46,17 @@
                            class="btn btn-outline btn-sm">Manage Poll</a>
                     {% endif %}
                 </div>
-            {% else %}
-                <p class="text-sm opacity-70">No polls at the moment.</p>
-                {% if is_admin %}
-                    <div class="card-actions">
-                        <a href="{% url 'poll_create' book_club.id %}"
-                           class="btn btn-outline btn-sm">Create Poll</a>
-                    </div>
-                {% endif %}
-            {% endif %}
+            </div>
         </div>
-    </div>
+    {% else %}
+        <p class="text-sm opacity-70">No polls at the moment.</p>
+        {% if is_admin %}
+            <a href="{% url 'poll_create' book_club.id %}"
+               class="btn btn-outline btn-sm">Create Poll</a>
+        {% endif %}
+    {% endif %}
     {# Poll History Section #}
     <h2 class="text-xl font-semibold">Poll History</h2>
-    <p class="text-sm opacity-70">View all past book selection polls</p>
     {% if most_recent_closed_poll %}
         <div class="shadow card bg-base-200">
             <div class="card-body">
@@ -92,7 +89,6 @@
        class="btn btn-outline btn-sm">View All Polls</a>
     {# Reading History Section #}
     <h2 class="text-xl font-semibold">Most Recently Read</h2>
-    <p class="text-sm opacity-70">Latest book your club has finished</p>
     {% if reading_history %}
         {% with entry=reading_history.0 %}
             <div class="border collapse collapse-arrow border-base-300 bg-base-100">
