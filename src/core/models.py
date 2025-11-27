@@ -2204,6 +2204,44 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         """
         return self.get_queryset().filter(book_club=book_club).closed().with_options().order_by("-poll_closes_at")
 
+    def create_poll(
+        self,
+        book_club: BookClub,
+        owned_by_user: User,
+        voting_type: str,
+        poll_opens_at: timezone.datetime,
+        poll_closes_at: timezone.datetime,
+    ) -> BookClubPoll:
+        """Create a new poll and log the activity.
+
+        Args:
+            book_club: The book club for this poll.
+            owned_by_user: The user creating the poll.
+            voting_type: The voting type (RANKED_CHOICE or STANDARD).
+            poll_opens_at: When voting opens.
+            poll_closes_at: When the poll closes.
+
+        Returns:
+            The created poll instance.
+        """
+        poll = self.create(
+            book_club=book_club,
+            owned_by_user=owned_by_user,
+            voting_type=voting_type,
+            poll_opens_at=poll_opens_at,
+            poll_closes_at=poll_closes_at,
+        )
+
+        # Log activity
+        action.send(
+            owned_by_user,
+            verb="created poll",
+            target=poll,
+            action_object=book_club,
+        )
+
+        return poll
+
 
 class BookClubPoll(TimestampedModel):
     """Poll for selecting books in a book club."""
@@ -2261,45 +2299,6 @@ class BookClubPoll(TimestampedModel):
     def __str__(self) -> str:
         """Return string representation."""
         return f"Poll for {self.book_club.name} - opens {self.poll_opens_at}, closes {self.poll_closes_at}"
-
-    @classmethod
-    def create_poll(
-        cls,
-        book_club: BookClub,
-        owned_by_user: User,
-        voting_type: str,
-        poll_opens_at: timezone.datetime,
-        poll_closes_at: timezone.datetime,
-    ) -> Self:
-        """Create a new poll and log the activity.
-
-        Args:
-            book_club: The book club for this poll.
-            owned_by_user: The user creating the poll.
-            voting_type: The voting type (RANKED_CHOICE or STANDARD).
-            poll_opens_at: When voting opens.
-            poll_closes_at: When the poll closes.
-
-        Returns:
-            The created poll instance.
-        """
-        poll = cls.objects.create(
-            book_club=book_club,
-            owned_by_user=owned_by_user,
-            voting_type=voting_type,
-            poll_opens_at=poll_opens_at,
-            poll_closes_at=poll_closes_at,
-        )
-
-        # Log activity
-        action.send(
-            owned_by_user,
-            verb="created poll",
-            target=poll,
-            action_object=book_club,
-        )
-
-        return poll
 
     def has_user_voted(self, user: User) -> bool:
         """Check if a user has voted in this poll.
@@ -3262,6 +3261,88 @@ class MeetingAvailability(models.Model):
         return f"{self.user.username} - {self.get_availability_level_display()} at {self.datetime}"
 
 
+class BookClubRatingManager(models.Manager["BookClubRating"]):
+    """Custom manager for BookClubRating."""
+
+    def mark_as_read(self, meeting: Meeting, user: User) -> BookClubRating:
+        """Mark a book as read for a user without providing a rating.
+
+        Args:
+            meeting: The meeting to mark as read.
+            user: The user marking the book as read.
+
+        Returns:
+            The created rating instance.
+
+        Raises:
+            ValueError: If the user has already marked this book as read.
+        """
+        existing = self.filter(meeting=meeting, rated_by_user=user).first()
+        if existing:
+            msg = "User has already marked this book as read."
+            raise ValueError(msg)
+
+        rating = self.create(
+            meeting=meeting,
+            rated_by_user=user,
+            rating=None,
+        )
+
+        # Log activity
+        action.send(
+            user,
+            verb="marked as read",
+            target=meeting.book,
+            action_object=meeting.book_club,
+        )
+
+        return rating
+
+    def create_or_update_rating(
+        self,
+        meeting: Meeting,
+        user: User,
+        rating_value: float,
+    ) -> tuple[BookClubRating, bool]:
+        """Create or update a rating for a book.
+
+        Args:
+            meeting: The meeting to rate.
+            user: The user providing the rating.
+            rating_value: The rating value (0.5-5.0).
+
+        Returns:
+            Tuple of (rating, created) where created is True if a new rating was created.
+        """
+        existing = self.filter(meeting=meeting, rated_by_user=user).first()
+
+        if existing:
+            existing.rating = rating_value
+            existing.save()
+            # Log activity for updated rating
+            action.send(
+                user,
+                verb="updated rating",
+                target=meeting.book,
+                action_object=meeting.book_club,
+            )
+            return (existing, False)
+
+        rating = self.create(
+            meeting=meeting,
+            rated_by_user=user,
+            rating=rating_value,
+        )
+        # Log activity for new rating
+        action.send(
+            user,
+            verb="rated",
+            target=meeting.book,
+            action_object=meeting.book_club,
+        )
+        return (rating, True)
+
+
 class BookClubRating(models.Model):
     """User rating for a book club meeting.
 
@@ -3290,6 +3371,8 @@ class BookClubRating(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = BookClubRatingManager()
+
     class Meta:
         """Meta options."""
 
@@ -3300,86 +3383,6 @@ class BookClubRating(models.Model):
         if self.rating is None:
             return f"{self.rated_by_user.username} marked as read (not rated)"
         return f"{self.rated_by_user.username}'s rating: {self.rating}"
-
-    @classmethod
-    def mark_as_read(cls, meeting: Meeting, user: User) -> Self:
-        """Mark a book as read for a user without providing a rating.
-
-        Args:
-            meeting: The meeting to mark as read.
-            user: The user marking the book as read.
-
-        Returns:
-            The created rating instance.
-
-        Raises:
-            ValueError: If the user has already marked this book as read.
-        """
-        existing = cls.objects.filter(meeting=meeting, rated_by_user=user).first()
-        if existing:
-            msg = "User has already marked this book as read."
-            raise ValueError(msg)
-
-        rating = cls.objects.create(
-            meeting=meeting,
-            rated_by_user=user,
-            rating=None,
-        )
-
-        # Log activity
-        action.send(
-            user,
-            verb="marked as read",
-            target=meeting.book,
-            action_object=meeting.book_club,
-        )
-
-        return rating
-
-    @classmethod
-    def create_or_update_rating(
-        cls,
-        meeting: Meeting,
-        user: User,
-        rating_value: float,
-    ) -> tuple[Self, bool]:
-        """Create or update a rating for a book.
-
-        Args:
-            meeting: The meeting to rate.
-            user: The user providing the rating.
-            rating_value: The rating value (0.5-5.0).
-
-        Returns:
-            Tuple of (rating, created) where created is True if a new rating was created.
-        """
-        existing = cls.objects.filter(meeting=meeting, rated_by_user=user).first()
-
-        if existing:
-            existing.rating = rating_value
-            existing.save()
-            # Log activity for updated rating
-            action.send(
-                user,
-                verb="updated rating",
-                target=meeting.book,
-                action_object=meeting.book_club,
-            )
-            return (existing, False)
-
-        rating = cls.objects.create(
-            meeting=meeting,
-            rated_by_user=user,
-            rating=rating_value,
-        )
-        # Log activity for new rating
-        action.send(
-            user,
-            verb="rated",
-            target=meeting.book,
-            action_object=meeting.book_club,
-        )
-        return (rating, True)
 
     def clean(self) -> None:
         """Validate the rating has at most one decimal place."""
