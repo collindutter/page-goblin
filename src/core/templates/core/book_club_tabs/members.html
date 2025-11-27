@@ -127,14 +127,15 @@
         <h2 class="text-xl font-semibold">Cycle Management</h2>
         <div class="shadow card bg-base-100 card-border">
             <div class="card-body">
-                <div class="flex justify-between items-center">
-                    <div>
-                        <h3 class="card-title">Cycle #{{ active_cycle.cycle_number }}</h3>
-                        <p class="text-sm opacity-70">
-                            Started {{ active_cycle.started_at|date:"M d, Y" }}
-                            • {{ in_cycle_count }} of {{ members|length }} member{{ members|length|pluralize }} in cycle
-                        </p>
-                    </div>
+                <h3 class="card-title">Cycle #{{ active_cycle.cycle_number }}</h3>
+                <p class="text-sm opacity-70">
+                    Started {{ active_cycle.started_at|date:"M d, Y" }}
+                    • {{ in_cycle_count }} of {{ members|length }} member{{ members|length|pluralize }} in cycle
+                </p>
+                <p class="text-sm opacity-70">
+                    Use the actions menu next to each member to add or remove them from the current cycle.
+                </p>
+                <div class="justify-end card-actions">
                     <button type="button"
                             class="btn btn-outline btn-sm"
                             onclick="cycle_reset_modal.showModal()">
@@ -147,9 +148,6 @@
                         </svg>
                         Reset Cycle
                     </button>
-                </div>
-                <div class="text-sm opacity-70">
-                    <p>Use the toggles next to each member to add or remove them from the current cycle.</p>
                 </div>
             </div>
         </div>
