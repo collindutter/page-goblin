@@ -440,7 +440,7 @@ def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> Http
 
     # Mark book as read
     try:
-        BookClubRating.mark_as_read(meeting=current_book_meeting, user=request.user)  # type: ignore[arg-type]
+        BookClubRating.objects.mark_as_read(meeting=current_book_meeting, user=request.user)  # type: ignore[arg-type]
         messages.success(request, f"Marked '{book_club.current_book.title}' as read!")
     except ValueError:
         messages.info(request, "You've already marked this book as read.")
@@ -543,7 +543,7 @@ def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpRespo
     rating_value = form.cleaned_data["rating"]
 
     # Create or update the rating
-    _rating, created = BookClubRating.create_or_update_rating(
+    _rating, created = BookClubRating.objects.create_or_update_rating(
         meeting=meeting,
         user=request.user,  # type: ignore[arg-type]
         rating_value=rating_value,
@@ -584,7 +584,7 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
     rating_value = form.cleaned_data["rating"]
 
     # Create or update the rating
-    _rating, created = BookClubRating.create_or_update_rating(
+    _rating, created = BookClubRating.objects.create_or_update_rating(
         meeting=meeting,
         user=request.user,  # type: ignore[arg-type]
         rating_value=rating_value,
