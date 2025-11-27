@@ -2,9 +2,9 @@
 {% load allauth humanize %}
 {% block content %}
     {# What Needs Your Attention #}
-    {% if active_polls or upcoming_meetings or unrated_meetings %}
-        <div class="flex flex-col gap-4">
-            <h2 class="text-2xl font-bold">What Needs Your Attention</h2>
+    <div class="flex flex-col gap-4">
+        <h2 class="text-2xl font-bold">What Needs Your Attention</h2>
+        {% if active_polls or upcoming_meetings or unrated_meetings %}
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
                 {% if active_polls %}
@@ -67,8 +67,18 @@
                     </div>
                 {% endfor %}
             </div>
-        </div>
-    {% endif %}
+        {% else %}
+            <div class="shadow-sm alert">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="w-6 h-6 stroke-current shrink-0"
+                     fill="none"
+                     viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Nothing needs your attention right now. You're all caught up!</span>
+            </div>
+        {% endif %}
+    </div>
     {# Your Book Clubs #}
     <div class="flex flex-col gap-4">
         <h2 class="text-2xl font-bold">Your Book Clubs</h2>
