@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from core import widgets
 from core.models import (
+    BookClub,
     BookClubConfiguration,
     BookClubMembership,
     BookClubPoll,
@@ -21,8 +22,6 @@ from core.models import (
 
 if TYPE_CHECKING:
     from datetime import date, datetime
-
-    from core.models import BookClub
 
 
 class BookClubCreateForm(forms.Form):
@@ -113,6 +112,60 @@ class AddMemberForm(forms.Form):
             raise ValidationError(msg)
 
         return user
+
+
+class JoinBookClubForm(forms.Form):
+    """Form for joining a book club via shortcode.
+
+    Validates that the shortcode is properly formatted and exists.
+    """
+
+    shortcode = forms.CharField(
+        max_length=6,
+        min_length=6,
+        required=True,
+        error_messages={
+            "required": "Shortcode is required.",
+            "max_length": "Shortcode must be exactly 6 characters.",
+            "min_length": "Shortcode must be exactly 6 characters.",
+        },
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "ABC123",
+                "class": "input input-sm input-bordered w-full font-mono uppercase",
+                "maxlength": "6",
+                "pattern": "[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}",
+            }
+        ),
+    )
+
+    def clean_shortcode(self) -> str:
+        """Validate and normalize the shortcode.
+
+        Returns:
+            The cleaned and uppercased shortcode.
+
+        Raises:
+            ValidationError: If the shortcode is invalid or doesn't exist.
+        """
+        shortcode = self.cleaned_data["shortcode"].strip().upper()
+
+        # Validate length after stripping
+        if len(shortcode) != BookClub.SHORTCODE_LENGTH:
+            msg = f"Shortcode must be exactly {BookClub.SHORTCODE_LENGTH} characters."
+            raise ValidationError(msg)
+
+        # Validate characters are from the allowed charset
+        if not all(char in BookClub.SHORTCODE_CHARSET for char in shortcode):
+            msg = "Shortcode contains invalid characters."
+            raise ValidationError(msg)
+
+        # Check if book club exists with this shortcode
+        if not BookClub.objects.filter(shortcode=shortcode).exists():
+            msg = "Invalid shortcode. Please check and try again."
+            raise ValidationError(msg)
+
+        return shortcode
 
 
 class ManageMemberForm(forms.Form):
