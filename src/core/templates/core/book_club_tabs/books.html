@@ -91,15 +91,18 @@
     <h2 class="text-xl font-semibold">Most Recently Read</h2>
     {% if reading_history %}
         {% with entry=reading_history.0 %}
-            <div class="border collapse collapse-arrow border-base-300 bg-base-100">
-                <input type="checkbox" />
-                <div class="text-lg font-medium collapse-title">
-                    <div class="flex justify-between items-center">
-                        <div>
-                            <span class="font-semibold">{{ entry.book.title }}</span>
-                            {% if entry.book.author %}<span class="ml-2 text-sm opacity-70">by {{ entry.book.author }}</span>{% endif %}
+            <div class="shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <div class="flex gap-4 justify-between items-start">
+                        <div class="flex-1">
+                            <h3 class="card-title">{{ entry.book.title }}</h3>
+                            {% if entry.book.author %}<p class="text-sm opacity-70">by {{ entry.book.author }}</p>{% endif %}
+                            <div class="text-sm opacity-70">
+                                <div>{{ entry.meeting_date|date:"M d, Y - g:i A" }}</div>
+                                {% if entry.meeting.meeting_location %}<div>📍 {{ entry.meeting.meeting_location }}</div>{% endif %}
+                            </div>
                         </div>
-                        <div class="flex gap-3 items-center text-sm">
+                        <div>
                             {% if entry.average_rating %}
                                 <span class="badge badge-lg badge-primary">
                                     <svg class="mr-1 w-4 h-4 fill-current"
@@ -112,54 +115,49 @@
                             {% else %}
                                 <span class="badge badge-lg badge-ghost">No ratings yet</span>
                             {% endif %}
-                            <span class="opacity-70">{{ entry.meeting_date|date:"M d, Y" }}</span>
                         </div>
                     </div>
-                </div>
-                <div class="collapse-content">
-                    <div class="pt-2">
-                        <h4 class="text-sm font-semibold opacity-80">Member Ratings</h4>
-                        {% if entry.ratings %}
-                            <div class="overflow-x-auto">
-                                <table class="table table-sm table-zebra">
-                                    <thead>
-                                        <tr>
-                                            <th>Member</th>
-                                            <th>Display Name</th>
-                                            <th>Rating</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for rating in entry.ratings %}
+                    <details class="mt-2">
+                        <summary class="text-sm font-semibold opacity-80 cursor-pointer">Member Ratings</summary>
+                        <div class="pt-4">
+                            {% if entry.ratings %}
+                                <div class="overflow-x-auto">
+                                    <table class="table table-sm table-zebra">
+                                        <thead>
                                             <tr>
-                                                <td class="font-medium">{{ rating.user.username }}</td>
-                                                <td>
-                                                    {% if rating.user.first_name or rating.user.last_name %}
-                                                        {{ rating.user.first_name }} {{ rating.user.last_name }}
-                                                    {% else %}
-                                                        <span class="opacity-60">Not set</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td>
-                                                    {% if rating.rating %}
-                                                        <span class="font-semibold text-primary">{{ rating.rating }}/10</span>
-                                                    {% else %}
-                                                        <span class="badge badge-sm badge-ghost">Marked as read (no rating)</span>
-                                                    {% endif %}
-                                                </td>
+                                                <th>Member</th>
+                                                <th>Display Name</th>
+                                                <th>Rating</th>
                                             </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        {% else %}
-                            <p class="text-sm opacity-70">No members have marked this book as read yet.</p>
-                        {% endif %}
-                        <div class="text-xs opacity-60">
-                            <span>Meeting date: {{ entry.meeting_date|date:"F d, Y - g:i A" }}</span>
-                            {% if entry.meeting.meeting_location %}<span class="ml-2">📍 {{ entry.meeting.meeting_location }}</span>{% endif %}
+                                        </thead>
+                                        <tbody>
+                                            {% for rating in entry.ratings %}
+                                                <tr>
+                                                    <td class="font-medium">{{ rating.user.username }}</td>
+                                                    <td>
+                                                        {% if rating.user.first_name or rating.user.last_name %}
+                                                            {{ rating.user.first_name }} {{ rating.user.last_name }}
+                                                        {% else %}
+                                                            <span class="opacity-60">Not set</span>
+                                                        {% endif %}
+                                                    </td>
+                                                    <td>
+                                                        {% if rating.rating %}
+                                                            <span class="font-semibold text-primary">{{ rating.rating }}/10</span>
+                                                        {% else %}
+                                                            <span class="badge badge-sm badge-ghost">Marked as read (no rating)</span>
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <p class="text-sm opacity-70">No members have marked this book as read yet.</p>
+                            {% endif %}
                         </div>
-                    </div>
+                    </details>
                 </div>
             </div>
         {% endwith %}
