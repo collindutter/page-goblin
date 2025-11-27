@@ -27,17 +27,8 @@
                                     <span class="whitespace-nowrap badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
                                 {% endif %}
                             {% endif %}
-                            {# Cycle Status Toggle (if cycle is enabled and active) #}
-                            {% if is_admin and configuration.cycle_enabled and active_cycle %}
-                                <label class="gap-2 cursor-pointer label">
-                                    <span class="text-xs label-text">In Cycle</span>
-                                    <input type="checkbox"
-                                           class="toggle toggle-success toggle-sm"
-                                           {% if member.is_in_cycle %}checked{% endif %}
-                                           data-on:change="@post('{% url 'cycle_toggle_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
-                                </label>
-                            {% elif configuration.cycle_enabled and active_cycle %}
-                                {# Non-admin view: just show badge #}
+                            {# Cycle Status Badge (if cycle is enabled and active) #}
+                            {% if configuration.cycle_enabled and active_cycle %}
                                 {% if member.is_in_cycle %}
                                     <span class="badge badge-success badge-sm">In Cycle</span>
                                 {% else %}
@@ -79,6 +70,26 @@
                                                 Remove Admin
                                             </button>
                                         </li>
+                                    {% endif %}
+                                    {# Cycle status action #}
+                                    {% if configuration.cycle_enabled and active_cycle %}
+                                        {% if member.is_in_cycle %}
+                                            <li>
+                                                <button type="button"
+                                                        class="text-left"
+                                                        data-on:click="@post('{% url 'cycle_toggle_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    Remove from Cycle
+                                                </button>
+                                            </li>
+                                        {% else %}
+                                            <li>
+                                                <button type="button"
+                                                        class="text-left"
+                                                        data-on:click="@post('{% url 'cycle_toggle_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    Add to Cycle
+                                                </button>
+                                            </li>
+                                        {% endif %}
                                     {% endif %}
                                     {# Status toggle action #}
                                     {% if member.status == status_choices.GOOD %}
