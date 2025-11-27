@@ -60,6 +60,8 @@ from core.views.polls import (
     poll_history_view,
     poll_manage_view,
     poll_select_suggestors_view,
+    poll_suggestor_toggle_view,
+    poll_toggle_selection_mode_view,
     poll_update_closing_time_view,
     poll_vote_view,
 )
@@ -118,6 +120,16 @@ urlpatterns = [
         "book-clubs/<str:book_club_id>/polls/<str:poll_id>/select-suggestors/",
         poll_select_suggestors_view,
         name="poll_select_suggestors",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/polls/<str:poll_id>/selection-mode/",
+        poll_toggle_selection_mode_view,
+        name="poll_toggle_selection_mode",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/polls/<str:poll_id>/suggestors/<str:user_id>/",
+        poll_suggestor_toggle_view,
+        name="poll_suggestor_toggle",
     ),
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/options/", add_poll_option_view, name="add_poll_option"),
     path(
