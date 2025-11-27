@@ -36,83 +36,10 @@
             </div>
         </div>
     {% endif %}
-    <div class="flex flex-col flex-1 gap-6">
+    <div class="flex flex-col flex-1 gap-6"
+         data-init="@get('{% url 'meeting_proposal_updates' book_club.id proposal.id %}')">
         {# Availability Grid #}
-        <div class="flex flex-col gap-4">
-            <h2 class="text-xl font-semibold">Select Your Availability</h2>
-            <p class="text-xs opacity-70">
-                Click cells to cycle through availability levels, or drag to select multiple cells at once.
-                Numbers show how many members are available for each time slot.
-            </p>
-            {# Legend #}
-            <div class="flex gap-4 items-center">
-                <div class="flex gap-2 items-center">
-                    <div class="w-6 h-6 bg-white rounded border"></div>
-                    <span class="text-xs">Unavailable</span>
-                </div>
-                <div class="flex gap-2 items-center">
-                    <div class="w-6 h-6 bg-green-300 rounded"></div>
-                    <span class="text-xs">Available</span>
-                </div>
-                <div class="flex gap-2 items-center">
-                    <div class="w-6 h-6 bg-green-500 rounded"></div>
-                    <span class="text-xs">Prefer</span>
-                </div>
-            </div>
-            {# Grid Container #}
-            <div id="availability-grid" class="overflow-y-auto flex-1 min-h-0">
-                <div class="inline-block min-w-full select-none">
-                    <table class="table w-full table-compact"
-                           data-signals="{dragging: false, datetimes: []}"
-                           data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
-                           data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
-                           data-on:touchend="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []">
-                        <thead>
-                            <tr>
-                                <th class="sticky top-0 left-0 z-30 bg-base-100">Time</th>
-                                {% for date in unique_dates %}
-                                    <th class="sticky top-0 z-20 text-center whitespace-nowrap bg-base-100">{{ date|date:"D, M d" }}</th>
-                                {% endfor %}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for time in unique_times %}
-                                <tr>
-                                    <td class="sticky left-0 z-10 font-semibold whitespace-nowrap bg-base-100">{{ time|date:"g:i A" }}</td>
-                                    {% for date in unique_dates %}
-                                        {% with date_data=grid_data|get_item:date %}
-                                            {% with cell_data=date_data|get_item:time %}
-                                                {% if cell_data %}
-                                                    {% with slot=cell_data.slot user_level=cell_data.user_level summary=cell_data.summary %}
-                                                        <td class="p-0">
-                                                            {% with total_count=summary.available|add:summary.prefer %}
-                                                                <button type="button"
-                                                                        data-datetime="{{ slot.isoformat }}"
-                                                                        data-level="{{ user_level }}"
-                                                                        data-on:mousedown="$dragging = true; $datetimes = [evt.target.dataset.datetime]"
-                                                                        data-on:mouseenter="$datetimes = addSlotIfDragging($dragging, $datetimes, evt.target.dataset.datetime)"
-                                                                        data-on:touchstart="evt.preventDefault(); $dragging = true; $datetimes = [evt.target.dataset.datetime]"
-                                                                        data-on:touchmove="evt.preventDefault(); $datetimes = addSlotIfDraggingTouch($dragging, $datetimes, evt)"
-                                                                        data-class="{'shadow-[inset_0_0_0_2px_rgb(96_165_250)]': $datetimes.includes('{{ slot.isoformat }}')}"
-                                                                        class="touch-none flex justify-center items-center w-full h-12 text-xs font-semibold cursor-pointer hover:opacity-80 transition-all {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %} {% if total_count >= 5 %}bg-success/10{% elif total_count >= 3 %}bg-success/5{% endif %}">
-                                                                    {% if total_count > 1 %}<span class="opacity-70 text-[10px]">{{ total_count }}</span>{% endif %}
-                                                                </button>
-                                                            {% endwith %}
-                                                        </td>
-                                                    {% endwith %}
-                                                {% else %}
-                                                    <td class="bg-base-200"></td>
-                                                {% endif %}
-                                            {% endwith %}
-                                        {% endwith %}
-                                    {% endfor %}
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+        {% include 'core/meetings/_availability_grid.html' %}
         {# Finalize Meeting Form #}
         {% if is_admin and proposal.status == 'open' %}
             <div class="flex flex-col gap-4">

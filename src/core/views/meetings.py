@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from datastar_py.django import read_signals
+from asgiref.sync import sync_to_async
+from datastar_py.django import ServerSentEventGenerator as SSE
+from datastar_py.django import datastar_response, read_signals
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -23,6 +27,9 @@ from core.models import Book, BookClub, Meeting, MeetingAvailability, MeetingPro
 logger = logging.getLogger("django")
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
+
+    from datastar_py.sse import DatastarEvent
     from django.http import HttpRequest
 
 
@@ -184,6 +191,153 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, propos
     )
 
 
+@require_GET
+@login_required
+@datastar_response
+async def meeting_proposal_updates_stream(
+    request: HttpRequest,
+    book_club_id: str,
+    proposal_id: str,
+) -> AsyncGenerator[DatastarEvent]:
+    """Stream real-time availability grid updates via SSE.
+
+    Yields updated page HTML every 2 seconds. Datastar will intelligently morph only changed elements.
+    """
+    # Get book club and user once at the start (avoid repeated sync_to_async calls)
+    book_club = await BookClub.objects.select_related().aget(id=book_club_id)
+    user = await sync_to_async(lambda: request.user)()
+
+    async def event_generator() -> AsyncGenerator[DatastarEvent]:
+        while True:
+            try:
+                # Fetch fresh proposal data
+                proposal = await MeetingProposal.objects.select_related("book_club").aget(
+                    id=proposal_id,
+                    book_club=book_club,
+                )
+
+                # Check if user is admin
+                is_admin = await sync_to_async(lambda: user.groups.filter(name=f"admin_{book_club.id}").exists())()
+
+                # Get time slots (sync method, no DB queries)
+                time_slots = proposal.get_time_slots()
+
+                # Get user availability (async)
+                user_availability = await proposal.aget_user_availability(user) if isinstance(user, User) else {}
+
+                # Get availability summary (async)
+                availability_summary = await proposal.aget_availability_summary()
+
+                # Get best time slots
+                best_times = proposal.get_best_time_slots(limit=5, summary=availability_summary)
+
+                # Build grid data structure (sync helper)
+                unique_dates, unique_times, grid_data = _build_availability_grid_data(
+                    time_slots,
+                    user_availability,
+                    availability_summary,
+                )
+
+                # Get available books for finalization (if admin)
+                available_books = []
+                if is_admin:
+                    available_books = [b async for b in book_club.get_available_books_for_override()]
+                    if book_club.current_book and book_club.current_book not in available_books:
+                        available_books.append(await Book.objects.aget(id=book_club.current_book.id))
+
+                # Render full page template (wrapped in sync_to_async as template rendering is sync)
+                html = await sync_to_async(render_to_string)(
+                    "core/meetings/meeting_proposal_detail.html",
+                    {
+                        "book_club": book_club,
+                        "proposal": proposal,
+                        "is_admin": is_admin,
+                        "unique_dates": unique_dates,
+                        "unique_times": unique_times,
+                        "grid_data": grid_data,
+                        "best_times": best_times,
+                        "available_books": available_books,
+                    },
+                    request=request,
+                )
+
+                # Yield SSE event to update the page
+                yield SSE.patch_elements(html)
+
+                # Wait 2 seconds before next update
+                await asyncio.sleep(2)
+
+            except Exception:
+                logger.exception("Error in meeting proposal SSE stream")
+                # Continue streaming even if one update fails
+                await asyncio.sleep(2)
+
+    return event_generator()
+
+
+def _parse_datetime_strings(datetime_strings: list[str]) -> list[datetime]:
+    """Parse list of ISO datetime strings into timezone-aware datetime objects.
+
+    Args:
+        datetime_strings: List of ISO format datetime strings.
+
+    Returns:
+        List of timezone-aware datetime objects.
+    """
+    parsed_datetimes = []
+    for dt_str in datetime_strings:
+        dt = datetime.fromisoformat(dt_str)
+        if timezone.is_naive(dt):
+            dt = timezone.make_aware(dt)
+        parsed_datetimes.append(dt)
+    return parsed_datetimes
+
+
+def _build_proposal_context(
+    request: HttpRequest,
+    book_club: BookClub,
+    proposal: MeetingProposal,
+) -> dict:
+    """Build template context for meeting proposal detail view.
+
+    Args:
+        request: The HTTP request.
+        book_club: The book club instance.
+        proposal: The meeting proposal instance.
+
+    Returns:
+        Dictionary of context variables for the template.
+    """
+    time_slots = proposal.get_time_slots()
+    user_availability = {} if not isinstance(request.user, User) else proposal.get_user_availability(request.user)
+    availability_summary = proposal.get_availability_summary()
+    best_times = proposal.get_best_time_slots(limit=5, summary=availability_summary)
+    is_admin = is_book_club_admin(request, book_club)
+
+    unique_dates, unique_times, grid_data = _build_availability_grid_data(
+        time_slots,
+        user_availability,
+        availability_summary,
+    )
+
+    available_books = []
+    if is_admin:
+        available_books = list(book_club.get_available_books_for_override())
+        if book_club.current_book and book_club.current_book not in available_books:
+            available_books.append(book_club.current_book)
+
+    return {
+        "book_club": book_club,
+        "proposal": proposal,
+        "is_admin": is_admin,
+        "unique_dates": unique_dates,
+        "unique_times": unique_times,
+        "grid_data": grid_data,
+        "best_times": best_times,
+        "available_books": available_books,
+    }
+
+
 def _bulk_update_availabilities(
     proposal: MeetingProposal,
     user: User,
@@ -283,7 +437,7 @@ def meeting_proposal_availability_update_view(
 
     Sets all selected slots to the same level based on the first cell (cycles 0 → 1 → 2 → 0).
 
-    Returns DatastarResponse with updated grid and best times sidebar partials.
+    Returns updated availability grid HTML for immediate feedback. SSE stream provides updates to other users.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
@@ -296,6 +450,11 @@ def meeting_proposal_availability_update_view(
         datetimes_list = signals.get("datetimes")
         if not datetimes_list or not isinstance(datetimes_list, list):
             return JsonResponse({"error": "Missing datetimes signal"}, status=400)
+
+        # Filter out empty strings or invalid values
+        datetimes_list = [dt for dt in datetimes_list if dt and isinstance(dt, str)]
+        if not datetimes_list:
+            return JsonResponse({"error": "No valid datetimes provided"}, status=400)
 
         # Get the level for the first datetime to determine what level to set for all
         first_dt_str = datetimes_list[0]
@@ -318,12 +477,7 @@ def meeting_proposal_availability_update_view(
         next_level = (current_level + 1) % 3
 
         # Parse all datetimes once
-        parsed_datetimes = []
-        for dt_str in datetimes_list:
-            dt = datetime.fromisoformat(dt_str)
-            if timezone.is_naive(dt):
-                dt = timezone.make_aware(dt)
-            parsed_datetimes.append(dt)
+        parsed_datetimes = _parse_datetime_strings(datetimes_list)
 
         # Bulk update/create availability records
         # View is login_required so request.user is guaranteed to be a User instance
@@ -331,33 +485,8 @@ def meeting_proposal_availability_update_view(
             return JsonResponse({"error": "Authentication required"}, status=401)
         _bulk_update_availabilities(proposal, request.user, parsed_datetimes, next_level)
 
-        # Prepare context for rendering partials
-        time_slots = proposal.get_time_slots()
-        user_availability = {} if not isinstance(request.user, User) else proposal.get_user_availability(request.user)
-        # Cache the availability summary to avoid duplicate queries
-        availability_summary = proposal.get_availability_summary()
-        # Pass cached summary to avoid re-querying
-        best_times = proposal.get_best_time_slots(limit=5, summary=availability_summary)
-        is_admin = is_book_club_admin(request, book_club)
-
-        # Build grid data structure for template
-        unique_dates, unique_times, grid_data = _build_availability_grid_data(
-            time_slots,
-            user_availability,
-            availability_summary,
-        )
-
-        context = {
-            "book_club": book_club,
-            "proposal": proposal,
-            "is_admin": is_admin,
-            "unique_dates": unique_dates,
-            "unique_times": unique_times,
-            "grid_data": grid_data,
-            "best_times": best_times,
-        }
-
-        # Return multiple partials in a single response
+        # Prepare context and return updated view
+        context = _build_proposal_context(request, book_club, proposal)
         return TemplateResponse(
             request,
             "core/meetings/meeting_proposal_detail.html",

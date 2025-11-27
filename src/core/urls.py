@@ -47,6 +47,7 @@ from core.views.meetings import (
     meeting_proposal_create_view,
     meeting_proposal_detail_view,
     meeting_proposal_finalize_view,
+    meeting_proposal_updates_stream,
 )
 from core.views.polls import (
     add_poll_option_view,
@@ -200,6 +201,11 @@ urlpatterns = [
         "book-clubs/<str:book_club_id>/meetings/proposals/<str:proposal_id>/availability/",
         meeting_proposal_availability_update_view,
         name="meeting_proposal_availability_update",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/meetings/proposals/<str:proposal_id>/updates/",
+        meeting_proposal_updates_stream,
+        name="meeting_proposal_updates",
     ),
     path(
         "book-clubs/<str:book_club_id>/meetings/proposals/<str:proposal_id>/finalize/",
