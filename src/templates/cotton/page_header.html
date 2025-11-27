@@ -1,6 +1,6 @@
 {% if actions_slot %}
     <header class="flex flex-col gap-4 justify-between items-start md:flex-row md:items-center">
-        <div class="space-y-2 md:space-y-3">
+        <div>
             <a href="{{ back_url }}" class="text-sm link link-hover">← Back to {{ back_text }}</a>
             <h1 class="text-2xl font-bold md:text-4xl">{{ title }}</h1>
             {% if subtitle %}<p class="text-sm opacity-70">{{ subtitle }}</p>{% endif %}
@@ -9,7 +9,7 @@
         <div class="flex gap-2">{{ actions_slot }}</div>
     </header>
 {% else %}
-    <header class="space-y-2 md:space-y-3">
+    <header>
         <a href="{{ back_url }}" class="text-sm link link-hover">← Back to {{ back_text }}</a>
         <h1 class="text-2xl font-bold md:text-4xl">{{ title }}</h1>
         {% if subtitle %}<p class="text-sm opacity-70">{{ subtitle }}</p>{% endif %}

@@ -8,7 +8,7 @@
     {% endif %}
     " />
     <div class="shadow card card-border bg-base-100">
-        <div class="space-y-6 card-body">
+        <div class="card-body">
             <h2 class="card-title">Poll Details</h2>
             <div class="grid grid-cols-2 gap-4">
                 <div>
@@ -84,7 +84,7 @@
                         </div>
                     </div>
                     {# Random Selection Interface #}
-                    <div id="random-interface" class="space-y-6">
+                    <div id="random-interface">
                         <h3 class="text-lg font-semibold">Eligible Members ({{ eligible_members|length }})</h3>
                         <div class="grid grid-cols-2 gap-2 p-4 rounded-lg md:grid-cols-3 bg-base-200">
                             {% for member in eligible_members %}
@@ -156,33 +156,31 @@
                         </div>
                     </div>
                     {# Manual Selection Interface #}
-                    <div id="manual-interface" class="hidden space-y-6">
-                        <div class="space-y-2">
-                            <h3 class="text-lg font-semibold">
-                                Manual Selection
-                                <span id="selection-counter" class="ml-2 text-sm font-normal opacity-70">(0 of {{ num_to_select }} selected)</span>
-                            </h3>
-                            <p class="text-sm opacity-70">Click members to move them between available and selected</p>
-                            {% if has_shortage %}
-                                <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
-                                    <p class="text-sm">
-                                        <strong>Note:</strong> Only {{ num_to_select }} member{{ num_to_select|pluralize }} available (goal: {{ num_requested }}).
-                                        <span id="books-per-member-text">Select members to see how many books each can suggest.</span>
-                                    </p>
-                                </div>
-                            {% else %}
-                                <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
-                                    <p class="text-sm" id="books-per-member-text">Each selected member will be able to suggest 1 book.</p>
-                                </div>
-                            {% endif %}
-                        </div>
+                    <div id="manual-interface" class="hidden">
+                        <h3 class="text-lg font-semibold">
+                            Manual Selection
+                            <span id="selection-counter" class="ml-2 text-sm font-normal opacity-70">(0 of {{ num_to_select }} selected)</span>
+                        </h3>
+                        <p class="text-sm opacity-70">Click members to move them between available and selected</p>
+                        {% if has_shortage %}
+                            <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
+                                <p class="text-sm">
+                                    <strong>Note:</strong> Only {{ num_to_select }} member{{ num_to_select|pluralize }} available (goal: {{ num_requested }}).
+                                    <span id="books-per-member-text">Select members to see how many books each can suggest.</span>
+                                </p>
+                            </div>
+                        {% else %}
+                            <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
+                                <p class="text-sm" id="books-per-member-text">Each selected member will be able to suggest 1 book.</p>
+                            </div>
+                        {% endif %}
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                             {# Available Members Column #}
                             <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-base-300 border-base-300">
                                 <h4 class="font-semibold">
                                     <span class="mr-2">○</span>Available Members (<span id="available-count">{{ eligible_members|length }}</span>)
                                 </h4>
-                                <div id="available-members" class="space-y-2">
+                                <div id="available-members">
                                     {% for member in eligible_members %}
                                         <div class="flex justify-between items-center p-2 rounded transition-colors cursor-pointer bg-base-100 hover:bg-base-200"
                                              data-user-id="{{ member.id }}"
@@ -204,7 +202,7 @@
                                 <h4 class="font-semibold text-success">
                                     <span class="mr-2">✓</span>Selected Suggestors (<span id="selected-count">0</span>)
                                 </h4>
-                                <div id="selected-members" class="space-y-2 min-h-[100px]">
+                                <div id="selected-members" class="min-h-[100px]">
                                     <p id="empty-message" class="text-sm opacity-70">No members selected yet</p>
                                 </div>
                             </div>

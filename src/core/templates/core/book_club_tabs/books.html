@@ -1,178 +1,174 @@
 {% extends "core/book_club_tabs/_base.html" %}
 {% block tab_content %}
-    <div class="space-y-6">
-        {# Active Poll Card #}
-        <h2 class="text-xl font-semibold">Active Poll</h2>
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                {% if active_poll %}
-                    <div class="space-y-3">
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <div class="text-sm opacity-70">Voting Type</div>
-                                <div class="font-semibold">{{ active_poll.get_voting_type_display }}</div>
-                            </div>
-                            <div>
-                                <div class="text-sm opacity-70">Number of Books</div>
-                                <div class="font-semibold">{{ active_poll.options.all|length }}</div>
-                            </div>
-                        </div>
-                        <div>
-                            <div class="text-sm opacity-70">Poll Closes</div>
-                            <div class="font-semibold">{{ active_poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
-                        </div>
-                        {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggestorType.PICK_X %}
-                            <div>
-                                <div class="text-sm opacity-70">Selected Suggestors</div>
-                                {% with selected=active_poll.selected_suggestors.all %}
-                                    {% if selected %}
-                                        <div class="flex flex-wrap gap-1">
-                                            {% for suggestor in selected %}<span class="badge badge-sm">{{ suggestor.username }}</span>{% endfor %}
-                                        </div>
-                                    {% else %}
-                                        <div class="font-semibold text-warning">Not yet selected</div>
-                                    {% endif %}
-                                {% endwith %}
-                            </div>
-                        {% endif %}
+    {# Active Poll Card #}
+    <h2 class="text-xl font-semibold">Active Poll</h2>
+    <div class="shadow card card-border bg-base-100">
+        <div class="card-body">
+            {% if active_poll %}
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <div class="text-sm opacity-70">Voting Type</div>
+                        <div class="font-semibold">{{ active_poll.get_voting_type_display }}</div>
                     </div>
-                    <div class="card-actions">
-                        <a href="{% url 'poll_detail' book_club.id active_poll.id %}"
-                           class="btn btn-primary btn-sm">View Poll & Vote</a>
-                        {% if is_admin or active_poll.owned_by_user == request.user %}
-                            <a href="{% url 'poll_manage' book_club.id active_poll.id %}"
-                               class="btn btn-outline btn-sm">Manage Poll</a>
-                        {% endif %}
-                    </div>
-                {% else %}
-                    <p class="text-sm opacity-70">No active polls at the moment.</p>
-                    {% if is_admin %}
-                        <div class="card-actions">
-                            <a href="{% url 'poll_create' book_club.id %}"
-                               class="btn btn-outline btn-sm">Create Poll</a>
-                        </div>
-                    {% endif %}
-                {% endif %}
-            </div>
-        </div>
-        {# Poll History Section #}
-        <h2 class="text-xl font-semibold">Poll History</h2>
-        <p class="text-sm opacity-70">View all past book selection polls</p>
-        {% if most_recent_closed_poll %}
-            <div class="shadow card bg-base-200">
-                <div class="card-body">
-                    {% if most_recent_closed_poll.is_cancelled %}
-                        <div class="">
-                            <span class="badge badge-warning">Cancelled</span>
-                        </div>
-                    {% endif %}
-                    <div class="text-sm opacity-70">
-                        {% if most_recent_closed_poll.is_cancelled %}
-                            Cancelled on {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y" }}
-                        {% else %}
-                            Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y" }}
-                        {% endif %}
-                    </div>
-                    <div class="flex gap-2">
-                        <span class="badge badge-sm">{{ most_recent_closed_poll.get_voting_type_display }}</span>
-                        <span class="badge badge-sm badge-ghost">{{ most_recent_closed_poll.options.all|length }} book{{ most_recent_closed_poll.options.all|length|pluralize }}</span>
-                    </div>
-                    <div class="card-actions">
-                        <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}"
-                           class="btn btn-sm btn-outline">View Results</a>
+                    <div>
+                        <div class="text-sm opacity-70">Number of Books</div>
+                        <div class="font-semibold">{{ active_poll.options.all|length }}</div>
                     </div>
                 </div>
-            </div>
-        {% else %}
-            <p class="text-sm opacity-70">No polls have closed in the last 24 hours.</p>
-        {% endif %}
-        <a href="{% url 'poll_history' book_club.id %}"
-           class="btn btn-outline btn-sm">View All Polls</a>
-        {# Reading History Section #}
-        <h2 class="text-xl font-semibold">Most Recently Read</h2>
-        <p class="text-sm opacity-70">Latest book your club has finished</p>
-        {% if reading_history %}
-            {% with entry=reading_history.0 %}
-                <div class="border collapse collapse-arrow border-base-300 bg-base-100">
-                    <input type="checkbox" />
-                    <div class="text-lg font-medium collapse-title">
-                        <div class="flex justify-between items-center">
-                            <div>
-                                <span class="font-semibold">{{ entry.book.title }}</span>
-                                {% if entry.book.author %}<span class="ml-2 text-sm opacity-70">by {{ entry.book.author }}</span>{% endif %}
-                            </div>
-                            <div class="flex gap-3 items-center text-sm">
-                                {% if entry.average_rating %}
-                                    <span class="badge badge-lg badge-primary">
-                                        <svg class="mr-1 w-4 h-4 fill-current"
-                                             xmlns="http://www.w3.org/2000/svg"
-                                             viewBox="0 0 24 24">
-                                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                                        </svg>
-                                        {{ entry.average_rating|floatformat:1 }}/10
-                                    </span>
-                                {% else %}
-                                    <span class="badge badge-lg badge-ghost">No ratings yet</span>
-                                {% endif %}
-                                <span class="opacity-70">{{ entry.meeting_date|date:"M d, Y" }}</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="collapse-content">
-                        <div class="pt-2">
-                            <h4 class="text-sm font-semibold opacity-80">Member Ratings</h4>
-                            {% if entry.ratings %}
-                                <div class="overflow-x-auto">
-                                    <table class="table table-sm table-zebra">
-                                        <thead>
-                                            <tr>
-                                                <th>Member</th>
-                                                <th>Display Name</th>
-                                                <th>Rating</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for rating in entry.ratings %}
-                                                <tr>
-                                                    <td class="font-medium">{{ rating.user.username }}</td>
-                                                    <td>
-                                                        {% if rating.user.first_name or rating.user.last_name %}
-                                                            {{ rating.user.first_name }} {{ rating.user.last_name }}
-                                                        {% else %}
-                                                            <span class="opacity-60">Not set</span>
-                                                        {% endif %}
-                                                    </td>
-                                                    <td>
-                                                        {% if rating.rating %}
-                                                            <span class="font-semibold text-primary">{{ rating.rating }}/10</span>
-                                                        {% else %}
-                                                            <span class="badge badge-sm badge-ghost">Marked as read (no rating)</span>
-                                                        {% endif %}
-                                                    </td>
-                                                </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
+                <div>
+                    <div class="text-sm opacity-70">Poll Closes</div>
+                    <div class="font-semibold">{{ active_poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
+                </div>
+                {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggestorType.PICK_X %}
+                    <div>
+                        <div class="text-sm opacity-70">Selected Suggestors</div>
+                        {% with selected=active_poll.selected_suggestors.all %}
+                            {% if selected %}
+                                <div class="flex flex-wrap gap-1">
+                                    {% for suggestor in selected %}<span class="badge badge-sm">{{ suggestor.username }}</span>{% endfor %}
                                 </div>
                             {% else %}
-                                <p class="text-sm opacity-70">No members have marked this book as read yet.</p>
+                                <div class="font-semibold text-warning">Not yet selected</div>
                             {% endif %}
-                            <div class="text-xs opacity-60">
-                                <span>Meeting date: {{ entry.meeting_date|date:"F d, Y - g:i A" }}</span>
-                                {% if entry.meeting.meeting_location %}<span class="ml-2">📍 {{ entry.meeting.meeting_location }}</span>{% endif %}
-                            </div>
+                        {% endwith %}
+                    </div>
+                {% endif %}
+                <div class="card-actions">
+                    <a href="{% url 'poll_detail' book_club.id active_poll.id %}"
+                       class="btn btn-primary btn-sm">View Poll & Vote</a>
+                    {% if is_admin or active_poll.owned_by_user == request.user %}
+                        <a href="{% url 'poll_manage' book_club.id active_poll.id %}"
+                           class="btn btn-outline btn-sm">Manage Poll</a>
+                    {% endif %}
+                </div>
+            {% else %}
+                <p class="text-sm opacity-70">No active polls at the moment.</p>
+                {% if is_admin %}
+                    <div class="card-actions">
+                        <a href="{% url 'poll_create' book_club.id %}"
+                           class="btn btn-outline btn-sm">Create Poll</a>
+                    </div>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+    {# Poll History Section #}
+    <h2 class="text-xl font-semibold">Poll History</h2>
+    <p class="text-sm opacity-70">View all past book selection polls</p>
+    {% if most_recent_closed_poll %}
+        <div class="shadow card bg-base-200">
+            <div class="card-body">
+                {% if most_recent_closed_poll.is_cancelled %}
+                    <div class="">
+                        <span class="badge badge-warning">Cancelled</span>
+                    </div>
+                {% endif %}
+                <div class="text-sm opacity-70">
+                    {% if most_recent_closed_poll.is_cancelled %}
+                        Cancelled on {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y" }}
+                    {% else %}
+                        Closed {{ most_recent_closed_poll.poll_closes_at|date:"M d, Y" }}
+                    {% endif %}
+                </div>
+                <div class="flex gap-2">
+                    <span class="badge badge-sm">{{ most_recent_closed_poll.get_voting_type_display }}</span>
+                    <span class="badge badge-sm badge-ghost">{{ most_recent_closed_poll.options.all|length }} book{{ most_recent_closed_poll.options.all|length|pluralize }}</span>
+                </div>
+                <div class="card-actions">
+                    <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}"
+                       class="btn btn-sm btn-outline">View Results</a>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <p class="text-sm opacity-70">No polls have closed in the last 24 hours.</p>
+    {% endif %}
+    <a href="{% url 'poll_history' book_club.id %}"
+       class="btn btn-outline btn-sm">View All Polls</a>
+    {# Reading History Section #}
+    <h2 class="text-xl font-semibold">Most Recently Read</h2>
+    <p class="text-sm opacity-70">Latest book your club has finished</p>
+    {% if reading_history %}
+        {% with entry=reading_history.0 %}
+            <div class="border collapse collapse-arrow border-base-300 bg-base-100">
+                <input type="checkbox" />
+                <div class="text-lg font-medium collapse-title">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <span class="font-semibold">{{ entry.book.title }}</span>
+                            {% if entry.book.author %}<span class="ml-2 text-sm opacity-70">by {{ entry.book.author }}</span>{% endif %}
+                        </div>
+                        <div class="flex gap-3 items-center text-sm">
+                            {% if entry.average_rating %}
+                                <span class="badge badge-lg badge-primary">
+                                    <svg class="mr-1 w-4 h-4 fill-current"
+                                         xmlns="http://www.w3.org/2000/svg"
+                                         viewBox="0 0 24 24">
+                                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                                    </svg>
+                                    {{ entry.average_rating|floatformat:1 }}/10
+                                </span>
+                            {% else %}
+                                <span class="badge badge-lg badge-ghost">No ratings yet</span>
+                            {% endif %}
+                            <span class="opacity-70">{{ entry.meeting_date|date:"M d, Y" }}</span>
                         </div>
                     </div>
                 </div>
-            {% endwith %}
-        {% else %}
-            <p class="text-sm opacity-70">
-                No reading history yet. Complete a meeting and members can rate books to start building your club's reading history!
-            </p>
-        {% endif %}
-        {% if reading_history %}
-            <a href="{% url 'book_club_books_history' book_club.id %}"
-               class="btn btn-outline btn-sm">View All Books</a>
-        {% endif %}
-    </div>
+                <div class="collapse-content">
+                    <div class="pt-2">
+                        <h4 class="text-sm font-semibold opacity-80">Member Ratings</h4>
+                        {% if entry.ratings %}
+                            <div class="overflow-x-auto">
+                                <table class="table table-sm table-zebra">
+                                    <thead>
+                                        <tr>
+                                            <th>Member</th>
+                                            <th>Display Name</th>
+                                            <th>Rating</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for rating in entry.ratings %}
+                                            <tr>
+                                                <td class="font-medium">{{ rating.user.username }}</td>
+                                                <td>
+                                                    {% if rating.user.first_name or rating.user.last_name %}
+                                                        {{ rating.user.first_name }} {{ rating.user.last_name }}
+                                                    {% else %}
+                                                        <span class="opacity-60">Not set</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    {% if rating.rating %}
+                                                        <span class="font-semibold text-primary">{{ rating.rating }}/10</span>
+                                                    {% else %}
+                                                        <span class="badge badge-sm badge-ghost">Marked as read (no rating)</span>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <p class="text-sm opacity-70">No members have marked this book as read yet.</p>
+                        {% endif %}
+                        <div class="text-xs opacity-60">
+                            <span>Meeting date: {{ entry.meeting_date|date:"F d, Y - g:i A" }}</span>
+                            {% if entry.meeting.meeting_location %}<span class="ml-2">📍 {{ entry.meeting.meeting_location }}</span>{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endwith %}
+    {% else %}
+        <p class="text-sm opacity-70">
+            No reading history yet. Complete a meeting and members can rate books to start building your club's reading history!
+        </p>
+    {% endif %}
+    {% if reading_history %}
+        <a href="{% url 'book_club_books_history' book_club.id %}"
+           class="btn btn-outline btn-sm">View All Books</a>
+    {% endif %}
 {% endblock tab_content %}

@@ -1,7 +1,7 @@
 <div class="shadow-sm card bg-base-100">
-    <div class="space-y-4 card-body">
+    <div class="card-body">
         <div class="flex gap-4 justify-between items-start">
-            <h3 class="flex-1 text-xl card-title">{{ poll.title }}</h3>
+            <h3 class="card-title">{{ poll.title }}</h3>
             <div class="badge {% if poll.voting_type == 'RANKED' %}badge-accent{% else %}badge-primary{% endif %}">
                 {% if poll.voting_type == 'RANKED' %}
                     Ranked Choice
