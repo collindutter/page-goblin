@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-breadcrumbs items='[ {"label": "Book Clubs", "url": "{% url ''book_club_list'' %}"}, {"label": "{{ book_club.name }}", "url": "{% url ''book_club_detail'' book_club.id %}#meetings"}, {"label": "Schedule Meeting"} ]'></c-breadcrumbs>
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Schedule Meeting" subtitle="Create a meeting for {{ book_club.name }} without polling members"></c-page-header>
     <form method="post" class="flex flex-col gap-4">
         {% csrf_token %}
