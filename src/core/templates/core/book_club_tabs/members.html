@@ -6,31 +6,30 @@
         <ul class="shadow list bg-base-100 rounded-box">
             {% for member in members %}
                 <li class="list-row">
-                    {# Column 1: User Info #}
-                    <div>
+                    {# Column 1: User Info + Badges #}
+                    <div class="list-col-grow">
                         <div class="font-medium">{{ member.user.username }}</div>
                         {% if member.user.first_name or member.user.last_name %}
                             <div class="text-sm opacity-70">{{ member.user.first_name }} {{ member.user.last_name }}</div>
                         {% endif %}
-                    </div>
-                    {# Column 2: Badges #}
-                    <div class="flex flex-wrap gap-2 list-col-grow">
-                        {% if member.is_admin %}
-                            <span class="badge badge-primary badge-sm">Admin</span>
-                        {% else %}
-                            <span class="badge badge-ghost badge-sm">Member</span>
-                        {% endif %}
-                        {% if is_admin %}
-                            {% if member.status == status_choices.GOOD %}
-                                <span class="whitespace-nowrap badge badge-success badge-sm">{{ member.get_status_display }}</span>
-                            {% elif member.status == status_choices.BAD %}
-                                <span class="whitespace-nowrap badge badge-error badge-sm">{{ member.get_status_display }}</span>
+                        <div class="flex flex-wrap gap-2">
+                            {% if member.is_admin %}
+                                <span class="badge badge-primary badge-sm">Admin</span>
                             {% else %}
-                                <span class="whitespace-nowrap badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
+                                <span class="badge badge-ghost badge-sm">Member</span>
                             {% endif %}
-                        {% endif %}
+                            {% if is_admin %}
+                                {% if member.status == status_choices.GOOD %}
+                                    <span class="whitespace-nowrap badge badge-success badge-sm">{{ member.get_status_display }}</span>
+                                {% elif member.status == status_choices.BAD %}
+                                    <span class="whitespace-nowrap badge badge-error badge-sm">{{ member.get_status_display }}</span>
+                                {% else %}
+                                    <span class="whitespace-nowrap badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
+                                {% endif %}
+                            {% endif %}
+                        </div>
                     </div>
-                    {# Column 3: Actions or Metadata #}
+                    {# Column 2: Actions or Metadata #}
                     <div>
                         {% if is_admin and member.user.username != user.username %}
                             <div class="dropdown dropdown-end">
