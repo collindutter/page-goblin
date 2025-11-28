@@ -131,63 +131,13 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, propos
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
-    is_admin = is_book_club_admin(request, book_club)
 
-    # Get all time slots for the proposal
-    time_slots = proposal.get_time_slots()
-
-    # Get current user's availability
-
-    user_availability = {} if not isinstance(request.user, User) else proposal.get_user_availability(request.user)
-
-    # Get availability summary (aggregated counts)
-    availability_summary = proposal.get_availability_summary()
-
-    # Get best time slots
-    best_times = proposal.get_best_time_slots(limit=5)
-
-    # Organize slots by date and time for easier template rendering
-
-    # Get unique dates and times
-    unique_dates = sorted({slot.date() for slot in time_slots})
-    unique_times = sorted({slot.time() for slot in time_slots})
-
-    # Create a grid structure: grid[date][time] = {slot, user_level, summary}
-    grid_data = {}
-    for date in unique_dates:
-        grid_data[date] = {}
-        for time in unique_times:
-            # Find the slot for this date/time combination
-            matching_slot = next(
-                (s for s in time_slots if s.date() == date and s.time() == time),
-                None,
-            )
-            if matching_slot:
-                summary = availability_summary.get(matching_slot, {"unavailable": 0, "available": 0, "prefer": 0})
-                grid_data[date][time] = {
-                    "slot": matching_slot,
-                    "user_level": user_availability.get(matching_slot, 0),
-                    "summary": summary,
-                }
-
-    # Get available books for finalization
-    available_books = book_club.get_available_books_for_override()
-    if book_club.current_book and book_club.current_book not in available_books:
-        available_books = available_books | Book.objects.filter(id=book_club.current_book.id)
+    context = _build_proposal_context(request, book_club, proposal)
 
     return TemplateResponse(
         request,
         "core/meetings/meeting_proposal_detail.html",
-        {
-            "book_club": book_club,
-            "proposal": proposal,
-            "is_admin": is_admin,
-            "unique_dates": unique_dates,
-            "unique_times": unique_times,
-            "grid_data": grid_data,
-            "best_times": best_times,
-            "available_books": available_books,
-        },
+        context,
     )
 
 
@@ -211,7 +161,7 @@ async def meeting_proposal_updates_stream(
         while True:
             try:
                 # Fetch fresh proposal data
-                proposal = await MeetingProposal.objects.select_related("book_club").aget(
+                proposal = await MeetingProposal.objects.aget(
                     id=proposal_id,
                     book_club=book_club,
                 )
