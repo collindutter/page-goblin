@@ -3282,6 +3282,50 @@ class MeetingProposal(TimestampedModel):
         availabilities = self.availabilities.filter(user=user)
         return {avail.datetime: avail.availability_level for avail in availabilities}
 
+    async def aget_user_availability(self, user: User) -> dict[models.DateTimeField, int]:
+        """Async version of get_user_availability.
+
+        Args:
+            user: The user to get availability for.
+
+        Returns:
+            Dictionary mapping datetime to availability level (0/1/2).
+        """
+        availabilities = [a async for a in self.availabilities.filter(user=user)]
+        return {avail.datetime: avail.availability_level for avail in availabilities}
+
+    async def aget_availability_summary(self) -> dict[models.DateTimeField, dict[str, int]]:
+        """Async version of get_availability_summary.
+
+        Returns:
+            Dictionary mapping datetime to counts of unavailable/available/prefer responses.
+        """
+        slots = self.get_time_slots()
+
+        # Fetch all availabilities for this proposal in ONE query
+        all_availabilities = [a async for a in self.availabilities.values("datetime", "availability_level")]
+
+        # Group by datetime and availability_level in Python
+        counts_by_slot: dict[models.DateTimeField, dict[int, int]] = defaultdict(lambda: defaultdict(int))
+        for avail in all_availabilities:
+            counts_by_slot[avail["datetime"]][avail["availability_level"]] += 1
+
+        # Build the summary dictionary with proper level names
+        unavailable_level = MeetingAvailability.AvailabilityLevel.UNAVAILABLE
+        available_level = MeetingAvailability.AvailabilityLevel.AVAILABLE
+        prefer_level = MeetingAvailability.AvailabilityLevel.PREFER
+
+        summary = {}
+        for slot in slots:
+            slot_counts = counts_by_slot[slot]
+            summary[slot] = {
+                "unavailable": slot_counts[unavailable_level],
+                "available": slot_counts[available_level],
+                "prefer": slot_counts[prefer_level],
+            }
+
+        return summary
+
 
 class MeetingAvailability(models.Model):
     """User availability for specific time slots in a meeting proposal."""
