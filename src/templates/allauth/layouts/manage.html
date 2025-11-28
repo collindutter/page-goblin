@@ -47,11 +47,7 @@
                        href="{{ usersessions_list_url_ }}">Sessions</a>
                 {% endif %}
             </div>
-            <div class="shadow card card-border bg-base-100">
-                <div class="card-body">
-                    {% block content %}{% endblock %}
-                </div>
-            </div>
+            {% block content %}{% endblock %}
         </div>
     </div>
 {% endblock body %}
