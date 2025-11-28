@@ -250,7 +250,7 @@ async def meeting_proposal_updates_stream(
                 )
 
                 # Yield SSE event to update only the grid container
-                yield SSE.merge_fragments(html)
+                yield SSE.patch_elements(html)
 
                 # Wait 2 seconds before next update
                 await asyncio.sleep(2)
