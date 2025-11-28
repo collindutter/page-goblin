@@ -73,8 +73,10 @@
                                 class="w-full select select-bordered"
                                 required>
                             <option value="">Choose a time...</option>
-                            {% for slot, score in best_times %}
-                                <option value="{{ slot.isoformat }}">{{ slot|date:"D, M d g:i A" }} (Score: {{ score }})</option>
+                            {% for time in best_times %}
+                                <option value="{{ time.slot.isoformat }}">
+                                    {{ time.slot|date:"D, M d g:i A" }} — ★{{ time.prefer }} ✓{{ time.available }}
+                                </option>
                             {% endfor %}
                         </select>
                     </div>
