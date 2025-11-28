@@ -22,6 +22,7 @@ from core.models import (
     Meeting,
     MeetingAvailability,
     MeetingProposal,
+    User,
 )
 
 if TYPE_CHECKING:
@@ -155,7 +156,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
 def profile_view(request: HttpRequest) -> TemplateResponse:
     """Render the user profile page and handle profile updates.
 
-    GET: Display user profile with editable form for first/last name.
+    GET: Display user profile with editable form for username, first name, and last name.
     POST: Process form submission and update user profile.
 
     Returns a full page on GET or partial update on POST via Datastar.
@@ -163,7 +164,20 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
     if request.method == "POST":
         form = UserProfileForm(request.POST)
         if form.is_valid():
-            # Update user's first and last name
+            # Check if username is unique (exclude current user)
+            new_username = form.cleaned_data["username"]
+            if User.objects.exclude(pk=request.user.pk).filter(username=new_username).exists():
+                messages.error(request, "This username is already taken. Please choose another.")
+                return TemplateResponse(
+                    request,
+                    "core/profile.html",
+                    {
+                        "form": form,
+                    },
+                )
+
+            # Update user's username, first name, and last name
+            request.user.username = new_username
             request.user.first_name = form.cleaned_data["first_name"]
             request.user.last_name = form.cleaned_data["last_name"]
             request.user.save()
@@ -194,6 +208,7 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
     # GET request - show the form with current values
     form = UserProfileForm(
         initial={
+            "username": request.user.username,
             "first_name": request.user.first_name,
             "last_name": request.user.last_name,
         }
