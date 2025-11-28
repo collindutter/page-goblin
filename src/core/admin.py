@@ -310,13 +310,15 @@ class MeetingAvailabilityAdmin(admin.ModelAdmin):
 class BookClubRatingAdmin(admin.ModelAdmin):
     """Admin interface for BookClubRating model."""
 
-    list_display = ["meeting", "rated_by_user", "rating", "get_book", "created_at"]
-    list_filter = ["meeting__book_club", "rating", "created_at"]
-    search_fields = ["rated_by_user__username", "meeting__book__title"]
-    autocomplete_fields = ["meeting", "rated_by_user"]
+    list_display = ["book_club", "book", "rated_by_user", "rating", "get_meeting", "created_at"]
+    list_filter = ["book_club", "rating", "created_at"]
+    search_fields = ["rated_by_user__username", "book__title", "book_club__name"]
+    autocomplete_fields = ["book_club", "book", "meeting", "rated_by_user"]
     readonly_fields = ["created_at"]
 
-    @admin.display(description="Book")
-    def get_book(self, obj: models.BookClubRating) -> str:
-        """Get the book title from the meeting."""
-        return obj.meeting.book.title
+    @admin.display(description="Meeting")
+    def get_meeting(self, obj: models.BookClubRating) -> str:
+        """Display meeting info if associated."""
+        if obj.meeting:
+            return f"{obj.meeting.book.title} - {obj.meeting.meeting_at.strftime('%Y-%m-%d')}"
+        return "No meeting"

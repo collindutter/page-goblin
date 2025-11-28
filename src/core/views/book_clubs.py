@@ -12,7 +12,6 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden, QueryDict
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
-from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
@@ -413,34 +412,24 @@ def mark_current_book_read_view(request: HttpRequest, book_club_id: str) -> Http
         messages.error(request, "No current book is set for this book club.")
         return redirect("book_club_detail", book_club_id=book_club_id)
 
-    # Get the meeting for the current book
-    upcoming_meeting = (
+    # Try to find a meeting for the current book (for association, but not required)
+    current_book_meeting = (
         Meeting.objects.filter(
             book_club=book_club,
             book=book_club.current_book,
-            meeting_at__gte=timezone.now(),
         )
-        .order_by("meeting_at")
+        .order_by("-meeting_at")  # Get most recent meeting (past or future)
         .first()
     )
 
-    current_book_meeting = (
-        upcoming_meeting
-        or Meeting.objects.filter(
-            book_club=book_club,
-            book=book_club.current_book,
-        )
-        .order_by("-meeting_at")
-        .first()
-    )
-
-    if not current_book_meeting:
-        messages.error(request, "No meeting exists for the current book. Please schedule a meeting first.")
-        return redirect("book_club_detail", book_club_id=book_club_id)
-
-    # Mark book as read
+    # Mark book as read (no longer fails if meeting doesn't exist)
     try:
-        BookClubRating.objects.mark_as_read(meeting=current_book_meeting, user=request.user)  # type: ignore[arg-type]
+        BookClubRating.objects.mark_as_read(
+            book=book_club.current_book,
+            book_club=book_club,
+            user=request.user,  # type: ignore[arg-type]
+            meeting=current_book_meeting,  # Optional association
+        )
         messages.success(request, f"Marked '{book_club.current_book.title}' as read!")
     except ValueError:
         messages.info(request, "You've already marked this book as read.")
@@ -503,34 +492,6 @@ def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpRespo
         messages.error(request, "No current book is set for this book club.")
         return redirect("book_club_detail", book_club_id=book_club_id)
 
-    # Get the meeting for the current book
-    upcoming_meeting = (
-        Meeting.objects.filter(
-            book_club=book_club,
-            book=book_club.current_book,
-            meeting_at__gte=timezone.now(),
-        )
-        .order_by("meeting_at")
-        .first()
-    )
-
-    if upcoming_meeting:
-        meeting = upcoming_meeting
-    else:
-        # Fall back to the most recent past meeting
-        meeting = (
-            Meeting.objects.filter(
-                book_club=book_club,
-                book=book_club.current_book,
-            )
-            .order_by("-meeting_at")
-            .first()
-        )
-
-    if not meeting:
-        messages.error(request, "No meeting exists for the current book. Please schedule a meeting first.")
-        return redirect("book_club_detail", book_club_id=book_club_id)
-
     # Validate and get the rating using the form
     form = RateBookForm(request.POST)
 
@@ -542,11 +503,23 @@ def rate_current_book_view(request: HttpRequest, book_club_id: str) -> HttpRespo
 
     rating_value = form.cleaned_data["rating"]
 
+    # Try to find a meeting for the current book (for association, but not required)
+    current_book_meeting = (
+        Meeting.objects.filter(
+            book_club=book_club,
+            book=book_club.current_book,
+        )
+        .order_by("-meeting_at")  # Get most recent meeting (past or future)
+        .first()
+    )
+
     # Create or update the rating
     _rating, created = BookClubRating.objects.create_or_update_rating(
-        meeting=meeting,
+        book=book_club.current_book,
+        book_club=book_club,
         user=request.user,  # type: ignore[arg-type]
         rating_value=rating_value,
+        meeting=current_book_meeting,  # Optional association
     )
 
     if created:
@@ -583,11 +556,13 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
 
     rating_value = form.cleaned_data["rating"]
 
-    # Create or update the rating
+    # Create or update the rating (with meeting association)
     _rating, created = BookClubRating.objects.create_or_update_rating(
-        meeting=meeting,
+        book=meeting.book,
+        book_club=book_club,
         user=request.user,  # type: ignore[arg-type]
         rating_value=rating_value,
+        meeting=meeting,  # Associate with this specific meeting
     )
 
     if created:

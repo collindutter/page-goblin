@@ -52,40 +52,21 @@
             {% if current_book %}
                 {# Reading Status and Rating Section #}
                 <div id="reading-status" class="card-actions">
-                    {% if current_book_meeting %}
-                        {% if user_reading_status %}
-                            {# User has marked as read #}
-                            {% if user_reading_status.rating %}
-                                {# Update rating form #}
-                                <form method="post"
-                                      data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
-                                      class="flex gap-3 items-center">
-                                    <div>
-                                        {% csrf_token %}
-                                        {{ rate_form.rating }}
-                                    </div>
-                                    <button type="submit" class="btn btn-sm btn-ghost">Update Rating</button>
-                                </form>
-                            {% else %}
-                                {# User has marked as read but not rated #}
-                                <form method="post"
-                                      data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
-                                      class="flex gap-3 items-center">
-                                    <div>
-                                        {% csrf_token %}
-                                        {{ rate_form.rating }}
-                                    </div>
-                                    <button type="submit" class="btn btn-sm btn-ghost">Submit Rating</button>
-                                </form>
-                            {% endif %}
-                        {% else %}
-                            {# User has not marked as read #}
+                    {% if user_reading_status %}
+                        {# User has marked as read #}
+                        {% if user_reading_status.rating %}
+                            {# Update rating form #}
                             <form method="post"
-                                  data-on:submit="@post('{% url 'mark_current_book_read' book_club.id %}', {contentType: 'form'})">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-sm btn-ghost">Mark as Read</button>
+                                  data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
+                                  class="flex gap-3 items-center">
+                                <div>
+                                    {% csrf_token %}
+                                    {{ rate_form.rating }}
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-ghost">Update Rating</button>
                             </form>
-                            <span class="opacity-70">or</span>
+                        {% else %}
+                            {# User has marked as read but not rated #}
                             <form method="post"
                                   data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
                                   class="flex gap-3 items-center">
@@ -97,15 +78,22 @@
                             </form>
                         {% endif %}
                     {% else %}
-                        {# No meeting scheduled for current book #}
-                        <p class="text-sm opacity-80">
-                            <span class="mr-1">ℹ️</span>
-                            Schedule a meeting for this book to mark it as read or rate it.
-                            {% if is_admin %}
-                                <a href="{% url 'meeting_proposal_create' book_club.id %}"
-                                   class="ml-2 underline hover:opacity-80">Schedule Meeting</a>
-                            {% endif %}
-                        </p>
+                        {# User has not marked as read #}
+                        <form method="post"
+                              data-on:submit="@post('{% url 'mark_current_book_read' book_club.id %}', {contentType: 'form'})">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-ghost">Mark as Read</button>
+                        </form>
+                        <span class="opacity-70">or</span>
+                        <form method="post"
+                              data-on:submit="@post('{% url 'rate_current_book' book_club.id %}', {contentType: 'form'})"
+                              class="flex gap-3 items-center">
+                            <div>
+                                {% csrf_token %}
+                                {{ rate_form.rating }}
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-ghost">Submit Rating</button>
+                        </form>
                     {% endif %}
                 </div>
             {% endif %}
