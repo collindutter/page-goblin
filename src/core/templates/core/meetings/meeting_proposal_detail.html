@@ -65,7 +65,8 @@
                     <table class="table w-full table-compact"
                            data-signals="{dragging: false, datetimes: []}"
                            data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
-                           data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []">
+                           data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
+                           data-on:touchend="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []">
                         <thead>
                             <tr>
                                 <th class="sticky top-0 left-0 z-30 bg-base-100">Time</th>
@@ -90,8 +91,10 @@
                                                                         data-level="{{ user_level }}"
                                                                         data-on:mousedown="$dragging = true; $datetimes = [evt.target.dataset.datetime]"
                                                                         data-on:mouseenter="$datetimes = addSlotIfDragging($dragging, $datetimes, evt.target.dataset.datetime)"
+                                                                        data-on:touchstart="evt.preventDefault(); $dragging = true; $datetimes = [evt.target.dataset.datetime]"
+                                                                        data-on:touchmove="evt.preventDefault(); $datetimes = addSlotIfDraggingTouch($dragging, $datetimes, evt)"
                                                                         data-class="{'shadow-[inset_0_0_0_2px_rgb(96_165_250)]': $datetimes.includes('{{ slot.isoformat }}')}"
-                                                                        class="flex justify-center items-center w-full h-12 text-xs font-semibold cursor-pointer hover:opacity-80 transition-all {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %} {% if total_count >= 5 %}bg-success/10{% elif total_count >= 3 %}bg-success/5{% endif %}">
+                                                                        class="touch-none flex justify-center items-center w-full h-12 text-xs font-semibold cursor-pointer hover:opacity-80 transition-all {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %} {% if total_count >= 5 %}bg-success/10{% elif total_count >= 3 %}bg-success/5{% endif %}">
                                                                     {% if total_count > 1 %}<span class="opacity-70 text-[10px]">{{ total_count }}</span>{% endif %}
                                                                 </button>
                                                             {% endwith %}
@@ -170,6 +173,25 @@
         if (dragging && !datetimes.includes(datetime)) {
             return [...datetimes, datetime];
         }
+        return datetimes;
+    }
+
+    // Handle touch drag - find element at touch point and add its datetime
+    function addSlotIfDraggingTouch(dragging, datetimes, touchEvent) {
+        if (!dragging) {
+            return datetimes;
+        }
+
+        const touch = touchEvent.touches[0];
+        const element = document.elementFromPoint(touch.clientX, touch.clientY);
+
+        if (element && element.dataset.datetime) {
+            const datetime = element.dataset.datetime;
+            if (!datetimes.includes(datetime)) {
+                return [...datetimes, datetime];
+            }
+        }
+
         return datetimes;
     }
     </script>
