@@ -1,138 +1,116 @@
 {% extends "base.html" %}
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="All Meetings" subtitle="Complete schedule of book club meetings">
-    <c-slot name="actions_slot">
-    {% if is_admin %}
-        <a href="{% url 'meeting_create' book_club.id %}"
-           class="btn btn-primary">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                 class="w-5 h-5"
-                 viewBox="0 0 20 20"
-                 fill="currentColor">
-                <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
-            </svg>
-            Schedule Meeting
-        </a>
-    {% endif %}
-    </c-slot>
     </c-page-header>
     {# Upcoming Meetings Section #}
     {% if upcoming_meetings %}
-        <h2 class="text-xl font-semibold">Upcoming Meetings</h2>
-        <ul class="menu bg-base-200 rounded-box">
-            {% for meeting in upcoming_meetings %}
-                <li>
-                    <div class="flex justify-between items-center w-full">
-                        <div class="flex-1">
-                            <div class="flex gap-4 items-start">
-                                <div class="flex-shrink-0">
-                                    <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="w-5 h-5 opacity-70"
-                                         fill="none"
-                                         viewBox="0 0 24 24"
-                                         stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                    </svg>
-                                </div>
-                                <div class="flex-1 min-w-0">
-                                    <div class="font-semibold">{{ meeting.book.title }}</div>
-                                    {% if meeting.book.author %}<div class="text-sm opacity-70">by {{ meeting.book.author }}</div>{% endif %}
-                                    <div class="flex flex-wrap gap-4 mt-1 text-sm opacity-70">
-                                        <div>📅 {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
-                                        {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
-                                        <div>👤 {{ meeting.in_charge_user.username }}</div>
-                                    </div>
-                                </div>
+        <div class="flex flex-col gap-4">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl font-semibold">Upcoming Meetings</h2>
+                {% if is_admin %}
+                    <a href="{% url 'meeting_create' book_club.id %}"
+                       class="btn btn-primary btn-sm">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             class="w-4 h-4"
+                             viewBox="0 0 20 20"
+                             fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                        </svg>
+                        Schedule
+                    </a>
+                {% endif %}
+            </div>
+            <div class="flex flex-col gap-2">
+                {% for meeting in upcoming_meetings %}
+                    <div class="card bg-base-200">
+                        <div class="gap-3 p-4 card-body">
+                            <div>
+                                <div class="font-semibold">{{ meeting.book.title }}</div>
+                                {% if meeting.book.author %}<div class="text-sm opacity-70">by {{ meeting.book.author }}</div>{% endif %}
                             </div>
-                        </div>
-                        <div class="flex gap-2">
-                            <div class="dropdown dropdown-end">
-                                <label tabindex="0" class="btn btn-ghost btn-sm">
-                                    <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="w-5 h-5"
-                                         fill="none"
-                                         viewBox="0 0 24 24"
-                                         stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                    </svg>
-                                    Add to Calendar
-                                </label>
-                                <ul tabindex="0"
-                                    class="p-2 w-52 shadow menu dropdown-content rounded-box bg-base-100">
-                                    {% with calendar_links=meeting.generate_calendar_links %}
-                                        <li>
-                                            <a href="{{ calendar_links.google }}"
-                                               target="_blank"
-                                               rel="noopener noreferrer">Google Calendar</a>
-                                        </li>
-                                        <li>
-                                            <a href="{{ calendar_links.outlook }}"
-                                               target="_blank"
-                                               rel="noopener noreferrer">Outlook</a>
-                                        </li>
-                                        <li>
-                                            <a href="{{ calendar_links.office365 }}"
-                                               target="_blank"
-                                               rel="noopener noreferrer">Office 365</a>
-                                        </li>
-                                        <li>
-                                            <a href="{{ calendar_links.yahoo }}"
-                                               target="_blank"
-                                               rel="noopener noreferrer">Yahoo</a>
-                                        </li>
-                                        <li>
-                                            <a href="{% url 'meeting_ics_download' book_club.id meeting.id %}">Download ICS</a>
-                                        </li>
-                                    {% endwith %}
-                                </ul>
+                            <div class="flex flex-col gap-1 text-sm opacity-70">
+                                <div>📅 {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
+                                {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
+                                <div>👤 {{ meeting.in_charge_user.username }}</div>
                             </div>
-                            {% if meeting.proposal %}
-                                <a href="{% url 'meeting_proposal_detail' book_club.id meeting.proposal.id %}"
-                                   class="btn btn-outline btn-sm">View Proposal</a>
-                            {% endif %}
+                            <div class="flex flex-wrap gap-2">
+                                <div class="dropdown dropdown-end">
+                                    <label tabindex="0" class="btn btn-sm">
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             class="w-4 h-4"
+                                             fill="none"
+                                             viewBox="0 0 24 24"
+                                             stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                        </svg>
+                                        Add to Calendar
+                                    </label>
+                                    <ul tabindex="0"
+                                        class="p-2 w-52 shadow menu dropdown-content rounded-box bg-base-100">
+                                        {% with calendar_links=meeting.generate_calendar_links %}
+                                            <li>
+                                                <a href="{{ calendar_links.google }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer">Google Calendar</a>
+                                            </li>
+                                            <li>
+                                                <a href="{{ calendar_links.outlook }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer">Outlook</a>
+                                            </li>
+                                            <li>
+                                                <a href="{{ calendar_links.office365 }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer">Office 365</a>
+                                            </li>
+                                            <li>
+                                                <a href="{{ calendar_links.yahoo }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer">Yahoo</a>
+                                            </li>
+                                            <li>
+                                                <a href="{% url 'meeting_ics_download' book_club.id meeting.id %}">Download ICS</a>
+                                            </li>
+                                        {% endwith %}
+                                    </ul>
+                                </div>
+                                {% if meeting.proposal %}
+                                    <a href="{% url 'meeting_proposal_detail' book_club.id meeting.proposal.id %}"
+                                       class="btn btn-outline btn-sm">View Proposal</a>
+                                {% endif %}
+                            </div>
                         </div>
                     </div>
-                </li>
-            {% endfor %}
-        </ul>
+                {% endfor %}
+            </div>
+        </div>
     {% endif %}
     {# Past Meetings Section #}
     {% if past_meetings %}
-        <h2 class="text-xl font-semibold">Past Meetings</h2>
-        <ul class="menu bg-base-200 rounded-box">
-            {% for meeting in past_meetings %}
-                <li>
-                    <div class="flex justify-between items-center w-full">
-                        <div class="flex-1">
-                            <div class="flex gap-4 items-start">
-                                <div class="flex-shrink-0">
-                                    <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="w-5 h-5 opacity-70"
-                                         fill="none"
-                                         viewBox="0 0 24 24"
-                                         stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </svg>
-                                </div>
-                                <div class="flex-1 min-w-0">
-                                    <div class="font-semibold">{{ meeting.book.title }}</div>
-                                    {% if meeting.book.author %}<div class="text-sm opacity-70">by {{ meeting.book.author }}</div>{% endif %}
-                                    <div class="flex flex-wrap gap-4 mt-1 text-sm opacity-70">
-                                        <div>📅 {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
-                                        {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
-                                        <div>👤 {{ meeting.in_charge_user.username }}</div>
-                                    </div>
-                                </div>
+        <div class="flex flex-col gap-4">
+            <h2 class="text-xl font-semibold">Past Meetings</h2>
+            <div class="flex flex-col gap-2">
+                {% for meeting in past_meetings %}
+                    <div class="card bg-base-200">
+                        <div class="gap-3 p-4 card-body">
+                            <div>
+                                <div class="font-semibold">{{ meeting.book.title }}</div>
+                                {% if meeting.book.author %}<div class="text-sm opacity-70">by {{ meeting.book.author }}</div>{% endif %}
+                            </div>
+                            <div class="flex flex-col gap-1 text-sm opacity-70">
+                                <div>📅 {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
+                                {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
+                                <div>👤 {{ meeting.in_charge_user.username }}</div>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <a href="{% url 'book_club_books_list' book_club.id %}"
+                                   class="btn btn-outline btn-sm">View Ratings</a>
                             </div>
                         </div>
-                        <div>
-                            <a href="{% url 'book_club_books_list' book_club.id %}"
-                               class="btn btn-outline btn-sm">View Ratings</a>
-                        </div>
                     </div>
-                </li>
-            {% endfor %}
-        </ul>
+                {% endfor %}
+            </div>
+        </div>
     {% endif %}
     {# Empty State #}
     {% if not upcoming_meetings and not past_meetings %}
@@ -148,7 +126,7 @@
             {% if is_admin %}
                 <div class="mt-4">
                     <a href="{% url 'meeting_create' book_club.id %}"
-                       class="btn btn-primary">Schedule First Meeting</a>
+                       class="btn btn-primary btn-sm">Schedule Meeting</a>
                 </div>
             {% endif %}
         </div>
