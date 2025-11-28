@@ -118,16 +118,15 @@
             </div>
         {% endfor %}
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <p class="text-center opacity-70">No closed polls yet. Create a poll to get started!</p>
-                {% if is_admin %}
-                    <div class="justify-center card-actions">
-                        <a href="{% url 'poll_create' book_club.id %}"
-                           class="btn btn-primary btn-sm">Create Poll</a>
-                    </div>
-                {% endif %}
-            </div>
+        <div class="py-12 text-center">
+            <h3 class="text-lg font-semibold opacity-70">No Closed Polls Yet</h3>
+            <p class="mt-2 text-sm opacity-50">Create a poll to get started!</p>
+            {% if is_admin %}
+                <div class="mt-4">
+                    <a href="{% url 'poll_create' book_club.id %}"
+                       class="btn btn-primary btn-sm">Create Poll</a>
+                </div>
+            {% endif %}
         </div>
     {% endif %}
 {% endblock content %}
