@@ -1344,8 +1344,8 @@ def delete_poll_option_view(
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def poll_history_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
-    """Render the poll history page.
+def poll_list_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+    """Render the polls list page.
 
     Shows all closed polls for a book club ordered by close date (most recent first).
     Only accessible to members of the book club.
