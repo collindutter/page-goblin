@@ -1,13 +1,4 @@
 <div class="flex flex-col gap-4">
-    {# Admin Actions #}
-    {% if is_admin %}
-        <div class="flex gap-2">
-            <a href="{% url 'book_add' book_club.id %}"
-               class="btn btn-primary btn-sm">Add Book</a>
-            <a href="{% url 'poll_create' book_club.id %}"
-               class="btn btn-outline btn-sm">Create Poll</a>
-        </div>
-    {% endif %}
     {# Current Book Section #}
     <h2 class="text-xl font-semibold">Current Book</h2>
     {% if current_book %}
@@ -26,8 +17,14 @@
     {% else %}
         <p class="text-sm opacity-70">No current book selected.</p>
     {% endif %}
-    <a href="{% url 'book_club_books_list' book_club.id %}"
-       class="btn btn-outline btn-sm">View Book History</a>
+    <div class="flex gap-2">
+        <a href="{% url 'book_club_books_list' book_club.id %}"
+           class="btn btn-outline btn-sm">View Book History</a>
+        {% if is_admin %}
+            <a href="{% url 'book_add' book_club.id %}"
+               class="btn btn-primary btn-sm">Add Book</a>
+        {% endif %}
+    </div>
     {# Active Polls Section #}
     <h3 class="text-base font-medium opacity-80">Active Polls</h3>
     {% if active_polls %}
@@ -80,11 +77,13 @@
         {% endfor %}
     {% else %}
         <p class="text-sm opacity-70">No active polls.</p>
+    {% endif %}
+    <div class="flex gap-2">
+        <a href="{% url 'poll_list' book_club.id %}"
+           class="btn btn-outline btn-sm">View Poll History</a>
         {% if is_admin %}
             <a href="{% url 'poll_create' book_club.id %}"
-               class="btn btn-outline btn-xs">Create Poll</a>
+               class="btn btn-primary btn-sm">Create Poll</a>
         {% endif %}
-    {% endif %}
-    <a href="{% url 'poll_list' book_club.id %}"
-       class="btn btn-outline btn-sm">View Poll History</a>
+    </div>
 </div>
