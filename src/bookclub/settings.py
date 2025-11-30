@@ -312,6 +312,7 @@ ANYMAIL = {
 # Sentry error tracking
 sentry_sdk.init(
     dsn=env("SENTRY_DSN"),  # pyright: ignore[reportArgumentType]
+    environment="development" if DEBUG else "production",
     # Add data like request headers and IP for users,
     # see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
     send_default_pii=True,
