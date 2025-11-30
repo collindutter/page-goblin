@@ -34,6 +34,7 @@ from core.models import (
     BookClubCurrentBookHistory,
     BookClubCycle,
     BookClubMembership,
+    BookClubPollOption,
     BookClubRating,
     Meeting,
     MeetingProposal,
@@ -641,6 +642,90 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: str) -> Templa
             "book_club": book_club,
             "is_admin": membership.is_admin,
             "reading_history": reading_history,
+        },
+    )
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_detail_view(request: HttpRequest, book_club_id: str, book_id: str) -> TemplateResponse:
+    """Render the book detail page showing all information about a specific book.
+
+    Shows:
+    - Book metadata (title, author, external URL)
+    - Meeting history (all meetings where this book was discussed)
+    - Rating statistics (average, distribution, all member ratings)
+    - Poll history (all polls where this book appeared)
+    - Rating form if user hasn't rated
+
+    Only accessible to members of the book club.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    book = get_object_or_404(Book, id=book_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+
+    # Get all meetings for this book in this club
+    meetings = (
+        Meeting.objects.filter(
+            book_club=book_club,
+            book=book,
+        )
+        .select_related("in_charge_user")
+        .order_by("-meeting_at")
+    )
+
+    # Get all ratings for this book in this club
+    all_ratings = (
+        BookClubRating.objects.filter(
+            book_club=book_club,
+            book=book,
+        )
+        .select_related("rated_by_user")
+        .order_by("-created_at")
+    )
+
+    # Calculate average rating
+    ratings_with_values = [r for r in all_ratings if r.rating is not None]
+    average_rating = None
+    if ratings_with_values:
+        total = sum(r.rating for r in ratings_with_values)
+        average_rating = total / len(ratings_with_values)
+
+    # Check if current user has rated
+    user_rating = all_ratings.filter(rated_by_user=request.user).first()
+
+    # Get polls where this book appeared
+    poll_options = (
+        BookClubPollOption.objects.filter(
+            book=book,
+            poll__book_club=book_club,
+        )
+        .select_related("poll")
+        .order_by("-poll__poll_closes_at")
+    )
+
+    # Get the most recent meeting (for rating form context)
+    most_recent_meeting = meetings.first()
+
+    return TemplateResponse(
+        request,
+        "core/book_detail.html",
+        {
+            "book_club": book_club,
+            "book": book,
+            "is_admin": membership.is_admin,
+            "meetings": meetings,
+            "all_ratings": all_ratings,
+            "average_rating": average_rating,
+            "user_rating": user_rating,
+            "poll_options": poll_options,
+            "most_recent_meeting": most_recent_meeting,
         },
     )
 

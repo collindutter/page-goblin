@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block content %}
+    <c-page-header back_url="{% url 'book_club_books_list' book_club.id %}" back_text="Reading History" title="{{ book.title }}" subtitle="
+    {% if book.author %}by {{ book.author }}{% endif %}
+    " />
+    <div class="shadow card card-border bg-base-100">
+        <div class="card-body">
+            <h2 class="card-title">Book Information</h2>
+            <div class="flex flex-col gap-2">
+                <div>
+                    <span class="text-sm opacity-70">Title:</span>
+                    <span class="font-semibold">{{ book.title }}</span>
+                </div>
+                {% if book.author %}
+                    <div>
+                        <span class="text-sm opacity-70">Author:</span>
+                        <span class="font-semibold">{{ book.author }}</span>
+                    </div>
+                {% endif %}
+                {% if book.url %}
+                    <div>
+                        <a href="{{ book.url }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="gap-2 btn btn-outline btn-sm">
+                            View on {{ book.url_site_name }}
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 fill="none"
+                                 viewBox="0 0 24 24"
+                                 class="w-4 h-4 stroke-current">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14">
+                                </path>
+                            </svg>
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="shadow card card-border bg-base-100">
+        <div class="card-body">
+            <h2 class="card-title">Member Ratings</h2>
+            {% if average_rating %}
+                <div class="flex gap-1 items-center mb-4">
+                    <svg class="w-6 h-6 fill-current text-primary"
+                         xmlns="http://www.w3.org/2000/svg"
+                         viewBox="0 0 24 24">
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                    </svg>
+                    <span class="text-2xl font-bold">{{ average_rating|floatformat:1 }}/5</span>
+                    <span class="text-sm opacity-70">({{ all_ratings|length }} rating{{ all_ratings|length|pluralize }})</span>
+                </div>
+            {% else %}
+                <p class="mb-4 text-sm opacity-70">No ratings yet</p>
+            {% endif %}
+            {% if not user_rating and most_recent_meeting %}
+                <div class="p-4 rounded-lg border bg-base-200 border-base-300">
+                    <h3 class="mb-2 text-sm font-semibold">Rate this book</h3>
+                    <form method="post"
+                          action="{% url 'rate_book' book_club.id most_recent_meeting.id %}"
+                          class="flex gap-2 items-center">
+                        {% csrf_token %}
+                        <input type="number"
+                               name="rating"
+                               min="0.5"
+                               max="5"
+                               step="0.1"
+                               placeholder="0.5-5"
+                               class="w-24 input input-sm input-bordered"
+                               required />
+                        <button type="submit" class="btn btn-primary btn-sm">Submit Rating</button>
+                    </form>
+                </div>
+            {% elif user_rating %}
+                <div class="p-4 rounded-lg border bg-success/10 border-success/30">
+                    <div class="flex gap-2 items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             fill="none"
+                             viewBox="0 0 24 24"
+                             class="w-5 h-5 stroke-current text-success">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
+                            </path>
+                        </svg>
+                        <span class="text-sm">
+                            {% if user_rating.rating %}
+                                You rated this book <strong>{{ user_rating.rating }}/5</strong>
+                            {% else %}
+                                You marked this book as read
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+            {% endif %}
+            <div class="flex flex-col gap-2 mt-4">
+                <h3 class="text-sm font-semibold opacity-80">All Ratings</h3>
+                {% if all_ratings %}
+                    {% for rating in all_ratings %}
+                        <div class="flex justify-between items-center p-3 rounded bg-base-200">
+                            <div class="flex-1 min-w-0">
+                                <div class="font-medium truncate">{{ rating.rated_by_user.username }}</div>
+                                {% if rating.rated_by_user.first_name or rating.rated_by_user.last_name %}
+                                    <div class="text-xs opacity-60 truncate">
+                                        {{ rating.rated_by_user.first_name }} {{ rating.rated_by_user.last_name }}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div class="flex-shrink-0 ml-2">
+                                {% if rating.rating %}
+                                    <span class="font-semibold text-primary">{{ rating.rating }}/5</span>
+                                {% else %}
+                                    <span class="badge badge-sm badge-ghost">Read (no rating)</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-sm opacity-70">No members have rated this book yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% if meetings %}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h2 class="card-title">Meeting History</h2>
+                <div class="flex flex-col gap-2">
+                    {% for meeting in meetings %}
+                        <div class="p-3 rounded bg-base-200">
+                            <div class="flex flex-col gap-1 text-sm">
+                                <div class="font-semibold">📅 {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
+                                {% if meeting.meeting_location %}<div class="opacity-70">📍 {{ meeting.meeting_location }}</div>{% endif %}
+                                <div class="opacity-70">Led by: {{ meeting.in_charge_user.username }}</div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    {% endif %}
+    {% if poll_options %}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h2 class="card-title">Poll History</h2>
+                <p class="mb-2 text-sm opacity-70">
+                    This book appeared in {{ poll_options|length }} poll{{ poll_options|length|pluralize }}
+                </p>
+                <div class="flex flex-col gap-2">
+                    {% for option in poll_options %}
+                        <div class="flex justify-between items-center p-3 rounded bg-base-200">
+                            <div>
+                                <div class="font-semibold">{{ option.poll.display_title }}</div>
+                                <div class="text-xs opacity-70">Closed: {{ option.poll.poll_closes_at|date:"M d, Y" }}</div>
+                            </div>
+                            <a href="{% url 'poll_detail' book_club.id option.poll.id %}"
+                               class="btn btn-outline btn-xs">View Poll</a>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    {% endif %}
+{% endblock content %}
