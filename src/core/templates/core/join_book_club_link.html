@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load static %}
+{% block head_title %}Join {{ book_club.name }} - PageGoblin.club{% endblock %}
+{% block extra_head %}
+    {# Open Graph meta tags for rich link previews #}
+    <meta property="og:title" content="Join {{ book_club.name }}" />
+    <meta property="og:description"
+          content="You've been invited to join {{ book_club.name }} on PageGoblin.club. Sign in to accept the invitation and start reading together!" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="{{ join_url }}" />
+    <meta property="og:site_name" content="PageGoblin.club" />
+    {# Twitter Card meta tags #}
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Join {{ book_club.name }}" />
+    <meta name="twitter:description"
+          content="You've been invited to join {{ book_club.name }} on PageGoblin.club. Sign in to accept the invitation and start reading together!" />
+{% endblock %}
+{% block content %}
+    <div class="flex flex-col gap-4 justify-center items-center mx-auto max-w-md text-center">
+        <div class="flex justify-center items-center w-24 h-24 rounded-full bg-primary/10">
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 class="w-12 h-12 text-primary"
+                 fill="none"
+                 viewBox="0 0 24 24"
+                 stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+        </div>
+        <div class="flex flex-col gap-2">
+            <h1 class="text-3xl font-bold">Join {{ book_club.name }}</h1>
+            <p class="text-base-content/70">You've been invited to join this book club on PageGoblin.club</p>
+        </div>
+        {% if book_club.description %}
+            <div class="p-4 rounded-lg card bg-base-200">
+                <p class="text-sm">{{ book_club.description }}</p>
+            </div>
+        {% endif %}
+        <div class="flex flex-col gap-2 w-full">
+            <a href="{% url 'account_login' %}?next={{ join_url|urlencode }}"
+               class="gap-2 btn btn-primary btn-lg">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="w-5 h-5"
+                     fill="none"
+                     viewBox="0 0 24 24"
+                     stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                </svg>
+                Sign In to Join
+            </a>
+            <p class="text-xs text-base-content/60">
+                Don't have an account?
+                <a href="{% url 'account_signup' %}?next={{ join_url|urlencode }}"
+                   class="link">Sign up</a>
+            </p>
+        </div>
+    </div>
+{% endblock %}

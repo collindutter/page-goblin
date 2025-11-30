@@ -10,7 +10,7 @@ from actstream import action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden, QueryDict
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -299,20 +299,30 @@ def join_book_club_view(request: HttpRequest) -> HttpResponse:
 
 
 @require_GET
-@login_required
 def join_book_club_link_view(request: HttpRequest, shortcode: str) -> HttpResponse:
     """Handle one-click joining via shareable link.
 
     GET: Join book club via shortcode URL parameter
 
-    This view supports automatic redirect-after-login via @login_required.
-    If user is not authenticated, they'll be redirected to login, then back here.
+    If user is not authenticated, show them a landing page with book club info
+    and a sign-in button. If authenticated, automatically join them.
     """
     # Normalize shortcode (uppercase, strip whitespace)
     shortcode = shortcode.strip().upper()
 
     # Lookup book club by shortcode
     book_club = get_object_or_404(BookClub, shortcode=shortcode)
+
+    # If user is not authenticated, show them a landing page
+    if not request.user.is_authenticated:
+        return render(
+            request,
+            "core/join_book_club_link.html",
+            {
+                "book_club": book_club,
+                "join_url": request.build_absolute_uri(),
+            },
+        )
 
     # Check if user is already a member
     if book_club.is_member(request.user):  # type: ignore[arg-type]
