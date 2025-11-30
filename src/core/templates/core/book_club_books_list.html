@@ -6,8 +6,8 @@
             <h2 class="text-xl font-semibold">Books Read</h2>
             <div class="flex flex-col gap-2">
                 {% for entry in reading_history %}
-                    <div class="border card border-base-300">
-                        <div class="gap-3 p-4 card-body">
+                    <div class="shadow card card-border bg-base-100">
+                        <div class="card-body">
                             <div>
                                 <div class="font-semibold">{{ entry.book.title }}</div>
                                 {% if entry.book.author %}<div class="text-sm opacity-70">by {{ entry.book.author }}</div>{% endif %}
@@ -28,50 +28,9 @@
                                     <div class="opacity-60">No ratings yet</div>
                                 {% endif %}
                             </div>
-                            {% if not entry.user_has_rated %}
-                                <div class="p-3 rounded-lg border bg-base-200 border-base-300">
-                                    <h3 class="mb-2 text-sm font-semibold">Rate this book</h3>
-                                    <form method="post"
-                                          action="{% url 'rate_book' book_club.id entry.meeting.id %}"
-                                          class="flex gap-2 items-center">
-                                        {% csrf_token %}
-                                        <input type="number"
-                                               name="rating"
-                                               min="0.5"
-                                               max="5"
-                                               step="0.1"
-                                               placeholder="0.5-5"
-                                               class="w-24 input input-sm input-bordered"
-                                               required />
-                                        <button type="submit" class="btn btn-primary btn-sm">Submit</button>
-                                    </form>
-                                </div>
-                            {% endif %}
                             <div>
-                                <h3 class="mb-2 text-sm font-semibold opacity-80">Member Ratings</h3>
-                                {% if entry.ratings %}
-                                    <div class="flex flex-col gap-1">
-                                        {% for rating in entry.ratings %}
-                                            <div class="flex justify-between items-center p-2 text-sm rounded bg-base-200">
-                                                <div class="flex-1 min-w-0">
-                                                    <div class="font-medium truncate">{{ rating.user.username }}</div>
-                                                    {% if rating.user.first_name or rating.user.last_name %}
-                                                        <div class="text-xs opacity-60 truncate">{{ rating.user.first_name }} {{ rating.user.last_name }}</div>
-                                                    {% endif %}
-                                                </div>
-                                                <div class="flex-shrink-0 ml-2">
-                                                    {% if rating.rating %}
-                                                        <span class="font-semibold text-primary">{{ rating.rating }}/5</span>
-                                                    {% else %}
-                                                        <span class="badge badge-sm badge-ghost">No rating</span>
-                                                    {% endif %}
-                                                </div>
-                                            </div>
-                                        {% endfor %}
-                                    </div>
-                                {% else %}
-                                    <p class="text-sm opacity-70">No members have rated this book yet.</p>
-                                {% endif %}
+                                <a href="{% url 'book_detail' book_club.id entry.book.id %}"
+                                   class="btn btn-outline btn-sm">View Details</a>
                             </div>
                         </div>
                     </div>

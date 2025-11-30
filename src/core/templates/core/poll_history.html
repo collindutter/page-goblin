@@ -78,19 +78,6 @@
                                                     {% endif %}
                                                 </p>
                                             {% endif %}
-                                            {# Vote Statistics - Compact #}
-                                            {% if poll_data.total_votes %}
-                                                <div class="flex gap-3">
-                                                    <div class="py-2 px-3 rounded-lg bg-base-100/80">
-                                                        <div class="text-xs opacity-70">First-Choice</div>
-                                                        <div class="text-lg font-bold text-success">{{ poll_data.winner_votes }}/{{ poll_data.total_votes }}</div>
-                                                    </div>
-                                                    <div class="py-2 px-3 rounded-lg bg-base-100/80">
-                                                        <div class="text-xs opacity-70">Vote Share</div>
-                                                        <div class="text-lg font-bold text-success">{{ poll_data.winner_percentage|floatformat:1 }}%</div>
-                                                    </div>
-                                                </div>
-                                            {% endif %}
                                         </div>
                                     </div>
                                 </div>
