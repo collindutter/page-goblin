@@ -89,28 +89,30 @@
                     </div>
                 </div>
             {% endif %}
-            <div class="flex flex-col gap-2">
-                <h3 class="text-sm font-semibold opacity-80">All Ratings</h3>
+            <div>
+                <h3 class="mb-2 text-sm font-semibold opacity-80">All Ratings</h3>
                 {% if all_ratings %}
-                    {% for rating in all_ratings %}
-                        <div class="flex justify-between items-center p-3 rounded bg-base-200">
-                            <div class="flex-1 min-w-0">
-                                <div class="font-medium truncate">{{ rating.rated_by_user.username }}</div>
-                                {% if rating.rated_by_user.first_name or rating.rated_by_user.last_name %}
-                                    <div class="text-xs opacity-60 truncate">
-                                        {{ rating.rated_by_user.first_name }} {{ rating.rated_by_user.last_name }}
-                                    </div>
-                                {% endif %}
-                            </div>
-                            <div class="flex-shrink-0 ml-2">
-                                {% if rating.rating %}
-                                    <span class="font-semibold text-primary">{{ rating.rating }}/5</span>
-                                {% else %}
-                                    <span class="badge badge-sm badge-ghost">Read (no rating)</span>
-                                {% endif %}
-                            </div>
-                        </div>
-                    {% endfor %}
+                    <ul class="shadow list bg-base-100 rounded-box">
+                        {% for rating in all_ratings %}
+                            <li class="list-row">
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-medium truncate">{{ rating.rated_by_user.username }}</div>
+                                    {% if rating.rated_by_user.first_name or rating.rated_by_user.last_name %}
+                                        <div class="text-xs opacity-60 truncate">
+                                            {{ rating.rated_by_user.first_name }} {{ rating.rated_by_user.last_name }}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                <div class="list-col-wrap">
+                                    {% if rating.rating %}
+                                        <span class="font-semibold text-primary">{{ rating.rating }}/5</span>
+                                    {% else %}
+                                        <span class="badge badge-sm badge-ghost">Read (no rating)</span>
+                                    {% endif %}
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
                 {% else %}
                     <p class="text-sm opacity-70">No members have rated this book yet.</p>
                 {% endif %}
@@ -119,17 +121,17 @@
         {% if meetings %}
             <div class="flex flex-col gap-4">
                 <h2 class="text-xl font-semibold">Meeting History</h2>
-                <div class="flex flex-col gap-2">
+                <ul class="shadow list bg-base-100 rounded-box">
                     {% for meeting in meetings %}
-                        <div class="p-3 rounded bg-base-200">
+                        <li class="list-row">
                             <div class="flex flex-col gap-1 text-sm">
                                 <div class="font-semibold">📅 {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
                                 {% if meeting.meeting_location %}<div class="opacity-70">📍 {{ meeting.meeting_location }}</div>{% endif %}
                                 <div class="opacity-70">Led by: {{ meeting.in_charge_user.username }}</div>
                             </div>
-                        </div>
+                        </li>
                     {% endfor %}
-                </div>
+                </ul>
             </div>
         {% endif %}
         {% if poll_options %}
@@ -138,18 +140,20 @@
                 <p class="text-sm opacity-70">
                     This book appeared in {{ poll_options|length }} poll{{ poll_options|length|pluralize }}
                 </p>
-                <div class="flex flex-col gap-2">
+                <ul class="shadow list bg-base-100 rounded-box">
                     {% for option in poll_options %}
-                        <div class="flex justify-between items-center p-3 rounded bg-base-200">
-                            <div>
+                        <li class="list-row">
+                            <div class="flex-1">
                                 <div class="font-semibold">{{ option.poll.display_title }}</div>
                                 <div class="text-xs opacity-70">Closed: {{ option.poll.poll_closes_at|date:"M d, Y" }}</div>
                             </div>
-                            <a href="{% url 'poll_detail' book_club.id option.poll.id %}"
-                               class="btn btn-outline btn-xs">View Poll</a>
-                        </div>
+                            <div class="list-col-wrap">
+                                <a href="{% url 'poll_detail' book_club.id option.poll.id %}"
+                                   class="btn btn-outline btn-xs">View Poll</a>
+                            </div>
+                        </li>
                     {% endfor %}
-                </div>
+                </ul>
             </div>
         {% endif %}
     </div>
