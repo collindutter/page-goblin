@@ -95,15 +95,13 @@
                     <ul class="shadow list bg-base-100 rounded-box">
                         {% for rating in all_ratings %}
                             <li class="list-row">
-                                <div class="flex-1 min-w-0">
-                                    <div class="font-medium truncate">{{ rating.rated_by_user.username }}</div>
+                                <div>
+                                    <div class="font-medium">{{ rating.rated_by_user.username }}</div>
                                     {% if rating.rated_by_user.first_name or rating.rated_by_user.last_name %}
-                                        <div class="text-xs opacity-60 truncate">
-                                            {{ rating.rated_by_user.first_name }} {{ rating.rated_by_user.last_name }}
-                                        </div>
+                                        <div class="text-xs opacity-60">{{ rating.rated_by_user.first_name }} {{ rating.rated_by_user.last_name }}</div>
                                     {% endif %}
                                 </div>
-                                <div class="list-col-wrap">
+                                <div>
                                     {% if rating.rating %}
                                         <span class="font-semibold text-primary">{{ rating.rating }}/5</span>
                                     {% else %}
@@ -124,10 +122,10 @@
                 <ul class="shadow list bg-base-100 rounded-box">
                     {% for meeting in meetings %}
                         <li class="list-row">
-                            <div class="flex flex-col gap-1 text-sm">
+                            <div>
                                 <div class="font-semibold">📅 {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
-                                {% if meeting.meeting_location %}<div class="opacity-70">📍 {{ meeting.meeting_location }}</div>{% endif %}
-                                <div class="opacity-70">Led by: {{ meeting.in_charge_user.username }}</div>
+                                {% if meeting.meeting_location %}<div class="text-sm opacity-70">📍 {{ meeting.meeting_location }}</div>{% endif %}
+                                <div class="text-sm opacity-70">Led by: {{ meeting.in_charge_user.username }}</div>
                             </div>
                         </li>
                     {% endfor %}
@@ -143,11 +141,11 @@
                 <ul class="shadow list bg-base-100 rounded-box">
                     {% for option in poll_options %}
                         <li class="list-row">
-                            <div class="flex-1">
+                            <div class="list-col-grow">
                                 <div class="font-semibold">{{ option.poll.display_title }}</div>
                                 <div class="text-xs opacity-70">Closed: {{ option.poll.poll_closes_at|date:"M d, Y" }}</div>
                             </div>
-                            <div class="list-col-wrap">
+                            <div>
                                 <a href="{% url 'poll_detail' book_club.id option.poll.id %}"
                                    class="btn btn-outline btn-xs">View Poll</a>
                             </div>

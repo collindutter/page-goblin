@@ -15,9 +15,9 @@
     <h2 class="text-xl font-semibold">Members ({{ members|length }})</h2>
     <ul class="shadow list bg-base-100 rounded-box">
         {% for member in members %}
-            <li class="py-4 list-row">
+            <li class="list-row">
                 {# Column 1: User Info #}
-                <div class="flex-1 min-w-0">
+                <div class="list-col-grow">
                     <div class="text-base font-semibold">{{ member.user.username }}</div>
                     {% if member.user.first_name or member.user.last_name %}
                         <div class="text-sm opacity-60">{{ member.user.first_name }} {{ member.user.last_name }}</div>
@@ -44,7 +44,7 @@
                     </div>
                 </div>
                 {# Column 2: Actions #}
-                <div class="flex flex-none justify-end items-start">
+                <div>
                     {% if is_admin and member.user.username != user.username %}
                         <details class="dropdown dropdown-end">
                             <summary class="btn btn-ghost btn-sm btn-square">
