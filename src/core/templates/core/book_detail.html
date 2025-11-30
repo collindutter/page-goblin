@@ -3,10 +3,10 @@
     <c-page-header back_url="{% url 'book_club_books_list' book_club.id %}" back_text="Reading History" title="{{ book.title }}" subtitle="
     {% if book.author %}by {{ book.author }}{% endif %}
     " />
-    <div class="shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">Book Information</h2>
-            <div class="flex flex-col gap-2">
+    <div class="flex flex-col gap-4">
+        <div>
+            <h2 class="text-xl font-semibold">Book Information</h2>
+            <div class="flex flex-col gap-2 mt-2">
                 <div>
                     <span class="text-sm opacity-70">Title:</span>
                     <span class="font-semibold">{{ book.title }}</span>
@@ -36,12 +36,10 @@
                 {% endif %}
             </div>
         </div>
-    </div>
-    <div class="shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">Member Ratings</h2>
+        <div class="flex flex-col gap-4">
+            <h2 class="text-xl font-semibold">Member Ratings</h2>
             {% if average_rating %}
-                <div class="flex gap-1 items-center mb-4">
+                <div class="flex gap-1 items-center">
                     <svg class="w-6 h-6 fill-current text-primary"
                          xmlns="http://www.w3.org/2000/svg"
                          viewBox="0 0 24 24">
@@ -51,7 +49,7 @@
                     <span class="text-sm opacity-70">({{ all_ratings|length }} rating{{ all_ratings|length|pluralize }})</span>
                 </div>
             {% else %}
-                <p class="mb-4 text-sm opacity-70">No ratings yet</p>
+                <p class="text-sm opacity-70">No ratings yet</p>
             {% endif %}
             {% if not user_rating and most_recent_meeting %}
                 <div class="p-4 rounded-lg border bg-base-200 border-base-300">
@@ -91,7 +89,7 @@
                     </div>
                 </div>
             {% endif %}
-            <div class="flex flex-col gap-2 mt-4">
+            <div class="flex flex-col gap-2">
                 <h3 class="text-sm font-semibold opacity-80">All Ratings</h3>
                 {% if all_ratings %}
                     {% for rating in all_ratings %}
@@ -118,11 +116,9 @@
                 {% endif %}
             </div>
         </div>
-    </div>
-    {% if meetings %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <h2 class="card-title">Meeting History</h2>
+        {% if meetings %}
+            <div class="flex flex-col gap-4">
+                <h2 class="text-xl font-semibold">Meeting History</h2>
                 <div class="flex flex-col gap-2">
                     {% for meeting in meetings %}
                         <div class="p-3 rounded bg-base-200">
@@ -135,13 +131,11 @@
                     {% endfor %}
                 </div>
             </div>
-        </div>
-    {% endif %}
-    {% if poll_options %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <h2 class="card-title">Poll History</h2>
-                <p class="mb-2 text-sm opacity-70">
+        {% endif %}
+        {% if poll_options %}
+            <div class="flex flex-col gap-4">
+                <h2 class="text-xl font-semibold">Poll History</h2>
+                <p class="text-sm opacity-70">
                     This book appeared in {{ poll_options|length }} poll{{ poll_options|length|pluralize }}
                 </p>
                 <div class="flex flex-col gap-2">
@@ -157,6 +151,6 @@
                     {% endfor %}
                 </div>
             </div>
-        </div>
-    {% endif %}
+        {% endif %}
+    </div>
 {% endblock content %}
