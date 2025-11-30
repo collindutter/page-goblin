@@ -77,6 +77,13 @@ INSTALLED_APPS = [
     "widget_tweaks",
     "guardian",
     "actstream",
+    "health_check",
+    "health_check.db",
+    "health_check.cache",
+    "health_check.storage",
+    "health_check.contrib.migrations",
+    "health_check.contrib.db_heartbeat",
+    "health_check.contrib.mail",
     # django
     "django.contrib.admin",
     "django.contrib.auth",
