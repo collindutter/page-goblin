@@ -15,6 +15,7 @@ from typing import cast
 import dj_database_url
 import django_stubs_ext
 import environ
+import sentry_sdk
 from django.forms.renderers import TemplatesSetting
 
 # https://github.com/typeddjango/django-stubs/tree/master/ext
@@ -37,6 +38,7 @@ env = environ.Env(
     MAILGUN_API_KEY=(str, ""),
     MAILGUN_SENDER_DOMAIN=(str, ""),
     DEFAULT_FROM_EMAIL=(str, "noreply@example.com"),
+    SENTRY_DSN=(str, ""),
 )
 
 # Read .env file
@@ -305,3 +307,12 @@ ANYMAIL = {
     "MAILGUN_API_KEY": env("MAILGUN_API_KEY"),
     "MAILGUN_SENDER_DOMAIN": env("MAILGUN_SENDER_DOMAIN"),
 }
+
+
+# Sentry error tracking
+sentry_sdk.init(
+    dsn=env("SENTRY_DSN"),  # pyright: ignore[reportArgumentType]
+    # Add data like request headers and IP for users,
+    # see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
+    send_default_pii=True,
+)
