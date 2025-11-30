@@ -112,7 +112,7 @@ def meeting_list_view(request: HttpRequest, book_club_id: str) -> TemplateRespon
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.is_book_club_admin", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
 def meeting_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     """Handle creating a meeting directly without a proposal."""
     book_club = get_object_or_404(BookClub, id=book_club_id)
