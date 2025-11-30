@@ -1066,7 +1066,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpRespo
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.is_book_club_admin", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
 def book_add_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     """Handle adding a book directly to the club library."""
     book_club = get_object_or_404(BookClub, id=book_club_id)
