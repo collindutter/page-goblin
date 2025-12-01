@@ -33,7 +33,7 @@
                                 {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
                                 <div>👤 {{ meeting.in_charge_user.username }}</div>
                             </div>
-                            <div class="flex flex-wrap gap-2">
+                            <div class="flex-wrap justify-end card-actions">
                                 <div class="dropdown dropdown-end">
                                     <label tabindex="0" class="btn btn-sm">
                                         <svg xmlns="http://www.w3.org/2000/svg"
@@ -102,7 +102,7 @@
                                 {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
                                 <div>👤 {{ meeting.in_charge_user.username }}</div>
                             </div>
-                            <div class="flex flex-wrap gap-2">
+                            <div class="justify-end card-actions">
                                 <a href="{% url 'book_club_books_list' book_club.id %}"
                                    class="btn btn-outline btn-sm">View Ratings</a>
                             </div>

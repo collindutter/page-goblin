@@ -25,7 +25,7 @@
             </div>
             {% if current_book %}
                 {# Reading Status and Rating Section #}
-                <div id="reading-status" class="flex gap-4 items-center">
+                <div class="justify-start card-actions" id="reading-status">
                     {# Mark as Read Button #}
                     {% if user_reading_status %}
                         <button class="btn btn-success btn-sm"

@@ -87,7 +87,7 @@
                                 </div>
                             {% endif %}
                         </div>
-                        <div class="flex flex-col gap-2">
+                        <div class="flex-col items-stretch card-actions">
                             <a href="{% url 'poll_detail' book_club.id poll_data.poll.id %}"
                                class="btn btn-outline btn-sm">View Details</a>
                             {% if is_admin and poll_data.winner and poll_data.poll.id == most_recent_poll_id and not poll_data.poll.is_cancelled %}
@@ -95,7 +95,7 @@
                                     <form method="post"
                                           action="{% url 'poll_finalize' book_club.id poll_data.poll.id %}">
                                         {% csrf_token %}
-                                        <button type="submit" class="btn btn-primary btn-sm btn-block">Set as Current Book</button>
+                                        <button type="submit" class="w-full btn btn-primary btn-sm">Set as Current Book</button>
                                     </form>
                                 {% endif %}
                             {% endif %}

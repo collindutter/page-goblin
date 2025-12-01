@@ -3,12 +3,6 @@
         {% if link_url %}<a href="{{ link_url }}" class="block">{% endif %}
             <h3 class="text-xl card-title">{{ book.title }}</h3>
             <p class="text-base-content/70">by {{ book.author }}</p>
-            {% if book.url %}
-                <a href="{{ book.url }}"
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   class="text-sm link link-primary">View Book Details →</a>
-            {% endif %}
             {% if show_rating and rating %}
                 <div>
                     <div class="badge badge-primary">
@@ -35,4 +29,12 @@
             {% endif %}
             {% if link_url %}</a>{% endif %}
     </div>
+    {% if book.url %}
+        <div class="justify-end card-actions">
+            <a href="{{ book.url }}"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="btn btn-link btn-sm">View Book Details →</a>
+        </div>
+    {% endif %}
 </div>
