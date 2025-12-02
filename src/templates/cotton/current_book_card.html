@@ -36,6 +36,7 @@ Example usage:
             <div class="justify-end card-actions" id="reading-status">
                 {# Auto-submitting Rating #}
                 <form method="post"
+                      id="rating-form"
                       data-on:change="$rating = evt.target.value; @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
                       class="flex gap-2 items-center">
                     {% csrf_token %}
