@@ -1,0 +1,61 @@
+{% comment %}
+Current Book Card component with rating functionality.
+
+Props:
+- book_club: BookClub object (required)
+- current_book: Book object or None (required)
+- user_rating: BookClubRating object or None (default: None)
+- rate_form: CurrentBookStatusForm instance (required)
+- is_admin: Boolean indicating if user is admin (default: False)
+
+Example usage:
+    <c-current_book_card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :rate_form="rate_form" :is_admin="is_admin" />
+{% endcomment %}
+<c-vars is_admin=False />
+<div class="shadow card card-border bg-base-100">
+    <div class="card-body">
+        <div class="flex flex-col gap-4 md:flex-row md:justify-between md:items-start">
+            <div class="flex-1">
+                {% if current_book %}
+                    <h3 class="text-lg font-bold">{{ current_book.title }}</h3>
+                    <p class="text-base opacity-90">by {{ current_book.author }}</p>
+                {% else %}
+                    <h3 class="text-lg font-bold">No book selected yet</h3>
+                    <p>
+                        {% if is_admin %}
+                            Create a poll and select a winner to set the current book
+                        {% else %}
+                            The admins haven't selected a book yet
+                        {% endif %}
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+        {% if current_book %}
+            {# Rating Section #}
+            <div class="justify-end card-actions" id="reading-status">
+                {# Auto-submitting Rating #}
+                <form method="post"
+                      data-on:change="$rating = evt.target.value; @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
+                      class="flex gap-2 items-center">
+                    {% csrf_token %}
+                    {{ rate_form.rating }}
+                </form>
+                {# Clear Rating Button #}
+                {% if user_rating %}
+                    <button class="btn btn-ghost btn-sm btn-square"
+                            data-on:click="@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
+                            title="Clear rating">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             class="w-5 h-5"
+                             fill="none"
+                             viewBox="0 0 24 24"
+                             stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>

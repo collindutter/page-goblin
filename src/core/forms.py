@@ -984,19 +984,10 @@ class RateBookForm(forms.Form):
 
 
 class CurrentBookStatusForm(forms.Form):
-    """Form for updating current book reading status (read/unread) and rating.
+    """Form for updating current book rating.
 
-    This form handles both marking a book as read and rating it. Either field
-    can be provided independently or together. Rating a book implicitly marks
-    it as read.
+    This form handles rating books. Users can set a rating value between 0.5 and 5.0.
     """
-
-    read = forms.BooleanField(
-        required=False,
-        error_messages={
-            "invalid": "Invalid read status value.",
-        },
-    )
 
     rating = forms.DecimalField(
         max_digits=2,
@@ -1011,22 +1002,6 @@ class CurrentBookStatusForm(forms.Form):
         },
         widget=widgets.StarRatingWidget(),
     )
-
-    def clean(self) -> dict[str, object]:
-        """Validate that at least one field is provided."""
-        cleaned_data = super().clean()
-        if cleaned_data is None:
-            cleaned_data = {}
-
-        read = cleaned_data.get("read")
-        rating = cleaned_data.get("rating")
-
-        # At least one field must be provided
-        if read is None and rating is None:
-            msg = "Either read status or rating must be provided."
-            raise forms.ValidationError(msg)
-
-        return cleaned_data
 
 
 class UserProfileForm(forms.Form):

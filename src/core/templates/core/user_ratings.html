@@ -9,7 +9,6 @@
                         <th>Book</th>
                         <th>Book Club</th>
                         <th>Meeting Date</th>
-                        <th>Marked as Read</th>
                         <th>Rating</th>
                     </tr>
                 </thead>
@@ -29,10 +28,6 @@
                             <td>
                                 <div>{{ rating.meeting.meeting_at|date:"M d, Y" }}</div>
                                 <div class="text-xs opacity-60">{{ rating.meeting.meeting_at|date:"g:i A" }}</div>
-                            </td>
-                            <td>
-                                <div>{{ rating.created_at|date:"M d, Y" }}</div>
-                                <div class="text-xs opacity-60">{{ rating.created_at|date:"g:i A" }}</div>
                             </td>
                             <td>
                                 {% if rating.rating %}
@@ -70,7 +65,7 @@
         <div class="py-12 text-center">
             <h3 class="text-lg font-semibold opacity-70">No Ratings Yet</h3>
             <p class="mt-2 text-sm opacity-50">
-                You haven't rated any books yet. After your book club meetings, you can mark books as read and rate them!
+                You haven't rated any books yet. After your book club meetings, you can rate books on a scale from 0.5 to 5!
             </p>
             <div class="mt-4">
                 <a href="{% url 'book_club_list' %}" class="btn btn-primary">View My Book Clubs</a>

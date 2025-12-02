@@ -496,119 +496,62 @@ def _handle_rating_update(
         messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_value}/5!")  # type: ignore[arg-type]
 
 
-def _handle_mark_as_read(
-    request: HttpRequest,
-    book_club: BookClub,
-    user: User,
-    existing_rating: BookClubRating | None,
-    current_book_meeting: Meeting | None,
-) -> None:
-    """Mark a book as read.
-
-    Args:
-        request: The HTTP request
-        book_club: The book club
-        user: The user marking the book as read
-        existing_rating: Any existing rating for this book
-        current_book_meeting: Optional associated meeting
-    """
-    if existing_rating:
-        messages.info(request, "You've already marked this book as read.")
-    else:
-        try:
-            BookClubRating.objects.mark_as_read(
-                book=book_club.current_book,  # type: ignore[arg-type]
-                book_club=book_club,
-                user=user,
-                meeting=current_book_meeting,
-            )
-            messages.success(request, f"Marked '{book_club.current_book.title}' as read!")  # type: ignore[arg-type]
-        except ValueError:
-            messages.error(request, "Failed to mark book as read.")
-
-
-def _handle_unmark_as_read(
-    request: HttpRequest,
-    book_club: BookClub,
-    existing_rating: BookClubRating | None,
-) -> None:
-    """Unmark a book as read.
-
-    Args:
-        request: The HTTP request
-        book_club: The book club
-        existing_rating: Any existing rating for this book
-    """
-    if not existing_rating:
-        messages.info(request, "Book is not marked as read.")
-    elif existing_rating.rating is not None:
-        messages.info(request, "You've rated this book. Remove the rating first to unmark as read.")
-    else:
-        existing_rating.delete()
-        messages.success(request, f"Unmarked '{book_club.current_book.title}' as read.")  # type: ignore[arg-type]
-
-
-@require_http_methods(["PATCH"])
+@require_http_methods(["PATCH", "DELETE"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def update_current_book_status_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
-    """Update the reading status and/or rating for the current book.
+def update_current_book_status_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+    """Update or delete the rating for the current book.
 
-    Accepts PATCH requests with optional 'read' (boolean) and 'rating' (decimal) fields.
-    - If rating is provided: creates/updates rating (implicitly marks as read)
-    - If read=true: marks as read without rating
-    - If read=false: unmarks as read (only if no rating exists)
+    PATCH: Updates or creates a rating with 'rating' (decimal) field.
+    DELETE: Removes the user's rating for the current book.
 
-    Returns redirect with success/error messages.
+    Returns overview content template for Datastar merging.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
 
     # Check if there's a current book
     if not book_club.current_book:
         messages.error(request, "No current book is set for this book club.")
-        return redirect("book_club_detail", book_club_id=book_club_id)
+    elif request.method == "DELETE":
+        # Handle DELETE: Remove rating
+        try:
+            rating = BookClubRating.objects.get(
+                book=book_club.current_book,
+                book_club=book_club,
+                rated_by_user=request.user,
+            )
+            rating.delete()
+            messages.success(request, f"Removed your rating for '{book_club.current_book.title}'")
+        except BookClubRating.DoesNotExist:
+            messages.info(request, "You haven't rated this book yet.")
+    else:
+        # Handle PATCH: Update/create rating
+        form = CurrentBookStatusForm(request.POST)
+        if not form.is_valid():
+            for errors in form.errors.values():
+                for error in errors:
+                    messages.error(request, str(error))
+        else:
+            rating_value = form.cleaned_data.get("rating")
 
-    # Validate form data
-    form = CurrentBookStatusForm(request.POST)
-    if not form.is_valid():
-        for errors in form.errors.values():
-            for error in errors:
-                messages.error(request, str(error))
-        return redirect("book_club_detail", book_club_id=book_club_id)
+            # Handle rating update/creation
+            if rating_value is not None:
+                # Try to find a meeting for the current book (for association, but not required)
+                current_book_meeting = (
+                    Meeting.objects.filter(
+                        book_club=book_club,
+                        book=book_club.current_book,
+                    )
+                    .order_by("-meeting_at")
+                    .first()
+                )
+                _handle_rating_update(request, book_club, request.user, rating_value, current_book_meeting)  # type: ignore[arg-type]
 
-    read_status = form.cleaned_data.get("read")
-    rating_value = form.cleaned_data.get("rating")
-
-    # Try to find a meeting for the current book (for association, but not required)
-    current_book_meeting = (
-        Meeting.objects.filter(
-            book_club=book_club,
-            book=book_club.current_book,
-        )
-        .order_by("-meeting_at")
-        .first()
-    )
-
-    # Check if user has existing rating
-    existing_rating = BookClubRating.objects.filter(
-        book=book_club.current_book,
-        book_club=book_club,
-        rated_by_user=request.user,
-    ).first()
-
-    # Handle rating update/creation
-    if rating_value is not None:
-        _handle_rating_update(request, book_club, request.user, rating_value, current_book_meeting)  # type: ignore[arg-type]
-        return redirect("book_club_detail", book_club_id=book_club_id)
-
-    # Handle read status toggle (only if no rating was provided)
-    if read_status is not None:
-        if read_status:
-            _handle_mark_as_read(request, book_club, request.user, existing_rating, current_book_meeting)  # type: ignore[arg-type]
-        elif read_status is False:
-            _handle_unmark_as_read(request, book_club, existing_rating)
-
-    return redirect("book_club_detail", book_club_id=book_club_id)
+    # Return updated overview content
+    context = book_club.get_detail_context(request, membership)
+    return TemplateResponse(request, "core/book_club_tabs/_overview_content.html", context)
 
 
 @require_GET

@@ -1,22 +1,7 @@
 <div class="flex flex-col gap-4">
-    {# Current Book Section #}
+    {# Current Book #}
     <h2 class="text-xl font-semibold">Current Book</h2>
-    {% if current_book %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <h3 class="card-title">{{ current_book.title }}</h3>
-                {% if current_book.author %}<p class="text-sm opacity-70">by {{ current_book.author }}</p>{% endif %}
-                {% if current_book.url %}
-                    <a href="{{ current_book.url }}"
-                       target="_blank"
-                       rel="noopener noreferrer"
-                       class="text-sm link link-primary">View on {{ current_book.url_site_name }}</a>
-                {% endif %}
-            </div>
-        </div>
-    {% else %}
-        <p class="text-sm opacity-70">No current book selected.</p>
-    {% endif %}
+    <c-current_book_card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :rate_form="rate_form" :is_admin="is_admin" />
     <div class="flex gap-2">
         <a href="{% url 'book_club_books_list' book_club.id %}"
            class="btn btn-outline btn-sm">View Book History</a>

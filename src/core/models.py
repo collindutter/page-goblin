@@ -523,9 +523,9 @@ class BookClub(TimestampedModel):
             )
         )
 
-        # Get meeting and reading status for current book (sync operations)
+        # Get meeting and rating for current book (sync operations)
         current_book_meeting = None
-        user_reading_status = None
+        user_rating = None
         if current_book:
             # Get the meeting for the current book (using sync query)
             upcoming_meeting = (
@@ -551,19 +551,21 @@ class BookClub(TimestampedModel):
                     .first()
                 )
 
-            # Get user's reading status for the current book
-            if current_book:
-                try:
-                    user_reading_status = BookClubRating.objects.get(
-                        book_club=self,
-                        book=current_book,
-                        rated_by_user=request.user,
-                    )
-                except BookClubRating.DoesNotExist:
-                    user_reading_status = None
+            # Get user's rating for the current book (only if they have a rating value)
+            try:
+                rating_obj = BookClubRating.objects.get(
+                    book_club=self,
+                    book=current_book,
+                    rated_by_user=request.user,
+                )
+                # Only set user_rating if there's an actual rating value
+                if rating_obj.rating is not None:
+                    user_rating = rating_obj
+            except BookClubRating.DoesNotExist:
+                user_rating = None
 
         # Initialize forms for rating
-        initial_rating = user_reading_status.rating if user_reading_status and user_reading_status.rating else None
+        initial_rating = user_rating.rating if user_rating else None
         rate_form = RateBookForm(initial={"rating": initial_rating})
 
         # Get reading history with ratings
@@ -602,7 +604,7 @@ class BookClub(TimestampedModel):
             "most_recent_closed_poll": most_recent_closed_poll,
             "upcoming_meetings": upcoming_meetings,
             "current_book_meeting": current_book_meeting,
-            "user_reading_status": user_reading_status,
+            "user_rating": user_rating,
             "rate_form": rate_form,
             "reading_history": reading_history,
             "available_books": available_books,

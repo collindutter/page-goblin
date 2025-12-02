@@ -85,9 +85,9 @@ urlpatterns = [
     path("book-clubs/<str:book_club_id>/books/add/", book_add_view, name="book_add"),
     path("book-clubs/<str:book_club_id>/config/", book_club_config_view, name="book_club_config"),
     path(
-        "book-clubs/<str:book_club_id>/current-book-status/",
+        "book-clubs/<str:book_club_id>/current-book-rating/",
         update_current_book_status_view,
-        name="update_current_book_status",
+        name="current_book_rating",
     ),
     path(
         "book-clubs/<str:book_club_id>/meetings/<str:meeting_id>/rate/",

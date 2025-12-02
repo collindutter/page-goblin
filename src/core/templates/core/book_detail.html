@@ -69,7 +69,7 @@
                         <button type="submit" class="btn btn-primary btn-sm">Submit Rating</button>
                     </form>
                 </div>
-            {% elif user_rating %}
+            {% elif user_rating and user_rating.rating %}
                 <div class="p-4 rounded-lg border bg-success/10 border-success/30">
                     <div class="flex gap-2 items-center">
                         <svg xmlns="http://www.w3.org/2000/svg"
@@ -79,13 +79,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
                             </path>
                         </svg>
-                        <span class="text-sm">
-                            {% if user_rating.rating %}
-                                You rated this book <strong>{{ user_rating.rating }}/5</strong>
-                            {% else %}
-                                You marked this book as read
-                            {% endif %}
-                        </span>
+                        <span class="text-sm">You rated this book <strong>{{ user_rating.rating }}/5</strong></span>
                     </div>
                 </div>
             {% endif %}
@@ -102,11 +96,7 @@
                                     {% endif %}
                                 </div>
                                 <div class="text-right">
-                                    {% if rating.rating %}
-                                        <span class="font-semibold text-primary">{{ rating.rating }}/5</span>
-                                    {% else %}
-                                        <span class="badge badge-sm badge-ghost">Read (no rating)</span>
-                                    {% endif %}
+                                    {% if rating.rating %}<span class="font-semibold text-primary">{{ rating.rating }}/5</span>{% endif %}
                                 </div>
                             </li>
                         {% endfor %}
