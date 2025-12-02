@@ -530,10 +530,10 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: str) -> 
         # Handle PATCH: Update/create rating
         # Parse PATCH data from request body (request.POST is empty for PATCH requests)
         try:
-            data = QueryDict(request.body)
-        except UnicodeDecodeError:
+            data = json.loads(request.body)
+        except (json.JSONDecodeError, UnicodeDecodeError):
             messages.error(request, "Invalid request data.")
-            data = QueryDict()
+            data = {}
 
         form = CurrentBookStatusForm(data)
         if not form.is_valid():
