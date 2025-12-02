@@ -17,7 +17,7 @@
     <label class="floating-label {% if attrs.errors %}validator{% endif %}">
         <textarea {% if attrs.required %}required{% endif %}
                   {% if attrs.rows %}rows="{{ attrs.rows }}"{% endif %}
-                  class="textarea"
+                  class="w-full textarea"
                   name="{{ attrs.name }}"
                   {% if attrs.readonly %}readonly{% endif %}
                   id="{{ attrs.id }}"
@@ -38,7 +38,7 @@
            type="hidden">
 {% elif attrs.type == "select" %}
     <label class="floating-label {% if attrs.errors %}validator{% endif %}">
-        <select id="{{ attrs.id }}" name="{{ attrs.name }}" class="select">
+        <select id="{{ attrs.id }}" name="{{ attrs.name }}" class="w-full select">
             {% for option in attrs.choices %}
                 <option {% if option.0 == attrs.value %}selected{% endif %}
                         value="{{ option.0 }}">{{ option.1 }}</option>
@@ -57,7 +57,7 @@
         <input {% if attrs.required %}required{% endif %}
                name="{{ attrs.name }}"
                {% if attrs.placeholder %}placeholder="{{ attrs.placeholder }}"{% endif %}
-               class="input"
+               class="w-full input"
                id="{{ attrs.id }}"
                {% if attrs.readonly %}readonly{% endif %}
                {% if attrs.disabled %}disabled{% endif %}
