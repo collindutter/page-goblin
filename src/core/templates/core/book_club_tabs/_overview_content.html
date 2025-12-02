@@ -1,8 +1,8 @@
 <div class="flex flex-col gap-4">
     {# Current Book #}
     <h2 class="text-xl font-semibold">Current Book</h2>
-    <c-current_book_card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :rate_form="rate_form" :is_admin="is_admin" />
+    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :rate_form="rate_form" :is_admin="is_admin" />
     {# Recent Activity #}
     <h2 class="text-xl font-semibold">Recent Activity</h2>
-    <c-activity_feed :activities="recent_activities" />
+    <c-activity-feed :activities="recent_activities" />
 </div>

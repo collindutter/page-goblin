@@ -528,7 +528,14 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: str) -> 
             messages.info(request, "You haven't rated this book yet.")
     else:
         # Handle PATCH: Update/create rating
-        form = CurrentBookStatusForm(request.POST)
+        # Parse PATCH data from request body (request.POST is empty for PATCH requests)
+        try:
+            data = QueryDict(request.body)
+        except UnicodeDecodeError:
+            messages.error(request, "Invalid request data.")
+            data = QueryDict()
+
+        form = CurrentBookStatusForm(data)
         if not form.is_valid():
             for errors in form.errors.values():
                 for error in errors:
@@ -551,7 +558,7 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: str) -> 
 
     # Return updated overview content
     context = book_club.get_detail_context(request, membership)
-    return TemplateResponse(request, "core/book_club_tabs/_overview_content.html", context)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 @require_GET
