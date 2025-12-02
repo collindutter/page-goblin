@@ -47,7 +47,7 @@
                     {% endif %}
                     {# Auto-submitting Rating #}
                     <form method="post"
-                          data-on:change="$rating = $event.target.value; @patch('{% url 'update_current_book_status' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
+                          data-on:change="$rating = evt.target.value; @patch('{% url 'update_current_book_status' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
                           class="flex gap-2 items-center">
                         {% csrf_token %}
                         {{ rate_form.rating }}
