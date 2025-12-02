@@ -11,7 +11,7 @@
                     {% if next_meeting.meeting_location %}<div>📍 {{ next_meeting.meeting_location }}</div>{% endif %}
                     <div>👤 Led by {{ next_meeting.in_charge_user.username }}</div>
                 </div>
-                <div class="card-actions">
+                <div class="justify-end card-actions">
                     <div class="dropdown dropdown-end">
                         <label tabindex="0" class="btn btn-sm btn-outline">
                             <svg xmlns="http://www.w3.org/2000/svg"
@@ -78,7 +78,7 @@
                         <div>{{ proposal.time_start|time:"g:i A" }} - {{ proposal.time_end|time:"g:i A" }}</div>
                         <div>Created by {{ proposal.created_by.username }}</div>
                     </div>
-                    <div class="card-actions">
+                    <div class="justify-end card-actions">
                         <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
                            class="btn btn-xs btn-primary">Mark Availability</a>
                     </div>
