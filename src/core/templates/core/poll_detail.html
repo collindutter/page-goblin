@@ -174,7 +174,7 @@
                     </div>
                 </div>
             {% endfor %}
-            <div class="card-actions">
+            <div class="justify-end card-actions">
                 <form method="post"
                       action="{% url 'poll_change_vote' book_club.id poll.id %}">
                     {% csrf_token %}
