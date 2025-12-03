@@ -45,8 +45,10 @@ class User(AbstractUser):
     """Custom user model extending Django's AbstractUser.
 
     This is the authentication user model for the entire application.
-    Currently adds no additional fields beyond AbstractUser defaults.
+    Adds Goodreads profile URL to allow members to share their reading profiles.
     """
+
+    goodreads_url = models.URLField(blank=True, max_length=500)
 
 
 class BookClubQuerySet(models.QuerySet):
