@@ -855,6 +855,47 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
     return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
 
+def _calculate_option_statistics(poll: BookClubPoll, winner: BookClubPollOption | None, total_votes: int) -> list[dict]:
+    """Calculate comprehensive vote statistics for all poll options.
+
+    Args:
+        poll: The poll to calculate statistics for
+        winner: The winning option (if any)
+        total_votes: Total number of votes cast
+
+    Returns:
+        List of dictionaries containing option statistics, sorted by first choice votes
+    """
+    option_stats = []
+
+    for option in poll.options.all():
+        # Count votes at rank 1 (first choice)
+        first_choice_count = option.vote_options.filter(rank=1).count()
+        first_choice_percentage = (first_choice_count / total_votes * 100) if total_votes > 0 else 0
+
+        # Get vote breakdown by rank
+        vote_breakdown = option.get_vote_breakdown()
+
+        # Total mentions (any rank)
+        total_mentions = sum(len(voters) for voters in vote_breakdown.values())
+
+        option_stats.append(
+            {
+                "option": option,
+                "first_choice_votes": first_choice_count,
+                "first_choice_percentage": first_choice_percentage,
+                "total_mentions": total_mentions,
+                "vote_breakdown": vote_breakdown,
+                "is_winner": winner and option.id == winner.id,
+            }
+        )
+
+    # Sort by first choice votes descending, then by option_index
+    option_stats.sort(key=lambda x: (-x["first_choice_votes"], x["option"].option_index))
+
+    return option_stats
+
+
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
@@ -876,12 +917,21 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
     # Process poll status transitions (draft→active/cancelled, active→closed)
     BookClubPoll.objects.filter(book_club=book_club).process_status_transitions()
 
-    # Get the poll with prefetched options
-    poll = get_object_or_404(
-        BookClubPoll.objects.with_options(),
-        id=poll_id,
-        book_club=book_club,
-    )
+    # Get the poll with appropriate prefetch based on status
+    # Use enhanced prefetch for closed polls to display comprehensive vote results
+    poll_base = get_object_or_404(BookClubPoll, id=poll_id, book_club=book_club)
+    if poll_base.is_closed():
+        poll = get_object_or_404(
+            BookClubPoll.objects.with_vote_statistics(),
+            id=poll_id,
+            book_club=book_club,
+        )
+    else:
+        poll = get_object_or_404(
+            BookClubPoll.objects.with_options(),
+            id=poll_id,
+            book_club=book_club,
+        )
 
     # Check if user has voted
     has_voted = poll.has_user_voted(user)
@@ -912,6 +962,15 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             if winner_option:
                 winner_votes = winner_option.vote_count
                 winner_percentage = (winner_votes / total_votes) * 100 if winner_votes else 0
+
+    # Prepare comprehensive vote results (only for closed polls)
+    option_stats = []
+    if poll.is_closed():
+        # Get total votes if not already calculated
+        if total_votes is None:
+            total_votes = poll.votes.count()
+
+        option_stats = _calculate_option_statistics(poll, winner, total_votes)
 
     # Check voting eligibility
     # Type assertion: we know user is User since @login_required
@@ -979,6 +1038,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "option_form": option_form,
             "config": config,
             "user_suggestions": user_suggestions,
+            "option_stats": option_stats,
         },
     )
 

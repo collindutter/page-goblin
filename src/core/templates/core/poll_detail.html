@@ -139,6 +139,138 @@
                 {% endif %}
             {% endif %}
         </div>
+        {# Comprehensive Vote Results - Only show when poll is closed #}
+        {% if is_closed and not poll.is_cancelled and option_stats %}
+            <div class="flex flex-col gap-4">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-xl font-bold">All Results</h2>
+                    <div class="badge badge-neutral">{{ total_votes }} vote{{ total_votes|pluralize }}</div>
+                </div>
+                {# Results Table #}
+                <div class="overflow-x-auto">
+                    <table class="table table-zebra">
+                        <thead>
+                            <tr>
+                                <th>Book</th>
+                                <th>Suggested By</th>
+                                <th>1st Choice Votes</th>
+                                <th>%</th>
+                                {% if poll.voting_type == "ranked_choice" %}<th>Total Mentions</th>{% endif %}
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for stat in option_stats %}
+                                {# Main row #}
+                                <tr class="{% if stat.is_winner %}bg-success/10{% endif %}">
+                                    <td>
+                                        <div class="flex gap-2 items-center">
+                                            {% if stat.is_winner %}
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                     fill="currentColor"
+                                                     viewBox="0 0 24 24"
+                                                     class="w-5 h-5 text-success">
+                                                    <path d="M5.166 2.621v.858c-1.035.148-2.059.33-3.071.543a.75.75 0 0 0-.584.859 6.753 6.753 0 0 0 6.138 5.6 6.73 6.73 0 0 0 2.743 1.346A6.707 6.707 0 0 1 9.279 15H8.54c-1.036 0-1.875.84-1.875 1.875V19.5h-.75a2.25 2.25 0 0 0-2.25 2.25c0 .414.336.75.75.75h15a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-2.25-2.25h-.75v-2.625c0-1.036-.84-1.875-1.875-1.875h-.739a6.706 6.706 0 0 1-1.112-3.173 6.73 6.73 0 0 0 2.743-1.347 6.753 6.753 0 0 0 6.139-5.6.75.75 0 0 0-.585-.858 47.077 47.077 0 0 0-3.07-.543V2.62a.75.75 0 0 0-.658-.744 49.22 49.22 0 0 0-6.093-.377c-2.063 0-4.096.128-6.093.377a.75.75 0 0 0-.657.744Zm0 2.629c0 1.196.312 2.32.857 3.294A5.266 5.266 0 0 1 3.16 5.337a45.6 45.6 0 0 1 2.006-.343v.256Zm13.5 0v-.256c.674.1 1.343.214 2.006.343a5.265 5.265 0 0 1-2.863 3.207 6.72 6.72 0 0 0 .857-3.294Z">
+                                                    </path>
+                                                </svg>
+                                            {% endif %}
+                                            <div>
+                                                <div class="font-semibold">{{ stat.option.book.title }}</div>
+                                                {% if stat.option.book.author %}<div class="text-sm opacity-70">by {{ stat.option.book.author }}</div>{% endif %}
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if stat.option.added_by_user %}
+                                            {{ stat.option.added_by_user.username }}
+                                            {% if stat.option.added_by_user.first_name or stat.option.added_by_user.last_name %}
+                                                <span class="text-sm opacity-70">({{ stat.option.added_by_user.first_name }} {{ stat.option.added_by_user.last_name }})</span>
+                                            {% endif %}
+                                        {% else %}
+                                            <span class="opacity-50">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="font-semibold">{{ stat.first_choice_votes }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="{% if stat.is_winner %}font-semibold text-success{% endif %}">
+                                            {{ stat.first_choice_percentage|floatformat:1 }}%
+                                        </span>
+                                    </td>
+                                    {% if poll.voting_type == "ranked_choice" %}<td>{{ stat.total_mentions }}</td>{% endif %}
+                                    <td>
+                                        {% if stat.vote_breakdown %}
+                                            <button type="button"
+                                                    onclick="document.getElementById('voters-{{ stat.option.id }}').classList.toggle('hidden'); this.textContent = this.textContent === 'Hide Voters' ? 'View Voters' : 'Hide Voters';"
+                                                    class="btn btn-ghost btn-xs">Hide Voters</button>
+                                        {% else %}
+                                            <span class="text-sm opacity-50">No votes</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {# Voter details row (expanded by default) #}
+                                {% if stat.vote_breakdown %}
+                                    <tr id="voters-{{ stat.option.id }}">
+                                        <td colspan="{% if poll.voting_type == 'ranked_choice' %}6{% else %}5{% endif %}"
+                                            class="bg-base-200">
+                                            <div class="flex flex-col gap-2 py-2">
+                                                {% for rank, voters in stat.vote_breakdown.items %}
+                                                    <div>
+                                                        <span class="text-sm font-semibold">
+                                                            {% if poll.voting_type == "ranked_choice" %}
+                                                                {% if rank == 1 %}
+                                                                    1st Choice
+                                                                {% elif rank == 2 %}
+                                                                    2nd Choice
+                                                                {% elif rank == 3 %}
+                                                                    3rd Choice
+                                                                {% else %}
+                                                                    {{ rank }}th Choice
+                                                                {% endif %}
+                                                                ({{ voters|length }}):
+                                                            {% else %}
+                                                                Voted by:
+                                                            {% endif %}
+                                                        </span>
+                                                        <div class="inline-flex flex-wrap gap-1 ml-2">
+                                                            {% for voter in voters %}
+                                                                <span class="badge badge-sm">
+                                                                    {{ voter.username }}
+                                                                    {% if voter.first_name or voter.last_name %}({{ voter.first_name }} {{ voter.last_name }}){% endif %}
+                                                                </span>
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                {% endfor %}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {# Ranked-choice explanation #}
+                {% if poll.voting_type == "ranked_choice" %}
+                    <div class="alert alert-info">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             fill="none"
+                             viewBox="0 0 24 24"
+                             class="w-6 h-6 stroke-current shrink-0">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                            </path>
+                        </svg>
+                        <div>
+                            <span class="font-semibold">About Ranked-Choice Voting</span>
+                            <p class="text-sm">
+                                This poll used instant-runoff voting. The winner was determined by counting first-choice votes, eliminating the option with the fewest votes, and transferring those votes to the next choice on each ballot. This process repeated until one option had a majority. The table shows the final vote distribution across all ranks.
+                            </p>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
     {% else %}
         {# Poll Active - Show Options and Voting #}
         <div class="flex justify-between items-center">
