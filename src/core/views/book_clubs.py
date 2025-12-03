@@ -483,6 +483,9 @@ def _handle_rating_update(
         rating_value: The rating value (0.5-5.0)
         current_book_meeting: Optional associated meeting
     """
+    # Format rating for display (remove .0 for whole numbers)
+    rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
+
     _rating, created = BookClubRating.objects.create_or_update_rating(
         book=book_club.current_book,  # type: ignore[arg-type]
         book_club=book_club,
@@ -491,9 +494,9 @@ def _handle_rating_update(
         meeting=current_book_meeting,
     )
     if created:
-        messages.success(request, f"Rated '{book_club.current_book.title}' {rating_value}/5!")  # type: ignore[arg-type]
+        messages.success(request, f"Rated '{book_club.current_book.title}' {rating_display}/5!")  # type: ignore[arg-type]
     else:
-        messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_value}/5!")  # type: ignore[arg-type]
+        messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_display}/5!")  # type: ignore[arg-type]
 
 
 @require_http_methods(["PATCH", "DELETE"])

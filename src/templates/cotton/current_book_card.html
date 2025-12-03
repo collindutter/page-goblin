@@ -44,7 +44,7 @@ function clearRatingIfSame(evt, currentRating) {
         </div>
         {% if current_book %}
             {# Rating Section #}
-            <div class="justify-end card-actions" id="reading-status">
+            <div class="card-actions" id="reading-status">
                 {# Auto-submitting Rating with toggle-to-clear #}
                 <form method="post"
                       data-signals:rating="{{ user_rating.rating|default:'' }}"
