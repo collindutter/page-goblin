@@ -522,6 +522,13 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: str) -> 
                 book_club=book_club,
                 rated_by_user=request.user,
             )
+            # Log activity before deleting
+            action.send(
+                request.user,
+                verb="removed rating from",
+                target=rating.book,
+                action_object=book_club,
+            )
             rating.delete()
             messages.success(request, f"Removed your rating for '{book_club.current_book.title}'")
         except BookClubRating.DoesNotExist:
