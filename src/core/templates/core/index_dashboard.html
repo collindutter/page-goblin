@@ -83,7 +83,7 @@
     <div class="flex flex-col gap-4">
         <h2 class="text-2xl font-bold">Your Book Clubs</h2>
         {% if user_clubs %}
-            <div class="flex overflow-x-auto gap-4 md:grid md:overflow-x-visible md:grid-cols-2 lg:grid-cols-3 lg:gap-6 snap-x snap-mandatory md:snap-none">
+            <div class="flex overflow-x-auto gap-4 p-2 md:grid md:overflow-x-visible md:grid-cols-2 md:p-0 lg:grid-cols-3 lg:gap-6 snap-x snap-mandatory md:snap-none">
                 {% for club in user_clubs %}
                     <div class="min-w-[85%] snap-center md:min-w-0">
                         {% with is_admin=club.memberships.all.0.is_admin %}
