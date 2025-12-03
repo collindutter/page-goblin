@@ -20,8 +20,13 @@
         <script src="https://cdn.jsdelivr.net/npm/theme-change@2.0.2/index.js"></script>
         {% compress css %}
             <link rel="stylesheet" href="{% static 'src/global.css' %}" />
-            <link rel="stylesheet" href="{% static 'src/output.css' %}" />
         {% endcompress %}
+        {% comment %}
+            Django Compressor is mangling certain tailwind classes like ratings. Disable for now.
+            https://github.com/django-compressor/django-compressor/issues/1118
+            https://github.com/django-compressor/django-compressor/issues/1075
+        {% endcomment %}
+        <link rel="stylesheet" href="{% static 'src/output.css' %}" />
         <script>
             // Detect and send user's timezone to server (only if not already set)
             const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
