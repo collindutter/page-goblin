@@ -54,7 +54,7 @@ def book_club_list_view(request: HttpRequest) -> HttpResponse:
 
     Shows all book clubs the authenticated user is a member of,
     with manage buttons for clubs where the user is an admin.
-    Redirects to dashboard if user has no book clubs.
+    Always shows join and create club cards.
     """
     username = str(request.user)
     memberships = BookClubMembership.objects.for_user(username).select_related("book_club__current_book")
@@ -66,10 +66,6 @@ def book_club_list_view(request: HttpRequest) -> HttpResponse:
         }
         for membership in memberships
     ]
-
-    # Redirect to dashboard if user has no book clubs
-    if not book_clubs_data:
-        return redirect("index")
 
     return TemplateResponse(
         request,

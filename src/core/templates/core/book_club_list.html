@@ -1,21 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="My Book Clubs" />
-    {% if book_clubs %}
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {% for club_data in book_clubs %}
-                <c-book_club_card :book_club="club_data.book_club" :is_admin="club_data.is_admin" />
-            {% endfor %}
-        </div>
-    {% else %}
-        <div class="py-12 text-center">
-            <h3 class="text-lg font-semibold opacity-70">No Book Clubs Yet</h3>
-            <p class="mt-2 text-sm opacity-50">
-                You're not a member of any book clubs. Create your own or ask an admin to add you to an existing club!
-            </p>
-            <div class="mt-4">
-                <a href="{% url 'book_club_create' %}" class="btn btn-primary">Create Book Club</a>
-            </div>
-        </div>
-    {% endif %}
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {% for club_data in book_clubs %}
+            <c-book_club_card :book_club="club_data.book_club" :is_admin="club_data.is_admin" />
+        {% endfor %}
+        <c-join_club_card />
+        <c-create_club_card />
+    </div>
 {% endblock content %}
