@@ -3510,7 +3510,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             # Log activity for updated rating
             action.send(
                 user,
-                verb="updated rating",
+                verb=f"updated rating to {rating_value}/5 for",
                 target=book,
                 action_object=book_club,
             )
@@ -3526,7 +3526,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         # Log activity for new rating
         action.send(
             user,
-            verb="rated",
+            verb=f"rated {rating_value}/5 for",
             target=book,
             action_object=book_club,
         )
