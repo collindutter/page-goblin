@@ -100,8 +100,8 @@ class Command(BaseCommand):
             if superuser:
                 users.insert(0, superuser)  # Add at the beginning so they're likely to be admin
 
-            # Create 2 book clubs with realistic 6-month history
-            for i in range(2):
+            # Create 4 book clubs with realistic 6-month history
+            for i in range(4):
                 club = self._create_book_club_with_history(i + 1, users, superuser)
                 self.stdout.write(
                     self.style.SUCCESS(f"Created book club '{club.name}' with 6-month history"),
