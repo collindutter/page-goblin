@@ -1,4 +1,3 @@
-<c-vars show_button=True />
 <div class="h-full shadow-sm card bg-base-100">
     <div class="card-body">
         <div class="flex gap-2 justify-between items-start">
@@ -14,11 +13,9 @@
         {% else %}
             <p class="text-sm text-base-content/70">No book selected yet</p>
         {% endif %}
-        {% if show_button %}
-            <div class="justify-start mt-auto card-actions">
-                <a href="{% url 'book_club_detail' book_club.id %}"
-                   class="btn btn-primary btn-sm">View Club</a>
-            </div>
-        {% endif %}
+        <div class="justify-end card-actions">
+            <a href="{% url 'book_club_detail' book_club.id %}"
+               class="btn btn-primary btn-sm">View Club</a>
+        </div>
     </div>
 </div>
