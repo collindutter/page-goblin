@@ -219,7 +219,8 @@ def book_club_detail_view(
         context["members"] = members
         context["add_member_form"] = form
         context["status_choices"] = BookClubMembership.Status
-        return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+        context["active_tab"] = "members"
+        return TemplateResponse(request, "core/book_club_detail.html", context)
 
     # Handle GET request - gather context for ALL tabs
     context = _build_full_page_context(request, book_club, membership)
@@ -376,7 +377,10 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
     membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
     context = book_club.get_detail_context(request, membership)
     context["active_tab"] = "members"
-    context["members"] = BookClubMembership.objects.for_book_club(book_club)
+    members = list(BookClubMembership.objects.for_book_club(book_club))
+    active_cycle = book_club.get_active_cycle()
+    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
+    context["members"] = members
     context["add_member_form"] = AddMemberForm()
     context["status_choices"] = BookClubMembership.Status
 
@@ -415,7 +419,10 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
     # Render members tab with full context
     context = book_club.get_detail_context(request, membership)
     context["active_tab"] = "members"
-    context["members"] = BookClubMembership.objects.for_book_club(book_club)
+    members = list(BookClubMembership.objects.for_book_club(book_club))
+    active_cycle = book_club.get_active_cycle()
+    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
+    context["members"] = members
     context["add_member_form"] = AddMemberForm()
     context["status_choices"] = BookClubMembership.Status
 
@@ -460,11 +467,14 @@ def update_member_status_view(request: HttpRequest, book_club_id: str, membershi
     membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
     context = book_club.get_detail_context(request, membership)
     context["active_tab"] = "members"
-    context["members"] = BookClubMembership.objects.for_book_club(book_club)
+    members = list(BookClubMembership.objects.for_book_club(book_club))
+    active_cycle = book_club.get_active_cycle()
+    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
+    context["members"] = members
     context["add_member_form"] = AddMemberForm()
     context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 def _handle_rating_update(
@@ -1013,7 +1023,7 @@ def cycle_membership_update_view(request: HttpRequest, book_club_id: str, member
     context["members"] = members
     context["add_member_form"] = AddMemberForm()
     context["status_choices"] = BookClubMembership.Status
-    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 def _add_cycle_status_to_members(members: list[BookClubMembership], active_cycle: BookClubCycle | None) -> int:
@@ -1087,7 +1097,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpRespo
         context["members"] = members
         context["add_member_form"] = form
         context["status_choices"] = BookClubMembership.Status
-        return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+        return TemplateResponse(request, "core/book_club_detail.html", context)
 
     # GET request - show members tab
     context = book_club.get_detail_context(request, membership)
@@ -1106,7 +1116,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpRespo
         context["add_member_form"] = AddMemberForm()
         context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 @require_http_methods(["GET", "POST"])
