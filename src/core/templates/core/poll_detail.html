@@ -174,11 +174,8 @@
                 {% endfor %}
             </div>
             <div class="justify-end card-actions">
-                <form method="post"
-                      action="{% url 'poll_change_vote' book_club.id poll.id %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-warning">Change Vote</button>
-                </form>
+                <a href="{% url 'poll_vote_edit' book_club.id poll.id %}"
+                   class="btn btn-warning">Change Vote</a>
             </div>
         {% endif %}
         {# Not Eligible to Vote - Show Warning #}
