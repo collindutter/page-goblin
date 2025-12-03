@@ -156,7 +156,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
 def profile_view(request: HttpRequest) -> TemplateResponse:
     """Render the user profile page and handle profile updates.
 
-    GET: Display user profile with editable form for username, first name, and last name.
+    GET: Display user profile with editable form for username, first name, last name, and Goodreads profile.
     POST: Process form submission and update user profile.
 
     Returns a full page on GET or partial update on POST via Datastar.
@@ -176,10 +176,11 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
                     },
                 )
 
-            # Update user's username, first name, and last name
+            # Update user's username, first name, last name, and Goodreads profile
             request.user.username = new_username
             request.user.first_name = form.cleaned_data["first_name"]
             request.user.last_name = form.cleaned_data["last_name"]
+            request.user.goodreads_url = form.cleaned_data["goodreads_profile"]
             request.user.save()
             messages.success(request, "Profile updated successfully!")
 
@@ -211,6 +212,7 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
             "username": request.user.username,
             "first_name": request.user.first_name,
             "last_name": request.user.last_name,
+            "goodreads_profile": request.user.goodreads_url,
         }
     )
 

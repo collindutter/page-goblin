@@ -1007,7 +1007,7 @@ class CurrentBookStatusForm(forms.Form):
 class UserProfileForm(forms.Form):
     """Form for updating user profile information.
 
-    Allows users to modify their username, first name, and last name.
+    Allows users to modify their username, first name, last name, and Goodreads profile URL.
     Username must be unique across all users.
     """
 
@@ -1036,6 +1036,16 @@ class UserProfileForm(forms.Form):
             "max_length": "Last name cannot exceed 150 characters.",
         },
         widget=forms.TextInput(attrs={"placeholder": "Last name"}),
+    )
+    goodreads_profile = forms.URLField(
+        max_length=500,
+        required=False,
+        help_text="Your Goodreads profile URL",
+        error_messages={
+            "max_length": "URL cannot exceed 500 characters.",
+            "invalid": "Please enter a valid URL.",
+        },
+        widget=forms.URLInput(attrs={"placeholder": "https://www.goodreads.com/user/show/123456"}),
     )
 
 
