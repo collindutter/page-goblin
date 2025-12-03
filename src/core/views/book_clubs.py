@@ -208,18 +208,13 @@ def book_club_detail_view(
             user = form.cleaned_data["username"]
             book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
             messages.success(request, f"{user.username} added to the book club!")
+        else:
+            # Add form errors to messages
+            for error_list in form.errors.values():
+                for error in error_list:
+                    messages.error(request, str(error))
 
-        # Return partial update for datastar
-        context = book_club.get_detail_context(request, membership)
-
-        # Add cycle status to members
-        members = list(BookClubMembership.objects.for_book_club(book_club))
-        active_cycle = book_club.get_active_cycle()
-        context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
-        context["members"] = members
-        context["add_member_form"] = form
-        context["status_choices"] = BookClubMembership.Status
-        return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+        return redirect("book_club_detail", book_club_id=book_club.id)
 
     # Handle GET request - gather context for ALL tabs
     context = _build_full_page_context(request, book_club, membership)
@@ -348,8 +343,8 @@ def join_book_club_link_view(request: HttpRequest, shortcode: str) -> HttpRespon
 @require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
-    """Handle granting admin privileges via datastar.
+def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str) -> HttpResponse:
+    """Handle granting admin privileges.
 
     Uses the membership_id from the URL to grant admin privileges.
     """
@@ -371,23 +366,14 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
     except BookClubMembership.DoesNotExist:
         messages.error(request, "Member not found.")
 
-    # Render members tab with full context
-    username = str(request.user)
-    membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
-    context = book_club.get_detail_context(request, membership)
-    context["active_tab"] = "members"
-    context["members"] = BookClubMembership.objects.for_book_club(book_club)
-    context["add_member_form"] = AddMemberForm()
-    context["status_choices"] = BookClubMembership.Status
-
-    return TemplateResponse(request, "core/book_club_detail.html", context)
+    return redirect("book_club_detail", book_club_id=book_club_id)
 
 
 @require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
-    """Handle removing admin privileges via datastar.
+def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: str) -> HttpResponse:
+    """Handle removing admin privileges.
 
     Uses the membership_id from the URL to remove admin privileges.
     """
@@ -412,21 +398,14 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
     except BookClubMembership.DoesNotExist:
         messages.error(request, "Member not found.")
 
-    # Render members tab with full context
-    context = book_club.get_detail_context(request, membership)
-    context["active_tab"] = "members"
-    context["members"] = BookClubMembership.objects.for_book_club(book_club)
-    context["add_member_form"] = AddMemberForm()
-    context["status_choices"] = BookClubMembership.Status
-
-    return TemplateResponse(request, "core/book_club_detail.html", context)
+    return redirect("book_club_detail", book_club_id=book_club_id)
 
 
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def update_member_status_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
-    """Handle updating member status via datastar.
+def update_member_status_view(request: HttpRequest, book_club_id: str, membership_id: str) -> HttpResponse:
+    """Handle updating member status.
 
     Uses the membership_id from the URL and status from request body.
     """
@@ -455,16 +434,7 @@ def update_member_status_view(request: HttpRequest, book_club_id: str, membershi
         else:
             messages.error(request, "Invalid status value.")
 
-    # Render members tab with full context
-    username = str(request.user)
-    membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
-    context = book_club.get_detail_context(request, membership)
-    context["active_tab"] = "members"
-    context["members"] = BookClubMembership.objects.for_book_club(book_club)
-    context["add_member_form"] = AddMemberForm()
-    context["status_choices"] = BookClubMembership.Status
-
-    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+    return redirect("book_club_detail", book_club_id=book_club_id)
 
 
 def _handle_rating_update(
@@ -956,19 +926,13 @@ def cycle_reset_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
 @require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def cycle_membership_update_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
+def cycle_membership_update_view(request: HttpRequest, book_club_id: str, membership_id: str) -> HttpResponse:
     """Update a member's cycle status to explicit in_cycle state.
 
     Requires admin permission. Expects JSON body with {"in_cycle": true/false}.
-    Returns full members tab for datastar merging.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     membership = get_object_or_404(BookClubMembership, id=membership_id, book_club=book_club)
-    current_user_membership = get_object_or_404(
-        BookClubMembership,
-        user=request.user,
-        book_club=book_club,
-    )
 
     # Parse JSON body
     try:
@@ -1002,18 +966,7 @@ def cycle_membership_update_view(request: HttpRequest, book_club_id: str, member
     except json.JSONDecodeError:
         messages.error(request, "Invalid JSON in request body.")
 
-    # Return full members tab view for datastar merging
-    context = book_club.get_detail_context(request, current_user_membership)
-    context["active_tab"] = "members"
-
-    # Add cycle status to members
-    members = list(BookClubMembership.objects.for_book_club(book_club))
-    active_cycle = book_club.get_active_cycle()
-    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
-    context["members"] = members
-    context["add_member_form"] = AddMemberForm()
-    context["status_choices"] = BookClubMembership.Status
-    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+    return redirect("book_club_detail", book_club_id=book_club_id)
 
 
 def _add_cycle_status_to_members(members: list[BookClubMembership], active_cycle: BookClubCycle | None) -> int:
@@ -1049,7 +1002,7 @@ def _add_cycle_status_to_members(members: list[BookClubMembership], active_cycle
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpResponseForbidden | TemplateResponse:
+def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     """Handle Members tab with full management interface.
 
     GET: Display members list with management UI for admins
@@ -1075,38 +1028,17 @@ def book_club_members_view(request: HttpRequest, book_club_id: str) -> HttpRespo
             user = form.cleaned_data["username"]
             book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
             messages.success(request, f"{user.username} added to the book club!")
+        else:
+            # Add form errors to messages
+            for error_list in form.errors.values():
+                for error in error_list:
+                    messages.error(request, str(error))
 
-        # Return partial update for datastar
-        context = book_club.get_detail_context(request, membership)
-        context["active_tab"] = "members"
+        return redirect("book_club_detail", book_club_id=book_club.id)
 
-        # Add cycle status to members
-        members = list(BookClubMembership.objects.for_book_club(book_club))
-        active_cycle = book_club.get_active_cycle()
-        context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
-        context["members"] = members
-        context["add_member_form"] = form
-        context["status_choices"] = BookClubMembership.Status
-        return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
-
-    # GET request - show members tab
-    context = book_club.get_detail_context(request, membership)
-    context["active_tab"] = "members"
-
-    # Override members with full membership objects (needed for admin actions)
-    members = list(BookClubMembership.objects.for_book_club(book_club))
-
-    # Add cycle status to each member
-    active_cycle = book_club.get_active_cycle()
-    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
-    context["members"] = members
-
-    # Add admin-specific context
-    if is_admin:
-        context["add_member_form"] = AddMemberForm()
-        context["status_choices"] = BookClubMembership.Status
-
-    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+    # GET request - show full page
+    context = _build_full_page_context(request, book_club, membership)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 @require_http_methods(["GET", "POST"])

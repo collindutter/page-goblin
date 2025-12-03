@@ -13,7 +13,7 @@ from datastar_py.django import ServerSentEventGenerator as SSE
 from datastar_py.django import datastar_response, read_signals
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
@@ -452,15 +452,13 @@ def meeting_proposal_availability_update_view(
     request: HttpRequest,
     book_club_id: str,
     proposal_id: str,
-) -> TemplateResponse | JsonResponse:
-    """Handle datastar updates to user availability for a meeting proposal.
+) -> HttpResponse:
+    """Handle updates to user availability for a meeting proposal.
 
     Expects datastar signal:
     - datetimes: Array of ISO format datetime strings (single or multiple)
 
     Sets all selected slots to the same level based on the first cell (cycles 0 → 1 → 2 → 0).
-
-    Returns updated availability grid HTML for immediate feedback. SSE stream provides updates to other users.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
@@ -468,16 +466,19 @@ def meeting_proposal_availability_update_view(
     try:
         signals = read_signals(request)
         if not signals:
-            return JsonResponse({"error": "No signals received"}, status=400)
+            messages.error(request, "No signals received")
+            return redirect("meeting_proposal_detail", book_club_id=book_club_id, proposal_id=proposal_id)
 
         datetimes_list = signals.get("datetimes")
         if not datetimes_list or not isinstance(datetimes_list, list):
-            return JsonResponse({"error": "Missing datetimes signal"}, status=400)
+            messages.error(request, "Missing datetimes signal")
+            return redirect("meeting_proposal_detail", book_club_id=book_club_id, proposal_id=proposal_id)
 
         # Filter out empty strings or invalid values
         datetimes_list = [dt for dt in datetimes_list if dt and isinstance(dt, str)]
         if not datetimes_list:
-            return JsonResponse({"error": "No valid datetimes provided"}, status=400)
+            messages.error(request, "No valid datetimes provided")
+            return redirect("meeting_proposal_detail", book_club_id=book_club_id, proposal_id=proposal_id)
 
         # Get the level for the first datetime to determine what level to set for all
         first_dt_str = datetimes_list[0]
@@ -505,20 +506,17 @@ def meeting_proposal_availability_update_view(
         # Bulk update/create availability records
         # View is login_required so request.user is guaranteed to be a User instance
         if not isinstance(request.user, User):
-            return JsonResponse({"error": "Authentication required"}, status=401)
+            messages.error(request, "Authentication required")
+            return redirect("meeting_proposal_detail", book_club_id=book_club_id, proposal_id=proposal_id)
         _bulk_update_availabilities(proposal, request.user, parsed_datetimes, next_level)
 
-        # Prepare context and return updated view
-        context = _build_proposal_context(request, book_club, proposal)
-        return TemplateResponse(
-            request,
-            "core/meetings/meeting_proposal_detail.html",
-            context,
-        )
+        messages.success(request, "Availability updated successfully")
+        return redirect("meeting_proposal_detail", book_club_id=book_club_id, proposal_id=proposal_id)
 
     except (json.JSONDecodeError, ValueError, KeyError) as e:
         logger.exception("Error updating availability")
-        return JsonResponse({"error": str(e)}, status=400)
+        messages.error(request, f"Error updating availability: {e}")
+        return redirect("meeting_proposal_detail", book_club_id=book_club_id, proposal_id=proposal_id)
 
 
 @require_POST
