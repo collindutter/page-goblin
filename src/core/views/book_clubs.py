@@ -380,7 +380,7 @@ def grant_admin_view(request: HttpRequest, book_club_id: str, membership_id: str
     context["add_member_form"] = AddMemberForm()
     context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 @require_http_methods(["PATCH"])
@@ -419,7 +419,7 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
     context["add_member_form"] = AddMemberForm()
     context["status_choices"] = BookClubMembership.Status
 
-    return TemplateResponse(request, "core/book_club_tabs/_members_content.html", context)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
 @require_POST
