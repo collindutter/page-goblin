@@ -87,7 +87,7 @@
                                 </div>
                             {% endif %}
                         </div>
-                        <div class="flex-col justify-end card-actions">
+                        <div class="justify-end card-actions">
                             <a href="{% url 'poll_detail' book_club.id poll_data.poll.id %}"
                                class="btn btn-outline btn-sm">View Details</a>
                             {% if is_admin and poll_data.winner and poll_data.poll.id == most_recent_poll_id and not poll_data.poll.is_cancelled %}
