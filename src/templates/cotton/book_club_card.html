@@ -1,5 +1,5 @@
-<div class="shadow-sm card bg-base-100">
-    <div class="card-body">
+<div class="h-full shadow-sm card bg-base-100">
+    <div class="flex flex-col card-body">
         <div class="flex gap-2 justify-between items-start">
             <h3 class="text-xl card-title">{{ book_club.name }}</h3>
             {% if is_admin %}<div class="badge badge-primary badge-sm">Admin</div>{% endif %}
@@ -13,7 +13,7 @@
         {% else %}
             <p class="text-sm text-base-content/70">No book selected yet</p>
         {% endif %}
-        <div class="justify-end card-actions">
+        <div class="justify-end mt-auto card-actions">
             <a href="{% url 'book_club_detail' book_club.id %}"
                class="btn btn-primary btn-sm">View Club</a>
         </div>
