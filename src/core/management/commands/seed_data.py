@@ -413,6 +413,8 @@ class Command(BaseCommand):
                 rating_value = max(0.5, min(5.0, rating_value))  # Clamp to valid range
 
             BookClubRating.objects.create(
+                book_club=meeting.book_club,
+                book=meeting.book,
                 meeting=meeting,
                 rated_by_user=rater,
                 rating=rating_value,
