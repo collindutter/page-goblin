@@ -55,7 +55,6 @@ from core.views.polls import (
     delete_poll_option_view,
     edit_poll_option_view,
     poll_cancel_view,
-    poll_change_vote_view,
     poll_close_early_view,
     poll_create_view,
     poll_detail_view,
@@ -66,6 +65,7 @@ from core.views.polls import (
     poll_suggestor_toggle_view,
     poll_toggle_selection_mode_view,
     poll_update_closing_time_view,
+    poll_vote_edit_view,
     poll_vote_view,
 )
 
@@ -147,9 +147,9 @@ urlpatterns = [
     ),
     path("book-clubs/<str:book_club_id>/polls/<str:poll_id>/vote/", poll_vote_view, name="poll_vote"),
     path(
-        "book-clubs/<str:book_club_id>/polls/<str:poll_id>/change-vote/",
-        poll_change_vote_view,
-        name="poll_change_vote",
+        "book-clubs/<str:book_club_id>/polls/<str:poll_id>/vote/edit/",
+        poll_vote_edit_view,
+        name="poll_vote_edit",
     ),
     path(
         "book-clubs/<str:book_club_id>/polls/<str:poll_id>/finalize/",

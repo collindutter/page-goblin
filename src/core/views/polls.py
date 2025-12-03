@@ -913,16 +913,13 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
                 winner_votes = winner_option.vote_count
                 winner_percentage = (winner_votes / total_votes) * 100 if winner_votes else 0
 
-    # Check if we're in editing mode
-    is_editing = request.GET.get("editing") == "true"
-
     # Check voting eligibility
     # Type assertion: we know user is User since @login_required
     can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
 
-    # Create vote form for active polls where user hasn't voted OR is editing
+    # Create vote form for active polls where user hasn't voted
     vote_form = None
-    show_voting_form = poll.is_active() and (not has_voted or is_editing) and can_vote
+    show_voting_form = poll.is_active() and not has_voted and can_vote
     if show_voting_form:
         # Type assertion: we know user is User since @login_required
         vote_form = VoteForm(poll=poll, user=user)  # type: ignore[arg-type]
@@ -975,13 +972,93 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "total_votes": total_votes,
             "winner_percentage": winner_percentage,
             "vote_form": vote_form,
-            "is_editing": is_editing,
+            "is_editing": False,
             "can_vote": can_vote,
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": can_add_option,
             "option_form": option_form,
             "config": config,
             "user_suggestions": user_suggestions,
+        },
+    )
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def poll_vote_edit_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+    """Render the poll detail page in editing mode to change an existing vote.
+
+    Shows poll information with the voting form pre-populated with the user's current vote.
+    Only accessible to members who have already voted in an active poll.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+    user = request.user
+
+    # Get the poll with prefetched options
+    poll = get_object_or_404(
+        BookClubPoll.objects.with_options(),
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    # Validate poll is active
+    if not poll.is_active():
+        messages.error(request, "This poll is closed and votes can no longer be changed.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Check if user has voted
+    if not poll.has_user_voted(user):
+        messages.warning(request, "You have not voted in this poll yet.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Get user's existing vote
+    user_vote = poll.get_user_vote(user)
+    user_ranked_options = user_vote.get_ranked_options() if user_vote else []
+
+    # Check voting eligibility
+    can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
+
+    # Create vote form pre-populated with existing vote
+    vote_form = VoteForm(poll=poll, user=user) if can_vote else None  # type: ignore[arg-type]
+
+    # Get book club configuration
+    config = book_club.get_configuration()
+
+    return TemplateResponse(
+        request,
+        "core/poll_detail.html",
+        {
+            "book_club": book_club,
+            "poll": poll,
+            "is_admin": membership.is_admin,
+            "membership": membership,
+            "status_choices": BookClubMembership.Status,
+            "has_voted": True,
+            "user_vote": user_vote,
+            "user_ranked_options": user_ranked_options,
+            "is_active": poll.is_active(),
+            "is_closed": poll.is_closed(),
+            "is_accepting_suggestions": poll.is_accepting_suggestions(),
+            "has_started": poll.has_started(),
+            "winner": None,
+            "winner_votes": None,
+            "total_votes": None,
+            "winner_percentage": None,
+            "vote_form": vote_form,
+            "is_editing": True,
+            "can_vote": can_vote,
+            "voting_ineligibility_reason": voting_ineligibility_reason,
+            "can_add_option": False,
+            "option_form": None,
+            "config": config,
+            "user_suggestions": [],
         },
     )
 
@@ -1046,38 +1123,6 @@ def poll_vote_view(request: HttpRequest, book_club_id: str, poll_id: str) -> Htt
             messages.error(request, f"{field}: {error}")
 
     return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
-
-
-@require_POST
-@login_required
-@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def poll_change_vote_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
-    """Handle changing an existing vote.
-
-    Redirects to poll detail in editing mode to allow re-voting.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    user = request.user
-
-    # Get the poll
-    poll = get_object_or_404(
-        BookClubPoll.objects.with_options(),
-        id=poll_id,
-        book_club=book_club,
-    )
-
-    # Validate poll is active
-    if not poll.is_active():
-        messages.error(request, "This poll is closed and votes can no longer be changed.")
-        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
-
-    # Check if user has voted
-    if not poll.has_user_voted(user):
-        messages.warning(request, "You have not voted in this poll yet.")
-        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
-
-    # Redirect to poll detail with editing mode
-    return redirect(f"{request.path.replace('/change-vote', '')}?editing=true")
 
 
 @require_POST
