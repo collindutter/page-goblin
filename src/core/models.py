@@ -2121,6 +2121,14 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         """
         return self.get_queryset().with_options()
 
+    def with_vote_statistics(self) -> BookClubPollQuerySet:
+        """Get queryset with vote data eagerly loaded for displaying results.
+
+        Returns:
+            Queryset with votes, voters, vote options, and poll options prefetched.
+        """
+        return self.get_queryset().with_vote_statistics()
+
     def create_with_books(
         self,
         book_club: BookClub,
