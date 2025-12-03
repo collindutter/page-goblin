@@ -103,8 +103,8 @@
                                 <div>👤 {{ meeting.in_charge_user.username }}</div>
                             </div>
                             <div class="justify-end card-actions">
-                                <a href="{% url 'book_club_books_list' book_club.id %}"
-                                   class="btn btn-outline btn-sm">View Ratings</a>
+                                <a href="{% url 'book_detail' book_club.id meeting.book.id %}"
+                                   class="btn btn-outline btn-sm">View Book</a>
                             </div>
                         </div>
                     </div>
