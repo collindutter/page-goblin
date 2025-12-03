@@ -106,22 +106,6 @@
                 {% endif %}
             </div>
         </div>
-        {% if meetings %}
-            <div class="flex flex-col gap-4">
-                <h2 class="text-xl font-semibold">Meeting History</h2>
-                <ul class="shadow list bg-base-100 rounded-box">
-                    {% for meeting in meetings %}
-                        <li class="list-row">
-                            <div>
-                                <div class="font-semibold">📅 {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
-                                {% if meeting.meeting_location %}<div class="text-sm opacity-70">📍 {{ meeting.meeting_location }}</div>{% endif %}
-                                <div class="text-sm opacity-70">Led by: {{ meeting.in_charge_user.username }}</div>
-                            </div>
-                        </li>
-                    {% endfor %}
-                </ul>
-            </div>
-        {% endif %}
         {% if poll_options %}
             <div class="flex flex-col gap-4">
                 <h2 class="text-xl font-semibold">Poll History</h2>
