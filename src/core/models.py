@@ -2057,6 +2057,21 @@ class BookClubPollQuerySet(models.QuerySet):
             ),
         )
 
+    def with_vote_statistics(self) -> Self:
+        """Eagerly load all vote data for displaying comprehensive results.
+
+        Returns:
+            Queryset with votes, voters, vote options, and poll options prefetched.
+        """
+        return self.prefetch_related(
+            models.Prefetch(
+                "votes",
+                queryset=BookClubPollVote.objects.select_related("user").prefetch_related("vote_options__option__book"),
+            ),
+            "options__book",
+            "options__added_by_user",
+        )
+
     def closed(self) -> Self:
         """Filter to closed polls (including cancelled polls).
 
@@ -2936,6 +2951,21 @@ class BookClubPollOption(models.Model):
             True if the option has at least one vote, False otherwise.
         """
         return self.vote_options.exists()
+
+    def get_vote_breakdown(self) -> dict[int, list[User]]:
+        """Get voters grouped by rank for this option.
+
+        Returns:
+            Dict mapping rank (1=first choice) to list of users.
+            Example: {1: [user1, user2], 2: [user3], 3: [user4]}
+        """
+        breakdown: dict[int, list[User]] = {}
+        for vote_option in self.vote_options.select_related("vote__user"):
+            rank = vote_option.rank
+            if rank not in breakdown:
+                breakdown[rank] = []
+            breakdown[rank].append(vote_option.vote.user)
+        return breakdown
 
 
 class BookClubPollVoteManager(models.Manager["BookClubPollVote"]):
