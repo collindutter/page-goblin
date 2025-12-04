@@ -111,7 +111,7 @@ def _build_full_page_context(
 
     # Admin tab context (if admin)
     if membership.is_admin:
-        context["available_books"] = book_club.get_all_books()
+        context["available_books"] = book_club.get_all_books().order_by("title")
 
     return context
 
