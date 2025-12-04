@@ -1261,6 +1261,26 @@ class BookClubMembership(TimestampedModel):
         # Delete the membership
         self.delete()
 
+    def leave_book_club(self) -> None:
+        """Allow a non-admin member to leave the book club.
+
+        Raises:
+            PermissionError: If the member is an admin.
+        """
+        if self.is_admin:
+            msg = "Admins cannot leave the book club. Transfer admin status first or delete the club."
+            raise PermissionError(msg)
+
+        # Log activity before deletion
+        action.send(
+            self.user,
+            verb="left",
+            target=self.book_club,
+        )
+
+        # Delete the membership
+        self.delete()
+
     def can_vote(self) -> bool:
         """Check if this member can vote on polls.
 
