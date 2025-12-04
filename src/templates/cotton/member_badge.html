@@ -1,13 +1,13 @@
 <c-vars size="md" show_avatar=True />
 <div class="flex gap-2 items-center">
     {% if show_avatar %}
-        <div class="avatar {% if not user.profile_picture %}placeholder{% endif %}">
+        <div class="avatar {% if not user.profile_picture %}avatar-placeholder{% endif %}">
             <div class="{% if not user.profile_picture %}bg-neutral text-neutral-content {% endif %}rounded-full {% if size == 'sm' %}w-8{% elif size == 'lg' %}w-12{% else %}w-10{% endif %}">
                 {% if user.profile_picture %}
                     <img src="{{ user.profile_picture.url }}"
                          alt="{{ user.username }}'s profile picture" />
                 {% else %}
-                    <span class="{% if size == 'sm' %}text-xs{% elif size == 'lg' %}text-lg{% else %}text-sm{% endif %}">
+                    <span class="{% if size == 'sm' %}text-xs{% elif size == 'lg' %}text-base{% endif %}">
                         {{ user.username.0|upper }}
                     </span>
                 {% endif %}
@@ -20,6 +20,21 @@
                 {{ user.get_full_name|default:user.username }}
             </span>
             {% if is_admin %}<div class="badge badge-primary badge-sm">Admin</div>{% endif %}
+            {% if user.goodreads_url %}
+                <a href="{{ user.goodreads_url }}"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="inline-flex gap-1 items-center badge badge-ghost badge-sm">
+                    Goodreads
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="w-3 h-3"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                    </svg>
+                </a>
+            {% endif %}
         </div>
         {% if user.get_full_name and size != 'sm' %}
             <span class="text-xs text-base-content/70">@{{ user.username }}</span>

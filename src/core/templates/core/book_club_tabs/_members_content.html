@@ -1,6 +1,6 @@
 <div class="flex flex-col gap-4">
     {# Join Code Banner #}
-    <c-join_code_banner />
+    <c-join-code-banner />
     {# Section 1: Add Member Form (admins only) #}
     {% if is_admin %}
         <h2 class="text-xl font-semibold">Add Member</h2>
@@ -18,29 +18,8 @@
             <li class="list-row">
                 {# Column 1: User Info #}
                 <div class="list-col-grow">
-                    <div class="flex flex-wrap gap-2 items-center">
-                        <div class="text-base font-semibold">{{ member.user.username }}</div>
-                        {% if member.user.goodreads_url %}
-                            <a href="{{ member.user.goodreads_url }}"
-                               target="_blank"
-                               rel="noopener noreferrer"
-                               class="inline-flex gap-1 items-center badge badge-ghost badge-sm">
-                                Goodreads
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     class="w-3 h-3"
-                                     fill="none"
-                                     viewBox="0 0 24 24"
-                                     stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                                </svg>
-                            </a>
-                        {% endif %}
-                    </div>
-                    {% if member.user.first_name or member.user.last_name %}
-                        <div class="text-sm opacity-60">{{ member.user.first_name }} {{ member.user.last_name }}</div>
-                    {% endif %}
+                    <c-member-badge :user="member.user" :is_admin="member.is_admin" size="md" />
                     <div class="flex flex-wrap gap-2 mt-1">
-                        {% if member.is_admin %}<span class="badge badge-primary badge-sm">Admin</span>{% endif %}
                         {% if is_admin %}
                             {% if member.status == status_choices.GOOD %}
                                 <span class="whitespace-nowrap badge badge-success badge-sm">{{ member.get_status_display }}</span>
