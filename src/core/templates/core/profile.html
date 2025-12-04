@@ -1,94 +1,35 @@
 {% extends "core/base_manage_profile.html" %}
 {% load partials %}
 {% block content %}
-    <h2>Profile</h2>
     <form method="post"
           enctype="multipart/form-data"
           data-on:submit="@post('{% url 'account_profile' %}', {contentType: 'form'})"
           class="flex flex-col gap-4">
         {% csrf_token %}
-        <div class="form-control">
-            <label class="label">
-                <span class="font-semibold label-text">Username</span>
-            </label>
-            {{ form.username }}
-            <label class="label">
-                <span class="label-text-alt">{{ form.username.help_text }}</span>
-            </label>
-            {% if form.username.errors %}
-                <label class="label">
-                    <span class="label-text-alt text-error">{{ form.username.errors.0 }}</span>
-                </label>
-            {% endif %}
-        </div>
-        <div class="form-control">
-            <label class="label">
-                <span class="font-semibold label-text">First Name</span>
-            </label>
-            {{ form.first_name }}
-            {% if form.first_name.errors %}
-                <label class="label">
-                    <span class="label-text-alt text-error">{{ form.first_name.errors.0 }}</span>
-                </label>
-            {% endif %}
-        </div>
-        <div class="form-control">
-            <label class="label">
-                <span class="font-semibold label-text">Last Name</span>
-            </label>
-            {{ form.last_name }}
-            {% if form.last_name.errors %}
-                <label class="label">
-                    <span class="label-text-alt text-error">{{ form.last_name.errors.0 }}</span>
-                </label>
-            {% endif %}
-        </div>
-        <div class="form-control">
-            <label class="label">
-                <span class="font-semibold label-text">Profile Picture</span>
-            </label>
-            {% if user.profile_picture %}
-                <div class="flex flex-col gap-2 mb-2">
-                    <p class="text-sm opacity-70">Current Picture</p>
-                    <div class="avatar">
-                        <div class="w-24 rounded-full">
-                            <img src="{{ user.profile_picture.url }}" alt="Your profile picture" />
-                        </div>
+        {% if form.non_field_errors %}
+            {% for error in form.non_field_errors %}<div role="alert" class="alert alert-error">{{ error }}</div>{% endfor %}
+        {% endif %}
+        {{ form.username.as_field_group }}
+        {{ form.first_name.as_field_group }}
+        {{ form.last_name.as_field_group }}
+        {% if user.profile_picture %}
+            <div class="flex flex-col gap-2">
+                <p class="text-sm opacity-70">Current Picture</p>
+                <div class="avatar">
+                    <div class="w-24 rounded-full">
+                        <img src="{{ user.profile_picture.url }}" alt="Your profile picture" />
                     </div>
                 </div>
-            {% endif %}
-            {{ form.profile_picture }}
-            <label class="label">
-                <span class="label-text-alt">{{ form.profile_picture.help_text }}</span>
-            </label>
-            {% if form.profile_picture.errors %}
-                <label class="label">
-                    <span class="label-text-alt text-error">{{ form.profile_picture.errors.0 }}</span>
-                </label>
-            {% endif %}
-        </div>
-        {% if user.profile_picture %}
-            <div class="form-control">
-                <label class="flex gap-2 items-center cursor-pointer">
-                    {{ form.remove_profile_picture }}
-                    <span class="label-text">{{ form.remove_profile_picture.label }}</span>
-                </label>
             </div>
         {% endif %}
-        <div class="form-control">
-            <label class="label">
-                <span class="font-semibold label-text">Goodreads Profile</span>
+        {{ form.profile_picture.as_field_group }}
+        {% if user.profile_picture %}
+            <label class="justify-start cursor-pointer label">
+                {{ form.remove_profile_picture }}
+                <span>{{ form.remove_profile_picture.label }}</span>
             </label>
-            {{ form.goodreads_profile }}
-            <label class="label">
-                <span class="label-text-alt">{{ form.goodreads_profile.help_text }}</span>
-            </label>
-            {% if form.goodreads_profile.errors %}
-                <label class="label">
-                    <span class="label-text-alt text-error">{{ form.goodreads_profile.errors.0 }}</span>
-                </label>
-            {% endif %}
-        </div>
+        {% endif %}
+        {{ form.goodreads_profile.as_field_group }}
         <div class="flex gap-2 justify-between items-center">
             <button type="submit" class="btn btn-primary">Save Changes</button>
             <form method="post"
