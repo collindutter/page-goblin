@@ -19,28 +19,6 @@
         {% csrf_token %}
         <div class="form-control">
             <label class="label">
-                <span class="font-semibold label-text">Profile Picture</span>
-            </label>
-            {{ form.profile_picture }}
-            <label class="label">
-                <span class="label-text-alt">{{ form.profile_picture.help_text }}</span>
-            </label>
-            {% if form.profile_picture.errors %}
-                <label class="label">
-                    <span class="label-text-alt text-error">{{ form.profile_picture.errors.0 }}</span>
-                </label>
-            {% endif %}
-        </div>
-        {% if user.profile_picture %}
-            <div class="form-control">
-                <label class="flex gap-2 items-center cursor-pointer">
-                    {{ form.remove_profile_picture }}
-                    <span class="label-text">{{ form.remove_profile_picture.label }}</span>
-                </label>
-            </div>
-        {% endif %}
-        <div class="form-control">
-            <label class="label">
                 <span class="font-semibold label-text">Username</span>
             </label>
             {{ form.username }}
@@ -75,6 +53,28 @@
                 </label>
             {% endif %}
         </div>
+        <div class="form-control">
+            <label class="label">
+                <span class="font-semibold label-text">Profile Picture</span>
+            </label>
+            {{ form.profile_picture }}
+            <label class="label">
+                <span class="label-text-alt">{{ form.profile_picture.help_text }}</span>
+            </label>
+            {% if form.profile_picture.errors %}
+                <label class="label">
+                    <span class="label-text-alt text-error">{{ form.profile_picture.errors.0 }}</span>
+                </label>
+            {% endif %}
+        </div>
+        {% if user.profile_picture %}
+            <div class="form-control">
+                <label class="flex gap-2 items-center cursor-pointer">
+                    {{ form.remove_profile_picture }}
+                    <span class="label-text">{{ form.remove_profile_picture.label }}</span>
+                </label>
+            </div>
+        {% endif %}
         <div class="form-control">
             <label class="label">
                 <span class="font-semibold label-text">Goodreads Profile</span>
