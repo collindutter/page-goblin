@@ -23,7 +23,7 @@ files:
   # Use "<global>" to inherit patterns from your global config.
   symlink:
     - node_modules
-    - .venv.
+    - .venv
     - src/db.sqlite3
 
 agent: claude
