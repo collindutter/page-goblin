@@ -17,7 +17,7 @@ def validate_image_file(file: UploadedFile) -> None:
     """Validate uploaded image file.
 
     Validates:
-    - File size (max 5MB)
+    - File size (max 10MB)
     - Format (PNG/JPEG only)
     - File is actually an image
 
@@ -27,11 +27,11 @@ def validate_image_file(file: UploadedFile) -> None:
     Raises:
         ValidationError: If validation fails.
     """
-    max_file_size = 5 * 1024 * 1024  # 5MB in bytes
+    max_file_size = 10 * 1024 * 1024  # 10MB in bytes
 
     # Check file size
     if file.size and file.size > max_file_size:
-        msg = "Image file size cannot exceed 5MB."
+        msg = "Image file size cannot exceed 10MB."
         raise ValidationError(msg)
 
     # Check file format
@@ -54,7 +54,7 @@ def process_profile_image(file: UploadedFile, max_size: tuple[int, int] = (400, 
 
     Resizes image to fit within max_size while maintaining aspect ratio.
     Converts to RGB mode if necessary (for PNG with transparency).
-    Saves as JPEG with 85% quality.
+    Saves as JPEG, iteratively compressing to ensure final size is under 5MB.
 
     Args:
         file: The uploaded image file.
@@ -62,6 +62,9 @@ def process_profile_image(file: UploadedFile, max_size: tuple[int, int] = (400, 
 
     Returns:
         Processed InMemoryUploadedFile ready for saving.
+
+    Raises:
+        ValidationError: If image cannot be compressed below 5MB at minimum quality (60%).
     """
     # Open image
     img = Image.open(file)
@@ -80,19 +83,34 @@ def process_profile_image(file: UploadedFile, max_size: tuple[int, int] = (400, 
     # Resize maintaining aspect ratio
     img.thumbnail(max_size, Image.Resampling.LANCZOS)
 
-    # Save to BytesIO
-    output = io.BytesIO()
-    img.save(output, format="JPEG", quality=85, optimize=True)
-    output.seek(0)
+    # Iteratively compress to ensure final size is under 5MB
+    target_size = 5 * 1024 * 1024  # 5MB in bytes
+    quality = 85
+    min_quality = 60
 
-    # Create new InMemoryUploadedFile
-    original_name = file.name if file.name else "image"
-    base_name = original_name.rsplit(".", 1)[0]
-    return InMemoryUploadedFile(
-        output,
-        "ImageField",
-        f"{base_name}.jpg",
-        "image/jpeg",
-        output.getbuffer().nbytes,
-        None,
-    )
+    while quality >= min_quality:
+        output = io.BytesIO()
+        img.save(output, format="JPEG", quality=quality, optimize=True)
+
+        if output.getbuffer().nbytes <= target_size:
+            # Success! Image is under 5MB
+            output.seek(0)
+
+            # Create new InMemoryUploadedFile
+            original_name = file.name if file.name else "image"
+            base_name = original_name.rsplit(".", 1)[0]
+            return InMemoryUploadedFile(
+                output,
+                "ImageField",
+                f"{base_name}.jpg",
+                "image/jpeg",
+                output.getbuffer().nbytes,
+                None,
+            )
+
+        # Too large, reduce quality and try again
+        quality -= 5
+
+    # Failed to compress under 5MB even at minimum quality
+    msg = "Image is too large. Even after compression, it exceeds 5MB. Please use a smaller image."
+    raise ValidationError(msg)

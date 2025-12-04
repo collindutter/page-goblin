@@ -101,7 +101,7 @@ class BookClubPictureForm(forms.Form):
     club_picture = forms.ImageField(
         required=False,
         label="Book Club Picture",
-        help_text="Book club picture (max 5MB, PNG/JPEG only)",
+        help_text="Book club picture (max 10MB upload, PNG/JPEG only)",
         error_messages={
             "invalid_image": "Please upload a valid image file.",
         },
@@ -1094,7 +1094,7 @@ class UserProfileForm(forms.Form):
     )
     profile_picture = forms.ImageField(
         required=False,
-        help_text="Profile picture (max 5MB, PNG/JPEG only)",
+        help_text="Profile picture (max 10MB upload, PNG/JPEG only)",
         error_messages={
             "invalid_image": "Please upload a valid image file.",
         },
