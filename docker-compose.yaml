@@ -12,7 +12,7 @@ services:
     volumes:
       - ./src:/app/src
       - ./staticfiles:/app/staticfiles
-      - ./mediafiles:/app/mediafiles
+      - ./media:/app/media
     # https://github.com/astral-sh/uv-docker-example/blob/main/compose.yml
     develop:
       # Create a `watch` configuration to update the app

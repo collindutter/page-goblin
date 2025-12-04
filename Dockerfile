@@ -83,8 +83,8 @@ COPY --from=builder --chown=appuser:appuser /app /app
 COPY --from=builder /entrypoint.sh /entrypoint.sh
 
 # Create django static and media directories
-RUN mkdir -p /app/staticfiles /app/mediafiles
-RUN chown -R appuser:appgroup /app/staticfiles /app/mediafiles
+RUN mkdir -p /app/staticfiles /app/media
+RUN chown -R appuser:appgroup /app/staticfiles /app/media
 
 # Switch to non-root user
 USER appuser
