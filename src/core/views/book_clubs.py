@@ -667,6 +667,7 @@ def book_detail_view(request: HttpRequest, book_club_id: str, book_id: str) -> T
             "user_rating": user_rating,
             "poll_options": poll_options,
             "most_recent_meeting": most_recent_meeting,
+            "rate_form": RateBookForm() if not user_rating and most_recent_meeting else None,
         },
     )
 
