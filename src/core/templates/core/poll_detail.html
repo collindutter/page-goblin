@@ -116,24 +116,19 @@
                     <span>No votes were cast in this poll.</span>
                 </div>
             {% endif %}
-            {# Admin and Poll Owner Controls #}
-            {% if is_admin or poll.owned_by_user == request.user %}
+            {# Admin Controls - Set Current Book #}
+            {% if is_admin and winner %}
                 {% if not poll.is_cancelled %}
                     <div class="flex gap-2">
-                        <a href="{% url 'poll_manage' book_club.id poll.id %}"
-                           class="btn btn-outline">Manage Poll</a>
-                        {# Only admins can finalize polls #}
-                        {% if is_admin and winner %}
-                            {% if book_club.current_book and winner.book.id == book_club.current_book.id %}
-                                <button type="button" class="btn btn-primary" disabled>Already Current Book</button>
-                            {% else %}
-                                <form method="post"
-                                      action="{% url 'poll_finalize' book_club.id poll.id %}"
-                                      class="inline">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-primary">Set as Current Book</button>
-                                </form>
-                            {% endif %}
+                        {% if book_club.current_book and winner.book.id == book_club.current_book.id %}
+                            <button type="button" class="btn btn-primary" disabled>Already Current Book</button>
+                        {% else %}
+                            <form method="post"
+                                  action="{% url 'poll_finalize' book_club.id poll.id %}"
+                                  class="inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary">Set as Current Book</button>
+                            </form>
                         {% endif %}
                     </div>
                 {% endif %}
