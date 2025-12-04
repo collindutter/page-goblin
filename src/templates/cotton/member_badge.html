@@ -1,11 +1,16 @@
 <c-vars size="md" show_avatar=True />
 <div class="flex gap-2 items-center">
     {% if show_avatar %}
-        <div class="avatar placeholder">
-            <div class="bg-neutral text-neutral-content rounded-full {% if size == 'sm' %}w-8{% elif size == 'lg' %}w-12{% else %}w-10{% endif %}">
-                <span class="{% if size == 'sm' %}text-xs{% elif size == 'lg' %}text-lg{% else %}text-sm{% endif %}">
-                    {{ user.username.0|upper }}
-                </span>
+        <div class="avatar {% if not user.profile_picture %}placeholder{% endif %}">
+            <div class="{% if not user.profile_picture %}bg-neutral text-neutral-content {% endif %}rounded-full {% if size == 'sm' %}w-8{% elif size == 'lg' %}w-12{% else %}w-10{% endif %}">
+                {% if user.profile_picture %}
+                    <img src="{{ user.profile_picture.url }}"
+                         alt="{{ user.username }}'s profile picture" />
+                {% else %}
+                    <span class="{% if size == 'sm' %}text-xs{% elif size == 'lg' %}text-lg{% else %}text-sm{% endif %}">
+                        {{ user.username.0|upper }}
+                    </span>
+                {% endif %}
             </div>
         </div>
     {% endif %}

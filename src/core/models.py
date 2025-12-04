@@ -46,9 +46,26 @@ class User(AbstractUser):
 
     This is the authentication user model for the entire application.
     Adds Goodreads profile URL to allow members to share their reading profiles.
+    Supports optional profile picture uploads.
     """
 
     goodreads_url = models.URLField(blank=True, max_length=500)
+    profile_picture = models.ImageField(
+        upload_to="profile_pictures/",
+        blank=True,
+        null=True,
+        help_text="Profile picture (max 5MB, PNG/JPEG only)",
+    )
+
+    def get_profile_picture_url(self) -> str | None:
+        """Get the URL for the user's profile picture.
+
+        Returns:
+            The URL if profile picture exists, None otherwise.
+        """
+        if self.profile_picture:
+            return self.profile_picture.url
+        return None
 
 
 class BookClubQuerySet(models.QuerySet):
@@ -153,6 +170,12 @@ class BookClub(TimestampedModel):
         blank=True,
         related_name="current_for_book_clubs",
     )
+    club_picture = models.ImageField(
+        upload_to="club_pictures/",
+        blank=True,
+        null=True,
+        help_text="Book club picture (max 5MB, PNG/JPEG only)",
+    )
 
     objects = BookClubManager()
 
@@ -171,6 +194,16 @@ class BookClub(TimestampedModel):
     def __str__(self) -> str:
         """Return string representation."""
         return self.name
+
+    def get_club_picture_url(self) -> str | None:
+        """Get the URL for the book club's picture.
+
+        Returns:
+            The URL if club picture exists, None otherwise.
+        """
+        if self.club_picture:
+            return self.club_picture.url
+        return None
 
     @classmethod
     def generate_unique_shortcode(cls) -> str:
