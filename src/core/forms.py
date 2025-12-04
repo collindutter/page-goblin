@@ -326,19 +326,19 @@ class PollCreateForm(forms.Form):
     def clean_poll_opens_at(self) -> datetime:
         """Validate that the poll open datetime is in the future.
 
-        The datetime-local input sends naive datetime which is interpreted as UTC.
+        The datetime-local input sends naive datetime in the user's local timezone.
 
         Returns:
-            The cleaned poll open datetime (timezone-aware in UTC).
+            The cleaned poll open datetime (timezone-aware).
 
         Raises:
             ValidationError: If the datetime is not in the future.
         """
         poll_opens_at = self.cleaned_data["poll_opens_at"]
 
-        # Make the datetime timezone-aware in UTC if it's naive
+        # Make the datetime timezone-aware in the user's current timezone if it's naive
         if timezone.is_naive(poll_opens_at):
-            poll_opens_at = timezone.make_aware(poll_opens_at, timezone=timezone.utc)
+            poll_opens_at = timezone.make_aware(poll_opens_at, timezone=timezone.get_current_timezone())
 
         # Validate it's in the future
         if poll_opens_at <= timezone.now():
@@ -350,19 +350,19 @@ class PollCreateForm(forms.Form):
     def clean_poll_closes_at(self) -> datetime:
         """Validate that the poll close datetime is in the future.
 
-        The datetime-local input sends naive datetime which is interpreted as UTC.
+        The datetime-local input sends naive datetime in the user's local timezone.
 
         Returns:
-            The cleaned poll close datetime (timezone-aware in UTC).
+            The cleaned poll close datetime (timezone-aware).
 
         Raises:
             ValidationError: If the datetime is not in the future.
         """
         poll_closes_at = self.cleaned_data["poll_closes_at"]
 
-        # Make the datetime timezone-aware in UTC if it's naive
+        # Make the datetime timezone-aware in the user's current timezone if it's naive
         if timezone.is_naive(poll_closes_at):
-            poll_closes_at = timezone.make_aware(poll_closes_at, timezone=timezone.utc)
+            poll_closes_at = timezone.make_aware(poll_closes_at, timezone=timezone.get_current_timezone())
 
         # Validate it's in the future
         if poll_closes_at <= timezone.now():
@@ -432,19 +432,19 @@ class PollUpdateTimesForm(forms.Form):
     def clean_poll_opens_at(self) -> datetime:
         """Validate that the poll open datetime is in the future.
 
-        The datetime-local input sends naive datetime which is interpreted as UTC.
+        The datetime-local input sends naive datetime in the user's local timezone.
 
         Returns:
-            The cleaned poll open datetime (timezone-aware in UTC).
+            The cleaned poll open datetime (timezone-aware).
 
         Raises:
             ValidationError: If the datetime is not in the future.
         """
         poll_opens_at = self.cleaned_data["poll_opens_at"]
 
-        # Make the datetime timezone-aware in UTC if it's naive
+        # Make the datetime timezone-aware in the user's current timezone if it's naive
         if timezone.is_naive(poll_opens_at):
-            poll_opens_at = timezone.make_aware(poll_opens_at, timezone=timezone.utc)
+            poll_opens_at = timezone.make_aware(poll_opens_at, timezone=timezone.get_current_timezone())
 
         # Validate it's in the future
         if poll_opens_at <= timezone.now():
@@ -456,19 +456,19 @@ class PollUpdateTimesForm(forms.Form):
     def clean_poll_closes_at(self) -> datetime:
         """Validate that the poll close datetime is in the future.
 
-        The datetime-local input sends naive datetime which is interpreted as UTC.
+        The datetime-local input sends naive datetime in the user's local timezone.
 
         Returns:
-            The cleaned poll close datetime (timezone-aware in UTC).
+            The cleaned poll close datetime (timezone-aware).
 
         Raises:
             ValidationError: If the datetime is not in the future.
         """
         poll_closes_at = self.cleaned_data["poll_closes_at"]
 
-        # Make the datetime timezone-aware in UTC if it's naive
+        # Make the datetime timezone-aware in the user's current timezone if it's naive
         if timezone.is_naive(poll_closes_at):
-            poll_closes_at = timezone.make_aware(poll_closes_at, timezone=timezone.utc)
+            poll_closes_at = timezone.make_aware(poll_closes_at, timezone=timezone.get_current_timezone())
 
         # Validate it's in the future
         if poll_closes_at <= timezone.now():
