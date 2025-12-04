@@ -214,7 +214,7 @@ STATICFILES_DIRS = [BASE_DIR / "static", BASE_DIR.parent / "node_modules"]
 STATIC_ROOT = BASE_DIR.parent / "staticfiles"
 
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR.parent / "mediafiles"
+MEDIA_ROOT = BASE_DIR.parent / "media"
 
 STATICFILES_FINDERS = (
     # django
