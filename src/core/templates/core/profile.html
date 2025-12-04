@@ -2,16 +2,6 @@
 {% load partials %}
 {% block content %}
     <h2>Profile</h2>
-    {% if user.profile_picture %}
-        <div class="flex flex-col gap-2">
-            <p class="text-sm font-semibold">Current Profile Picture</p>
-            <div class="avatar">
-                <div class="w-24 rounded-full">
-                    <img src="{{ user.profile_picture.url }}" alt="Your profile picture" />
-                </div>
-            </div>
-        </div>
-    {% endif %}
     <form method="post"
           enctype="multipart/form-data"
           data-on:submit="@post('{% url 'account_profile' %}', {contentType: 'form'})"
@@ -57,6 +47,16 @@
             <label class="label">
                 <span class="font-semibold label-text">Profile Picture</span>
             </label>
+            {% if user.profile_picture %}
+                <div class="flex flex-col gap-2 mb-2">
+                    <p class="text-sm opacity-70">Current Picture</p>
+                    <div class="avatar">
+                        <div class="w-24 rounded-full">
+                            <img src="{{ user.profile_picture.url }}" alt="Your profile picture" />
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
             {{ form.profile_picture }}
             <label class="label">
                 <span class="label-text-alt">{{ form.profile_picture.help_text }}</span>
