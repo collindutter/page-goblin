@@ -110,6 +110,14 @@
                                         </form>
                                     </li>
                                 {% endif %}
+                                {# Remove member action #}
+                                <li>
+                                    <button type="button"
+                                            class="w-full text-left text-error"
+                                            data-on:click="el.closest('.dropdown').removeAttribute('open'); if (confirm('Are you sure you want to remove {{ member.user.username }} from {{ book_club.name }}? This action cannot be undone.')) { @delete('{% url 'remove_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
+                                        Remove from Book Club
+                                    </button>
+                                </li>
                             </ul>
                         </details>
                     {% else %}
