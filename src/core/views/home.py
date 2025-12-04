@@ -7,10 +7,9 @@ from typing import TYPE_CHECKING
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Value, When
-from django.http import HttpResponse
 from django.template.response import TemplateResponse
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods
 
 from core.forms import UserProfileForm
 from core.models import (
@@ -246,17 +245,6 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
             "form": form,
         },
     )
-
-
-@require_POST
-def set_timezone_view(request: HttpRequest) -> HttpResponse:
-    """Handle timezone setting from client-side JavaScript.
-
-    The TimezoneMiddleware handles storing the timezone in the session.
-    This view just returns a success response.
-    """
-    request.session["django_timezone"] = request.POST["timezone"]
-    return HttpResponse(status=204)
 
 
 @require_GET

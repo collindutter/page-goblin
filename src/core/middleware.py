@@ -40,9 +40,13 @@ class TimezoneMiddleware:
         Returns:
             The HTTP response from the next middleware or view.
         """
-        tzname = request.session.get("django_timezone")
+        # Read timezone from cookie (primary) or session (fallback)
+        tzname = request.COOKIES.get("django_timezone") or request.session.get("django_timezone")
         if tzname:
             timezone.activate(zoneinfo.ZoneInfo(tzname))
+            # Sync cookie value to session if different
+            if request.session.get("django_timezone") != tzname:
+                request.session["django_timezone"] = tzname
         else:
             timezone.deactivate()
         return self.get_response(request)
