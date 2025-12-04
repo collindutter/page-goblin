@@ -21,7 +21,9 @@
         </div>
     </div>
     {# Grid Container #}
-    <div id="availability-grid" class="overflow-y-auto flex-1 min-h-0">
+    <div class="mb-1 text-xs text-center opacity-60">← Drag the table header to scroll →</div>
+    <div id="availability-grid"
+         class="overflow-x-auto overflow-y-auto flex-1 min-h-0">
         <div class="inline-block min-w-full select-none">
             <table class="table w-full table-compact"
                    data-signals="{dragging: false, datetimes: []}"
