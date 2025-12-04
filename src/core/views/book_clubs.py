@@ -449,6 +449,36 @@ def update_member_status_view(request: HttpRequest, book_club_id: str, membershi
     return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
+@require_http_methods(["DELETE"])
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def remove_member_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
+    """Handle removing a member from the book club via datastar.
+
+    Uses the membership_id from the URL to remove the member.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    try:
+        member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
+        member_username = member.user.username
+        try:
+            member.remove_from_book_club(removed_by_user=request.user)  # type: ignore[arg-type]
+            messages.success(request, f"{member_username} has been removed from the book club.")
+        except PermissionError as e:
+            messages.error(request, str(e))
+    except BookClubMembership.DoesNotExist:
+        messages.error(request, "Member not found.")
+
+    # Render members tab with full context
+    username = str(request.user)
+    membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
+    context = _build_full_page_context(request, book_club, membership)
+    context["active_tab"] = "members"
+
+    return TemplateResponse(request, "core/book_club_detail.html", context)
+
+
 def _handle_rating_update(
     request: HttpRequest,
     book_club: BookClub,

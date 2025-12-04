@@ -1229,6 +1229,38 @@ class BookClubMembership(TimestampedModel):
 
         return True
 
+    def remove_from_book_club(self, removed_by_user: User) -> None:
+        """Remove this member from the book club.
+
+        Args:
+            removed_by_user: The admin performing the removal.
+
+        Raises:
+            PermissionError: If trying to remove self or the last admin.
+        """
+        # Prevent self-removal
+        if self.user == removed_by_user:
+            msg = "You cannot remove yourself from the book club."
+            raise PermissionError(msg)
+
+        # Prevent removing the last admin
+        if self.is_admin:
+            admin_count = self.book_club.memberships.filter(is_admin=True).count()
+            if admin_count <= 1:
+                msg = "Cannot remove the last admin. Promote another member to admin first."
+                raise PermissionError(msg)
+
+        # Log activity before deletion
+        action.send(
+            removed_by_user,
+            verb="removed member",
+            target=self.user,
+            action_object=self.book_club,
+        )
+
+        # Delete the membership
+        self.delete()
+
     def can_vote(self) -> bool:
         """Check if this member can vote on polls.
 
