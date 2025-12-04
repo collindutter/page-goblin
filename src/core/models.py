@@ -84,7 +84,7 @@ class User(AbstractUser):
         upload_to=profile_picture_upload_path,
         blank=True,
         null=True,
-        help_text="Profile picture (max 5MB, PNG/JPEG only)",
+        help_text="Profile picture (max 10MB upload, PNG/JPEG only)",
     )
 
     def get_profile_picture_url(self) -> str | None:
@@ -204,7 +204,7 @@ class BookClub(TimestampedModel):
         upload_to=club_picture_upload_path,
         blank=True,
         null=True,
-        help_text="Book club picture (max 5MB, PNG/JPEG only)",
+        help_text="Book club picture (max 10MB upload, PNG/JPEG only)",
     )
 
     objects = BookClubManager()
