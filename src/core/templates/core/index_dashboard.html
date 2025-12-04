@@ -76,15 +76,15 @@
             {% for club in user_clubs %}
                 <div class="min-w-[85%] snap-center md:min-w-0">
                     {% with is_admin=club.memberships.all.0.is_admin %}
-                        <c-book_club_card :book_club="club" :is_admin="is_admin" />
+                        <c-book-club-card :book_club="club" :is_admin="is_admin" />
                     {% endwith %}
                 </div>
             {% endfor %}
             <div class="min-w-[85%] snap-center md:min-w-0">
-                <c-join_club_card />
+                <c-join-club-card />
             </div>
             <div class="min-w-[85%] snap-center md:min-w-0">
-                <c-create_club_card />
+                <c-create-club-card />
             </div>
         </div>
     </div>
