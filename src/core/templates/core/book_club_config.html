@@ -7,7 +7,11 @@
             <h2 class="text-2xl font-bold">Book Club Settings</h2>
             <p class="text-sm opacity-70">Manage general settings for your book club.</p>
         </div>
-        <form method="post" id="metadata-form" class="flex flex-col gap-4">
+        <form method="post"
+              id="metadata-form"
+              data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
+              data-indicator:savingMetadata
+              class="flex flex-col gap-4">
             {% csrf_token %}
             <div class="form-control">
                 <label class="label">
@@ -24,12 +28,20 @@
                 </label>
             </div>
             <div>
-                <button type="submit" name="save_metadata" class="btn btn-primary">Save Book Club Settings</button>
+                <button type="submit"
+                        name="save_metadata"
+                        class="btn btn-primary"
+                        data-attr:disabled="$savingMetadata">
+                    <span data-show="$savingMetadata" class="loading loading-spinner"></span>
+                    Save Book Club Settings
+                </button>
             </div>
         </form>
         <form method="post"
               enctype="multipart/form-data"
               id="picture-form"
+              data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
+              data-indicator:savingPicture
               class="flex flex-col gap-4">
             {% csrf_token %}
             <div class="form-control">
@@ -66,7 +78,13 @@
                 </div>
             {% endif %}
             <div>
-                <button type="submit" name="save_picture" class="btn btn-primary">Save Book Club Picture</button>
+                <button type="submit"
+                        name="save_picture"
+                        class="btn btn-primary"
+                        data-attr:disabled="$savingPicture">
+                    <span data-show="$savingPicture" class="loading loading-spinner"></span>
+                    Save Book Club Picture
+                </button>
             </div>
         </form>
     </div>
@@ -81,6 +99,8 @@
         </div>
         <form method="post"
               id="voting-config-form"
+              data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
+              data-indicator:savingVotingConfig
               class="flex flex-col gap-4"
               data-signals="{votingPermissionType: '{{ voting_form.voting_permission_type.value }}', pollSuggestorType: '{{ voting_form.poll_suggestor_type.value }}'}">
             {% csrf_token %}
@@ -325,7 +345,13 @@
                 </div>
             {% endif %}
             <div class="flex gap-2">
-                <button type="submit" name="save_voting_config" class="btn btn-primary">Save Voting Configuration</button>
+                <button type="submit"
+                        name="save_voting_config"
+                        class="btn btn-primary"
+                        data-attr:disabled="$savingVotingConfig">
+                    <span data-show="$savingVotingConfig" class="loading loading-spinner"></span>
+                    Save Voting Configuration
+                </button>
                 <a href="{% url 'book_club_detail' book_club.id %}"
                    class="btn btn-ghost">Cancel</a>
             </div>
