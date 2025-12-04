@@ -34,13 +34,7 @@ def validate_image_file(file: UploadedFile) -> None:
         msg = "Image file size cannot exceed 10MB."
         raise ValidationError(msg)
 
-    # Check file format
-    allowed_formats = ["image/jpeg", "image/png"]
-    if file.content_type not in allowed_formats:
-        msg = "Only PNG and JPEG images are allowed."
-        raise ValidationError(msg)
-
-    # Verify file is actually an image
+    # Verify file is actually an image (PIL will validate format)
     try:
         Image.open(file)
         file.seek(0)  # Reset file pointer
@@ -68,6 +62,10 @@ def process_profile_image(file: UploadedFile, max_size: tuple[int, int] = (400, 
     """
     # Open image
     img = Image.open(file)
+
+    # Handle animated images (GIF, WEBP, APNG) by extracting first frame
+    if hasattr(img, "n_frames") and img.n_frames > 1:
+        img.seek(0)  # Ensure we're on the first frame
 
     # Convert RGBA to RGB (for PNGs with transparency)
     if img.mode in ("RGBA", "LA", "P"):
