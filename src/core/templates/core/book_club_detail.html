@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
     <div class="flex justify-between items-center">
-        <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" />
+        {% if book_club.club_picture %}
+            <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" avatar_url="{{ book_club.club_picture.url }}" />
+        {% else %}
+            <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" />
+        {% endif %}
         {% if is_admin %}
             <a href="{% url 'book_club_config' book_club.id %}"
                class="btn btn-ghost btn-sm"

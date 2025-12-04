@@ -1,18 +1,29 @@
 <div class="h-full shadow-sm card bg-base-100">
     <div class="flex flex-col card-body">
-        <div class="flex gap-2 justify-between items-start">
-            <h3 class="text-xl card-title">{{ book_club.name }}</h3>
-            {% if is_admin %}<div class="badge badge-primary badge-sm">Admin</div>{% endif %}
-        </div>
-        {% if book_club.current_book %}
-            <div class="text-base-content/70">
-                <p class="text-sm">Currently reading:</p>
-                <p class="font-semibold">{{ book_club.current_book.title }}</p>
-                <p class="text-sm">by {{ book_club.current_book.author }}</p>
+        <div class="flex flex-col gap-3">
+            <div class="flex gap-2 justify-between items-start">
+                <div class="flex gap-3 items-center">
+                    {% if book_club.club_picture %}
+                        <div class="avatar">
+                            <div class="w-12 rounded-full">
+                                <img src="{{ book_club.club_picture.url }}" alt="{{ book_club.name }}" />
+                            </div>
+                        </div>
+                    {% endif %}
+                    <h3 class="text-xl card-title">{{ book_club.name }}</h3>
+                </div>
+                {% if is_admin %}<div class="badge badge-primary badge-sm">Admin</div>{% endif %}
             </div>
-        {% else %}
-            <p class="text-sm text-base-content/70">No book selected yet</p>
-        {% endif %}
+            {% if book_club.current_book %}
+                <div class="text-base-content/70">
+                    <p class="text-sm">Currently reading:</p>
+                    <p class="font-semibold">{{ book_club.current_book.title }}</p>
+                    <p class="text-sm">by {{ book_club.current_book.author }}</p>
+                </div>
+            {% else %}
+                <p class="text-sm text-base-content/70">No book selected yet</p>
+            {% endif %}
+        </div>
         <div class="justify-end mt-auto card-actions">
             <a href="{% url 'book_club_detail' book_club.id %}"
                class="btn btn-primary btn-sm">View Club</a>

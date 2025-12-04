@@ -10,6 +10,9 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+if TYPE_CHECKING:
+    from django.core.files.uploadedfile import UploadedFile
+
 from core import widgets
 from core.models import (
     BookClub,
@@ -87,6 +90,46 @@ class BookClubMetadataForm(forms.Form):
             msg = "Book club name cannot be empty."
             raise ValidationError(msg)
         return name
+
+
+class BookClubPictureForm(forms.Form):
+    """Form for updating book club picture.
+
+    Validates picture uploads and supports removal.
+    """
+
+    club_picture = forms.ImageField(
+        required=False,
+        label="Book Club Picture",
+        help_text="Book club picture (max 5MB, PNG/JPEG only)",
+        error_messages={
+            "invalid_image": "Please upload a valid image file.",
+        },
+        widget=forms.FileInput(
+            attrs={"accept": "image/png,image/jpeg", "class": "file-input file-input-bordered w-full"}
+        ),
+    )
+    remove_club_picture = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "checkbox checkbox-primary"}),
+        label="Remove current club picture",
+    )
+
+    def clean_club_picture(self) -> UploadedFile | None:
+        """Validate the club picture upload.
+
+        Returns:
+            The cleaned club picture file.
+
+        Raises:
+            ValidationError: If validation fails.
+        """
+        from core.utils import validate_image_file  # noqa: PLC0415
+
+        file = self.cleaned_data.get("club_picture")
+        if file:
+            validate_image_file(file)
+        return file
 
 
 class AddMemberForm(forms.Form):
@@ -1007,8 +1050,8 @@ class CurrentBookStatusForm(forms.Form):
 class UserProfileForm(forms.Form):
     """Form for updating user profile information.
 
-    Allows users to modify their username, first name, last name, and Goodreads profile URL.
-    Username must be unique across all users.
+    Allows users to modify their username, first name, last name, Goodreads profile URL,
+    and profile picture. Username must be unique across all users.
     """
 
     username = forms.CharField(
@@ -1019,7 +1062,7 @@ class UserProfileForm(forms.Form):
             "required": "Username is required.",
             "max_length": "Username cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Username"}),
+        widget=forms.TextInput(attrs={"placeholder": "Username", "class": "input input-bordered w-full"}),
     )
     first_name = forms.CharField(
         max_length=150,
@@ -1027,7 +1070,7 @@ class UserProfileForm(forms.Form):
         error_messages={
             "max_length": "First name cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "First name"}),
+        widget=forms.TextInput(attrs={"placeholder": "First name", "class": "input input-bordered w-full"}),
     )
     last_name = forms.CharField(
         max_length=150,
@@ -1035,7 +1078,7 @@ class UserProfileForm(forms.Form):
         error_messages={
             "max_length": "Last name cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Last name"}),
+        widget=forms.TextInput(attrs={"placeholder": "Last name", "class": "input input-bordered w-full"}),
     )
     goodreads_profile = forms.URLField(
         max_length=500,
@@ -1045,8 +1088,41 @@ class UserProfileForm(forms.Form):
             "max_length": "URL cannot exceed 500 characters.",
             "invalid": "Please enter a valid URL.",
         },
-        widget=forms.URLInput(attrs={"placeholder": "https://www.goodreads.com/user/show/123456"}),
+        widget=forms.URLInput(
+            attrs={"placeholder": "https://www.goodreads.com/user/show/123456", "class": "input input-bordered w-full"}
+        ),
     )
+    profile_picture = forms.ImageField(
+        required=False,
+        help_text="Profile picture (max 5MB, PNG/JPEG only)",
+        error_messages={
+            "invalid_image": "Please upload a valid image file.",
+        },
+        widget=forms.FileInput(
+            attrs={"accept": "image/png,image/jpeg", "class": "file-input file-input-bordered w-full"}
+        ),
+    )
+    remove_profile_picture = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "checkbox checkbox-primary"}),
+        label="Remove current profile picture",
+    )
+
+    def clean_profile_picture(self) -> UploadedFile | None:
+        """Validate the profile picture upload.
+
+        Returns:
+            The cleaned profile picture file.
+
+        Raises:
+            ValidationError: If validation fails.
+        """
+        from core.utils import validate_image_file  # noqa: PLC0415
+
+        file = self.cleaned_data.get("profile_picture")
+        if file:
+            validate_image_file(file)
+        return file
 
 
 class VotingPermissionConfigForm(forms.Form):

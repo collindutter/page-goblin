@@ -20,6 +20,7 @@ from core.forms import (
     AddMemberForm,
     BookClubCreateForm,
     BookClubMetadataForm,
+    BookClubPictureForm,
     BookForm,
     CurrentBookStatusForm,
     JoinBookClubForm,
@@ -719,6 +720,46 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
     return redirect("book_club_detail", book_club_id=book_club_id)
 
 
+def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
+    """Handle book club picture form submission.
+
+    Args:
+        request: The HTTP request containing form data.
+        book_club: The book club to update.
+
+    Returns:
+        Redirect response if successful, None if validation failed.
+    """
+    from core.utils import process_profile_image  # noqa: PLC0415
+
+    form = BookClubPictureForm(request.POST, request.FILES)
+    if form.is_valid():
+        # Handle picture removal
+        if form.cleaned_data.get("remove_club_picture"):
+            if book_club.club_picture:
+                book_club.club_picture.delete(save=False)
+            book_club.club_picture = None
+        # Handle picture upload
+        elif form.cleaned_data.get("club_picture"):
+            # Delete old picture if it exists
+            if book_club.club_picture:
+                book_club.club_picture.delete(save=False)
+
+            # Process and save new picture
+            processed_image = process_profile_image(form.cleaned_data["club_picture"])
+            book_club.club_picture.save(
+                processed_image.name,
+                processed_image,
+                save=False,
+            )
+
+        book_club.save()
+        messages.success(request, "Book club picture updated successfully!")
+        return redirect("book_club_detail", book_club_id=book_club.id)
+
+    return None
+
+
 def _create_config_forms(
     book_club: BookClub, config: BookClubConfiguration
 ) -> tuple[BookClubMetadataForm, VotingPermissionConfigForm]:
@@ -840,10 +881,10 @@ def _handle_voting_config_form_submission(
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
 def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateResponse | HttpResponse:
-    """View for configuring book club metadata and voting permissions.
+    """View for configuring book club metadata, picture, and voting permissions.
 
     GET: Display the configuration forms with current settings.
-    POST: Update the metadata or configuration with new settings.
+    POST: Update the metadata, picture, or configuration with new settings.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     config = book_club.get_configuration()
@@ -860,7 +901,16 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
                 return response
             # If validation failed, recreate forms to show errors
             metadata_form = BookClubMetadataForm(request.POST)
+            picture_form = BookClubPictureForm()
             _, voting_form = _create_config_forms(book_club, config)
+
+        elif "save_picture" in request.POST:
+            response = _handle_picture_form_submission(request, book_club)
+            if response:
+                return response
+            # If validation failed, recreate forms to show errors
+            metadata_form, voting_form = _create_config_forms(book_club, config)
+            picture_form = BookClubPictureForm(request.POST, request.FILES)
 
         elif "save_voting_config" in request.POST:
             response = _handle_voting_config_form_submission(request, book_club, config)
@@ -868,14 +918,17 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
                 return response
             # If validation failed, recreate forms to show errors
             metadata_form, _ = _create_config_forms(book_club, config)
+            picture_form = BookClubPictureForm()
             voting_form = VotingPermissionConfigForm(request.POST)
 
         else:
             # No valid form identifier found, re-render with initial forms
             metadata_form, voting_form = _create_config_forms(book_club, config)
+            picture_form = BookClubPictureForm()
     else:
         # GET request - create forms with initial data
         metadata_form, voting_form = _create_config_forms(book_club, config)
+        picture_form = BookClubPictureForm()
 
     return TemplateResponse(
         request,
@@ -883,6 +936,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
         {
             "book_club": book_club,
             "metadata_form": metadata_form,
+            "picture_form": picture_form,
             "voting_form": voting_form,
             "config": config,
         },

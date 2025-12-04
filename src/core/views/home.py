@@ -156,13 +156,14 @@ def index_view(request: HttpRequest) -> TemplateResponse:
 def profile_view(request: HttpRequest) -> TemplateResponse:
     """Render the user profile page and handle profile updates.
 
-    GET: Display user profile with editable form for username, first name, last name, and Goodreads profile.
-    POST: Process form submission and update user profile.
+    GET: Display user profile with editable form for username, first name, last name,
+         Goodreads profile, and profile picture.
+    POST: Process form submission and update user profile, including image upload/removal.
 
     Returns a full page on GET or partial update on POST via Datastar.
     """
     if request.method == "POST":
-        form = UserProfileForm(request.POST)
+        form = UserProfileForm(request.POST, request.FILES)
         if form.is_valid():
             # Check if username is unique (exclude current user)
             new_username = form.cleaned_data["username"]
@@ -181,6 +182,28 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
             request.user.first_name = form.cleaned_data["first_name"]
             request.user.last_name = form.cleaned_data["last_name"]
             request.user.goodreads_url = form.cleaned_data["goodreads_profile"]
+
+            # Handle profile picture
+            if form.cleaned_data.get("remove_profile_picture"):
+                # Delete old picture file
+                if request.user.profile_picture:
+                    request.user.profile_picture.delete(save=False)
+                request.user.profile_picture = None
+            elif form.cleaned_data.get("profile_picture"):
+                from core.utils import process_profile_image  # noqa: PLC0415
+
+                # Delete old picture if it exists
+                if request.user.profile_picture:
+                    request.user.profile_picture.delete(save=False)
+
+                # Process and save new picture
+                processed_image = process_profile_image(form.cleaned_data["profile_picture"])
+                request.user.profile_picture.save(
+                    processed_image.name,
+                    processed_image,
+                    save=False,
+                )
+
             request.user.save()
             messages.success(request, "Profile updated successfully!")
 
