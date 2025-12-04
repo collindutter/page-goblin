@@ -9,9 +9,10 @@ from typing import TYPE_CHECKING
 from actstream import action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden, QueryDict
+from django.http import HttpResponse, HttpResponseForbidden, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
@@ -45,7 +46,7 @@ from core.models import (
 logger = logging.getLogger("django")
 
 if TYPE_CHECKING:
-    from django.http import HttpRequest, HttpResponse
+    from django.http import HttpRequest
 
 
 @require_GET
@@ -477,6 +478,33 @@ def remove_member_view(request: HttpRequest, book_club_id: str, membership_id: s
     context["active_tab"] = "members"
 
     return TemplateResponse(request, "core/book_club_detail.html", context)
+
+
+@require_http_methods(["DELETE"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def leave_book_club_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+    """Handle a member leaving the book club."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    try:
+        membership.leave_book_club()
+        messages.success(request, f"You have left {book_club.name}.")
+    except PermissionError as e:
+        messages.error(request, str(e))
+        # Re-render the page with error message
+        username = str(request.user)
+        membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
+        context = _build_full_page_context(request, book_club, membership)
+        context["active_tab"] = "members"
+        return TemplateResponse(request, "core/book_club_detail.html", context)
+
+    # Return JavaScript to redirect the browser
+    response = HttpResponse(f'window.location.href = "{reverse("index")}";')
+    # holy fuck this seems hacky but I can't figure out how else to redirect
+    response["Content-Type"] = "text/javascript"
+    return response
 
 
 def _handle_rating_update(

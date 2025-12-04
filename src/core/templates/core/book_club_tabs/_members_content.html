@@ -120,6 +120,27 @@
                                 </li>
                             </ul>
                         </details>
+                    {% elif member.user.username == user.username and not is_admin %}
+                        {# Non-admin viewing their own row - show leave option #}
+                        <details class="dropdown dropdown-end">
+                            <summary class="btn btn-ghost btn-sm btn-square">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     class="w-5 h-5"
+                                     fill="currentColor"
+                                     viewBox="0 0 16 16">
+                                    <path d="M3 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z" />
+                                </svg>
+                            </summary>
+                            <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
+                                <li>
+                                    <button type="button"
+                                            class="w-full text-left text-error"
+                                            data-on:click="el.closest('.dropdown').removeAttribute('open'); if (confirm('Are you sure you want to leave {{ book_club.name }}? This action cannot be undone.')) { @delete('{% url 'leave_book_club' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
+                                        Leave Book Club
+                                    </button>
+                                </li>
+                            </ul>
+                        </details>
                     {% else %}
                         {% if not is_admin %}<p class="text-sm opacity-70">{{ member.joined_at|date:"M d, Y" }}</p>{% endif %}
                     {% endif %}

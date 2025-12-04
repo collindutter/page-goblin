@@ -33,6 +33,7 @@ from core.views.book_clubs import (
     grant_admin_view,
     join_book_club_link_view,
     join_book_club_view,
+    leave_book_club_view,
     rate_book_view,
     remove_admin_view,
     remove_member_view,
@@ -186,6 +187,11 @@ urlpatterns = [
         "book-clubs/<str:book_club_id>/memberships/<str:membership_id>/remove/",
         remove_member_view,
         name="remove_member",
+    ),
+    path(
+        "book-clubs/<str:book_club_id>/leave/",
+        leave_book_club_view,
+        name="leave_book_club",
     ),
     # Meetings
     path(
