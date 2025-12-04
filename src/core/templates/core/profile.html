@@ -4,6 +4,7 @@
     <form method="post"
           enctype="multipart/form-data"
           data-on:submit="@post('{% url 'account_profile' %}', {contentType: 'form'})"
+          data-indicator:saving
           class="flex flex-col gap-4">
         {% csrf_token %}
         {% if form.non_field_errors %}
@@ -31,7 +32,10 @@
         {% endif %}
         {{ form.goodreads_profile.as_field_group }}
         <div class="flex gap-2 justify-between items-center">
-            <button type="submit" class="btn btn-primary">Save Changes</button>
+            <button type="submit" class="btn btn-primary" data-attr:disabled="$saving">
+                <span data-show="$saving" class="loading loading-spinner"></span>
+                Save Changes
+            </button>
             <form method="post"
                   data-on:submit="@post('{% url 'account_logout' %}', {contentType: 'form'})"
                   class="inline">
