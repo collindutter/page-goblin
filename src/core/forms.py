@@ -518,11 +518,12 @@ class PollOptionForm(forms.Form):
     )
     author = forms.CharField(
         max_length=255,
-        required=False,
+        required=True,
         error_messages={
+            "required": "Author name is required.",
             "max_length": "Author name cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Author name (optional)"}),
+        widget=forms.TextInput(attrs={"placeholder": "Author name"}),
     )
     url = forms.URLField(
         max_length=500,
@@ -557,11 +558,12 @@ class PollOptionEditForm(forms.Form):
     )
     author = forms.CharField(
         max_length=255,
-        required=False,
+        required=True,
         error_messages={
+            "required": "Author name is required.",
             "max_length": "Author name cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Author name (optional)"}),
+        widget=forms.TextInput(attrs={"placeholder": "Author name"}),
     )
     url = forms.URLField(
         max_length=500,
