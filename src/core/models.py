@@ -29,6 +29,36 @@ if TYPE_CHECKING:
 MAX_RECENT_ACTIVITIES = 5
 
 
+def profile_picture_upload_path(instance: User, filename: str) -> str:
+    """Generate unique upload path for user profile pictures.
+
+    Args:
+        instance: User instance
+        filename: Original uploaded filename
+
+    Returns:
+        Unique path like: profile_pictures/<user_id>/<uuid>.jpg
+    """
+    ext = filename.rsplit(".", 1)[-1].lower()
+    unique_filename = f"{uuid.uuid4()}.{ext}"
+    return f"profile_pictures/{instance.id}/{unique_filename}"
+
+
+def club_picture_upload_path(instance: BookClub, filename: str) -> str:
+    """Generate unique upload path for book club pictures.
+
+    Args:
+        instance: BookClub instance
+        filename: Original uploaded filename
+
+    Returns:
+        Unique path like: club_pictures/<club_id>/<uuid>.jpg
+    """
+    ext = filename.rsplit(".", 1)[-1].lower()
+    unique_filename = f"{uuid.uuid4()}.{ext}"
+    return f"club_pictures/{instance.id}/{unique_filename}"
+
+
 class TimestampedModel(models.Model):
     """Abstract base model with timestamp fields."""
 
@@ -51,7 +81,7 @@ class User(AbstractUser):
 
     goodreads_url = models.URLField(blank=True, max_length=500)
     profile_picture = models.ImageField(
-        upload_to="profile_pictures/",
+        upload_to=profile_picture_upload_path,
         blank=True,
         null=True,
         help_text="Profile picture (max 5MB, PNG/JPEG only)",
@@ -171,7 +201,7 @@ class BookClub(TimestampedModel):
         related_name="current_for_book_clubs",
     )
     club_picture = models.ImageField(
-        upload_to="club_pictures/",
+        upload_to=club_picture_upload_path,
         blank=True,
         null=True,
         help_text="Book club picture (max 5MB, PNG/JPEG only)",
