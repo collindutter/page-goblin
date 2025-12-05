@@ -114,8 +114,8 @@
                                        rel="noopener noreferrer"
                                        class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
                                 {% endif %}
-                                {# Show edit button only if poll is not closed and option has no votes #}
-                                {% if not is_closed and not option.has_votes %}
+                                {# Show edit button for admins on active polls (admins can edit at any time) #}
+                                {% if not is_closed %}
                                     <div class="mt-2">
                                         <button type="button"
                                                 class="btn btn-xs btn-outline"

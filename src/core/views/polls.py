@@ -1319,19 +1319,19 @@ def edit_poll_option_view(
         poll=poll,
     )
 
-    # Prevent editing once poll has started (only allow during suggestion phase)
-    if not poll.is_accepting_suggestions():
+    # Check if user is admin (admins can edit at any time, including after poll starts)
+    # Type assertion: we know user is User since @login_required
+    is_admin = book_club.is_admin(request.user)  # type: ignore[arg-type]
+
+    # Non-admins cannot edit once poll has started (only allow during suggestion phase)
+    if not is_admin and not poll.is_accepting_suggestions():
         messages.error(request, "Cannot edit options once the poll has started.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
-    # Prevent editing options that have received votes (redundant but kept for clarity)
-    if option.has_votes():
+    # Non-admins cannot edit options that have received votes
+    if not is_admin and option.has_votes():
         messages.error(request, "Cannot edit a book option that has already received votes.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
-
-    # Check if user is admin to determine redirect destination
-    # Type assertion: we know user is User since @login_required
-    is_admin = book_club.is_admin(request.user)  # type: ignore[arg-type]
 
     form = PollOptionEditForm(request.POST)
 
