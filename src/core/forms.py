@@ -1049,6 +1049,78 @@ class CurrentBookStatusForm(forms.Form):
     )
 
 
+class TenPointRateBookForm(forms.Form):
+    """Form for rating a book on a scale of 0 to 10.
+
+    Validates that the rating is within the valid range and has
+    at most one decimal place. Uses a numeric input widget.
+    """
+
+    rating = forms.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        min_value=0,
+        max_value=10.0,
+        required=True,
+        error_messages={
+            "required": "Rating is required.",
+            "min_value": "Rating must be at least 0.",
+            "max_value": "Rating cannot exceed 10.",
+            "invalid": "Please enter a valid rating (e.g., 7.5).",
+        },
+        widget=widgets.NumericRatingWidget(),
+    )
+
+
+class TenPointCurrentBookStatusForm(forms.Form):
+    """Form for updating current book rating on a 0-10 scale.
+
+    This form handles rating books. Users can set a rating value between 0 and 10.
+    """
+
+    rating = forms.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        min_value=0,
+        max_value=10.0,
+        required=False,
+        error_messages={
+            "min_value": "Rating must be at least 0.",
+            "max_value": "Rating cannot exceed 10.",
+            "invalid": "Please enter a valid rating (e.g., 7.5).",
+        },
+        widget=widgets.NumericRatingWidget(),
+    )
+
+
+def get_rating_form_class(rating_scale_type: str) -> type[forms.Form]:
+    """Return appropriate rating form class based on scale type.
+
+    Args:
+        rating_scale_type: The rating scale type from BookClubConfiguration.
+
+    Returns:
+        The appropriate form class for the rating scale.
+    """
+    if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT:
+        return TenPointRateBookForm
+    return RateBookForm
+
+
+def get_current_book_status_form_class(rating_scale_type: str) -> type[forms.Form]:
+    """Return appropriate current book status form class based on scale type.
+
+    Args:
+        rating_scale_type: The rating scale type from BookClubConfiguration.
+
+    Returns:
+        The appropriate form class for the rating scale.
+    """
+    if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT:
+        return TenPointCurrentBookStatusForm
+    return CurrentBookStatusForm
+
+
 class UserProfileForm(forms.Form):
     """Form for updating user profile information.
 
@@ -1211,6 +1283,14 @@ class VotingPermissionConfigForm(forms.Form):
         label="Restrict suggesting for bad standing members",
         widget=forms.CheckboxInput(attrs={}),
         help_text="Prevent members in bad standing from suggesting books for polls",
+    )
+    rating_scale_type = forms.ChoiceField(
+        choices=BookClubConfiguration.RatingScaleType.choices,
+        required=True,
+        label="Rating Scale",
+        error_messages={"required": "Rating scale type is required."},
+        widget=forms.RadioSelect(),
+        help_text="Choose the rating scale members will use for book ratings",
     )
 
     def clean(self) -> dict[str, Any]:

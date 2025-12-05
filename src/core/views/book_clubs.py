@@ -23,11 +23,11 @@ from core.forms import (
     BookClubMetadataForm,
     BookClubPictureForm,
     BookForm,
-    CurrentBookStatusForm,
     JoinBookClubForm,
-    RateBookForm,
     UpdateMemberStatusForm,
     VotingPermissionConfigForm,
+    get_current_book_status_form_class,
+    get_rating_form_class,
 )
 from core.models import (
     Book,
@@ -507,11 +507,12 @@ def leave_book_club_view(request: HttpRequest, book_club_id: str) -> HttpRespons
     return response
 
 
-def _handle_rating_update(
+def _handle_rating_update(  # noqa: PLR0913
     request: HttpRequest,
     book_club: BookClub,
     user: User,
     rating_value: float,
+    rating_scale: str,
     current_book_meeting: Meeting | None,
 ) -> None:
     """Handle creating or updating a book rating.
@@ -520,23 +521,27 @@ def _handle_rating_update(
         request: The HTTP request
         book_club: The book club
         user: The user rating the book
-        rating_value: The rating value (0.5-5.0)
+        rating_value: The rating value
+        rating_scale: The rating scale (five_star or ten_point)
         current_book_meeting: Optional associated meeting
     """
     # Format rating for display (remove .0 for whole numbers)
     rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
+    max_val = 5 if rating_scale == BookClubRating.RatingScale.FIVE_STAR else 10
 
     _rating, created = BookClubRating.objects.create_or_update_rating(
         book=book_club.current_book,  # type: ignore[arg-type]
         book_club=book_club,
         user=user,
         rating_value=rating_value,
+        rating_scale=rating_scale,
         meeting=current_book_meeting,
     )
+    book_title = book_club.current_book.title  # type: ignore[union-attr]
     if created:
-        messages.success(request, f"Rated '{book_club.current_book.title}' {rating_display}/5!")  # type: ignore[arg-type]
+        messages.success(request, f"Rated '{book_title}' {rating_display}/{max_val}!")
     else:
-        messages.success(request, f"Updated your rating for '{book_club.current_book.title}' to {rating_display}/5!")  # type: ignore[arg-type]
+        messages.success(request, f"Updated your rating for '{book_title}' to {rating_display}/{max_val}!")
 
 
 @require_http_methods(["PATCH", "DELETE"])
@@ -585,7 +590,12 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: str) -> 
             messages.error(request, "Invalid request data.")
             data = {}
 
-        form = CurrentBookStatusForm(data)
+        # Get rating scale from configuration
+        config = book_club.get_configuration()
+        rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
+        form_class = get_current_book_status_form_class(rating_scale_type)
+        form = form_class(data)
+
         if not form.is_valid():
             for errors in form.errors.values():
                 for error in errors:
@@ -595,6 +605,12 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: str) -> 
 
             # Handle rating update/creation
             if rating_value is not None:
+                # Map config scale type to rating scale
+                rating_scale = (
+                    BookClubRating.RatingScale.TEN_POINT
+                    if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT
+                    else BookClubRating.RatingScale.FIVE_STAR
+                )
                 # Try to find a meeting for the current book (for association, but not required)
                 current_book_meeting = (
                     Meeting.objects.filter(
@@ -604,7 +620,14 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: str) -> 
                     .order_by("-meeting_at")
                     .first()
                 )
-                _handle_rating_update(request, book_club, request.user, rating_value, current_book_meeting)  # type: ignore[arg-type]
+                _handle_rating_update(
+                    request,
+                    book_club,
+                    request.user,  # type: ignore[arg-type]
+                    rating_value,
+                    rating_scale,
+                    current_book_meeting,  # type: ignore[arg-type]
+                )
 
     # Return updated overview content
     context = _build_full_page_context(request, book_club, membership)
@@ -713,6 +736,12 @@ def book_detail_view(request: HttpRequest, book_club_id: str, book_id: str) -> T
     # Get the most recent meeting (for rating form context)
     most_recent_meeting = meetings.first()
 
+    # Get rating scale from configuration for the form
+    config = book_club.get_configuration()
+    rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
+    form_class = get_rating_form_class(rating_scale_type)
+    rate_form = form_class() if not user_rating and most_recent_meeting else None
+
     return TemplateResponse(
         request,
         "core/book_detail.html",
@@ -726,7 +755,7 @@ def book_detail_view(request: HttpRequest, book_club_id: str, book_id: str) -> T
             "user_rating": user_rating,
             "poll_options": poll_options,
             "most_recent_meeting": most_recent_meeting,
-            "rate_form": RateBookForm() if not user_rating and most_recent_meeting else None,
+            "rate_form": rate_form,
         },
     )
 
@@ -738,7 +767,7 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
     """Rate any book from a past meeting.
 
     This allows users to rate books they've read from any meeting (not just the current book).
-    Expects a 'rating' POST parameter with a value between 0.5 and 5.0.
+    Expects a 'rating' POST parameter with a value based on the book club's rating scale.
     Creates or updates a BookClubRating entry.
 
     Returns redirect to the referring page or book club detail page.
@@ -746,8 +775,13 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
     book_club = get_object_or_404(BookClub, id=book_club_id)
     meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
 
-    # Validate and get the rating using the form
-    form = RateBookForm(request.POST)
+    # Get rating scale from configuration
+    config = book_club.get_configuration()
+    rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
+
+    # Validate and get the rating using the appropriate form
+    form_class = get_rating_form_class(rating_scale_type)
+    form = form_class(request.POST)
 
     if not form.is_valid():
         for errors in form.errors.values():
@@ -757,19 +791,31 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
 
     rating_value = form.cleaned_data["rating"]
 
+    # Map config scale type to rating scale
+    rating_scale = (
+        BookClubRating.RatingScale.TEN_POINT
+        if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT
+        else BookClubRating.RatingScale.FIVE_STAR
+    )
+    max_val = 10 if rating_scale == BookClubRating.RatingScale.TEN_POINT else 5
+
     # Create or update the rating (with meeting association)
     _rating, created = BookClubRating.objects.create_or_update_rating(
         book=meeting.book,
         book_club=book_club,
         user=request.user,  # type: ignore[arg-type]
         rating_value=rating_value,
+        rating_scale=rating_scale,
         meeting=meeting,  # Associate with this specific meeting
     )
 
+    # Format rating for display (remove .0 for whole numbers)
+    rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
+
     if created:
-        messages.success(request, f"Rated '{meeting.book.title}' {rating_value}/5!")
+        messages.success(request, f"Rated '{meeting.book.title}' {rating_display}/{max_val}!")
     else:
-        messages.success(request, f"Updated your rating for '{meeting.book.title}' to {rating_value}/5!")
+        messages.success(request, f"Updated your rating for '{meeting.book.title}' to {rating_display}/{max_val}!")
 
     # Redirect back to the referring page
     referer = request.META.get("HTTP_REFERER")
@@ -841,6 +887,7 @@ def _create_config_forms(
             "rotation_enabled": config.rotation_enabled,
             "restrict_voting_bad_standing": config.restrict_voting_bad_standing,
             "restrict_suggesting_bad_standing": config.restrict_suggesting_bad_standing,
+            "rating_scale_type": config.rating_scale_type,
         }
     )
     return metadata_form, voting_form
@@ -910,6 +957,7 @@ def _handle_voting_config_form_submission(
         config.restrict_suggesting_bad_standing = voting_form.cleaned_data.get(
             "restrict_suggesting_bad_standing", False
         )
+        config.rating_scale_type = voting_form.cleaned_data["rating_scale_type"]
 
         # Clear X and Y if not using read_x_of_y type
         if config.voting_permission_type != BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
