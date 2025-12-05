@@ -7,6 +7,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from actstream import action
+from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, HttpResponseForbidden, QueryDict
@@ -1293,6 +1294,47 @@ def book_club_meetings_view(request: HttpRequest, book_club_id: str) -> Template
 
     context = _build_full_page_context(request, book_club, membership)
     return TemplateResponse(request, "core/book_club_detail.html", context)
+
+
+ACTIVITIES_PER_PAGE = 20
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def activity_list_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+    """Render the full activity list page with load-more pagination.
+
+    GET: Returns full page with initial batch of activities.
+         Accepts ?offset=N query param for loading more via Datastar.
+         When offset > 0, returns partial HTML fragment for merging.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    offset = int(request.GET.get("offset", 0))
+
+    # Fetch one extra to check if more exist
+    activities = (
+        Action.objects.filter(action_object_object_id=str(book_club.id))
+        .select_related("actor_content_type", "target_content_type", "action_object_content_type")
+        .order_by("-timestamp")[offset : offset + ACTIVITIES_PER_PAGE + 1]
+    )
+
+    activities_list = list(activities)
+    has_more = len(activities_list) > ACTIVITIES_PER_PAGE
+    if has_more:
+        activities_list = activities_list[:ACTIVITIES_PER_PAGE]
+
+    context = {
+        "book_club": book_club,
+        "activities": activities_list,
+        "has_more": has_more,
+        "next_offset": offset + ACTIVITIES_PER_PAGE,
+    }
+
+    if offset > 0:
+        # Datastar fragment response
+        return TemplateResponse(request, "core/_activity_list_partial.html", context)
+    return TemplateResponse(request, "core/book_club_activity_list.html", context)
 
 
 @require_GET
