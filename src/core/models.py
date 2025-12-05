@@ -211,7 +211,7 @@ class BookClub(TimestampedModel):
 
     if TYPE_CHECKING:
         memberships: models.Manager[BookClubMembership]
-        cycles: models.Manager[BookClubCycle]
+        rotations: models.Manager[BookClubRotation]
 
     class Meta:  # type: ignore[reportIncompatibleVariableOverride]
         """Meta options."""
@@ -648,15 +648,15 @@ class BookClub(TimestampedModel):
             .order_by("-timestamp")[:MAX_RECENT_ACTIVITIES]
         )
 
-        # Get cycle data if enabled
-        active_cycle = None
-        in_cycle_members = []
-        out_of_cycle_members = []
-        if config and config.cycle_enabled:
-            active_cycle = self.get_active_cycle()
-            if active_cycle:
-                in_cycle_members = list(active_cycle.get_in_cycle_members())
-                out_of_cycle_members = list(active_cycle.get_out_of_cycle_members())
+        # Get rotation data if enabled
+        active_rotation = None
+        in_rotation_members = []
+        out_of_rotation_members = []
+        if config and config.rotation_enabled:
+            active_rotation = self.get_active_rotation()
+            if active_rotation:
+                in_rotation_members = list(active_rotation.get_in_rotation_members())
+                out_of_rotation_members = list(active_rotation.get_out_of_rotation_members())
 
         return {
             "book_club": self,
@@ -674,9 +674,9 @@ class BookClub(TimestampedModel):
             "reading_history": reading_history,
             "available_books": available_books,
             "recent_activities": recent_activities,
-            "active_cycle": active_cycle,
-            "in_cycle_members": in_cycle_members,
-            "out_of_cycle_members": out_of_cycle_members,
+            "active_rotation": active_rotation,
+            "in_rotation_members": in_rotation_members,
+            "out_of_rotation_members": out_of_rotation_members,
         }
 
     def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912
@@ -784,132 +784,132 @@ class BookClub(TimestampedModel):
         # Unknown permission type, allow voting by default
         return (True, "")
 
-    def is_cycle_enabled(self) -> bool:
-        """Check if the cycle feature is enabled for this book club.
+    def is_rotation_enabled(self) -> bool:
+        """Check if the rotation feature is enabled for this book club.
 
         Returns:
-            True if cycle feature is enabled, False otherwise.
+            True if rotation feature is enabled, False otherwise.
         """
         config = self.get_configuration()
-        return config.cycle_enabled if config else False
+        return config.rotation_enabled if config else False
 
-    def get_active_cycle(self) -> BookClubCycle | None:
-        """Get the active cycle for this book club.
+    def get_active_rotation(self) -> BookClubRotation | None:
+        """Get the active rotation for this book club.
 
         Returns:
-            The active cycle if one exists, None otherwise.
+            The active rotation if one exists, None otherwise.
         """
         try:
-            return self.cycles.get(is_active=True)
-        except BookClubCycle.DoesNotExist:
+            return self.rotations.get(is_active=True)
+        except BookClubRotation.DoesNotExist:
             return None
 
-    def start_cycle(self, started_by: User) -> BookClubCycle:
-        """Create a new cycle with all current members.
+    def start_rotation(self, started_by: User) -> BookClubRotation:
+        """Create a new rotation with all current members.
 
         Args:
-            started_by: The admin user starting the cycle.
+            started_by: The admin user starting the rotation.
 
         Returns:
-            The created BookClubCycle instance.
+            The created BookClubRotation instance.
 
         Raises:
             PermissionError: If started_by is not an admin of this book club.
-            ValueError: If an active cycle already exists.
+            ValueError: If an active rotation already exists.
         """
         if not self.is_admin(started_by):
             msg = f"{started_by.username} is not an admin of this book club."
             raise PermissionError(msg)
 
-        # Check if there's already an active cycle
-        if self.get_active_cycle():
-            msg = "An active cycle already exists for this book club."
+        # Check if there's already an active rotation
+        if self.get_active_rotation():
+            msg = "An active rotation already exists for this book club."
             raise ValueError(msg)
 
         with transaction.atomic():
-            # Determine the next cycle number
-            last_cycle = self.cycles.order_by("-cycle_number").first()
-            next_cycle_number = (last_cycle.cycle_number + 1) if last_cycle else 1
+            # Determine the next rotation number
+            last_rotation = self.rotations.order_by("-rotation_number").first()
+            next_rotation_number = (last_rotation.rotation_number + 1) if last_rotation else 1
 
-            # Create the new cycle
-            cycle = BookClubCycle.objects.create(
+            # Create the new rotation
+            rotation = BookClubRotation.objects.create(
                 book_club=self,
-                cycle_number=next_cycle_number,
+                rotation_number=next_rotation_number,
                 started_by=started_by,
                 is_active=True,
             )
 
-            # Add all current members to the cycle
+            # Add all current members to the rotation
             current_memberships = self.memberships.all()
             for membership in current_memberships:
-                BookClubCycleMembership.objects.create(
-                    cycle=cycle,
+                BookClubRotationMembership.objects.create(
+                    rotation=rotation,
                     membership=membership,
-                    is_in_cycle=True,
+                    is_in_rotation=True,
                 )
 
             # Create history entry
-            BookClubCycleHistory.objects.create(
-                cycle=cycle,
-                action_type=BookClubCycleHistory.ActionType.CYCLE_STARTED,
+            BookClubRotationHistory.objects.create(
+                rotation=rotation,
+                action_type=BookClubRotationHistory.ActionType.ROTATION_STARTED,
                 performed_by=started_by,
             )
 
             # Log activity
             action.send(
                 started_by,
-                verb="started cycle",
-                target=cycle,
+                verb="started rotation",
+                target=rotation,
                 action_object=self,
             )
 
-        return cycle
+        return rotation
 
-    def reset_cycle(self, performed_by: User) -> BookClubCycle:
-        """End the current cycle and start a new one with all current members.
+    def reset_rotation(self, performed_by: User) -> BookClubRotation:
+        """End the current rotation and start a new one with all current members.
 
         Args:
-            performed_by: The admin user resetting the cycle.
+            performed_by: The admin user resetting the rotation.
 
         Returns:
-            The newly created BookClubCycle instance.
+            The newly created BookClubRotation instance.
 
         Raises:
             PermissionError: If performed_by is not an admin of this book club.
-            ValueError: If no active cycle exists to reset.
+            ValueError: If no active rotation exists to reset.
         """
         if not self.is_admin(performed_by):
             msg = f"{performed_by.username} is not an admin of this book club."
             raise PermissionError(msg)
 
-        active_cycle = self.get_active_cycle()
-        if not active_cycle:
-            msg = "No active cycle exists to reset."
+        active_rotation = self.get_active_rotation()
+        if not active_rotation:
+            msg = "No active rotation exists to reset."
             raise ValueError(msg)
 
         with transaction.atomic():
-            # End the current cycle
-            active_cycle.end_cycle(ended_by=performed_by)
+            # End the current rotation
+            active_rotation.end_rotation(ended_by=performed_by)
 
             # Create history entry for the reset action
-            BookClubCycleHistory.objects.create(
-                cycle=active_cycle,
-                action_type=BookClubCycleHistory.ActionType.CYCLE_RESET,
+            BookClubRotationHistory.objects.create(
+                rotation=active_rotation,
+                action_type=BookClubRotationHistory.ActionType.ROTATION_RESET,
                 performed_by=performed_by,
             )
 
-            # Start a new cycle
-            new_cycle = self.start_cycle(started_by=performed_by)
+            # Start a new rotation
+            new_rotation = self.start_rotation(started_by=performed_by)
 
             # Log activity
             action.send(
                 performed_by,
-                verb="reset cycle",
-                target=new_cycle,
+                verb="reset rotation",
+                target=new_rotation,
                 action_object=self,
             )
 
-        return new_cycle
+        return new_rotation
 
 
 class BookClubCurrentBookHistory(models.Model):
@@ -1154,36 +1154,36 @@ class BookClubMembership(TimestampedModel):
         self.save(update_fields=["is_admin", "updated_at"])
         return True
 
-    def get_cycle_status(self, cycle: BookClubCycle | None = None) -> BookClubCycleMembership | None:
-        """Get the cycle membership status for this member.
+    def get_rotation_status(self, rotation: BookClubRotation | None = None) -> BookClubRotationMembership | None:
+        """Get the rotation membership status for this member.
 
         Args:
-            cycle: Optional specific cycle to check. If None, uses the active cycle.
+            rotation: Optional specific rotation to check. If None, uses the active rotation.
 
         Returns:
-            The BookClubCycleMembership object if it exists, None otherwise.
+            The BookClubRotationMembership object if it exists, None otherwise.
         """
-        if cycle is None:
-            cycle = self.book_club.get_active_cycle()
-            if cycle is None:
+        if rotation is None:
+            rotation = self.book_club.get_active_rotation()
+            if rotation is None:
                 return None
 
         try:
-            return self.cycle_memberships.get(cycle=cycle)
-        except BookClubCycleMembership.DoesNotExist:
+            return self.rotation_memberships.get(rotation=rotation)
+        except BookClubRotationMembership.DoesNotExist:
             return None
 
-    def is_in_cycle(self, cycle: BookClubCycle | None = None) -> bool:
-        """Check if this member is currently in the cycle.
+    def is_in_rotation(self, rotation: BookClubRotation | None = None) -> bool:
+        """Check if this member is currently in the rotation.
 
         Args:
-            cycle: Optional specific cycle to check. If None, uses the active cycle.
+            rotation: Optional specific rotation to check. If None, uses the active rotation.
 
         Returns:
-            True if the member is in the cycle, False otherwise.
+            True if the member is in the rotation, False otherwise.
         """
-        cycle_status = self.get_cycle_status(cycle)
-        return cycle_status.is_in_cycle if cycle_status else False
+        rotation_status = self.get_rotation_status(rotation)
+        return rotation_status.is_in_rotation if rotation_status else False
 
     def set_status(self, new_status: str, changed_by_user: User) -> bool:
         """Set the membership status and create history record.
@@ -1435,9 +1435,9 @@ class BookClubConfiguration(TimestampedModel):
         validators=[MinValueValidator(1)],
         help_text="Number of members who can suggest (for pick_x type)",
     )
-    cycle_enabled = models.BooleanField(
+    rotation_enabled = models.BooleanField(
         default=False,
-        help_text="Enable the book club cycle feature for tracking member rotation",
+        help_text="Enable the book club rotation feature for tracking member rotation",
     )
     restrict_voting_bad_standing = models.BooleanField(
         default=False,
@@ -1502,186 +1502,186 @@ class BookClubConfiguration(TimestampedModel):
             return f"{self.poll_suggestor_x} selected members can each add one poll option"
         return "Unknown poll suggestor type"
 
-    def enable_cycle(self, enabled_by: User) -> BookClubCycle:
-        """Enable the cycle feature and create the initial cycle.
+    def enable_rotation(self, enabled_by: User) -> BookClubRotation:
+        """Enable the rotation feature and create the initial rotation.
 
         Args:
-            enabled_by: The admin user enabling the cycle.
+            enabled_by: The admin user enabling the rotation.
 
         Returns:
-            The created BookClubCycle instance.
+            The created BookClubRotation instance.
         """
-        if self.cycle_enabled:
-            msg = "Cycle feature is already enabled for this book club."
+        if self.rotation_enabled:
+            msg = "Rotation feature is already enabled for this book club."
             raise ValueError(msg)
 
-        self.cycle_enabled = True
-        self.save(update_fields=["cycle_enabled", "updated_at"])
+        self.rotation_enabled = True
+        self.save(update_fields=["rotation_enabled", "updated_at"])
 
-        # Create the initial cycle with all current members
-        return self.book_club.start_cycle(started_by=enabled_by)
+        # Create the initial rotation with all current members
+        return self.book_club.start_rotation(started_by=enabled_by)
 
-    def disable_cycle(self, disabled_by: User) -> None:
-        """Disable the cycle feature and end any active cycle.
+    def disable_rotation(self, disabled_by: User) -> None:
+        """Disable the rotation feature and end any active rotation.
 
         Args:
-            disabled_by: The admin user disabling the cycle.
+            disabled_by: The admin user disabling the rotation.
         """
-        if not self.cycle_enabled:
+        if not self.rotation_enabled:
             return
 
-        # End the active cycle if one exists
-        active_cycle = self.book_club.get_active_cycle()
-        if active_cycle:
-            active_cycle.end_cycle(ended_by=disabled_by)
+        # End the active rotation if one exists
+        active_rotation = self.book_club.get_active_rotation()
+        if active_rotation:
+            active_rotation.end_rotation(ended_by=disabled_by)
 
-        self.cycle_enabled = False
-        self.save(update_fields=["cycle_enabled", "updated_at"])
+        self.rotation_enabled = False
+        self.save(update_fields=["rotation_enabled", "updated_at"])
 
 
-class BookClubCycleQuerySet(models.QuerySet):
-    """Custom QuerySet for BookClubCycle."""
+class BookClubRotationQuerySet(models.QuerySet):
+    """Custom QuerySet for BookClubRotation."""
 
     def for_book_club(self, book_club: BookClub) -> Self:
-        """Filter cycles for a specific book club.
+        """Filter rotations for a specific book club.
 
         Args:
             book_club: The book club to filter by.
 
         Returns:
-            Filtered queryset of cycles for the book club.
+            Filtered queryset of rotations for the book club.
         """
         return self.filter(book_club=book_club)
 
     def active_only(self) -> Self:
-        """Filter to only active cycles.
+        """Filter to only active rotations.
 
         Returns:
-            Filtered queryset of active cycles.
+            Filtered queryset of active rotations.
         """
         return self.filter(is_active=True)
 
     def with_member_counts(self) -> Self:
-        """Annotate cycles with counts of in-cycle and out-of-cycle members.
+        """Annotate rotations with counts of in-rotation and out-of-rotation members.
 
         Returns:
-            Queryset annotated with in_cycle_count and out_of_cycle_count.
+            Queryset annotated with in_rotation_count and out_of_rotation_count.
         """
         return self.annotate(
-            in_cycle_count=Count(
-                "cycle_memberships",
-                filter=models.Q(cycle_memberships__is_in_cycle=True),
+            in_rotation_count=Count(
+                "rotation_memberships",
+                filter=models.Q(rotation_memberships__is_in_rotation=True),
             ),
-            out_of_cycle_count=Count(
-                "cycle_memberships",
-                filter=models.Q(cycle_memberships__is_in_cycle=False),
+            out_of_rotation_count=Count(
+                "rotation_memberships",
+                filter=models.Q(rotation_memberships__is_in_rotation=False),
             ),
         )
 
 
-class BookClubCycleManager(models.Manager["BookClubCycle"]):
-    """Custom manager for BookClubCycle."""
+class BookClubRotationManager(models.Manager["BookClubRotation"]):
+    """Custom manager for BookClubRotation."""
 
-    def get_queryset(self) -> BookClubCycleQuerySet:
+    def get_queryset(self) -> BookClubRotationQuerySet:
         """Return custom QuerySet."""
-        return BookClubCycleQuerySet(self.model, using=self._db)
+        return BookClubRotationQuerySet(self.model, using=self._db)
 
-    def for_book_club(self, book_club: BookClub) -> BookClubCycleQuerySet:
-        """Get cycles for a specific book club.
+    def for_book_club(self, book_club: BookClub) -> BookClubRotationQuerySet:
+        """Get rotations for a specific book club.
 
         Args:
             book_club: The book club to filter by.
 
         Returns:
-            Filtered queryset of cycles.
+            Filtered queryset of rotations.
         """
         return self.get_queryset().for_book_club(book_club)
 
-    def active_only(self) -> BookClubCycleQuerySet:
-        """Get only active cycles.
+    def active_only(self) -> BookClubRotationQuerySet:
+        """Get only active rotations.
 
         Returns:
-            Filtered queryset of active cycles.
+            Filtered queryset of active rotations.
         """
         return self.get_queryset().active_only()
 
 
-class BookClubCycle(models.Model):
-    """Represents a single cycle instance for a book club.
+class BookClubRotation(models.Model):
+    """Represents a single rotation instance for a book club.
 
-    A cycle tracks which members are currently "in cycle" vs "out of cycle".
-    Only one cycle can be active per book club at a time.
+    A rotation tracks which members are currently "in rotation" vs "out of rotation".
+    Only one rotation can be active per book club at a time.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     book_club = models.ForeignKey(
         BookClub,
         on_delete=models.CASCADE,
-        related_name="cycles",
+        related_name="rotations",
     )
-    cycle_number = models.PositiveIntegerField(
-        help_text="Sequential number for this cycle (1st, 2nd, 3rd, etc.)",
+    rotation_number = models.PositiveIntegerField(
+        help_text="Sequential number for this rotation (1st, 2nd, 3rd, etc.)",
     )
     is_active = models.BooleanField(
         default=True,
-        help_text="Only one active cycle per book club",
+        help_text="Only one active rotation per book club",
     )
     started_at = models.DateTimeField(auto_now_add=True)
     started_by = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        related_name="cycles_started",
-        help_text="Admin who started this cycle",
+        related_name="rotations_started",
+        help_text="Admin who started this rotation",
     )
     ended_at = models.DateTimeField(
         null=True,
         blank=True,
-        help_text="When this cycle was ended/reset",
+        help_text="When this rotation was ended/reset",
     )
     ended_by = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         null=True,
         blank=True,
-        related_name="cycles_ended",
-        help_text="Admin who ended/reset this cycle",
+        related_name="rotations_ended",
+        help_text="Admin who ended/reset this rotation",
     )
 
-    objects = BookClubCycleManager()
+    objects = BookClubRotationManager()
 
     if TYPE_CHECKING:
-        cycle_memberships: models.Manager[BookClubCycleMembership]
-        history: models.Manager[BookClubCycleHistory]
+        rotation_memberships: models.Manager[BookClubRotationMembership]
+        history: models.Manager[BookClubRotationHistory]
 
     class Meta:  # type: ignore[reportIncompatibleVariableOverride]
         """Meta options."""
 
-        ordering: ClassVar = ["-cycle_number"]
+        ordering: ClassVar = ["-rotation_number"]
         constraints: ClassVar = [
             models.UniqueConstraint(
                 fields=["book_club", "is_active"],
                 condition=models.Q(is_active=True),
-                name="unique_active_cycle_per_book_club",
+                name="unique_active_rotation_per_book_club",
             ),
         ]
 
     def __str__(self) -> str:
         """Return string representation."""
         status = "Active" if self.is_active else "Ended"
-        return f"{self.book_club.name} - Cycle {self.cycle_number} ({status})"
+        return f"{self.book_club.name} - Rotation {self.rotation_number} ({status})"
 
-    def remove_member(self, membership: BookClubMembership, removed_by: User) -> BookClubCycleMembership:
-        """Remove a member from the cycle (mark as out of cycle).
+    def remove_member(self, membership: BookClubMembership, removed_by: User) -> BookClubRotationMembership:
+        """Remove a member from the rotation (mark as out of rotation).
 
         Args:
-            membership: The membership to remove from the cycle.
+            membership: The membership to remove from the rotation.
             removed_by: The admin user removing the member.
 
         Returns:
-            The updated BookClubCycleMembership instance.
+            The updated BookClubRotationMembership instance.
 
         Raises:
-            ValueError: If the member is not in the cycle.
+            ValueError: If the member is not in the rotation.
             PermissionError: If removed_by is not an admin of the book club.
         """
         if not self.book_club.is_admin(removed_by):
@@ -1689,30 +1689,30 @@ class BookClubCycle(models.Model):
             raise PermissionError(msg)
 
         if not self.is_active:
-            msg = "Cannot remove members from an inactive cycle."
+            msg = "Cannot remove members from an inactive rotation."
             raise ValueError(msg)
 
-        # Get the cycle membership
+        # Get the rotation membership
         try:
-            cycle_membership = self.cycle_memberships.get(membership=membership)
-        except BookClubCycleMembership.DoesNotExist:
-            msg = f"{membership.user.username} is not in this cycle."
+            rotation_membership = self.rotation_memberships.get(membership=membership)
+        except BookClubRotationMembership.DoesNotExist:
+            msg = f"{membership.user.username} is not in this rotation."
             raise ValueError(msg) from None
 
-        if not cycle_membership.is_in_cycle:
-            msg = f"{membership.user.username} is already out of cycle."
+        if not rotation_membership.is_in_rotation:
+            msg = f"{membership.user.username} is already out of rotation."
             raise ValueError(msg)
 
-        # Update the cycle membership
-        cycle_membership.is_in_cycle = False
-        cycle_membership.removed_at = timezone.now()
-        cycle_membership.removed_by = removed_by
-        cycle_membership.save(update_fields=["is_in_cycle", "removed_at", "removed_by", "updated_at"])
+        # Update the rotation membership
+        rotation_membership.is_in_rotation = False
+        rotation_membership.removed_at = timezone.now()
+        rotation_membership.removed_by = removed_by
+        rotation_membership.save(update_fields=["is_in_rotation", "removed_at", "removed_by", "updated_at"])
 
         # Create history entry
-        BookClubCycleHistory.objects.create(
-            cycle=self,
-            action_type=BookClubCycleHistory.ActionType.MEMBER_REMOVED,
+        BookClubRotationHistory.objects.create(
+            rotation=self,
+            action_type=BookClubRotationHistory.ActionType.MEMBER_REMOVED,
             membership=membership,
             performed_by=removed_by,
         )
@@ -1720,51 +1720,53 @@ class BookClubCycle(models.Model):
         # Log activity
         action.send(
             removed_by,
-            verb="removed from cycle",
+            verb="removed from rotation",
             target=membership.user,
             action_object=self.book_club,
         )
 
-        return cycle_membership
+        return rotation_membership
 
-    def toggle_member_cycle_status(self, membership: BookClubMembership, toggled_by: User) -> BookClubCycleMembership:
-        """Toggle a member's cycle status (in cycle <-> out of cycle).
+    def toggle_member_rotation_status(
+        self, membership: BookClubMembership, toggled_by: User
+    ) -> BookClubRotationMembership:
+        """Toggle a member's rotation status (in rotation <-> out of rotation).
 
         Args:
             membership: The membership to toggle.
             toggled_by: The admin user toggling the status.
 
         Returns:
-            The updated BookClubCycleMembership instance.
+            The updated BookClubRotationMembership instance.
 
         Raises:
             PermissionError: If toggled_by is not an admin of the book club.
-            ValueError: If the cycle is not active.
+            ValueError: If the rotation is not active.
         """
         if not self.book_club.is_admin(toggled_by):
             msg = f"{toggled_by.username} is not an admin of this book club."
             raise PermissionError(msg)
 
         if not self.is_active:
-            msg = "Cannot toggle member status in an inactive cycle."
+            msg = "Cannot toggle member status in an inactive rotation."
             raise ValueError(msg)
 
-        # Get or create the cycle membership
-        cycle_membership, created = self.cycle_memberships.get_or_create(
+        # Get or create the rotation membership
+        rotation_membership, created = self.rotation_memberships.get_or_create(
             membership=membership,
             defaults={
-                "is_in_cycle": True,
+                "is_in_rotation": True,
                 "removed_at": None,
                 "removed_by": None,
             },
         )
 
-        # If just created, they're now in cycle
+        # If just created, they're now in rotation
         if created:
             # Create history entry
-            BookClubCycleHistory.objects.create(
-                cycle=self,
-                action_type=BookClubCycleHistory.ActionType.MEMBER_ADDED,
+            BookClubRotationHistory.objects.create(
+                rotation=self,
+                action_type=BookClubRotationHistory.ActionType.MEMBER_ADDED,
                 membership=membership,
                 performed_by=toggled_by,
             )
@@ -1772,60 +1774,60 @@ class BookClubCycle(models.Model):
             # Log activity
             action.send(
                 toggled_by,
-                verb="added to cycle",
+                verb="added to rotation",
                 target=membership.user,
                 action_object=self.book_club,
             )
-        elif cycle_membership.is_in_cycle:
-            # Remove from cycle
+        elif rotation_membership.is_in_rotation:
+            # Remove from rotation
             return self.remove_member(membership, toggled_by)
         else:
-            # Add back to cycle
-            return self.add_member_to_cycle(membership, toggled_by)
+            # Add back to rotation
+            return self.add_member_to_rotation(membership, toggled_by)
 
-        return cycle_membership
+        return rotation_membership
 
-    def add_member_to_cycle(
+    def add_member_to_rotation(
         self, membership: BookClubMembership, added_by: User | None = None
-    ) -> BookClubCycleMembership:
-        """Add or restore a member to the cycle.
+    ) -> BookClubRotationMembership:
+        """Add or restore a member to the rotation.
 
         Args:
-            membership: The membership to add to the cycle.
+            membership: The membership to add to the rotation.
             added_by: The admin user adding the member (optional, used for logging).
 
         Returns:
-            The created or updated BookClubCycleMembership instance.
+            The created or updated BookClubRotationMembership instance.
         """
         if not self.is_active:
-            msg = "Cannot add members to an inactive cycle."
+            msg = "Cannot add members to an inactive rotation."
             raise ValueError(msg)
 
-        # Get or create the cycle membership
-        cycle_membership, created = self.cycle_memberships.get_or_create(
+        # Get or create the rotation membership
+        rotation_membership, created = self.rotation_memberships.get_or_create(
             membership=membership,
             defaults={
-                "is_in_cycle": True,
+                "is_in_rotation": True,
                 "removed_at": None,
                 "removed_by": None,
             },
         )
 
         restored = False
-        if not created and not cycle_membership.is_in_cycle:
-            # Restore member to cycle
-            cycle_membership.is_in_cycle = True
-            cycle_membership.removed_at = None
-            cycle_membership.removed_by = None
-            cycle_membership.save(update_fields=["is_in_cycle", "removed_at", "removed_by", "updated_at"])
+        if not created and not rotation_membership.is_in_rotation:
+            # Restore member to rotation
+            rotation_membership.is_in_rotation = True
+            rotation_membership.removed_at = None
+            rotation_membership.removed_by = None
+            rotation_membership.save(update_fields=["is_in_rotation", "removed_at", "removed_by", "updated_at"])
             restored = True
 
         # Log activity and create history if a member was added or restored
         if (created or restored) and added_by:
             # Create history entry
-            BookClubCycleHistory.objects.create(
-                cycle=self,
-                action_type=BookClubCycleHistory.ActionType.MEMBER_ADDED,
+            BookClubRotationHistory.objects.create(
+                rotation=self,
+                action_type=BookClubRotationHistory.ActionType.MEMBER_ADDED,
                 membership=membership,
                 performed_by=added_by,
             )
@@ -1833,34 +1835,34 @@ class BookClubCycle(models.Model):
             # Log activity
             action.send(
                 added_by,
-                verb="added to cycle",
+                verb="added to rotation",
                 target=membership.user,
                 action_object=self.book_club,
             )
 
-        return cycle_membership
+        return rotation_membership
 
-    def get_in_cycle_members(self) -> models.QuerySet[BookClubCycleMembership]:
-        """Get members currently in the cycle.
-
-        Returns:
-            QuerySet of BookClubCycleMembership objects for members in cycle.
-        """
-        return self.cycle_memberships.filter(is_in_cycle=True).select_related("membership__user")
-
-    def get_out_of_cycle_members(self) -> models.QuerySet[BookClubCycleMembership]:
-        """Get members currently out of the cycle.
+    def get_in_rotation_members(self) -> models.QuerySet[BookClubRotationMembership]:
+        """Get members currently in the rotation.
 
         Returns:
-            QuerySet of BookClubCycleMembership objects for members out of cycle.
+            QuerySet of BookClubRotationMembership objects for members in rotation.
         """
-        return self.cycle_memberships.filter(is_in_cycle=False).select_related("membership__user", "removed_by")
+        return self.rotation_memberships.filter(is_in_rotation=True).select_related("membership__user")
 
-    def end_cycle(self, ended_by: User) -> None:
-        """End this cycle (mark as inactive).
+    def get_out_of_rotation_members(self) -> models.QuerySet[BookClubRotationMembership]:
+        """Get members currently out of the rotation.
+
+        Returns:
+            QuerySet of BookClubRotationMembership objects for members out of rotation.
+        """
+        return self.rotation_memberships.filter(is_in_rotation=False).select_related("membership__user", "removed_by")
+
+    def end_rotation(self, ended_by: User) -> None:
+        """End this rotation (mark as inactive).
 
         Args:
-            ended_by: The admin user ending the cycle.
+            ended_by: The admin user ending the rotation.
 
         Raises:
             PermissionError: If ended_by is not an admin of the book club.
@@ -1878,49 +1880,49 @@ class BookClubCycle(models.Model):
         self.save(update_fields=["is_active", "ended_at", "ended_by"])
 
         # Create history entry
-        BookClubCycleHistory.objects.create(
-            cycle=self,
-            action_type=BookClubCycleHistory.ActionType.CYCLE_ENDED,
+        BookClubRotationHistory.objects.create(
+            rotation=self,
+            action_type=BookClubRotationHistory.ActionType.ROTATION_ENDED,
             performed_by=ended_by,
         )
 
         # Log activity
         action.send(
             ended_by,
-            verb="ended cycle",
+            verb="ended rotation",
             action_object=self.book_club,
         )
 
 
-class BookClubCycleMembershipQuerySet(models.QuerySet):
-    """Custom QuerySet for BookClubCycleMembership."""
+class BookClubRotationMembershipQuerySet(models.QuerySet):
+    """Custom QuerySet for BookClubRotationMembership."""
 
-    def for_cycle(self, cycle: BookClubCycle) -> Self:
-        """Filter memberships for a specific cycle.
+    def for_rotation(self, rotation: BookClubRotation) -> Self:
+        """Filter memberships for a specific rotation.
 
         Args:
-            cycle: The cycle to filter by.
+            rotation: The rotation to filter by.
 
         Returns:
-            Filtered queryset of cycle memberships.
+            Filtered queryset of rotation memberships.
         """
-        return self.filter(cycle=cycle)
+        return self.filter(rotation=rotation)
 
-    def in_cycle_only(self) -> Self:
-        """Filter to only members in cycle.
+    def in_rotation_only(self) -> Self:
+        """Filter to only members in rotation.
 
         Returns:
-            Filtered queryset of members in cycle.
+            Filtered queryset of members in rotation.
         """
-        return self.filter(is_in_cycle=True)
+        return self.filter(is_in_rotation=True)
 
-    def out_of_cycle_only(self) -> Self:
-        """Filter to only members out of cycle.
+    def out_of_rotation_only(self) -> Self:
+        """Filter to only members out of rotation.
 
         Returns:
-            Filtered queryset of members out of cycle.
+            Filtered queryset of members out of rotation.
         """
-        return self.filter(is_in_cycle=False)
+        return self.filter(is_in_rotation=False)
 
     def for_membership(self, membership: BookClubMembership) -> Self:
         """Filter by book club membership.
@@ -1929,47 +1931,47 @@ class BookClubCycleMembershipQuerySet(models.QuerySet):
             membership: The book club membership to filter by.
 
         Returns:
-            Filtered queryset of cycle memberships for this membership.
+            Filtered queryset of rotation memberships for this membership.
         """
         return self.filter(membership=membership)
 
 
-class BookClubCycleMembershipManager(models.Manager["BookClubCycleMembership"]):
-    """Custom manager for BookClubCycleMembership."""
+class BookClubRotationMembershipManager(models.Manager["BookClubRotationMembership"]):
+    """Custom manager for BookClubRotationMembership."""
 
-    def get_queryset(self) -> BookClubCycleMembershipQuerySet:
+    def get_queryset(self) -> BookClubRotationMembershipQuerySet:
         """Return custom QuerySet."""
-        return BookClubCycleMembershipQuerySet(self.model, using=self._db)
+        return BookClubRotationMembershipQuerySet(self.model, using=self._db)
 
-    def for_cycle(self, cycle: BookClubCycle) -> BookClubCycleMembershipQuerySet:
-        """Get memberships for a specific cycle.
+    def for_rotation(self, rotation: BookClubRotation) -> BookClubRotationMembershipQuerySet:
+        """Get memberships for a specific rotation.
 
         Args:
-            cycle: The cycle to filter by.
+            rotation: The rotation to filter by.
 
         Returns:
             Filtered queryset.
         """
-        return self.get_queryset().for_cycle(cycle)
+        return self.get_queryset().for_rotation(rotation)
 
-    def in_cycle_only(self) -> BookClubCycleMembershipQuerySet:
-        """Get only members in cycle.
-
-        Returns:
-            Filtered queryset.
-        """
-        return self.get_queryset().in_cycle_only()
-
-    def out_of_cycle_only(self) -> BookClubCycleMembershipQuerySet:
-        """Get only members out of cycle.
+    def in_rotation_only(self) -> BookClubRotationMembershipQuerySet:
+        """Get only members in rotation.
 
         Returns:
             Filtered queryset.
         """
-        return self.get_queryset().out_of_cycle_only()
+        return self.get_queryset().in_rotation_only()
 
-    def for_membership(self, membership: BookClubMembership) -> BookClubCycleMembershipQuerySet:
-        """Get cycle memberships for a book club membership.
+    def out_of_rotation_only(self) -> BookClubRotationMembershipQuerySet:
+        """Get only members out of rotation.
+
+        Returns:
+            Filtered queryset.
+        """
+        return self.get_queryset().out_of_rotation_only()
+
+    def for_membership(self, membership: BookClubMembership) -> BookClubRotationMembershipQuerySet:
+        """Get rotation memberships for a book club membership.
 
         Args:
             membership: The book club membership to filter by.
@@ -1980,72 +1982,73 @@ class BookClubCycleMembershipManager(models.Manager["BookClubCycleMembership"]):
         return self.get_queryset().for_membership(membership)
 
 
-class BookClubCycleMembership(TimestampedModel):
-    """Junction table tracking each member's status within a specific cycle."""
+class BookClubRotationMembership(TimestampedModel):
+    """Junction table tracking each member's status within a specific rotation."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    cycle = models.ForeignKey(
-        BookClubCycle,
+    rotation = models.ForeignKey(
+        BookClubRotation,
         on_delete=models.CASCADE,
-        related_name="cycle_memberships",
+        related_name="rotation_memberships",
     )
     membership = models.ForeignKey(
         BookClubMembership,
         on_delete=models.CASCADE,
-        related_name="cycle_memberships",
+        related_name="rotation_memberships",
     )
-    is_in_cycle = models.BooleanField(
+    is_in_rotation = models.BooleanField(
         default=True,
-        help_text="True if member is in cycle, False if out of cycle",
+        help_text="True if member is in rotation, False if out of rotation",
     )
     removed_at = models.DateTimeField(
         null=True,
         blank=True,
-        help_text="When the member was removed from the cycle",
+        help_text="When the member was removed from the rotation",
     )
     removed_by = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         null=True,
         blank=True,
-        related_name="cycle_members_removed",
-        help_text="Admin who removed this member from the cycle",
+        related_name="rotation_members_removed",
+        help_text="Admin who removed this member from the rotation",
     )
 
-    objects = BookClubCycleMembershipManager()
+    objects = BookClubRotationMembershipManager()
 
     class Meta:  # type: ignore[reportIncompatibleVariableOverride]
         """Meta options."""
 
-        unique_together: ClassVar = [["cycle", "membership"]]
+        unique_together: ClassVar = [["rotation", "membership"]]
         ordering: ClassVar = ["membership__user__username"]
 
     def __str__(self) -> str:
         """Return string representation."""
-        status = "in cycle" if self.is_in_cycle else "out of cycle"
+        status = "in rotation" if self.is_in_rotation else "out of rotation"
         return (
-            f"{self.membership.user.username} - {self.cycle.book_club.name} Cycle {self.cycle.cycle_number} ({status})"
+            f"{self.membership.user.username} - {self.rotation.book_club.name} "
+            f"Rotation {self.rotation.rotation_number} ({status})"
         )
 
 
-class BookClubCycleHistory(models.Model):
-    """Event log for all cycle-related actions.
+class BookClubRotationHistory(models.Model):
+    """Event log for all rotation-related actions.
 
-    Tracks cycle starts, member removals, member additions, and cycle resets.
+    Tracks rotation starts, member removals, member additions, and rotation resets.
     """
 
     class ActionType(models.TextChoices):
-        """Action type choices for cycle history."""
+        """Action type choices for rotation history."""
 
-        CYCLE_STARTED = "cycle_started", "Cycle Started"
-        MEMBER_REMOVED = "member_removed", "Member Removed from Cycle"
-        MEMBER_ADDED = "member_added", "Member Added to Cycle"
-        CYCLE_ENDED = "cycle_ended", "Cycle Ended"
-        CYCLE_RESET = "cycle_reset", "Cycle Reset"
+        ROTATION_STARTED = "rotation_started", "Rotation Started"
+        MEMBER_REMOVED = "member_removed", "Member Removed from Rotation"
+        MEMBER_ADDED = "member_added", "Member Added to Rotation"
+        ROTATION_ENDED = "rotation_ended", "Rotation Ended"
+        ROTATION_RESET = "rotation_reset", "Rotation Reset"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    cycle = models.ForeignKey(
-        BookClubCycle,
+    rotation = models.ForeignKey(
+        BookClubRotation,
         on_delete=models.CASCADE,
         related_name="history",
     )
@@ -2059,13 +2062,13 @@ class BookClubCycleHistory(models.Model):
         on_delete=models.CASCADE,
         null=True,
         blank=True,
-        related_name="cycle_history",
+        related_name="rotation_history",
         help_text="Relevant for member-specific actions (removed/added)",
     )
     performed_by = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        related_name="cycle_actions_performed",
+        related_name="rotation_actions_performed",
         help_text="Admin who performed this action",
     )
     performed_at = models.DateTimeField(auto_now_add=True)
@@ -2079,16 +2082,19 @@ class BookClubCycleHistory(models.Model):
         """Meta options."""
 
         ordering: ClassVar = ["-performed_at"]
-        verbose_name_plural = "Book club cycle histories"
+        verbose_name_plural = "Book club rotation histories"
 
     def __str__(self) -> str:
         """Return string representation."""
         if self.membership:
             return (
                 f"{self.get_action_type_display()}: {self.membership.user.username} "
-                f"in {self.cycle.book_club.name} Cycle {self.cycle.cycle_number}"
+                f"in {self.rotation.book_club.name} Rotation {self.rotation.rotation_number}"
             )
-        return f"{self.get_action_type_display()} - {self.cycle.book_club.name} Cycle {self.cycle.cycle_number}"
+        return (
+            f"{self.get_action_type_display()} - {self.rotation.book_club.name} "
+            f"Rotation {self.rotation.rotation_number}"
+        )
 
 
 class Book(models.Model):
@@ -2842,16 +2848,16 @@ class BookClubPoll(TimestampedModel):
             raise ValueError(msg)
 
         # Get eligible members
-        if self.book_club.is_cycle_enabled():
-            # Get members in the active cycle
-            active_cycle = self.book_club.get_active_cycle()
-            if active_cycle:
-                eligible_members = [cm.membership.user for cm in active_cycle.get_in_cycle_members()]
+        if self.book_club.is_rotation_enabled():
+            # Get members in the active rotation
+            active_rotation = self.book_club.get_active_rotation()
+            if active_rotation:
+                eligible_members = [rm.membership.user for rm in active_rotation.get_in_rotation_members()]
             else:
-                # No active cycle - fall back to all members
+                # No active rotation - fall back to all members
                 eligible_members = [m.user for m in self.book_club.members.all()]
         else:
-            # Cycles not enabled - use all members
+            # Rotations not enabled - use all members
             eligible_members = [m.user for m in self.book_club.members.all()]
 
         # Filter out bad standing members if restriction is enabled

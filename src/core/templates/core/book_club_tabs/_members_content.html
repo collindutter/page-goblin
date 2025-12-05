@@ -29,12 +29,12 @@
                                 <span class="whitespace-nowrap badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
                             {% endif %}
                         {% endif %}
-                        {# Cycle Status Badge (if cycle is enabled and active) #}
-                        {% if configuration.cycle_enabled and active_cycle %}
-                            {% if member.is_in_cycle %}
-                                <span class="badge badge-success badge-sm">In Cycle</span>
+                        {# Rotation Status Badge (if rotation is enabled and active) #}
+                        {% if configuration.rotation_enabled and active_rotation %}
+                            {% if member.is_in_rotation %}
+                                <span class="badge badge-success badge-sm">In Rotation</span>
                             {% else %}
-                                <span class="badge badge-ghost badge-sm">Out of Cycle</span>
+                                <span class="badge badge-ghost badge-sm">Out of Rotation</span>
                             {% endif %}
                         {% endif %}
                     </div>
@@ -70,22 +70,22 @@
                                         </button>
                                     </li>
                                 {% endif %}
-                                {# Cycle status action #}
-                                {% if configuration.cycle_enabled and active_cycle %}
-                                    {% if member.is_in_cycle %}
+                                {# Rotation status action #}
+                                {% if configuration.rotation_enabled and active_rotation %}
+                                    {% if member.is_in_rotation %}
                                         <li>
                                             <button type="button"
                                                     class="text-left"
-                                                    data-on:click="$in_cycle=false; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'cycle_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                Remove from Cycle
+                                                    data-on:click="$in_rotation=false; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'rotation_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                Remove from Rotation
                                             </button>
                                         </li>
                                     {% else %}
                                         <li>
                                             <button type="button"
                                                     class="text-left"
-                                                    data-on:click="$in_cycle=true; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'cycle_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                Add to Cycle
+                                                    data-on:click="$in_rotation=true; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'rotation_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                Add to Rotation
                                             </button>
                                         </li>
                                     {% endif %}

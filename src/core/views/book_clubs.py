@@ -34,10 +34,10 @@ from core.models import (
     BookClub,
     BookClubConfiguration,
     BookClubCurrentBookHistory,
-    BookClubCycle,
     BookClubMembership,
     BookClubPollOption,
     BookClubRating,
+    BookClubRotation,
     Meeting,
     MeetingProposal,
     User,
@@ -87,8 +87,8 @@ def _build_full_page_context(
 
     # Members tab context
     members = list(BookClubMembership.objects.for_book_club(book_club))
-    active_cycle = book_club.get_active_cycle()
-    context["in_cycle_count"] = _add_cycle_status_to_members(members, active_cycle)
+    active_rotation = book_club.get_active_rotation()
+    context["in_rotation_count"] = _add_rotation_status_to_members(members, active_rotation)
     context["members"] = members
     context["add_member_form"] = AddMemberForm() if membership.is_admin else None
     context["status_choices"] = BookClubMembership.Status
@@ -838,7 +838,7 @@ def _create_config_forms(
             "voting_permission_y": config.voting_permission_y,
             "poll_suggestor_type": config.poll_suggestor_type,
             "poll_suggestor_x": config.poll_suggestor_x,
-            "cycle_enabled": config.cycle_enabled,
+            "rotation_enabled": config.rotation_enabled,
             "restrict_voting_bad_standing": config.restrict_voting_bad_standing,
             "restrict_suggesting_bad_standing": config.restrict_suggesting_bad_standing,
         }
@@ -905,7 +905,7 @@ def _handle_voting_config_form_submission(
         config.voting_permission_y = voting_form.cleaned_data.get("voting_permission_y")
         config.poll_suggestor_type = voting_form.cleaned_data["poll_suggestor_type"]
         config.poll_suggestor_x = voting_form.cleaned_data.get("poll_suggestor_x")
-        cycle_enabled = voting_form.cleaned_data.get("cycle_enabled", False)
+        rotation_enabled = voting_form.cleaned_data.get("rotation_enabled", False)
         config.restrict_voting_bad_standing = voting_form.cleaned_data.get("restrict_voting_bad_standing", False)
         config.restrict_suggesting_bad_standing = voting_form.cleaned_data.get(
             "restrict_suggesting_bad_standing", False
@@ -920,13 +920,13 @@ def _handle_voting_config_form_submission(
         if config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
             config.poll_suggestor_x = None
 
-        # Handle cycle enable/disable
-        if cycle_enabled and not config.cycle_enabled:
-            # Enabling cycle for the first time
-            config.enable_cycle(enabled_by=request.user)  # type: ignore[arg-type]
-        elif not cycle_enabled and config.cycle_enabled:
-            # Disabling cycle
-            config.disable_cycle(disabled_by=request.user)  # type: ignore[arg-type]
+        # Handle rotation enable/disable
+        if rotation_enabled and not config.rotation_enabled:
+            # Enabling rotation for the first time
+            config.enable_rotation(enabled_by=request.user)  # type: ignore[arg-type]
+        elif not rotation_enabled and config.rotation_enabled:
+            # Disabling rotation
+            config.disable_rotation(disabled_by=request.user)  # type: ignore[arg-type]
 
         config.save()
         messages.success(request, "Book club configuration updated successfully!")
@@ -1004,23 +1004,23 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def cycle_remove_member_view(request: HttpRequest, book_club_id: str, membership_id: str) -> HttpResponse:
-    """Remove a member from the active book club cycle.
+def rotation_remove_member_view(request: HttpRequest, book_club_id: str, membership_id: str) -> HttpResponse:
+    """Remove a member from the active book club rotation.
 
     Requires admin permission. Redirects back to book club detail page.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     membership = get_object_or_404(BookClubMembership, id=membership_id, book_club=book_club)
 
-    # Get the active cycle
-    active_cycle = book_club.get_active_cycle()
-    if not active_cycle:
-        messages.error(request, "No active cycle found.")
+    # Get the active rotation
+    active_rotation = book_club.get_active_rotation()
+    if not active_rotation:
+        messages.error(request, "No active rotation found.")
         return redirect("book_club_detail", book_club_id=book_club_id)
 
     try:
-        active_cycle.remove_member(membership, removed_by=request.user)  # type: ignore[arg-type]
-        messages.success(request, f"Removed {membership.user.username} from the cycle.")
+        active_rotation.remove_member(membership, removed_by=request.user)  # type: ignore[arg-type]
+        messages.success(request, f"Removed {membership.user.username} from the rotation.")
     except (ValueError, PermissionError) as e:
         messages.error(request, str(e))
 
@@ -1030,17 +1030,17 @@ def cycle_remove_member_view(request: HttpRequest, book_club_id: str, membership
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def cycle_reset_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
-    """Reset the book club cycle.
+def rotation_reset_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+    """Reset the book club rotation.
 
-    Ends the current cycle and starts a new one with all members in-cycle.
+    Ends the current rotation and starts a new one with all members in-rotation.
     Requires admin permission. Redirects back to book club detail page.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
     try:
-        new_cycle = book_club.reset_cycle(performed_by=request.user)  # type: ignore[arg-type]
-        messages.success(request, f"Cycle reset successfully! Starting Cycle #{new_cycle.cycle_number}.")
+        new_rotation = book_club.reset_rotation(performed_by=request.user)  # type: ignore[arg-type]
+        messages.success(request, f"Rotation reset successfully! Starting Rotation #{new_rotation.rotation_number}.")
     except (ValueError, PermissionError) as e:
         messages.error(request, str(e))
 
@@ -1050,10 +1050,10 @@ def cycle_reset_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
 @require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def cycle_membership_update_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
-    """Update a member's cycle status to explicit in_cycle state.
+def rotation_membership_update_view(request: HttpRequest, book_club_id: str, membership_id: str) -> TemplateResponse:
+    """Update a member's rotation status to explicit in_rotation state.
 
-    Requires admin permission. Expects JSON body with {"in_cycle": true/false}.
+    Requires admin permission. Expects JSON body with {"in_rotation": true/false}.
     Returns full members tab for datastar merging.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
@@ -1067,28 +1067,28 @@ def cycle_membership_update_view(request: HttpRequest, book_club_id: str, member
     # Parse JSON body
     try:
         data = json.loads(request.body)
-        in_cycle = data.get("in_cycle")
+        in_rotation = data.get("in_rotation")
 
-        if in_cycle is None:
-            messages.error(request, "Missing 'in_cycle' field in request body.")
-        elif not isinstance(in_cycle, bool):
-            messages.error(request, "'in_cycle' must be a boolean value.")
+        if in_rotation is None:
+            messages.error(request, "Missing 'in_rotation' field in request body.")
+        elif not isinstance(in_rotation, bool):
+            messages.error(request, "'in_rotation' must be a boolean value.")
         else:
-            # Get the active cycle
-            active_cycle = book_club.get_active_cycle()
-            if not active_cycle:
-                messages.error(request, "No active cycle found.")
+            # Get the active rotation
+            active_rotation = book_club.get_active_rotation()
+            if not active_rotation:
+                messages.error(request, "No active rotation found.")
             else:
                 try:
-                    # Get current cycle membership state
-                    cycle_membership = active_cycle.cycle_memberships.filter(membership=membership).first()
-                    current_state = cycle_membership.is_in_cycle if cycle_membership else False
+                    # Get current rotation membership state
+                    rotation_membership = active_rotation.rotation_memberships.filter(membership=membership).first()
+                    current_state = rotation_membership.is_in_rotation if rotation_membership else False
 
                     # Update to desired state (idempotent)
-                    if in_cycle and not current_state:
-                        active_cycle.add_member_to_cycle(membership, added_by=request.user)  # type: ignore[arg-type]
-                    elif not in_cycle and current_state:
-                        active_cycle.remove_member(membership, removed_by=request.user)  # type: ignore[arg-type]
+                    if in_rotation and not current_state:
+                        active_rotation.add_member_to_rotation(membership, added_by=request.user)  # type: ignore[arg-type]
+                    elif not in_rotation and current_state:
+                        active_rotation.remove_member(membership, removed_by=request.user)  # type: ignore[arg-type]
                     # else: already in desired state, no-op
                 except (ValueError, PermissionError) as e:
                     messages.error(request, str(e))
@@ -1103,34 +1103,34 @@ def cycle_membership_update_view(request: HttpRequest, book_club_id: str, member
     return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
-def _add_cycle_status_to_members(members: list[BookClubMembership], active_cycle: BookClubCycle | None) -> int:
-    """Add cycle status to member objects and return count of in-cycle members.
+def _add_rotation_status_to_members(members: list[BookClubMembership], active_rotation: BookClubRotation | None) -> int:
+    """Add rotation status to member objects and return count of in-rotation members.
 
     Args:
         members: List of BookClubMembership objects to annotate.
-        active_cycle: The active cycle, if any.
+        active_rotation: The active rotation, if any.
 
     Returns:
-        Number of members currently in cycle.
+        Number of members currently in rotation.
     """
-    if not active_cycle:
+    if not active_rotation:
         for member in members:
-            member.is_in_cycle = False
+            member.is_in_rotation = False
         return 0
 
-    # Get cycle memberships
-    cycle_memberships = {
-        cm.membership_id: cm for cm in active_cycle.cycle_memberships.all().select_related("membership")
+    # Get rotation memberships
+    rotation_memberships = {
+        rm.membership_id: rm for rm in active_rotation.rotation_memberships.all().select_related("membership")
     }
 
-    in_cycle_count = 0
+    in_rotation_count = 0
     for member in members:
-        cycle_membership = cycle_memberships.get(member.id)
-        member.is_in_cycle = cycle_membership.is_in_cycle if cycle_membership else False
-        if member.is_in_cycle:
-            in_cycle_count += 1
+        rotation_membership = rotation_memberships.get(member.id)
+        member.is_in_rotation = rotation_membership.is_in_rotation if rotation_membership else False
+        if member.is_in_rotation:
+            in_rotation_count += 1
 
-    return in_cycle_count
+    return in_rotation_count
 
 
 @require_http_methods(["GET", "POST"])
@@ -1253,7 +1253,7 @@ def book_club_meetings_view(request: HttpRequest, book_club_id: str) -> Template
 def book_club_admin_view(request: HttpRequest, book_club_id: str) -> HttpResponseForbidden | TemplateResponse:
     """Render the Admin tab of the book club detail page.
 
-    Admin-only tab for managing current book selection and cycle management.
+    Admin-only tab for managing current book selection and rotation management.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     username = str(request.user)
