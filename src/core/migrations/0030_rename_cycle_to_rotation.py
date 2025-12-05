@@ -42,19 +42,8 @@ class Migration(migrations.Migration):
                 name="unique_active_rotation_per_book_club",
             ),
         ),
-        # Step 6: Rename BookClubCycleMembership.cycle to rotation
-        migrations.RenameField(
-            model_name="bookclubcyclemembership",
-            old_name="cycle",
-            new_name="rotation",
-        ),
-        # Step 7: Rename BookClubCycleMembership.is_in_cycle to is_in_rotation
-        migrations.RenameField(
-            model_name="bookclubcyclemembership",
-            old_name="is_in_cycle",
-            new_name="is_in_rotation",
-        ),
-        # Step 8: Clear unique_together state (constraint never existed in PostgreSQL)
+        # Step 6: Clear unique_together state FIRST (constraint never existed in PostgreSQL)
+        # Must happen before RenameField, or Django tries to drop/recreate the constraint
         migrations.SeparateDatabaseAndState(
             state_operations=[
                 migrations.AlterUniqueTogether(
@@ -62,6 +51,18 @@ class Migration(migrations.Migration):
                     unique_together=set(),
                 ),
             ],
+        ),
+        # Step 7: Rename BookClubCycleMembership.cycle to rotation
+        migrations.RenameField(
+            model_name="bookclubcyclemembership",
+            old_name="cycle",
+            new_name="rotation",
+        ),
+        # Step 8: Rename BookClubCycleMembership.is_in_cycle to is_in_rotation
+        migrations.RenameField(
+            model_name="bookclubcyclemembership",
+            old_name="is_in_cycle",
+            new_name="is_in_rotation",
         ),
         # Step 9: Rename the BookClubCycleMembership model to BookClubRotationMembership
         migrations.RenameModel(
