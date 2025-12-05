@@ -7,11 +7,12 @@ Props:
 - user_rating: BookClubRating object or None (default: None)
 - rate_form: CurrentBookStatusForm instance (required)
 - is_admin: Boolean indicating if user is admin (default: False)
+- rating_scale_type: String "five_star" or "ten_point" (default: "five_star")
 
 Example usage:
-    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :rate_form="rate_form" :is_admin="is_admin" />
+    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :rate_form="rate_form" :is_admin="is_admin" :rating_scale_type="rating_scale_type" />
 {% endcomment %}
-<c-vars is_admin=False />
+<c-vars is_admin=False rating_scale_type="five_star" />
 <script>
 function clearRatingIfSame(evt, currentRating) {
     // Parse as floats for comparison (evt.target.value is string, currentRating is number)
@@ -45,15 +46,34 @@ function clearRatingIfSame(evt, currentRating) {
         {% if current_book %}
             {# Rating Section #}
             <div class="card-actions" id="reading-status">
-                {# Auto-submitting Rating with toggle-to-clear #}
-                <form method="post"
-                      data-signals:rating="{{ user_rating.rating|default:'' }}"
-                      data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
-                      data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
-                      class="flex gap-2 items-center">
-                    {% csrf_token %}
-                    {{ rate_form.rating }}
-                </form>
+                {% if rating_scale_type == "ten_point" %}
+                    {# Numeric rating with submit button #}
+                    <form method="post"
+                          data-signals:rating="{{ user_rating.rating|default:'' }}"
+                          data-on:submit__prevent="$rating = evt.target.querySelector('input[name=rating]').value; @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
+                          class="flex gap-2 items-center">
+                        {% csrf_token %}
+                        {{ rate_form.rating }}
+                        <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                        {% if user_rating.rating %}
+                            <button type="button"
+                                    class="btn btn-ghost btn-sm"
+                                    data-on:click="@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                Clear
+                            </button>
+                        {% endif %}
+                    </form>
+                {% else %}
+                    {# Star rating with auto-submit on click #}
+                    <form method="post"
+                          data-signals:rating="{{ user_rating.rating|default:'' }}"
+                          data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
+                          data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
+                          class="flex gap-2 items-center">
+                        {% csrf_token %}
+                        {{ rate_form.rating }}
+                    </form>
+                {% endif %}
             </div>
         {% endif %}
     </div>

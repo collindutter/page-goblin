@@ -84,3 +84,43 @@ class StarRatingWidget(forms.NumberInput):
         if value:
             return value
         return None
+
+
+class NumericRatingWidget(forms.NumberInput):
+    """Widget that renders a simple numeric input for 0-10 rating scale."""
+
+    template_name = "widgets/numeric_rating.html"
+
+    def __init__(self, attrs: dict | None = None) -> None:
+        """Initialize the widget with default attributes.
+
+        Args:
+            attrs: Additional HTML attributes to merge with defaults
+        """
+        default_attrs = {
+            "type": "number",
+            "min": "0",
+            "max": "10",
+            "step": "0.1",
+            "class": "input input-bordered w-24",
+            "placeholder": "0-10",
+            "data-model": "rating",  # Bind to Datastar signal for form submission
+        }
+        if attrs:
+            default_attrs.update(attrs)
+        super().__init__(attrs=default_attrs)
+
+    def get_context(self, name: str, value: str | float | None, attrs: dict | None) -> dict:
+        """Get the context for rendering the widget.
+
+        Args:
+            name: The field name
+            value: The current value (0-10) or None
+            attrs: Additional HTML attributes
+
+        Returns:
+            Context dictionary for template rendering
+        """
+        context = super().get_context(name, value, attrs)
+        context["widget"]["max_value"] = 10
+        return context

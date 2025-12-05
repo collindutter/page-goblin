@@ -9,14 +9,13 @@ import urllib.parse
 import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
-from decimal import Decimal
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from actstream import action
 from calendar_link import CalendarEvent, CalendarGenerator
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.db.models import Count
 from django.db.models.functions import Lower
@@ -560,7 +559,7 @@ class BookClub(TimestampedModel):
         Returns:
             Dictionary containing all template context variables
         """
-        from core.forms import RateBookForm  # noqa: PLC0415
+        from core.forms import get_current_book_status_form_class  # noqa: PLC0415
 
         book_club_with_config = BookClub.objects.with_configuration().with_current_book().get(id=self.id)
         members_data = self.get_members_data()
@@ -629,9 +628,11 @@ class BookClub(TimestampedModel):
             except BookClubRating.DoesNotExist:
                 user_rating = None
 
-        # Initialize forms for rating
+        # Initialize forms for rating based on config's rating scale
+        rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
+        form_class = get_current_book_status_form_class(rating_scale_type)
         initial_rating = user_rating.rating if user_rating else None
-        rate_form = RateBookForm(initial={"rating": initial_rating})
+        rate_form = form_class(initial={"rating": initial_rating})
 
         # Get reading history with ratings
         reading_history = self.get_reading_history()
@@ -677,6 +678,7 @@ class BookClub(TimestampedModel):
             "active_rotation": active_rotation,
             "in_rotation_members": in_rotation_members,
             "out_of_rotation_members": out_of_rotation_members,
+            "rating_scale_type": rating_scale_type,
         }
 
     def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912
@@ -1399,6 +1401,12 @@ class BookClubConfiguration(TimestampedModel):
         ONE_PER_MEMBER = "one_per_member", "One Option Per Member"
         PICK_X = "pick_x", "Pick X Members"
 
+    class RatingScaleType(models.TextChoices):
+        """Rating scale type choices."""
+
+        FIVE_STAR = "five_star", "0-5 Star Rating"
+        TEN_POINT = "ten_point", "0-10 Numeric Rating"
+
     book_club = models.OneToOneField(
         BookClub,
         on_delete=models.CASCADE,
@@ -1446,6 +1454,12 @@ class BookClubConfiguration(TimestampedModel):
     restrict_suggesting_bad_standing = models.BooleanField(
         default=False,
         help_text="Prevent members in bad standing from suggesting books for polls",
+    )
+    rating_scale_type = models.CharField(
+        max_length=20,
+        choices=RatingScaleType.choices,
+        default=RatingScaleType.FIVE_STAR,
+        help_text="The rating scale to use for book ratings",
     )
 
     def __str__(self) -> str:
@@ -3640,12 +3654,13 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
 
         return rating
 
-    def create_or_update_rating(
+    def create_or_update_rating(  # noqa: PLR0913
         self,
         book: Book,
         book_club: BookClub,
         user: User,
         rating_value: float,
+        rating_scale: str,
         meeting: Meeting | None = None,
     ) -> tuple[BookClubRating, bool]:
         """Create or update a rating for a book.
@@ -3654,7 +3669,8 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             book: The book to rate.
             book_club: The book club context.
             user: The user providing the rating.
-            rating_value: The rating value (0.5-5.0).
+            rating_value: The rating value.
+            rating_scale: The rating scale used (five_star or ten_point).
             meeting: Optional meeting to associate with (for historical context).
 
         Returns:
@@ -3662,11 +3678,13 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         """
         # Format rating for display (remove .0 for whole numbers)
         rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
+        max_val = 5 if rating_scale == BookClubRating.RatingScale.FIVE_STAR else 10
 
         existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
 
         if existing:
             existing.rating = rating_value
+            existing.rating_scale = rating_scale
             # Update meeting association if provided and not already set
             if meeting and not existing.meeting:
                 existing.meeting = meeting
@@ -3674,7 +3692,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             # Log activity for updated rating
             action.send(
                 user,
-                verb=f"updated rating to {rating_display}/5 for",
+                verb=f"updated rating to {rating_display}/{max_val} for",
                 target=book,
                 action_object=book_club,
             )
@@ -3686,11 +3704,12 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             meeting=meeting,
             rated_by_user=user,
             rating=rating_value,
+            rating_scale=rating_scale,
         )
         # Log activity for new rating
         action.send(
             user,
-            verb=f"rated {rating_display}/5 for",
+            verb=f"rated {rating_display}/{max_val} for",
             target=book,
             action_object=book_club,
         )
@@ -3703,9 +3722,22 @@ class BookClubRating(models.Model):
     The rating can be associated with a specific meeting, or can exist
     independently to track personal reading progress. The rating field can
     be null, which indicates the user has marked the book as read but
-    hasn't provided a rating yet. When rating is set, it must be between
-    0.5 and 5.0 with a maximum of one decimal place.
+    hasn't provided a rating yet. When rating is set, it must be within the
+    valid range for the rating scale (0.5-5.0 for stars, 0-10 for numeric)
+    with a maximum of one decimal place.
     """
+
+    class RatingScale(models.TextChoices):
+        """Rating scale choices for individual ratings."""
+
+        FIVE_STAR = "five_star", "5-Star Scale"
+        TEN_POINT = "ten_point", "10-Point Scale"
+
+    # Rating range constants
+    FIVE_STAR_MIN = 0.5
+    FIVE_STAR_MAX = 5.0
+    TEN_POINT_MIN = 0.0
+    TEN_POINT_MAX = 10.0
 
     book_club = models.ForeignKey(
         "BookClub",
@@ -3732,10 +3764,12 @@ class BookClubRating(models.Model):
     rating = models.FloatField(
         null=True,
         blank=True,
-        validators=[
-            MinValueValidator(Decimal("0.5")),
-            MaxValueValidator(Decimal("5.0")),
-        ],
+    )
+    rating_scale = models.CharField(
+        max_length=20,
+        choices=RatingScale.choices,
+        default=RatingScale.FIVE_STAR,
+        help_text="The scale used for this rating",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -3750,10 +3784,26 @@ class BookClubRating(models.Model):
         """Return string representation."""
         if self.rating is None:
             return f"{self.rated_by_user.username} marked as read (not rated)"
-        return f"{self.rated_by_user.username}'s rating: {self.rating}"
+        max_val = 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
+        return f"{self.rated_by_user.username}'s rating: {self.rating}/{max_val}"
+
+    @property
+    def rating_display(self) -> str:
+        """Return formatted rating with scale (e.g., '4.5/5' or '8.2/10')."""
+        if self.rating is None:
+            return "Not rated"
+        max_val = 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
+        # Remove .0 for whole numbers
+        rating_value = int(self.rating) if self.rating == int(self.rating) else self.rating
+        return f"{rating_value}/{max_val}"
+
+    @property
+    def max_rating(self) -> int:
+        """Return the maximum rating value based on scale."""
+        return 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
 
     def clean(self) -> None:
-        """Validate the rating has at most one decimal place."""
+        """Validate the rating value based on scale."""
         super().clean()
         if self.rating is not None:
             # Check that rating has at most 1 decimal place
@@ -3763,3 +3813,14 @@ class BookClubRating(models.Model):
                 if decimal_places > 1:
                     msg = "Rating must have at most one decimal place."
                     raise ValidationError({"rating": msg})
+
+            # Validate range based on scale
+            is_five_star = self.rating_scale == self.RatingScale.FIVE_STAR
+            is_ten_point = self.rating_scale == self.RatingScale.TEN_POINT
+
+            if is_five_star and (self.rating < self.FIVE_STAR_MIN or self.rating > self.FIVE_STAR_MAX):
+                msg = "Rating must be between 0.5 and 5.0 for 5-star scale."
+                raise ValidationError({"rating": msg})
+            if is_ten_point and (self.rating < self.TEN_POINT_MIN or self.rating > self.TEN_POINT_MAX):
+                msg = "Rating must be between 0 and 10 for 10-point scale."
+                raise ValidationError({"rating": msg})
