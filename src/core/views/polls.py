@@ -146,13 +146,13 @@ def _get_eligible_members_for_poll(book_club: BookClub) -> list[User]:
         book_club: The book club to get eligible members for.
 
     Returns:
-        List of eligible User objects based on cycle tracking settings and bad standing restrictions.
+        List of eligible User objects based on rotation tracking settings and bad standing restrictions.
     """
-    # Get base eligible members based on cycle tracking
-    if book_club.is_cycle_enabled():
-        active_cycle = book_club.get_active_cycle()
-        if active_cycle:
-            eligible_members = [cm.membership.user for cm in active_cycle.get_in_cycle_members()]
+    # Get base eligible members based on rotation tracking
+    if book_club.is_rotation_enabled():
+        active_rotation = book_club.get_active_rotation()
+        if active_rotation:
+            eligible_members = [rm.membership.user for rm in active_rotation.get_in_rotation_members()]
         else:
             eligible_members = [m.user for m in book_club.members.all()]
     else:

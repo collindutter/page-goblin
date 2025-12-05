@@ -37,20 +37,20 @@
             <span>No books have been added yet. Add books through polls or the Books tab.</span>
         </div>
     {% endif %}
-    {# Cycle Management (if enabled) #}
-    {% if configuration.cycle_enabled and active_cycle %}
-        <h2 class="text-xl font-semibold">Cycle Management</h2>
+    {# Rotation Management (if enabled) #}
+    {% if configuration.rotation_enabled and active_rotation %}
+        <h2 class="text-xl font-semibold">Rotation Management</h2>
         <div class="shadow card bg-base-100 card-border">
             <div class="card-body">
-                <h3 class="card-title">Cycle #{{ active_cycle.cycle_number }}</h3>
+                <h3 class="card-title">Rotation #{{ active_rotation.rotation_number }}</h3>
                 <p class="text-sm opacity-70">
-                    Started {{ active_cycle.started_at|date:"M d, Y" }}
-                    • {{ in_cycle_count }} of {{ members|length }} member{{ members|length|pluralize }} in cycle
+                    Started {{ active_rotation.started_at|date:"M d, Y" }}
+                    • {{ in_rotation_count }} of {{ members|length }} member{{ members|length|pluralize }} in rotation
                 </p>
                 <div class="justify-end card-actions">
                     <button type="button"
                             class="btn btn-outline btn-sm"
-                            onclick="cycle_reset_modal.showModal()">
+                            onclick="rotation_reset_modal.showModal()">
                         <svg xmlns="http://www.w3.org/2000/svg"
                              class="w-4 h-4"
                              fill="none"
@@ -58,23 +58,23 @@
                              stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                         </svg>
-                        Reset Cycle
+                        Reset Rotation
                     </button>
                 </div>
             </div>
         </div>
-        {# Cycle Reset Confirmation Modal #}
-        <dialog id="cycle_reset_modal" class="modal">
+        {# Rotation Reset Confirmation Modal #}
+        <dialog id="rotation_reset_modal" class="modal">
             <div class="modal-box">
-                <h3 class="text-lg font-bold">Reset Cycle?</h3>
+                <h3 class="text-lg font-bold">Reset Rotation?</h3>
                 <p class="py-4">
-                    Are you sure you want to reset Cycle #{{ active_cycle.cycle_number }}?
-                    All members will be moved back into the cycle and a new cycle will start.
+                    Are you sure you want to reset Rotation #{{ active_rotation.rotation_number }}?
+                    All members will be moved back into the rotation and a new rotation will start.
                 </p>
                 <div class="modal-action">
-                    <form method="post" action="{% url 'cycle_reset' book_club.id %}">
+                    <form method="post" action="{% url 'rotation_reset' book_club.id %}">
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-primary">Yes, Reset Cycle</button>
+                        <button type="submit" class="btn btn-primary">Yes, Reset Rotation</button>
                     </form>
                     <form method="dialog">
                         <button class="btn">Cancel</button>

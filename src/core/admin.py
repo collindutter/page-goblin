@@ -71,8 +71,8 @@ class MembershipStatusHistoryAdmin(admin.ModelAdmin):
 class BookClubConfigurationAdmin(admin.ModelAdmin):
     """Admin interface for BookClubConfiguration model."""
 
-    list_display = ["book_club", "voting_permission_type", "poll_suggestor_type", "cycle_enabled"]
-    list_filter = ["voting_permission_type", "poll_suggestor_type", "cycle_enabled"]
+    list_display = ["book_club", "voting_permission_type", "poll_suggestor_type", "rotation_enabled"]
+    list_filter = ["voting_permission_type", "poll_suggestor_type", "rotation_enabled"]
     search_fields = ["book_club__name"]
     autocomplete_fields = ["book_club"]
     readonly_fields = ["created_at", "updated_at"]
@@ -97,9 +97,9 @@ class BookClubConfigurationAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Cycle Settings",
+            "Rotation Settings",
             {
-                "fields": ["cycle_enabled"],
+                "fields": ["rotation_enabled"],
             },
         ),
         (
@@ -111,11 +111,11 @@ class BookClubConfigurationAdmin(admin.ModelAdmin):
     ]
 
 
-@admin.register(models.BookClubCycle)
-class BookClubCycleAdmin(admin.ModelAdmin):
-    """Admin interface for BookClubCycle model."""
+@admin.register(models.BookClubRotation)
+class BookClubRotationAdmin(admin.ModelAdmin):
+    """Admin interface for BookClubRotation model."""
 
-    list_display = ["book_club", "cycle_number", "is_active", "started_at", "started_by", "ended_at", "ended_by"]
+    list_display = ["book_club", "rotation_number", "is_active", "started_at", "started_by", "ended_at", "ended_by"]
     list_filter = ["is_active", "book_club", "started_at"]
     search_fields = ["book_club__name"]
     autocomplete_fields = ["book_club", "started_by", "ended_by"]
@@ -123,40 +123,40 @@ class BookClubCycleAdmin(admin.ModelAdmin):
     date_hierarchy = "started_at"
 
 
-@admin.register(models.BookClubCycleMembership)
-class BookClubCycleMembershipAdmin(admin.ModelAdmin):
-    """Admin interface for BookClubCycleMembership model."""
+@admin.register(models.BookClubRotationMembership)
+class BookClubRotationMembershipAdmin(admin.ModelAdmin):
+    """Admin interface for BookClubRotationMembership model."""
 
-    list_display = ["get_user", "get_book_club", "cycle", "is_in_cycle", "removed_at", "removed_by"]
-    list_filter = ["is_in_cycle", "cycle__book_club", "removed_at"]
-    search_fields = ["membership__user__username", "cycle__book_club__name"]
-    autocomplete_fields = ["cycle", "membership", "removed_by"]
+    list_display = ["get_user", "get_book_club", "rotation", "is_in_rotation", "removed_at", "removed_by"]
+    list_filter = ["is_in_rotation", "rotation__book_club", "removed_at"]
+    search_fields = ["membership__user__username", "rotation__book_club__name"]
+    autocomplete_fields = ["rotation", "membership", "removed_by"]
     readonly_fields = ["created_at", "updated_at", "removed_at"]
 
     @admin.display(description="User")
-    def get_user(self, obj: models.BookClubCycleMembership) -> str:
+    def get_user(self, obj: models.BookClubRotationMembership) -> str:
         """Get the username from the membership."""
         return obj.membership.user.username
 
     @admin.display(description="Book Club")
-    def get_book_club(self, obj: models.BookClubCycleMembership) -> str:
-        """Get the book club name from the cycle."""
-        return obj.cycle.book_club.name
+    def get_book_club(self, obj: models.BookClubRotationMembership) -> str:
+        """Get the book club name from the rotation."""
+        return obj.rotation.book_club.name
 
 
-@admin.register(models.BookClubCycleHistory)
-class BookClubCycleHistoryAdmin(admin.ModelAdmin):
-    """Admin interface for BookClubCycleHistory model."""
+@admin.register(models.BookClubRotationHistory)
+class BookClubRotationHistoryAdmin(admin.ModelAdmin):
+    """Admin interface for BookClubRotationHistory model."""
 
-    list_display = ["cycle", "action_type", "get_user", "performed_by", "performed_at"]
-    list_filter = ["action_type", "cycle__book_club", "performed_at"]
-    search_fields = ["cycle__book_club__name", "membership__user__username", "notes"]
-    autocomplete_fields = ["cycle", "membership", "performed_by"]
+    list_display = ["rotation", "action_type", "get_user", "performed_by", "performed_at"]
+    list_filter = ["action_type", "rotation__book_club", "performed_at"]
+    search_fields = ["rotation__book_club__name", "membership__user__username", "notes"]
+    autocomplete_fields = ["rotation", "membership", "performed_by"]
     readonly_fields = ["performed_at"]
     date_hierarchy = "performed_at"
 
     @admin.display(description="Member")
-    def get_user(self, obj: models.BookClubCycleHistory) -> str:
+    def get_user(self, obj: models.BookClubRotationHistory) -> str:
         """Get the username from the membership if available."""
         return obj.membership.user.username if obj.membership else "N/A"
 

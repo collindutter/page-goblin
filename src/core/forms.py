@@ -1194,11 +1194,11 @@ class VotingPermissionConfigForm(forms.Form):
         ),
         help_text="Number of members who can suggest poll options",
     )
-    cycle_enabled = forms.BooleanField(
+    rotation_enabled = forms.BooleanField(
         required=False,
-        label="Enable Book Club Cycle",
+        label="Enable Member Rotation",
         widget=forms.CheckboxInput(attrs={}),
-        help_text="Track member rotation with an in-cycle/out-of-cycle system",
+        help_text="Track member rotation with an in-rotation/out-of-rotation system",
     )
     restrict_voting_bad_standing = forms.BooleanField(
         required=False,
