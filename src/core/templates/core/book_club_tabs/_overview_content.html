@@ -3,6 +3,10 @@
     <h2 class="text-xl font-semibold">Current Book</h2>
     <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :is_admin="is_admin" :rating_scale_type="rating_scale_type" />
     {# Recent Activity #}
-    <h2 class="text-xl font-semibold">Recent Activity</h2>
+    <div class="flex justify-between items-center">
+        <h2 class="text-xl font-semibold">Recent Activity</h2>
+        <a href="{% url 'activity_list' book_club.id %}"
+           class="text-sm link link-primary">See all</a>
+    </div>
     <c-activity-feed :activities="recent_activities" />
 </div>

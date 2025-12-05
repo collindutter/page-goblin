@@ -1,0 +1,35 @@
+{% load humanize %}
+<ul id="activity-list" class="list" data-merge-mode="append">
+    {% for activity in activities %}
+        <li class="gap-1 list-row">
+            <div class="text-sm">
+                <span class="font-semibold">{{ activity.actor.username }}</span>
+                <span class="opacity-70">{{ activity.verb }}</span>
+                {% if activity.target %}
+                    {% if activity.verb == "set current book" or activity.verb == "cleared current book" or activity.verb == "rated" or activity.verb == "updated rating" or activity.verb == "marked as read" %}
+                        <span class="font-medium">"{{ activity.target }}"</span>
+                    {% elif activity.verb == "added member" or activity.verb == "promoted to admin" %}
+                        <span class="font-medium">{{ activity.target.username }}</span>
+                    {% elif activity.verb == "created poll" %}
+                        <span class="font-medium">{{ activity.target }}</span>
+                    {% else %}
+                        <span class="font-medium">{{ activity.target }}</span>
+                    {% endif %}
+                {% endif %}
+            </div>
+            <div class="text-xs opacity-50 list-col-wrap">{{ activity.timestamp|naturaltime }}</div>
+        </li>
+    {% empty %}
+        <li class="py-8 text-center opacity-50">
+            <p>No activity yet</p>
+        </li>
+    {% endfor %}
+</ul>
+<div id="load-more-container" data-merge-mode="morph">
+    {% if has_more %}
+        <button class="mt-4 btn btn-outline btn-block"
+                data-on:click="@get('{% url 'activity_list' book_club.id %}?offset={{ next_offset }}')">
+            Load More
+        </button>
+    {% endif %}
+</div>
