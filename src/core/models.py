@@ -3676,10 +3676,6 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         Returns:
             Tuple of (rating, created) where created is True if a new rating was created.
         """
-        # Format rating for display (remove .0 for whole numbers)
-        rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
-        max_val = 5 if rating_scale == BookClubRating.RatingScale.FIVE_STAR else 10
-
         existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
 
         if existing:
@@ -3692,7 +3688,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             # Log activity for updated rating
             action.send(
                 user,
-                verb=f"updated rating to {rating_display}/{max_val} for",
+                verb="updated rating for",
                 target=book,
                 action_object=book_club,
             )
@@ -3709,7 +3705,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         # Log activity for new rating
         action.send(
             user,
-            verb=f"rated {rating_display}/{max_val} for",
+            verb="rated",
             target=book,
             action_object=book_club,
         )
