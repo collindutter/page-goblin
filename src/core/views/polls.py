@@ -667,8 +667,9 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 
     # Format the current poll times for datetime-local input
     # The input expects a naive datetime string in the format YYYY-MM-DDTHH:MM
-    current_open_time = poll.poll_opens_at.strftime("%Y-%m-%dT%H:%M")
-    current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
+    # Convert to user's local timezone before formatting (times are stored in UTC)
+    current_open_time = timezone.localtime(poll.poll_opens_at).strftime("%Y-%m-%dT%H:%M")
+    current_close_time = timezone.localtime(poll.poll_closes_at).strftime("%Y-%m-%dT%H:%M")
 
     # Get configuration for PICK_X display
     config = book_club.get_configuration()
@@ -749,15 +750,15 @@ def poll_update_closing_time_view(
 
         messages.success(
             request,
-            f"Poll times updated: Opens {new_open_time.strftime('%Y-%m-%d %H:%M')}, "
-            f"Closes {new_close_time.strftime('%Y-%m-%d %H:%M')}",
+            f"Poll times updated: Opens {timezone.localtime(new_open_time).strftime('%Y-%m-%d %H:%M')}, "
+            f"Closes {timezone.localtime(new_close_time).strftime('%Y-%m-%d %H:%M')}",
         )
 
-        # Clear the form for next update
+        # Clear the form for next update (convert to user's local timezone)
         form = PollUpdateTimesForm(
             initial={
-                "poll_opens_at": new_open_time.strftime("%Y-%m-%dT%H:%M"),
-                "poll_closes_at": new_close_time.strftime("%Y-%m-%dT%H:%M"),
+                "poll_opens_at": timezone.localtime(new_open_time).strftime("%Y-%m-%dT%H:%M"),
+                "poll_closes_at": timezone.localtime(new_close_time).strftime("%Y-%m-%dT%H:%M"),
             }
         )
 
