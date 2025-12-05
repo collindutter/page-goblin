@@ -590,6 +590,7 @@ class BookClub(TimestampedModel):
         # Get meeting and rating for current book (sync operations)
         current_book_meeting = None
         user_rating = None
+        current_book_rating_count = 0
         if current_book:
             # Get the meeting for the current book (using sync query)
             upcoming_meeting = (
@@ -627,6 +628,13 @@ class BookClub(TimestampedModel):
                     user_rating = rating_obj
             except BookClubRating.DoesNotExist:
                 user_rating = None
+
+            # Count how many users have rated this book (with actual rating values)
+            current_book_rating_count = BookClubRating.objects.filter(
+                book_club=self,
+                book=current_book,
+                rating__isnull=False,
+            ).count()
 
         # Initialize forms for rating based on config's rating scale
         rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
@@ -671,6 +679,7 @@ class BookClub(TimestampedModel):
             "upcoming_meetings": upcoming_meetings,
             "current_book_meeting": current_book_meeting,
             "user_rating": user_rating,
+            "current_book_rating_count": current_book_rating_count,
             "rate_form": rate_form,
             "reading_history": reading_history,
             "available_books": available_books,
