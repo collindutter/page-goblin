@@ -18,6 +18,9 @@ from core.models import (
     BookClubPollVote,
     BookClubPollVoteOption,
     BookClubRating,
+    BookClubRotation,
+    BookClubRotationHistory,
+    BookClubRotationMembership,
     Meeting,
     User,
 )
@@ -26,6 +29,8 @@ from core.models import (
 SECOND_ADMIN_PROBABILITY = 0.5
 ACTIVE_POLL_PROBABILITY = 0.5
 UNRATED_BOOK_PROBABILITY = 0.1
+EXTENSIVE_HISTORY_BOOK_COUNT = 12
+BAD_STANDING_PROBABILITY = 0.3
 
 
 class Command(BaseCommand):
@@ -64,14 +69,12 @@ class Command(BaseCommand):
         if not options["no_superuser"]:
             self.stdout.write(self.style.SUCCESS("\nCreate a superuser account:"))
             username = input("Username: ")
-            email = input("Email (optional): ")
             password = None
             while not password:
                 password = input("Password: ")
                 if not password:
                     self.stdout.write(self.style.ERROR("Password cannot be empty"))
         else:
-            email = ""
             password = ""
 
         if options["clear"]:
@@ -82,7 +85,7 @@ class Command(BaseCommand):
         if not options["no_superuser"]:
             superuser = User.objects.create_superuser(
                 username=username,
-                email=email or "",
+                email="",
                 password=password,
             )
             self.stdout.write(self.style.SUCCESS(f"Created superuser '{username}'"))
@@ -100,9 +103,18 @@ class Command(BaseCommand):
             if superuser:
                 users.insert(0, superuser)  # Add at the beginning so they're likely to be admin
 
-            # Create 4 book clubs with realistic 6-month history
-            for i in range(4):
-                club = self._create_book_club_with_history(i + 1, users, superuser)
+            # Create one book club with extensive 18-month history (12 books)
+            extensive_club = self._create_extensive_history_book_club(users, superuser)
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"Created book club '{extensive_club.name}' with extensive 18-month history "
+                    f"({EXTENSIVE_HISTORY_BOOK_COUNT} books, rotations, standing changes)"
+                ),
+            )
+
+            # Create 3 additional book clubs with regular 6-month history
+            for i in range(3):
+                club = self._create_book_club_with_history(i + 2, users, superuser)
                 self.stdout.write(
                     self.style.SUCCESS(f"Created book club '{club.name}' with 6-month history"),
                 )
@@ -228,6 +240,244 @@ class Command(BaseCommand):
 
         return book_club
 
+    def _create_extensive_history_book_club(
+        self,
+        users: list[User],
+        superuser: User | None = None,
+    ) -> BookClub:
+        """Create a book club with extensive 18-month history.
+
+        Features:
+        - 12 complete book cycles (polls, meetings, ratings)
+        - Rotation tracking with multiple rotation completions
+        - Member standing changes (bad -> good transitions)
+        - Mix of standard and ranked-choice voting
+
+        Args:
+            users: List of users to choose members from.
+            superuser: Optional superuser to add as admin.
+        """
+        # Use most users for this club to have realistic dynamics
+        available_users = [u for u in users if u != superuser]
+        random.shuffle(available_users)
+
+        # Use 80-100% of users for extensive history club
+        num_members = random.randint(int(len(available_users) * 0.8), len(available_users))  # noqa: S311
+        members = available_users[:num_members]
+
+        # Superuser is admin of this club
+        admin_user = superuser if superuser else members[0]
+
+        # Create book club with a memorable name
+        book_club = BookClub.objects.create_with_admin(
+            name="The Seasoned Readers Society",
+            admin_user=admin_user,
+        )
+
+        # Add superuser as admin if they're not already
+        if superuser and superuser != admin_user:
+            BookClubMembership.objects.create(
+                user=superuser,
+                book_club=book_club,
+                is_admin=True,
+            )
+
+        # Track memberships for standing changes
+        memberships: list[BookClubMembership] = []
+
+        # Add members (some as admins)
+        start_index = 0 if admin_user == superuser else 1
+        for i, member in enumerate(members[start_index:], start=1):
+            is_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            membership = BookClubMembership.objects.create(
+                user=member,
+                book_club=book_club,
+                is_admin=is_admin,
+            )
+            memberships.append(membership)
+
+        # Build full members list for voting/rating
+        if superuser:
+            all_members = [admin_user] + [m for m in members if m != admin_user]
+            if superuser not in all_members:
+                all_members.insert(0, superuser)
+        else:
+            all_members = members
+
+        # Enable rotation feature
+        config = book_club.get_configuration()
+        if config:
+            config.rotation_enabled = True
+            config.save(update_fields=["rotation_enabled", "updated_at"])
+
+        # Create 18-month history starting from 18 months ago
+        start_date = timezone.now() - timedelta(days=540)  # ~18 months
+        current_date = start_date
+
+        # Track which members have had standing changes
+        members_with_bad_standing: list[BookClubMembership] = []
+
+        # Create first rotation at the start
+        rotation = self._create_rotation(book_club, admin_user)
+
+        # Create 12 complete book cycles (approximately one every 6 weeks)
+        for cycle in range(EXTENSIVE_HISTORY_BOOK_COUNT):
+            current_date = self._create_book_cycle(
+                book_club=book_club,
+                members=all_members,
+                admin_user=admin_user,
+                start_date=current_date,
+                cycle_number=cycle + 1,
+            )
+
+            # Every 4 cycles, simulate rotation completion and reset
+            rotation = self._maybe_reset_rotation(rotation, book_club, admin_user, current_date, cycle)
+
+            # Periodically change member standings (every 2-3 cycles)
+            if cycle in (2, 5, 8, 11) and memberships:
+                self._change_member_standings(
+                    memberships,
+                    members_with_bad_standing,
+                    cycle,
+                )
+
+        # Add one active poll or upcoming meeting
+        if random.random() > ACTIVE_POLL_PROBABILITY:  # noqa: S311
+            self._create_active_poll(
+                book_club=book_club,
+                admin_user=admin_user,
+                start_date=current_date,
+            )
+        else:
+            self._create_upcoming_meeting(
+                book_club=book_club,
+                members=all_members,
+                admin_user=admin_user,
+            )
+
+        return book_club
+
+    def _create_rotation(
+        self,
+        book_club: BookClub,
+        admin_user: User,
+        rotation_number: int = 1,
+    ) -> BookClubRotation:
+        """Create a rotation with all current members.
+
+        Args:
+            book_club: The book club.
+            admin_user: The admin user starting the rotation.
+            rotation_number: The rotation number (default 1).
+
+        Returns:
+            The created BookClubRotation.
+        """
+        rotation = BookClubRotation.objects.create(
+            book_club=book_club,
+            rotation_number=rotation_number,
+            is_active=True,
+            started_by=admin_user,
+        )
+
+        # Add all current members to the rotation
+        memberships = book_club.memberships.all()
+        for membership in memberships:
+            BookClubRotationMembership.objects.create(
+                rotation=rotation,
+                membership=membership,
+                is_in_rotation=True,
+            )
+
+        # Log the rotation start
+        BookClubRotationHistory.objects.create(
+            rotation=rotation,
+            action_type=BookClubRotationHistory.ActionType.ROTATION_STARTED,
+            performed_by=admin_user,
+        )
+
+        return rotation
+
+    def _maybe_reset_rotation(
+        self,
+        rotation: BookClubRotation,
+        book_club: BookClub,
+        admin_user: User,
+        current_date,  # noqa: ANN001
+        cycle: int,
+    ) -> BookClubRotation:
+        """Reset rotation every 4 cycles if not at the end.
+
+        Args:
+            rotation: The current active rotation.
+            book_club: The book club.
+            admin_user: The admin user.
+            current_date: The current date in the timeline.
+            cycle: The current cycle number (0-indexed).
+
+        Returns:
+            The current or new rotation.
+        """
+        is_rotation_boundary = (cycle + 1) % 4 == 0
+        is_not_last_cycle = cycle < EXTENSIVE_HISTORY_BOOK_COUNT - 1
+
+        if not (is_rotation_boundary and is_not_last_cycle):
+            return rotation
+
+        # End current rotation
+        rotation.is_active = False
+        rotation.ended_at = current_date
+        rotation.ended_by = admin_user
+        rotation.save(update_fields=["is_active", "ended_at", "ended_by"])
+
+        # Start new rotation
+        return self._create_rotation(
+            book_club,
+            admin_user,
+            rotation_number=(cycle + 1) // 4 + 1,
+        )
+
+    def _change_member_standings(
+        self,
+        memberships: list[BookClubMembership],
+        members_with_bad_standing: list[BookClubMembership],
+        cycle: int,
+    ) -> None:
+        """Change member standings to simulate realistic dynamics.
+
+        Some members go to bad standing, others return to good standing.
+
+        Args:
+            memberships: List of all memberships.
+            members_with_bad_standing: List tracking members currently in bad standing.
+            cycle: Current cycle number for determining actions.
+        """
+        # First, restore some members from bad standing to good
+        if members_with_bad_standing and cycle in (5, 11):
+            # Restore 50-100% of bad standing members
+            num_to_restore = random.randint(  # noqa: S311
+                len(members_with_bad_standing) // 2,
+                len(members_with_bad_standing),
+            )
+            for _ in range(num_to_restore):
+                if members_with_bad_standing:
+                    membership = members_with_bad_standing.pop()
+                    membership.status = BookClubMembership.Status.GOOD
+                    membership.save(update_fields=["status", "updated_at"])
+
+        # Then, put some members in bad standing
+        if cycle in (2, 8):
+            good_standing_members = [
+                m for m in memberships if m.status == BookClubMembership.Status.GOOD and not m.is_admin
+            ]
+            if good_standing_members:
+                # Put 1-2 members in bad standing
+                num_to_mark_bad = min(random.randint(1, 2), len(good_standing_members))  # noqa: S311
+                for membership in random.sample(good_standing_members, num_to_mark_bad):
+                    membership.status = BookClubMembership.Status.BAD
+                    membership.save(update_fields=["status", "updated_at"])
+                    members_with_bad_standing.append(membership)
+
     def _create_book_cycle(
         self,
         book_club: BookClub,
@@ -346,9 +596,8 @@ class Command(BaseCommand):
                 chosen_option = random.choice(poll_options)  # noqa: S311
                 option_ranks = {chosen_option.id: 1}
             else:
-                # Ranked choice: rank all or most options
-                num_to_rank = random.randint(2, len(poll_options))  # noqa: S311
-                ranked_options = random.sample(poll_options, num_to_rank)
+                # Ranked choice: rank ALL options (realistic voting behavior)
+                ranked_options = random.sample(poll_options, len(poll_options))
                 option_ranks = {opt.id: rank for rank, opt in enumerate(ranked_options, start=1)}
 
             # Create vote directly (bypass active poll validation for seeding)
