@@ -261,6 +261,7 @@ async def meeting_proposal_updates_stream(
                         "unique_dates": unique_dates,
                         "unique_times": unique_times,
                         "grid_data": grid_data,
+                        "is_accepting_availability": proposal.is_accepting_availability(),
                     },
                     request=request,
                 )
@@ -301,6 +302,37 @@ def _parse_datetime_strings(datetime_strings: list[str]) -> list[datetime]:
             dt = timezone.make_aware(dt)
         parsed_datetimes.append(dt)
     return parsed_datetimes
+
+
+def _extract_availability_datetimes(request: HttpRequest) -> list[str]:
+    """Extract and validate datetime strings from datastar signals.
+
+    Args:
+        request: The HTTP request containing datastar signals.
+
+    Returns:
+        List of valid ISO datetime strings.
+
+    Raises:
+        ValueError: If signals are missing, invalid, or contain no valid datetimes.
+    """
+    signals = read_signals(request)
+    if not signals:
+        msg = "No signals received"
+        raise ValueError(msg)
+
+    datetimes_list = signals.get("datetimes")
+    if not datetimes_list or not isinstance(datetimes_list, list):
+        msg = "Missing datetimes signal"
+        raise ValueError(msg)
+
+    # Filter out empty strings or invalid values
+    datetimes_list = [dt for dt in datetimes_list if dt and isinstance(dt, str)]
+    if not datetimes_list:
+        msg = "No valid datetimes provided"
+        raise ValueError(msg)
+
+    return datetimes_list
 
 
 def _build_proposal_context(
@@ -358,6 +390,7 @@ def _build_proposal_context(
         "grid_data": grid_data,
         "best_times": best_times_with_counts,
         "available_books": available_books,
+        "is_accepting_availability": proposal.is_accepting_availability(),
     }
 
 
@@ -465,19 +498,18 @@ def meeting_proposal_availability_update_view(
     book_club = get_object_or_404(BookClub, id=book_club_id)
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
+    if not proposal.is_accepting_availability():
+        return JsonResponse(
+            {"error": "This proposal is no longer accepting availability responses."},
+            status=400,
+        )
+
+    # View is login_required so request.user is guaranteed to be a User instance
+    if not isinstance(request.user, User):
+        return JsonResponse({"error": "Authentication required"}, status=401)
+
     try:
-        signals = read_signals(request)
-        if not signals:
-            return JsonResponse({"error": "No signals received"}, status=400)
-
-        datetimes_list = signals.get("datetimes")
-        if not datetimes_list or not isinstance(datetimes_list, list):
-            return JsonResponse({"error": "Missing datetimes signal"}, status=400)
-
-        # Filter out empty strings or invalid values
-        datetimes_list = [dt for dt in datetimes_list if dt and isinstance(dt, str)]
-        if not datetimes_list:
-            return JsonResponse({"error": "No valid datetimes provided"}, status=400)
+        datetimes_list = _extract_availability_datetimes(request)
 
         # Get the level for the first datetime to determine what level to set for all
         first_dt_str = datetimes_list[0]
@@ -503,9 +535,6 @@ def meeting_proposal_availability_update_view(
         parsed_datetimes = _parse_datetime_strings(datetimes_list)
 
         # Bulk update/create availability records
-        # View is login_required so request.user is guaranteed to be a User instance
-        if not isinstance(request.user, User):
-            return JsonResponse({"error": "Authentication required"}, status=401)
         _bulk_update_availabilities(proposal, request.user, parsed_datetimes, next_level)
 
         # Prepare context and return updated view

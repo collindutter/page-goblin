@@ -3574,6 +3574,23 @@ class MeetingProposal(TimestampedModel):
 
         return summary
 
+    def is_accepting_availability(self) -> bool:
+        """Check if the proposal is still accepting availability responses.
+
+        A proposal accepts availability when:
+        - It has OPEN status, AND
+        - The end datetime (date_end + time_end) has not yet passed
+
+        Returns:
+            True if availability can be updated, False otherwise.
+        """
+        if self.status != self.Status.OPEN:
+            return False
+        end_datetime = timezone.make_aware(
+            datetime.combine(self.date_end, self.time_end),
+        )
+        return timezone.now() < end_datetime
+
 
 class MeetingAvailability(models.Model):
     """User availability for specific time slots in a meeting proposal."""

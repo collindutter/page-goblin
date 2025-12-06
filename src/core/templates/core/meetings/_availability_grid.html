@@ -1,10 +1,29 @@
 {% load meeting_tags partials %}
 <div id="availability-grid-container" class="flex flex-col gap-4">
-    <h2 class="text-xl font-semibold">Select Your Availability</h2>
-    <p class="text-xs opacity-70">
-        Click cells to cycle through availability levels, or drag to select multiple cells at once.
-        Numbers show how many members are available for each time slot.
-    </p>
+    <h2 class="text-xl font-semibold">
+        {% if is_accepting_availability %}
+            Select Your Availability
+        {% else %}
+            Availability (Closed)
+        {% endif %}
+    </h2>
+    {% if is_accepting_availability %}
+        <p class="text-xs opacity-70">
+            Click cells to cycle through availability levels, or drag to select multiple cells at once.
+            Numbers show how many members are available for each time slot.
+        </p>
+    {% else %}
+        <div class="alert alert-info">
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 fill="none"
+                 viewBox="0 0 24 24"
+                 class="w-6 h-6 stroke-current shrink-0">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                </path>
+            </svg>
+            <span>The availability selection period has ended.</span>
+        </div>
+    {% endif %}
     {# Legend #}
     <div class="flex gap-4 items-center">
         <div class="flex gap-2 items-center">
@@ -21,34 +40,35 @@
         </div>
     </div>
     {# Grid Container #}
-    <div class="mb-1 text-xs text-center opacity-60">← Drag the table header to scroll →</div>
+    {% if is_accepting_availability %}
+        <div class="mb-1 text-xs text-center opacity-60">← Drag the table header to scroll →</div>
+    {% endif %}
     <div id="availability-grid"
          class="overflow-x-auto overflow-y-auto flex-1 min-h-0">
         <div class="inline-block min-w-full select-none">
-            <table class="table w-full table-compact"
-                   data-signals="{dragging: false, datetimes: []}"
-                   data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
-                   data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
-                   data-on:touchend="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []">
-                <thead>
+            <table class="table w-full table-compact" {% if is_accepting_availability %} data-signals="{dragging: false, datetimes: []}" data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []" data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []" data-on:touchend="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
+            {% endif %}
+            >
+            <thead>
+                <tr>
+                    <th class="sticky top-0 left-0 z-30 bg-base-100">Time</th>
+                    {% for date in unique_dates %}
+                        <th class="sticky top-0 z-20 text-center whitespace-nowrap bg-base-100">{{ date|date:"D, M d" }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for time in unique_times %}
                     <tr>
-                        <th class="sticky top-0 left-0 z-30 bg-base-100">Time</th>
+                        <td class="sticky left-0 z-10 font-semibold whitespace-nowrap bg-base-100">{{ time|date:"g:i A" }}</td>
                         {% for date in unique_dates %}
-                            <th class="sticky top-0 z-20 text-center whitespace-nowrap bg-base-100">{{ date|date:"D, M d" }}</th>
-                        {% endfor %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for time in unique_times %}
-                        <tr>
-                            <td class="sticky left-0 z-10 font-semibold whitespace-nowrap bg-base-100">{{ time|date:"g:i A" }}</td>
-                            {% for date in unique_dates %}
-                                {% with date_data=grid_data|get_item:date %}
-                                    {% with cell_data=date_data|get_item:time %}
-                                        {% if cell_data %}
-                                            {% with slot=cell_data.slot user_level=cell_data.user_level summary=cell_data.summary %}
-                                                <td class="p-0">
-                                                    {% with total_count=summary.available|add:summary.prefer %}
+                            {% with date_data=grid_data|get_item:date %}
+                                {% with cell_data=date_data|get_item:time %}
+                                    {% if cell_data %}
+                                        {% with slot=cell_data.slot user_level=cell_data.user_level summary=cell_data.summary %}
+                                            <td class="p-0">
+                                                {% with total_count=summary.available|add:summary.prefer %}
+                                                    {% if is_accepting_availability %}
                                                         <button type="button"
                                                                 data-datetime="{{ slot.isoformat }}"
                                                                 data-level="{{ user_level }}"
@@ -63,19 +83,27 @@
                                                                 {% if summary.available > 0 %}<span>✓{{ summary.available }}</span>{% endif %}
                                                             </div>
                                                         </button>
-                                                    {% endwith %}
-                                                </td>
-                                            {% endwith %}
-                                        {% else %}
-                                            <td class="bg-base-200"></td>
-                                        {% endif %}
-                                    {% endwith %}
+                                                    {% else %}
+                                                        <div class="flex justify-center items-center w-full h-12 text-xs font-semibold {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %} {% if total_count >= 5 %}bg-success/10{% elif total_count >= 3 %}bg-success/5{% endif %}">
+                                                            <div class="flex flex-wrap gap-1.5 justify-center items-center text-[10px]">
+                                                                {% if summary.prefer > 0 %}<span class="font-bold">★{{ summary.prefer }}</span>{% endif %}
+                                                                {% if summary.available > 0 %}<span>✓{{ summary.available }}</span>{% endif %}
+                                                            </div>
+                                                        </div>
+                                                    {% endif %}
+                                                {% endwith %}
+                                            </td>
+                                        {% endwith %}
+                                    {% else %}
+                                        <td class="bg-base-200"></td>
+                                    {% endif %}
                                 {% endwith %}
-                            {% endfor %}
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+                            {% endwith %}
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
+</div>
 </div>
