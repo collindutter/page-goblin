@@ -80,7 +80,13 @@
                     </div>
                     <div class="justify-end card-actions">
                         <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
-                           class="btn btn-xs btn-primary">Mark Availability</a>
+                           class="btn btn-xs btn-primary">
+                            {% if proposal.is_accepting_availability %}
+                                Mark Availability
+                            {% else %}
+                                View Details
+                            {% endif %}
+                        </a>
                     </div>
                 </div>
             </div>
