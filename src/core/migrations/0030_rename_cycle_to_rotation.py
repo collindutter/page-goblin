@@ -54,20 +54,34 @@ class Migration(migrations.Migration):
             old_name="is_in_cycle",
             new_name="is_in_rotation",
         ),
-        # Step 8: Alter unique_together for the membership model
-        migrations.AlterUniqueTogether(
-            name="bookclubcyclemembership",
-            unique_together=set(),
+        # Step 8: Clear unique_together state (constraint never existed in PostgreSQL)
+        migrations.SeparateDatabaseAndState(
+            state_operations=[
+                migrations.AlterUniqueTogether(
+                    name="bookclubcyclemembership",
+                    unique_together=set(),
+                ),
+            ],
         ),
         # Step 9: Rename the BookClubCycleMembership model to BookClubRotationMembership
         migrations.RenameModel(
             old_name="BookClubCycleMembership",
             new_name="BookClubRotationMembership",
         ),
-        # Step 10: Set unique_together for the new model name
-        migrations.AlterUniqueTogether(
-            name="bookclubrotationmembership",
-            unique_together={("rotation", "membership")},
+        # Step 10: Create the unique constraint (it never existed before)
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunSQL(
+                    sql="ALTER TABLE core_bookclubrotationmembership ADD CONSTRAINT core_bookclubrotationmembership_rotation_membership_uniq UNIQUE (rotation_id, membership_id);",
+                    reverse_sql="ALTER TABLE core_bookclubrotationmembership DROP CONSTRAINT IF EXISTS core_bookclubrotationmembership_rotation_membership_uniq;",
+                ),
+            ],
+            state_operations=[
+                migrations.AlterUniqueTogether(
+                    name="bookclubrotationmembership",
+                    unique_together={("rotation", "membership")},
+                ),
+            ],
         ),
         # Step 11: Rename BookClubCycleHistory.cycle to rotation
         migrations.RenameField(
