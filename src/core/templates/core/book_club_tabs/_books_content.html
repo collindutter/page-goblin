@@ -75,10 +75,10 @@
     {% endif %}
     <div class="flex gap-2">
         <a href="{% url 'poll_list' book_club.id %}"
-           class="btn btn-outline btn-sm">View Book Poll History</a>
+           class="btn btn-outline btn-sm">View Poll History</a>
         {% if is_admin %}
             <a href="{% url 'poll_create' book_club.id %}"
-               class="btn btn-primary btn-sm">Create Book Poll</a>
+               class="btn btn-primary btn-sm">Create Poll</a>
         {% endif %}
     </div>
 </div>
