@@ -35,13 +35,6 @@
             <input type="radio"
                    name="book_club_tabs"
                    class="tab"
-                   aria-label="Members"
-                   data-attr:checked="$activeTab === 'members'"
-                   data-on:change="window.location.hash = 'members'" />
-            <div class="tab-content">{% include "core/book_club_tabs/_members_content.html" %}</div>
-            <input type="radio"
-                   name="book_club_tabs"
-                   class="tab"
                    aria-label="Books"
                    data-attr:checked="$activeTab === 'books'"
                    data-on:change="window.location.hash = 'books'" />
@@ -53,6 +46,13 @@
                    data-attr:checked="$activeTab === 'meetings'"
                    data-on:change="window.location.hash = 'meetings'" />
             <div class="tab-content">{% include "core/book_club_tabs/_meetings_content.html" %}</div>
+            <input type="radio"
+                   name="book_club_tabs"
+                   class="tab"
+                   aria-label="Members"
+                   data-attr:checked="$activeTab === 'members'"
+                   data-on:change="window.location.hash = 'members'" />
+            <div class="tab-content">{% include "core/book_club_tabs/_members_content.html" %}</div>
             {% if is_admin %}
                 <input type="radio"
                        name="book_club_tabs"
