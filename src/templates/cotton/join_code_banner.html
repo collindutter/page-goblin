@@ -1,65 +1,100 @@
 {# Admin Join Code Section #}
 {% if is_admin %}
     <div class="shadow-sm alert alert-info">
-        <svg xmlns="http://www.w3.org/2000/svg"
-             class="w-6 h-6 shrink-0"
-             fill="none"
-             viewBox="0 0 24 24"
-             stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-        </svg>
-        <div class="flex-1 min-w-0">
-            <div class="font-semibold">Book Club Join Code</div>
-            <div class="text-sm opacity-80">Share this link with others to invite them to join</div>
+        <div class="flex flex-col gap-3 w-full">
+            <div class="flex gap-3 items-center">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="w-6 h-6 shrink-0"
+                     fill="none"
+                     viewBox="0 0 24 24"
+                     stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                </svg>
+                <div class="min-w-0">
+                    <div class="font-semibold">Book Club Join Code</div>
+                    <div class="text-sm opacity-80">Share this link with others to invite them to join</div>
+                </div>
+            </div>
+            <div class="join">
+                {# Copy Link Button #}
+                <button type="button"
+                        data-signals="{copiedLink: false}"
+                        data-on:click="copyToClipboard(el, '{{ request.scheme }}://{{ request.get_host }}{% url 'book_club_join_link' book_club.shortcode %}', 'link')"
+                        data-on:copied-link="$copiedLink=true"
+                        data-on:reset-link="$copiedLink=false"
+                        data-class="{'btn-success': $copiedLink}"
+                        class="gap-2 join-item btn btn-outline">
+                    {# Link icon - shown when not copied #}
+                    <svg data-show="!$copiedLink"
+                         xmlns="http://www.w3.org/2000/svg"
+                         class="w-5 h-5"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                    </svg>
+                    {# Checkmark icon - shown when copied #}
+                    <svg data-show="$copiedLink"
+                         xmlns="http://www.w3.org/2000/svg"
+                         class="w-5 h-5"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Copy Link</span>
+                </button>
+                {# Copy Code Button #}
+                <button type="button"
+                        data-signals="{copiedCode: false}"
+                        data-on:click="copyToClipboard(el, '{{ book_club.shortcode }}', 'code')"
+                        data-on:copied-code="$copiedCode=true"
+                        data-on:reset-code="$copiedCode=false"
+                        data-class="{'btn-success': $copiedCode}"
+                        class="gap-2 font-mono text-lg join-item btn btn-outline">
+                    <span>{{ book_club.shortcode }}</span>
+                    {# Copy icon - shown when not copied #}
+                    <svg data-show="!$copiedCode"
+                         xmlns="http://www.w3.org/2000/svg"
+                         class="w-5 h-5"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    {# Checkmark icon - shown when copied #}
+                    <svg data-show="$copiedCode"
+                         xmlns="http://www.w3.org/2000/svg"
+                         class="w-5 h-5"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                </button>
+            </div>
         </div>
-        <button type="button"
-                data-signals="{copied: false}"
-                data-on:click="copyJoinCode(el, '{{ request.scheme }}://{{ request.get_host }}{% url 'book_club_join_link' book_club.shortcode %}')"
-                data-on:joincode-copied="$copied=true"
-                data-on:joincode-reset="$copied=false"
-                data-class="{'btn-success': $copied}"
-                class="gap-2 ml-auto font-mono text-lg shrink-0 btn btn-outline">
-            <span>{{ book_club.shortcode }}</span>
-            <!-- Copy icon - shown when not copied -->
-            <svg data-show="!$copied"
-                 xmlns="http://www.w3.org/2000/svg"
-                 class="w-5 h-5"
-                 fill="none"
-                 viewBox="0 0 24 24"
-                 stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-            </svg>
-            <!-- Checkmark icon - shown when copied -->
-            <svg data-show="$copied"
-                 xmlns="http://www.w3.org/2000/svg"
-                 class="w-5 h-5"
-                 fill="none"
-                 viewBox="0 0 24 24"
-                 stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-            </svg>
-        </button>
     </div>
     <script>
-        function copyJoinCode(element, joinUrl) {
+        function copyToClipboard(element, text, type) {
             // Clear any existing timeout to restart the timer
             if (element._resetTimeout) {
                 clearTimeout(element._resetTimeout);
             }
 
-            navigator.clipboard.writeText(joinUrl)
+            navigator.clipboard.writeText(text)
                 .then(() => {
-                    element.dispatchEvent(new CustomEvent('joincode-copied'));
+                    element.dispatchEvent(new CustomEvent(`copied-${type}`));
 
                     // Reset after 2 seconds
                     element._resetTimeout = setTimeout(() => {
-                        element.dispatchEvent(new CustomEvent('joincode-reset'));
+                        element.dispatchEvent(new CustomEvent(`reset-${type}`));
                         element._resetTimeout = null;
                     }, 2000);
                 })
                 .catch((err) => {
-                    console.error('Failed to copy join link:', err);
-                    alert('Failed to copy link. Please copy manually: ' + joinUrl);
+                    console.error('Failed to copy:', err);
+                    alert('Failed to copy. Please copy manually: ' + text);
                 });
         }
     </script>
