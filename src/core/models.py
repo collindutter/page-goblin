@@ -2503,7 +2503,7 @@ class BookClubPoll(TimestampedModel):
         DRAFT = "draft", "Draft"
         ACTIVE = "active", "Active"
         CLOSED = "closed", "Closed"
-        CANCELLED = "cancelled", "Cancelled"
+        CANCELLED = "cancelled", "Canceled"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     book_club = models.ForeignKey(
@@ -3398,7 +3398,7 @@ class MeetingProposal(TimestampedModel):
         DRAFT = "draft", "Draft"
         OPEN = "open", "Open"
         SCHEDULED = "scheduled", "Scheduled"
-        CANCELLED = "cancelled", "Cancelled"
+        CANCELLED = "cancelled", "Canceled"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     book_club = models.ForeignKey(

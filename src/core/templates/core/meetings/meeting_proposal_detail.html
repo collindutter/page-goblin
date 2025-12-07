@@ -7,7 +7,7 @@
     {% elif proposal.status == 'open' %}
         <span class="badge badge-primary">Open</span>
     {% elif proposal.status == 'cancelled' %}
-        <span class="badge badge-error">Cancelled</span>
+        <span class="badge badge-error">Canceled</span>
     {% endif %}
     <span class="badge badge-neutral">{{ proposal.date_start|date:"M d" }} - {{ proposal.date_end|date:"M d, Y" }}</span>
     <span class="badge badge-neutral">{{ proposal.time_start|date:"g:i A" }} - {{ proposal.time_end|date:"g:i A" }}</span>
