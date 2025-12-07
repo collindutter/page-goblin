@@ -1248,13 +1248,13 @@ def poll_cancel_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 
     # Validate poll can be cancelled
     if poll.is_closed():
-        messages.error(request, "This poll is already closed and cannot be cancelled.")
+        messages.error(request, "This poll is already closed and cannot be canceled.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Cancel the poll (request.user is guaranteed to be User due to @login_required)
     try:
         poll.cancel_poll(cancelled_by_user=request.user)  # type: ignore[arg-type]
-        messages.success(request, "Poll cancelled successfully.")
+        messages.success(request, "Poll canceled successfully.")
     except ValueError as e:
         messages.error(request, str(e))
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
