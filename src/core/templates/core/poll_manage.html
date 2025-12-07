@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load partials %}
 {% block content %}
-    <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="{{ poll.display_title|default:'Poll' }}" title="{{ poll.display_title }}" subtitle="
+    <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="{{ poll.display_title|default:'Book Poll' }}" title="{{ poll.display_title }}" subtitle="
     {% if is_closed %}
-        This poll is closed and can no longer be modified
+        This book poll is closed and can no longer be modified
     {% else %}
         Add book options for members to vote on
     {% endif %}
@@ -29,7 +29,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
                 </path>
             </svg>
-            <span>This poll closed on {{ poll.poll_closes_at|date:"M d, Y g:i A" }}. Poll options and settings can no longer be modified.</span>
+            <span>This book poll closed on {{ poll.poll_closes_at|date:"M d, Y g:i A" }}. Book poll options and settings can no longer be modified.</span>
         </div>
     {% endif %}
     {# No Members Selected Alert - show for PICK_X polls with no selections during suggestion phase (admin only) #}
@@ -44,7 +44,7 @@
             <div>
                 <div class="font-semibold">No Members Selected</div>
                 <div class="text-sm">
-                    You need to select members who can suggest books for this poll. Click the button below to select members.
+                    You need to select members who can suggest books for this book poll. Click the button below to select members.
                 </div>
             </div>
             <a href="{% url 'poll_select_suggestors' book_club.id poll.id %}"
@@ -83,7 +83,7 @@
     <div class="flex flex-col gap-4">
         <h2 class="text-2xl font-bold">
             {% if is_closed %}
-                Poll Options ({{ poll.options.all|length }})
+                Book Poll Options ({{ poll.options.all|length }})
             {% else %}
                 Book Options ({{ poll.options.all|length }})
             {% endif %}
@@ -183,16 +183,16 @@
                     {% if is_closed %}
                         View Results
                     {% else %}
-                        View Poll
+                        View Book Poll
                     {% endif %}
                 </a>
             {% endif %}
             {% if not is_closed %}
                 <form method="post"
                       action="{% url 'poll_cancel' book_club.id poll.id %}"
-                      onsubmit="return confirm('Are you sure you want to cancel this poll? This cannot be undone.');">
+                      onsubmit="return confirm('Are you sure you want to cancel this book poll? This cannot be undone.');">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-error">Cancel Poll</button>
+                    <button type="submit" class="btn btn-error">Cancel Book Poll</button>
                 </form>
             {% endif %}
         </div>
@@ -220,7 +220,7 @@
     {# Update Poll Times - only show during suggestion phase (before voting starts) #}
     {% if request.GET.new != "true" and is_accepting_suggestions %}
         <div class="flex flex-col gap-4">
-            <h2 class="text-2xl font-bold">Update Poll Times</h2>
+            <h2 class="text-2xl font-bold">Update Book Poll Times</h2>
             <p class="text-sm opacity-70">Current time: {{ current_utc_time|date:"M d, Y g:i A" }}</p>
             <form method="post"
                   id="update-closing-time-form"

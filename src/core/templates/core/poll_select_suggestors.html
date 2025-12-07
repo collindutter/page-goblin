@@ -1,21 +1,21 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Select Poll Suggestors" subtitle="
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Select Book Poll Suggestors" subtitle="
     {% if has_shortage %}
-        Select up to {{ num_to_select }} available member{{ num_to_select|pluralize }} to suggest books for this poll
+        Select up to {{ num_to_select }} available member{{ num_to_select|pluralize }} to suggest books for this book poll
     {% else %}
-        Select {{ num_to_select }} member{{ num_to_select|pluralize }} to suggest books for this poll
+        Select {{ num_to_select }} member{{ num_to_select|pluralize }} to suggest books for this book poll
     {% endif %}
     " />
     <div class="flex flex-col gap-4">
-        <h2 class="text-lg font-semibold">Poll Details</h2>
+        <h2 class="text-lg font-semibold">Book Poll Details</h2>
         <div class="grid grid-cols-2 gap-4">
             <div>
                 <div class="text-sm opacity-70">Voting Type</div>
                 <div class="font-semibold">{{ poll.get_voting_type_display }}</div>
             </div>
             <div>
-                <div class="text-sm opacity-70">Poll Closes</div>
+                <div class="text-sm opacity-70">Book Poll Closes</div>
                 <div class="font-semibold">{{ poll.poll_closes_at|date:"M d, Y g:i A" }} UTC</div>
             </div>
         </div>
@@ -134,9 +134,9 @@
                             </div>
                             <div class="text-sm">
                                 {% if suggestions_per_member > 1 %}
-                                    Each selected member will be able to add {{ suggestions_per_member }} books to the poll.
+                                    Each selected member will be able to add {{ suggestions_per_member }} books to the book poll.
                                 {% else %}
-                                    Each selected member will be able to add one book to the poll.
+                                    Each selected member will be able to add one book to the book poll.
                                 {% endif %}
                                 This selection cannot be changed once made.
                             </div>
@@ -264,7 +264,7 @@
                         <div>
                             <div class="font-semibold">Manual Member Selection</div>
                             <div class="text-sm">
-                                Select 0 to {{ num_to_select }} members who will be able to suggest books for this poll.
+                                Select 0 to {{ num_to_select }} members who will be able to suggest books for this book poll.
                                 This selection cannot be changed once made.
                             </div>
                         </div>
