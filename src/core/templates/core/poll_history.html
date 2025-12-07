@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Poll History" subtitle="View all past book selection polls for {{ book_club.name }}" />
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Book Poll History" subtitle="View all past book polls for {{ book_club.name }}" />
     {% if polls_with_winners %}
         {% for poll_data in polls_with_winners %}
             <div class="shadow card card-border bg-base-100">
@@ -67,7 +67,7 @@
                                 </div>
                             {% else %}
                                 <div class="p-4 rounded-lg alert alert-warning">
-                                    <span>No votes were cast in this poll</span>
+                                    <span>No votes were cast in this book poll</span>
                                 </div>
                             {% endif %}
                         </div>
@@ -90,12 +90,12 @@
         {% endfor %}
     {% else %}
         <div class="py-12 text-center">
-            <h3 class="text-lg font-semibold opacity-70">No Closed Polls Yet</h3>
-            <p class="mt-2 text-sm opacity-50">Create a poll to get started!</p>
+            <h3 class="text-lg font-semibold opacity-70">No Closed Book Polls Yet</h3>
+            <p class="mt-2 text-sm opacity-50">Create a book poll to get started!</p>
             {% if is_admin %}
                 <div class="mt-4">
                     <a href="{% url 'poll_create' book_club.id %}"
-                       class="btn btn-primary btn-sm">Create Poll</a>
+                       class="btn btn-primary btn-sm">Create Book Poll</a>
                 </div>
             {% endif %}
         </div>

@@ -14,7 +14,7 @@
             {% if is_admin or poll.owned_by_user == request.user %}
                 <a href="{% url 'poll_manage' book_club.id poll.id %}"
                    class="btn btn-ghost btn-sm"
-                   title="Manage Poll">
+                   title="Manage Book Poll">
                     <svg xmlns="http://www.w3.org/2000/svg"
                          class="w-5 h-5"
                          fill="none"
@@ -37,7 +37,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
                 </path>
             </svg>
-            <span>This poll is accepting book suggestions until {{ poll.poll_opens_at|date:"M d, Y g:i A" }}. Voting will open after that time.</span>
+            <span>This book poll is accepting book suggestions until {{ poll.poll_opens_at|date:"M d, Y g:i A" }}. Voting will open after that time.</span>
         </div>
     {% elif is_active %}
         <div class="alert alert-success">
@@ -61,7 +61,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
                 </path>
             </svg>
-            <span>This poll was canceled because no book options were submitted before voting was scheduled to begin.</span>
+            <span>This book poll was canceled because no book options were submitted before voting was scheduled to begin.</span>
         </div>
     {% endif %}
     {# Poll Closed - Show Winner #}
@@ -137,7 +137,7 @@
                 </div>
             {% else %}
                 <div class="p-6 text-center alert alert-warning">
-                    <span>No votes were cast in this poll.</span>
+                    <span>No votes were cast in this book poll.</span>
                 </div>
             {% endif %}
             {# Admin Controls - Set Current Book #}
@@ -283,7 +283,7 @@
                         <div>
                             <span class="font-semibold">About Ranked-Choice Voting</span>
                             <p class="text-sm">
-                                This poll used instant-runoff voting. The winner was determined by counting first-choice votes, eliminating the option with the fewest votes, and transferring those votes to the next choice on each ballot. This process repeated until one option had a majority. The table shows the final vote distribution across all ranks.
+                                This book poll used instant-runoff voting. The winner was determined by counting first-choice votes, eliminating the option with the fewest votes, and transferring those votes to the next choice on each ballot. This process repeated until one option had a majority. The table shows the final vote distribution across all ranks.
                             </p>
                         </div>
                     </div>
@@ -331,12 +331,12 @@
                     </path>
                 </svg>
                 <div>
-                    <span class="font-semibold">You are not eligible to vote in this poll</span>
+                    <span class="font-semibold">You are not eligible to vote in this book poll</span>
                     <p class="text-sm">{{ voting_ineligibility_reason }}</p>
                 </div>
             </div>
             {# Show poll options in read-only mode #}
-            <h3 class="text-lg font-semibold">Poll Options:</h3>
+            <h3 class="text-lg font-semibold">Book Poll Options:</h3>
             <div class="flex flex-col gap-4">
                 {% for option in poll.options.all %}
                     <div class="p-4 rounded-lg bg-base-200">
@@ -491,7 +491,7 @@
                         <p class="text-sm">
                             You have suggested {{ user_suggestions|length }} of {{ poll.get_suggestions_per_member }} book
                             {% if poll.get_suggestions_per_member != 1 %}s{% endif %}
-                            for this poll.
+                            for this book poll.
                         </p>
                     </div>
                 </div>
@@ -590,7 +590,7 @@
                         </path>
                     </svg>
                     <div>
-                        <span class="font-semibold">You cannot suggest more books for this poll</span>
+                        <span class="font-semibold">You cannot suggest more books for this book poll</span>
                         <p class="text-sm">
                             You have already submitted all your allowed book suggestions ({{ user_suggestions|length }} of {{ poll.get_suggestions_per_member }}).
                         </p>
@@ -607,14 +607,14 @@
                         </path>
                     </svg>
                     <div>
-                        <span class="font-semibold">You cannot suggest books for this poll</span>
+                        <span class="font-semibold">You cannot suggest books for this book poll</span>
                         <p class="text-sm">
                             {% if config.restrict_suggesting_bad_standing and membership.status == status_choices.BAD %}
                                 You are in bad standing and cannot suggest books.
                             {% elif config.poll_suggestor_type == "admin_controlled" %}
-                                Only admins can suggest books for this poll.
+                                Only admins can suggest books for this book poll.
                             {% elif config.poll_suggestor_type == "pick_x" %}
-                                You were not selected to suggest books for this poll.
+                                You were not selected to suggest books for this book poll.
                             {% else %}
                                 You have already added your book suggestion.
                             {% endif %}
@@ -630,7 +630,7 @@
                     <h3 class="text-lg font-semibold">Add Your Book Suggestion</h3>
                     {% if config.poll_suggestor_type == "one_per_member" %}
                         <p class="text-sm opacity-70">
-                            You can add one book option to this poll. Once added, you won't be able to add another.
+                            You can add one book option to this book poll. Once added, you won't be able to add another.
                         </p>
                     {% endif %}
                 </div>
@@ -649,9 +649,9 @@
             {% if poll.is_active and poll.votes.count > 0 %}
                 <form method="post"
                       action="{% url 'poll_close_early' book_club.id poll.id %}"
-                      onsubmit="return confirm('Are you sure you want to end this poll early? The winner will be calculated from current votes.');">
+                      onsubmit="return confirm('Are you sure you want to end this book poll early? The winner will be calculated from current votes.');">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-primary btn-sm">End Poll Early</button>
+                    <button type="submit" class="btn btn-primary btn-sm">End Book Poll Early</button>
                 </form>
             {% endif %}
         {% endif %}
