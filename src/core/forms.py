@@ -342,7 +342,7 @@ class PollCreateForm(forms.Form):
 
         # Validate it's in the future
         if poll_opens_at <= timezone.now():
-            msg = "Poll open date must be in the future."
+            msg = "Book poll open date must be in the future."
             raise ValidationError(msg)
 
         return poll_opens_at
@@ -366,7 +366,7 @@ class PollCreateForm(forms.Form):
 
         # Validate it's in the future
         if poll_closes_at <= timezone.now():
-            msg = "Poll close date must be in the future."
+            msg = "Book poll close date must be in the future."
             raise ValidationError(msg)
 
         return poll_closes_at
@@ -388,7 +388,7 @@ class PollCreateForm(forms.Form):
         poll_closes_at = cleaned_data.get("poll_closes_at")
 
         if poll_opens_at and poll_closes_at and poll_opens_at >= poll_closes_at:
-            msg = "Poll open time must be before poll close time."
+            msg = "Book poll open time must be before book poll close time."
             raise ValidationError(msg)
 
         return cleaned_data
@@ -402,9 +402,9 @@ class PollUpdateTimesForm(forms.Form):
 
     poll_opens_at = forms.DateTimeField(
         required=True,
-        label="Poll Opens At",
+        label="Book Poll Opens At",
         error_messages={
-            "required": "Poll open date/time is required.",
+            "required": "Book poll open date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
         widget=forms.DateTimeInput(
@@ -416,9 +416,9 @@ class PollUpdateTimesForm(forms.Form):
     )
     poll_closes_at = forms.DateTimeField(
         required=True,
-        label="Poll Closes At",
+        label="Book Poll Closes At",
         error_messages={
-            "required": "Poll close date/time is required.",
+            "required": "Book poll close date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
         widget=forms.DateTimeInput(
@@ -448,7 +448,7 @@ class PollUpdateTimesForm(forms.Form):
 
         # Validate it's in the future
         if poll_opens_at <= timezone.now():
-            msg = "Poll open date must be in the future."
+            msg = "Book poll open date must be in the future."
             raise ValidationError(msg)
 
         return poll_opens_at
@@ -472,7 +472,7 @@ class PollUpdateTimesForm(forms.Form):
 
         # Validate it's in the future
         if poll_closes_at <= timezone.now():
-            msg = "Poll close date must be in the future."
+            msg = "Book poll close date must be in the future."
             raise ValidationError(msg)
 
         return poll_closes_at
@@ -494,7 +494,7 @@ class PollUpdateTimesForm(forms.Form):
         poll_closes_at = cleaned_data.get("poll_closes_at")
 
         if poll_opens_at and poll_closes_at and poll_opens_at >= poll_closes_at:
-            msg = "Poll open time must be before poll close time."
+            msg = "Book poll open time must be before book poll close time."
             raise ValidationError(msg)
 
         return cleaned_data
@@ -1213,7 +1213,7 @@ class VotingPermissionConfigForm(forms.Form):
         label="Voting Permission Type",
         error_messages={"required": "Voting permission type is required."},
         widget=forms.RadioSelect(),
-        help_text="Choose who is eligible to vote in polls",
+        help_text="Choose who is eligible to vote in book polls",
     )
     voting_permission_x = forms.IntegerField(
         required=False,
@@ -1245,10 +1245,10 @@ class VotingPermissionConfigForm(forms.Form):
     poll_suggestor_type = forms.ChoiceField(
         choices=BookClubConfiguration.PollSuggestorType.choices,
         required=True,
-        label="Poll Suggestor Type",
-        error_messages={"required": "Poll suggestor type is required."},
+        label="Book Poll Suggestor Type",
+        error_messages={"required": "Book poll suggestor type is required."},
         widget=forms.RadioSelect(),
-        help_text="Choose who can add options to polls",
+        help_text="Choose who can add options to book polls",
     )
     poll_suggestor_x = forms.IntegerField(
         required=False,
@@ -1264,7 +1264,7 @@ class VotingPermissionConfigForm(forms.Form):
                 "min": "1",
             }
         ),
-        help_text="Number of members who can suggest poll options",
+        help_text="Number of members who can suggest book poll options",
     )
     rotation_enabled = forms.BooleanField(
         required=False,
@@ -1276,13 +1276,13 @@ class VotingPermissionConfigForm(forms.Form):
         required=False,
         label="Restrict voting for bad standing members",
         widget=forms.CheckboxInput(attrs={}),
-        help_text="Prevent members in bad standing from voting in polls",
+        help_text="Prevent members in bad standing from voting in book polls",
     )
     restrict_suggesting_bad_standing = forms.BooleanField(
         required=False,
         label="Restrict suggesting for bad standing members",
         widget=forms.CheckboxInput(attrs={}),
-        help_text="Prevent members in bad standing from suggesting books for polls",
+        help_text="Prevent members in bad standing from suggesting books for book polls",
     )
     rating_scale_type = forms.ChoiceField(
         choices=BookClubConfiguration.RatingScaleType.choices,
@@ -1324,7 +1324,7 @@ class VotingPermissionConfigForm(forms.Form):
         poll_suggestor_x_value = cleaned_data.get("poll_suggestor_x")
 
         if poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X and poll_suggestor_x_value is None:
-            msg = "Number of members (X) is required for 'Pick X Members' poll suggestor type."
+            msg = "Number of members (X) is required for 'Pick X Members' book poll suggestor type."
             raise ValidationError(msg)
 
         return cleaned_data
