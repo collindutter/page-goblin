@@ -500,7 +500,7 @@ def meeting_proposal_availability_update_view(
 
     if not proposal.is_accepting_availability():
         return JsonResponse(
-            {"error": "This proposal is no longer accepting availability responses."},
+            {"error": "This meeting proposal is no longer accepting availability responses."},
             status=400,
         )
 
@@ -567,7 +567,7 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: str, prop
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
     if proposal.status != MeetingProposal.Status.OPEN:
-        messages.error(request, "This proposal cannot be finalized.")
+        messages.error(request, "This meeting proposal cannot be finalized.")
         return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
 
     try:
