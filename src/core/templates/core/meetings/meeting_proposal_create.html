@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="Meetings" title="Create Meeting Proposal" subtitle="Set up a when2meet-style availability poll for {{ book_club.name }}" />
-    <h2 class="text-xl font-bold">Proposal Details</h2>
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="Meetings" title="Create Meeting Proposal" subtitle="Set up a when2meet-style meeting availability poll for {{ book_club.name }}" />
+    <h2 class="text-xl font-bold">Meeting Proposal Details</h2>
     <form method="post"
           action="{% url 'meeting_proposal_create' book_club.id %}"
           class="flex flex-col gap-4">
@@ -38,7 +38,7 @@
         <div class="flex gap-2">
             <a href="{% url 'book_club_detail' book_club.id %}#meetings"
                class="btn btn-ghost">Cancel</a>
-            <button type="submit" class="btn btn-primary">Create Proposal</button>
+            <button type="submit" class="btn btn-primary">Create Meeting Proposal</button>
         </div>
     </form>
 {% endblock content %}
