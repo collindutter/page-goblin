@@ -185,7 +185,7 @@ class BookClub(TimestampedModel):
         max_length=6,
         unique=True,
         db_index=True,
-        help_text="Unique 6-character code for joining this book club",
+        help_text="Unique 6-character join code for this book club",
     )
     members = models.ManyToManyField(
         User,

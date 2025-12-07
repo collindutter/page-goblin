@@ -201,9 +201,9 @@ class JoinBookClubForm(forms.Form):
         min_length=6,
         required=True,
         error_messages={
-            "required": "Shortcode is required.",
-            "max_length": "Shortcode must be exactly 6 characters.",
-            "min_length": "Shortcode must be exactly 6 characters.",
+            "required": "Join code is required.",
+            "max_length": "Join code must be exactly 6 characters.",
+            "min_length": "Join code must be exactly 6 characters.",
         },
         widget=forms.TextInput(
             attrs={
@@ -228,17 +228,17 @@ class JoinBookClubForm(forms.Form):
 
         # Validate length after stripping
         if len(shortcode) != BookClub.SHORTCODE_LENGTH:
-            msg = f"Shortcode must be exactly {BookClub.SHORTCODE_LENGTH} characters."
+            msg = f"Join code must be exactly {BookClub.SHORTCODE_LENGTH} characters."
             raise ValidationError(msg)
 
         # Validate characters are from the allowed charset
         if not all(char in BookClub.SHORTCODE_CHARSET for char in shortcode):
-            msg = "Shortcode contains invalid characters."
+            msg = "Join code contains invalid characters."
             raise ValidationError(msg)
 
         # Check if book club exists with this shortcode
         if not BookClub.objects.filter(shortcode=shortcode).exists():
-            msg = "Invalid shortcode. Please check and try again."
+            msg = "Invalid join code. Please check and try again."
             raise ValidationError(msg)
 
         return shortcode
