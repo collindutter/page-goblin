@@ -216,8 +216,8 @@ class BookClub(TimestampedModel):
         """Meta options."""
 
         permissions: ClassVar = [
-            ("view_book_club", "Can view book club details and polls"),
-            ("manage_book_club", "Can manage book club members and polls"),
+            ("view_book_club", "Can view book club details and book polls"),
+            ("manage_book_club", "Can manage book club members and book polls"),
         ]
 
     def __str__(self) -> str:
@@ -1518,12 +1518,12 @@ class BookClubConfiguration(TimestampedModel):
             String describing current poll suggestor configuration.
         """
         if self.poll_suggestor_type == self.PollSuggestorType.ADMIN_CONTROLLED:
-            return "Only admins can add poll options"
+            return "Only admins can add book poll options"
         if self.poll_suggestor_type == self.PollSuggestorType.ONE_PER_MEMBER:
-            return "Each member can add one poll option"
+            return "Each member can add one book poll option"
         if self.poll_suggestor_type == self.PollSuggestorType.PICK_X:
-            return f"{self.poll_suggestor_x} selected members can each add one poll option"
-        return "Unknown poll suggestor type"
+            return f"{self.poll_suggestor_x} selected members can each add one book poll option"
+        return "Unknown book poll suggestor type"
 
     def enable_rotation(self, enabled_by: User) -> BookClubRotation:
         """Enable the rotation feature and create the initial rotation.
@@ -2480,7 +2480,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         # Log activity
         action.send(
             owned_by_user,
-            verb="created poll",
+            verb="created book poll",
             target=poll,
             action_object=book_club,
         )
@@ -2549,7 +2549,7 @@ class BookClubPoll(TimestampedModel):
 
     def __str__(self) -> str:
         """Return string representation."""
-        return self.title or f"Poll for {self.book_club.name}"
+        return self.title or f"Book Poll for {self.book_club.name}"
 
     @property
     def display_title(self) -> str:
@@ -2595,7 +2595,7 @@ class BookClubPoll(TimestampedModel):
         # Log activity
         action.send(
             owned_by_user,
-            verb="created poll",
+            verb="created book poll",
             target=poll,
             action_object=book_club,
         )
@@ -2689,7 +2689,7 @@ class BookClubPoll(TimestampedModel):
         # Log activity
         action.send(
             self.owned_by_user,
-            verb="cancelled poll (no options)",
+            verb="cancelled book poll (no options)",
             target=self,
             action_object=self.book_club,
         )
@@ -2728,7 +2728,7 @@ class BookClubPoll(TimestampedModel):
         # Log activity
         action.send(
             cancelled_by_user,
-            verb="cancelled poll",
+            verb="cancelled book poll",
             target=self,
             action_object=self.book_club,
         )
@@ -2760,7 +2760,7 @@ class BookClubPoll(TimestampedModel):
         # Log activity
         action.send(
             closed_by_user,
-            verb="ended poll early",
+            verb="ended book poll early",
             target=self,
             action_object=self.book_club,
         )
