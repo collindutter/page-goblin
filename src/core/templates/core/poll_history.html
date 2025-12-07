@@ -13,13 +13,8 @@
                             </div>
                             <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
                                 <div>
-                                    {% if poll_data.poll.is_cancelled %}
-                                        <div class="text-sm opacity-70">Status</div>
-                                        <div class="font-semibold text-warning">Cancelled</div>
-                                    {% else %}
-                                        <div class="text-sm opacity-70">Closed</div>
-                                        <div class="font-semibold">{{ poll_data.poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
-                                    {% endif %}
+                                    <div class="text-sm opacity-70">Closed</div>
+                                    <div class="font-semibold">{{ poll_data.poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
                                 </div>
                                 <div>
                                     <div class="text-sm opacity-70">Voting Type</div>
@@ -30,18 +25,7 @@
                                     <div class="font-semibold">{{ poll_data.poll.options.all|length }}</div>
                                 </div>
                             </div>
-                            {% if poll_data.poll.is_cancelled %}
-                                <div class="p-4 rounded-lg alert alert-warning">
-                                    <svg xmlns="http://www.w3.org/2000/svg"
-                                         fill="none"
-                                         viewBox="0 0 24 24"
-                                         class="w-6 h-6 stroke-current shrink-0">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
-                                        </path>
-                                    </svg>
-                                    <span>Poll cancelled - no book options were submitted</span>
-                                </div>
-                            {% elif poll_data.winner %}
+                            {% if poll_data.winner %}
                                 <div class="p-5 bg-gradient-to-br rounded-xl border-2 from-success/20 to-success/5 border-success/30">
                                     <div class="flex gap-4 items-start">
                                         {# Trophy Icon #}
@@ -90,7 +74,7 @@
                         <div class="justify-end card-actions">
                             <a href="{% url 'poll_detail' book_club.id poll_data.poll.id %}"
                                class="btn btn-outline btn-sm">View Details</a>
-                            {% if is_admin and poll_data.winner and poll_data.poll.id == most_recent_poll_id and not poll_data.poll.is_cancelled %}
+                            {% if is_admin and poll_data.winner and poll_data.poll.id == most_recent_poll_id %}
                                 {% if not current_book or poll_data.winner.book.id != current_book.id %}
                                     <form method="post"
                                           action="{% url 'poll_finalize' book_club.id poll_data.poll.id %}">
