@@ -2437,8 +2437,14 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
 
         Returns:
             Queryset of closed polls ordered by poll_closes_at descending.
+            Excludes cancelled polls.
         """
-        return self.get_queryset().filter(book_club=book_club).closed().with_options().order_by("-poll_closes_at")
+        return (
+            self.get_queryset()
+            .filter(book_club=book_club, status=BookClubPoll.Status.CLOSED)
+            .with_options()
+            .order_by("-poll_closes_at")
+        )
 
     def create_poll(  # noqa: PLR0913
         self,
