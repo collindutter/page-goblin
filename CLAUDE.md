@@ -121,3 +121,4 @@ src/
 
 - ALWAYS check with me before adding a noqa to suppress a linting error
 - Never start the static server yourself.
+- Never manually write database migrations.
