@@ -73,5 +73,11 @@
     {% endif %}
     {% if slots.help_text and attrs.type != "password" %}
         <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
+    {% elif attrs.name == "password" %}
+        {% comment %} while checking for the `password` attr name may seem sketchy as a way to only display this on the login page, it's actually legit because other pages use `password1` {% endcomment %}
+        <p class="text-right">
+            <a href="{% url 'account_reset_password' %}"
+               class="text-sm link link-hover">Forgot password?</a>
+        </p>
     {% endif %}
 {% endif %}
