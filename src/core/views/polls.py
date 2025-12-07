@@ -79,14 +79,14 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
             # Check if we need to select suggestors for PICK_X type
             config = book_club.get_configuration()
             if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X:
-                messages.success(request, "Poll created! Now select members to suggest books.")
+                messages.success(request, "Book poll created! Now select members to suggest books.")
                 return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
 
             # Check if the creator can add options (is a suggester)
             if poll.can_user_add_option(user):
-                messages.success(request, "Poll created! Now add book options.")
+                messages.success(request, "Book poll created! Now add book options.")
                 return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
-            messages.success(request, "Poll created successfully!")
+            messages.success(request, "Book poll created successfully!")
             # Add query param to indicate this is a new poll (don't show closing time editor yet)
             return redirect(f"/book-clubs/{book_club.id}/polls/{poll.id}/manage/?new=true")
 
@@ -121,7 +121,7 @@ def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
     # Generate default poll title
     owner_name = user.get_full_name() or user.username
     date_str = now.strftime("%b %-d")
-    default_title = f"{owner_name}'s poll on {date_str}"
+    default_title = f"{owner_name}'s book poll on {date_str}"
 
     return TemplateResponse(
         request,
@@ -357,7 +357,7 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
     # Verify this is a PICK_X poll
     config = book_club.get_configuration()
     if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
-        messages.error(request, "This poll does not require member selection.")
+        messages.error(request, "This book poll does not require member selection.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
     # Get eligible members
@@ -474,7 +474,7 @@ def poll_toggle_selection_mode_view(
     # Verify this is a PICK_X poll
     config = book_club.get_configuration()
     if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
-        messages.error(request, "This poll does not require member selection.")
+        messages.error(request, "This book poll does not require member selection.")
         return TemplateResponse(request, "core/poll_select_suggestors.html", {})
 
     # Parse JSON body
@@ -556,7 +556,7 @@ def poll_suggestor_toggle_view(
     # Verify this is a PICK_X poll
     config = book_club.get_configuration()
     if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
-        messages.error(request, "This poll does not require member selection.")
+        messages.error(request, "This book poll does not require member selection.")
         return TemplateResponse(request, "core/poll_select_suggestors.html", {})
 
     # Get eligible members
@@ -565,7 +565,7 @@ def poll_suggestor_toggle_view(
 
     # Verify user is eligible
     if user_id not in eligible_user_ids:
-        messages.error(request, "Selected user is not eligible for this poll.")
+        messages.error(request, "Selected user is not eligible for this book poll.")
     else:
         # Parse JSON body
         try:
@@ -662,7 +662,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 
     # Only admins or poll owners can access this view
     if not (is_admin or is_owner):
-        messages.error(request, "You don't have permission to manage this poll.")
+        messages.error(request, "You don't have permission to manage this book poll.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Format the current poll times for datetime-local input
@@ -730,12 +730,12 @@ def poll_update_closing_time_view(
 
     # Only admins or poll owners can update times
     if not (is_admin or is_owner):
-        messages.error(request, "You don't have permission to update this poll.")
+        messages.error(request, "You don't have permission to update this book poll.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Only allow updating times during suggestion phase (before poll opens)
     if not poll.is_accepting_suggestions():
-        messages.error(request, "Cannot update times once the poll has started.")
+        messages.error(request, "Cannot update times once the book poll has started.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
     form = PollUpdateTimesForm(request.POST)
@@ -750,7 +750,7 @@ def poll_update_closing_time_view(
 
         messages.success(
             request,
-            f"Poll times updated: Opens {timezone.localtime(new_open_time).strftime('%Y-%m-%d %H:%M')}, "
+            f"Book poll times updated: Opens {timezone.localtime(new_open_time).strftime('%Y-%m-%d %H:%M')}, "
             f"Closes {timezone.localtime(new_close_time).strftime('%Y-%m-%d %H:%M')}",
         )
 
@@ -818,14 +818,14 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
     # Check if poll is accepting suggestions (before voting opens)
     if not poll.is_accepting_suggestions():
         if poll.is_closed():
-            messages.error(request, "Cannot add options to a closed poll.")
+            messages.error(request, "Cannot add options to a closed book poll.")
         else:
             messages.error(request, "Cannot add options once voting has started.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Check if user can add option (based on configuration)
     if not poll.can_user_add_option(request.user):
-        messages.error(request, "You do not have permission to add options to this poll.")
+        messages.error(request, "You do not have permission to add options to this book poll.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     if form.is_valid():
@@ -845,7 +845,7 @@ def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) 
             option_index=next_index,
             added_by_user=request.user,
         )
-        messages.success(request, f"Added '{book.title}' to the poll!")
+        messages.success(request, f"Added '{book.title}' to the book poll!")
 
         # Clear the form for next entry
         form = PollOptionForm()
@@ -1008,7 +1008,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
         and poll.is_accepting_suggestions()
         and membership.is_admin
     ):
-        messages.info(request, "Please select members to suggest books for this poll.")
+        messages.info(request, "Please select members to suggest books for this book poll.")
         return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
 
     return TemplateResponse(
@@ -1071,12 +1071,12 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: str, poll_id: str) -
 
     # Validate poll is active
     if not poll.is_active():
-        messages.error(request, "This poll is closed and votes can no longer be changed.")
+        messages.error(request, "This book poll is closed and votes can no longer be changed.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Check if user has voted
     if not poll.has_user_voted(user):
-        messages.warning(request, "You have not voted in this poll yet.")
+        messages.warning(request, "You have not voted in this book poll yet.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Get user's existing vote
@@ -1145,7 +1145,7 @@ def poll_vote_view(request: HttpRequest, book_club_id: str, poll_id: str) -> Htt
 
     # Validate poll is active
     if not poll.is_active():
-        messages.error(request, "This poll is closed and no longer accepting votes.")
+        messages.error(request, "This book poll is closed and no longer accepting votes.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Check voting eligibility
@@ -1206,7 +1206,7 @@ def poll_finalize_view(request: HttpRequest, book_club_id: str, poll_id: str) ->
 
     # Validate poll is closed
     if not poll.is_closed():
-        messages.error(request, "This poll is still active and cannot be finalized yet.")
+        messages.error(request, "This book poll is still active and cannot be finalized yet.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Set winner as current book
@@ -1248,13 +1248,13 @@ def poll_cancel_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 
     # Validate poll can be cancelled
     if poll.is_closed():
-        messages.error(request, "This poll is already closed and cannot be canceled.")
+        messages.error(request, "This book poll is already closed and cannot be canceled.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Cancel the poll (request.user is guaranteed to be User due to @login_required)
     try:
         poll.cancel_poll(cancelled_by_user=request.user)  # type: ignore[arg-type]
-        messages.success(request, "Poll canceled successfully.")
+        messages.success(request, "Book poll canceled successfully.")
     except ValueError as e:
         messages.error(request, str(e))
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
@@ -1284,7 +1284,7 @@ def poll_close_early_view(request: HttpRequest, book_club_id: str, poll_id: str)
     # Close the poll early (request.user is guaranteed to be User due to @login_required)
     try:
         poll.close_poll_early(closed_by_user=request.user)  # type: ignore[arg-type]
-        messages.success(request, "Poll closed successfully. You can now set the winning book.")
+        messages.success(request, "Book poll closed successfully. You can now set the winning book.")
     except ValueError as e:
         messages.error(request, str(e))
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
@@ -1325,7 +1325,7 @@ def edit_poll_option_view(
 
     # Non-admins cannot edit once poll has started (only allow during suggestion phase)
     if not is_admin and not poll.is_accepting_suggestions():
-        messages.error(request, "Cannot edit options once the poll has started.")
+        messages.error(request, "Cannot edit options once the book poll has started.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
     # Non-admins cannot edit options that have received votes
@@ -1420,7 +1420,7 @@ def delete_poll_option_view(
 
     # Only allow deletion during suggestion phase
     if not poll.is_accepting_suggestions():
-        messages.error(request, "Cannot delete options once the poll has started.")
+        messages.error(request, "Cannot delete options once the book poll has started.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Only allow deletion by the user who added it or admins
@@ -1443,7 +1443,7 @@ def delete_poll_option_view(
     if not BookClubPollOption.objects.filter(book=book).exists():
         book.delete()
 
-    messages.success(request, f"Deleted '{book_title}' from the poll.")
+    messages.success(request, f"Deleted '{book_title}' from the book poll.")
     return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
 
