@@ -39,6 +39,11 @@ env = environ.Env(
     MAILGUN_SENDER_DOMAIN=(str, ""),
     DEFAULT_FROM_EMAIL=(str, "noreply@example.com"),
     SENTRY_DSN=(str, ""),
+    R2_ACCOUNT_ID=(str, ""),
+    R2_ACCESS_KEY_ID=(str, ""),
+    R2_SECRET_ACCESS_KEY=(str, ""),
+    R2_BUCKET_NAME=(str, ""),
+    R2_PUBLIC_URL=(str, ""),
 )
 
 # Read .env file
@@ -67,6 +72,7 @@ INSTALLED_APPS = [
     "django_browser_reload",
     "compressor",
     "anymail",
+    "storages",
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
@@ -213,8 +219,46 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static", BASE_DIR.parent / "node_modules"]
 STATIC_ROOT = BASE_DIR.parent / "staticfiles"
 
-MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR.parent / "media"
+# Storage backends configuration
+USE_R2_STORAGE = bool(env("R2_ACCOUNT_ID") and env("R2_ACCESS_KEY_ID") and env("R2_BUCKET_NAME"))
+
+if USE_R2_STORAGE:
+    # Cloudflare R2 storage for media files
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "access_key": env("R2_ACCESS_KEY_ID"),
+                "secret_key": env("R2_SECRET_ACCESS_KEY"),
+                "bucket_name": env("R2_BUCKET_NAME"),
+                "endpoint_url": f"https://{env('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com",
+                "region_name": "auto",
+                "default_acl": "public-read",
+                "file_overwrite": False,
+                "custom_domain": env("R2_PUBLIC_URL").replace("https://", "").replace("http://", ""),
+                "url_protocol": "https:",
+                "object_parameters": {
+                    "CacheControl": "max-age=86400",
+                },
+            },
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+    MEDIA_URL = f"{env('R2_PUBLIC_URL')}/"
+else:
+    # Local filesystem storage (development)
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+    MEDIA_URL = "media/"
+    MEDIA_ROOT = BASE_DIR.parent / "media"
 
 STATICFILES_FINDERS = (
     # django
