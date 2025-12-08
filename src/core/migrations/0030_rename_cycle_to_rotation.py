@@ -70,11 +70,12 @@ class Migration(migrations.Migration):
             new_name="BookClubRotationMembership",
         ),
         # Step 10: Create the unique constraint (it never existed before)
+        # Note: Using CREATE UNIQUE INDEX instead of ALTER TABLE ADD CONSTRAINT for SQLite compatibility
         migrations.SeparateDatabaseAndState(
             database_operations=[
                 migrations.RunSQL(
-                    sql="ALTER TABLE core_bookclubrotationmembership ADD CONSTRAINT core_bookclubrotationmembership_rotation_membership_uniq UNIQUE (rotation_id, membership_id);",
-                    reverse_sql="ALTER TABLE core_bookclubrotationmembership DROP CONSTRAINT IF EXISTS core_bookclubrotationmembership_rotation_membership_uniq;",
+                    sql="CREATE UNIQUE INDEX IF NOT EXISTS core_bookclubrotationmembership_rotation_membership_uniq ON core_bookclubrotationmembership (rotation_id, membership_id);",
+                    reverse_sql="DROP INDEX IF EXISTS core_bookclubrotationmembership_rotation_membership_uniq;",
                 ),
             ],
             state_operations=[
