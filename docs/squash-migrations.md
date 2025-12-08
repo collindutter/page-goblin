@@ -5,4 +5,4 @@ In order to squash all DB migrations into just one initial, here are the steps:
 3. The resulting migration should have a `replaces` list showing that it replaces all of the migrations you've planning to delete
 4. Validate by running `mise run migrate --check`
 5. Deploy this change and make sure everything is working as expected
-6. Remove all old migration files, and remove the `replaces` list from your new 0001 migration
+6. Remove all old migrations, and remove the `replaces` list from your new 0001 migration
