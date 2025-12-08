@@ -11,6 +11,9 @@ urlpatterns = [
     path("ht/", include("health_check.urls")),
     path("", include("core.urls")),
     path("accounts/", include("allauth.urls")),
-    *static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT),
     *static(settings.STATIC_URL, document_root=settings.STATIC_ROOT),
 ]
+
+# Only serve media files via Django when using local filesystem storage
+if settings.DEBUG and not getattr(settings, "USE_R2_STORAGE", False):
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

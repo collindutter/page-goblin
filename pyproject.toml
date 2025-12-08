@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+  "boto3>=1.35.0",
   "calendar-link>=0.2.0",
   "daphne>=4.2.1",
   "datastar-py>=0.7.0",
@@ -16,6 +17,7 @@ dependencies = [
   "django-browser-reload>=1.21.0",
   "django-compressor>=4.6.0",
   "django-cotton>=2.4.0",
+  "django-storages[s3]>=1.14.4",
   "django-environ>=0.12.0",
   "django-guardian>=3.2.0",
   "django-health-check>=3.20.0",
