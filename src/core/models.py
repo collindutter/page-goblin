@@ -40,7 +40,7 @@ def profile_picture_upload_path(instance: User, filename: str) -> str:
     """
     ext = filename.rsplit(".", 1)[-1].lower()
     unique_filename = f"{uuid.uuid4()}.{ext}"
-    return f"profile_pictures/{instance.id}/{unique_filename}"
+    return f"profile-pictures/{instance.id}/{unique_filename}"
 
 
 def club_picture_upload_path(instance: BookClub, filename: str) -> str:
