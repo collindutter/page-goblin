@@ -14,41 +14,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    replaces = [
-        ("core", "0001_initial"),
-        ("core", "0002_meetingproposal_meetingavailability"),
-        ("core", "0003_meeting_proposal"),
-        ("core", "0003_bookclub_current_book_bookclubcurrentbookhistory"),
-        ("core", "0004_merge_20251106_0502"),
-        ("core", "0005_remove_meetingproposal_book_and_more"),
-        ("core", "0006_meetingavailability_core_meetin_proposa_0c84a3_idx_and_more"),
-        ("core", "0007_remove_bookclubconfiguration_meeting_frequency_days"),
-        ("core", "0008_book_url_alter_book_author"),
-        ("core", "0009_alter_bookclubrating_rating"),
-        ("core", "0010_bookclubconfiguration_voting_permission_type_and_more"),
-        ("core", "0011_bookclubconfiguration_poll_suggestor_type_and_more"),
-        ("core", "0012_bookclubpolloption_added_by_user"),
-        ("core", "0013_bookclubconfiguration_cycle_enabled_bookclubcycle_and_more"),
-        ("core", "0014_bookclubpoll_selected_suggestors"),
-        ("core", "0015_bookclubpoll_poll_opens_at_and_more"),
-        ("core", "0016_bookclubmembership_status_membershipstatushistory"),
-        ("core", "0017_bookclubconfiguration_restrict_suggesting_bad_standing_and_more"),
-        ("core", "0018_bookclubpoll_status"),
-        ("core", "0019_bookclub_shortcode"),
-        ("core", "0020_alter_bookclub_shortcode"),
-        ("core", "0021_convert_ratings_to_five_scale"),
-        ("core", "0022_alter_bookclubmembership_options_bookclubpoll_title"),
-        ("core", "0023_alter_bookclubpoll_title"),
-        ("core", "0024_alter_bookclubpoll_title"),
-        ("core", "0025_bookclubrating_independent_reading"),
-        ("core", "0026_user_goodreads_url"),
-        ("core", "0027_bookclub_club_picture_user_profile_picture"),
-        ("core", "0028_alter_bookclub_club_picture_and_more"),
-        ("core", "0029_alter_bookclub_club_picture_and_more"),
-        ("core", "0030_rename_cycle_to_rotation"),
-        ("core", "0031_alter_bookclubrotation_options_and_more"),
-        ("core", "0032_alter_bookclub_options_alter_bookclub_shortcode_and_more"),
-    ]
+    initial = True
 
     dependencies = [
         ("auth", "0012_alter_user_first_name_max_length"),
