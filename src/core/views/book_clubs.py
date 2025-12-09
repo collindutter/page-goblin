@@ -10,6 +10,7 @@ from actstream import action
 from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
@@ -1302,43 +1303,67 @@ def book_club_meetings_view(request: HttpRequest, book_club_id: str) -> Template
     return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
-ACTIVITIES_PER_PAGE = 20
+ACTIVITIES_PER_PAGE = 10
+
+
+PAGINATION_SLOTS = 5
+PAGINATION_EDGE_THRESHOLD = 2
+
+
+def get_visible_page_numbers(current_page: int, total_pages: int) -> list[int | None]:
+    """Generate exactly 5 pagination slots for consistent UI width.
+
+    Returns a list where integers are page numbers and None represents ellipsis.
+
+    Examples:
+        Page 1 of 20:  [1, 2, None, 19, 20]
+        Page 10 of 20: [1, None, 10, None, 20]
+        Page 20 of 20: [1, 2, None, 19, 20]
+    """
+    if total_pages <= 1:
+        return [1] if total_pages == 1 else []
+
+    if total_pages <= PAGINATION_SLOTS:
+        return list(range(1, total_pages + 1))
+
+    # Near edges: show first two and last two with ellipsis in middle
+    if current_page <= PAGINATION_EDGE_THRESHOLD or current_page >= total_pages - 1:
+        return [1, 2, None, total_pages - 1, total_pages]
+    # Middle: show first, current, last with ellipsis on both sides
+    return [1, None, current_page, None, total_pages]
 
 
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def activity_list_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
-    """Render the full activity list page with load-more pagination.
+    """Render the full activity list page with numbered pagination.
 
-    GET: Returns full page with initial batch of activities.
-         Accepts ?offset=N query param for loading more via Datastar.
-         When offset > 0, returns partial HTML fragment for merging.
+    GET: Returns full page with paginated activities.
+         Accepts ?page=N query param for page navigation.
+         When fetched via Datastar, returns partial HTML fragment for merging.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    offset = int(request.GET.get("offset", 0))
+    page_number = request.GET.get("page", 1)
 
-    # Fetch one extra to check if more exist
-    activities = (
+    activities_qs = (
         Action.objects.filter(action_object_object_id=str(book_club.id))
         .select_related("actor_content_type", "target_content_type", "action_object_content_type")
-        .order_by("-timestamp")[offset : offset + ACTIVITIES_PER_PAGE + 1]
+        .order_by("-timestamp")
     )
 
-    activities_list = list(activities)
-    has_more = len(activities_list) > ACTIVITIES_PER_PAGE
-    if has_more:
-        activities_list = activities_list[:ACTIVITIES_PER_PAGE]
+    paginator = Paginator(activities_qs, ACTIVITIES_PER_PAGE)
+    page_obj = paginator.get_page(page_number)
+    page_numbers = get_visible_page_numbers(page_obj.number, paginator.num_pages)
 
     context = {
         "book_club": book_club,
-        "activities": activities_list,
-        "has_more": has_more,
-        "next_offset": offset + ACTIVITIES_PER_PAGE,
+        "activities": page_obj.object_list,
+        "page_obj": page_obj,
+        "page_numbers": page_numbers,
     }
 
-    if offset > 0:
-        # Datastar fragment response
+    if request.headers.get("datastar-request"):
         return TemplateResponse(request, "core/_activity_list_partial.html", context)
     return TemplateResponse(request, "core/book_club_activity_list.html", context)
 

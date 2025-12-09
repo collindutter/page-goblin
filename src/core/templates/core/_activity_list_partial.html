@@ -1,5 +1,6 @@
 {% load humanize %}
-<ul id="activity-list" class="list" data-merge-mode="append">
+{% include "core/_pagination.html" %}
+<ul id="activity-list" class="list" data-merge-mode="morph">
     {% for activity in activities %}
         <li class="gap-1 list-row">
             <div class="text-sm">
@@ -25,11 +26,3 @@
         </li>
     {% endfor %}
 </ul>
-<div id="load-more-container" data-merge-mode="morph">
-    {% if has_more %}
-        <button class="mt-4 btn btn-outline btn-block"
-                data-on:click="@get('{% url 'activity_list' book_club.id %}?offset={{ next_offset }}')">
-            Load More
-        </button>
-    {% endif %}
-</div>
