@@ -71,7 +71,12 @@
             </div>
         {% endfor %}
     {% else %}
-        <p class="text-sm opacity-70">No active book polls</p>
+        <div class="shadow card card-border bg-base-200">
+            <div class="card-body">
+                <h3 class="text-lg font-bold">No active polls</h3>
+                <p>No book polls are currently open</p>
+            </div>
+        </div>
     {% endif %}
     <div class="flex gap-2">
         <a href="{% url 'poll_list' book_club.id %}"
