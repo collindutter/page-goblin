@@ -8,8 +8,17 @@ This project uses GitHub Actions to automatically build and deploy to Dokploy wh
 
 You must configure the following secrets in your GitHub repository (Settings → Secrets and variables → Actions → New repository secret):
 
+### Tailscale Configuration
+- **`TS_OAUTH_CLIENT_ID`**: Tailscale OAuth client ID
+  - Generate at: https://login.tailscale.com/admin/settings/oauth
+  - Create a new OAuth client with the `devices:write` scope
+- **`TS_OAUTH_SECRET`**: Tailscale OAuth client secret
+  - Generated when creating the OAuth client
+  - Copy immediately as it won't be shown again
+
 ### Dokploy Configuration
-- **`DOKPLOY_URL`**: Your Dokploy instance URL (e.g., `https://dokploy.example.com`)
+- **`DOKPLOY_URL`**: Your Dokploy instance URL on the Tailscale network
+  - Can be a Tailscale hostname (e.g., `http://dokploy-server:3000`) or MagicDNS name
 - **`DOKPLOY_API_KEY`**: API key for Dokploy authentication
   - Generate in Dokploy: Settings → API → Generate API Key
 - **`DOKPLOY_APP_ID`**: Your application ID in Dokploy
@@ -23,7 +32,8 @@ The workflow (`.github/workflows/deploy.yml`) performs the following steps:
 2. **Docker login**: Authenticates with GitHub Container Registry using `GITHUB_TOKEN`
 3. **Build metadata**: Generates image tags (latest + commit SHA)
 4. **Build and push**: Builds the Docker image and pushes to `ghcr.io`
-5. **Trigger deployment**: Calls Dokploy API to deploy the new image
+5. **Connect to Tailscale**: Establishes connection to your Tailscale network with `tag:ci`
+6. **Trigger deployment**: Calls Dokploy API over Tailscale to deploy the new image
 
 ## Image Tagging Strategy
 
@@ -31,13 +41,34 @@ Images are tagged with:
 - `main-<git-sha>`: Unique tag for each commit on main branch
 - `latest`: Always points to the most recent main branch build
 
+## Tailscale Network Access
+
+The workflow connects to your Tailscale network before triggering deployment, allowing secure communication with private Dokploy instances. The GitHub Actions runner is tagged with `tag:ci` in Tailscale.
+
+**Important**: Ensure your Tailscale ACL allows devices with `tag:ci` to access your Dokploy server. Example ACL entry:
+
+```json
+{
+  "tagOwners": {
+    "tag:ci": ["autogroup:admin"]
+  },
+  "acls": [
+    {
+      "action": "accept",
+      "src": ["tag:ci"],
+      "dst": ["<dokploy-server-ip>:*"]
+    }
+  ]
+}
+```
+
 ## Manual Deployment Trigger
 
-You can manually trigger a deployment using the Dokploy API:
+You can manually trigger a deployment using the Dokploy API from within your Tailscale network:
 
 ```bash
 curl -X POST \
-'https://<your-dokploy-domain>/api/trpc/application.deploy' \
+'http://<dokploy-tailscale-hostname>/api/trpc/application.deploy' \
 -H 'accept: application/json' \
 -H 'x-api-key: YOUR-DOKPLOY-API-KEY' \
 -H 'Content-Type: application/json' \
