@@ -66,21 +66,11 @@
             </div>
         {% endfor %}
     {% else %}
-        <div class="py-12 text-center">
-            <h3 class="text-lg font-semibold opacity-70">No Meeting Proposals Yet</h3>
-            <p class="mt-2 text-sm opacity-50">
-                {% if is_admin %}
-                    Create a meeting proposal to start scheduling your next book club meeting.
-                {% else %}
-                    Ask an admin to create a meeting proposal.
-                {% endif %}
-            </p>
-            {% if is_admin %}
-                <div class="mt-4">
-                    <a href="{% url 'meeting_proposal_create' book_club.id %}"
-                       class="btn btn-primary">Create First Meeting Proposal</a>
-                </div>
-            {% endif %}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h3 class="text-lg font-bold">No meeting proposals yet</h3>
+                <p>No meeting proposals have been created yet</p>
+            </div>
         </div>
     {% endif %}
 {% endblock content %}
