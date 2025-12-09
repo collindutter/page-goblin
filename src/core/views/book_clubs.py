@@ -159,6 +159,12 @@ def _handle_current_book_update(
     logger.info("Setting current book to ID %s for book club %s by user %s", book_id, book_club.id, username)
     book = get_object_or_404(Book, id=book_id)
 
+    # Check if already set to this book
+    if book_club.current_book and book_club.current_book.id == book.id:
+        messages.info(request, f"'{book.title}' is already the current book.")
+        context = _build_full_page_context(request, book_club, membership)
+        return TemplateResponse(request, "core/book_club_detail.html", context)
+
     try:
         book_club.set_current_book(book=book, set_by_user=request.user, poll=None)  # type: ignore[arg-type]
         messages.success(request, f"Current book set to '{book.title}'")
