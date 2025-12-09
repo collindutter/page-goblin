@@ -597,13 +597,14 @@ class BookForm(forms.Form):
     )
     author = forms.CharField(
         max_length=255,
-        required=False,
+        required=True,
         error_messages={
+            "required": "Author name is required.",
             "max_length": "Author name cannot exceed 255 characters.",
         },
         widget=forms.TextInput(
             attrs={
-                "placeholder": "Author name (optional)",
+                "placeholder": "Author name",
                 "class": "input input-bordered w-full",
             },
         ),
