@@ -12,17 +12,6 @@
             Click cells to cycle through availability levels, or drag to select multiple cells at once.
             Numbers show how many members are available for each time slot.
         </p>
-    {% else %}
-        <div class="alert alert-info">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                 fill="none"
-                 viewBox="0 0 24 24"
-                 class="w-6 h-6 stroke-current shrink-0">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
-                </path>
-            </svg>
-            <span>The availability selection period has ended</span>
-        </div>
     {% endif %}
     {# Legend #}
     <div class="flex gap-4 items-center">
@@ -44,7 +33,7 @@
         <div class="mb-1 text-xs text-center opacity-60">← Drag the table header to scroll →</div>
     {% endif %}
     <div id="availability-grid"
-         class="overflow-x-auto overflow-y-auto flex-1 min-h-0">
+         class="overflow-x-auto overflow-y-auto flex-1 min-h-0 {% if not is_accepting_availability %}opacity-50{% endif %}">
         <div class="inline-block min-w-full select-none">
             <table class="table w-full table-compact" {% if is_accepting_availability %} data-signals="{dragging: false, datetimes: []}" data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []" data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []" data-on:touchend="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
             {% endif %}
