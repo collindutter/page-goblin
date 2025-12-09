@@ -8,7 +8,6 @@
             Vote for the next book to read
         {% endif %}
         ">
-        <span class="badge badge-neutral">{{ poll.get_voting_type_display }}</span>
         </c-page-header>
         {% if not poll.is_cancelled and not poll.is_closed %}
             {% if is_admin or poll.owned_by_user == request.user %}
@@ -148,9 +147,13 @@
         {# Comprehensive Vote Results - Only show when poll is closed #}
         {% if is_closed and not poll.is_cancelled and option_stats %}
             <div class="flex flex-col gap-4">
-                <div class="flex justify-between items-center">
+                <div class="flex flex-wrap gap-2 justify-between items-center">
                     <h2 class="text-xl font-bold">All Results</h2>
-                    <div class="badge badge-neutral">{{ total_votes }} vote{{ total_votes|pluralize }}</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <span class="badge badge-neutral">{{ poll.get_voting_type_display }}</span>
+                        <span class="badge badge-error">Closed</span>
+                        <span class="badge badge-neutral">{{ total_votes }} vote{{ total_votes|pluralize }}</span>
+                    </div>
                 </div>
                 {# Results Table #}
                 <div class="overflow-x-auto">
@@ -291,7 +294,19 @@
         </div>
     {% else %}
         {# Poll Active - Show Options and Voting #}
-        <h2 class="text-2xl font-bold">Book Options</h2>
+        <div class="flex flex-wrap gap-2 justify-between items-center">
+            <h2 class="text-2xl font-bold">Book Options</h2>
+            <div class="flex flex-wrap gap-1.5">
+                <span class="badge badge-neutral">{{ poll.get_voting_type_display }}</span>
+                {% if is_accepting_suggestions %}
+                    <span class="badge badge-info">Accepting Suggestions</span>
+                {% elif is_active %}
+                    <span class="badge badge-success">Voting Open</span>
+                {% endif %}
+                <span class="badge badge-neutral">Opens: {{ poll.poll_opens_at|date:"M d, Y g:i A" }}</span>
+                <span class="badge badge-neutral">Closes: {{ poll.poll_closes_at|date:"M d, Y g:i A" }}</span>
+            </div>
+        </div>
         {# User Has Already Voted and Not Editing #}
         {% if has_voted and not is_editing %}
             <h3 class="text-lg font-semibold">Your Vote:</h3>
