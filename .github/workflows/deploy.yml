@@ -55,6 +55,7 @@ jobs:
           -H 'Content-Type: application/json' \
           -d '{
             "json": {
-              "applicationId": "${{ secrets.DOKPLOY_APP_ID }}"
+              "applicationId": "${{ secrets.DOKPLOY_APP_ID }}",
+              "description": "GH Action: ${{ github.ref_name }} @ ${{ github.sha }} by ${{ github.actor }}"
             }
           }'
