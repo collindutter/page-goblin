@@ -127,7 +127,7 @@
                     <h2 class="text-xl font-bold">All Results</h2>
                     <div class="flex flex-wrap gap-1.5">
                         <span class="badge badge-neutral">{{ poll.get_voting_type_display }}</span>
-                        <span class="badge badge-error">Closed</span>
+                        <span class="badge badge-info">Closed</span>
                         <span class="badge badge-neutral">{{ total_votes }} vote{{ total_votes|pluralize }}</span>
                     </div>
                 </div>
@@ -275,7 +275,7 @@
             <div class="flex flex-wrap gap-1.5">
                 <span class="badge badge-neutral">{{ poll.get_voting_type_display }}</span>
                 {% if is_accepting_suggestions %}
-                    <span class="badge badge-info">Accepting Suggestions</span>
+                    <span class="badge badge-warning">Accepting Suggestions</span>
                 {% elif is_active %}
                     <span class="badge badge-success">Voting Open</span>
                 {% endif %}
