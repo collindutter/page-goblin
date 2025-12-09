@@ -9,9 +9,9 @@
             {% endif %}
         </h2>
         {% if proposal.status == 'scheduled' %}
-            <span class="badge badge-success">Scheduled</span>
+            <span class="badge badge-info">Scheduled</span>
         {% elif proposal.status == 'open' %}
-            <span class="badge badge-primary">Open</span>
+            <span class="badge badge-success">Open</span>
         {% elif proposal.status == 'cancelled' %}
             <span class="badge badge-error">Canceled</span>
         {% endif %}
