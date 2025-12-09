@@ -36,12 +36,6 @@
                 <span data-show="$saving" class="loading loading-spinner"></span>
                 Save Changes
             </button>
-            <form method="post"
-                  data-on:submit="@post('{% url 'account_logout' %}', {contentType: 'form'})"
-                  class="inline">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-outline btn-error">Sign Out</button>
-            </form>
         </div>
     </form>
 {% endblock content %}
