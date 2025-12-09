@@ -32,7 +32,7 @@
                     </select>
                     <button type="button"
                             class="btn btn-primary btn-sm"
-                            onclick="fetch('{% url 'book_club_detail' book_club.id %}', {method: 'PATCH', headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'}, body: JSON.stringify({current_book: document.getElementById('current-book-select').value})}).then(() => location.reload())">
+                            data-on:click="@patch('{% url 'book_club_detail' book_club.id %}', {body: {current_book: document.getElementById('current-book-select').value}, headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                         Save
                     </button>
                 </div>
