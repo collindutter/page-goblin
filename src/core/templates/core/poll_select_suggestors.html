@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Select Book Poll Suggestors" subtitle="
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Select Book Poll Suggestors" subtitle="
     {% if has_shortage %}
         Select up to {{ num_to_select }} available member{{ num_to_select|pluralize }} to suggest books for this book poll
     {% else %}
@@ -296,7 +296,7 @@
                 <span>No eligible members available. Cannot proceed with member selection.</span>
             </div>
             <div class="flex gap-2 mt-4">
-                <a href="{% url 'book_club_detail' book_club.id %}"
+                <a href="{% url 'book_club_detail' book_club.id %}#books"
                    class="btn btn-ghost">Back to Book Club</a>
             </div>
         {% endif %}
