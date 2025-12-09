@@ -89,15 +89,11 @@
             </div>
         {% endfor %}
     {% else %}
-        <div class="py-12 text-center">
-            <h3 class="text-lg font-semibold opacity-70">No Closed Book Polls Yet</h3>
-            <p class="mt-2 text-sm opacity-50">Create a book poll to get started!</p>
-            {% if is_admin %}
-                <div class="mt-4">
-                    <a href="{% url 'poll_create' book_club.id %}"
-                       class="btn btn-primary btn-sm">Create Book Poll</a>
-                </div>
-            {% endif %}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h3 class="text-lg font-bold">No closed book polls yet</h3>
+                <p>No book polls have been completed yet</p>
+            </div>
         </div>
     {% endif %}
 {% endblock content %}
