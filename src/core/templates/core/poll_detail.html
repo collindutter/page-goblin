@@ -26,30 +26,6 @@
             {% endif %}
         {% endif %}
     </div>
-    {# Poll Status Alert #}
-    {% if is_accepting_suggestions %}
-        <div class="alert alert-info">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                 fill="none"
-                 viewBox="0 0 24 24"
-                 class="w-6 h-6 stroke-current shrink-0">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
-                </path>
-            </svg>
-            <span>This book poll is accepting book suggestions until {{ poll.poll_opens_at|date:"M d, Y g:i A" }}. Voting will open after that time.</span>
-        </div>
-    {% elif is_active %}
-        <div class="alert alert-success">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                 fill="none"
-                 viewBox="0 0 24 24"
-                 class="w-6 h-6 stroke-current shrink-0">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
-                </path>
-            </svg>
-            <span>Voting is now open! Cast your vote before {{ poll.poll_closes_at|date:"M d, Y g:i A" }}.</span>
-        </div>
-    {% endif %}
     {# Poll Closed - Show Winner #}
     {% if is_closed and not poll.is_cancelled %}
         <div class="flex flex-col gap-4">
