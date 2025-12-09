@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import random
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -22,6 +23,8 @@ from core.models import (
     BookClubRotationHistory,
     BookClubRotationMembership,
     Meeting,
+    MeetingAvailability,
+    MeetingProposal,
     User,
 )
 
@@ -60,6 +63,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003, ARG002
         """Execute the command."""
         self.fake = Faker()
+        self.superuser: User | None = None  # Track superuser for availability
         Faker.seed(42)  # For reproducible data
         random.seed(42)
 
@@ -88,6 +92,7 @@ class Command(BaseCommand):
                 email="",
                 password=password,
             )
+            self.superuser = superuser  # Store for availability tracking
             self.stdout.write(self.style.SUCCESS(f"Created superuser '{username}'"))
 
         num_users = options["users"]
@@ -614,6 +619,123 @@ class Command(BaseCommand):
             ]
             BookClubPollVoteOption.objects.bulk_create(vote_options)
 
+    def _create_meeting_proposal(
+        self,
+        book_club: BookClub,
+        created_by: User,
+        meeting_date,  # noqa: ANN001
+    ) -> MeetingProposal:
+        """Create a meeting proposal for a scheduled meeting.
+
+        Args:
+            book_club: The book club.
+            created_by: User who created the proposal.
+            meeting_date: The final meeting date/time.
+
+        Returns:
+            The created MeetingProposal with SCHEDULED status.
+        """
+        # Proposal spans 5 days around the meeting date
+        date_start = (meeting_date - timedelta(days=2)).date()
+        date_end = (meeting_date + timedelta(days=2)).date()
+
+        # Evening hours for meeting times
+        time_start = meeting_date.replace(hour=17, minute=0).time()
+        time_end = meeting_date.replace(hour=21, minute=0).time()
+
+        # Generate unique proposal title
+        month_name = meeting_date.strftime("%B")
+        title_templates = [
+            f"{month_name} Book Discussion",
+            f"{month_name} Meetup",
+            f"Book Club - {month_name}",
+            f"{month_name} Reading Session",
+            f"Monthly Discussion - {month_name}",
+            f"{month_name} Book Chat",
+        ]
+        title = random.choice(title_templates)  # noqa: S311
+
+        return MeetingProposal.objects.create(
+            book_club=book_club,
+            created_by=created_by,
+            title=title,
+            description="When can everyone meet to discuss the book?",
+            date_start=date_start,
+            date_end=date_end,
+            time_start=time_start,
+            time_end=time_end,
+            status=MeetingProposal.Status.SCHEDULED,
+        )
+
+    def _create_availability_for_proposal(
+        self,
+        proposal: MeetingProposal,
+        members: list[User],
+        meeting_datetime,  # noqa: ANN001
+    ) -> None:
+        """Create availability records for a meeting proposal.
+
+        Args:
+            proposal: The meeting proposal.
+            members: List of members to create availability for.
+            meeting_datetime: The final meeting time (will have high availability).
+        """
+        # 60-90% of members respond to the availability poll
+        num_responders = random.randint(int(len(members) * 0.6), int(len(members) * 0.9))  # noqa: S311
+        responders = random.sample(members, num_responders)
+
+        # Always include superuser in responders if they exist and are a member
+        if self.superuser and self.superuser in members and self.superuser not in responders:
+            responders.append(self.superuser)
+
+        # Generate time slots with local timezone (so they store correctly in UTC)
+        local_tz = ZoneInfo("America/Los_Angeles")
+        time_slots = []
+        current_date = proposal.date_start
+        while current_date <= proposal.date_end:
+            # Create slots for this day in local timezone
+            current_dt = datetime.combine(current_date, proposal.time_start, tzinfo=local_tz)
+            end_dt = datetime.combine(current_date, proposal.time_end, tzinfo=local_tz)
+            while current_dt < end_dt:
+                time_slots.append(current_dt)
+                current_dt += timedelta(minutes=15)
+            current_date += timedelta(days=1)
+
+        availability_records = []
+        for user in responders:
+            for slot in time_slots:
+                # Higher chance of PREFER/AVAILABLE for the actual meeting time
+                if slot == meeting_datetime:
+                    # Most responders prefer or are available at the actual meeting time
+                    level = random.choice(  # noqa: S311
+                        [
+                            MeetingAvailability.AvailabilityLevel.PREFER,
+                            MeetingAvailability.AvailabilityLevel.PREFER,
+                            MeetingAvailability.AvailabilityLevel.AVAILABLE,
+                        ]
+                    )
+                else:
+                    # Random availability for other slots
+                    level = random.choice(  # noqa: S311
+                        [
+                            MeetingAvailability.AvailabilityLevel.UNAVAILABLE,
+                            MeetingAvailability.AvailabilityLevel.UNAVAILABLE,
+                            MeetingAvailability.AvailabilityLevel.AVAILABLE,
+                            MeetingAvailability.AvailabilityLevel.PREFER,
+                        ]
+                    )
+
+                availability_records.append(
+                    MeetingAvailability(
+                        proposal=proposal,
+                        user=user,
+                        datetime=slot,
+                        availability_level=level,
+                    )
+                )
+
+        MeetingAvailability.objects.bulk_create(availability_records)
+
     def _create_meeting(
         self,
         book_club: BookClub,
@@ -621,9 +743,23 @@ class Command(BaseCommand):
         members: list[User],
         meeting_date,  # noqa: ANN001
     ) -> Meeting:
-        """Create a meeting for a book."""
+        """Create a meeting for a book with associated proposal and availability."""
         # Pick random member to be in charge
         in_charge = random.choice(members)  # noqa: S311
+
+        # Create meeting proposal first
+        proposal = self._create_meeting_proposal(
+            book_club=book_club,
+            created_by=in_charge,
+            meeting_date=meeting_date,
+        )
+
+        # Add availability data for members
+        self._create_availability_for_proposal(
+            proposal=proposal,
+            members=members,
+            meeting_datetime=meeting_date,
+        )
 
         # Generate meeting location
         locations = [
@@ -641,6 +777,7 @@ class Command(BaseCommand):
             in_charge_user=in_charge,
             meeting_at=meeting_date,
             meeting_location=location,
+            proposal=proposal,
         )
 
     def _create_ratings_for_meeting(
