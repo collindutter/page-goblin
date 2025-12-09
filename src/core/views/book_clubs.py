@@ -10,7 +10,7 @@ from actstream import action
 from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, HttpResponseForbidden, QueryDict
+from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -131,11 +131,11 @@ def _handle_current_book_update(
         context = _build_full_page_context(request, book_club, membership)
         return TemplateResponse(request, "core/book_club_detail.html", context)
 
-    # Parse PATCH data
+    # Parse JSON body (Datastar sends signals as JSON)
     try:
-        data = QueryDict(request.body)
-        book_id = data.get("current_book", "").strip()
-    except UnicodeDecodeError:
+        data = json.loads(request.body)
+        book_id = str(data.get("current_book", "")).strip()
+    except (json.JSONDecodeError, UnicodeDecodeError):
         messages.error(request, "Invalid request data.")
         context = _build_full_page_context(request, book_club, membership)
         return TemplateResponse(request, "core/book_club_detail.html", context)

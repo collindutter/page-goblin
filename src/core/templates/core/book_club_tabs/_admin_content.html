@@ -6,11 +6,10 @@
             <div class="card-body">
                 <h3 class="text-lg font-bold">Set Current Book</h3>
                 <p class="text-sm opacity-70">Select which book your club is currently reading</p>
-                <form data-signals:current_book="{{ current_book.id|default:'' }}"
-                      class="flex gap-2 items-end">
-                    <select name="current_book"
-                            class="w-full max-w-xs select select-bordered"
-                            data-bind:current_book>
+                <div class="flex gap-2 items-end">
+                    <select id="current-book-select"
+                            name="current_book"
+                            class="w-full max-w-xs select select-bordered">
                         {% if current_book %}
                             {% for book in available_books %}
                                 <option value="{{ book.id }}"
@@ -19,7 +18,7 @@
                                     {% if book.author %}by {{ book.author }}{% endif %}
                                 </option>
                             {% endfor %}
-                            <hr>
+                            <option disabled>───────────</option>
                             <option value="">⚠ Clear current book</option>
                         {% else %}
                             <option value="">Select a book</option>
@@ -33,10 +32,10 @@
                     </select>
                     <button type="button"
                             class="btn btn-primary btn-sm"
-                            data-on:click="@patch('{% url 'book_club_detail' book_club.id %}', {contentType: 'form', headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                            onclick="fetch('{% url 'book_club_detail' book_club.id %}', {method: 'PATCH', headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'}, body: JSON.stringify({current_book: document.getElementById('current-book-select').value})}).then(() => location.reload())">
                         Save
                     </button>
-                </form>
+                </div>
             </div>
         </div>
     {% else %}
