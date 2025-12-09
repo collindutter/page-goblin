@@ -1,67 +1,69 @@
 {% extends "base.html" %}
 {% block content %}
-    <div class="flex justify-between items-center">
-        {% if book_club.club_picture %}
-            <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" avatar_url="{{ book_club.club_picture.url }}" />
-        {% else %}
-            <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" />
-        {% endif %}
-        {% if is_admin %}
-            <a href="{% url 'book_club_config' book_club.id %}"
-               class="btn btn-ghost btn-sm"
-               title="Configuration">
-                <svg xmlns="http://www.w3.org/2000/svg"
-                     class="w-5 h-5"
-                     fill="none"
-                     viewBox="0 0 24 24"
-                     stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-            </a>
-        {% endif %}
-    </div>
-    {# Tab Navigation with Hash Fragments #}
-    <div data-signals="{activeTab: window.location.hash.slice(1) || 'overview'}"
-         data-on:hashchange="$activeTab = window.location.hash.slice(1) || 'overview'">
-        <div class="tabs tabs-border">
-            <input type="radio"
-                   name="book_club_tabs"
-                   class="tab"
-                   aria-label="Overview"
-                   data-attr:checked="$activeTab === 'overview'"
-                   data-on:change="window.location.hash = 'overview'" />
-            <div class="tab-content">{% include "core/book_club_tabs/_overview_content.html" %}</div>
-            <input type="radio"
-                   name="book_club_tabs"
-                   class="tab"
-                   aria-label="Books"
-                   data-attr:checked="$activeTab === 'books'"
-                   data-on:change="window.location.hash = 'books'" />
-            <div class="tab-content">{% include "core/book_club_tabs/_books_content.html" %}</div>
-            <input type="radio"
-                   name="book_club_tabs"
-                   class="tab"
-                   aria-label="Meetings"
-                   data-attr:checked="$activeTab === 'meetings'"
-                   data-on:change="window.location.hash = 'meetings'" />
-            <div class="tab-content">{% include "core/book_club_tabs/_meetings_content.html" %}</div>
-            <input type="radio"
-                   name="book_club_tabs"
-                   class="tab"
-                   aria-label="Members"
-                   data-attr:checked="$activeTab === 'members'"
-                   data-on:change="window.location.hash = 'members'" />
-            <div class="tab-content">{% include "core/book_club_tabs/_members_content.html" %}</div>
+    <div class="flex flex-col gap-2">
+        <div class="flex justify-between items-center">
+            {% if book_club.club_picture %}
+                <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" avatar_url="{{ book_club.club_picture.url }}" />
+            {% else %}
+                <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" />
+            {% endif %}
             {% if is_admin %}
+                <a href="{% url 'book_club_config' book_club.id %}"
+                   class="btn btn-ghost btn-sm"
+                   title="Configuration">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="w-5 h-5"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </a>
+            {% endif %}
+        </div>
+        {# Tab Navigation with Hash Fragments #}
+        <div data-signals="{activeTab: window.location.hash.slice(1) || 'overview'}"
+             data-on:hashchange="$activeTab = window.location.hash.slice(1) || 'overview'">
+            <div class="tabs tabs-border">
                 <input type="radio"
                        name="book_club_tabs"
                        class="tab"
-                       aria-label="Admin"
-                       data-attr:checked="$activeTab === 'admin'"
-                       data-on:change="window.location.hash = 'admin'" />
-                <div class="tab-content">{% include "core/book_club_tabs/_admin_content.html" %}</div>
-            {% endif %}
+                       aria-label="Overview"
+                       data-attr:checked="$activeTab === 'overview'"
+                       data-on:change="window.location.hash = 'overview'" />
+                <div class="tab-content">{% include "core/book_club_tabs/_overview_content.html" %}</div>
+                <input type="radio"
+                       name="book_club_tabs"
+                       class="tab"
+                       aria-label="Books"
+                       data-attr:checked="$activeTab === 'books'"
+                       data-on:change="window.location.hash = 'books'" />
+                <div class="tab-content">{% include "core/book_club_tabs/_books_content.html" %}</div>
+                <input type="radio"
+                       name="book_club_tabs"
+                       class="tab"
+                       aria-label="Meetings"
+                       data-attr:checked="$activeTab === 'meetings'"
+                       data-on:change="window.location.hash = 'meetings'" />
+                <div class="tab-content">{% include "core/book_club_tabs/_meetings_content.html" %}</div>
+                <input type="radio"
+                       name="book_club_tabs"
+                       class="tab"
+                       aria-label="Members"
+                       data-attr:checked="$activeTab === 'members'"
+                       data-on:change="window.location.hash = 'members'" />
+                <div class="tab-content">{% include "core/book_club_tabs/_members_content.html" %}</div>
+                {% if is_admin %}
+                    <input type="radio"
+                           name="book_club_tabs"
+                           class="tab"
+                           aria-label="Admin"
+                           data-attr:checked="$activeTab === 'admin'"
+                           data-on:change="window.location.hash = 'admin'" />
+                    <div class="tab-content">{% include "core/book_club_tabs/_admin_content.html" %}</div>
+                {% endif %}
+            </div>
         </div>
     </div>
 {% endblock content %}
