@@ -1,12 +1,21 @@
 {% load meeting_tags partials %}
 <div id="availability-grid-container" class="flex flex-col gap-4">
-    <h2 class="text-xl font-semibold">
-        {% if is_accepting_availability %}
-            Select Your Availability
-        {% else %}
-            Availability (Closed)
+    <div class="flex flex-wrap gap-2 justify-between items-center">
+        <h2 class="text-xl font-semibold">
+            {% if is_accepting_availability %}
+                Select Your Availability
+            {% else %}
+                Availability (Closed)
+            {% endif %}
+        </h2>
+        {% if proposal.status == 'scheduled' %}
+            <span class="badge badge-success">Scheduled</span>
+        {% elif proposal.status == 'open' %}
+            <span class="badge badge-primary">Open</span>
+        {% elif proposal.status == 'cancelled' %}
+            <span class="badge badge-error">Canceled</span>
         {% endif %}
-    </h2>
+    </div>
     {% if is_accepting_availability %}
         <p class="text-xs opacity-70">
             Click cells to cycle through availability levels, or drag to select multiple cells at once.
