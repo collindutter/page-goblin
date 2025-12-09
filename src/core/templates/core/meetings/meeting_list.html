@@ -114,21 +114,11 @@
     {% endif %}
     {# Empty State #}
     {% if not upcoming_meetings and not past_meetings %}
-        <div class="py-12 text-center">
-            <h3 class="text-lg font-semibold opacity-70">No Meetings Yet</h3>
-            <p class="mt-2 text-sm opacity-50">
-                {% if is_admin %}
-                    Schedule your first book club meeting to get started.
-                {% else %}
-                    Ask an admin to schedule a meeting.
-                {% endif %}
-            </p>
-            {% if is_admin %}
-                <div class="mt-4">
-                    <a href="{% url 'meeting_create' book_club.id %}"
-                       class="btn btn-primary btn-sm">Schedule Meeting</a>
-                </div>
-            {% endif %}
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h3 class="text-lg font-bold">No meetings yet</h3>
+                <p>No meetings have been scheduled yet</p>
+            </div>
         </div>
     {% endif %}
 {% endblock content %}
