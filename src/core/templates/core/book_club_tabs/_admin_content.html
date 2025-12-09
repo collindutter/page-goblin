@@ -6,10 +6,11 @@
             <div class="card-body">
                 <h3 class="text-lg font-bold">Set Current Book</h3>
                 <p class="text-sm opacity-70">Select which book your club is currently reading</p>
-                <div class="flex gap-2 items-end">
-                    <select id="current-book-select"
-                            name="current_book"
-                            class="w-full max-w-xs select select-bordered">
+                <div class="flex gap-2 items-end"
+                     data-signals="{current_book: '{{ current_book.id|default:'' }}'}">
+                    <select name="current_book"
+                            class="w-full max-w-xs select select-bordered"
+                            data-bind:current_book>
                         {% if current_book %}
                             {% for book in available_books %}
                                 <option value="{{ book.id }}"
@@ -32,7 +33,7 @@
                     </select>
                     <button type="button"
                             class="btn btn-primary btn-sm"
-                            data-on:click="@patch('{% url 'book_club_detail' book_club.id %}', {body: {current_book: document.getElementById('current-book-select').value}, headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                            data-on:click="@patch('{% url 'book_club_detail' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                         Save
                     </button>
                 </div>
