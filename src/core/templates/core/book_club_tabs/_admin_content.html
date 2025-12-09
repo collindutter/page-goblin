@@ -10,25 +10,19 @@
                      data-signals="{current_book: '{{ current_book.id|default:'' }}'}">
                     <select name="current_book"
                             class="w-full max-w-xs select select-bordered"
-                            data-bind:current_book>
+                            data-on:change="$current_book = el.value">
+                        {% if not current_book %}<option id="current-book-placeholder" value="" selected>Select a book</option>{% endif %}
+                        {% for book in available_books %}
+                            <option id="current-book-{{ book.id }}"
+                                    value="{{ book.id }}"
+                                    {% if current_book and book.id == current_book.id %}selected{% endif %}>
+                                {{ book.title }}
+                                {% if book.author %}by {{ book.author }}{% endif %}
+                            </option>
+                        {% endfor %}
                         {% if current_book %}
-                            {% for book in available_books %}
-                                <option value="{{ book.id }}"
-                                        {% if book.id == current_book.id %}selected{% endif %}>
-                                    {{ book.title }}
-                                    {% if book.author %}by {{ book.author }}{% endif %}
-                                </option>
-                            {% endfor %}
-                            <hr />
-                            <option value="">⚠ Clear current book</option>
-                        {% else %}
-                            <option value="">Select a book</option>
-                            {% for book in available_books %}
-                                <option value="{{ book.id }}">
-                                    {{ book.title }}
-                                    {% if book.author %}by {{ book.author }}{% endif %}
-                                </option>
-                            {% endfor %}
+                            <option id="current-book-separator" disabled value="---">───────────</option>
+                            <option id="current-book-clear" value="">⚠ Clear current book</option>
                         {% endif %}
                     </select>
                     <button type="button"
