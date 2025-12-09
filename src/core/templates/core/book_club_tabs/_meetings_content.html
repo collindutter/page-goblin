@@ -56,7 +56,12 @@
             </div>
         </div>
     {% else %}
-        <p class="text-sm opacity-70">No upcoming meetings scheduled</p>
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <h3 class="text-lg font-bold">No upcoming meeting</h3>
+                <p>No meetings have been scheduled yet</p>
+            </div>
+        </div>
     {% endif %}
     <div class="flex gap-2">
         <a href="{% url 'meeting_list' book_club.id %}"
