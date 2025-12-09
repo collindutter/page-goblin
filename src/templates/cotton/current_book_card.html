@@ -37,7 +37,9 @@ function clearRatingIfSame(evt, currentRating) {
                     <h3 class="text-lg font-bold">No book selected yet</h3>
                     <p>
                         {% if is_admin %}
-                            Create a poll and select a winner to set the current book
+                            Create a poll and select a winner to set the current book.
+                            <br />
+                            Or you can add a new book and set it as the current book in the Admin tab.
                         {% else %}
                             The admins haven't selected a book yet
                         {% endif %}
