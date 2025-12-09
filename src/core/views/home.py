@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Value, When
+from django.db.models.functions import Lower
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
@@ -56,6 +57,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
                     queryset=BookClubMembership.objects.filter(user=request.user),
                 )
             )
+            .order_by(Lower("name"))
         )
 
         # Process poll status transitions for all user's book clubs
