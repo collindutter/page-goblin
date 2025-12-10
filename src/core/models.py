@@ -17,7 +17,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import Count, Exists, OuterRef
+from django.db.models import BooleanField, Case, Count, Exists, OuterRef, Value, When
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -565,7 +565,36 @@ class BookClub(TimestampedModel):
         members_data = self.get_members_data()
         config = book_club_with_config.get_configuration()
         active_poll = BookClubPoll.objects.get_visible_poll_for_book_club(self, request.user)
-        active_polls = BookClubPoll.objects.get_visible_polls_for_book_club(self, request.user)
+
+        # Get visible polls where user hasn't voted yet (for action items)
+        # This matches the dashboard logic in home.py
+        user_votes_subquery = BookClubPollVote.objects.filter(
+            poll=OuterRef("pk"),
+            user=request.user,
+        )
+        now = timezone.now()
+        active_polls = [
+            poll
+            for poll in (
+                BookClubPoll.objects.filter(
+                    book_club=self,
+                    status__in=[BookClubPoll.Status.DRAFT, BookClubPoll.Status.ACTIVE],
+                )
+                .annotate(
+                    user_has_voted=Exists(user_votes_subquery),
+                    has_started=Case(
+                        When(poll_opens_at__lte=now, then=Value(value=True)),
+                        default=Value(value=False),
+                        output_field=BooleanField(),
+                    ),
+                )
+                .filter(user_has_voted=False)
+                .with_options()
+                .order_by("poll_closes_at")
+            )
+            if poll.has_started or poll.is_poll_suggestor(request.user) or self.is_admin(request.user)  # type: ignore[arg-type]
+        ]
+
         current_book = book_club_with_config.current_book
 
         # Get most recent closed poll (last 24 hours)
