@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import InMemoryUploadedFile
-from PIL import Image
+from PIL import Image, ImageOps
 
 if TYPE_CHECKING:
     from django.core.files.uploadedfile import UploadedFile
@@ -48,6 +48,7 @@ def process_profile_image(file: UploadedFile, max_size: tuple[int, int] = (400, 
 
     Resizes image to fit within max_size while maintaining aspect ratio.
     Converts to RGB mode if necessary (for PNG with transparency).
+    Applies EXIF orientation correction to prevent rotated images.
     Saves as JPEG, iteratively compressing to ensure final size is under 5MB.
 
     Args:
@@ -62,6 +63,9 @@ def process_profile_image(file: UploadedFile, max_size: tuple[int, int] = (400, 
     """
     # Open image
     img = Image.open(file)
+
+    # Apply EXIF orientation correction
+    img = ImageOps.exif_transpose(img) or img
 
     # Handle animated images (GIF, WEBP, APNG) by extracting first frame
     if hasattr(img, "n_frames") and img.n_frames > 1:
