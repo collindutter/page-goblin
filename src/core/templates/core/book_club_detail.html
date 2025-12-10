@@ -3,9 +3,9 @@
     <div class="flex flex-col gap-2">
         <div class="flex justify-between items-center">
             {% if book_club.club_picture %}
-                <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" avatar_url="{{ book_club.club_picture.url }}" />
+                <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="{{ book_club.name }}" avatar_url="{{ book_club.club_picture.url }}" />
             {% else %}
-                <c-page-header back_url="{% url 'book_club_list' %}" back_text="Book Clubs" title="{{ book_club.name }}" />
+                <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="{{ book_club.name }}" />
             {% endif %}
             {% if is_admin %}
                 <a href="{% url 'book_club_config' book_club.id %}"
