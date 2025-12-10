@@ -59,15 +59,14 @@
                     <div class="form-control">
                         <label class="label">
                             <span class="label-text">Select Date/Time</span>
+                            <span class="label-text-alt">Numbers show how many members are available</span>
                         </label>
                         <select name="selected_datetime"
                                 class="w-full select select-bordered"
                                 required>
                             <option value="">Choose a time...</option>
                             {% for time in best_times %}
-                                <option value="{{ time.slot.isoformat }}">
-                                    {{ time.slot|date:"D, M d g:i A" }} — ★{{ time.prefer }} ✓{{ time.available }}
-                                </option>
+                                <option value="{{ time.slot.isoformat }}">{{ time.slot|date:"D, M d g:i A" }} ({{ time.available }})</option>
                             {% endfor %}
                         </select>
                     </div>

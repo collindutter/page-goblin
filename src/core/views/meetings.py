@@ -357,12 +357,11 @@ def _build_proposal_context(
     # Build enhanced best_times structure with counts for display
     best_times_with_counts = []
     for slot, score in proposal.get_best_time_slots(limit=5, summary=availability_summary):
-        counts = availability_summary.get(slot, {"unavailable": 0, "available": 0, "prefer": 0})
+        counts = availability_summary.get(slot, {"unavailable": 0, "available": 0})
         best_times_with_counts.append(
             {
                 "slot": slot,
                 "score": score,
-                "prefer": counts["prefer"],
                 "available": counts["available"],
             }
         )
@@ -468,7 +467,7 @@ def _build_availability_grid_data(
         for time in unique_times:
             matching_slot = slot_lookup.get((date, time))
             if matching_slot:
-                summary = availability_summary.get(matching_slot, {"unavailable": 0, "available": 0, "prefer": 0})
+                summary = availability_summary.get(matching_slot, {"unavailable": 0, "available": 0})
                 grid_data[date][time] = {
                     "slot": matching_slot,
                     "user_level": user_availability.get(matching_slot, 0),
@@ -529,7 +528,7 @@ def meeting_proposal_availability_update_view(
             current_level = 0
 
         # Calculate next level
-        next_level = (current_level + 1) % 3
+        next_level = (current_level + 1) % 2
 
         # Parse all datetimes once
         parsed_datetimes = _parse_datetime_strings(datetimes_list)

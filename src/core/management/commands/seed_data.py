@@ -714,13 +714,13 @@ class Command(BaseCommand):
         availability_records = []
         for user in responders:
             for slot in time_slots:
-                # Higher chance of PREFER/AVAILABLE for the actual meeting time
+                # Higher chance of AVAILABLE for the actual meeting time
                 if slot == meeting_datetime:
-                    # Most responders prefer or are available at the actual meeting time
+                    # Most responders are available at the actual meeting time
                     level = random.choice(  # noqa: S311
                         [
-                            MeetingAvailability.AvailabilityLevel.PREFER,
-                            MeetingAvailability.AvailabilityLevel.PREFER,
+                            MeetingAvailability.AvailabilityLevel.AVAILABLE,
+                            MeetingAvailability.AvailabilityLevel.AVAILABLE,
                             MeetingAvailability.AvailabilityLevel.AVAILABLE,
                         ]
                     )
@@ -731,7 +731,6 @@ class Command(BaseCommand):
                             MeetingAvailability.AvailabilityLevel.UNAVAILABLE,
                             MeetingAvailability.AvailabilityLevel.UNAVAILABLE,
                             MeetingAvailability.AvailabilityLevel.AVAILABLE,
-                            MeetingAvailability.AvailabilityLevel.PREFER,
                         ]
                     )
 
