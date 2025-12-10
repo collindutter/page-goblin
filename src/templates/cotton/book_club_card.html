@@ -1,12 +1,16 @@
 <div class="w-full h-full indicator">
-    {% if book_club.action_items.polls %}
-        <span class="indicator-item badge badge-warning badge-sm">{{ book_club.action_items.polls|length }}</span>
-    {% endif %}
-    {% if book_club.action_items.proposals %}
-        <span class="indicator-item indicator-start indicator-top badge badge-info badge-sm">{{ book_club.action_items.proposals|length }}</span>
-    {% endif %}
-    {% if book_club.action_items.unrated_books %}
-        <span class="indicator-item indicator-bottom badge badge-success badge-sm">{{ book_club.action_items.unrated_books|length }}</span>
+    {% if book_club.action_items.polls or book_club.action_items.proposals or book_club.action_items.unrated_books %}
+        <div class="indicator-item stack">
+            {% if book_club.action_items.polls %}
+                <span class="badge badge-warning badge-sm">{{ book_club.action_items.polls|length }}</span>
+            {% endif %}
+            {% if book_club.action_items.proposals %}
+                <span class="badge badge-info badge-sm">{{ book_club.action_items.proposals|length }}</span>
+            {% endif %}
+            {% if book_club.action_items.unrated_books %}
+                <span class="badge badge-success badge-sm">{{ book_club.action_items.unrated_books|length }}</span>
+            {% endif %}
+        </div>
     {% endif %}
     <div class="w-full h-full shadow-sm card bg-base-100">
         <div class="flex flex-col card-body">
