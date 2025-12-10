@@ -18,6 +18,7 @@ from core.models import BookClub, BookClubMembership, User
 from core.permissions import (
     assign_admin_permissions,
     assign_member_permissions,
+    revoke_admin_permissions,
     revoke_all_permissions,
 )
 
@@ -50,7 +51,8 @@ def handle_membership_saved(
         # Existing membership updated - sync permissions with is_admin status
         assign_admin_permissions(instance)
     else:
-        # Still a member, but not admin anymore
+        # No longer admin - revoke manage permission and ensure view permission
+        revoke_admin_permissions(instance)
         assign_member_permissions(instance)
 
 
