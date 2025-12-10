@@ -36,7 +36,9 @@ Note: To limit the number of items displayed, slice the queryset before passing 
             <div class="text-xs opacity-50 list-col-wrap">
                 {{ activity.timestamp|naturaltime }}
                 {% if show_club_name and activity.action_object %}
-                    <span class="opacity-70">• {{ activity.action_object.name }}</span>
+                    <span class="opacity-70">•
+                        <a href="{% url 'book_club_detail' activity.action_object.id %}"
+                           class="hover:underline">{{ activity.action_object.name }}</a></span>
                 {% endif %}
             </div>
         </li>
