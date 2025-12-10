@@ -20,4 +20,11 @@
             </div>
         </div>
     </div>
+    {# Recent Activity #}
+    {% if recent_activities %}
+        <div class="flex flex-col gap-4">
+            <h2 class="text-2xl font-bold">Recent Activity</h2>
+            <c-activity-feed :activities="recent_activities" :show_empty="False" :show_club_name="True" />
+        </div>
+    {% endif %}
 {% endblock content %}

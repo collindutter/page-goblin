@@ -4,14 +4,16 @@ Activity feed Cotton component for displaying recent book club activities.
 Props:
 - activities: QuerySet of Action objects from actstream (required)
 - show_empty: Whether to show empty state when no activities (default: True)
+- show_club_name: Whether to show book club name for each activity (default: False)
 
 Example usage:
     <c-activity-feed :activities="recent_activity|slice:':5'" />
     <c-activity-feed :activities="club_activities" />
+    <c-activity-feed :activities="global_activities" :show_club_name="True" />
 
 Note: To limit the number of items displayed, slice the queryset before passing it in.
 {% endcomment %}
-<c-vars show_empty=True />
+<c-vars show_empty=True show_club_name=False />
 {% load humanize %}
 <ul class="list">
     {% for activity in activities %}
@@ -31,7 +33,12 @@ Note: To limit the number of items displayed, slice the queryset before passing 
                     {% endif %}
                 {% endif %}
             </div>
-            <div class="text-xs opacity-50 list-col-wrap">{{ activity.timestamp|naturaltime }}</div>
+            <div class="text-xs opacity-50 list-col-wrap">
+                {{ activity.timestamp|naturaltime }}
+                {% if show_club_name and activity.action_object %}
+                    <span class="opacity-70">• {{ activity.action_object.name }}</span>
+                {% endif %}
+            </div>
         </li>
     {% empty %}
         {% if show_empty %}

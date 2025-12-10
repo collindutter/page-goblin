@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Value, When
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
 
 # Maximum number of items to show in dashboard sections
 MAX_DASHBOARD_POLLS = 5
+MAX_DASHBOARD_ACTIVITIES = 5
 
 
 @require_GET
@@ -131,6 +133,13 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             .order_by("-meeting_at")[:5]
         )
 
+        # Get recent activities across all user's book clubs
+        recent_activities = (
+            Action.objects.filter(action_object_object_id__in=[str(cid) for cid in user_club_ids])
+            .select_related("actor_content_type", "target_content_type", "action_object_content_type")
+            .order_by("-timestamp")[:MAX_DASHBOARD_ACTIVITIES]
+        )
+
         # Organize action items by book club
         club_actions: dict = {club.id: {"polls": [], "proposals": [], "unrated_books": []} for club in user_clubs}
 
@@ -163,6 +172,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
 
         context = {
             "user_clubs": user_clubs_with_actions,
+            "recent_activities": recent_activities,
             "stats": {
                 "total_clubs": total_clubs,
                 "active_polls": active_polls_count,
