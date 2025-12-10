@@ -3491,7 +3491,7 @@ class MeetingProposal(TimestampedModel):
         """Get aggregated availability counts for each time slot.
 
         Returns:
-            Dictionary mapping datetime to counts of unavailable/available/prefer responses.
+            Dictionary mapping datetime to counts of unavailable/available responses.
         """
         slots = self.get_time_slots()
 
@@ -3506,7 +3506,6 @@ class MeetingProposal(TimestampedModel):
         # Build the summary dictionary with proper level names
         unavailable_level = MeetingAvailability.AvailabilityLevel.UNAVAILABLE
         available_level = MeetingAvailability.AvailabilityLevel.AVAILABLE
-        prefer_level = MeetingAvailability.AvailabilityLevel.PREFER
 
         summary = {}
         for slot in slots:
@@ -3514,7 +3513,6 @@ class MeetingProposal(TimestampedModel):
             summary[slot] = {
                 "unavailable": slot_counts[unavailable_level],
                 "available": slot_counts[available_level],
-                "prefer": slot_counts[prefer_level],
             }
 
         return summary
@@ -3526,7 +3524,7 @@ class MeetingProposal(TimestampedModel):
     ) -> list[tuple[models.DateTimeField, int]]:
         """Get the time slots with the most availability.
 
-        Scoring: prefer=2 points, available=1 point, unavailable=0 points.
+        Scoring: available=1 point, unavailable=0 points.
 
         Args:
             limit: Maximum number of slots to return.
@@ -3538,7 +3536,7 @@ class MeetingProposal(TimestampedModel):
         if summary is None:
             summary = self.get_availability_summary()
 
-        scored_slots = [(slot, counts["prefer"] * 2 + counts["available"]) for slot, counts in summary.items()]
+        scored_slots = [(slot, counts["available"]) for slot, counts in summary.items()]
 
         # Sort by score descending, then by datetime ascending
         scored_slots.sort(key=lambda x: (-x[1], x[0]))
@@ -3552,7 +3550,7 @@ class MeetingProposal(TimestampedModel):
             user: The user to get availability for.
 
         Returns:
-            Dictionary mapping datetime to availability level (0/1/2).
+            Dictionary mapping datetime to availability level (0/1).
         """
         availabilities = self.availabilities.filter(user=user)
         return {avail.datetime: avail.availability_level for avail in availabilities}
@@ -3564,7 +3562,7 @@ class MeetingProposal(TimestampedModel):
             user: The user to get availability for.
 
         Returns:
-            Dictionary mapping datetime to availability level (0/1/2).
+            Dictionary mapping datetime to availability level (0/1).
         """
         availabilities = [a async for a in self.availabilities.filter(user=user)]
         return {avail.datetime: avail.availability_level for avail in availabilities}
@@ -3573,7 +3571,7 @@ class MeetingProposal(TimestampedModel):
         """Async version of get_availability_summary.
 
         Returns:
-            Dictionary mapping datetime to counts of unavailable/available/prefer responses.
+            Dictionary mapping datetime to counts of unavailable/available responses.
         """
         slots = self.get_time_slots()
 
@@ -3588,7 +3586,6 @@ class MeetingProposal(TimestampedModel):
         # Build the summary dictionary with proper level names
         unavailable_level = MeetingAvailability.AvailabilityLevel.UNAVAILABLE
         available_level = MeetingAvailability.AvailabilityLevel.AVAILABLE
-        prefer_level = MeetingAvailability.AvailabilityLevel.PREFER
 
         summary = {}
         for slot in slots:
@@ -3596,7 +3593,6 @@ class MeetingProposal(TimestampedModel):
             summary[slot] = {
                 "unavailable": slot_counts[unavailable_level],
                 "available": slot_counts[available_level],
-                "prefer": slot_counts[prefer_level],
             }
 
         return summary
@@ -3627,7 +3623,6 @@ class MeetingAvailability(models.Model):
 
         UNAVAILABLE = 0, "Unavailable"
         AVAILABLE = 1, "Available"
-        PREFER = 2, "Prefer"
 
     proposal = models.ForeignKey(
         MeetingProposal,

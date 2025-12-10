@@ -18,19 +18,16 @@
     </div>
     {% if is_accepting_availability %}
         <p class="text-xs opacity-70">
-            Click cells to cycle through availability levels, or drag to select multiple cells at once.
+            <span class="md:hidden">Tap cells to toggle availability.</span>
+            <span class="hidden md:inline">Click cells to toggle availability, or drag to select multiple cells at once.</span>
             Numbers show how many members are available for each time slot.
         </p>
     {% endif %}
     {# Legend #}
     <div class="flex gap-4 items-center">
         <div class="flex gap-2 items-center">
-            <div class="w-6 h-6 bg-green-500 rounded"></div>
-            <span class="text-xs font-bold text-green-700">★ Prefer</span>
-        </div>
-        <div class="flex gap-2 items-center">
             <div class="w-6 h-6 bg-green-300 rounded"></div>
-            <span class="text-xs text-green-600">✓ Available</span>
+            <span class="text-xs text-green-600">Available</span>
         </div>
         <div class="flex gap-2 items-center">
             <div class="w-6 h-6 bg-white rounded border"></div>
@@ -62,29 +59,21 @@
                                     {% if cell_data %}
                                         {% with slot=cell_data.slot user_level=cell_data.user_level summary=cell_data.summary %}
                                             <td class="p-0">
-                                                {% with total_count=summary.available|add:summary.prefer %}
-                                                    {% if is_accepting_availability %}
-                                                        <button type="button"
-                                                                data-datetime="{{ slot.isoformat }}"
-                                                                data-level="{{ user_level }}"
-                                                                data-on:mousedown="$dragging = true; $datetimes = [evt.target.dataset.datetime]"
-                                                                data-on:mouseenter="$datetimes = addSlotIfDragging($dragging, $datetimes, evt.target.dataset.datetime)"
-                                                                data-class="{'shadow-[inset_0_0_0_2px_rgb(96_165_250)]': $datetimes.includes('{{ slot.isoformat }}')}"
-                                                                class="flex justify-center items-center w-full h-12 text-xs font-semibold cursor-pointer hover:opacity-80 transition-all {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %} {% if total_count >= 5 %}bg-success/10{% elif total_count >= 3 %}bg-success/5{% endif %}">
-                                                            <div class="flex flex-wrap gap-1.5 justify-center items-center text-[10px]">
-                                                                {% if summary.prefer > 0 %}<span class="font-bold">★{{ summary.prefer }}</span>{% endif %}
-                                                                {% if summary.available > 0 %}<span>✓{{ summary.available }}</span>{% endif %}
-                                                            </div>
-                                                        </button>
-                                                    {% else %}
-                                                        <div class="flex justify-center items-center w-full h-12 text-xs font-semibold {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% elif user_level == 2 %}bg-green-500 text-white{% endif %} {% if total_count >= 5 %}bg-success/10{% elif total_count >= 3 %}bg-success/5{% endif %}">
-                                                            <div class="flex flex-wrap gap-1.5 justify-center items-center text-[10px]">
-                                                                {% if summary.prefer > 0 %}<span class="font-bold">★{{ summary.prefer }}</span>{% endif %}
-                                                                {% if summary.available > 0 %}<span>✓{{ summary.available }}</span>{% endif %}
-                                                            </div>
-                                                        </div>
-                                                    {% endif %}
-                                                {% endwith %}
+                                                {% if is_accepting_availability %}
+                                                    <button type="button"
+                                                            data-datetime="{{ slot.isoformat }}"
+                                                            data-level="{{ user_level }}"
+                                                            data-on:mousedown="$dragging = true; $datetimes = [evt.target.dataset.datetime]"
+                                                            data-on:mouseenter="$datetimes = addSlotIfDragging($dragging, $datetimes, evt.target.dataset.datetime)"
+                                                            data-class="{'shadow-[inset_0_0_0_2px_rgb(96_165_250)]': $datetimes.includes('{{ slot.isoformat }}')}"
+                                                            class="flex justify-center items-center w-full h-12 text-sm font-semibold cursor-pointer hover:opacity-80 transition-all {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% endif %} {% if summary.available >= 5 %}bg-success/10{% elif summary.available >= 3 %}bg-success/5{% endif %}">
+                                                        {% if summary.available > 0 %}{{ summary.available }}{% endif %}
+                                                    </button>
+                                                {% else %}
+                                                    <div class="flex justify-center items-center w-full h-12 text-sm font-semibold {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% endif %} {% if summary.available >= 5 %}bg-success/10{% elif summary.available >= 3 %}bg-success/5{% endif %}">
+                                                        {% if summary.available > 0 %}{{ summary.available }}{% endif %}
+                                                    </div>
+                                                {% endif %}
                                             </td>
                                         {% endwith %}
                                     {% else %}
