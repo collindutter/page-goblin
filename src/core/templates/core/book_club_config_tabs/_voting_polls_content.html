@@ -18,34 +18,36 @@
             <label class="label">
                 <span class="font-semibold label-text">{{ voting_polls_form.voting_permission_type.label }}</span>
             </label>
-            <p class="mb-2 text-sm opacity-70">Choose the requirements members must meet to be eligible to vote in book polls.</p>
-            <div class="pl-2">
-                {% for choice_value, choice_label in voting_polls_form.voting_permission_type.field.choices %}
-                    <label class="flex gap-3 items-start cursor-pointer">
-                        <input type="radio"
-                               name="{{ voting_polls_form.voting_permission_type.name }}"
-                               value="{{ choice_value }}"
-                               class="radio radio-primary"
-                               data-attr:checked="$votingPermissionType === '{{ choice_value }}'"
-                               data-on:change="$votingPermissionType = '{{ choice_value }}'" />
-                        <div>
-                            <span class="font-medium">{{ choice_label }}</span>
-                            {% if choice_value == "free" %}
-                                <p class="text-xs opacity-70">All members can participate in voting regardless of reading history.</p>
-                            {% elif choice_value == "read_last_book" %}
-                                <p class="text-xs opacity-70">Members must have marked the most recent book as read to vote.</p>
-                            {% elif choice_value == "read_x_of_y" %}
-                                <p class="text-xs opacity-70">Members must have read a minimum number of recent books to vote.</p>
-                            {% endif %}
-                        </div>
+            <div class="p-4 rounded-lg bg-base-200">
+                <p class="mb-2 text-sm opacity-70">Choose the requirements members must meet to be eligible to vote in book polls.</p>
+                <div class="pl-2">
+                    {% for choice_value, choice_label in voting_polls_form.voting_permission_type.field.choices %}
+                        <label class="flex gap-3 items-start cursor-pointer">
+                            <input type="radio"
+                                   name="{{ voting_polls_form.voting_permission_type.name }}"
+                                   value="{{ choice_value }}"
+                                   class="radio radio-primary"
+                                   data-attr:checked="$votingPermissionType === '{{ choice_value }}'"
+                                   data-on:change="$votingPermissionType = '{{ choice_value }}'" />
+                            <div>
+                                <span class="font-medium">{{ choice_label }}</span>
+                                {% if choice_value == "free" %}
+                                    <p class="text-xs opacity-70">All members can participate in voting regardless of reading history.</p>
+                                {% elif choice_value == "read_last_book" %}
+                                    <p class="text-xs opacity-70">Members must have marked the most recent book as read to vote.</p>
+                                {% elif choice_value == "read_x_of_y" %}
+                                    <p class="text-xs opacity-70">Members must have read a minimum number of recent books to vote.</p>
+                                {% endif %}
+                            </div>
+                        </label>
+                    {% endfor %}
+                </div>
+                {% if voting_polls_form.voting_permission_type.errors %}
+                    <label class="label">
+                        <span class="label-text-alt text-error">{{ voting_polls_form.voting_permission_type.errors.0 }}</span>
                     </label>
-                {% endfor %}
+                {% endif %}
             </div>
-            {% if voting_polls_form.voting_permission_type.errors %}
-                <label class="label">
-                    <span class="label-text-alt text-error">{{ voting_polls_form.voting_permission_type.errors.0 }}</span>
-                </label>
-            {% endif %}
         </div>
         {# X and Y Fields - shown only for read_x_of_y type #}
         <div id="xy-fields"
@@ -104,34 +106,36 @@
             <label class="label">
                 <span class="font-semibold label-text">{{ voting_polls_form.poll_suggestor_type.label }}</span>
             </label>
-            <p class="mb-2 text-sm opacity-70">Choose who can add book options to polls.</p>
-            <div class="pl-2">
-                {% for choice_value, choice_label in voting_polls_form.poll_suggestor_type.field.choices %}
-                    <label class="flex gap-3 items-start cursor-pointer">
-                        <input type="radio"
-                               name="{{ voting_polls_form.poll_suggestor_type.name }}"
-                               value="{{ choice_value }}"
-                               class="radio radio-primary"
-                               data-attr:checked="$pollSuggestorType === '{{ choice_value }}'"
-                               data-on:change="$pollSuggestorType = '{{ choice_value }}'" />
-                        <div>
-                            <span class="font-medium">{{ choice_label }}</span>
-                            {% if choice_value == "admin_controlled" %}
-                                <p class="text-xs opacity-70">Only book club administrators can add options to book polls.</p>
-                            {% elif choice_value == "one_per_member" %}
-                                <p class="text-xs opacity-70">Every member can contribute one option to each book poll.</p>
-                            {% elif choice_value == "pick_x" %}
-                                <p class="text-xs opacity-70">A specific number of members can each suggest one book poll option.</p>
-                            {% endif %}
-                        </div>
+            <div class="p-4 rounded-lg bg-base-200">
+                <p class="mb-2 text-sm opacity-70">Choose who can add book options to polls.</p>
+                <div class="pl-2">
+                    {% for choice_value, choice_label in voting_polls_form.poll_suggestor_type.field.choices %}
+                        <label class="flex gap-3 items-start cursor-pointer">
+                            <input type="radio"
+                                   name="{{ voting_polls_form.poll_suggestor_type.name }}"
+                                   value="{{ choice_value }}"
+                                   class="radio radio-primary"
+                                   data-attr:checked="$pollSuggestorType === '{{ choice_value }}'"
+                                   data-on:change="$pollSuggestorType = '{{ choice_value }}'" />
+                            <div>
+                                <span class="font-medium">{{ choice_label }}</span>
+                                {% if choice_value == "admin_controlled" %}
+                                    <p class="text-xs opacity-70">Only book club administrators can add options to book polls.</p>
+                                {% elif choice_value == "one_per_member" %}
+                                    <p class="text-xs opacity-70">Every member can contribute one option to each book poll.</p>
+                                {% elif choice_value == "pick_x" %}
+                                    <p class="text-xs opacity-70">A specific number of members can each suggest one book poll option.</p>
+                                {% endif %}
+                            </div>
+                        </label>
+                    {% endfor %}
+                </div>
+                {% if voting_polls_form.poll_suggestor_type.errors %}
+                    <label class="label">
+                        <span class="label-text-alt text-error">{{ voting_polls_form.poll_suggestor_type.errors.0 }}</span>
                     </label>
-                {% endfor %}
+                {% endif %}
             </div>
-            {% if voting_polls_form.poll_suggestor_type.errors %}
-                <label class="label">
-                    <span class="label-text-alt text-error">{{ voting_polls_form.poll_suggestor_type.errors.0 }}</span>
-                </label>
-            {% endif %}
         </div>
         {# X Field - shown only for pick_x type #}
         <div id="poll-suggestor-x-field"
