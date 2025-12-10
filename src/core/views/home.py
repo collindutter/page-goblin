@@ -30,8 +30,11 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
 
 # Maximum number of items to show in dashboard sections
-MAX_DASHBOARD_POLLS = 5
 MAX_DASHBOARD_ACTIVITIES = 5
+# Fetch this many per club per action type, to be safe about
+# ensuring we can appropriately show badges for all clubs
+ACTION_ITEMS_PER_CLUB = 10
+MAX_ACTION_BADGE_DISPLAY = 5  # Show "5+" if more than this
 
 
 @require_GET
@@ -61,6 +64,10 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             )
             .order_by(Lower("name"))
         )
+
+        # Get club IDs for query limits (10 items per club per type)
+        user_club_ids = list(user_clubs.values_list("id", flat=True))
+        action_items_limit = ACTION_ITEMS_PER_CLUB * len(user_club_ids) if user_club_ids else ACTION_ITEMS_PER_CLUB
 
         # Process poll status transitions for all user's book clubs
         BookClubPoll.objects.filter(book_club__members=request.user).process_status_transitions()
@@ -95,7 +102,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             # Include poll if it has started (voting phase) or user is a suggestor (suggestion phase)
             if poll.has_started or poll.is_poll_suggestor(request.user):  # type: ignore[arg-type]
                 active_polls.append(poll)
-                if len(active_polls) >= MAX_DASHBOARD_POLLS:
+                if len(active_polls) >= action_items_limit:
                     break
 
         # Get upcoming meeting proposals and scheduled meetings
@@ -113,11 +120,10 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             .filter(Q(status="scheduled") | Q(status="open"))
             .annotate(user_has_responded=Exists(user_availability_subquery))
             .select_related("book_club", "meeting")
-            .order_by("date_start")[:5]
+            .order_by("date_start")[:action_items_limit]
         )
 
         # Get unrated books from past meetings
-        user_club_ids = list(user_clubs.values_list("id", flat=True))
         user_ratings_subquery = BookClubRating.objects.filter(
             meeting=OuterRef("pk"),
             rated_by_user=request.user,
@@ -130,7 +136,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             .annotate(user_has_rated=Exists(user_ratings_subquery))
             .filter(user_has_rated=False)
             .select_related("book", "book_club")
-            .order_by("-meeting_at")[:5]
+            .order_by("-meeting_at")[:action_items_limit]
         )
 
         # Get recent activities across all user's book clubs
