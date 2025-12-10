@@ -7,7 +7,7 @@
                 <span class="font-semibold">{{ activity.actor.username }}</span>
                 <span class="opacity-70">{{ activity.verb }}</span>
                 {% if activity.target %}
-                    {% if activity.verb == "set current book" or activity.verb == "cleared current book" or activity.verb == "rated" or activity.verb == "updated rating" or activity.verb == "marked as read" %}
+                    {% if activity.verb == "set current book" or activity.verb == "cleared current book" or activity.verb == "rated" or activity.verb == "updated rating" or activity.verb == "didn't read" %}
                         <span class="font-medium">"{{ activity.target }}"</span>
                     {% elif activity.verb == "added member" or activity.verb == "promoted to admin" %}
                         <span class="font-medium">{{ activity.target.username }}</span>
