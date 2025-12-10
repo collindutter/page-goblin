@@ -17,7 +17,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import Count
+from django.db.models import Count, Exists, OuterRef
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -667,6 +667,22 @@ class BookClub(TimestampedModel):
                 in_rotation_members = list(active_rotation.get_in_rotation_members())
                 out_of_rotation_members = list(active_rotation.get_out_of_rotation_members())
 
+        # Get unrated meetings for this book club
+        user_ratings_subquery = BookClubRating.objects.filter(
+            meeting=OuterRef("pk"),
+            rated_by_user=request.user,
+        )
+        unrated_meetings = (
+            Meeting.objects.filter(
+                book_club=self,
+                meeting_at__lte=timezone.now(),
+            )
+            .annotate(user_has_rated=Exists(user_ratings_subquery))
+            .filter(user_has_rated=False)
+            .select_related("book")
+            .order_by("-meeting_at")[:5]
+        )
+
         return {
             "book_club": self,
             "is_admin": membership.is_admin,
@@ -688,6 +704,7 @@ class BookClub(TimestampedModel):
             "in_rotation_members": in_rotation_members,
             "out_of_rotation_members": out_of_rotation_members,
             "rating_scale_type": rating_scale_type,
+            "unrated_meetings": unrated_meetings,
         }
 
     def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912
