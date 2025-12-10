@@ -26,8 +26,8 @@
                                name="{{ voting_polls_form.voting_permission_type.name }}"
                                value="{{ choice_value }}"
                                class="radio radio-primary"
-                               {% if voting_polls_form.voting_permission_type.value == choice_value %}checked{% endif %}
-                               data-bind:votingPermissionType />
+                               data-attr:checked="$votingPermissionType === '{{ choice_value }}'"
+                               data-on:change="$votingPermissionType = '{{ choice_value }}'" />
                         <div>
                             <span class="font-medium">{{ choice_label }}</span>
                             {% if choice_value == "free" %}
@@ -112,8 +112,8 @@
                                name="{{ voting_polls_form.poll_suggestor_type.name }}"
                                value="{{ choice_value }}"
                                class="radio radio-primary"
-                               {% if voting_polls_form.poll_suggestor_type.value == choice_value %}checked{% endif %}
-                               data-bind:pollSuggestorType />
+                               data-attr:checked="$pollSuggestorType === '{{ choice_value }}'"
+                               data-on:change="$pollSuggestorType = '{{ choice_value }}'" />
                         <div>
                             <span class="font-medium">{{ choice_label }}</span>
                             {% if choice_value == "admin_controlled" %}

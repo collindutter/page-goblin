@@ -8,7 +8,7 @@
           id="preferences-form"
           data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
           data-indicator:savingPreferences
-          data-signals="{savingPreferences: false}"
+          data-signals="{savingPreferences: false, ratingScaleType: '{{ preferences_form.rating_scale_type.value }}'}"
           class="flex flex-col gap-4">
         {% csrf_token %}
         {# Member Rotation #}
@@ -54,7 +54,8 @@
                                    name="{{ preferences_form.rating_scale_type.name }}"
                                    value="{{ choice_value }}"
                                    class="radio radio-primary"
-                                   {% if preferences_form.rating_scale_type.value == choice_value %}checked{% endif %} />
+                                   data-attr:checked="$ratingScaleType === '{{ choice_value }}'"
+                                   data-on:change="$ratingScaleType = '{{ choice_value }}'" />
                             <div>
                                 <span class="font-medium">{{ choice_label }}</span>
                                 {% if choice_value == "five_star" %}

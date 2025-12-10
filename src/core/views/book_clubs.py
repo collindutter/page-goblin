@@ -872,7 +872,7 @@ def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -
 
         book_club.save()
         messages.success(request, "Book club picture updated successfully!")
-        return redirect("book_club_detail", book_club_id=book_club.id)
+        return redirect("book_club_config", book_club_id=book_club.id)
 
     return None
 
@@ -892,10 +892,11 @@ def _create_config_forms(
     metadata_form = BookClubMetadataForm(initial={"name": book_club.name})
     voting_polls_form = VotingPollsConfigForm(
         initial={
-            "voting_permission_type": config.voting_permission_type,
+            # Use str() to convert TextChoices enum values to their string values for template comparison
+            "voting_permission_type": str(config.voting_permission_type) if config.voting_permission_type else "",
             "voting_permission_x": config.voting_permission_x,
             "voting_permission_y": config.voting_permission_y,
-            "poll_suggestor_type": config.poll_suggestor_type,
+            "poll_suggestor_type": str(config.poll_suggestor_type) if config.poll_suggestor_type else "",
             "poll_suggestor_x": config.poll_suggestor_x,
             "restrict_voting_bad_standing": config.restrict_voting_bad_standing,
             "restrict_suggesting_bad_standing": config.restrict_suggesting_bad_standing,
@@ -904,7 +905,7 @@ def _create_config_forms(
     preferences_form = PreferencesConfigForm(
         initial={
             "rotation_enabled": config.rotation_enabled,
-            "rating_scale_type": config.rating_scale_type,
+            "rating_scale_type": str(config.rating_scale_type) if config.rating_scale_type else "",
         }
     )
     return metadata_form, voting_polls_form, preferences_form
@@ -942,7 +943,7 @@ def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) 
         else:
             messages.info(request, "No changes made to book club name.")
 
-        return redirect("book_club_detail", book_club_id=book_club.id)
+        return redirect("book_club_config", book_club_id=book_club.id)
 
     return None
 
@@ -985,7 +986,7 @@ def _handle_voting_polls_form_submission(
 
         config.save()
         messages.success(request, "Voting and polls configuration updated successfully!")
-        return redirect("book_club_detail", book_club_id=book_club.id)
+        return redirect("book_club_config", book_club_id=book_club.id)
 
     return None
 
@@ -1019,7 +1020,7 @@ def _handle_preferences_form_submission(
 
         config.save()
         messages.success(request, "Preferences updated successfully!")
-        return redirect("book_club_detail", book_club_id=book_club.id)
+        return redirect("book_club_config", book_club_id=book_club.id)
 
     return None
 
