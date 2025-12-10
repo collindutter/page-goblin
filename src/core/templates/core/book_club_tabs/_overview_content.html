@@ -52,5 +52,5 @@
         <a href="{% url 'activity_list' book_club.id %}"
            class="text-sm link link-primary">See all</a>
     </div>
-    <c-activity-feed :activities="recent_activities" />
+    <c-activity-feed :activities="recent_activities" :show_club_name="False" />
 </div>
