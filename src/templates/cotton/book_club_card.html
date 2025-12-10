@@ -1,59 +1,42 @@
-<div class="h-full shadow-sm card bg-base-100">
-    <div class="flex flex-col card-body">
-        <div class="flex flex-col gap-3">
-            <div class="flex gap-2 justify-between items-start">
-                <div class="flex gap-3 items-center min-w-0">
-                    {% if book_club.club_picture %}
-                        <div class="avatar">
-                            <div class="w-12 rounded-full">
-                                <img src="{{ book_club.club_picture.url }}"
-                                     alt="{{ book_club.name }}"
-                                     width="48"
-                                     height="48" />
+<div class="w-full h-full indicator">
+    {% if book_club.action_items.polls or book_club.action_items.proposals or book_club.action_items.unrated_books %}
+        <span class="indicator-item badge badge-warning badge-sm">{{ book_club.total_actions }}</span>
+    {% endif %}
+    <div class="w-full h-full shadow-sm card bg-base-100">
+        <div class="flex flex-col card-body">
+            <div class="flex flex-col gap-3">
+                <div class="flex gap-2 justify-between items-start">
+                    <div class="flex gap-3 items-center min-w-0">
+                        {% if book_club.club_picture %}
+                            <div class="avatar">
+                                <div class="w-12 rounded-full">
+                                    <img src="{{ book_club.club_picture.url }}"
+                                         alt="{{ book_club.name }}"
+                                         width="48"
+                                         height="48" />
+                                </div>
                             </div>
-                        </div>
-                    {% endif %}
-                    <h3 class="min-w-0 text-xl card-title">
-                        <span class="block truncate">{{ book_club.name }}</span>
-                    </h3>
+                        {% endif %}
+                        <h3 class="min-w-0 text-xl card-title">
+                            <span class="block truncate">{{ book_club.name }}</span>
+                        </h3>
+                    </div>
+                    {% if is_admin %}<div class="badge badge-primary badge-sm">Admin</div>{% endif %}
                 </div>
-                {% if is_admin %}<div class="badge badge-primary badge-sm">Admin</div>{% endif %}
-            </div>
-            {% if book_club.current_book %}
-                <div class="text-base-content/70">
-                    <p class="text-sm">Currently reading:</p>
-                    <p class="font-semibold">{{ book_club.current_book.title }}</p>
-                    <p class="text-sm">by {{ book_club.current_book.author }}</p>
-                </div>
-            {% else %}
-                <p class="text-sm text-base-content/70">No book selected yet</p>
-            {% endif %}
-        </div>
-        <div class="justify-between mt-auto card-actions">
-            <div class="flex flex-wrap gap-2">
-                {% if book_club.action_items.polls %}
-                    {% with poll=book_club.action_items.polls.0 %}
-                        <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                           class="transition-all badge badge-warning badge-sm hover:brightness-110">
-                            Vote on {{ book_club.action_items.polls|length }} Poll{{ book_club.action_items.polls|length|pluralize }}
-                        </a>
-                    {% endwith %}
-                {% endif %}
-                {% if book_club.action_items.proposals %}
-                    {% with proposal=book_club.action_items.proposals.0 %}
-                        <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
-                           class="transition-all badge badge-info badge-sm hover:brightness-110">Mark Availability</a>
-                    {% endwith %}
-                {% endif %}
-                {% if book_club.action_items.unrated_books %}
-                    <a href="{% url 'book_club_detail' book_club.id %}"
-                       class="transition-all badge badge-success badge-sm hover:brightness-110">
-                        Rate {{ book_club.action_items.unrated_books|length }} Book{{ book_club.action_items.unrated_books|length|pluralize }}
-                    </a>
+                {% if book_club.current_book %}
+                    <div class="text-base-content/70">
+                        <p class="text-sm">Currently reading:</p>
+                        <p class="font-semibold">{{ book_club.current_book.title }}</p>
+                        <p class="text-sm">by {{ book_club.current_book.author }}</p>
+                    </div>
+                {% else %}
+                    <p class="text-sm text-base-content/70">No book selected yet</p>
                 {% endif %}
             </div>
-            <a href="{% url 'book_club_detail' book_club.id %}"
-               class="btn btn-primary btn-sm">View Club</a>
+            <div class="justify-end mt-auto card-actions">
+                <a href="{% url 'book_club_detail' book_club.id %}"
+                   class="btn btn-primary btn-sm">View Club</a>
+            </div>
         </div>
     </div>
 </div>
