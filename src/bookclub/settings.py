@@ -235,7 +235,7 @@ if USE_R2_STORAGE:
                 "region_name": "auto",
                 "default_acl": "public-read",
                 "file_overwrite": False,
-                "custom_domain": env("R2_PUBLIC_URL").replace("https://", "").replace("http://", ""),
+                "custom_domain": str(env("R2_PUBLIC_URL")).replace("https://", "").replace("http://", ""),
                 "url_protocol": "https:",
                 "object_parameters": {
                     "CacheControl": "max-age=86400",
