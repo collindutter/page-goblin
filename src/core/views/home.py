@@ -131,16 +131,38 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             .order_by("-meeting_at")[:5]
         )
 
+        # Organize action items by book club
+        club_actions: dict = {club.id: {"polls": [], "proposals": [], "unrated_books": []} for club in user_clubs}
+
+        for poll in active_polls:
+            club_actions[poll.book_club_id]["polls"].append(poll)
+
+        for proposal in upcoming_meetings:
+            if proposal.status == "open" and not proposal.user_has_responded:
+                club_actions[proposal.book_club_id]["proposals"].append(proposal)
+
+        for meeting in unrated_meetings:
+            club_actions[meeting.book_club_id]["unrated_books"].append(meeting)
+
+        # Attach action items to each club for easier template access
+        user_clubs_with_actions = []
+        for club in user_clubs:
+            club.action_items = club_actions.get(club.id, {"polls": [], "proposals": [], "unrated_books": []})
+            # Calculate total actions count for easy access in template
+            club.total_actions = (
+                len(club.action_items["polls"])
+                + len(club.action_items["proposals"])
+                + len(club.action_items["unrated_books"])
+            )
+            user_clubs_with_actions.append(club)
+
         # Stats
-        total_clubs = user_clubs.count()
+        total_clubs = len(user_clubs_with_actions)
         active_polls_count = len(active_polls)
         upcoming_meetings_count = upcoming_meetings.count()
 
         context = {
-            "user_clubs": user_clubs,
-            "active_polls": active_polls,
-            "upcoming_meetings": upcoming_meetings,
-            "unrated_meetings": unrated_meetings,
+            "user_clubs": user_clubs_with_actions,
             "stats": {
                 "total_clubs": total_clubs,
                 "active_polls": active_polls_count,
