@@ -32,9 +32,9 @@
                         {# Rotation Status Badge (if rotation is enabled and active) #}
                         {% if configuration.rotation_enabled and active_rotation %}
                             {% if member.is_in_rotation %}
-                                <span class="badge badge-success badge-sm">In Rotation</span>
+                                <span class="whitespace-nowrap badge badge-success badge-sm">In Rotation</span>
                             {% else %}
-                                <span class="badge badge-ghost badge-sm">Out of Rotation</span>
+                                <span class="whitespace-nowrap badge badge-ghost badge-sm">Out of Rotation</span>
                             {% endif %}
                         {% endif %}
                     </div>
