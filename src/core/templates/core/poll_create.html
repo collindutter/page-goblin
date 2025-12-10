@@ -4,7 +4,7 @@
     <form method="post" id="poll-form" class="flex flex-col gap-4">
         {% csrf_token %}
         {{ form }}
-        <div class="flex gap-2">
+        <div class="flex justify-between">
             <a href="{% url 'book_club_detail' book_club.id %}#books"
                class="btn btn-ghost">Cancel</a>
             <button type="submit" class="btn btn-primary">Create Book Poll</button>

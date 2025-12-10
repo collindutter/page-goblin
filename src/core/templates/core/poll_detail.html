@@ -452,17 +452,19 @@
                     </div>
                     <input type="hidden" name="ranked_options" id="ranked-options-input" />
                 {% endif %}
-                <button type="submit" class="btn btn-primary">
+                <div class="flex {% if is_editing %}justify-between{% else %}justify-end{% endif %}">
                     {% if is_editing %}
-                        Update Vote
-                    {% else %}
-                        Submit Vote
+                        <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                           class="btn btn-ghost">Cancel</a>
                     {% endif %}
-                </button>
-                {% if is_editing %}
-                    <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                       class="btn btn-ghost">Cancel</a>
-                {% endif %}
+                    <button type="submit" class="btn btn-primary">
+                        {% if is_editing %}
+                            Update Vote
+                        {% else %}
+                            Submit Vote
+                        {% endif %}
+                    </button>
+                </div>
             </form>
         {% endif %}
         {# Suggestion Counter for PICK_X polls - show for selected suggestors #}
@@ -552,13 +554,13 @@
                                                class="w-full input input-sm input-bordered"
                                                placeholder="URL (optional)">
                                     </div>
-                                    <div class="flex gap-2">
-                                        <button type="submit" class="btn btn-sm btn-primary">Save Changes</button>
+                                    <div class="flex justify-between">
                                         <button type="button"
                                                 class="btn btn-sm btn-ghost"
                                                 onclick="document.getElementById('suggestion-edit-{{ suggestion.id }}').classList.add('hidden'); document.getElementById('suggestion-display-{{ suggestion.id }}').classList.remove('hidden');">
                                             Cancel
                                         </button>
+                                        <button type="submit" class="btn btn-sm btn-primary">Save Changes</button>
                                     </div>
                                 </form>
                             </div>

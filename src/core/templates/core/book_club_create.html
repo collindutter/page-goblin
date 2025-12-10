@@ -6,7 +6,7 @@
         {% csrf_token %}
         {{ form }}
         {# Form Actions #}
-        <div class="flex gap-2">
+        <div class="flex justify-between">
             <a href="{% url 'index' %}" class="btn btn-ghost">Cancel</a>
             <button type="submit" class="btn btn-primary">Create Book Club</button>
         </div>

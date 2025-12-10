@@ -95,7 +95,9 @@
                 <span>{{ preferences_form.non_field_errors.0 }}</span>
             </div>
         {% endif %}
-        <div class="flex gap-2">
+        <div class="flex justify-between">
+            <a href="{% url 'book_club_detail' book_club.id %}"
+               class="btn btn-ghost">Cancel</a>
             <button type="submit"
                     name="save_preferences"
                     class="btn btn-primary"
@@ -103,8 +105,6 @@
                 <span data-show="$savingPreferences" class="loading loading-spinner"></span>
                 Save Preferences
             </button>
-            <a href="{% url 'book_club_detail' book_club.id %}"
-               class="btn btn-ghost">Cancel</a>
         </div>
     </form>
 </div>

@@ -146,13 +146,13 @@
                                                class="w-full input input-sm input-bordered"
                                                placeholder="Book URL (optional)">
                                     </div>
-                                    <div class="flex gap-2">
-                                        <button type="submit" class="btn btn-xs btn-primary">Save</button>
+                                    <div class="flex justify-between">
                                         <button type="button"
                                                 class="btn btn-xs btn-ghost"
                                                 onclick="document.getElementById('option-edit-{{ option.id }}').classList.add('hidden'); document.getElementById('option-display-{{ option.id }}').classList.remove('hidden');">
                                             Cancel
                                         </button>
+                                        <button type="submit" class="btn btn-xs btn-primary">Save</button>
                                     </div>
                                 </form>
                             </div>
