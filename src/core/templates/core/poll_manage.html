@@ -8,16 +8,6 @@
         Add book options for members to vote on
     {% endif %}
     ">
-    <span class="badge badge-neutral">{{ poll.get_voting_type_display }}</span>
-    {% if is_closed %}
-        <span class="badge badge-error">Closed</span>
-    {% elif is_active %}
-        <span class="badge badge-success">Voting Open</span>
-    {% elif is_accepting_suggestions %}
-        <span class="badge badge-info">Accepting Suggestions</span>
-    {% endif %}
-    <span class="badge badge-neutral">Opens: {{ poll.poll_opens_at|date:"M d, Y g:i A" }}</span>
-    <span class="badge badge-neutral">Closes: {{ poll.poll_closes_at|date:"M d, Y g:i A" }}</span>
     </c-page-header>
     {# Closed Poll Alert #}
     {% if is_closed %}
@@ -197,6 +187,22 @@
             {% endif %}
         </div>
     </div>
+    {# Update Poll Times - only show during suggestion phase (before voting starts) #}
+    {% if request.GET.new != "true" and is_accepting_suggestions %}
+        <div class="flex flex-col gap-4">
+            <h2 class="text-2xl font-bold">Update Book Poll Times</h2>
+            <p class="text-sm opacity-70">Current time: {{ current_utc_time|date:"M d, Y g:i A" }}</p>
+            <form method="post"
+                  id="update-closing-time-form"
+                  data-on:submit="@post('{% url 'poll_update_closing_time' book_club.id poll.id %}', {contentType: 'form'})">
+                {% csrf_token %}
+                {{ closing_time_form }}
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary">Update Times</button>
+                </div>
+            </form>
+        </div>
+    {% endif %}
     {# Add Option Card - only show for active polls and when members are selected for PICK_X polls #}
     {% if not is_closed %}
         {# For PICK_X polls, only show add form if members have been selected #}
@@ -216,21 +222,5 @@
                 </form>
             </div>
         {% endif %}
-    {% endif %}
-    {# Update Poll Times - only show during suggestion phase (before voting starts) #}
-    {% if request.GET.new != "true" and is_accepting_suggestions %}
-        <div class="flex flex-col gap-4">
-            <h2 class="text-2xl font-bold">Update Book Poll Times</h2>
-            <p class="text-sm opacity-70">Current time: {{ current_utc_time|date:"M d, Y g:i A" }}</p>
-            <form method="post"
-                  id="update-closing-time-form"
-                  data-on:submit="@post('{% url 'poll_update_closing_time' book_club.id poll.id %}', {contentType: 'form'})">
-                {% csrf_token %}
-                {{ closing_time_form }}
-                <div class="mt-4">
-                    <button type="submit" class="btn btn-primary">Update Times</button>
-                </div>
-            </form>
-        </div>
     {% endif %}
 {% endblock content %}
