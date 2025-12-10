@@ -2,7 +2,7 @@
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Create a Book Club" />
     <h2 class="text-lg font-semibold">Book Club Details</h2>
-    <form method="post" class="flex flex-col gap-4">
+    <form method="post" class="flex flex-col gap-3">
         {% csrf_token %}
         {{ form }}
         {# Form Actions #}

@@ -3,7 +3,7 @@
     <c-page-header back_url="{% url 'book_club_books_list' book_club.id %}" back_text="Reading History" title="{{ book.title }}" subtitle="
     {% if book.author %}by {{ book.author }}{% endif %}
     " />
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-3">
         <div>
             <h2 class="text-xl font-semibold">Book Information</h2>
             <div class="flex flex-col gap-2 mt-2">
@@ -36,7 +36,7 @@
                 {% endif %}
             </div>
         </div>
-        <div class="flex flex-col gap-4">
+        <div class="flex flex-col gap-3">
             <h2 class="text-xl font-semibold">Member Ratings</h2>
             {% if average_rating %}
                 <div class="flex gap-1 items-center">
@@ -102,7 +102,7 @@
             </div>
         </div>
         {% if poll_options %}
-            <div class="flex flex-col gap-4">
+            <div class="flex flex-col gap-3">
                 <h2 class="text-xl font-semibold">Poll History</h2>
                 <p class="text-sm opacity-70">
                     This book appeared in {{ poll_options|length }} poll{{ poll_options|length|pluralize }}

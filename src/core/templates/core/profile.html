@@ -5,7 +5,7 @@
           enctype="multipart/form-data"
           data-on:submit="@post('{% url 'account_profile' %}', {contentType: 'form'})"
           data-indicator:saving
-          class="flex flex-col gap-4">
+          class="flex flex-col gap-3">
         {% csrf_token %}
         {% if form.non_field_errors %}
             {% for error in form.non_field_errors %}<div role="alert" class="alert alert-error">{{ error }}</div>{% endfor %}

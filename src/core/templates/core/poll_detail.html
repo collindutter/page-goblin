@@ -28,7 +28,7 @@
     </div>
     {# Poll Closed - Show Winner #}
     {% if is_closed and not poll.is_cancelled %}
-        <div class="flex flex-col gap-4">
+        <div class="flex flex-col gap-3">
             {% if winner %}
                 <div class="p-6 text-center bg-gradient-to-br rounded-xl border-2 from-success/20 to-success/5 border-success/30">
                     {# Trophy Icon #}
@@ -67,7 +67,7 @@
                     </div>
                     {# Vote Statistics #}
                     {% if total_votes %}
-                        <div class="flex gap-3 justify-center items-center mx-auto max-w-md">
+                        <div class="flex gap-2 justify-center items-center mx-auto max-w-md">
                             <div class="py-3 px-4 shadow-sm bg-base-100/80 rounded-box">
                                 <div class="text-xs opacity-70">First-Choice Votes</div>
                                 <div class="text-2xl font-bold text-success">{{ winner_votes }}</div>
@@ -122,7 +122,7 @@
         </div>
         {# Comprehensive Vote Results - Only show when poll is closed #}
         {% if is_closed and not poll.is_cancelled and option_stats %}
-            <div class="flex flex-col gap-4">
+            <div class="flex flex-col gap-3">
                 <div class="flex flex-wrap gap-2 justify-between items-center">
                     <h2 class="text-xl font-bold">All Results</h2>
                     <div class="flex flex-wrap gap-1.5">
@@ -286,10 +286,10 @@
         {# User Has Already Voted and Not Editing #}
         {% if has_voted and not is_editing %}
             <h3 class="text-lg font-semibold">Your Vote:</h3>
-            <div class="flex flex-col gap-4">
+            <div class="flex flex-col gap-3">
                 {% for option in user_ranked_options %}
                     <div class="p-4 rounded-lg bg-base-200">
-                        <div class="flex gap-3 items-center">
+                        <div class="flex gap-2 items-center">
                             <div class="badge badge-primary badge-lg">{{ forloop.counter }}</div>
                             <div>
                                 <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
@@ -327,10 +327,10 @@
             </div>
             {# Show poll options in read-only mode #}
             <h3 class="text-lg font-semibold">Book Poll Options:</h3>
-            <div class="flex flex-col gap-4">
+            <div class="flex flex-col gap-3">
                 {% for option in poll.options.all %}
                     <div class="p-4 rounded-lg bg-base-200">
-                        <div class="flex gap-3 items-center">
+                        <div class="flex gap-2 items-center">
                             <div>
                                 <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
                                 {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
@@ -355,10 +355,10 @@
                 {% csrf_token %}
                 {# Standard Voting #}
                 {% if poll.voting_type == "standard" %}
-                    <div class="flex flex-col gap-4">
+                    <div class="flex flex-col gap-3">
                         {% for option in poll.options.all %}
                             <label class="p-4 rounded-lg cursor-pointer bg-base-200 hover:bg-base-300">
-                                <div class="flex gap-3 items-center">
+                                <div class="flex gap-2 items-center">
                                     <input type="radio"
                                            name="option"
                                            value="{{ option.id }}"
@@ -381,7 +381,7 @@
                     </div>
                     {# Ranked Choice Voting #}
                 {% elif poll.voting_type == "ranked_choice" %}
-                    <div id="sortable-options" class="flex flex-col gap-4" data-signals="{optionOrder: [
+                    <div id="sortable-options" class="flex flex-col gap-3" data-signals="{optionOrder: [
                         {% if is_editing %}
                             {% for option in user_ranked_options %}
                                 '{{ option.id }}'
@@ -399,7 +399,7 @@
                             {% for option in user_ranked_options %}
                                 <div class="p-4 rounded-lg cursor-move bg-base-200 hover:bg-base-300"
                                      data-option-id="{{ option.id }}">
-                                    <div class="flex gap-3 items-center">
+                                    <div class="flex gap-2 items-center">
                                         <div class="badge badge-primary badge-lg"
                                              data-text="$optionOrder.indexOf('{{ option.id }}') + 1"></div>
                                         <div class="flex-1">
@@ -426,7 +426,7 @@
                             {% for option in poll.options.all %}
                                 <div class="p-4 rounded-lg cursor-move bg-base-200 hover:bg-base-300"
                                      data-option-id="{{ option.id }}">
-                                    <div class="flex gap-3 items-center">
+                                    <div class="flex gap-2 items-center">
                                         <div class="badge badge-primary badge-lg"
                                              data-text="$optionOrder.indexOf('{{ option.id }}') + 1"></div>
                                         <div class="flex-1">
@@ -489,9 +489,9 @@
         {% endif %}
         {# User's Suggestions - show during suggestion phase #}
         {% if is_accepting_suggestions and user_suggestions %}
-            <div class="flex flex-col gap-4 p-6 rounded-lg bg-base-200">
+            <div class="flex flex-col gap-3 p-6 rounded-lg bg-base-200">
                 <h3 class="text-lg font-semibold">Your Book Suggestions</h3>
-                <div class="flex flex-col gap-4">
+                <div class="flex flex-col gap-3">
                     {% for suggestion in user_suggestions %}
                         <div class="p-4 rounded-lg bg-base-100"
                              id="suggestion-{{ suggestion.id }}">
@@ -615,7 +615,7 @@
         {% endif %}
         {# Add Option Form for Members #}
         {% if can_add_option and option_form %}
-            <div class="flex flex-col gap-4">
+            <div class="flex flex-col gap-3">
                 <div>
                     <h3 class="text-lg font-semibold">Add Your Book Suggestion</h3>
                     {% if config.poll_suggestor_type == "one_per_member" %}
@@ -626,7 +626,7 @@
                 </div>
                 <form method="post"
                       action="{% url 'add_poll_option' book_club.id poll.id %}"
-                      class="flex flex-col gap-4">
+                      class="flex flex-col gap-3">
                     {% csrf_token %}
                     {{ option_form }}
                     <button type="submit" class="btn btn-primary">Add Book Option</button>
