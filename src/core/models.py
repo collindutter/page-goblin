@@ -683,6 +683,22 @@ class BookClub(TimestampedModel):
             .order_by("-meeting_at")[:5]
         )
 
+        # Get open meeting proposals where user hasn't submitted availability
+        user_availability_subquery = MeetingAvailability.objects.filter(
+            proposal=OuterRef("pk"),
+            user=request.user,
+        )
+        open_proposals = (
+            MeetingProposal.objects.filter(
+                book_club=self,
+                status=MeetingProposal.Status.OPEN,
+                date_end__gte=timezone.now().date(),
+            )
+            .annotate(user_has_responded=Exists(user_availability_subquery))
+            .filter(user_has_responded=False)
+            .order_by("date_start")[:5]
+        )
+
         return {
             "book_club": self,
             "is_admin": membership.is_admin,
@@ -705,6 +721,7 @@ class BookClub(TimestampedModel):
             "out_of_rotation_members": out_of_rotation_members,
             "rating_scale_type": rating_scale_type,
             "unrated_meetings": unrated_meetings,
+            "open_proposals": open_proposals,
         }
 
     def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912
