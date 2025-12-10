@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Meeting Proposals" subtitle="Schedule meetings using when2meet-style availability selection">
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Meeting Proposals" subtitle="Schedule meetings using when2meet-style availability selection">
     <c-slot name="actions_slot">
     {% if is_admin %}
         <a href="{% url 'meeting_proposal_create' book_club.id %}"

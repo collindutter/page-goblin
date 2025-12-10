@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load meeting_tags partials %}
 {% block content %}
-    <c-page-header back_text="{{ book_club.name }}" back_url="{% url 'book_club_detail' book_club.id %}" subtitle="Mark your availability for the upcoming meeting" title="{{ proposal.title }}">
+    <c-page-header back_text="{{ book_club.name }}" back_url="{% url 'book_club_detail' book_club.id %}#meetings" subtitle="Mark your availability for the upcoming meeting" title="{{ proposal.title }}">
     </c-page-header>
     {% if proposal.status == 'scheduled' and proposal.meeting %}
         <div class="alert alert-success">

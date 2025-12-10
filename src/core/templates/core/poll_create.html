@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Create a Book Poll" subtitle="Set up a book poll to let members vote on the next book" />
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Create a Book Poll" subtitle="Set up a book poll to let members vote on the next book" />
     <form method="post" id="poll-form" class="flex flex-col gap-4">
         {% csrf_token %}
         {{ form }}
         <div class="flex gap-2">
-            <a href="{% url 'book_club_detail' book_club.id %}"
+            <a href="{% url 'book_club_detail' book_club.id %}#books"
                class="btn btn-ghost">Cancel</a>
             <button type="submit" class="btn btn-primary">Create Book Poll</button>
         </div>

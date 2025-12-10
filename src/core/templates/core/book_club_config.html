@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Book Club Configuration" subtitle="Configure voting permissions and book poll suggestion settings for {{ book_club.name }}" />
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#admin" back_text="{{ book_club.name }}" title="Book Club Configuration" subtitle="Configure voting permissions and book poll suggestion settings for {{ book_club.name }}" />
     {# Book Club Settings #}
     <div class="flex flex-col gap-4">
         <div>
