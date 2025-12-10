@@ -1,8 +1,8 @@
 <div class="flex flex-col gap-3">
     {# Action Items #}
-    {% if active_polls or open_proposals or unrated_meetings %}
-        <div class="flex flex-col gap-3">
-            <h2 class="text-xl font-semibold">Action Items</h2>
+    <div class="flex flex-col gap-3">
+        <h2 class="text-xl font-semibold">Action Items</h2>
+        {% if active_polls or open_proposals or unrated_meetings %}
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
                 {% if active_polls %}
@@ -62,8 +62,18 @@
                     </div>
                 {% endfor %}
             </div>
-        </div>
-    {% endif %}
+        {% else %}
+            <div class="shadow-sm bg-base-100 alert">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="w-6 h-6 stroke-current shrink-0"
+                     fill="none"
+                     viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>No action items - you're all caught up!</span>
+            </div>
+        {% endif %}
+    </div>
     {# Recent Activity #}
     <div class="flex justify-between items-center">
         <h2 class="text-xl font-semibold">Recent Activity</h2>
