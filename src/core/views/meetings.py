@@ -181,7 +181,8 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: str) -> Htt
             {"form": form, "book_club": book_club, "today_date": today_date.isoformat()},
         )
 
-    form = MeetingProposalForm(initial={"date_start": today_date, "date_end": end_date})
+    default_title = f"{timezone.now().strftime('%B')} meeting"  # e.g., "December meeting"
+    form = MeetingProposalForm(initial={"title": default_title, "date_start": today_date, "date_end": end_date})
     return TemplateResponse(
         request,
         "core/meetings/meeting_proposal_create.html",
