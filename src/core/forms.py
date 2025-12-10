@@ -1224,7 +1224,7 @@ class VotingPollsConfigForm(forms.Form):
             "min_value": "Must be at least 1.",
             "invalid": "Please enter a valid number.",
         },
-        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1"}),
+        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1", "class": "input input-bordered w-24"}),
         help_text="Number of books that must be read",
     )
     voting_permission_y = forms.IntegerField(
@@ -1239,6 +1239,7 @@ class VotingPollsConfigForm(forms.Form):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
+                "class": "input input-bordered w-24",
             }
         ),
         help_text="Total number of recent books to consider",
@@ -1263,9 +1264,9 @@ class VotingPollsConfigForm(forms.Form):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
+                "class": "input input-bordered w-24",
             }
         ),
-        help_text="Number of members who can suggest book poll options",
     )
     restrict_voting_bad_standing = forms.BooleanField(
         required=False,
