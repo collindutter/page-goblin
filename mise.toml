@@ -136,6 +136,10 @@ run = ["uv run djlint . --lint"]
 [tasks."check:pyright"]
 run = ["uv run pyright"]
 
+## Migration Checker
+[tasks."check:migrations"]
+run = ["uv run python src/manage.py makemigrations --check --dry-run"]
+
 # Test
 [tasks.test]
 run = ["uv run pytest"]
