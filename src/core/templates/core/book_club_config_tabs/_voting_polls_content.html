@@ -191,16 +191,6 @@
                         </div>
                     </label>
                 </div>
-                <div class="alert alert-info">
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                         fill="none"
-                         viewBox="0 0 24 24"
-                         class="w-6 h-6 stroke-current shrink-0">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
-                        </path>
-                    </svg>
-                    <span class="text-sm">Use these settings to control what members in bad standing can do. They will still be able to view book polls and books, but won't be able to participate if restricted.</span>
-                </div>
                 {% if voting_polls_form.restrict_voting_bad_standing.errors %}
                     <label class="label">
                         <span class="label-text-alt text-error">{{ voting_polls_form.restrict_voting_bad_standing.errors.0 }}</span>
