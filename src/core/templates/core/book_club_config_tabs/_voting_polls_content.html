@@ -209,7 +209,9 @@
                 <span>{{ voting_polls_form.non_field_errors.0 }}</span>
             </div>
         {% endif %}
-        <div class="flex gap-2">
+        <div class="flex justify-between">
+            <a href="{% url 'book_club_detail' book_club.id %}"
+               class="btn btn-ghost">Cancel</a>
             <button type="submit"
                     name="save_voting_polls"
                     class="btn btn-primary"
@@ -217,8 +219,6 @@
                 <span data-show="$savingVotingPolls" class="loading loading-spinner"></span>
                 Save Voting & Polls
             </button>
-            <a href="{% url 'book_club_detail' book_club.id %}"
-               class="btn btn-ghost">Cancel</a>
         </div>
     </form>
 </div>
