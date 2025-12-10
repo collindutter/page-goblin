@@ -115,7 +115,7 @@
                         </a>
                     </li>
                     <li>
-                        <form method="post" action="{% url 'account_logout' %}">
+                        <form method="post" action="{% url 'account_logout' %}" class="block">
                             {% csrf_token %}
                             <button type="submit"
                                     class="flex gap-2 items-center w-full text-base text-left">
