@@ -215,7 +215,7 @@
                             </ul>
                         </details>
                     {% else %}
-                        {% if not is_admin %}<p class="text-sm opacity-70">{{ member.joined_at|date:"M d, Y" }}</p>{% endif %}
+                        {% if not is_admin %}<p class="text-sm opacity-70">{{ member.created_at|date:"M d, Y" }}</p>{% endif %}
                     {% endif %}
                 </div>
             </li>
