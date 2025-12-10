@@ -17,16 +17,16 @@
         </div>
     {% endif %}
     <div class="flex flex-col {% if size == 'sm' %}gap-0{% else %}gap-1{% endif %}">
-        <div class="flex gap-2 items-center">
+        <div class="flex flex-wrap gap-2 items-center">
             <span class="{% if size == 'sm' %}text-sm{% elif size == 'lg' %}text-lg{% else %}text-base{% endif %} font-medium">
                 {{ user.get_full_name|default:user.username }}
             </span>
-            {% if is_admin %}<div class="badge badge-primary badge-sm">Admin</div>{% endif %}
+            {% if is_admin %}<div class="whitespace-nowrap badge badge-primary badge-sm">Admin</div>{% endif %}
             {% if user.goodreads_url %}
                 <a href="{{ user.goodreads_url }}"
                    target="_blank"
                    rel="noopener noreferrer"
-                   class="inline-flex gap-1 items-center badge badge-ghost badge-sm">
+                   class="inline-flex gap-1 items-center whitespace-nowrap badge badge-ghost badge-sm">
                     Goodreads
                     <svg xmlns="http://www.w3.org/2000/svg"
                          class="w-3 h-3"
