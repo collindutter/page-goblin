@@ -3704,31 +3704,37 @@ class MeetingAvailability(models.Model):
 class BookClubRatingManager(models.Manager["BookClubRating"]):
     """Custom manager for BookClubRating."""
 
-    def mark_as_read(
+    def mark_did_not_read(
         self,
         book: Book,
         book_club: BookClub,
         user: User,
         meeting: Meeting | None = None,
     ) -> BookClubRating:
-        """Mark a book as read for a user without providing a rating.
+        """Mark a book as not read for a user, clearing any existing rating.
 
         Args:
-            book: The book to mark as read.
+            book: The book to mark as not read.
             book_club: The book club context.
-            user: The user marking the book as read.
+            user: The user marking the book as not read.
             meeting: Optional meeting to associate with (for historical context).
 
         Returns:
-            The created rating instance.
-
-        Raises:
-            ValueError: If the user has already marked this book as read.
+            The created or updated rating instance.
         """
         existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
         if existing:
-            msg = "User has already marked this book as read."
-            raise ValueError(msg)
+            existing.rating = None
+            if meeting and not existing.meeting:
+                existing.meeting = meeting
+            existing.save()
+            action.send(
+                user,
+                verb="didn't read",
+                target=book,
+                action_object=book_club,
+            )
+            return existing
 
         rating = self.create(
             book_club=book_club,
@@ -3741,7 +3747,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         # Log activity
         action.send(
             user,
-            verb="marked as read",
+            verb="didn't read",
             target=book,
             action_object=book_club,
         )
@@ -3811,10 +3817,9 @@ class BookClubRating(models.Model):
 
     The rating can be associated with a specific meeting, or can exist
     independently to track personal reading progress. The rating field can
-    be null, which indicates the user has marked the book as read but
-    hasn't provided a rating yet. When rating is set, it must be within the
-    valid range for the rating scale (0.5-5.0 for stars, 0-10 for numeric)
-    with a maximum of one decimal place.
+    be null, which indicates the user didn't read the book. When rating is
+    set, it must be within the valid range for the rating scale (0.5-5.0
+    for stars, 0-10 for numeric) with a maximum of one decimal place.
     """
 
     class RatingScale(models.TextChoices):
@@ -3873,7 +3878,7 @@ class BookClubRating(models.Model):
     def __str__(self) -> str:
         """Return string representation."""
         if self.rating is None:
-            return f"{self.rated_by_user.username} marked as read (not rated)"
+            return f"{self.rated_by_user.username} didn't read"
         max_val = 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
         return f"{self.rated_by_user.username}'s rating: {self.rating}/{max_val}"
 
@@ -3881,7 +3886,7 @@ class BookClubRating(models.Model):
     def rating_display(self) -> str:
         """Return formatted rating with scale (e.g., '4.5/5' or '8.2/10')."""
         if self.rating is None:
-            return "Not rated"
+            return "Didn't read"
         max_val = 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
         # Remove .0 for whole numbers
         rating_value = int(self.rating) if self.rating == int(self.rating) else self.rating
