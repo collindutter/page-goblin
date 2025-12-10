@@ -124,6 +124,16 @@ class Command(BaseCommand):
                     self.style.SUCCESS(f"Created book club '{club.name}' with 6-month history"),
                 )
 
+            # Create attention items for superuser (polls, proposals, unrated meetings)
+            if superuser:
+                attention_items = self._create_attention_items(superuser)
+                self.stdout.write(
+                    self.style.SUCCESS(
+                        f"Created {attention_items} attention items for '{superuser.username}' "
+                        f"(polls, meeting proposals, unrated books)"
+                    )
+                )
+
         self.stdout.write(self.style.SUCCESS("\nDatabase seeding completed successfully!"))
 
     def _clear_data(self) -> None:
@@ -864,3 +874,95 @@ class Command(BaseCommand):
                 members=members,
                 meeting_date=meeting_date,
             )
+
+    def _create_attention_items(self, user: User) -> int:
+        """Create items for 'What Needs Your Attention' dashboard section.
+
+        Creates active polls, open meeting proposals, and unrated meetings
+        for the specified user.
+
+        Args:
+            user: The user to create attention items for.
+
+        Returns:
+            Total number of attention items created.
+        """
+        now = timezone.now()
+        items_created = 0
+
+        # Get book clubs the user is a member of
+        book_clubs = list(BookClub.objects.filter(members=user))
+        if not book_clubs:
+            return 0
+
+        # 1. Create 1-2 active polls where user hasn't voted
+        num_polls = min(random.randint(1, 2), len(book_clubs))  # noqa: S311
+        selected_clubs = random.sample(book_clubs, num_polls)
+
+        for book_club in selected_clubs:
+            books_data = []
+            for _ in range(random.randint(3, 5)):  # noqa: S311
+                title = f"The {self.fake.word().title()} of {self.fake.word().title()}"
+                author = self.fake.name()
+                books_data.append({"title": title, "author": author})
+
+            poll_closes_at = now + timedelta(days=random.randint(3, 7))  # noqa: S311
+
+            poll = BookClubPoll.objects.create_with_books(
+                book_club=book_club,
+                owned_by_user=user,
+                voting_type=BookClubPoll.VotingType.STANDARD,
+                poll_closes_at=poll_closes_at,
+                books_data=books_data,
+            )
+
+            poll.status = BookClubPoll.Status.ACTIVE
+            poll.poll_opens_at = now - timedelta(hours=1)
+            poll.save(update_fields=["status", "poll_opens_at"])
+            items_created += 1
+
+        # 2. Create 1-2 open meeting proposals where user hasn't responded
+        num_proposals = min(random.randint(1, 2), len(book_clubs))  # noqa: S311
+        selected_clubs = random.sample(book_clubs, num_proposals)
+
+        for book_club in selected_clubs:
+            date_start = (now + timedelta(days=5)).date()
+            date_end = (now + timedelta(days=12)).date()
+            time_start = now.replace(hour=18, minute=0, second=0, microsecond=0).time()
+            time_end = now.replace(hour=21, minute=0, second=0, microsecond=0).time()
+
+            MeetingProposal.objects.create(
+                book_club=book_club,
+                created_by=user,
+                title=f"{book_club.name} - Next Meeting",
+                description="When can everyone meet to discuss the book?",
+                date_start=date_start,
+                date_end=date_end,
+                time_start=time_start,
+                time_end=time_end,
+                status=MeetingProposal.Status.OPEN,
+            )
+            items_created += 1
+
+        # 3. Create 1-2 past meetings that are unrated
+        num_meetings = min(random.randint(1, 2), len(book_clubs))  # noqa: S311
+        selected_clubs = random.sample(book_clubs, num_meetings)
+
+        for book_club in selected_clubs:
+            book = Book.objects.create(
+                title=f"The {self.fake.word().title()} {self.fake.word().title()}",
+                author=self.fake.name(),
+            )
+
+            meeting_date = now - timedelta(days=random.randint(1, 14))  # noqa: S311
+
+            Meeting.objects.create(
+                book_club=book_club,
+                book=book,
+                in_charge_user=user,
+                meeting_at=meeting_date,
+                meeting_location=self.fake.company() + " Cafe",
+            )
+            items_created += 1
+
+        return items_created
