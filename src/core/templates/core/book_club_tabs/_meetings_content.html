@@ -75,7 +75,7 @@
     <h2 class="text-xl font-semibold">Open Meeting Proposals</h2>
     {% if proposals %}
         {% for proposal in proposals %}
-            <div class="shadow card card-border bg-base-200">
+            <div class="shadow card card-border bg-base-100">
                 <div class="card-body">
                     <h4 class="card-title">{{ proposal.title }}</h4>
                     <div class="text-xs opacity-70">
@@ -97,7 +97,7 @@
             </div>
         {% endfor %}
     {% else %}
-        <div class="shadow card card-border bg-base-200">
+        <div class="shadow card card-border bg-base-100">
             <div class="card-body">
                 <h3 class="text-lg font-bold">No open proposals</h3>
                 <p>No meeting proposals have been created yet</p>
