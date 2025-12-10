@@ -26,8 +26,9 @@ from core.forms import (
     BookClubPictureForm,
     BookForm,
     JoinBookClubForm,
+    PreferencesConfigForm,
     UpdateMemberStatusForm,
-    VotingPermissionConfigForm,
+    VotingPollsConfigForm,
     get_current_book_status_form_class,
     get_rating_form_class,
 )
@@ -878,7 +879,7 @@ def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -
 
 def _create_config_forms(
     book_club: BookClub, config: BookClubConfiguration
-) -> tuple[BookClubMetadataForm, VotingPermissionConfigForm]:
+) -> tuple[BookClubMetadataForm, VotingPollsConfigForm, PreferencesConfigForm]:
     """Create configuration forms with initial data.
 
     Args:
@@ -886,23 +887,27 @@ def _create_config_forms(
         config: The book club configuration.
 
     Returns:
-        Tuple of (metadata_form, voting_form) with initial data.
+        Tuple of (metadata_form, voting_polls_form, preferences_form) with initial data.
     """
     metadata_form = BookClubMetadataForm(initial={"name": book_club.name})
-    voting_form = VotingPermissionConfigForm(
+    voting_polls_form = VotingPollsConfigForm(
         initial={
             "voting_permission_type": config.voting_permission_type,
             "voting_permission_x": config.voting_permission_x,
             "voting_permission_y": config.voting_permission_y,
             "poll_suggestor_type": config.poll_suggestor_type,
             "poll_suggestor_x": config.poll_suggestor_x,
-            "rotation_enabled": config.rotation_enabled,
             "restrict_voting_bad_standing": config.restrict_voting_bad_standing,
             "restrict_suggesting_bad_standing": config.restrict_suggesting_bad_standing,
+        }
+    )
+    preferences_form = PreferencesConfigForm(
+        initial={
+            "rotation_enabled": config.rotation_enabled,
             "rating_scale_type": config.rating_scale_type,
         }
     )
-    return metadata_form, voting_form
+    return metadata_form, voting_polls_form, preferences_form
 
 
 def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
@@ -942,10 +947,10 @@ def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) 
     return None
 
 
-def _handle_voting_config_form_submission(
+def _handle_voting_polls_form_submission(
     request: HttpRequest, book_club: BookClub, config: BookClubConfiguration
 ) -> HttpResponse | None:
-    """Handle voting configuration form submission.
+    """Handle voting and polls configuration form submission.
 
     Args:
         request: The HTTP request.
@@ -955,21 +960,19 @@ def _handle_voting_config_form_submission(
     Returns:
         HttpResponse redirect if form is valid, None otherwise.
     """
-    voting_form = VotingPermissionConfigForm(request.POST)
+    voting_polls_form = VotingPollsConfigForm(request.POST)
 
-    if voting_form.is_valid():
+    if voting_polls_form.is_valid():
         # Update the configuration
-        config.voting_permission_type = voting_form.cleaned_data["voting_permission_type"]
-        config.voting_permission_x = voting_form.cleaned_data.get("voting_permission_x")
-        config.voting_permission_y = voting_form.cleaned_data.get("voting_permission_y")
-        config.poll_suggestor_type = voting_form.cleaned_data["poll_suggestor_type"]
-        config.poll_suggestor_x = voting_form.cleaned_data.get("poll_suggestor_x")
-        rotation_enabled = voting_form.cleaned_data.get("rotation_enabled", False)
-        config.restrict_voting_bad_standing = voting_form.cleaned_data.get("restrict_voting_bad_standing", False)
-        config.restrict_suggesting_bad_standing = voting_form.cleaned_data.get(
+        config.voting_permission_type = voting_polls_form.cleaned_data["voting_permission_type"]
+        config.voting_permission_x = voting_polls_form.cleaned_data.get("voting_permission_x")
+        config.voting_permission_y = voting_polls_form.cleaned_data.get("voting_permission_y")
+        config.poll_suggestor_type = voting_polls_form.cleaned_data["poll_suggestor_type"]
+        config.poll_suggestor_x = voting_polls_form.cleaned_data.get("poll_suggestor_x")
+        config.restrict_voting_bad_standing = voting_polls_form.cleaned_data.get("restrict_voting_bad_standing", False)
+        config.restrict_suggesting_bad_standing = voting_polls_form.cleaned_data.get(
             "restrict_suggesting_bad_standing", False
         )
-        config.rating_scale_type = voting_form.cleaned_data["rating_scale_type"]
 
         # Clear X and Y if not using read_x_of_y type
         if config.voting_permission_type != BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
@@ -980,6 +983,32 @@ def _handle_voting_config_form_submission(
         if config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
             config.poll_suggestor_x = None
 
+        config.save()
+        messages.success(request, "Voting and polls configuration updated successfully!")
+        return redirect("book_club_detail", book_club_id=book_club.id)
+
+    return None
+
+
+def _handle_preferences_form_submission(
+    request: HttpRequest, book_club: BookClub, config: BookClubConfiguration
+) -> HttpResponse | None:
+    """Handle preferences configuration form submission.
+
+    Args:
+        request: The HTTP request.
+        book_club: The book club being configured.
+        config: The book club configuration.
+
+    Returns:
+        HttpResponse redirect if form is valid, None otherwise.
+    """
+    preferences_form = PreferencesConfigForm(request.POST)
+
+    if preferences_form.is_valid():
+        rotation_enabled = preferences_form.cleaned_data.get("rotation_enabled", False)
+        config.rating_scale_type = preferences_form.cleaned_data["rating_scale_type"]
+
         # Handle rotation enable/disable
         if rotation_enabled and not config.rotation_enabled:
             # Enabling rotation for the first time
@@ -989,10 +1018,61 @@ def _handle_voting_config_form_submission(
             config.disable_rotation(disabled_by=request.user)  # type: ignore[arg-type]
 
         config.save()
-        messages.success(request, "Book club configuration updated successfully!")
+        messages.success(request, "Preferences updated successfully!")
         return redirect("book_club_detail", book_club_id=book_club.id)
 
     return None
+
+
+def _handle_config_post(
+    request: HttpRequest, book_club: BookClub, config: BookClubConfiguration
+) -> HttpResponse | tuple[BookClubMetadataForm, BookClubPictureForm, VotingPollsConfigForm, PreferencesConfigForm]:
+    """Handle POST requests for book club configuration.
+
+    Args:
+        request: The HTTP request.
+        book_club: The book club being configured.
+        config: The book club configuration.
+
+    Returns:
+        HttpResponse redirect if form is valid, or tuple of forms if validation failed.
+    """
+    if "save_metadata" in request.POST:
+        response = _handle_metadata_form_submission(request, book_club)
+        if response:
+            return response
+        metadata_form = BookClubMetadataForm(request.POST)
+        picture_form = BookClubPictureForm()
+        _, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
+
+    elif "save_picture" in request.POST:
+        response = _handle_picture_form_submission(request, book_club)
+        if response:
+            return response
+        metadata_form, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
+        picture_form = BookClubPictureForm(request.POST, request.FILES)
+
+    elif "save_voting_polls" in request.POST:
+        response = _handle_voting_polls_form_submission(request, book_club, config)
+        if response:
+            return response
+        metadata_form, _, preferences_form = _create_config_forms(book_club, config)
+        picture_form = BookClubPictureForm()
+        voting_polls_form = VotingPollsConfigForm(request.POST)
+
+    elif "save_preferences" in request.POST:
+        response = _handle_preferences_form_submission(request, book_club, config)
+        if response:
+            return response
+        metadata_form, voting_polls_form, _ = _create_config_forms(book_club, config)
+        picture_form = BookClubPictureForm()
+        preferences_form = PreferencesConfigForm(request.POST)
+
+    else:
+        metadata_form, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
+        picture_form = BookClubPictureForm()
+
+    return metadata_form, picture_form, voting_polls_form, preferences_form
 
 
 @require_http_methods(["GET", "POST"])
@@ -1008,44 +1088,15 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
     config = book_club.get_configuration()
 
     if not config:
-        # Create default configuration if it doesn't exist
         config = BookClubConfiguration.objects.create(book_club=book_club)
 
     if request.method == "POST":
-        # Determine which form was submitted and handle accordingly
-        if "save_metadata" in request.POST:
-            response = _handle_metadata_form_submission(request, book_club)
-            if response:
-                return response
-            # If validation failed, recreate forms to show errors
-            metadata_form = BookClubMetadataForm(request.POST)
-            picture_form = BookClubPictureForm()
-            _, voting_form = _create_config_forms(book_club, config)
-
-        elif "save_picture" in request.POST:
-            response = _handle_picture_form_submission(request, book_club)
-            if response:
-                return response
-            # If validation failed, recreate forms to show errors
-            metadata_form, voting_form = _create_config_forms(book_club, config)
-            picture_form = BookClubPictureForm(request.POST, request.FILES)
-
-        elif "save_voting_config" in request.POST:
-            response = _handle_voting_config_form_submission(request, book_club, config)
-            if response:
-                return response
-            # If validation failed, recreate forms to show errors
-            metadata_form, _ = _create_config_forms(book_club, config)
-            picture_form = BookClubPictureForm()
-            voting_form = VotingPermissionConfigForm(request.POST)
-
-        else:
-            # No valid form identifier found, re-render with initial forms
-            metadata_form, voting_form = _create_config_forms(book_club, config)
-            picture_form = BookClubPictureForm()
+        result = _handle_config_post(request, book_club, config)
+        if isinstance(result, HttpResponse):
+            return result
+        metadata_form, picture_form, voting_polls_form, preferences_form = result
     else:
-        # GET request - create forms with initial data
-        metadata_form, voting_form = _create_config_forms(book_club, config)
+        metadata_form, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
         picture_form = BookClubPictureForm()
 
     return TemplateResponse(
@@ -1055,7 +1106,8 @@ def book_club_config_view(request: HttpRequest, book_club_id: str) -> TemplateRe
             "book_club": book_club,
             "metadata_form": metadata_form,
             "picture_form": picture_form,
-            "voting_form": voting_form,
+            "voting_polls_form": voting_polls_form,
+            "preferences_form": preferences_form,
             "config": config,
         },
     )

@@ -1200,7 +1200,7 @@ class UserProfileForm(forms.Form):
         return file
 
 
-class VotingPermissionConfigForm(forms.Form):
+class VotingPollsConfigForm(forms.Form):
     """Form for configuring voting permissions and poll suggestor settings for a book club.
 
     Validates that X and Y values are provided when read_x_of_y type is selected,
@@ -1267,12 +1267,6 @@ class VotingPermissionConfigForm(forms.Form):
         ),
         help_text="Number of members who can suggest book poll options",
     )
-    rotation_enabled = forms.BooleanField(
-        required=False,
-        label="Enable Member Rotation",
-        widget=forms.CheckboxInput(attrs={}),
-        help_text="Track member rotation with an in-rotation/out-of-rotation system",
-    )
     restrict_voting_bad_standing = forms.BooleanField(
         required=False,
         label="Restrict voting for bad standing members",
@@ -1284,14 +1278,6 @@ class VotingPermissionConfigForm(forms.Form):
         label="Restrict suggesting for bad standing members",
         widget=forms.CheckboxInput(attrs={}),
         help_text="Prevent members in bad standing from suggesting books for book polls",
-    )
-    rating_scale_type = forms.ChoiceField(
-        choices=BookClubConfiguration.RatingScaleType.choices,
-        required=True,
-        label="Rating Scale",
-        error_messages={"required": "Rating scale type is required."},
-        widget=forms.RadioSelect(),
-        help_text="Choose the rating scale members will use for book ratings",
     )
 
     def clean(self) -> dict[str, Any]:
@@ -1329,6 +1315,25 @@ class VotingPermissionConfigForm(forms.Form):
             raise ValidationError(msg)
 
         return cleaned_data
+
+
+class PreferencesConfigForm(forms.Form):
+    """Form for configuring book club preferences (rotation and rating scale)."""
+
+    rotation_enabled = forms.BooleanField(
+        required=False,
+        label="Enable Member Rotation",
+        widget=forms.CheckboxInput(attrs={}),
+        help_text="Track member rotation with an in-rotation/out-of-rotation system",
+    )
+    rating_scale_type = forms.ChoiceField(
+        choices=BookClubConfiguration.RatingScaleType.choices,
+        required=True,
+        label="Rating Scale",
+        error_messages={"required": "Rating scale type is required."},
+        widget=forms.RadioSelect(),
+        help_text="Choose the rating scale members will use for book ratings",
+    )
 
 
 class PollSuggestorSelectionForm(forms.Form):

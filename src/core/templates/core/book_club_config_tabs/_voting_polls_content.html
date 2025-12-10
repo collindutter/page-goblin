@@ -1,0 +1,240 @@
+{# Voting & Polls Configuration Tab #}
+<div class="flex flex-col gap-4">
+    <div>
+        <h2 class="text-2xl font-bold">Voting & Polls Configuration</h2>
+        <p class="text-sm opacity-70">
+            Configure voting eligibility, poll suggestion settings, and participation restrictions.
+        </p>
+    </div>
+    <form method="post"
+          id="voting-polls-form"
+          data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
+          data-indicator:savingVotingPolls
+          class="flex flex-col gap-4"
+          data-signals="{savingVotingPolls: false, votingPermissionType: '{{ voting_polls_form.voting_permission_type.value }}', pollSuggestorType: '{{ voting_polls_form.poll_suggestor_type.value }}'}">
+        {% csrf_token %}
+        {# Voting Permission Type #}
+        <div class="form-control">
+            <label class="label">
+                <span class="font-semibold label-text">{{ voting_polls_form.voting_permission_type.label }}</span>
+            </label>
+            <p class="mb-2 text-sm opacity-70">Choose the requirements members must meet to be eligible to vote in book polls.</p>
+            <div class="pl-2">
+                {% for choice_value, choice_label in voting_polls_form.voting_permission_type.field.choices %}
+                    <label class="flex gap-3 items-start cursor-pointer">
+                        <input type="radio"
+                               name="{{ voting_polls_form.voting_permission_type.name }}"
+                               value="{{ choice_value }}"
+                               class="radio radio-primary"
+                               {% if voting_polls_form.voting_permission_type.value == choice_value %}checked{% endif %}
+                               data-bind:votingPermissionType />
+                        <div>
+                            <span class="font-medium">{{ choice_label }}</span>
+                            {% if choice_value == "free" %}
+                                <p class="text-xs opacity-70">All members can participate in voting regardless of reading history.</p>
+                            {% elif choice_value == "read_last_book" %}
+                                <p class="text-xs opacity-70">Members must have marked the most recent book as read to vote.</p>
+                            {% elif choice_value == "read_x_of_y" %}
+                                <p class="text-xs opacity-70">Members must have read a minimum number of recent books to vote.</p>
+                            {% endif %}
+                        </div>
+                    </label>
+                {% endfor %}
+            </div>
+            {% if voting_polls_form.voting_permission_type.errors %}
+                <label class="label">
+                    <span class="label-text-alt text-error">{{ voting_polls_form.voting_permission_type.errors.0 }}</span>
+                </label>
+            {% endif %}
+        </div>
+        {# X and Y Fields - shown only for read_x_of_y type #}
+        <div id="xy-fields"
+             class="p-4 rounded-lg bg-base-200"
+             data-show="$votingPermissionType === 'read_x_of_y'">
+            <h3 class="font-semibold">Configure Reading Requirements</h3>
+            <p class="text-sm opacity-70">
+                Specify how many books members must have read out of the most recent books.
+                For example: "Must have read 2 of the last 3 books"
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-2">
+                {# X Field #}
+                <div class="form-control">
+                    <label class="label">
+                        <span class="font-medium label-text">{{ voting_polls_form.voting_permission_x.label }}</span>
+                    </label>
+                    {{ voting_polls_form.voting_permission_x }}
+                    <label class="label">
+                        <span class="opacity-70 label-text-alt">{{ voting_polls_form.voting_permission_x.help_text }}</span>
+                    </label>
+                    {% if voting_polls_form.voting_permission_x.errors %}
+                        <label class="label">
+                            <span class="label-text-alt text-error">{{ voting_polls_form.voting_permission_x.errors.0 }}</span>
+                        </label>
+                    {% endif %}
+                </div>
+                {# Y Field #}
+                <div class="form-control">
+                    <label class="label">
+                        <span class="font-medium label-text">{{ voting_polls_form.voting_permission_y.label }}</span>
+                    </label>
+                    {{ voting_polls_form.voting_permission_y }}
+                    <label class="label">
+                        <span class="opacity-70 label-text-alt">{{ voting_polls_form.voting_permission_y.help_text }}</span>
+                    </label>
+                    {% if voting_polls_form.voting_permission_y.errors %}
+                        <label class="label">
+                            <span class="label-text-alt text-error">{{ voting_polls_form.voting_permission_y.errors.0 }}</span>
+                        </label>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="alert alert-info">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     fill="none"
+                     viewBox="0 0 24 24"
+                     class="w-6 h-6 stroke-current shrink-0">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                    </path>
+                </svg>
+                <span class="text-sm">Example: If X=2 and Y=3, members must have read at least 2 of the last 3 books to vote.</span>
+            </div>
+        </div>
+        {# Poll Suggestor Type #}
+        <div class="form-control">
+            <label class="label">
+                <span class="font-semibold label-text">{{ voting_polls_form.poll_suggestor_type.label }}</span>
+            </label>
+            <p class="mb-2 text-sm opacity-70">Choose who can add book options to polls.</p>
+            <div class="pl-2">
+                {% for choice_value, choice_label in voting_polls_form.poll_suggestor_type.field.choices %}
+                    <label class="flex gap-3 items-start cursor-pointer">
+                        <input type="radio"
+                               name="{{ voting_polls_form.poll_suggestor_type.name }}"
+                               value="{{ choice_value }}"
+                               class="radio radio-primary"
+                               {% if voting_polls_form.poll_suggestor_type.value == choice_value %}checked{% endif %}
+                               data-bind:pollSuggestorType />
+                        <div>
+                            <span class="font-medium">{{ choice_label }}</span>
+                            {% if choice_value == "admin_controlled" %}
+                                <p class="text-xs opacity-70">Only book club administrators can add options to book polls.</p>
+                            {% elif choice_value == "one_per_member" %}
+                                <p class="text-xs opacity-70">Every member can contribute one option to each book poll.</p>
+                            {% elif choice_value == "pick_x" %}
+                                <p class="text-xs opacity-70">A specific number of members can each suggest one book poll option.</p>
+                            {% endif %}
+                        </div>
+                    </label>
+                {% endfor %}
+            </div>
+            {% if voting_polls_form.poll_suggestor_type.errors %}
+                <label class="label">
+                    <span class="label-text-alt text-error">{{ voting_polls_form.poll_suggestor_type.errors.0 }}</span>
+                </label>
+            {% endif %}
+        </div>
+        {# X Field - shown only for pick_x type #}
+        <div id="poll-suggestor-x-field"
+             class="p-4 rounded-lg bg-base-200"
+             data-show="$pollSuggestorType === 'pick_x'">
+            <h3 class="font-semibold">Configure Member Selection</h3>
+            <p class="text-sm opacity-70">
+                Specify how many members can suggest book poll options.
+                For example: "3 members can each add one option"
+            </p>
+            <div class="form-control">
+                <label class="label">
+                    <span class="font-medium label-text">{{ voting_polls_form.poll_suggestor_x.label }}</span>
+                </label>
+                {{ voting_polls_form.poll_suggestor_x }}
+                <label class="label">
+                    <span class="opacity-70 label-text-alt">{{ voting_polls_form.poll_suggestor_x.help_text }}</span>
+                </label>
+                {% if voting_polls_form.poll_suggestor_x.errors %}
+                    <label class="label">
+                        <span class="label-text-alt text-error">{{ voting_polls_form.poll_suggestor_x.errors.0 }}</span>
+                    </label>
+                {% endif %}
+            </div>
+            <div class="alert alert-info">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     fill="none"
+                     viewBox="0 0 24 24"
+                     class="w-6 h-6 stroke-current shrink-0">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                    </path>
+                </svg>
+                <span class="text-sm">Example: If X=3, then 3 members will be able to each add one option to the book poll.</span>
+            </div>
+        </div>
+        {# Bad Standing Restrictions #}
+        <div class="form-control">
+            <label class="label">
+                <span class="font-semibold label-text">Bad Standing Restrictions</span>
+            </label>
+            <div class="p-4 rounded-lg bg-base-200">
+                <div class="flex items-start">
+                    <label class="flex gap-3 items-start cursor-pointer">
+                        {{ voting_polls_form.restrict_voting_bad_standing }}
+                        <div>
+                            <span class="label-text">{{ voting_polls_form.restrict_voting_bad_standing.label }}</span>
+                            <p class="text-xs opacity-70">{{ voting_polls_form.restrict_voting_bad_standing.help_text }}</p>
+                        </div>
+                    </label>
+                </div>
+                <div class="flex items-start">
+                    <label class="flex gap-3 items-start cursor-pointer">
+                        {{ voting_polls_form.restrict_suggesting_bad_standing }}
+                        <div>
+                            <span class="label-text">{{ voting_polls_form.restrict_suggesting_bad_standing.label }}</span>
+                            <p class="text-xs opacity-70">{{ voting_polls_form.restrict_suggesting_bad_standing.help_text }}</p>
+                        </div>
+                    </label>
+                </div>
+                <div class="alert alert-info">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         class="w-6 h-6 stroke-current shrink-0">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                        </path>
+                    </svg>
+                    <span class="text-sm">Use these settings to control what members in bad standing can do. They will still be able to view book polls and books, but won't be able to participate if restricted.</span>
+                </div>
+                {% if voting_polls_form.restrict_voting_bad_standing.errors %}
+                    <label class="label">
+                        <span class="label-text-alt text-error">{{ voting_polls_form.restrict_voting_bad_standing.errors.0 }}</span>
+                    </label>
+                {% endif %}
+                {% if voting_polls_form.restrict_suggesting_bad_standing.errors %}
+                    <label class="label">
+                        <span class="label-text-alt text-error">{{ voting_polls_form.restrict_suggesting_bad_standing.errors.0 }}</span>
+                    </label>
+                {% endif %}
+            </div>
+        </div>
+        {# Form-level errors #}
+        {% if voting_polls_form.non_field_errors %}
+            <div class="alert alert-error">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="w-6 h-6 stroke-current shrink-0"
+                     fill="none"
+                     viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>{{ voting_polls_form.non_field_errors.0 }}</span>
+            </div>
+        {% endif %}
+        <div class="flex gap-2">
+            <button type="submit"
+                    name="save_voting_polls"
+                    class="btn btn-primary"
+                    data-attr:disabled="$savingVotingPolls">
+                <span data-show="$savingVotingPolls" class="loading loading-spinner"></span>
+                Save Voting & Polls
+            </button>
+            <a href="{% url 'book_club_detail' book_club.id %}"
+               class="btn btn-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
