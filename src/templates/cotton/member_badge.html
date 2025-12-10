@@ -21,7 +21,7 @@
             <span class="{% if size == 'sm' %}text-sm{% elif size == 'lg' %}text-lg{% else %}text-base{% endif %} font-medium">
                 {{ user.get_full_name|default:user.username }}
             </span>
-            {% if is_admin %}<div class="whitespace-nowrap badge badge-primary badge-sm">Admin</div>{% endif %}
+            {% if is_admin %}<div class="whitespace-nowrap badge badge-outline badge-sm">Admin</div>{% endif %}
             {% if user.goodreads_url %}
                 <a href="{{ user.goodreads_url }}"
                    target="_blank"
