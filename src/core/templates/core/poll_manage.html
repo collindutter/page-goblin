@@ -166,26 +166,16 @@
             </div>
         {% endif %}
         {# Actions #}
-        <div class="flex gap-2">
-            {% if poll.options.all %}
-                <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                   class="btn btn-primary">
-                    {% if is_closed %}
-                        View Results
-                    {% else %}
-                        View Book Poll
-                    {% endif %}
-                </a>
-            {% endif %}
-            {% if not is_closed %}
-                <form method="post"
-                      action="{% url 'poll_cancel' book_club.id poll.id %}"
-                      onsubmit="return confirm('Are you sure you want to cancel this book poll? This cannot be undone.');">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-error">Cancel Book Poll</button>
-                </form>
-            {% endif %}
-        </div>
+        {% if poll.options.all %}
+            <a href="{% url 'poll_detail' book_club.id poll.id %}"
+               class="btn btn-primary">
+                {% if is_closed %}
+                    View Results
+                {% else %}
+                    View Book Poll
+                {% endif %}
+            </a>
+        {% endif %}
     </div>
     {# Update Poll Times - only show during suggestion phase (before voting starts) #}
     {% if request.GET.new != "true" and is_accepting_suggestions %}
@@ -222,5 +212,14 @@
                 </form>
             </div>
         {% endif %}
+    {% endif %}
+    {# Cancel Poll - show at bottom for non-closed polls #}
+    {% if not is_closed %}
+        <form method="post"
+              action="{% url 'poll_cancel' book_club.id poll.id %}"
+              onsubmit="return confirm('Are you sure you want to cancel this book poll? This cannot be undone.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-error">Cancel Book Poll</button>
+        </form>
     {% endif %}
 {% endblock content %}
