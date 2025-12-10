@@ -32,19 +32,24 @@
         <div class="justify-between mt-auto card-actions">
             <div class="flex flex-wrap gap-2">
                 {% if book_club.action_items.polls %}
-                    <div class="badge badge-warning badge-sm">
-                        {{ book_club.action_items.polls|length }} Poll{{ book_club.action_items.polls|length|pluralize }}
-                    </div>
+                    {% with poll=book_club.action_items.polls.0 %}
+                        <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                           class="transition-all badge badge-warning badge-sm hover:brightness-110">
+                            Vote on {{ book_club.action_items.polls|length }} Poll{{ book_club.action_items.polls|length|pluralize }}
+                        </a>
+                    {% endwith %}
                 {% endif %}
                 {% if book_club.action_items.proposals %}
-                    <div class="badge badge-info badge-sm">
-                        {{ book_club.action_items.proposals|length }} Meeting{{ book_club.action_items.proposals|length|pluralize }}
-                    </div>
+                    {% with proposal=book_club.action_items.proposals.0 %}
+                        <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
+                           class="transition-all badge badge-info badge-sm hover:brightness-110">Mark Availability</a>
+                    {% endwith %}
                 {% endif %}
                 {% if book_club.action_items.unrated_books %}
-                    <div class="badge badge-success badge-sm">
-                        {{ book_club.action_items.unrated_books|length }} Book{{ book_club.action_items.unrated_books|length|pluralize }} to Rate
-                    </div>
+                    <a href="{% url 'book_club_detail' book_club.id %}"
+                       class="transition-all badge badge-success badge-sm hover:brightness-110">
+                        Rate {{ book_club.action_items.unrated_books|length }} Book{{ book_club.action_items.unrated_books|length|pluralize }}
+                    </a>
                 {% endif %}
             </div>
             <a href="{% url 'book_club_detail' book_club.id %}"
