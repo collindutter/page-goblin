@@ -43,7 +43,8 @@
                 <div>
                     {% if is_admin and member.user.username != user.username %}
                         <details class="dropdown dropdown-end">
-                            <summary class="btn btn-ghost btn-sm btn-square">
+                            <summary class="btn btn-ghost btn-sm btn-square"
+                                     data-on:click="document.querySelectorAll('details.dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
                                 <svg xmlns="http://www.w3.org/2000/svg"
                                      class="w-5 h-5"
                                      fill="currentColor"
@@ -123,7 +124,8 @@
                     {% elif member.user.username == user.username and not is_admin %}
                         {# Non-admin viewing their own row - show leave option #}
                         <details class="dropdown dropdown-end">
-                            <summary class="btn btn-ghost btn-sm btn-square">
+                            <summary class="btn btn-ghost btn-sm btn-square"
+                                     data-on:click="document.querySelectorAll('details.dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
                                 <svg xmlns="http://www.w3.org/2000/svg"
                                      class="w-5 h-5"
                                      fill="currentColor"
@@ -144,7 +146,8 @@
                     {% elif member.user.username == user.username and is_admin %}
                         {# Admin viewing their own row - show self-management options #}
                         <details class="dropdown dropdown-end">
-                            <summary class="btn btn-ghost btn-sm btn-square">
+                            <summary class="btn btn-ghost btn-sm btn-square"
+                                     data-on:click="document.querySelectorAll('details.dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
                                 <svg xmlns="http://www.w3.org/2000/svg"
                                      class="w-5 h-5"
                                      fill="currentColor"
