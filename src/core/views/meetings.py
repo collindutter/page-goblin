@@ -357,7 +357,7 @@ def _build_proposal_context(
 
     # Build enhanced best_times structure with counts for display
     best_times_with_counts = []
-    for slot, score in proposal.get_best_time_slots(limit=5, summary=availability_summary):
+    for slot, score in proposal.get_best_time_slots(limit=50, summary=availability_summary):
         counts = availability_summary.get(slot, {"unavailable": 0, "available": 0})
         best_times_with_counts.append(
             {
