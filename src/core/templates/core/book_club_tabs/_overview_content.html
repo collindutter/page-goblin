@@ -5,8 +5,8 @@
         {% if active_polls or open_proposals or unrated_meetings %}
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
-                {% if active_polls %}
-                    {% for poll in active_polls %}
+                {% for poll in active_polls %}
+                    {% if not poll.user_has_voted %}
                         <div class="shadow-sm alert alert-warning">
                             <svg xmlns="http://www.w3.org/2000/svg"
                                  class="w-6 h-6 stroke-current shrink-0"
@@ -25,8 +25,8 @@
                                    class="btn btn-sm">Suggest Books</a>
                             {% endif %}
                         </div>
-                    {% endfor %}
-                {% endif %}
+                    {% endif %}
+                {% endfor %}
                 {# Open Meeting Proposals - Need Availability #}
                 {% for proposal in open_proposals %}
                     <div class="shadow-sm alert alert-info">

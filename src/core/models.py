@@ -588,7 +588,6 @@ class BookClub(TimestampedModel):
                         output_field=BooleanField(),
                     ),
                 )
-                .filter(user_has_voted=False)
                 .with_options()
                 .order_by("poll_closes_at")
             )
