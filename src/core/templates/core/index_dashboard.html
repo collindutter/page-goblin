@@ -2,9 +2,9 @@
 {% load allauth humanize %}
 {% block content %}
     {# Your Book Clubs #}
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-3">
         <h2 class="text-2xl font-bold">Your Book Clubs</h2>
-        <div class="flex overflow-x-auto gap-4 p-2 pt-4 md:grid md:overflow-x-visible md:grid-cols-2 md:p-0 md:pt-4 lg:gap-6 snap-x snap-mandatory md:snap-none">
+        <div class="flex overflow-x-auto gap-4 p-2 pt-4 md:grid md:overflow-x-visible md:grid-cols-2 md:p-0 md:pt-4 lg:gap-4 snap-x snap-mandatory md:snap-none">
             {% for club in user_clubs %}
                 <div class="min-w-[85%] snap-center md:min-w-0 overflow-visible">
                     {% with is_admin=club.memberships.all.0.is_admin %}
@@ -22,7 +22,7 @@
     </div>
     {# Recent Activity #}
     {% if recent_activities %}
-        <div class="flex flex-col gap-4">
+        <div class="flex flex-col gap-3">
             <h2 class="text-2xl font-bold">Recent Activity</h2>
             <c-activity-feed :activities="recent_activities" :show_empty="False" :show_club_name="True" />
         </div>

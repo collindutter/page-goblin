@@ -46,25 +46,25 @@ The base pattern is “things that involve one model instance go on the model cl
 
 ### Template Spacing
 
-**Layout spacing is handled automatically by `base.html`**, which applies `flex flex-col gap-6` to the content wrapper. This provides consistent 24px spacing between major page sections.
+**Layout spacing is handled automatically by `base.html`**, which applies `flex flex-col gap-4` to the content wrapper. This provides consistent 16px spacing between major page sections.
 
 **Spacing guidelines:**
-- **Page-level spacing (gap-6 / 24px)**: Automatic from base.html
-- **Section-level spacing (gap-4 / 16px)**: Use `<div class="flex flex-col gap-4">` to group related content
+- **Page-level spacing (gap-4 / 16px)**: Automatic from base.html
+- **Section-level spacing (gap-3 / 12px)**: Use `<div class="flex flex-col gap-3">` to group related content
 - **Tight groupings (gap-2 / 8px)**: For closely related items like form labels and inputs
-- **Horizontal layouts (gap-2 to gap-4)**: Use `<div class="flex gap-X">` for inline elements
+- **Horizontal layouts (gap-2 to gap-3)**: Use `<div class="flex gap-X">` for inline elements
 
 **Example:**
 ```html
 {% block content %}
     <h1>Page Title</h1>
 
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-3">
         <h2>Section Title</h2>
         <p>Section content...</p>
     </div>
 
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-3">
         <h2>Another Section</h2>
         <div>More content...</div>
     </div>

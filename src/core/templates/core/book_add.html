@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Add Book" subtitle="Add a book directly to {{ book_club.name }}'s library"></c-page-header>
-    <form method="post" class="flex flex-col gap-4">
+    <form method="post" class="flex flex-col gap-3">
         {% csrf_token %}
         {{ form.title.as_field_group }}
         {{ form.author.as_field_group }}

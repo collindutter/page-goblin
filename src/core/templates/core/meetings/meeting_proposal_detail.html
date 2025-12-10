@@ -27,7 +27,7 @@
             </div>
         </div>
     {% endif %}
-    <div class="flex flex-col flex-1 gap-6"
+    <div class="flex flex-col flex-1 gap-4"
          data-init="@get('{% url 'meeting_proposal_updates' book_club.id proposal.id %}')">
         {# Availability Grid #}
         {% include 'core/meetings/_availability_grid.html' %}
