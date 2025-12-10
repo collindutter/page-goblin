@@ -31,7 +31,7 @@
                         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                     </svg>
                     <span class="text-2xl font-bold">{{ average_rating|floatformat:1 }}/5</span>
-                    <span class="text-sm opacity-70">({{ all_ratings|length }} rating{{ all_ratings|length|pluralize }})</span>
+                    <span class="text-sm opacity-70">({{ ratings_count }} rating{{ ratings_count|pluralize }})</span>
                 </div>
             {% else %}
                 <p class="text-sm opacity-70">No ratings yet</p>

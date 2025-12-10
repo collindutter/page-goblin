@@ -768,6 +768,7 @@ def book_detail_view(request: HttpRequest, book_club_id: str, book_id: str) -> T
             "meetings": meetings,
             "all_ratings": all_ratings,
             "average_rating": average_rating,
+            "ratings_count": len(ratings_with_values),
             "user_rating": user_rating,
             "poll_options": poll_options,
             "most_recent_meeting": most_recent_meeting,
