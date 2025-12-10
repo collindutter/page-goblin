@@ -409,6 +409,9 @@ def remove_admin_view(request: HttpRequest, book_club_id: str, membership_id: st
     except BookClubMembership.DoesNotExist:
         messages.error(request, "Member not found.")
 
+    # Refresh membership from database in case user removed their own admin status
+    membership.refresh_from_db()
+
     # Render members tab with full context
     context = _build_full_page_context(request, book_club, membership)
     context["active_tab"] = "members"
@@ -499,6 +502,7 @@ def leave_book_club_view(request: HttpRequest, book_club_id: str) -> HttpRespons
     try:
         membership.leave_book_club()
         messages.success(request, f"You have left {book_club.name}.")
+        # TODO(harlig): this should go in the activity feed  # noqa: TD003
     except PermissionError as e:
         messages.error(request, str(e))
         # Re-render the page with error message

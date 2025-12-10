@@ -1142,24 +1142,26 @@ class BookClubMembership(TimestampedModel):
 
         return True
 
-    def remove_admin(self, requesting_user: User) -> bool:
+    def remove_admin(self, requesting_user: User) -> bool:  # noqa: ARG002
         """Remove admin privileges from this member.
 
         Args:
-            requesting_user: The user requesting the removal (used for validation).
+            requesting_user: The user requesting the removal (kept for API compatibility).
 
         Returns:
             True if admin was removed, False if not an admin.
 
         Raises:
-            PermissionError: If trying to remove own admin privileges.
+            PermissionError: If this is the last admin in the book club.
         """
-        if self.user.username == requesting_user.username:
-            msg = "You cannot remove yourself as an admin."
-            raise PermissionError(msg)
-
         if not self.is_admin:
             return False
+
+        # Prevent removing the last admin
+        admin_count = self.book_club.memberships.filter(is_admin=True).count()
+        if admin_count <= 1:
+            msg = "Cannot remove admin status. You are the only admin."
+            raise PermissionError(msg)
 
         self.is_admin = False
         self.save(update_fields=["is_admin", "updated_at"])
@@ -1273,14 +1275,16 @@ class BookClubMembership(TimestampedModel):
         self.delete()
 
     def leave_book_club(self) -> None:
-        """Allow a non-admin member to leave the book club.
+        """Allow a member to leave the book club.
 
         Raises:
-            PermissionError: If the member is an admin.
+            PermissionError: If the member is the last admin.
         """
         if self.is_admin:
-            msg = "Admins cannot leave the book club. Transfer admin status first or delete the club."
-            raise PermissionError(msg)
+            admin_count = self.book_club.memberships.filter(is_admin=True).count()
+            if admin_count <= 1:
+                msg = "Cannot leave the book club. You are the only admin."
+                raise PermissionError(msg)
 
         # Log activity before deletion
         action.send(
