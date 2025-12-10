@@ -837,6 +837,36 @@ def rate_book_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> 
     return redirect("book_club_detail", book_club_id=book_club_id)
 
 
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def mark_did_not_read_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> HttpResponse:
+    """Mark a book as not read, clearing any existing rating.
+
+    This allows users to indicate they didn't read a book from a meeting.
+    Creates or updates a BookClubRating entry with rating=None.
+
+    Returns redirect to the referring page or book club detail page.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+
+    BookClubRating.objects.mark_did_not_read(
+        book=meeting.book,
+        book_club=book_club,
+        user=request.user,  # type: ignore[arg-type]
+        meeting=meeting,
+    )
+
+    messages.success(request, f"Marked '{meeting.book.title}' as didn't read.")
+
+    # Redirect back to the referring page
+    referer = request.META.get("HTTP_REFERER")
+    if referer:
+        return redirect(referer)
+    return redirect("book_club_detail", book_club_id=book_club_id)
+
+
 def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
     """Handle book club picture form submission.
 
