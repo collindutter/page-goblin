@@ -17,7 +17,6 @@
         {% block extra_head %}{% endblock %}
         <script type="module"
                 src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.0-RC.6/bundles/datastar.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/theme-change@2.0.2/index.js"></script>
         {% compress css %}
             <link rel="stylesheet" href="{% static 'src/global.css' %}" />
         {% endcompress %}
@@ -35,12 +34,12 @@
             }
         </script>
         <script>
-            // Required else the theme will be lost on D* fat replaces
-            if (localStorage.getItem("theme") === null) {
-                document.documentElement.setAttribute("data-theme", "light");
-            } else {
-                document.documentElement.setAttribute("data-theme",localStorage.getItem("theme"));
-            }
+            // Theme System - Runs before render to prevent FOUC
+            (function() {
+                // Initialize theme from localStorage, default to 'light'
+                const currentTheme = localStorage.getItem('theme') || 'light';
+                document.documentElement.setAttribute('data-theme', currentTheme);
+            })();
         </script>
     </head>
     <body class="flex flex-col h-screen">
