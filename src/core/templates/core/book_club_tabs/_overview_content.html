@@ -1,9 +1,9 @@
 <div class="flex flex-col gap-4">
-    {# What Needs Your Attention #}
+    {# Action Items #}
     {% if active_polls or unrated_meetings %}
         <div class="flex flex-col gap-4">
-            <h2 class="text-xl font-semibold">What Needs Your Attention</h2>
-            <div class="flex flex-col gap-4">
+            <h2 class="text-xl font-semibold">Action Items</h2>
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
                 {% if active_polls %}
                     {% for poll in active_polls %}
