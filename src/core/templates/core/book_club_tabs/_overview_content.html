@@ -57,7 +57,8 @@
                             <h3 class="font-bold">{{ meeting.book.title }}</h3>
                             <div class="text-xs">Ready to rate</div>
                         </div>
-                        <a href="{% url 'book_club_detail' book_club.id %}" class="btn btn-sm">Rate Now</a>
+                        <a href="{% url 'book_detail' book_club.id meeting.book.id %}"
+                           class="btn btn-sm">Rate Now</a>
                     </div>
                 {% endfor %}
             </div>
