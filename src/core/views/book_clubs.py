@@ -11,6 +11,7 @@ from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import F
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
@@ -717,13 +718,14 @@ def book_detail_view(request: HttpRequest, book_club_id: str, book_id: str) -> T
     )
 
     # Get all ratings for this book in this club
+    # Order by rating descending with nulls (didn't read) at the end
     all_ratings = (
         BookClubRating.objects.filter(
             book_club=book_club,
             book=book,
         )
         .select_related("rated_by_user")
-        .order_by("-created_at")
+        .order_by(F("rating").desc(nulls_last=True), "-created_at")
     )
 
     # Calculate average rating
@@ -750,10 +752,11 @@ def book_detail_view(request: HttpRequest, book_club_id: str, book_id: str) -> T
     most_recent_meeting = meetings.first()
 
     # Get rating scale from configuration for the form
+    # Always provide the form when there's a meeting - template handles display logic
     config = book_club.get_configuration()
     rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
     form_class = get_rating_form_class(rating_scale_type)
-    rate_form = form_class() if not user_rating and most_recent_meeting else None
+    rate_form = form_class() if most_recent_meeting else None
 
     return TemplateResponse(
         request,
