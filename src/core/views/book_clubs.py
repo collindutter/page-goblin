@@ -53,33 +53,6 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
 
 
-@require_GET
-@login_required
-def book_club_list_view(request: HttpRequest) -> HttpResponse:
-    """Render the book club list page.
-
-    Shows all book clubs the authenticated user is a member of,
-    with manage buttons for clubs where the user is an admin.
-    Always shows join and create club cards.
-    """
-    username = str(request.user)
-    memberships = BookClubMembership.objects.for_user(username).select_related("book_club__current_book")
-
-    book_clubs_data = [
-        {
-            "book_club": membership.book_club,
-            "is_admin": membership.is_admin,
-        }
-        for membership in memberships
-    ]
-
-    return TemplateResponse(
-        request,
-        "core/book_club_list.html",
-        {"book_clubs": book_clubs_data},
-    )
-
-
 def _build_full_page_context(
     request: HttpRequest,
     book_club: BookClub,
