@@ -165,17 +165,6 @@
                 <p class="text-sm opacity-70">No book options added yet</p>
             </div>
         {% endif %}
-        {# Actions #}
-        {% if poll.options.all %}
-            <a href="{% url 'poll_detail' book_club.id poll.id %}"
-               class="btn btn-primary">
-                {% if is_closed %}
-                    View Results
-                {% else %}
-                    View Book Poll
-                {% endif %}
-            </a>
-        {% endif %}
     </div>
     {# Update Poll Times - only show during suggestion phase (before voting starts) #}
     {% if request.GET.new != "true" and is_accepting_suggestions %}
