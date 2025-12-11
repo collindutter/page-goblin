@@ -1,17 +1,47 @@
 <div class="flex flex-col gap-3">
     {# Current Book #}
-    <h2 class="text-xl font-semibold">Current Book</h2>
-    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :is_admin="is_admin" :rating_scale_type="rating_scale_type" />
-    <div class="flex gap-2">
-        <a href="{% url 'book_club_books_list' book_club.id %}"
-           class="btn btn-outline btn-sm">View Book History</a>
-        {% if is_admin %}
-            <a href="{% url 'book_add' book_club.id %}"
-               class="btn btn-primary btn-sm">Add Book</a>
-        {% endif %}
+    <div class="flex justify-between items-center">
+        <h2 class="text-xl font-semibold">Current Book</h2>
+        <div class="flex gap-2">
+            <a href="{% url 'book_club_books_list' book_club.id %}"
+               class="btn btn-ghost btn-sm"
+               title="View Book History">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="w-5 h-5"
+                     fill="none"
+                     viewBox="0 0 24 24"
+                     stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </a>
+            {% if is_admin %}
+                <a href="{% url 'book_add' book_club.id %}"
+                   class="btn btn-primary btn-sm">Add</a>
+            {% endif %}
+        </div>
     </div>
+    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :is_admin="is_admin" :rating_scale_type="rating_scale_type" />
     {# Active Book Polls Section #}
-    <h2 class="text-xl font-semibold">Active Book Polls</h2>
+    <div class="flex justify-between items-center">
+        <h2 class="text-xl font-semibold">Active Book Polls</h2>
+        <div class="flex gap-2">
+            <a href="{% url 'poll_list' book_club.id %}"
+               class="btn btn-ghost btn-sm"
+               title="View Poll History">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="w-5 h-5"
+                     fill="none"
+                     viewBox="0 0 24 24"
+                     stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </a>
+            {% if is_admin %}
+                <a href="{% url 'poll_create' book_club.id %}"
+                   class="btn btn-primary btn-sm">Create</a>
+            {% endif %}
+        </div>
+    </div>
     {% if active_polls %}
         {% for poll in active_polls %}
             <div class="shadow card card-compact bg-base-100">
@@ -69,12 +99,4 @@
             </div>
         </div>
     {% endif %}
-    <div class="flex gap-2">
-        <a href="{% url 'poll_list' book_club.id %}"
-           class="btn btn-outline btn-sm">View Poll History</a>
-        {% if is_admin %}
-            <a href="{% url 'poll_create' book_club.id %}"
-               class="btn btn-primary btn-sm">Create Poll</a>
-        {% endif %}
-    </div>
 </div>
