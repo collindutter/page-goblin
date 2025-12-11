@@ -193,8 +193,8 @@
             </form>
         </div>
     {% endif %}
-    {# Add Option Card - only show for active polls and when members are selected for PICK_X polls #}
-    {% if not is_closed %}
+    {# Add Option Card - only show during suggestion phase and when members are selected for PICK_X polls #}
+    {% if is_accepting_suggestions %}
         {# For PICK_X polls, only show add form if members have been selected #}
         {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and not selected_suggestors %}
             {# Don't show add form - the warning alert in poll_manage.html will guide user to select members #}
@@ -212,6 +212,15 @@
                 </form>
             </div>
         {% endif %}
+    {% endif %}
+    {# End Poll Early - only show during voting phase with votes #}
+    {% if is_active and poll.votes.count > 0 %}
+        <form method="post"
+              action="{% url 'poll_close_early' book_club.id poll.id %}"
+              onsubmit="return confirm('Are you sure you want to end this book poll early? The winner will be calculated from current votes.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-warning">End Book Poll Early</button>
+        </form>
     {% endif %}
     {# Cancel Poll - show at bottom for non-closed polls #}
     {% if not is_closed %}

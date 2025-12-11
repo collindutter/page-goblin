@@ -635,18 +635,6 @@
                 </form>
             </div>
         {% endif %}
-        {# Admin Poll Management Buttons - show at bottom of poll card #}
-        {% if is_admin and not poll.is_closed %}
-            {# End Poll Early - only for active polls with votes #}
-            {% if poll.is_active and poll.votes.count > 0 %}
-                <form method="post"
-                      action="{% url 'poll_close_early' book_club.id poll.id %}"
-                      onsubmit="return confirm('Are you sure you want to end this book poll early? The winner will be calculated from current votes.');">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-primary btn-sm">End Book Poll Early</button>
-                </form>
-            {% endif %}
-        {% endif %}
     {% endif %}
 {% endblock content %}
 {% block extra_body %}
