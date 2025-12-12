@@ -56,10 +56,21 @@
                             <div class="font-medium">{{ poll.options.all|length }}</div>
                         </div>
                     </div>
-                    <div>
-                        <div class="text-xs opacity-70">Book Poll Closes</div>
-                        <div class="text-sm font-medium">{{ poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
-                    </div>
+                    {% if poll.has_started %}
+                        <div>
+                            <div class="text-xs opacity-70">Book Poll Closes</div>
+                            <div class="text-sm font-medium">{{ poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
+                        </div>
+                    {% else %}
+                        <div>
+                            <div class="text-xs opacity-70">Book Poll Opens</div>
+                            <div class="text-sm font-medium">{{ poll.poll_opens_at|date:"M d, Y g:i A" }}</div>
+                        </div>
+                        <div>
+                            <div class="text-xs opacity-70">Book Poll Closes</div>
+                            <div class="text-sm font-medium">{{ poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
+                        </div>
+                    {% endif %}
                     {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggestorType.PICK_X %}
                         <div>
                             <div class="text-xs opacity-70">Selected Suggestors</div>
