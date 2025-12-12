@@ -190,18 +190,29 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: str) -> Htt
     )
 
 
-@require_GET
+@require_http_methods(["GET", "DELETE"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, proposal_id: str) -> TemplateResponse:
-    """Render the meeting proposal detail page with interactive availability grid.
+def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, proposal_id: str) -> HttpResponse:
+    """Render the meeting proposal detail page or delete the proposal.
 
-    Shows the when2meet-style grid where members can mark their availability.
-    Displays aggregated availability for all time slots.
+    GET: Shows the when2meet-style grid where members can mark their availability.
+    DELETE: Deletes the proposal (admin only, converted to Datastar redirect by middleware).
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
+    # Handle DELETE request (admin only)
+    if request.method == "DELETE":
+        if not book_club.is_admin(request.user):  # type: ignore[arg-type]
+            return HttpResponse("Forbidden", status=403)
+
+        proposal_title = proposal.title
+        proposal.delete()
+        messages.success(request, f"Deleted meeting proposal '{proposal_title}'.")
+        return redirect("meeting_proposal_list", book_club_id=book_club.id)
+
+    # Handle GET request
     context = _build_proposal_context(request, book_club, proposal)
 
     return TemplateResponse(

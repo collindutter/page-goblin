@@ -104,22 +104,17 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    # django
     "django.middleware.security.SecurityMiddleware",
-    # 3p - servestatic should be right after SecurityMiddleware
     "servestatic.middleware.ServeStaticMiddleware",
     "django_http_compression.middleware.HttpCompressionMiddleware",
-    # django
     "django.contrib.sessions.middleware.SessionMiddleware",
-    # 1p - timezone middleware needs session to be available
     "core.middleware.TimezoneMiddleware",
-    # django
+    "core.middleware.DatastarRedirectMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    # 3p
     "django_browser_reload.middleware.BrowserReloadMiddleware",
     "allauth.account.middleware.AccountMiddleware",
 ]

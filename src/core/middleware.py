@@ -5,12 +5,15 @@ from __future__ import annotations
 import zoneinfo
 from typing import TYPE_CHECKING
 
+from datastar_py.django import DatastarResponse
+from datastar_py.django import ServerSentEventGenerator as SSE
+from django.http import HttpResponsePermanentRedirect, HttpResponseRedirect
 from django.utils import timezone
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from django.http import HttpRequest, HttpResponse
+    from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
 
 
 class TimezoneMiddleware:
@@ -50,3 +53,46 @@ class TimezoneMiddleware:
         else:
             timezone.deactivate()
         return self.get_response(request)
+
+
+class DatastarRedirectMiddleware:
+    """Convert Django redirects to Datastar redirects for Datastar requests.
+
+    When a view returns a redirect (302/301) and the request came from Datastar
+    (detected via 'datastar-request' header), this middleware converts the redirect
+    to a Datastar SSE redirect event. This allows views to use standard Django
+    redirect() instead of manually constructing JavaScript redirects.
+    """
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        """Initialize the middleware with the get_response callable.
+
+        Args:
+            get_response: The next middleware or view in the chain.
+        """
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse | StreamingHttpResponse:
+        """Process the request and convert redirects if needed.
+
+        Args:
+            request: The incoming HTTP request.
+
+        Returns:
+            The HTTP response, potentially converted to a Datastar redirect.
+        """
+        response = self.get_response(request)
+
+        # Check if this is a Datastar request
+        is_datastar = request.headers.get("datastar-request")
+
+        # Check if response is a redirect
+        is_redirect = isinstance(response, (HttpResponseRedirect, HttpResponsePermanentRedirect))
+
+        # Convert redirect to Datastar redirect if applicable
+        if is_datastar and is_redirect:
+            redirect_url = response["Location"]
+            redirect_event = SSE.redirect(redirect_url)
+            return DatastarResponse(redirect_event)
+
+        return response
