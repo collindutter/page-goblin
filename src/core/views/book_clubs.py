@@ -15,7 +15,6 @@ from django.db.models import F
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
-from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
@@ -487,11 +486,8 @@ def leave_book_club_view(request: HttpRequest, book_club_id: str) -> HttpRespons
         context["active_tab"] = "members"
         return TemplateResponse(request, "core/book_club_detail.html", context)
 
-    # Return JavaScript to redirect the browser
-    response = HttpResponse(f'window.location.href = "{reverse("index")}";')
-    # holy fuck this seems hacky but I can't figure out how else to redirect
-    response["Content-Type"] = "text/javascript"
-    return response
+    # Redirect to home page (converted to Datastar redirect by middleware)
+    return redirect("index")
 
 
 def _handle_rating_update(  # noqa: PLR0913
