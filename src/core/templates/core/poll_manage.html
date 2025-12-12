@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load partials %}
 {% block content %}
-    <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="{{ poll.display_title|default:'Book Poll' }}" title="{{ poll.display_title }}" subtitle="
+    <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="{{ poll.display_title|default:'Book Poll' }}" title="Book Options" subtitle="
     {% if is_closed %}
         This book poll is closed and can no longer be modified
     {% else %}
@@ -70,24 +70,18 @@
         </div>
     {% endif %}
     {# Current Options #}
-    <div class="flex flex-col gap-3">
-        <h2 class="text-2xl font-bold">
-            {% if is_closed %}
-                Book Poll Options ({{ poll.options.all|length }})
-            {% else %}
-                Book Options ({{ poll.options.all|length }})
-            {% endif %}
-        </h2>
-        {% if poll.options.all %}
+    {% if poll.options.all %}
+        <ul class="shadow list bg-base-100 rounded-box">
             {% for option in poll.options.all %}
-                <div class="p-4 rounded-lg bg-base-200" id="option-{{ option.id }}">
-                    <div class="flex gap-3 items-start">
-                        <div class="flex justify-center items-center w-10 h-10 rounded-full bg-primary text-primary-content shrink-0">
-                            <span class="font-bold">{{ option.option_index }}</span>
-                        </div>
-                        <div class="flex-1 min-w-0">
+                <li class="list-row"
+                    id="option-{{ option.id }}"
+                    data-signals="{editMode{{ option.id }}: false}">
+                    <div class="flex gap-2 items-center list-col-grow">
+                        <div class="badge badge-primary badge-lg">{{ option.option_index }}</div>
+                        <div class="flex-1">
                             {# Display mode - default view #}
-                            <div id="option-display-{{ option.id }}">
+                            <div id="option-display-{{ option.id }}"
+                                 data-show="!$editMode{{ option.id }}">
                                 <h3 class="text-lg font-semibold break-words">{{ option.book.title }}</h3>
                                 {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
                                 {% if option.added_by_user %}
@@ -104,19 +98,9 @@
                                        rel="noopener noreferrer"
                                        class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
                                 {% endif %}
-                                {# Show edit button for admins on active polls (admins can edit at any time) #}
-                                {% if not is_closed %}
-                                    <div class="mt-2">
-                                        <button type="button"
-                                                class="btn btn-xs btn-outline"
-                                                onclick="document.getElementById('option-display-{{ option.id }}').classList.add('hidden'); document.getElementById('option-edit-{{ option.id }}').classList.remove('hidden');">
-                                            Edit
-                                        </button>
-                                    </div>
-                                {% endif %}
                             </div>
                             {# Edit mode - hidden by default #}
-                            <div id="option-edit-{{ option.id }}" class="hidden">
+                            <div id="option-edit-{{ option.id }}" data-show="$editMode{{ option.id }}">
                                 <form method="post"
                                       data-on:submit="@post('{% url 'edit_poll_option' book_club.id poll.id option.id %}', {contentType: 'form'})">
                                     {% csrf_token %}
@@ -149,23 +133,28 @@
                                     <div class="flex justify-between">
                                         <button type="button"
                                                 class="btn btn-xs btn-ghost"
-                                                onclick="document.getElementById('option-edit-{{ option.id }}').classList.add('hidden'); document.getElementById('option-display-{{ option.id }}').classList.remove('hidden');">
-                                            Cancel
-                                        </button>
+                                                data-on:click="$editMode{{ option.id }} = false">Cancel</button>
                                         <button type="submit" class="btn btn-xs btn-primary">Save</button>
                                     </div>
                                 </form>
                             </div>
                         </div>
                     </div>
-                </div>
+                    {# Edit button - show on right side of list row #}
+                    {% if not is_closed %}
+                        <button type="button"
+                                class="btn btn-xs btn-outline"
+                                data-show="!$editMode{{ option.id }}"
+                                data-on:click="$editMode{{ option.id }} = true">Edit</button>
+                    {% endif %}
+                </li>
             {% endfor %}
-        {% else %}
-            <div class="text-center">
-                <p class="text-sm opacity-70">No book options added yet</p>
-            </div>
-        {% endif %}
-    </div>
+        </ul>
+    {% else %}
+        <div class="text-center">
+            <p class="text-sm opacity-70">No book options added yet</p>
+        </div>
+    {% endif %}
     {# Update Poll Times - only show during suggestion phase (before voting starts) #}
     {% if request.GET.new != "true" and is_accepting_suggestions %}
         <div class="flex flex-col gap-4">
