@@ -14,6 +14,30 @@
             {% block head_title %}PageGoblin.club{% endblock %}
         </title>
         <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+        {# Open Graph meta tags for rich link previews #}
+        <meta property="og:site_name" content="PageGoblin.club" />
+        <meta property="og:type" content="website" />
+        <meta property="og:title"
+              content="{% block og_title %}PageGoblin.club - Manage Your Book Club{% endblock %}" />
+        <meta property="og:description"
+              content="{% block og_description %}Manage your book club with ease - organize meetings, vote on books, track reading progress, and connect with fellow readers.{% endblock %}" />
+        <meta property="og:url" content="{{ request.build_absolute_uri }}" />
+        {% block og_image %}
+            <meta property="og:image"
+                  content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />
+            <meta property="og:image:alt" content="PageGoblin.club logo" />
+        {% endblock %}
+        {# Twitter Card meta tags #}
+        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:title"
+              content="{% block twitter_title %}PageGoblin.club - Manage Your Book Club{% endblock %}" />
+        <meta name="twitter:description"
+              content="{% block twitter_description %}Manage your book club with ease - organize meetings, vote on books, track reading progress, and connect with fellow readers.{% endblock %}" />
+        {% block twitter_image %}
+            <meta name="twitter:image"
+                  content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />
+            <meta name="twitter:image:alt" content="PageGoblin.club logo" />
+        {% endblock %}
         {% block extra_head %}{% endblock %}
         <script type="module"
                 src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.0-RC.6/bundles/datastar.js"></script>
