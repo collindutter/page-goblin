@@ -676,6 +676,21 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
     selected_suggestors = poll.selected_suggestors.all() if config else []
     suggestions_per_member = poll.get_suggestions_per_member()
 
+    # Create list of (option, form) tuples for template iteration
+    options_with_forms = [
+        (
+            option,
+            PollOptionEditForm(
+                initial={
+                    "title": option.book.title,
+                    "author": option.book.author,
+                    "url": option.book.url,
+                }
+            ),
+        )
+        for option in poll.options.all()
+    ]
+
     return TemplateResponse(
         request,
         "core/poll_manage.html",
@@ -684,6 +699,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "poll": poll,
             "is_admin": is_admin,
             "option_form": PollOptionForm(),
+            "options_with_forms": options_with_forms,
             "closing_time_form": PollUpdateTimesForm(
                 initial={
                     "poll_opens_at": current_open_time,
@@ -993,9 +1009,23 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 
     # Get user's suggestions for PICK_X polls during suggestion phase
     user_suggestions = []
+    suggestions_with_forms = []
     if poll.is_accepting_suggestions():
         # Type assertion: we know user is User since @login_required
         user_suggestions = list(poll.options.filter(added_by_user=user))  # type: ignore[arg-type]
+        suggestions_with_forms = [
+            (
+                suggestion,
+                PollOptionEditForm(
+                    initial={
+                        "title": suggestion.book.title,
+                        "author": suggestion.book.author,
+                        "url": suggestion.book.url,
+                    }
+                ),
+            )
+            for suggestion in user_suggestions
+        ]
 
     # Get book club configuration
     config = book_club.get_configuration()
@@ -1039,6 +1069,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
             "option_form": option_form,
             "config": config,
             "user_suggestions": user_suggestions,
+            "suggestions_with_forms": suggestions_with_forms,
             "option_stats": option_stats,
         },
     )
@@ -1362,11 +1393,29 @@ def edit_poll_option_view(
             # Get configuration for PICK_X display
             config = book_club.get_configuration()
             selected_suggestors = poll.selected_suggestors.all() if config else []
+            suggestions_per_member = poll.get_suggestions_per_member()
+
+            # Create list of (option, form) tuples for template iteration
+            options_with_forms = [
+                (
+                    opt,
+                    PollOptionEditForm(
+                        initial={
+                            "title": opt.book.title,
+                            "author": opt.book.author,
+                            "url": opt.book.url,
+                        }
+                    ),
+                )
+                for opt in poll.options.all()
+            ]
 
             context = {
                 "book_club": book_club,
                 "poll": poll,
+                "is_admin": is_admin,
                 "option_form": PollOptionForm(),
+                "options_with_forms": options_with_forms,
                 "closing_time_form": PollUpdateTimesForm(
                     initial={
                         "poll_opens_at": current_open_time,
@@ -1380,6 +1429,7 @@ def edit_poll_option_view(
                 "has_started": poll.has_started(),
                 "config": config,
                 "selected_suggestors": selected_suggestors,
+                "suggestions_per_member": suggestions_per_member,
             }
 
             return TemplateResponse(request, "core/poll_manage.html", context)
