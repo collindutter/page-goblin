@@ -82,6 +82,47 @@ The base pattern is “things that involve one model instance go on the model cl
 
 Always refer to the Datastar documentation when implementing interactive features in templates.
 
+### URL Design Patterns
+
+**Use HTTP methods instead of action verbs in URLs.** URLs should represent resources, not actions.
+
+**Deletion pattern:**
+```python
+# Good - RESTful
+path("resources/<id>/", resource_view, name="resource")
+
+@require_http_methods(["GET", "DELETE"])
+def resource_view(request, resource_id):
+    if request.method == "DELETE":
+        # Handle deletion
+        pass
+```
+
+```html
+<!-- Template with Datastar -->
+<button
+    class="btn btn-error"
+    data-on:click="if (confirm('Delete this?')) {
+        @delete('{% url 'resource' id %}', {
+            headers: {'X-CSRFToken': '{{ csrf_token }}'}
+        })
+    }"
+>Delete</button>
+```
+
+**Avoid action verbs in URLs:**
+```python
+# Bad - action verb in URL
+path("resources/<id>/delete/", delete_resource_view)
+```
+
+**Exception:** Use POST to `/delete/` only when you need a separate confirmation page with complex user input.
+
+**Standard URL patterns:**
+- Single resource operations (GET, PATCH, DELETE): `resources/<id>/`
+- Collection operations (GET list, POST create): `resources/`
+- Special actions (if needed): `resources/<id>/archive/`
+
 ### Styling with DaisyUI
 
 **Always prefer DaisyUI semantic classes over custom Tailwind classes.**
