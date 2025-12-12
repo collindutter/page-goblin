@@ -6,9 +6,7 @@
         {{ form.book.as_field_group }}
         {{ form.meeting_at.as_field_group }}
         {{ form.meeting_location.as_field_group }}
-        <div class="flex justify-between">
-            <a href="{% url 'book_club_detail' book_club.id %}#meetings"
-               class="btn btn-ghost">Cancel</a>
+        <div class="flex justify-end">
             <button type="submit" class="btn btn-primary">Schedule Meeting</button>
         </div>
     </form>
