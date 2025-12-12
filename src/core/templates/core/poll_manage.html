@@ -71,17 +71,15 @@
     {% endif %}
     {# Current Options #}
     {% if poll.options.all %}
-        <ul class="shadow list bg-base-100 rounded-box">
+        <ul class="shadow list bg-base-100 rounded-box"
+            data-signals="{editStates: {}}">
             {% for option in poll.options.all %}
-                <li class="list-row"
-                    id="option-{{ option.id }}"
-                    data-signals="{editMode{{ option.id }}: false}">
-                    <div class="flex gap-2 items-center list-col-grow">
-                        <div class="badge badge-primary badge-lg">{{ option.option_index }}</div>
+                <li class="list-row" id="option-{{ option.id }}">
+                    <div class="list-col-grow">
                         <div class="flex-1">
                             {# Display mode - default view #}
                             <div id="option-display-{{ option.id }}"
-                                 data-show="!$editMode{{ option.id }}">
+                                 data-show="!$editStates['{{ option.id }}']">
                                 <h3 class="text-lg font-semibold break-words">{{ option.book.title }}</h3>
                                 {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
                                 {% if option.added_by_user %}
@@ -100,7 +98,8 @@
                                 {% endif %}
                             </div>
                             {# Edit mode - hidden by default #}
-                            <div id="option-edit-{{ option.id }}" data-show="$editMode{{ option.id }}">
+                            <div id="option-edit-{{ option.id }}"
+                                 data-show="$editStates['{{ option.id }}']">
                                 <form method="post"
                                       data-on:submit="@post('{% url 'edit_poll_option' book_club.id poll.id option.id %}', {contentType: 'form'})">
                                     {% csrf_token %}
@@ -133,7 +132,7 @@
                                     <div class="flex justify-between">
                                         <button type="button"
                                                 class="btn btn-xs btn-ghost"
-                                                data-on:click="$editMode{{ option.id }} = false">Cancel</button>
+                                                data-on:click="$editStates['{{ option.id }}'] = false">Cancel</button>
                                         <button type="submit" class="btn btn-xs btn-primary">Save</button>
                                     </div>
                                 </form>
@@ -144,8 +143,8 @@
                     {% if not is_closed %}
                         <button type="button"
                                 class="btn btn-xs btn-outline"
-                                data-show="!$editMode{{ option.id }}"
-                                data-on:click="$editMode{{ option.id }} = true">Edit</button>
+                                data-show="!$editStates['{{ option.id }}']"
+                                data-on:click="$editStates['{{ option.id }}'] = true">Edit</button>
                     {% endif %}
                 </li>
             {% endfor %}
