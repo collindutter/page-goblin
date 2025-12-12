@@ -554,7 +554,7 @@ class PollOptionEditForm(forms.Form):
             "required": "Book title is required.",
             "max_length": "Title cannot exceed 500 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Book title"}),
+        widget=forms.TextInput(attrs={"placeholder": "Book title", "class": "input input-sm input-bordered w-full"}),
     )
     author = forms.CharField(
         max_length=255,
@@ -563,7 +563,7 @@ class PollOptionEditForm(forms.Form):
             "required": "Author name is required.",
             "max_length": "Author name cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Author name"}),
+        widget=forms.TextInput(attrs={"placeholder": "Author name", "class": "input input-sm input-bordered w-full"}),
     )
     url = forms.URLField(
         max_length=500,
