@@ -41,6 +41,11 @@
         {% block extra_head %}{% endblock %}
         <script type="module"
                 src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.0-RC.6/bundles/datastar.js"></script>
+        <link rel="stylesheet"
+              href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+              integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
+              crossorigin="anonymous"
+              referrerpolicy="no-referrer" />
         {% compress css %}
             <link rel="stylesheet" href="{% static 'src/global.css' %}" />
         {% endcompress %}
@@ -77,12 +82,7 @@
                             <label for="main-drawer"
                                    aria-label="open sidebar"
                                    class="btn btn-square btn-ghost">
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     fill="none"
-                                     viewBox="0 0 24 24"
-                                     class="inline-block w-5 h-5 stroke-current">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-                                </svg>
+                                <i class="fa-solid fa-bars fa-lg"></i>
                             </label>
                         </div>
                         <div class="flex flex-1 justify-center lg:hidden">
