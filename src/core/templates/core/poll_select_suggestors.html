@@ -21,13 +21,7 @@
         </div>
         {% if excluded_members %}
             <div class="p-4 rounded-lg alert alert-warning">
-                <svg xmlns="http://www.w3.org/2000/svg"
-                     fill="none"
-                     viewBox="0 0 24 24"
-                     class="w-6 h-6 stroke-current shrink-0">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
-                    </path>
-                </svg>
+                <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                 <div>
                     <div class="font-semibold">Members Excluded from Selection</div>
                     <p class="text-sm">
@@ -45,12 +39,7 @@
                 {# Display form errors #}
                 {% if form.errors %}
                     <div class="alert alert-error">
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                             class="w-6 h-6 stroke-current shrink-0"
-                             fill="none"
-                             viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
+                        <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
                         <div>
                             {% for field, errors in form.errors.items %}
                                 {% for error in errors %}<div>{{ error }}</div>{% endfor %}
@@ -89,25 +78,14 @@
                     <div class="grid grid-cols-2 gap-2 p-4 rounded-lg md:grid-cols-3 bg-base-200">
                         {% for member in eligible_members %}
                             <div class="flex gap-2 items-center">
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     class="w-4 h-4 opacity-70"
-                                     fill="none"
-                                     viewBox="0 0 24 24"
-                                     stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                </svg>
+                                <i class="opacity-70 fa-solid fa-user fa-sm"></i>
                                 <span>{{ member.username }}</span>
                             </div>
                         {% endfor %}
                     </div>
                     {% if has_shortage %}
                         <div class="alert alert-warning">
-                            <svg xmlns="http://www.w3.org/2000/svg"
-                                 fill="none"
-                                 viewBox="0 0 24 24"
-                                 class="w-6 h-6 stroke-current shrink-0">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                            </svg>
+                            <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                             <div>
                                 <div class="font-semibold">Not enough members for goal of {{ num_requested }} options</div>
                                 <div class="text-sm">
@@ -117,13 +95,7 @@
                         </div>
                     {% endif %}
                     <div class="alert alert-info">
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                             fill="none"
-                             viewBox="0 0 24 24"
-                             class="w-6 h-6 stroke-current shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
-                            </path>
-                        </svg>
+                        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
                         <div>
                             <div class="font-semibold">
                                 {% if has_shortage %}
@@ -144,13 +116,7 @@
                     </div>
                     <div class="flex gap-2 justify-center">
                         <button type="submit" class="btn btn-primary btn-lg">
-                            <svg xmlns="http://www.w3.org/2000/svg"
-                                 class="w-5 h-5"
-                                 fill="none"
-                                 viewBox="0 0 24 24"
-                                 stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
+                            <i class="fa-solid fa-arrows-rotate fa-lg"></i>
                             Select Random Members
                         </button>
                     </div>
@@ -239,12 +205,7 @@
                     </div>
                     {% if has_shortage %}
                         <div class="mt-6 alert alert-warning">
-                            <svg xmlns="http://www.w3.org/2000/svg"
-                                 fill="none"
-                                 viewBox="0 0 24 24"
-                                 class="w-6 h-6 stroke-current shrink-0">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                            </svg>
+                            <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                             <div>
                                 <div class="font-semibold">Not enough members for goal of {{ num_requested }} options</div>
                                 <div class="text-sm">
@@ -254,13 +215,7 @@
                         </div>
                     {% endif %}
                     <div class="alert alert-info">
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                             fill="none"
-                             viewBox="0 0 24 24"
-                             class="w-6 h-6 stroke-current shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
-                            </path>
-                        </svg>
+                        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
                         <div>
                             <div class="font-semibold">Manual Member Selection</div>
                             <div class="text-sm">
@@ -273,13 +228,7 @@
                         <button type="submit"
                                 class="btn btn-primary btn-lg"
                                 {% if selected_member_ids|length == 0 %}disabled{% endif %}>
-                            <svg xmlns="http://www.w3.org/2000/svg"
-                                 class="w-5 h-5"
-                                 fill="none"
-                                 viewBox="0 0 24 24"
-                                 stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                            </svg>
+                            <i class="fa-solid fa-check fa-lg"></i>
                             Confirm Selection
                         </button>
                     </div>
@@ -287,12 +236,7 @@
             </form>
         {% else %}
             <div class="alert alert-warning">
-                <svg xmlns="http://www.w3.org/2000/svg"
-                     class="w-6 h-6 stroke-current shrink-0"
-                     fill="none"
-                     viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
+                <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                 <span>No eligible members available. Cannot proceed with member selection.</span>
             </div>
             <div class="flex gap-2 mt-4">
