@@ -131,6 +131,46 @@ path("resources/<id>/delete/", delete_resource_view)
 - Use DaisyUI components (btn, card, badge, alert, etc.) instead of building with raw Tailwind utilities
 - Only fall back to custom Tailwind when DaisyUI doesn't provide the needed component or styling
 
+### Icons with FontAwesome
+
+**Always use FontAwesome icons instead of inline SVGs.**
+
+- **Documentation**: https://fontawesome.com/icons
+- FontAwesome Free is loaded via CDN in `base.html`
+- Use the `<i>` element with FontAwesome classes
+
+**Sizing:** Use FontAwesome's native sizing classes instead of Tailwind width/height:
+- `fa-xs` - Extra small
+- `fa-sm` - Small
+- `fa-lg` - Large (default for most UI icons)
+- `fa-xl` - Extra large (for alerts)
+- `fa-2x`, `fa-3x`, `fa-4x` - For larger decorative icons
+
+**Example usage:**
+```html
+<!-- Button with icon -->
+<button class="btn btn-primary">
+    <i class="fa-solid fa-plus fa-sm"></i>
+    Add Item
+</button>
+
+<!-- Alert with icon -->
+<div class="alert alert-info">
+    <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+    <span>Information message</span>
+</div>
+
+<!-- Standalone decorative icon -->
+<i class="fa-solid fa-book-open fa-3x text-primary"></i>
+```
+
+**Common icons used in this project:**
+- Navigation: `fa-arrow-left`, `fa-chevron-left`, `fa-chevron-right`
+- Actions: `fa-plus`, `fa-gear`, `fa-ellipsis`, `fa-trash`, `fa-pen-to-square`
+- Status: `fa-circle-check`, `fa-circle-xmark`, `fa-triangle-exclamation`, `fa-circle-info`
+- Content: `fa-book`, `fa-book-open`, `fa-star`, `fa-trophy`, `fa-calendar`, `fa-clock`
+- External: `fa-arrow-up-right-from-square`
+
 ### Static Files
 
 - Tailwind source: `src/static/src/input.css`
