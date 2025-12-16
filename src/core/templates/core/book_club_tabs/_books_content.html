@@ -6,13 +6,7 @@
             <a href="{% url 'book_club_books_list' book_club.id %}"
                class="btn btn-ghost btn-sm"
                title="View Book History">
-                <svg xmlns="http://www.w3.org/2000/svg"
-                     class="w-5 h-5"
-                     fill="none"
-                     viewBox="0 0 24 24"
-                     stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+                <i class="fa-solid fa-clock fa-lg"></i>
             </a>
             {% if is_admin %}
                 <a href="{% url 'book_add' book_club.id %}"
@@ -28,13 +22,7 @@
             <a href="{% url 'poll_list' book_club.id %}"
                class="btn btn-ghost btn-sm"
                title="View Poll History">
-                <svg xmlns="http://www.w3.org/2000/svg"
-                     class="w-5 h-5"
-                     fill="none"
-                     viewBox="0 0 24 24"
-                     stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+                <i class="fa-solid fa-clock fa-lg"></i>
             </a>
             {% if is_admin %}
                 <a href="{% url 'poll_create' book_club.id %}"
