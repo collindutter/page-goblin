@@ -7,25 +7,13 @@
                 <button class="join-item btn btn-sm"
                         data-on:click="@get('{% url 'activity_list' book_club.id %}?page={{ page_obj.previous_page_number }}')"
                         aria-label="Previous page">
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                         class="w-4 h-4"
-                         fill="none"
-                         viewBox="0 0 24 24"
-                         stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-                    </svg>
+                    <i class="fa-solid fa-chevron-left fa-sm"></i>
                 </button>
             {% else %}
                 <button class="join-item btn btn-sm btn-disabled"
                         disabled
                         aria-label="Previous page">
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                         class="w-4 h-4"
-                         fill="none"
-                         viewBox="0 0 24 24"
-                         stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-                    </svg>
+                    <i class="fa-solid fa-chevron-left fa-sm"></i>
                 </button>
             {% endif %}
             {% for page_num in page_numbers %}
@@ -44,25 +32,13 @@
                 <button class="join-item btn btn-sm"
                         data-on:click="@get('{% url 'activity_list' book_club.id %}?page={{ page_obj.next_page_number }}')"
                         aria-label="Next page">
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                         class="w-4 h-4"
-                         fill="none"
-                         viewBox="0 0 24 24"
-                         stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                    </svg>
+                    <i class="fa-solid fa-chevron-right fa-sm"></i>
                 </button>
             {% else %}
                 <button class="join-item btn btn-sm btn-disabled"
                         disabled
                         aria-label="Next page">
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                         class="w-4 h-4"
-                         fill="none"
-                         viewBox="0 0 24 24"
-                         stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                    </svg>
+                    <i class="fa-solid fa-chevron-right fa-sm"></i>
                 </button>
             {% endif %}
         </div>
