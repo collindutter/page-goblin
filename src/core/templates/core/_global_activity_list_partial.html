@@ -1,0 +1,35 @@
+{% load humanize %}
+{% include "core/_global_pagination.html" %}
+<ul id="activity-list" class="list" data-merge-mode="morph">
+    {% for activity in activities %}
+        <li class="gap-1 list-row">
+            <div class="text-sm">
+                <span class="font-semibold">{{ activity.actor.username }}</span>
+                <span class="opacity-70">{{ activity.verb }}</span>
+                {% if activity.target %}
+                    {% if activity.verb == "set current book" or activity.verb == "cleared current book" or activity.verb == "rated" or activity.verb == "updated rating" or activity.verb == "didn't read" %}
+                        <span class="font-medium">"{{ activity.target }}"</span>
+                    {% elif activity.verb == "added member" or activity.verb == "promoted to admin" %}
+                        <span class="font-medium">{{ activity.target.username }}</span>
+                    {% elif activity.verb == "created poll" %}
+                        <span class="font-medium">{{ activity.target }}</span>
+                    {% else %}
+                        <span class="font-medium">{{ activity.target }}</span>
+                    {% endif %}
+                {% endif %}
+            </div>
+            <div class="text-xs opacity-50 list-col-wrap">
+                {{ activity.timestamp|naturaltime }}
+                {% if activity.action_object %}
+                    <span class="opacity-70">•
+                        <a href="{% url 'book_club_detail' activity.action_object.id %}"
+                           class="hover:underline">{{ activity.action_object.name }}</a></span>
+                {% endif %}
+            </div>
+        </li>
+    {% empty %}
+        <li class="py-8 text-center opacity-50">
+            <p>No activity yet</p>
+        </li>
+    {% endfor %}
+</ul>

@@ -41,7 +41,7 @@ from core.views.book_clubs import (
     update_current_book_status_view,
     update_member_status_view,
 )
-from core.views.home import index_view, profile_view, user_ratings_view
+from core.views.home import global_activity_list_view, index_view, profile_view, user_ratings_view
 from core.views.meetings import (
     meeting_create_view,
     meeting_ics_download_view,
@@ -76,6 +76,7 @@ urlpatterns = [
     path("", index_view, name="index"),
     path("accounts/profile/", profile_view, name="account_profile"),
     path("my-ratings/", user_ratings_view, name="user_ratings"),
+    path("activities/", global_activity_list_view, name="global_activity_list"),
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),
     path("book-clubs/join/", join_book_club_view, name="book_club_join"),
     path("book-clubs/join/<str:shortcode>/", join_book_club_link_view, name="book_club_join_link"),

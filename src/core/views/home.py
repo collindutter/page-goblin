@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Value, When
 from django.db.models.functions import Lower
 from django.template.response import TemplateResponse
@@ -35,6 +36,34 @@ MAX_DASHBOARD_ACTIVITIES = 5
 # ensuring we can appropriately show badges for all clubs
 ACTION_ITEMS_PER_CLUB = 10
 MAX_ACTION_BADGE_DISPLAY = 5  # Show "5+" if more than this
+
+# Pagination settings for global activity list
+ACTIVITIES_PER_PAGE = 10
+PAGINATION_SLOTS = 5
+PAGINATION_EDGE_THRESHOLD = 2
+
+
+def get_visible_page_numbers(current_page: int, total_pages: int) -> list[int | None]:
+    """Generate exactly 5 pagination slots for consistent UI width.
+
+    Returns a list where integers are page numbers and None represents ellipsis.
+
+    Examples:
+        Page 1 of 20:  [1, 2, None, 19, 20]
+        Page 10 of 20: [1, None, 10, None, 20]
+        Page 20 of 20: [1, 2, None, 19, 20]
+    """
+    if total_pages <= 1:
+        return [1] if total_pages == 1 else []
+
+    if total_pages <= PAGINATION_SLOTS:
+        return list(range(1, total_pages + 1))
+
+    # Near edges: show first two and last two with ellipsis in middle
+    if current_page <= PAGINATION_EDGE_THRESHOLD or current_page >= total_pages - 1:
+        return [1, 2, None, total_pages - 1, total_pages]
+    # Middle: show first, current, last with ellipsis on both sides
+    return [1, None, current_page, None, total_pages]
 
 
 @require_GET
@@ -315,3 +344,39 @@ def user_ratings_view(request: HttpRequest) -> TemplateResponse:
             "ratings": ratings,
         },
     )
+
+
+@require_GET
+@login_required
+def global_activity_list_view(request: HttpRequest) -> TemplateResponse:
+    """Render the full activity list page across all user's book clubs with pagination.
+
+    GET: Returns full page with paginated activities.
+         Accepts ?page=N query param for page navigation.
+         When fetched via Datastar, returns partial HTML fragment for merging.
+    """
+    page_number = request.GET.get("page", 1)
+
+    # Get user's book club IDs
+    user_club_ids = list(BookClub.objects.filter(members=request.user).values_list("id", flat=True))
+
+    # Query activities across all user's book clubs
+    activities_qs = (
+        Action.objects.filter(action_object_object_id__in=[str(cid) for cid in user_club_ids])
+        .select_related("actor_content_type", "target_content_type", "action_object_content_type")
+        .order_by("-timestamp")
+    )
+
+    paginator = Paginator(activities_qs, ACTIVITIES_PER_PAGE)
+    page_obj = paginator.get_page(page_number)
+    page_numbers = get_visible_page_numbers(page_obj.number, paginator.num_pages)
+
+    context = {
+        "activities": page_obj.object_list,
+        "page_obj": page_obj,
+        "page_numbers": page_numbers,
+    }
+
+    if request.headers.get("datastar-request"):
+        return TemplateResponse(request, "core/_global_activity_list_partial.html", context)
+    return TemplateResponse(request, "core/global_activity_list.html", context)
