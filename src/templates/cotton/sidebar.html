@@ -43,17 +43,17 @@
             </ul>
             <div class="divider"></div>
             <label class="flex gap-2 justify-center items-center cursor-pointer"
-                   data-signals="{isDark: getCurrentTheme() === 'dark'}">
+                   data-signals="{isDark: getCurrentTheme() === 'dim'}">
                 <i class="fa-solid fa-sun fa-lg"></i>
                 <input type="checkbox"
                        id="theme-toggle"
                        class="toggle"
                        data-attr:checked="$isDark"
-                       data-on:click="$isDark = toggleTheme() === 'dark'" />
+                       data-on:click="$isDark = toggleTheme() === 'dim'" />
                 <script>
                     // Set initial checked state to prevent animation on page load
                     document.getElementById('theme-toggle').checked =
-                        (localStorage.getItem('theme') || 'light') === 'dark';
+                        (localStorage.getItem('theme') || 'light') === 'dim';
                 </script>
                 <i class="fa-solid fa-moon fa-lg"></i>
             </label>
@@ -99,7 +99,7 @@
 function toggleTheme() {
     const html = document.documentElement;
     const currentTheme = html.getAttribute('data-theme') || 'light';
-    const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+    const newTheme = currentTheme === 'light' ? 'dim' : 'light';
 
     html.setAttribute('data-theme', newTheme);
     localStorage.setItem('theme', newTheme);
