@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block content %}
+    <c-page-header back_url="{% url 'index' %}" back_text="Home" title="Activity" subtitle="All activity across your book clubs" />
+    <div id="activity-container" class="flex flex-col gap-3">{% include "core/_global_activity_list_partial.html" %}</div>
+{% endblock content %}
