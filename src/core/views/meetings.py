@@ -8,6 +8,9 @@ import logging
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from uuid import UUID
+
 from asgiref.sync import sync_to_async
 from datastar_py.django import ServerSentEventGenerator as SSE
 from datastar_py.django import datastar_response, read_signals
@@ -51,7 +54,7 @@ def is_book_club_admin(request: HttpRequest, book_club: BookClub) -> bool:
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def meeting_proposal_list_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
     """Render the meeting proposal list page.
 
     Shows all meeting proposals for a book club, with filters for status.
@@ -77,7 +80,7 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: str) -> Templ
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def meeting_list_view(request: HttpRequest, book_club_id: str) -> TemplateResponse:
+def meeting_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
     """Render the meeting list page showing all meetings (past and future).
 
     Shows all scheduled meetings for a book club, ordered chronologically.
@@ -113,7 +116,7 @@ def meeting_list_view(request: HttpRequest, book_club_id: str) -> TemplateRespon
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def meeting_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Handle creating a meeting directly without a proposal."""
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
@@ -146,7 +149,7 @@ def meeting_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def meeting_proposal_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Render and handle the meeting proposal creation form.
 
     GET: Display the form
@@ -193,7 +196,7 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: str) -> Htt
 @require_http_methods(["GET", "DELETE"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, proposal_id: str) -> HttpResponse:
+def meeting_proposal_detail_view(request: HttpRequest, book_club_id: UUID, proposal_id: UUID) -> HttpResponse:
     """Render the meeting proposal detail page or delete the proposal.
 
     GET: Shows the when2meet-style grid where members can mark their availability.
@@ -227,8 +230,8 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: str, propos
 @datastar_response
 async def meeting_proposal_updates_stream(
     request: HttpRequest,
-    book_club_id: str,
-    proposal_id: str,
+    book_club_id: UUID,
+    proposal_id: UUID,
 ) -> AsyncGenerator[DatastarEvent]:
     """Stream real-time availability grid updates via SSE.
 
@@ -494,8 +497,8 @@ def _build_availability_grid_data(
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def meeting_proposal_availability_update_view(
     request: HttpRequest,
-    book_club_id: str,
-    proposal_id: str,
+    book_club_id: UUID,
+    proposal_id: UUID,
 ) -> TemplateResponse | JsonResponse:
     """Handle datastar updates to user availability for a meeting proposal.
 
@@ -564,7 +567,7 @@ def meeting_proposal_availability_update_view(
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: str, proposal_id: str) -> HttpResponse:
+def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: UUID, proposal_id: UUID) -> HttpResponse:
     """Finalize a meeting proposal by converting it to a scheduled Meeting.
 
     Expects POST data with:
@@ -630,7 +633,7 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: str, prop
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def meeting_ics_download_view(request: HttpRequest, book_club_id: str, meeting_id: str) -> HttpResponse:  # noqa: ARG001
+def meeting_ics_download_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:  # noqa: ARG001
     """Download ICS calendar file for a meeting.
 
     Args:

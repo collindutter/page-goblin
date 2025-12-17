@@ -8,6 +8,9 @@ import math
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from uuid import UUID
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
@@ -45,7 +48,7 @@ if TYPE_CHECKING:
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def poll_create_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Render and handle poll creation form.
 
     GET: Display the simple poll creation form
@@ -228,7 +231,7 @@ def _create_selection_success_message(
     return f"Selected {len(selected)} members: {member_list}"
 
 
-def _get_poll_selection_state_key(poll_id: str, key: str) -> str:
+def _get_poll_selection_state_key(poll_id: UUID, key: str) -> str:
     """Generate session key for poll selection state.
 
     Args:
@@ -241,7 +244,7 @@ def _get_poll_selection_state_key(poll_id: str, key: str) -> str:
     return f"poll_{poll_id}_{key}"
 
 
-def _get_selected_suggestors(request: HttpRequest, poll_id: str) -> list[str]:
+def _get_selected_suggestors(request: HttpRequest, poll_id: UUID) -> list[str]:
     """Get selected suggestor IDs from session.
 
     Args:
@@ -255,7 +258,7 @@ def _get_selected_suggestors(request: HttpRequest, poll_id: str) -> list[str]:
     return request.session.get(key, [])
 
 
-def _set_selected_suggestors(request: HttpRequest, poll_id: str, member_ids: list[str]) -> None:
+def _set_selected_suggestors(request: HttpRequest, poll_id: UUID, member_ids: list[str]) -> None:
     """Set selected suggestor IDs in session.
 
     Args:
@@ -268,7 +271,7 @@ def _set_selected_suggestors(request: HttpRequest, poll_id: str, member_ids: lis
     request.session.modified = True
 
 
-def _get_selection_mode(request: HttpRequest, poll_id: str) -> str:
+def _get_selection_mode(request: HttpRequest, poll_id: UUID) -> str:
     """Get selection mode from session.
 
     Args:
@@ -282,7 +285,7 @@ def _get_selection_mode(request: HttpRequest, poll_id: str) -> str:
     return request.session.get(key, "random")
 
 
-def _set_selection_mode(request: HttpRequest, poll_id: str, mode: str) -> None:
+def _set_selection_mode(request: HttpRequest, poll_id: UUID, mode: str) -> None:
     """Set selection mode in session.
 
     Args:
@@ -295,7 +298,7 @@ def _set_selection_mode(request: HttpRequest, poll_id: str, mode: str) -> None:
     request.session.modified = True
 
 
-def _clear_poll_selection_state(request: HttpRequest, poll_id: str) -> None:
+def _clear_poll_selection_state(request: HttpRequest, poll_id: UUID) -> None:
     """Clear all session state for a poll selection.
 
     Args:
@@ -310,7 +313,7 @@ def _clear_poll_selection_state(request: HttpRequest, poll_id: str) -> None:
 
 def _update_suggestor_selection(
     request: HttpRequest,
-    poll_id: str,
+    poll_id: UUID,
     user_id: str,
     *,
     selected: bool,
@@ -345,7 +348,7 @@ def _update_suggestor_selection(
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def poll_select_suggestors_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Select members to suggest books for a PICK_X poll (random or manual).
 
     GET: Display the selection page with toggle between random/manual modes
@@ -460,8 +463,8 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: str, poll_id
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
 def poll_toggle_selection_mode_view(
     request: HttpRequest,
-    book_club_id: str,
-    poll_id: str,
+    book_club_id: UUID,
+    poll_id: UUID,
 ) -> TemplateResponse:
     """Toggle between random and manual selection modes.
 
@@ -541,8 +544,8 @@ def poll_toggle_selection_mode_view(
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
 def poll_suggestor_toggle_view(
     request: HttpRequest,
-    book_club_id: str,
-    poll_id: str,
+    book_club_id: UUID,
+    poll_id: UUID,
     user_id: str,
 ) -> TemplateResponse:
     """Add or remove a member from the temporary selection.
@@ -638,7 +641,7 @@ def poll_suggestor_toggle_view(
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def poll_manage_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Render the poll management page for adding/managing options.
 
     Shows poll information and interface to add book options.
@@ -723,8 +726,8 @@ def poll_manage_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def poll_update_closing_time_view(
     request: HttpRequest,
-    book_club_id: str,
-    poll_id: str,
+    book_club_id: UUID,
+    poll_id: UUID,
 ) -> TemplateResponse | HttpResponse:
     """Handle updating a poll's opening and closing times via datastar.
 
@@ -813,7 +816,7 @@ def poll_update_closing_time_view(
 @require_POST
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def add_poll_option_view(request: HttpRequest, book_club_id: str, poll_id: str) -> TemplateResponse | HttpResponse:
+def add_poll_option_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> TemplateResponse | HttpResponse:
     """Handle adding a poll option via datastar.
 
     Validates the form, creates the book and poll option, and returns
@@ -916,7 +919,7 @@ def _calculate_option_statistics(poll: BookClubPoll, winner: BookClubPollOption 
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Render the poll detail page with all book options.
 
     Shows poll information, all book options, and voting interface.
@@ -1078,7 +1081,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def poll_vote_edit_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def poll_vote_edit_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Render the poll detail page in editing mode to change an existing vote.
 
     Shows poll information with the voting form pre-populated with the user's current vote.
@@ -1158,7 +1161,7 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: str, poll_id: str) -
 @require_POST
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def poll_vote_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def poll_vote_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Handle poll vote submission.
 
     Creates or updates a user's vote and returns updated poll state.
@@ -1220,7 +1223,7 @@ def poll_vote_view(request: HttpRequest, book_club_id: str, poll_id: str) -> Htt
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def poll_finalize_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def poll_finalize_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Finalize a closed poll by setting the winner as the current book.
 
     Only accessible to admins. The poll must be closed and have a winner.
@@ -1262,7 +1265,7 @@ def poll_finalize_view(request: HttpRequest, book_club_id: str, poll_id: str) ->
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def poll_cancel_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def poll_cancel_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Cancel an active or draft poll (admin only).
 
     Only accessible to admins. The poll must be DRAFT or ACTIVE.
@@ -1297,7 +1300,7 @@ def poll_cancel_view(request: HttpRequest, book_club_id: str, poll_id: str) -> H
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def poll_close_early_view(request: HttpRequest, book_club_id: str, poll_id: str) -> HttpResponse:
+def poll_close_early_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Close an active poll early (admin only).
 
     Only accessible to admins. The poll must be ACTIVE and have at least one vote.
@@ -1329,9 +1332,9 @@ def poll_close_early_view(request: HttpRequest, book_club_id: str, poll_id: str)
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
 def edit_poll_option_view(
     request: HttpRequest,
-    book_club_id: str,
-    poll_id: str,
-    option_id: str,
+    book_club_id: UUID,
+    poll_id: UUID,
+    option_id: UUID,
 ) -> TemplateResponse | HttpResponse:
     """Handle editing a poll option via datastar.
 
@@ -1448,9 +1451,9 @@ def edit_poll_option_view(
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def delete_poll_option_view(
     request: HttpRequest,
-    book_club_id: str,
-    poll_id: str,
-    option_id: str,
+    book_club_id: UUID,
+    poll_id: UUID,
+    option_id: UUID,
 ) -> HttpResponse:
     """Delete a poll option if user has permission.
 
@@ -1500,7 +1503,7 @@ def delete_poll_option_view(
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def poll_list_view(request: HttpRequest, book_club_id: str) -> HttpResponse:
+def poll_list_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Render the polls list page.
 
     Shows all closed polls for a book club ordered by close date (most recent first).
