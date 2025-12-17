@@ -203,12 +203,13 @@ def book_club_detail_view(
     return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
-def _apply_advanced_config(book_club: BookClub, cleaned_data: dict) -> None:
+def _apply_advanced_config(book_club: BookClub, cleaned_data: dict, admin_user: User) -> None:
     """Apply advanced configuration settings to a newly created book club.
 
     Args:
         book_club: The book club to configure.
         cleaned_data: Form cleaned data containing configuration values.
+        admin_user: The admin user creating the book club.
     """
     # Handle club picture upload
     if cleaned_data.get("club_picture"):
@@ -218,6 +219,7 @@ def _apply_advanced_config(book_club: BookClub, cleaned_data: dict) -> None:
     # Configuration fields to update (field_name, use_truthy_check)
     # use_truthy_check=True means we check if value is truthy (for strings/booleans)
     # use_truthy_check=False means we check if value is not None (for integers that can be 0)
+    # Note: rotation_enabled is handled separately below
     config_fields = [
         ("voting_permission_type", True),
         ("voting_permission_x", False),
@@ -226,7 +228,6 @@ def _apply_advanced_config(book_club: BookClub, cleaned_data: dict) -> None:
         ("poll_suggestor_x", False),
         ("restrict_voting_bad_standing", True),
         ("restrict_suggesting_bad_standing", True),
-        ("rotation_enabled", True),
         ("rating_scale_type", True),
     ]
 
@@ -242,6 +243,10 @@ def _apply_advanced_config(book_club: BookClub, cleaned_data: dict) -> None:
 
     if config_updated:
         config.save()
+
+    # Handle rotation_enabled specially - it needs to create the initial rotation
+    if cleaned_data.get("rotation_enabled"):
+        config.enable_rotation(enabled_by=admin_user)
 
 
 @require_http_methods(["GET", "POST"])
@@ -261,7 +266,7 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
                 name=form.cleaned_data["name"],
                 admin_user=request.user,
             )
-            _apply_advanced_config(book_club, form.cleaned_data)
+            _apply_advanced_config(book_club, form.cleaned_data, admin_user=request.user)  # type: ignore[arg-type]
 
             messages.success(request, f"Book club '{book_club.name}' created successfully!")
             return redirect("book_club_detail", book_club_id=book_club.id)
