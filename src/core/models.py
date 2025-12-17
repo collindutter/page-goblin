@@ -9,7 +9,7 @@ import urllib.parse
 import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 from actstream import action
 from calendar_link import CalendarEvent, CalendarGenerator
@@ -2341,13 +2341,14 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         """
         return self.get_queryset().with_vote_statistics()
 
-    def create_with_books(
+    def create_with_books(  # noqa: PLR0913
         self,
         book_club: BookClub,
         owned_by_user: User,
         voting_type: str,
         poll_closes_at: models.DateTimeField,
         books_data: list[dict[str, str]],
+        poll_opens_at: datetime | None = None,
     ) -> BookClubPoll:
         """Create a poll with associated books and poll options.
 
@@ -2359,18 +2360,22 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
             voting_type: Either 'standard' or 'ranked_choice'.
             poll_closes_at: When the poll closes.
             books_data: List of dicts with 'title' and 'author' keys.
+            poll_opens_at: When voting opens (defaults to now if not provided).
 
         Returns:
             The created BookClubPoll instance.
         """
         with transaction.atomic():
             # Create the poll
-            poll = self.create(
-                book_club=book_club,
-                owned_by_user=owned_by_user,
-                voting_type=voting_type,
-                poll_closes_at=poll_closes_at,
-            )
+            create_kwargs: dict[str, Any] = {
+                "book_club": book_club,
+                "owned_by_user": owned_by_user,
+                "voting_type": voting_type,
+                "poll_closes_at": poll_closes_at,
+            }
+            if poll_opens_at is not None:
+                create_kwargs["poll_opens_at"] = poll_opens_at
+            poll = self.create(**create_kwargs)
 
             # Create books and poll options
             for index, book_data in enumerate(books_data, start=1):
