@@ -2191,7 +2191,7 @@ class Book(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     title = models.CharField(max_length=500)
-    author = models.CharField(max_length=255, blank=True, default="")
+    author = models.CharField(max_length=255)
     url = models.URLField(blank=True, max_length=500)
 
     def __str__(self) -> str:
