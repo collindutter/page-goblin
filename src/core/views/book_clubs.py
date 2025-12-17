@@ -24,7 +24,7 @@ from guardian.decorators import permission_required
 
 from core.forms import (
     AddMemberForm,
-    BookClubCreateForm,
+    BookClubCreateAdvancedForm,
     BookClubMetadataForm,
     BookClubPictureForm,
     BookForm,
@@ -203,22 +203,65 @@ def book_club_detail_view(
     return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
+def _apply_advanced_config(book_club: BookClub, cleaned_data: dict) -> None:
+    """Apply advanced configuration settings to a newly created book club.
+
+    Args:
+        book_club: The book club to configure.
+        cleaned_data: Form cleaned data containing configuration values.
+    """
+    # Handle club picture upload
+    if cleaned_data.get("club_picture"):
+        book_club.club_picture = cleaned_data["club_picture"]
+        book_club.save(update_fields=["club_picture"])
+
+    # Configuration fields to update (field_name, use_truthy_check)
+    # use_truthy_check=True means we check if value is truthy (for strings/booleans)
+    # use_truthy_check=False means we check if value is not None (for integers that can be 0)
+    config_fields = [
+        ("voting_permission_type", True),
+        ("voting_permission_x", False),
+        ("voting_permission_y", False),
+        ("poll_suggestor_type", True),
+        ("poll_suggestor_x", False),
+        ("restrict_voting_bad_standing", True),
+        ("restrict_suggesting_bad_standing", True),
+        ("rotation_enabled", True),
+        ("rating_scale_type", True),
+    ]
+
+    config = book_club.configuration
+    config_updated = False
+
+    for field_name, use_truthy_check in config_fields:
+        value = cleaned_data.get(field_name)
+        should_update = bool(value) if use_truthy_check else value is not None
+        if should_update:
+            setattr(config, field_name, value)
+            config_updated = True
+
+    if config_updated:
+        config.save()
+
+
 @require_http_methods(["GET", "POST"])
 @login_required
 def book_club_create_view(request: HttpRequest) -> HttpResponse:
     """Render and handle the book club creation form.
 
     GET: Display the form
-    POST: Create the book club, configuration, and make the user an admin member
+    POST: Create the book club, configuration, and make the user an admin member.
+          Optionally applies advanced configuration settings if provided.
     """
     if request.method == "POST":
-        form = BookClubCreateForm(request.POST)
+        form = BookClubCreateAdvancedForm(request.POST, request.FILES)
 
         if form.is_valid():
             book_club = BookClub.objects.create_with_admin(
                 name=form.cleaned_data["name"],
                 admin_user=request.user,
             )
+            _apply_advanced_config(book_club, form.cleaned_data)
 
             messages.success(request, f"Book club '{book_club.name}' created successfully!")
             return redirect("book_club_detail", book_club_id=book_club.id)
@@ -232,7 +275,7 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
     return TemplateResponse(
         request,
         "core/book_club_create.html",
-        {"form": BookClubCreateForm()},
+        {"form": BookClubCreateAdvancedForm()},
     )
 
 

@@ -59,6 +59,171 @@ class BookClubCreateForm(forms.Form):
         return name
 
 
+class BookClubCreateAdvancedForm(BookClubCreateForm):
+    """Extended form for creating a book club with advanced configuration options.
+
+    Includes all fields from BookClubCreateForm plus optional configuration for:
+    - Club picture
+    - Voting permissions and poll suggestor settings
+    - Rotation and rating scale preferences
+    """
+
+    # General - Club Picture
+    club_picture = forms.ImageField(
+        required=False,
+        label="Book Club Picture",
+        help_text="Book club picture (max 10MB upload, PNG/JPEG only)",
+        error_messages={
+            "invalid_image": "Please upload a valid image file.",
+        },
+        widget=forms.FileInput(
+            attrs={"accept": "image/png,image/jpeg", "class": "file-input file-input-bordered w-full"}
+        ),
+    )
+
+    # Voting & Polls Configuration
+    voting_permission_type = forms.ChoiceField(
+        choices=BookClubConfiguration.VotingPermissionType.choices,
+        required=False,
+        initial=BookClubConfiguration.VotingPermissionType.FREE,
+        label="Voting Permission Type",
+        widget=forms.RadioSelect(),
+        help_text="Choose who is eligible to vote in book polls",
+    )
+    voting_permission_x = forms.IntegerField(
+        required=False,
+        min_value=1,
+        label="Books Read (X)",
+        error_messages={
+            "min_value": "Must be at least 1.",
+            "invalid": "Please enter a valid number.",
+        },
+        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1", "class": "input input-bordered w-24"}),
+        help_text="Number of books that must be read",
+    )
+    voting_permission_y = forms.IntegerField(
+        required=False,
+        min_value=1,
+        label="Out of Last Books (Y)",
+        error_messages={
+            "min_value": "Must be at least 1.",
+            "invalid": "Please enter a valid number.",
+        },
+        widget=forms.NumberInput(
+            attrs={
+                "placeholder": "e.g., 3",
+                "min": "1",
+                "class": "input input-bordered w-24",
+            }
+        ),
+        help_text="Total number of recent books to consider",
+    )
+    poll_suggestor_type = forms.ChoiceField(
+        choices=BookClubConfiguration.PollSuggestorType.choices,
+        required=False,
+        initial=BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED,
+        label="Book Poll Suggestor Type",
+        widget=forms.RadioSelect(),
+        help_text="Choose who can add options to book polls",
+    )
+    poll_suggestor_x = forms.IntegerField(
+        required=False,
+        min_value=1,
+        label="Number of Members (X)",
+        error_messages={
+            "min_value": "Must be at least 1.",
+            "invalid": "Please enter a valid number.",
+        },
+        widget=forms.NumberInput(
+            attrs={
+                "placeholder": "e.g., 3",
+                "min": "1",
+                "class": "input input-bordered w-24",
+            }
+        ),
+    )
+    restrict_voting_bad_standing = forms.BooleanField(
+        required=False,
+        label="Restrict voting for bad standing members",
+        widget=forms.CheckboxInput(attrs={}),
+        help_text="Prevent members in bad standing from voting in book polls",
+    )
+    restrict_suggesting_bad_standing = forms.BooleanField(
+        required=False,
+        label="Restrict suggesting for bad standing members",
+        widget=forms.CheckboxInput(attrs={}),
+        help_text="Prevent members in bad standing from suggesting books for book polls",
+    )
+
+    # Preferences Configuration
+    rotation_enabled = forms.BooleanField(
+        required=False,
+        label="Enable Member Rotation",
+        widget=forms.CheckboxInput(attrs={}),
+        help_text="Track member rotation with an in-rotation/out-of-rotation system",
+    )
+    rating_scale_type = forms.ChoiceField(
+        choices=BookClubConfiguration.RatingScaleType.choices,
+        required=False,
+        initial=BookClubConfiguration.RatingScaleType.FIVE_STAR,
+        label="Rating Scale",
+        widget=forms.RadioSelect(),
+        help_text="Choose the rating scale members will use for book ratings",
+    )
+
+    def clean_club_picture(self) -> UploadedFile | None:
+        """Validate the club picture upload.
+
+        Returns:
+            The cleaned club picture file.
+
+        Raises:
+            ValidationError: If validation fails.
+        """
+        from core.utils import validate_image_file  # noqa: PLC0415
+
+        file = self.cleaned_data.get("club_picture")
+        if file:
+            validate_image_file(file)
+        return file
+
+    def clean(self) -> dict[str, Any]:
+        """Validate the voting permission and poll suggestor configuration.
+
+        Returns:
+            The cleaned form data.
+
+        Raises:
+            ValidationError: If read_x_of_y type is selected but X or Y values are missing,
+                           or if X is greater than Y, or if pick_x type is selected but X value is missing.
+        """
+        cleaned_data = super().clean()
+        if cleaned_data is None:
+            cleaned_data = {}
+
+        voting_type = cleaned_data.get("voting_permission_type")
+        x_value = cleaned_data.get("voting_permission_x")
+        y_value = cleaned_data.get("voting_permission_y")
+
+        if voting_type == BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
+            if x_value is None or y_value is None:
+                msg = "Both X and Y values are required for 'Read X of Y' voting permission type."
+                raise ValidationError(msg)
+
+            if x_value > y_value:
+                msg = "Books read (X) cannot be greater than total books (Y)."
+                raise ValidationError(msg)
+
+        poll_suggestor_type = cleaned_data.get("poll_suggestor_type")
+        poll_suggestor_x_value = cleaned_data.get("poll_suggestor_x")
+
+        if poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X and poll_suggestor_x_value is None:
+            msg = "Number of members (X) is required for 'Pick X Members' book poll suggestor type."
+            raise ValidationError(msg)
+
+        return cleaned_data
+
+
 class BookClubMetadataForm(forms.Form):
     """Form for updating book club metadata settings.
 
