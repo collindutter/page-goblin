@@ -12,11 +12,13 @@
                          class="mx-auto">
                 {% endif %}
                 <h1 class="text-5xl font-bold">404</h1>
-                <p class="py-6">Oops! The page you're looking for doesn't exist or has been moved.</p>
+                <p class="py-6">
+                    Oi! This page got snatched by a rival goblin clan. Or maybe it never existed. Either way, nothing to loot here!
+                </p>
                 {% if user.is_authenticated %}
-                    <a href="{% url 'index' %}" class="btn btn-primary">Back to Dashboard</a>
+                    <a href="{% url 'index' %}" class="btn btn-primary">Back to the Hoard</a>
                 {% else %}
-                    <a href="{% url 'index' %}" class="btn btn-primary">Go to Home</a>
+                    <a href="{% url 'index' %}" class="btn btn-primary">Scurry Home</a>
                 {% endif %}
             </div>
         </div>
