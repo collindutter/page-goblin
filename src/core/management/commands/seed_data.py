@@ -575,12 +575,16 @@ class Command(BaseCommand):
 
             books_data.append({"title": title, "author": author})
 
+        # Opens 1 day before close to ensure opens_at < closes_at
+        opens_date = closes_date - timedelta(days=1)
+
         poll = BookClubPoll.objects.create_with_books(
             book_club=book_club,
             owned_by_user=admin_user,
             voting_type=voting_type,
             poll_closes_at=closes_date,
             books_data=books_data,
+            poll_opens_at=opens_date,
         )
 
         # Manually set created_at to match timeline
