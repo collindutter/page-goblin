@@ -17,7 +17,7 @@
             </div>
             <div class="flex flex-col gap-2">
                 {% for meeting in upcoming_meetings %}
-                    <div class="border card border-base-300">
+                    <div class="shadow card card-border bg-base-100">
                         <div class="gap-3 p-4 card-body">
                             <div>
                                 <div class="font-semibold">{{ meeting.book.title }}</div>
@@ -80,7 +80,7 @@
             <h2 class="text-xl font-semibold">Past Meetings</h2>
             <div class="flex flex-col gap-2">
                 {% for meeting in past_meetings %}
-                    <div class="border card border-base-300">
+                    <div class="shadow card card-border bg-base-100">
                         <div class="gap-3 p-4 card-body">
                             <div>
                                 <div class="font-semibold">{{ meeting.book.title }}</div>
