@@ -180,7 +180,25 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> Ht
         )
 
     default_title = f"{timezone.now().strftime('%B')} meeting"  # e.g., "December meeting"
-    form = MeetingProposalForm(initial={"title": default_title, "date_start": today_date, "date_end": end_date})
+
+    # Default closes_at: 4 days from now, rounded up to the next hour
+    now = timezone.localtime(timezone.now())
+    closes_at_default = now + timedelta(days=4)
+    # Round up to the next hour
+    next_hour = closes_at_default.replace(minute=0, second=0, microsecond=0)
+    if closes_at_default.minute > 0 or closes_at_default.second > 0:
+        next_hour += timedelta(hours=1)
+    # Format for datetime-local input (naive datetime string in user's local timezone)
+    default_closes_at = next_hour.strftime("%Y-%m-%dT%H:%M")
+
+    form = MeetingProposalForm(
+        initial={
+            "title": default_title,
+            "date_start": today_date,
+            "date_end": end_date,
+            "closes_at": default_closes_at,
+        }
+    )
     return TemplateResponse(
         request,
         "core/meetings/meeting_proposal_create.html",
