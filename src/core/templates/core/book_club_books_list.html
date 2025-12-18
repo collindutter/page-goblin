@@ -3,7 +3,6 @@
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Reading History" subtitle="Books your club has read with member ratings" />
     {% if reading_history %}
         <div class="flex flex-col gap-3">
-            <h2 class="text-xl font-semibold">Books Read</h2>
             <div class="flex flex-col gap-2">
                 {% for entry in reading_history %}
                     <div class="shadow card card-border bg-base-100">
