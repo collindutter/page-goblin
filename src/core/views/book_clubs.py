@@ -689,9 +689,11 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
     # Get reading history with ratings
     reading_history = book_club.get_reading_history()
 
-    # Add flag for whether current user has rated each book
+    # Add user's rating for each book
     for entry in reading_history:
-        entry["user_has_rated"] = any(rating["user"].id == request.user.id for rating in entry["ratings"])
+        user_rating = next((r["rating"] for r in entry["ratings"] if r["user"].id == request.user.id), None)
+        entry["user_rating"] = user_rating
+        entry["user_has_rated"] = user_rating is not None
 
     return TemplateResponse(
         request,

@@ -13,11 +13,11 @@
                             </div>
                             <div class="flex flex-col gap-1 text-sm opacity-70">
                                 <div>📅 {{ entry.meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
-                                {% if entry.meeting.meeting_location %}<div>📍 {{ entry.meeting.meeting_location }}</div>{% endif %}
                                 {% if entry.average_rating %}
                                     <div class="flex gap-1 items-center">
                                         <i class="fa-solid fa-star fa-sm"></i>
-                                        <span class="font-semibold">{{ entry.average_rating|floatformat:1 }}/5 average</span>
+                                        {% if entry.user_rating %}<span class="font-semibold">{{ entry.user_rating }}/5</span>{% endif %}
+                                        <span>({{ entry.average_rating|floatformat:1 }} avg)</span>
                                     </div>
                                 {% else %}
                                     <div class="opacity-60">No ratings yet</div>
