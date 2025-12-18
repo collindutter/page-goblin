@@ -1,0 +1,25 @@
+<c-vars signal_name="pollSuggestorType" show_help_text=True />
+{# Poll Suggestor X - Configure number of members for pick_x type #}
+<div class="p-4 rounded-lg bg-base-200"
+     data-show="${{ signal_name }} === 'pick_x'">
+    <h3 class="font-semibold">Configure Member Selection</h3>
+    <p class="text-sm opacity-70">
+        Specify how many members can suggest book poll options. You'll select which members when creating a poll. If rotation tracking is enabled, only members in the active rotation will be eligible.
+    </p>
+    <div class="form-control">
+        <label class="label">
+            <span class="font-medium label-text">{{ field.label }}</span>
+        </label>
+        {{ field }}
+        {% if show_help_text %}
+            <label class="label">
+                <span class="opacity-70 label-text-alt">{{ field.help_text }}</span>
+            </label>
+        {% endif %}
+        {% if field.errors %}
+            <label class="label">
+                <span class="label-text-alt text-error">{{ field.errors.0 }}</span>
+            </label>
+        {% endif %}
+    </div>
+</div>
