@@ -73,7 +73,7 @@
                 </div>
                 {# Random Selection Interface #}
                 <div id="random-interface"
-                     {% if selection_mode == "manual" %}class="hidden"{% endif %}>
+                     class="flex flex-col gap-3{% if selection_mode == "manual" %} hidden{% endif %}">
                     <h3 class="text-lg font-semibold">Eligible Members ({{ eligible_members|length }})</h3>
                     <div class="grid grid-cols-2 gap-2 p-4 rounded-lg md:grid-cols-3 bg-base-200">
                         {% for member in eligible_members %}
@@ -123,7 +123,7 @@
                 </div>
                 {# Manual Selection Interface #}
                 <div id="manual-interface"
-                     {% if selection_mode == "random" %}class="hidden"{% endif %}>
+                     class="flex flex-col gap-3{% if selection_mode == "random" %} hidden{% endif %}">
                     <h3 class="text-lg font-semibold">
                         Manual Selection
                         <span class="ml-2 text-sm font-normal opacity-70">({{ selected_member_ids|length }} of {{ num_to_select }} selected)</span>
