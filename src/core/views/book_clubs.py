@@ -76,15 +76,16 @@ def _build_full_page_context(
     context["all_books"] = book_club.get_all_books()
 
     # Meetings tab context
-    next_meeting = (
+    upcoming_meetings = (
         Meeting.objects.filter(book_club=book_club, meeting_at__gte=timezone.now())
         .select_related("book", "in_charge_user", "proposal")
         .order_by("meeting_at")
-        .first()
     )
-    context["next_meeting"] = next_meeting
-    proposals = book_club.meeting_proposals.select_related("created_by").filter(
-        status__in=[MeetingProposal.Status.OPEN, MeetingProposal.Status.DRAFT]
+    context["upcoming_meetings"] = upcoming_meetings
+    proposals = (
+        book_club.meeting_proposals.select_related("created_by")
+        .filter(status__in=[MeetingProposal.Status.OPEN, MeetingProposal.Status.DRAFT])
+        .order_by("date_start")
     )
     context["proposals"] = proposals
 

@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-3">
-    {# Upcoming Meeting Section #}
+    {# Upcoming Meetings Section #}
     <div class="flex justify-between items-center">
-        <h2 class="text-xl font-semibold">Upcoming Meeting</h2>
+        <h2 class="text-xl font-semibold">Upcoming Meetings</h2>
         <div class="flex gap-2">
             <a href="{% url 'meeting_list' book_club.id %}"
                class="btn btn-ghost btn-sm"
@@ -14,58 +14,60 @@
             {% endif %}
         </div>
     </div>
-    {% if next_meeting %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <h3 class="card-title">{{ next_meeting.book.title }}</h3>
-                {% if next_meeting.book.author %}<p class="text-sm opacity-70">by {{ next_meeting.book.author }}</p>{% endif %}
-                <div class="text-sm opacity-70">
-                    <div>{{ next_meeting.meeting_at|date:"l, F d, Y - g:i A" }}</div>
-                    {% if next_meeting.meeting_location %}<div>📍 {{ next_meeting.meeting_location }}</div>{% endif %}
-                    <div>👤 Led by {{ next_meeting.in_charge_user.username }}</div>
-                </div>
-                <div class="justify-end card-actions">
-                    <div class="dropdown dropdown-end">
-                        <label tabindex="0" class="btn btn-sm btn-outline">
-                            <i class="fa-regular fa-calendar-plus fa-lg"></i>
-                            Add to Calendar
-                        </label>
-                        <ul tabindex="0"
-                            class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box">
-                            {% with calendar_links=next_meeting.generate_calendar_links %}
-                                <li>
-                                    <a href="{{ calendar_links.google }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer">Google Calendar</a>
-                                </li>
-                                <li>
-                                    <a href="{{ calendar_links.outlook }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer">Outlook</a>
-                                </li>
-                                <li>
-                                    <a href="{{ calendar_links.office365 }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer">Office 365</a>
-                                </li>
-                                <li>
-                                    <a href="{{ calendar_links.yahoo }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer">Yahoo</a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'meeting_ics_download' book_club.id next_meeting.id %}">Download ICS</a>
-                                </li>
-                            {% endwith %}
-                        </ul>
+    {% if upcoming_meetings %}
+        {% for meeting in upcoming_meetings %}
+            <div class="shadow card card-border bg-base-100">
+                <div class="card-body">
+                    <h3 class="card-title">{{ meeting.book.title }}</h3>
+                    {% if meeting.book.author %}<p class="text-sm opacity-70">by {{ meeting.book.author }}</p>{% endif %}
+                    <div class="text-sm opacity-70">
+                        <div>{{ meeting.meeting_at|date:"l, F d, Y - g:i A" }}</div>
+                        {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
+                        <div>👤 Led by {{ meeting.in_charge_user.username }}</div>
+                    </div>
+                    <div class="justify-end card-actions">
+                        <div class="dropdown dropdown-end">
+                            <label tabindex="0" class="btn btn-sm btn-outline">
+                                <i class="fa-regular fa-calendar-plus fa-lg"></i>
+                                Add to Calendar
+                            </label>
+                            <ul tabindex="0"
+                                class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box">
+                                {% with calendar_links=meeting.generate_calendar_links %}
+                                    <li>
+                                        <a href="{{ calendar_links.google }}"
+                                           target="_blank"
+                                           rel="noopener noreferrer">Google Calendar</a>
+                                    </li>
+                                    <li>
+                                        <a href="{{ calendar_links.outlook }}"
+                                           target="_blank"
+                                           rel="noopener noreferrer">Outlook</a>
+                                    </li>
+                                    <li>
+                                        <a href="{{ calendar_links.office365 }}"
+                                           target="_blank"
+                                           rel="noopener noreferrer">Office 365</a>
+                                    </li>
+                                    <li>
+                                        <a href="{{ calendar_links.yahoo }}"
+                                           target="_blank"
+                                           rel="noopener noreferrer">Yahoo</a>
+                                    </li>
+                                    <li>
+                                        <a href="{% url 'meeting_ics_download' book_club.id meeting.id %}">Download ICS</a>
+                                    </li>
+                                {% endwith %}
+                            </ul>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
+        {% endfor %}
     {% else %}
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
-                <h3 class="text-lg font-bold">No upcoming meeting</h3>
+                <h3 class="text-lg font-bold">No upcoming meetings</h3>
                 <p>No meetings have been scheduled yet</p>
             </div>
         </div>
