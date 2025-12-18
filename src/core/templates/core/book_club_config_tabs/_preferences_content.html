@@ -11,67 +11,8 @@
           data-signals="{savingPreferences: false, ratingScaleType: '{{ preferences_form.rating_scale_type.value }}'}"
           class="flex flex-col gap-4">
         {% csrf_token %}
-        {# Member Rotation #}
-        <div class="form-control">
-            <label class="label">
-                <span class="font-semibold label-text">{{ preferences_form.rotation_enabled.label }}</span>
-            </label>
-            <div class="p-4 rounded-lg bg-base-200">
-                <div class="flex items-center">
-                    <label class="flex gap-3 items-center cursor-pointer">
-                        {{ preferences_form.rotation_enabled }}
-                        <span class="label-text">Enable rotation tracking for members</span>
-                    </label>
-                </div>
-                <p class="text-sm opacity-70">{{ preferences_form.rotation_enabled.help_text }}</p>
-                <div class="alert alert-info">
-                    <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                    <span class="text-sm">When enabled, you can track which members are currently in the rotation. Admins can remove members from the rotation or reset it to start fresh.</span>
-                </div>
-                {% if preferences_form.rotation_enabled.errors %}
-                    <label class="label">
-                        <span class="label-text-alt text-error">{{ preferences_form.rotation_enabled.errors.0 }}</span>
-                    </label>
-                {% endif %}
-            </div>
-        </div>
-        {# Rating Scale #}
-        <div class="form-control">
-            <label class="label">
-                <span class="font-semibold label-text">{{ preferences_form.rating_scale_type.label }}</span>
-            </label>
-            <div class="p-4 rounded-lg bg-base-200">
-                <div class="pl-2">
-                    {% for choice_value, choice_label in preferences_form.rating_scale_type.field.choices %}
-                        <label class="flex gap-3 items-start cursor-pointer">
-                            <input type="radio"
-                                   name="{{ preferences_form.rating_scale_type.name }}"
-                                   value="{{ choice_value }}"
-                                   class="radio radio-primary"
-                                   data-attr:checked="$ratingScaleType === '{{ choice_value }}'"
-                                   data-on:change="$ratingScaleType = '{{ choice_value }}'" />
-                            <div>
-                                <span class="font-medium">{{ choice_label }}</span>
-                                {% if choice_value == "five_star" %}
-                                    <p class="text-xs opacity-70">Members rate books from 0.5 to 5 stars using a visual star picker.</p>
-                                {% elif choice_value == "ten_point" %}
-                                    <p class="text-xs opacity-70">Members rate books from 0 to 10 using a simple number input.</p>
-                                {% endif %}
-                            </div>
-                        </label>
-                    {% endfor %}
-                </div>
-                <div class="mt-4 alert alert-warning">
-                    <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
-                    <span class="text-sm">Changing the rating scale affects new ratings only. Existing ratings will display with their original scale (e.g., "4.5/5" or "8/10").</span>
-                </div>
-                {% if preferences_form.rating_scale_type.errors %}
-                    <label class="label">
-                        <span class="label-text-alt text-error">{{ preferences_form.rating_scale_type.errors.0 }}</span>
-                    </label>
-                {% endif %}
-            </div>
-        </div>
+        <c-config.rotation-enabled :field="preferences_form.rotation_enabled" />
+        <c-config.rating-scale-type :field="preferences_form.rating_scale_type" signal_name="ratingScaleType" show_warning=True />
         {# Form-level errors #}
         {% if preferences_form.non_field_errors %}
             <div class="alert alert-error">
