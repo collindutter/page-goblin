@@ -55,16 +55,19 @@ def is_book_club_admin(request: HttpRequest, book_club: BookClub) -> bool:
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
-    """Render the meeting proposal list page.
+    """Render the meeting proposal history page.
 
-    Shows all meeting proposals for a book club, with filters for status.
+    Shows past meeting proposals (scheduled or cancelled) for a book club.
     Only book club members can view this page.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    is_admin = is_book_club_admin(request, book_club)
 
-    # Get all proposals, ordered by most recent
-    proposals = book_club.meeting_proposals.select_related("created_by").all()
+    # Get only completed proposals (scheduled or cancelled), ordered by most recent first
+    proposals = (
+        book_club.meeting_proposals.select_related("created_by")
+        .filter(status__in=[MeetingProposal.Status.SCHEDULED, MeetingProposal.Status.CANCELLED])
+        .order_by("-date_start")
+    )
 
     return TemplateResponse(
         request,
@@ -72,7 +75,6 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> Temp
         {
             "book_club": book_club,
             "proposals": proposals,
-            "is_admin": is_admin,
         },
     )
 
@@ -81,34 +83,26 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> Temp
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def meeting_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
-    """Render the meeting list page showing all meetings (past and future).
+    """Render the meeting history page showing past meetings.
 
-    Shows all scheduled meetings for a book club, ordered chronologically.
+    Shows past meetings for a book club, ordered by most recent first.
     Only book club members can view this page.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    is_admin = is_book_club_admin(request, book_club)
 
-    # Get all meetings, ordered by meeting date (most recent first)
+    # Get past meetings only, ordered by most recent first
     meetings = (
-        Meeting.objects.filter(book_club=book_club)
-        .select_related("book", "in_charge_user", "proposal")
+        Meeting.objects.filter(book_club=book_club, meeting_at__lt=timezone.now())
+        .select_related("book", "in_charge_user")
         .order_by("-meeting_at")
     )
-
-    # Split into upcoming and past
-    now = timezone.now()
-    upcoming_meetings = [m for m in meetings if m.meeting_at >= now]
-    past_meetings = [m for m in meetings if m.meeting_at < now]
 
     return TemplateResponse(
         request,
         "core/meetings/meeting_list.html",
         {
             "book_club": book_club,
-            "upcoming_meetings": upcoming_meetings,
-            "past_meetings": past_meetings,
-            "is_admin": is_admin,
+            "meetings": meetings,
         },
     )
 

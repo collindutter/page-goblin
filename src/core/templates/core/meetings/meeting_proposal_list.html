@@ -1,35 +1,13 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Meeting Proposals" subtitle="Schedule meetings using when2meet-style availability selection">
-    <c-slot name="actions_slot">
-    {% if is_admin %}
-        <a href="{% url 'meeting_proposal_create' book_club.id %}"
-           class="btn btn-primary">
-            <i class="fa-solid fa-plus fa-lg"></i>
-            New Meeting Proposal
-        </a>
-    {% endif %}
-    </c-slot>
-    </c-page-header>
-    {# Proposals List #}
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Proposal History" subtitle="Past meeting proposals for {{ book_club.name }}" />
     {% if proposals %}
         {% for proposal in proposals %}
             <div class="shadow card card-border bg-base-100">
                 <div class="card-body">
                     <div class="flex justify-between items-start">
                         <div class="flex-1">
-                            <h2 class="card-title">
-                                {{ proposal.title }}
-                                {% if proposal.status == 'open' %}
-                                    <span class="badge badge-success badge-sm">Open</span>
-                                {% elif proposal.status == 'scheduled' %}
-                                    <span class="badge badge-info badge-sm">Scheduled</span>
-                                {% elif proposal.status == 'cancelled' %}
-                                    <span class="badge badge-error badge-sm">Canceled</span>
-                                {% else %}
-                                    <span class="badge badge-ghost badge-sm">Draft</span>
-                                {% endif %}
-                            </h2>
+                            <h2 class="card-title">{{ proposal.title }}</h2>
                             {% if proposal.description %}<p class="text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
                             <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
                                 <div>
@@ -49,13 +27,7 @@
                     </div>
                     <div class="justify-end card-actions">
                         <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
-                           class="btn btn-primary btn-sm">
-                            {% if proposal.is_accepting_availability %}
-                                Mark Availability
-                            {% else %}
-                                View Meeting
-                            {% endif %}
-                        </a>
+                           class="btn btn-outline btn-sm">View Proposal</a>
                     </div>
                 </div>
             </div>
@@ -63,8 +35,8 @@
     {% else %}
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
-                <h3 class="text-lg font-bold">No meeting proposals yet</h3>
-                <p>No meeting proposals have been created yet</p>
+                <h3 class="text-lg font-bold">No proposal history yet</h3>
+                <p>No meeting proposals have been completed yet</p>
             </div>
         </div>
     {% endif %}
