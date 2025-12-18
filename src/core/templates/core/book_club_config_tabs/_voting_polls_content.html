@@ -118,7 +118,7 @@
                                 {% elif choice_value == "one_per_member" %}
                                     <p class="text-xs opacity-70">Every member can contribute one option to each book poll.</p>
                                 {% elif choice_value == "pick_x" %}
-                                    <p class="text-xs opacity-70">A specific number of members can each suggest one book poll option.</p>
+                                    <p class="text-xs opacity-70">Pick X members who can each suggest one book poll option.</p>
                                 {% endif %}
                             </div>
                         </label>
@@ -137,8 +137,7 @@
              data-show="$pollSuggestorType === 'pick_x'">
             <h3 class="font-semibold">Configure Member Selection</h3>
             <p class="text-sm opacity-70">
-                Specify how many members can suggest book poll options.
-                For example: "3 members can each add one option"
+                Specify how many members can suggest book poll options. You'll select which members when creating a poll. If rotation tracking is enabled, only members in the active rotation will be eligible.
             </p>
             <div class="form-control">
                 <label class="label">
