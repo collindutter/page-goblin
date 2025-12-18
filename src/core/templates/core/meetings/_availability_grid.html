@@ -12,6 +12,8 @@
             <span class="badge badge-info">Scheduled</span>
         {% elif proposal.status == 'open' %}
             <span class="badge badge-success">Open</span>
+        {% elif proposal.status == 'closed' %}
+            <span class="badge badge-warning">Closed</span>
         {% elif proposal.status == 'cancelled' %}
             <span class="badge badge-error">Canceled</span>
         {% endif %}

@@ -167,6 +167,7 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> Ht
                 date_end=form.cleaned_data["date_end"],
                 time_start=form.cleaned_data["time_start"],
                 time_end=form.cleaned_data["time_end"],
+                closes_at=form.cleaned_data["closes_at"],
             )
 
             messages.success(request, f"Meeting proposal '{proposal.title}' created successfully!")
@@ -197,6 +198,10 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: UUID, propo
     DELETE: Deletes the proposal (admin only, converted to Datastar redirect by middleware).
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    # Process status transitions (OPEN → CLOSED when closes_at has passed)
+    MeetingProposal.objects.filter(book_club=book_club).process_status_transitions()
+
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
     # Handle DELETE request (admin only)
@@ -399,6 +404,7 @@ def _build_proposal_context(
         "best_times": best_times_with_counts,
         "available_books": available_books,
         "is_accepting_availability": proposal.is_accepting_availability(),
+        "is_closed": proposal.status == MeetingProposal.Status.CLOSED,
     }
 
 
@@ -574,7 +580,7 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: UUID, pro
     book_club = get_object_or_404(BookClub, id=book_club_id)
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
-    if proposal.status != MeetingProposal.Status.OPEN:
+    if proposal.status not in (MeetingProposal.Status.OPEN, MeetingProposal.Status.CLOSED):
         messages.error(request, "This meeting proposal cannot be finalized.")
         return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
 

@@ -3,6 +3,20 @@
 {% block content %}
     <c-page-header back_text="{{ book_club.name }}" back_url="{% url 'book_club_detail' book_club.id %}#meetings" subtitle="Mark your availability for the upcoming meeting" title="{{ proposal.title }}">
     </c-page-header>
+    {# Response Deadline #}
+    {% if proposal.status == 'open' %}
+        <div class="flex gap-2 items-center text-sm opacity-70">
+            <i class="fa-solid fa-clock"></i>
+            <span>Respond by {{ proposal.closes_at|date:"M d, Y g:i A" }}</span>
+        </div>
+    {% endif %}
+    {# Closed Alert - proposal closed but not yet scheduled #}
+    {% if is_closed %}
+        <div class="alert alert-info">
+            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+            <span>Responses closed on {{ proposal.closes_at|date:"M d, Y g:i A" }}. Waiting for admin to schedule the meeting.</span>
+        </div>
+    {% endif %}
     {% if proposal.status == 'scheduled' and proposal.meeting %}
         <div class="alert alert-success">
             <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
@@ -26,8 +40,8 @@
          data-init="@get('{% url 'meeting_proposal_updates' book_club.id proposal.id %}')">
         {# Availability Grid #}
         {% include 'core/meetings/_availability_grid.html' %}
-        {# Finalize Meeting Form #}
-        {% if is_admin and proposal.status == 'open' %}
+        {# Finalize Meeting Form - show for both OPEN and CLOSED proposals #}
+        {% if is_admin and proposal.status in 'open,closed' %}
             <div class="flex flex-col gap-4">
                 <h3 class="text-lg font-semibold">Finalize Meeting</h3>
                 <form method="post"
