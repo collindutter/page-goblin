@@ -3,7 +3,7 @@
     <c-page-header back_url="{% url 'book_club_books_list' book_club.id %}" back_text="Reading History" title="{{ book.title }}" subtitle="
     {% if book.author %}by {{ book.author }}{% endif %}
     " />
-    <div class="flex flex-col gap-3">
+    <div class="flex flex-col gap-3" data-signals="{showDetails: false}">
         {% if book.url %}
             <div>
                 <a href="{{ book.url }}"
@@ -109,28 +109,37 @@
                     <p class="text-sm opacity-70">No members have rated this book yet</p>
                 {% endif %}
             </div>
-        </div>
-        {% if poll_options %}
-            <div class="flex flex-col gap-3">
-                <h2 class="text-xl font-semibold">Poll History</h2>
-                <p class="text-sm opacity-70">
-                    This book appeared in {{ poll_options|length }} poll{{ poll_options|length|pluralize }}
-                </p>
-                <ul class="shadow list bg-base-100 rounded-box">
-                    {% for option in poll_options %}
-                        <li class="list-row">
-                            <div class="list-col-grow">
-                                <div class="font-semibold">{{ option.poll.display_title }}</div>
-                                <div class="text-xs opacity-70">Closed: {{ option.poll.poll_closes_at|date:"M d, Y" }}</div>
+            {% with poll_option=poll_options.first %}
+                {% if poll_option or most_recent_meeting %}
+                    <button type="button"
+                            class="self-start btn btn-ghost btn-sm"
+                            data-on:click="$showDetails = !$showDetails">
+                        <i class="fa-solid"
+                           data-class="{'fa-chevron-down': !$showDetails, 'fa-chevron-up': $showDetails}"></i>
+                        <span data-text="$showDetails ? 'Hide Details' : 'Show Details'">Show Details</span>
+                    </button>
+                    <div data-show="$showDetails"
+                         class="flex flex-col gap-2 p-4 rounded-lg bg-base-200">
+                        {% if most_recent_meeting %}
+                            <div class="text-sm">
+                                <span class="opacity-70">Meeting:</span>
+                                {{ most_recent_meeting.meeting_at|date:"M d, Y" }} at {{ most_recent_meeting.meeting_at|time:"g:i A" }}
                             </div>
-                            <div>
-                                <a href="{% url 'poll_detail' book_club.id option.poll.id %}"
+                            <div class="text-sm">
+                                <span class="opacity-70">Led by:</span>
+                                {{ most_recent_meeting.in_charge_user.username }}
+                            </div>
+                        {% endif %}
+                        {% if poll_option %}
+                            <div class="flex gap-2 justify-between items-center{% if most_recent_meeting %} pt-2{% endif %}">
+                                <span class="text-sm opacity-70">{{ poll_option.poll.display_title }}</span>
+                                <a href="{% url 'poll_detail' book_club.id poll_option.poll.id %}"
                                    class="btn btn-outline btn-xs">View Poll</a>
                             </div>
-                        </li>
-                    {% endfor %}
-                </ul>
-            </div>
-        {% endif %}
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+        </div>
     </div>
 {% endblock content %}
