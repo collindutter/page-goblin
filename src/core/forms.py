@@ -1191,6 +1191,40 @@ class MeetingProposalForm(forms.Form):
         return cleaned_data
 
 
+class MeetingProposalEditForm(MeetingProposalForm):
+    """Form for editing an existing meeting proposal.
+
+    Inherits validation from MeetingProposalForm but removes date constraints
+    to allow editing existing proposals that may have dates in the past.
+
+    Validates that:
+    - Date range is valid (end >= start)
+    - Time range is valid (end > start)
+    - closes_at is in the future
+    - All fields meet requirements
+    """
+
+    def __init__(  # type: ignore[no-untyped-def]
+        self,
+        *args,  # noqa: ANN002
+        **kwargs,  # noqa: ANN003
+    ) -> None:
+        """Initialize form without date constraints."""
+        super().__init__(*args, **kwargs)
+        # Remove date min constraints for editing
+        self.fields["date_start"].widget.attrs.pop("min", None)
+        self.fields["date_end"].widget.attrs.pop("min", None)
+
+    def clean_date_start(self) -> date:
+        """Validate the start date without requiring it to be in the future.
+
+        Returns:
+            The cleaned start date.
+        """
+        # No future date validation for editing - just return the date
+        return self.cleaned_data["date_start"]
+
+
 class MarkBookReadForm(forms.Form):
     """Form for marking a book as read.
 
