@@ -669,6 +669,9 @@ class Command(BaseCommand):
         ]
         title = random.choice(title_templates)  # noqa: S311
 
+        # For scheduled proposals, set closes_at to 1 day before the meeting
+        closes_at = meeting_date - timedelta(days=1)
+
         return MeetingProposal.objects.create(
             book_club=book_club,
             created_by=created_by,
@@ -679,6 +682,7 @@ class Command(BaseCommand):
             time_start=time_start,
             time_end=time_end,
             status=MeetingProposal.Status.SCHEDULED,
+            closes_at=closes_at,
         )
 
     def _create_availability_for_proposal(
@@ -933,6 +937,8 @@ class Command(BaseCommand):
             date_end = (now + timedelta(days=12)).date()
             time_start = now.replace(hour=18, minute=0, second=0, microsecond=0).time()
             time_end = now.replace(hour=21, minute=0, second=0, microsecond=0).time()
+            # For open proposals, set closes_at to 1 day after date_end
+            closes_at = timezone.make_aware(timezone.datetime.combine(date_end, time_end) + timedelta(days=1))
 
             MeetingProposal.objects.create(
                 book_club=book_club,
@@ -944,6 +950,7 @@ class Command(BaseCommand):
                 time_start=time_start,
                 time_end=time_end,
                 status=MeetingProposal.Status.OPEN,
+                closes_at=closes_at,
             )
             items_created += 1
 
