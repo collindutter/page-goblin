@@ -5,13 +5,17 @@
             {% if is_accepting_availability %}
                 Select Your Availability
             {% else %}
-                Availability (Closed)
+                Availability
             {% endif %}
         </h2>
         {% if proposal.status == 'scheduled' %}
             <span class="badge badge-info">Scheduled</span>
         {% elif proposal.status == 'open' %}
-            <span class="badge badge-success">Open</span>
+            {% if is_accepting_availability %}
+                <span class="badge badge-success">Open</span>
+            {% else %}
+                <span class="badge badge-warning">Closed</span>
+            {% endif %}
         {% elif proposal.status == 'closed' %}
             <span class="badge badge-warning">Closed</span>
         {% elif proposal.status == 'cancelled' %}
