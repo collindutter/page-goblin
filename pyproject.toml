@@ -32,7 +32,7 @@ dependencies = [
   "rcssmin>=1.1.2",
   "sentry-sdk[django]>=2.46.0",
   "servestatic>=3.1.0",
-  "uvicorn>=0.38.0",
+  "granian>=2.6.0",
 ]
 
 
