@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% load partials %}
 {% block content %}
     <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="{{ book_club.name }}" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
     {% if is_closed %}

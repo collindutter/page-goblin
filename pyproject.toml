@@ -64,10 +64,6 @@ ignore = [
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
-[tool.djlint]
-custom_blocks = "partialdef"
-
-
 [tool.pyright]
 venvPath = "."
 venv = ".venv"
