@@ -137,7 +137,7 @@
         </div>
     {% endif %}
     {# Update Poll Times - only show during suggestion phase (before voting starts) #}
-    {% if request.GET.new != "true" and is_accepting_suggestions %}
+    {% if is_accepting_suggestions %}
         <div class="flex flex-col gap-4">
             <h2 class="text-2xl font-bold">Update Book Poll Times</h2>
             <form method="post"
