@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from guardian.decorators import permission_required
 
-from core.forms import MeetingForm, MeetingProposalForm
+from core.forms import MeetingForm, MeetingProposalEditForm, MeetingProposalForm
 from core.models import Book, BookClub, Meeting, MeetingAvailability, MeetingProposal, User
 
 logger = logging.getLogger("django")
@@ -235,6 +235,106 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: UUID, propo
     return TemplateResponse(
         request,
         "core/meetings/meeting_proposal_detail.html",
+        context,
+    )
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_proposal_manage_view(request: HttpRequest, book_club_id: UUID, proposal_id: UUID) -> HttpResponse:
+    """Render and handle the meeting proposal management page.
+
+    GET: Shows edit form for proposal details.
+    POST: Handles form submission and updates the proposal.
+
+    Admin only, for DRAFT or OPEN proposals.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
+
+    # Check if user is admin
+    is_admin = is_book_club_admin(request, book_club)
+
+    # Only admins can manage proposals
+    if not is_admin:
+        messages.error(request, "You don't have permission to manage this meeting proposal.")
+        return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
+
+    # Only allow managing DRAFT or OPEN proposals
+    if proposal.status not in [MeetingProposal.Status.DRAFT, MeetingProposal.Status.OPEN]:
+        messages.error(request, "Cannot manage proposals that are scheduled or cancelled.")
+        return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
+
+    if request.method == "POST":
+        # Handle form submission
+        form = MeetingProposalEditForm(request.POST)
+
+        if form.is_valid():
+            # Update all fields
+            proposal.title = form.cleaned_data["title"]
+            proposal.description = form.cleaned_data["description"]
+            proposal.date_start = form.cleaned_data["date_start"]
+            proposal.date_end = form.cleaned_data["date_end"]
+            proposal.time_start = form.cleaned_data["time_start"]
+            proposal.time_end = form.cleaned_data["time_end"]
+            proposal.closes_at = form.cleaned_data["closes_at"]
+
+            proposal.save(
+                update_fields=[
+                    "title",
+                    "description",
+                    "date_start",
+                    "date_end",
+                    "time_start",
+                    "time_end",
+                    "closes_at",
+                ]
+            )
+
+            messages.success(
+                request,
+                f"Meeting proposal updated: '{proposal.title}' "
+                f"({proposal.date_start} to {proposal.date_end}, "
+                f"{proposal.time_start.strftime('%I:%M %p')} - {proposal.time_end.strftime('%I:%M %p')})",
+            )
+
+            # Reinitialize form with updated values for next edit
+            form = MeetingProposalEditForm(
+                initial={
+                    "title": proposal.title,
+                    "description": proposal.description,
+                    "date_start": proposal.date_start,
+                    "date_end": proposal.date_end,
+                    "time_start": proposal.time_start,
+                    "time_end": proposal.time_end,
+                    "closes_at": timezone.localtime(proposal.closes_at).strftime("%Y-%m-%dT%H:%M"),
+                }
+            )
+    else:
+        # GET request - initialize form with current proposal values
+        form = MeetingProposalEditForm(
+            initial={
+                "title": proposal.title,
+                "description": proposal.description,
+                "date_start": proposal.date_start,
+                "date_end": proposal.date_end,
+                "time_start": proposal.time_start,
+                "time_end": proposal.time_end,
+                "closes_at": timezone.localtime(proposal.closes_at).strftime("%Y-%m-%dT%H:%M"),
+            }
+        )
+
+    context = {
+        "book_club": book_club,
+        "proposal": proposal,
+        "is_admin": is_admin,
+        "edit_form": form,
+    }
+
+    return TemplateResponse(
+        request,
+        "core/meetings/meeting_proposal_manage.html",
         context,
     )
 

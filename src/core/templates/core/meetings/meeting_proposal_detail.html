@@ -1,8 +1,17 @@
 {% extends "base.html" %}
 {% load meeting_tags partials %}
 {% block content %}
-    <c-page-header back_text="{{ book_club.name }}" back_url="{% url 'book_club_detail' book_club.id %}#meetings" subtitle="Mark your availability for the upcoming meeting" title="{{ proposal.title }}">
-    </c-page-header>
+    <div class="flex justify-between items-center">
+        <c-page-header back_text="{{ book_club.name }}" back_url="{% url 'book_club_detail' book_club.id %}#meetings" subtitle="Mark your availability for the upcoming meeting" title="{{ proposal.title }}">
+        </c-page-header>
+        {% if is_admin and proposal.status in 'draft,open' %}
+            <a href="{% url 'meeting_proposal_manage' book_club.id proposal.id %}"
+               class="btn btn-ghost btn-sm"
+               title="Manage Proposal">
+                <i class="fa-solid fa-gear fa-lg"></i>
+            </a>
+        {% endif %}
+    </div>
     {# Response Deadline #}
     {% if proposal.status == 'open' %}
         <div class="flex gap-2 items-center text-sm opacity-70">
@@ -90,17 +99,6 @@
                     </div>
                     <button type="submit" class="w-full btn btn-primary">Schedule Meeting</button>
                 </form>
-            </div>
-        {% endif %}
-        {# Delete Proposal Button - Admin Only #}
-        {% if is_admin %}
-            <div class="flex flex-col gap-3">
-                <h3 class="text-lg font-semibold">Danger Zone</h3>
-                <button type="button"
-                        class="w-full btn btn-error"
-                        data-on:click="if (confirm('Are you sure you want to delete this meeting proposal? This action cannot be undone and will remove all availability data.')) { @delete('{% url 'meeting_proposal_detail' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
-                    Delete Meeting Proposal
-                </button>
             </div>
         {% endif %}
     </div>
