@@ -22,6 +22,9 @@
             {{ form.time_start.as_field_group }}
             {{ form.time_end.as_field_group }}
         </div>
+        {# Response Deadline #}
+        <h3 class="text-lg font-semibold">When should responses close?</h3>
+        {{ form.closes_at.as_field_group }}
         {# Non-field errors #}
         {% if form.non_field_errors %}
             <div class="alert alert-error">

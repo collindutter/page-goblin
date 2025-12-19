@@ -3415,8 +3415,30 @@ class Meeting(models.Model):
         }
 
 
+class MeetingProposalQuerySet(models.QuerySet):
+    """Custom QuerySet for MeetingProposal."""
+
+    def process_status_transitions(self) -> None:
+        """Process proposal status transitions based on current time.
+
+        Updates proposal statuses from OPEN to CLOSED when closes_at has passed.
+        """
+        now = timezone.now()
+
+        # Close OPEN proposals that reached their closes_at time
+        self.filter(status=MeetingProposal.Status.OPEN, closes_at__lte=now).update(status=MeetingProposal.Status.CLOSED)
+
+
 class MeetingProposalManager(models.Manager["MeetingProposal"]):
     """Custom manager for MeetingProposal."""
+
+    def get_queryset(self) -> MeetingProposalQuerySet:
+        """Return custom queryset."""
+        return MeetingProposalQuerySet(self.model, using=self._db)
+
+    def process_status_transitions(self) -> None:
+        """Process proposal status transitions based on current time."""
+        self.get_queryset().process_status_transitions()
 
     def create_with_slots(  # noqa: PLR0913
         self,
@@ -3427,6 +3449,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
         date_end: models.DateField,
         time_start: models.TimeField,
         time_end: models.TimeField,
+        closes_at: models.DateTimeField,
         description: str = "",
     ) -> MeetingProposal:
         """Create a meeting proposal.
@@ -3442,6 +3465,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
             date_end: End date for availability range.
             time_start: Start time for each day.
             time_end: End time for each day.
+            closes_at: When availability responses close.
             description: Optional description.
 
         Returns:
@@ -3456,6 +3480,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
             date_end=date_end,
             time_start=time_start,
             time_end=time_end,
+            closes_at=closes_at,
             status=MeetingProposal.Status.OPEN,
         )
 
@@ -3468,6 +3493,7 @@ class MeetingProposal(TimestampedModel):
 
         DRAFT = "draft", "Draft"
         OPEN = "open", "Open"
+        CLOSED = "closed", "Closed"
         SCHEDULED = "scheduled", "Scheduled"
         CANCELLED = "cancelled", "Canceled"
 
@@ -3492,6 +3518,9 @@ class MeetingProposal(TimestampedModel):
         max_length=20,
         choices=Status.choices,
         default=Status.DRAFT,
+    )
+    closes_at = models.DateTimeField(
+        help_text="When availability responses close",
     )
 
     objects = MeetingProposalManager()
@@ -3652,17 +3681,14 @@ class MeetingProposal(TimestampedModel):
 
         A proposal accepts availability when:
         - It has OPEN status, AND
-        - The end datetime (date_end + time_end) has not yet passed
+        - The closes_at datetime has not yet passed
 
         Returns:
             True if availability can be updated, False otherwise.
         """
         if self.status != self.Status.OPEN:
             return False
-        end_datetime = timezone.make_aware(
-            datetime.combine(self.date_end, self.time_end),
-        )
-        return timezone.now() < end_datetime
+        return timezone.now() < self.closes_at
 
 
 class MeetingAvailability(models.Model):

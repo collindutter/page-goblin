@@ -11,6 +11,8 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from django.core.files.uploadedfile import UploadedFile
 
 from core import widgets
@@ -1078,6 +1080,15 @@ class MeetingProposalForm(forms.Form):
         widget=forms.Select(choices=TIME_CHOICES),
         help_text="Latest time each day",
     )
+    closes_at = forms.DateTimeField(
+        required=True,
+        error_messages={
+            "required": "Response deadline is required.",
+            "invalid": "Please enter a valid date and time.",
+        },
+        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        help_text="When availability responses close",
+    )
 
     def __init__(  # type: ignore[no-untyped-def]
         self,
@@ -1122,6 +1133,24 @@ class MeetingProposalForm(forms.Form):
             raise ValidationError(msg)
 
         return date_start
+
+    def clean_closes_at(self) -> datetime:
+        """Validate that the response deadline is in the future.
+
+        Returns:
+            The cleaned closes_at datetime.
+
+        Raises:
+            ValidationError: If the deadline is in the past.
+        """
+        closes_at = self.cleaned_data["closes_at"]
+        now = timezone.now()
+
+        if closes_at <= now:
+            msg = "Response deadline must be in the future."
+            raise ValidationError(msg)
+
+        return closes_at
 
     def clean(self) -> dict[str, Any]:
         """Validate the date and time ranges.
