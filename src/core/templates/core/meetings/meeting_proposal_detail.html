@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load meeting_tags partials %}
+{% load meeting_tags %}
 {% block content %}
     <div class="flex justify-between items-center">
         <c-page-header back_text="{{ book_club.name }}" back_url="{% url 'book_club_detail' book_club.id %}#meetings" subtitle="Mark your availability for the upcoming meeting" title="{{ proposal.title }}">
