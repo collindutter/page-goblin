@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load partials %}
 {% block content %}
-    <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="{{ poll.display_title|default:'Book Poll' }}" title="Book Options" subtitle="
+    <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="{{ book_club.name }}" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
     {% if is_closed %}
         This book poll is closed and can no longer be modified
     {% else %}
@@ -52,6 +52,27 @@
             </div>
         </div>
     {% endif %}
+    {# Add Option Card - only show during suggestion phase and when members are selected for PICK_X polls #}
+    {% if is_accepting_suggestions %}
+        {# For PICK_X polls, only show add form if members have been selected #}
+        {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and not selected_suggestors %}
+            {# Don't show add form - the warning alert in poll_manage.html will guide user to select members #}
+        {% else %}
+            <div class="flex flex-col gap-4">
+                <h2 class="text-2xl font-bold">Add Book Option</h2>
+                <form id="add-option-form"
+                      method="post"
+                      action="{% url 'add_poll_option' book_club.id poll.id %}">
+                    {% csrf_token %}
+                    {{ option_form }}
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">Add Book</button>
+                    </div>
+                </form>
+            </div>
+        {% endif %}
+    {% endif %}
+    <h2 class="text-2xl font-bold">Book Options</h2>
     {# Current Options #}
     {% if options_with_forms %}
         <ul class="shadow list bg-base-100 rounded-box"
@@ -119,7 +140,6 @@
     {% if request.GET.new != "true" and is_accepting_suggestions %}
         <div class="flex flex-col gap-4">
             <h2 class="text-2xl font-bold">Update Book Poll Times</h2>
-            <p class="text-sm opacity-70">Current time: {{ current_utc_time|date:"M d, Y g:i A" }}</p>
             <form method="post"
                   id="update-closing-time-form"
                   data-on:submit="@post('{% url 'poll_update_closing_time' book_club.id poll.id %}', {contentType: 'form'})">
@@ -130,26 +150,6 @@
                 </div>
             </form>
         </div>
-    {% endif %}
-    {# Add Option Card - only show during suggestion phase and when members are selected for PICK_X polls #}
-    {% if is_accepting_suggestions %}
-        {# For PICK_X polls, only show add form if members have been selected #}
-        {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and not selected_suggestors %}
-            {# Don't show add form - the warning alert in poll_manage.html will guide user to select members #}
-        {% else %}
-            <div class="flex flex-col gap-4">
-                <h2 class="text-2xl font-bold">Add Book Option</h2>
-                <form id="add-option-form"
-                      method="post"
-                      action="{% url 'add_poll_option' book_club.id poll.id %}">
-                    {% csrf_token %}
-                    {{ option_form }}
-                    <div class="mt-4">
-                        <button type="submit" class="btn btn-primary">Add Book</button>
-                    </div>
-                </form>
-            </div>
-        {% endif %}
     {% endif %}
     {# End Poll Early - only show during voting phase with votes #}
     {% if is_active and poll.votes.count > 0 %}
@@ -162,11 +162,14 @@
     {% endif %}
     {# Cancel Poll - show at bottom for non-closed polls #}
     {% if not is_closed %}
-        <form method="post"
-              action="{% url 'poll_cancel' book_club.id poll.id %}"
-              onsubmit="return confirm('Are you sure you want to cancel this book poll? This cannot be undone.');">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-error">Cancel Book Poll</button>
-        </form>
+        <div class="flex flex-col gap-3">
+            <h2 class="text-2xl font-bold">Danger Zone</h2>
+            <form method="post"
+                  action="{% url 'poll_cancel' book_club.id poll.id %}"
+                  onsubmit="return confirm('Are you sure you want to cancel this book poll? This cannot be undone.');">
+                {% csrf_token %}
+                <button type="submit" class="w-full btn btn-error">Cancel Book Poll</button>
+            </form>
+        </div>
     {% endif %}
 {% endblock content %}
