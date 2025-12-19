@@ -1,0 +1,36 @@
+{# Bad Standing Restrictions - Checkboxes for voting and suggesting restrictions #}
+<div class="form-control">
+    <label class="label">
+        <span class="font-semibold label-text">Bad Standing Restrictions</span>
+    </label>
+    <div class="p-4 rounded-lg bg-base-200">
+        <div class="flex items-start">
+            <label class="flex gap-3 items-start cursor-pointer">
+                {{ voting_field }}
+                <div>
+                    <span class="label-text">{{ voting_field.label }}</span>
+                    <p class="text-xs opacity-70">{{ voting_field.help_text }}</p>
+                </div>
+            </label>
+        </div>
+        <div class="flex items-start">
+            <label class="flex gap-3 items-start cursor-pointer">
+                {{ suggesting_field }}
+                <div>
+                    <span class="label-text">{{ suggesting_field.label }}</span>
+                    <p class="text-xs opacity-70">{{ suggesting_field.help_text }}</p>
+                </div>
+            </label>
+        </div>
+        {% if voting_field.errors %}
+            <label class="label">
+                <span class="label-text-alt text-error">{{ voting_field.errors.0 }}</span>
+            </label>
+        {% endif %}
+        {% if suggesting_field.errors %}
+            <label class="label">
+                <span class="label-text-alt text-error">{{ suggesting_field.errors.0 }}</span>
+            </label>
+        {% endif %}
+    </div>
+</div>
