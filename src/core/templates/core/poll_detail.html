@@ -46,21 +46,6 @@
                             </p>
                         {% endif %}
                     </div>
-                    {# Vote Statistics #}
-                    {% if total_votes %}
-                        <div class="flex gap-2 justify-center items-center mx-auto max-w-md">
-                            <div class="py-3 px-4 shadow-sm bg-base-100/80 rounded-box">
-                                <div class="text-xs opacity-70">First-Choice Votes</div>
-                                <div class="text-2xl font-bold text-success">{{ winner_votes }}</div>
-                                <div class="text-xs opacity-60">out of {{ total_votes }} total</div>
-                            </div>
-                            <div class="py-3 px-4 shadow-sm bg-base-100/80 rounded-box">
-                                <div class="text-xs opacity-70">Vote Share</div>
-                                <div class="text-2xl font-bold text-success">{{ winner_percentage|floatformat:1 }}%</div>
-                                <div class="text-xs opacity-60">of all votes</div>
-                            </div>
-                        </div>
-                    {% endif %}
                     {# External Link #}
                     {% if winner.book.url %}
                         <a href="{{ winner.book.url }}"
