@@ -542,13 +542,12 @@ def leave_book_club_view(request: HttpRequest, book_club_id: UUID) -> HttpRespon
     return redirect("index")
 
 
-def _handle_rating_update(  # noqa: PLR0913
+def _handle_rating_update(
     request: HttpRequest,
     book_club: BookClub,
     user: User,
     rating_value: float,
     rating_scale: str,
-    current_book_meeting: Meeting | None,
 ) -> None:
     """Handle creating or updating a book rating.
 
@@ -558,7 +557,6 @@ def _handle_rating_update(  # noqa: PLR0913
         user: The user rating the book
         rating_value: The rating value
         rating_scale: The rating scale (five_star or ten_point)
-        current_book_meeting: Optional associated meeting
     """
     # Format rating for display (remove .0 for whole numbers)
     rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
@@ -570,7 +568,6 @@ def _handle_rating_update(  # noqa: PLR0913
         user=user,
         rating_value=rating_value,
         rating_scale=rating_scale,
-        meeting=current_book_meeting,
     )
     book_title = book_club.current_book.title  # type: ignore[union-attr]
     if created:
@@ -646,22 +643,12 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: UUID) ->
                     if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT
                     else BookClubRating.RatingScale.FIVE_STAR
                 )
-                # Try to find a meeting for the current book (for association, but not required)
-                current_book_meeting = (
-                    Meeting.objects.filter(
-                        book_club=book_club,
-                        book=book_club.current_book,
-                    )
-                    .order_by("-meeting_at")
-                    .first()
-                )
                 _handle_rating_update(
                     request,
                     book_club,
                     request.user,  # type: ignore[arg-type]
                     rating_value,
                     rating_scale,
-                    current_book_meeting,  # type: ignore[arg-type]
                 )
 
     # Return updated overview content
@@ -839,14 +826,13 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -
     )
     max_val = 10 if rating_scale == BookClubRating.RatingScale.TEN_POINT else 5
 
-    # Create or update the rating (with meeting association)
+    # Create or update the rating
     _rating, created = BookClubRating.objects.create_or_update_rating(
         book=meeting.book,
         book_club=book_club,
         user=request.user,  # type: ignore[arg-type]
         rating_value=rating_value,
         rating_scale=rating_scale,
-        meeting=meeting,  # Associate with this specific meeting
     )
 
     # Format rating for display (remove .0 for whole numbers)
