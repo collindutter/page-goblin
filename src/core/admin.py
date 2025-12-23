@@ -261,16 +261,6 @@ class BookClubPollVoteOptionAdmin(admin.ModelAdmin):
         return obj.option.book.title
 
 
-class BookClubRatingInline(admin.TabularInline):
-    """Inline admin for BookClubRating."""
-
-    model = models.BookClubRating
-    extra = 0
-    fields = ["rated_by_user", "rating", "created_at"]
-    readonly_fields = ["created_at"]
-    autocomplete_fields = ["rated_by_user"]
-
-
 @admin.register(models.Meeting)
 class MeetingAdmin(admin.ModelAdmin):
     """Admin interface for Meeting model."""
@@ -280,7 +270,6 @@ class MeetingAdmin(admin.ModelAdmin):
     search_fields = ["book_club__name", "book__title", "meeting_location"]
     autocomplete_fields = ["book_club", "in_charge_user", "book", "proposal"]
     date_hierarchy = "meeting_at"
-    inlines = [BookClubRatingInline]
 
 
 @admin.register(models.MeetingProposal)
@@ -310,15 +299,8 @@ class MeetingAvailabilityAdmin(admin.ModelAdmin):
 class BookClubRatingAdmin(admin.ModelAdmin):
     """Admin interface for BookClubRating model."""
 
-    list_display = ["book_club", "book", "rated_by_user", "rating", "get_meeting", "created_at"]
+    list_display = ["book_club", "book", "rated_by_user", "rating", "created_at"]
     list_filter = ["book_club", "rating", "created_at"]
     search_fields = ["rated_by_user__username", "book__title", "book_club__name"]
-    autocomplete_fields = ["book_club", "book", "meeting", "rated_by_user"]
+    autocomplete_fields = ["book_club", "book", "rated_by_user"]
     readonly_fields = ["created_at"]
-
-    @admin.display(description="Meeting")
-    def get_meeting(self, obj: models.BookClubRating) -> str:
-        """Display meeting info if associated."""
-        if obj.meeting:
-            return f"{obj.meeting.book.title} - {obj.meeting.meeting_at.strftime('%Y-%m-%d')}"
-        return "No meeting"

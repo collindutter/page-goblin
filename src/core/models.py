@@ -10,6 +10,7 @@ import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, Self
+from uuid import UUID
 
 from actstream import action
 from calendar_link import CalendarEvent, CalendarGenerator
@@ -477,43 +478,36 @@ class BookClub(TimestampedModel):
     def get_reading_history(self) -> list[dict]:
         """Get the reading history for this book club with member ratings.
 
-        Returns a list of books that have had meetings, ordered by most recent meeting first.
-        Each entry includes the book, meeting date, and all member ratings.
+        Returns a list of books that have been read (closed_at is set), ordered by
+        most recently closed first. Each entry includes the book, closed date, and ratings.
 
         Returns:
             List of dicts with keys:
                 - book: Book instance
-                - meeting: Meeting instance
-                - meeting_date: datetime of the meeting
+                - history_entry: BookClubCurrentBookHistory instance
+                - closed_at: datetime when the book stopped being current
+                - set_at: datetime when the book became current
                 - ratings: List of dicts with 'user' and 'rating' keys (None if not rated)
                 - average_rating: Average of all ratings (None if no ratings)
         """
-        # Get all past meetings for this book club, ordered by most recent first
-        past_meetings = (
-            Meeting.objects.filter(
-                book_club=self,
-                meeting_at__lte=timezone.now(),
-            )
-            .select_related("book", "in_charge_user")
-            .prefetch_related(
-                models.Prefetch(
-                    "ratings",
-                    queryset=BookClubRating.objects.select_related("rated_by_user"),
-                ),
-            )
-            .order_by("-meeting_at")
+        # Get all closed history entries (books that are no longer current)
+        history_entries = (
+            self.current_book_history.filter(closed_at__isnull=False).select_related("book").order_by("-closed_at")
         )
 
+        # Get all ratings for this book club, grouped by book
+        ratings_by_book: dict[UUID, list[BookClubRating]] = {}
+        for rating in BookClubRating.objects.filter(book_club=self).select_related("rated_by_user"):
+            book_id = rating.book_id
+            if book_id not in ratings_by_book:
+                ratings_by_book[book_id] = []
+            ratings_by_book[book_id].append(rating)
+
         history = []
-        for meeting in past_meetings:
-            # Get all ratings for this meeting
-            ratings_data = [
-                {
-                    "user": rating.rated_by_user,
-                    "rating": rating.rating,
-                }
-                for rating in meeting.ratings.all()
-            ]
+        for entry in history_entries:
+            # Get ratings for this book
+            book_ratings = ratings_by_book.get(entry.book_id, [])
+            ratings_data = [{"user": rating.rated_by_user, "rating": rating.rating} for rating in book_ratings]
 
             # Calculate average rating (only from users who provided a rating)
             ratings_with_values = [r["rating"] for r in ratings_data if r["rating"] is not None]
@@ -521,9 +515,10 @@ class BookClub(TimestampedModel):
 
             history.append(
                 {
-                    "book": meeting.book,
-                    "meeting": meeting,
-                    "meeting_date": meeting.meeting_at,
+                    "book": entry.book,
+                    "history_entry": entry,
+                    "closed_at": entry.closed_at,
+                    "set_at": entry.set_at,
                     "ratings": ratings_data,
                     "average_rating": average_rating,
                 },
@@ -3746,7 +3741,6 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         book: Book,
         book_club: BookClub,
         user: User,
-        meeting: Meeting | None = None,
     ) -> BookClubRating:
         """Mark a book as not read for a user, clearing any existing rating.
 
@@ -3754,7 +3748,6 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             book: The book to mark as not read.
             book_club: The book club context.
             user: The user marking the book as not read.
-            meeting: Optional meeting to associate with (for historical context).
 
         Returns:
             The created or updated rating instance.
@@ -3762,8 +3755,6 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
         if existing:
             existing.rating = None
-            if meeting and not existing.meeting:
-                existing.meeting = meeting
             existing.save()
             action.send(
                 user,
@@ -3776,7 +3767,6 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         rating = self.create(
             book_club=book_club,
             book=book,
-            meeting=meeting,
             rated_by_user=user,
             rating=None,
         )
@@ -3791,14 +3781,13 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
 
         return rating
 
-    def create_or_update_rating(  # noqa: PLR0913
+    def create_or_update_rating(
         self,
         book: Book,
         book_club: BookClub,
         user: User,
         rating_value: float,
         rating_scale: str,
-        meeting: Meeting | None = None,
     ) -> tuple[BookClubRating, bool]:
         """Create or update a rating for a book.
 
@@ -3808,7 +3797,6 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             user: The user providing the rating.
             rating_value: The rating value.
             rating_scale: The rating scale used (five_star or ten_point).
-            meeting: Optional meeting to associate with (for historical context).
 
         Returns:
             Tuple of (rating, created) where created is True if a new rating was created.
@@ -3818,9 +3806,6 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         if existing:
             existing.rating = rating_value
             existing.rating_scale = rating_scale
-            # Update meeting association if provided and not already set
-            if meeting and not existing.meeting:
-                existing.meeting = meeting
             existing.save()
             # Log activity for updated rating
             action.send(
@@ -3834,7 +3819,6 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         rating = self.create(
             book_club=book_club,
             book=book,
-            meeting=meeting,
             rated_by_user=user,
             rating=rating_value,
             rating_scale=rating_scale,
@@ -3852,10 +3836,8 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
 class BookClubRating(models.Model):
     """User rating for a book within a book club.
 
-    The rating can be associated with a specific meeting, or can exist
-    independently to track personal reading progress. The rating field can
-    be null, which indicates the user didn't read the book. When rating is
-    set, it must be within the valid range for the rating scale (0.5-5.0
+    Ratings are tied to books while they are current. When rating is set,
+    it must be within the valid range for the rating scale (0.5-5.0
     for stars, 0-10 for numeric) with a maximum of one decimal place.
     """
 
@@ -3880,13 +3862,6 @@ class BookClubRating(models.Model):
         "Book",
         on_delete=models.CASCADE,
         related_name="book_club_ratings",
-    )
-    meeting = models.ForeignKey(
-        Meeting,
-        on_delete=models.SET_NULL,
-        related_name="ratings",
-        null=True,
-        blank=True,
     )
     rated_by_user = models.ForeignKey(
         User,
