@@ -460,19 +460,21 @@ class BookClub(TimestampedModel):
         return self, previous_book
 
     def get_available_books_for_override(self) -> models.QuerySet[Book]:
-        """Get books that appeared in past polls for this club.
+        """Get books that can be selected as current book for this club.
 
-        Returns books that can be selected for manual override, ordered by
-        most recent poll appearance.
+        Returns books from polls or reading history that can be selected for
+        manual override. This allows admins to re-open ratings for previously
+        read books by setting them as current again.
 
         Returns:
-            QuerySet of Book objects that appeared in this club's polls.
+            QuerySet of Book objects from polls or reading history.
         """
-        return (
-            Book.objects.filter(poll_options__poll__book_club=self)
-            .distinct()
-            .order_by("-poll_options__poll__poll_closes_at")
-        )
+        # Get books from polls
+        poll_books = Book.objects.filter(poll_options__poll__book_club=self)
+        # Get books from reading history
+        history_books = Book.objects.filter(book_club_history__book_club=self)
+        # Combine and deduplicate
+        return (poll_books | history_books).distinct().order_by("title")
 
     def get_current_book_history(self) -> models.QuerySet[BookClubCurrentBookHistory]:
         """Get the history of current book changes with eager loading.
