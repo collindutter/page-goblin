@@ -1,5 +1,6 @@
 """Smoke tests for meeting views."""
 
+import json
 from http import HTTPStatus
 
 import pytest
@@ -273,6 +274,23 @@ class TestMeetingProposalAvailabilityUpdateView:
         )
         response = client.post(url, data={})
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND, HTTPStatus.BAD_REQUEST)
+
+    def test_empty_datetimes_returns_400(self, client, user, book_club, meeting_proposal):
+        """Test that empty datetimes returns 400 without server error logging."""
+        client.force_login(user)
+        url = reverse(
+            "meeting_proposal_availability_update",
+            kwargs={"book_club_id": book_club.id, "proposal_id": meeting_proposal.id},
+        )
+        # Send Datastar signals with empty datetimes
+        response = client.post(
+            url,
+            data=json.dumps({"datetimes": []}),
+            content_type="application/json",
+        )
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        response_data = response.json()
+        assert "error" in response_data
 
 
 @pytest.mark.smoke
