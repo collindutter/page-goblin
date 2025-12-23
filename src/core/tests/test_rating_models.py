@@ -56,8 +56,10 @@ class TestSetCurrentBook:
 
         history = BookClubCurrentBookHistory.objects.filter(book_club=book_club)
         assert history.count() == 1
-        assert history.first().book == book
-        assert history.first().closed_at is None
+        entry = history.first()
+        assert entry is not None
+        assert entry.book == book
+        assert entry.closed_at is None
 
     def test_closes_previous_book_history_entry(self, book_club, book, second_book, user):
         """Test that setting a new current book closes the previous book's history entry."""
