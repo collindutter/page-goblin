@@ -94,7 +94,7 @@ urlpatterns = [
         name="current_book_rating",
     ),
     path(
-        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/rate/",
+        "book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/rate/",
         rate_book_view,
         name="rate_book",
     ),
