@@ -11,7 +11,7 @@ if [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; then
 fi
 
 echo "Compiling css..."
-./node_modules/.bin/tailwindcss -i src/css/input.css -o ./src/static/src/output.css
+./node_modules/.bin/tailwindcss -i src/css/input.css -o ./src/static/src/output.css --minify
 echo "Compressing static files..."
 ./.venv/bin/python src/manage.py compress --force
 echo "Collecting static files..."
