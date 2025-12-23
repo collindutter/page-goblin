@@ -27,7 +27,7 @@
                     </select>
                     <button type="button"
                             class="btn btn-primary"
-                            data-on:click="@patch('{% url 'book_club_detail' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                            data-on:click="{% if current_book %}if ($current_book !== '{{ current_book.id }}' && !confirm('Setting a new book as current will close ratings for \'{{ current_book.title|escapejs }}\'. Members who haven\\'t rated will be marked as didn\\'t rate. Continue?')) return;{% endif %} @patch('{% url 'book_club_detail' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                         Save
                     </button>
                 </div>
