@@ -2,7 +2,7 @@
     {# Action Items #}
     <div class="flex flex-col gap-3">
         <h2 class="text-xl font-semibold">Action Items</h2>
-        {% if active_polls or open_proposals or unrated_meetings %}
+        {% if active_polls or open_proposals or has_unrated_current_book %}
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
                 {% for poll in active_polls %}
@@ -34,18 +34,18 @@
                            class="btn btn-sm">Respond Now</a>
                     </div>
                 {% endfor %}
-                {# Unrated Books #}
-                {% for meeting in unrated_meetings %}
+                {# Unrated Current Book #}
+                {% if has_unrated_current_book %}
                     <div class="shadow-sm alert alert-success">
                         <i class="fa-solid fa-star fa-xl shrink-0"></i>
                         <div class="flex-1">
-                            <h3 class="font-bold">{{ meeting.book.title }}</h3>
+                            <h3 class="font-bold">{{ current_book.title }}</h3>
                             <div class="text-xs">Ready to rate</div>
                         </div>
-                        <a href="{% url 'book_detail' book_club.id meeting.book.id %}"
+                        <a href="{% url 'book_detail' book_club.id current_book.id %}"
                            class="btn btn-sm">Rate Now</a>
                     </div>
-                {% endfor %}
+                {% endif %}
             </div>
         {% else %}
             <div class="shadow-sm bg-base-100 alert">

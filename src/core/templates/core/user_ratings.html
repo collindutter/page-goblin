@@ -8,7 +8,7 @@
                     <tr>
                         <th>Book</th>
                         <th>Book Club</th>
-                        <th>Meeting Date</th>
+                        <th>Rated on</th>
                         <th>Rating</th>
                     </tr>
                 </thead>
@@ -16,18 +16,18 @@
                     {% for rating in ratings %}
                         <tr>
                             <td>
-                                <div class="font-medium">{{ rating.meeting.book.title }}</div>
-                                {% if rating.meeting.book.author %}
-                                    <div class="text-sm opacity-70">by {{ rating.meeting.book.author }}</div>
-                                {% endif %}
+                                <a href="{% url 'book_detail' rating.book_club.id rating.book.id %}"
+                                   class="link link-hover link-primary">
+                                    <div class="font-medium">{{ rating.book.title }}</div>
+                                    {% if rating.book.author %}<div class="text-sm opacity-70">by {{ rating.book.author }}</div>{% endif %}
+                                </a>
                             </td>
                             <td>
-                                <a href="{% url 'book_club_detail' rating.meeting.book_club.id %}"
-                                   class="link link-hover link-primary">{{ rating.meeting.book_club.name }}</a>
+                                <a href="{% url 'book_club_detail' rating.book_club.id %}"
+                                   class="link link-hover link-primary">{{ rating.book_club.name }}</a>
                             </td>
                             <td>
-                                <div>{{ rating.meeting.meeting_at|date:"M d, Y" }}</div>
-                                <div class="text-xs opacity-60">{{ rating.meeting.meeting_at|date:"g:i A" }}</div>
+                                <div>{{ rating.created_at|date:"M d, Y" }}</div>
                             </td>
                             <td>
                                 {% if rating.rating %}
@@ -36,20 +36,7 @@
                                         {{ rating.rating_display }}
                                     </span>
                                 {% else %}
-                                    <form method="post"
-                                          action="{% url 'rate_book' rating.meeting.book_club.id rating.meeting.id %}"
-                                          class="flex gap-2 items-center">
-                                        {% csrf_token %}
-                                        <input type="number"
-                                               name="rating"
-                                               min="0.5"
-                                               max="5"
-                                               step="0.1"
-                                               placeholder="Rating"
-                                               class="w-20 input input-sm input-bordered"
-                                               required />
-                                        <button type="submit" class="btn btn-primary btn-sm">Rate</button>
-                                    </form>
+                                    <span class="text-sm opacity-60">Not rated</span>
                                 {% endif %}
                             </td>
                         </tr>
@@ -61,7 +48,7 @@
         <div class="py-12 text-center">
             <h3 class="text-lg font-semibold opacity-70">No Ratings Yet</h3>
             <p class="mt-2 text-sm opacity-50">
-                You haven't rated any books yet. After your book club meetings, you can rate books on a scale from 0.5 to 5!
+                You haven't rated any books yet. You can rate books while they're the current book in your club!
             </p>
             <div class="mt-4">
                 <a href="{% url 'index' %}" class="btn btn-primary">Go to Dashboard</a>
