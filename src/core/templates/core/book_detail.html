@@ -24,7 +24,10 @@
                     <span class="text-sm opacity-70">({{ ratings_count }} rating{{ ratings_count|pluralize }})</span>
                 </div>
             {% else %}
-                <p class="text-sm opacity-70">No ratings yet</p>
+                <p class="text-sm opacity-70">
+                    No ratings
+                    {% if is_current_book %}yet{% endif %}
+                </p>
             {% endif %}
             {% if is_current_book %}
                 {% if user_rating.rating %}
