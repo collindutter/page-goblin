@@ -3747,51 +3747,6 @@ class MeetingAvailability(models.Model):
 class BookClubRatingManager(models.Manager["BookClubRating"]):
     """Custom manager for BookClubRating."""
 
-    def mark_did_not_read(
-        self,
-        book: Book,
-        book_club: BookClub,
-        user: User,
-    ) -> BookClubRating:
-        """Mark a book as not read for a user, clearing any existing rating.
-
-        Args:
-            book: The book to mark as not read.
-            book_club: The book club context.
-            user: The user marking the book as not read.
-
-        Returns:
-            The created or updated rating instance.
-        """
-        existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
-        if existing:
-            existing.rating = None
-            existing.save()
-            action.send(
-                user,
-                verb="didn't read",
-                target=book,
-                action_object=book_club,
-            )
-            return existing
-
-        rating = self.create(
-            book_club=book_club,
-            book=book,
-            rated_by_user=user,
-            rating=None,
-        )
-
-        # Log activity
-        action.send(
-            user,
-            verb="didn't read",
-            target=book,
-            action_object=book_club,
-        )
-
-        return rating
-
     def create_or_update_rating(
         self,
         book: Book,
