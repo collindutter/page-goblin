@@ -477,7 +477,14 @@ def poll_toggle_selection_mode_view(
     config = book_club.get_configuration()
     if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
         messages.error(request, "This book poll does not require member selection.")
-        return TemplateResponse(request, "core/poll_select_suggestors.html", {})
+        return TemplateResponse(
+            request,
+            "core/poll_select_suggestors.html",
+            {
+                "book_club": book_club,
+                "poll": poll,
+            },
+        )
 
     # Parse JSON body
     try:
@@ -559,7 +566,14 @@ def poll_suggestor_toggle_view(
     config = book_club.get_configuration()
     if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
         messages.error(request, "This book poll does not require member selection.")
-        return TemplateResponse(request, "core/poll_select_suggestors.html", {})
+        return TemplateResponse(
+            request,
+            "core/poll_select_suggestors.html",
+            {
+                "book_club": book_club,
+                "poll": poll,
+            },
+        )
 
     # Get eligible members
     eligible_members = _get_eligible_members_for_poll(book_club)

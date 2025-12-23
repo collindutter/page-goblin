@@ -27,6 +27,7 @@ All development commands use mise as the task runner:
 - `mise run format` - Format code (ruff, djlint, rustywind for Tailwind classes)
 - `mise run fix` - Auto-fix linting issues
 - `mise run check` - Run all checks (ruff + pyright)
+- `mise run test` - Run all tests
 
 
 ## Architecture Patterns
