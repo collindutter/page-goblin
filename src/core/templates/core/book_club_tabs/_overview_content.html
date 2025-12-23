@@ -11,6 +11,11 @@
                             <i class="fa-solid fa-file-lines fa-xl shrink-0"></i>
                             <div class="flex-1">
                                 <h3 class="font-bold">{{ poll.title|default:"Book Poll" }}</h3>
+                                {% if poll.has_started %}
+                                    <div class="text-xs">Vote by {{ poll.poll_closes_at|date:"n/j g:iA"|lower }}</div>
+                                {% else %}
+                                    <div class="text-xs">Suggest by {{ poll.poll_opens_at|date:"n/j g:iA"|lower }}</div>
+                                {% endif %}
                             </div>
                             {% if poll.has_started %}
                                 <a href="{% url 'poll_detail' book_club.id poll.id %}"
@@ -28,7 +33,7 @@
                         <i class="fa-solid fa-calendar-days fa-xl shrink-0"></i>
                         <div class="flex-1">
                             <h3 class="font-bold">{{ proposal.title }}</h3>
-                            <div class="text-xs">Mark your availability</div>
+                            <div class="text-xs">Respond by {{ proposal.closes_at|date:"n/j g:iA"|lower }}</div>
                         </div>
                         <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
                            class="btn btn-sm">Respond Now</a>
