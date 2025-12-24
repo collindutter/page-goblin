@@ -2,7 +2,7 @@
     {# Action Items #}
     <div class="flex flex-col gap-3">
         <h2 class="text-xl font-semibold">Action Items</h2>
-        {% if active_polls or open_proposals or has_unrated_current_book %}
+        {% if active_polls or open_proposals or has_unrated_current_book or most_recent_closed_poll %}
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
                 {% for poll in active_polls %}
@@ -39,6 +39,18 @@
                            class="btn btn-sm">Respond Now</a>
                     </div>
                 {% endfor %}
+                {# Recently Closed Poll - View Results #}
+                {% if most_recent_closed_poll %}
+                    <div class="shadow-sm alert alert-info">
+                        <i class="fa-solid fa-square-poll-vertical fa-xl shrink-0"></i>
+                        <div class="flex-1">
+                            <h3 class="font-bold">{{ most_recent_closed_poll.title|default:"Book Poll" }}</h3>
+                            <div class="text-xs">Results available</div>
+                        </div>
+                        <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}"
+                           class="btn btn-sm">View Results</a>
+                    </div>
+                {% endif %}
                 {# Unrated Current Book #}
                 {% if has_unrated_current_book %}
                     <div class="shadow-sm alert alert-success">
