@@ -616,7 +616,7 @@ class BookClub(TimestampedModel):
 
         current_book = book_club_with_config.current_book
 
-        # Get most recent closed poll (last 24 hours, excluding cancelled)
+        # Get most recent closed poll (last 24 hours, excluding canceled)
         most_recent_closed_poll = (
             BookClubPoll.objects.filter(book_club=self, status=BookClubPoll.Status.CLOSED)
             .recently_closed(hours=24)
@@ -2295,10 +2295,10 @@ class BookClubPollQuerySet(models.QuerySet):
         )
 
     def closed(self) -> Self:
-        """Filter to closed polls (including cancelled polls).
+        """Filter to closed polls (including canceled polls).
 
         Returns:
-            Filtered queryset of polls that have closed or been cancelled.
+            Filtered queryset of polls that have closed or been canceled.
         """
         return self.filter(status__in=[BookClubPoll.Status.CLOSED, BookClubPoll.Status.CANCELLED])
 
@@ -2518,7 +2518,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
 
         Returns:
             Queryset of closed polls ordered by poll_closes_at descending.
-            Excludes cancelled polls.
+            Excludes canceled polls.
         """
         return (
             self.get_queryset()
@@ -2737,24 +2737,24 @@ class BookClubPoll(TimestampedModel):
         """
         return self.status in (self.Status.CLOSED, self.Status.CANCELLED)
 
-    def is_cancelled(self) -> bool:
-        """Check if the poll has been cancelled.
+    def is_canceled(self) -> bool:
+        """Check if the poll has been canceled.
 
         Returns:
-            True if the poll has been cancelled, False otherwise.
+            True if the poll has been canceled, False otherwise.
         """
         return self.status == self.Status.CANCELLED
 
     def should_auto_cancel(self) -> bool:
-        """Check if the poll should be auto-cancelled.
+        """Check if the poll should be auto-canceled.
 
-        A poll should be auto-cancelled if:
+        A poll should be auto-canceled if:
         - The voting period has started (poll_opens_at has passed)
         - There are no options to vote on
         - The poll is still in DRAFT status
 
         Returns:
-            True if the poll should be auto-cancelled, False otherwise.
+            True if the poll should be auto-canceled, False otherwise.
         """
         now = timezone.now()
         return self.status == self.Status.DRAFT and now >= self.poll_opens_at and not self.options.exists()
@@ -2770,31 +2770,31 @@ class BookClubPoll(TimestampedModel):
         # Log activity
         action.send(
             self.owned_by_user,
-            verb="cancelled book poll (no options)",
+            verb="canceled book poll (no options)",
             target=self,
             action_object=self.book_club,
         )
 
     def check_and_auto_cancel(self) -> bool:
-        """Check if poll should be auto-cancelled and cancel it if needed.
+        """Check if poll should be auto-canceled and cancel it if needed.
 
         Returns:
-            True if the poll was auto-cancelled, False otherwise.
+            True if the poll was auto-canceled, False otherwise.
         """
         if self.should_auto_cancel():
             self.auto_cancel()
             return True
         return False
 
-    def cancel_poll(self, cancelled_by_user: User) -> None:
+    def cancel_poll(self, canceled_by_user: User) -> None:
         """Cancel the poll manually (admin action).
 
         This method allows admins to manually cancel a poll before it closes.
         Can only cancel DRAFT or ACTIVE polls. CLOSED or already CANCELLED polls
-        cannot be cancelled.
+        cannot be canceled.
 
         Args:
-            cancelled_by_user: The user who is cancelling the poll.
+            canceled_by_user: The user who is canceling the poll.
 
         Raises:
             ValueError: If the poll is already CLOSED or CANCELLED.
@@ -2808,8 +2808,8 @@ class BookClubPoll(TimestampedModel):
 
         # Log activity
         action.send(
-            cancelled_by_user,
-            verb="cancelled book poll",
+            canceled_by_user,
+            verb="canceled book poll",
             target=self,
             action_object=self.book_club,
         )
