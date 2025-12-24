@@ -318,13 +318,15 @@ class BookClub(TimestampedModel):
     def is_admin(self, user: User) -> bool:
         """Check if a user is an admin of this book club.
 
+        Uses django-guardian object-level permissions.
+
         Args:
             user: The user to check.
 
         Returns:
-            True if the user is an admin, False otherwise.
+            True if the user has manage_book_club permission, False otherwise.
         """
-        return self.memberships.filter(user=user, is_admin=True).exists()
+        return user.has_perm("core.manage_book_club", self)
 
     def get_membership(self, user: User) -> BookClubMembership | None:
         """Get the membership for a user, or None if not a member.
