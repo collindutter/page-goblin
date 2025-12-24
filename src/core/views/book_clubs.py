@@ -790,17 +790,27 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
 @require_POST
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def rate_book_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
-    """Rate any book from a past meeting.
+def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
+    """Rate the current book.
 
-    This allows users to rate books they've read from any meeting (not just the current book).
+    Books can only be rated while they are current. If the book is not current,
+    returns an error.
+
     Expects a 'rating' POST parameter with a value based on the book club's rating scale.
     Creates or updates a BookClubRating entry.
 
     Returns redirect to the referring page or book club detail page.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    book = get_object_or_404(Book, id=book_id)
+
+    # Check if the book can be rated (must be current)
+    if not book_club.can_rate_book(book):
+        messages.error(request, f"'{book.title}' is not the current book and cannot be rated.")
+        referer = request.META.get("HTTP_REFERER")
+        if referer:
+            return redirect(referer)
+        return redirect("book_club_detail", book_club_id=book_club_id)
 
     # Get rating scale from configuration
     config = book_club.get_configuration()
@@ -828,7 +838,7 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -
 
     # Create or update the rating
     _rating, created = BookClubRating.objects.create_or_update_rating(
-        book=meeting.book,
+        book=book,
         book_club=book_club,
         user=request.user,  # type: ignore[arg-type]
         rating_value=rating_value,
@@ -839,9 +849,9 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -
     rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
 
     if created:
-        messages.success(request, f"Rated '{meeting.book.title}' {rating_display}/{max_val}!")
+        messages.success(request, f"Rated '{book.title}' {rating_display}/{max_val}!")
     else:
-        messages.success(request, f"Updated your rating for '{meeting.book.title}' to {rating_display}/{max_val}!")
+        messages.success(request, f"Updated your rating for '{book.title}' to {rating_display}/{max_val}!")
 
     # Redirect back to the referring page
     referer = request.META.get("HTTP_REFERER")

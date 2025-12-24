@@ -365,6 +365,17 @@ class BookClub(TimestampedModel):
         """
         return getattr(self, "configuration", None)
 
+    def can_rate_book(self, book: Book) -> bool:
+        """Check if a book can be rated (must be the current book).
+
+        Args:
+            book: The book to check.
+
+        Returns:
+            True if the book is the current book and can be rated.
+        """
+        return self.current_book_id == book.id
+
     def set_current_book(
         self,
         book: Book,
