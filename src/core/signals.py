@@ -11,49 +11,20 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
+from django.db.models.signals import post_delete, pre_delete, pre_save
 from django.dispatch import receiver
 
 from core.models import BookClub, BookClubMembership, User
-from core.permissions import (
-    assign_admin_permissions,
-    assign_member_permissions,
-    revoke_admin_permissions,
-    revoke_all_permissions,
-)
+from core.permissions import revoke_all_permissions
 
 if TYPE_CHECKING:
     from typing import Any
 
 
-@receiver(post_save, sender=BookClubMembership)
-def handle_membership_saved(
-    sender: type[BookClubMembership],  # noqa: ARG001
-    instance: BookClubMembership,
-    created: bool,  # noqa: FBT001
-    **kwargs: Any,  # noqa: ANN401, ARG001
-) -> None:
-    """Assign permissions when a membership is created or updated.
-
-    Args:
-        sender: The model class (BookClubMembership).
-        instance: The membership instance that was saved.
-        created: True if this is a new membership.
-        **kwargs: Additional signal arguments.
-    """
-    if created:
-        # New membership - assign appropriate permissions
-        if instance.is_admin:
-            assign_admin_permissions(instance)
-        else:
-            assign_member_permissions(instance)
-    elif instance.is_admin:
-        # Existing membership updated - sync permissions with is_admin status
-        assign_admin_permissions(instance)
-    else:
-        # No longer admin - revoke manage permission and ensure view permission
-        revoke_admin_permissions(instance)
-        assign_member_permissions(instance)
+# Note: Permission assignment is now handled explicitly by model methods:
+# - BookClub.add_member() assigns permissions on membership creation
+# - BookClubMembership.grant_admin() and remove_admin() manage admin permissions
+# This signal is kept only for documentation and potential future use.
 
 
 @receiver(post_delete, sender=BookClubMembership)

@@ -48,11 +48,23 @@ class UserAdmin(admin.ModelAdmin):
 class BookClubMembershipAdmin(admin.ModelAdmin):
     """Admin interface for BookClubMembership model."""
 
-    list_display = ["user", "book_club", "is_admin", "status", "created_at"]
-    list_filter = ["is_admin", "status", "book_club"]
+    list_display = ["user", "book_club", "has_admin_permission", "status", "created_at"]
+    list_filter = ["status", "book_club"]
     search_fields = ["user__username", "book_club__name"]
     autocomplete_fields = ["user", "book_club"]
     readonly_fields = ["created_at", "updated_at"]
+
+    @admin.display(boolean=True, description="Is Admin")
+    def has_admin_permission(self, obj: models.BookClubMembership) -> bool:
+        """Check if the user has admin permission for this book club.
+
+        Args:
+            obj: The membership instance.
+
+        Returns:
+            True if the user has manage_book_club permission, False otherwise.
+        """
+        return obj.user.has_perm("core.manage_book_club", obj.book_club)
 
 
 @admin.register(models.MembershipStatusHistory)

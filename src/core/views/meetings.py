@@ -48,7 +48,7 @@ def is_book_club_admin(request: HttpRequest, book_club: BookClub) -> bool:
     """
     if not isinstance(request.user, User):
         return False
-    return book_club.is_admin(request.user)
+    return request.user.has_perm("core.manage_book_club", book_club)
 
 
 @require_GET
@@ -221,7 +221,7 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: UUID, propo
 
     # Handle DELETE request (admin only)
     if request.method == "DELETE":
-        if not book_club.is_admin(request.user):  # type: ignore[arg-type]
+        if not request.user.has_perm("core.manage_book_club", book_club):
             return HttpResponse("Forbidden", status=403)
 
         proposal_title = proposal.title

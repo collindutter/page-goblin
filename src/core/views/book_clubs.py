@@ -69,7 +69,7 @@ def _build_full_page_context(
     active_rotation = book_club.get_active_rotation()
     context["in_rotation_count"] = _add_rotation_status_to_members(members, active_rotation)
     context["members"] = members
-    context["add_member_form"] = AddMemberForm() if membership.is_admin else None
+    context["add_member_form"] = AddMemberForm() if request.user.has_perm("core.manage_book_club", book_club) else None
     context["status_choices"] = BookClubMembership.Status
 
     # Books tab context
@@ -90,7 +90,7 @@ def _build_full_page_context(
     context["proposals"] = proposals
 
     # Admin tab context (if admin)
-    if membership.is_admin:
+    if request.user.has_perm("core.manage_book_club", book_club):
         context["available_books"] = book_club.get_all_books().order_by("title")
 
     return context
@@ -105,7 +105,7 @@ def _handle_current_book_update(
     username = str(request.user)
 
     # Require admin permission
-    if not book_club.is_admin(request.user):  # type: ignore[arg-type]
+    if not request.user.has_perm("core.manage_book_club", book_club):
         messages.error(request, "You don't have permission to change the current book.")
         context = _build_full_page_context(request, book_club, membership)
         return TemplateResponse(request, "core/book_club_detail.html", context)
@@ -184,13 +184,13 @@ def book_club_detail_view(
     # Handle POST request - add member
     if request.method == "POST":
         # Admin-only check
-        if not membership.is_admin:
+        if not request.user.has_perm("core.manage_book_club", book_club):
             return HttpResponseForbidden("Admin permission required")
 
         form = AddMemberForm(request.POST, book_club=book_club)
         if form.is_valid():
             user = form.cleaned_data["username"]
-            book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
+            book_club.add_member(user, role="member", added_by_user=request.user)  # type: ignore[arg-type]
             messages.success(request, f"{user.username} added to the book club!")
 
         # Return partial update for datastar
@@ -307,7 +307,7 @@ def join_book_club_view(request: HttpRequest) -> HttpResponse:
         try:
             book_club.add_member(
                 user=request.user,  # type: ignore[arg-type]
-                is_admin=False,
+                role="member",
                 added_by_user=request.user,  # type: ignore[arg-type]
             )
             messages.success(request, f"You've joined '{book_club.name}'!")
@@ -360,7 +360,7 @@ def join_book_club_link_view(request: HttpRequest, shortcode: str) -> HttpRespon
     try:
         book_club.add_member(
             user=request.user,  # type: ignore[arg-type]
-            is_admin=False,
+            role="member",
             added_by_user=request.user,  # type: ignore[arg-type]
         )
         messages.success(request, f"You've joined '{book_club.name}'!")
@@ -669,7 +669,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     username = str(request.user)
-    membership = get_object_or_404(
+    get_object_or_404(
         BookClubMembership,
         user__username=username,
         book_club=book_club,
@@ -689,7 +689,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
         "core/book_club_books_list.html",
         {
             "book_club": book_club,
-            "is_admin": membership.is_admin,
+            "is_admin": request.user.has_perm("core.manage_book_club", book_club),
             "reading_history": reading_history,
         },
     )
@@ -713,7 +713,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     book_club = get_object_or_404(BookClub, id=book_club_id)
     book = get_object_or_404(Book, id=book_id)
     username = str(request.user)
-    membership = get_object_or_404(
+    get_object_or_404(
         BookClubMembership,
         user__username=username,
         book_club=book_club,
@@ -779,8 +779,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         {
             "book_club": book_club,
             "book": book,
-            "is_admin": membership.is_admin,
-            "is_current_book": is_current_book,
+            "is_admin": request.user.has_perm("core.manage_book_club", book_club),
             "meetings": meetings,
             "all_ratings": all_ratings,
             "average_rating": average_rating,
@@ -1293,7 +1292,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
         user__username=username,
         book_club=book_club,
     )
-    is_admin = membership.is_admin
+    is_admin = request.user.has_perm("core.manage_book_club", book_club)
 
     if request.method == "POST":
         # Admin-only check
@@ -1304,7 +1303,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
         form = AddMemberForm(request.POST, book_club=book_club)
         if form.is_valid():
             user = form.cleaned_data["username"]
-            book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
+            book_club.add_member(user, role="member", added_by_user=request.user)  # type: ignore[arg-type]
             messages.success(request, f"{user.username} added to the book club!")
 
         # Return partial update for datastar
@@ -1473,7 +1472,7 @@ def book_club_admin_view(request: HttpRequest, book_club_id: UUID) -> HttpRespon
     )
 
     # Admin-only check
-    if not membership.is_admin:
+    if not request.user.has_perm("core.manage_book_club", book_club):
         return HttpResponseForbidden("Admin permission required")
 
     context = _build_full_page_context(request, book_club, membership)

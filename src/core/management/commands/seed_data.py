@@ -203,21 +203,28 @@ class Command(BaseCommand):
 
         # Add superuser as member if they're not already the admin
         if superuser and superuser != admin_user:
-            BookClubMembership.objects.create(
+            from core.permissions import assign_member_permissions  # noqa: PLC0415
+
+            membership = BookClubMembership.objects.create(
                 user=superuser,
                 book_club=book_club,
-                is_admin=False,
             )
+            assign_member_permissions(membership)
 
         # Add additional members (some as admins)
         start_index = 0 if admin_user == superuser else 1
         for i, member in enumerate(members[start_index:], start=1):
-            is_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
-            BookClubMembership.objects.create(
+            from core.permissions import assign_admin_permissions, assign_member_permissions  # noqa: PLC0415
+
+            should_be_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            membership = BookClubMembership.objects.create(
                 user=member,
                 book_club=book_club,
-                is_admin=is_admin,
             )
+            if should_be_admin:
+                assign_admin_permissions(membership)
+            else:
+                assign_member_permissions(membership)
 
         # Build full members list for voting/rating
         if superuser:
@@ -291,11 +298,13 @@ class Command(BaseCommand):
 
         # Add superuser as admin if they're not already
         if superuser and superuser != admin_user:
-            BookClubMembership.objects.create(
+            from core.permissions import assign_admin_permissions  # noqa: PLC0415
+
+            membership = BookClubMembership.objects.create(
                 user=superuser,
                 book_club=book_club,
-                is_admin=True,
             )
+            assign_admin_permissions(membership)
 
         # Track memberships for standing changes
         memberships: list[BookClubMembership] = []
@@ -303,12 +312,17 @@ class Command(BaseCommand):
         # Add members (some as admins)
         start_index = 0 if admin_user == superuser else 1
         for i, member in enumerate(members[start_index:], start=1):
-            is_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            from core.permissions import assign_admin_permissions, assign_member_permissions  # noqa: PLC0415
+
+            should_be_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
             membership = BookClubMembership.objects.create(
                 user=member,
                 book_club=book_club,
-                is_admin=is_admin,
             )
+            if should_be_admin:
+                assign_admin_permissions(membership)
+            else:
+                assign_member_permissions(membership)
             memberships.append(membership)
 
         # Build full members list for voting/rating
@@ -483,7 +497,10 @@ class Command(BaseCommand):
         # Then, put some members in bad standing
         if cycle in (2, 8):
             good_standing_members = [
-                m for m in memberships if m.status == BookClubMembership.Status.GOOD and not m.is_admin
+                m
+                for m in memberships
+                if m.status == BookClubMembership.Status.GOOD
+                and not m.user.has_perm("core.manage_book_club", m.book_club)
             ]
             if good_standing_members:
                 # Put 1-2 members in bad standing
