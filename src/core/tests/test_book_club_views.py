@@ -403,37 +403,22 @@ class TestUpdateCurrentBookStatusView:
 class TestRateBookView:
     """Tests for rate_book_view."""
 
-    def test_unauthenticated(self, client, book_club, meeting):
+    def test_unauthenticated(self, client, book_club, book):
         """Test rate book view redirects unauthenticated users to login."""
-        url = reverse("rate_book", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
+        book_club.current_book = book
+        book_club.save()
+        url = reverse("rate_book", kwargs={"book_club_id": book_club.id, "book_id": book.id})
         response = client.post(url, data={"rating": "5"})
         assert response.status_code == HTTPStatus.FOUND
         assert "/accounts/login/" in response.url
 
-    def test_post_member(self, client, user, book_club, meeting):
+    def test_post_member(self, client, user, book_club, book):
         """Test member can rate a book."""
+        book_club.current_book = book
+        book_club.save()
         client.force_login(user)
-        url = reverse("rate_book", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
+        url = reverse("rate_book", kwargs={"book_club_id": book_club.id, "book_id": book.id})
         response = client.post(url, data={"rating": "5"})
-        assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND)
-
-
-@pytest.mark.smoke
-class TestMarkDidNotReadView:
-    """Tests for mark_did_not_read_view."""
-
-    def test_unauthenticated(self, client, book_club, meeting):
-        """Test mark did not read view redirects unauthenticated users to login."""
-        url = reverse("mark_did_not_read", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
-        response = client.post(url)
-        assert response.status_code == HTTPStatus.FOUND
-        assert "/accounts/login/" in response.url
-
-    def test_post_member(self, client, user, book_club, meeting):
-        """Test member can mark book as not read."""
-        client.force_login(user)
-        url = reverse("mark_did_not_read", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
-        response = client.post(url)
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND)
 
 
