@@ -400,8 +400,11 @@ class BookClub(TimestampedModel):
             raise PermissionError(msg)
 
         with transaction.atomic():
-            # Close the previous history entry if it exists
-            self.current_book_history.filter(closed_at__isnull=True).update(closed_at=timezone.now())
+            # Close only the previous current book's history entry (not all open entries)
+            if self.current_book_id:
+                self.current_book_history.filter(book_id=self.current_book_id, closed_at__isnull=True).update(
+                    closed_at=timezone.now()
+                )
 
             self.current_book = book
             self.save(update_fields=["current_book", "updated_at"])
@@ -442,8 +445,11 @@ class BookClub(TimestampedModel):
         previous_book = self.current_book
 
         with transaction.atomic():
-            # Close the current history entry if it exists
-            self.current_book_history.filter(closed_at__isnull=True).update(closed_at=timezone.now())
+            # Close only the current book's history entry (not all open entries)
+            if self.current_book_id:
+                self.current_book_history.filter(book_id=self.current_book_id, closed_at__isnull=True).update(
+                    closed_at=timezone.now()
+                )
 
             self.current_book = None
             self.save(update_fields=["current_book", "updated_at"])
