@@ -562,7 +562,7 @@ def _handle_rating_update(
     rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
     max_val = 5 if rating_scale == BookClubRating.RatingScale.FIVE_STAR else 10
 
-    _rating, created = BookClubRating.objects.create_or_update_rating(
+    _rating, created, changed = BookClubRating.objects.create_or_update_rating(
         book=book_club.current_book,  # type: ignore[arg-type]
         book_club=book_club,
         user=user,
@@ -572,8 +572,10 @@ def _handle_rating_update(
     book_title = book_club.current_book.title  # type: ignore[union-attr]
     if created:
         messages.success(request, f"Rated '{book_title}' {rating_display}/{max_val}!")
-    else:
+    elif changed:
         messages.success(request, f"Updated your rating for '{book_title}' to {rating_display}/{max_val}!")
+    else:
+        messages.info(request, f"Your rating for '{book_title}' is already {rating_display}")
 
 
 @require_http_methods(["PATCH", "DELETE"])
@@ -841,7 +843,7 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
     max_val = 10 if rating_scale == BookClubRating.RatingScale.TEN_POINT else 5
 
     # Create or update the rating
-    _rating, created = BookClubRating.objects.create_or_update_rating(
+    _rating, created, changed = BookClubRating.objects.create_or_update_rating(
         book=book,
         book_club=book_club,
         user=request.user,  # type: ignore[arg-type]
@@ -854,8 +856,10 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
 
     if created:
         messages.success(request, f"Rated '{book.title}' {rating_display}/{max_val}!")
-    else:
+    elif changed:
         messages.success(request, f"Updated your rating for '{book.title}' to {rating_display}/{max_val}!")
+    else:
+        messages.info(request, f"Your rating for '{book.title}' is already {rating_display}")
 
     # Redirect back to the referring page
     referer = request.META.get("HTTP_REFERER")

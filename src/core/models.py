@@ -3751,7 +3751,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         user: User,
         rating_value: float,
         rating_scale: str,
-    ) -> tuple[BookClubRating, bool]:
+    ) -> tuple[BookClubRating, bool, bool]:
         """Create or update a rating for a book.
 
         Args:
@@ -3762,11 +3762,18 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             rating_scale: The rating scale used (five_star or ten_point).
 
         Returns:
-            Tuple of (rating, created) where created is True if a new rating was created.
+            Tuple of (rating, created, changed) where:
+            - created is True if a new rating was created
+            - changed is True if the rating value was modified (False if unchanged)
         """
         existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
 
         if existing:
+            # Check if rating actually changed (convert to float and round to handle Decimal vs float)
+            same_rating = round(float(existing.rating), 1) == round(float(rating_value), 1)
+            if same_rating and existing.rating_scale == rating_scale:
+                return (existing, False, False)
+
             existing.rating = rating_value
             existing.rating_scale = rating_scale
             existing.save()
@@ -3777,7 +3784,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
                 target=book,
                 action_object=book_club,
             )
-            return (existing, False)
+            return (existing, False, True)
 
         rating = self.create(
             book_club=book_club,
@@ -3793,7 +3800,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             target=book,
             action_object=book_club,
         )
-        return (rating, True)
+        return (rating, True, True)
 
 
 class BookClubRating(models.Model):
