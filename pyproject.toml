@@ -84,4 +84,8 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = ["--reuse-db", "--nomigrations", "--strict-markers", "-v"]
+filterwarnings = [
+    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:sentry_sdk",
+    "ignore:'maxsplit' is passed as positional argument:DeprecationWarning:widget_tweaks",
+]
 markers = ["smoke: Smoke tests that verify views load without errors"]
