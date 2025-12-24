@@ -86,6 +86,15 @@ class StarRatingWidget(forms.NumberInput):
         return None
 
 
+class VotingTypeSelectWidget(forms.Select):
+    """Widget that renders a select with an info icon that opens a modal.
+
+    The modal must be included separately in the page template with id="voting_type_info_modal".
+    """
+
+    template_name = "widgets/voting_type_select.html"
+
+
 class NumericRatingWidget(forms.NumberInput):
     """Widget that renders a simple numeric input for 0-10 rating scale."""
 

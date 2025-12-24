@@ -469,7 +469,7 @@ class PollCreateForm(forms.Form):
         choices=BookClubPoll.VotingType.choices,
         required=True,
         error_messages={"required": "Voting type is required."},
-        widget=forms.Select(attrs={"placeholder": "Select voting type"}),
+        widget=widgets.VotingTypeSelectWidget(attrs={"placeholder": "Select voting type"}),
     )
     poll_opens_at = forms.DateTimeField(
         required=True,
