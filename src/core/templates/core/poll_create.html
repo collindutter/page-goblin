@@ -8,4 +8,37 @@
             <button type="submit" class="btn btn-primary">Create Book Poll</button>
         </div>
     </form>
+    <dialog id="voting_type_info_modal" class="modal">
+        <div class="modal-box">
+            <h3 class="text-lg font-bold">Voting Types</h3>
+            <div class="flex flex-col gap-4 py-4">
+                <div>
+                    <h4 class="font-semibold">Ranked Choice</h4>
+                    <p class="text-sm opacity-80">
+                        Members rank their choices in order of preference. If no book wins
+                        a majority of first-choice votes, the book with the fewest votes is
+                        eliminated and those votes are redistributed to voters' next choices.
+                        <br />
+                        This continues until a book wins a majority.
+                        At the conclusion of counting in the case of no clear winner, ties are broken randomly.
+                    </p>
+                </div>
+                <div>
+                    <h4 class="font-semibold">Standard</h4>
+                    <p class="text-sm opacity-80">
+                        Members vote for one book. The book with the most votes wins.
+                        Simple and straightforward.
+                    </p>
+                </div>
+            </div>
+            <div class="modal-action">
+                <form method="dialog">
+                    <button class="btn">Got it</button>
+                </form>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button>close</button>
+        </form>
+    </dialog>
 {% endblock content %}
