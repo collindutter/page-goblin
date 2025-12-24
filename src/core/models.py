@@ -616,9 +616,9 @@ class BookClub(TimestampedModel):
 
         current_book = book_club_with_config.current_book
 
-        # Get most recent closed poll (last 24 hours)
+        # Get most recent closed poll (last 24 hours, excluding cancelled)
         most_recent_closed_poll = (
-            BookClubPoll.objects.filter(book_club=self)
+            BookClubPoll.objects.filter(book_club=self, status=BookClubPoll.Status.CLOSED)
             .recently_closed(hours=24)
             .with_options()
             .order_by("-poll_closes_at")
