@@ -26,53 +26,21 @@
             {% else %}
                 <p class="text-sm opacity-70">No ratings yet</p>
             {% endif %}
-            {% if most_recent_meeting %}
-                {% if not user_rating %}
-                    {# State: No rating yet - show rating form + "Didn't read" button #}
-                    <div class="p-4 rounded-lg border bg-base-200 border-base-300">
-                        <h3 class="mb-2 text-sm font-semibold">Rate this book</h3>
-                        <form method="post"
-                              action="{% url 'rate_book' book_club.id most_recent_meeting.id %}"
-                              class="flex flex-col gap-2">
-                            {% csrf_token %}
-                            <div class="flex gap-2 items-center">
-                                {{ rate_form.rating }}
-                                <button type="submit" class="btn btn-primary btn-sm">Submit Rating</button>
-                            </div>
-                        </form>
-                        <div class="pt-3 mt-3 border-t border-base-300">
-                            <form method="post"
-                                  action="{% url 'mark_did_not_read' book_club.id most_recent_meeting.id %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-ghost btn-sm">I didn't read this book</button>
-                            </form>
-                        </div>
-                    </div>
-                {% elif user_rating.rating %}
-                    {# State: User has a rating - show rating + "Mark as didn't read" button #}
+            {% if is_current_book %}
+                {% if user_rating.rating %}
+                    {# State: User has a rating #}
                     <div class="p-4 rounded-lg border bg-success/10 border-success/30">
-                        <div class="flex gap-2 justify-between items-center">
-                            <div class="flex gap-2 items-center">
-                                <i class="fa-solid fa-circle-check fa-lg text-success"></i>
-                                <span class="text-sm">You rated this book <strong>{{ user_rating.rating_display }}</strong></span>
-                            </div>
-                            <form method="post"
-                                  action="{% url 'mark_did_not_read' book_club.id most_recent_meeting.id %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-ghost btn-xs">Mark as didn't read</button>
-                            </form>
+                        <div class="flex gap-2 items-center">
+                            <i class="fa-solid fa-circle-check fa-lg text-success"></i>
+                            <span class="text-sm">You rated this book <strong>{{ user_rating.rating_display }}</strong></span>
                         </div>
                     </div>
                 {% else %}
-                    {# State: User marked "didn't read" - show status + rating form #}
+                    {# State: No rating yet - show rating form #}
                     <div class="p-4 rounded-lg border bg-base-200 border-base-300">
-                        <div class="flex gap-2 items-center pb-3 mb-3 border-b border-base-300">
-                            <i class="opacity-60 fa-solid fa-book fa-lg"></i>
-                            <span class="text-sm opacity-70">You marked this book as didn't read</span>
-                        </div>
-                        <h3 class="mb-2 text-sm font-semibold">Changed your mind? Rate this book</h3>
+                        <h3 class="mb-2 text-sm font-semibold">Rate this book</h3>
                         <form method="post"
-                              action="{% url 'rate_book' book_club.id most_recent_meeting.id %}"
+                              action="{% url 'rate_book' book_club.id book.id %}"
                               class="flex flex-col gap-2">
                             {% csrf_token %}
                             <div class="flex gap-2 items-center">
@@ -80,6 +48,23 @@
                                 <button type="submit" class="btn btn-primary btn-sm">Submit Rating</button>
                             </div>
                         </form>
+                    </div>
+                {% endif %}
+            {% else %}
+                {# Book is not current - rating closed #}
+                {% if user_rating.rating %}
+                    <div class="p-4 rounded-lg border bg-success/10 border-success/30">
+                        <div class="flex gap-2 items-center">
+                            <i class="fa-solid fa-circle-check fa-lg text-success"></i>
+                            <span class="text-sm">You rated this book <strong>{{ user_rating.rating_display }}</strong></span>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="p-4 rounded-lg border bg-base-200 border-base-300">
+                        <div class="flex gap-2 items-center">
+                            <i class="opacity-60 fa-solid fa-lock fa-lg"></i>
+                            <span class="text-sm opacity-70">Rating closed - this book is no longer current</span>
+                        </div>
                     </div>
                 {% endif %}
             {% endif %}

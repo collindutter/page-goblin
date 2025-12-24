@@ -758,15 +758,18 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         .order_by("-poll__poll_closes_at")
     )
 
-    # Get the most recent meeting (for rating form context)
+    # Get the most recent meeting (for display context)
     most_recent_meeting = meetings.first()
 
+    # Check if this book is the current book (can be rated)
+    is_current_book = book_club.can_rate_book(book)
+
     # Get rating scale from configuration for the form
-    # Always provide the form when there's a meeting - template handles display logic
+    # Provide the form when the book is current
     config = book_club.get_configuration()
     rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
     form_class = get_rating_form_class(rating_scale_type)
-    rate_form = form_class() if most_recent_meeting else None
+    rate_form = form_class() if is_current_book else None
 
     return TemplateResponse(
         request,
@@ -775,6 +778,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "book_club": book_club,
             "book": book,
             "is_admin": membership.is_admin,
+            "is_current_book": is_current_book,
             "meetings": meetings,
             "all_ratings": all_ratings,
             "average_rating": average_rating,
@@ -852,36 +856,6 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
         messages.success(request, f"Rated '{book.title}' {rating_display}/{max_val}!")
     else:
         messages.success(request, f"Updated your rating for '{book.title}' to {rating_display}/{max_val}!")
-
-    # Redirect back to the referring page
-    referer = request.META.get("HTTP_REFERER")
-    if referer:
-        return redirect(referer)
-    return redirect("book_club_detail", book_club_id=book_club_id)
-
-
-@require_POST
-@login_required
-@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def mark_did_not_read_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
-    """Mark a book as not read, clearing any existing rating.
-
-    This allows users to indicate they didn't read a book from a meeting.
-    Creates or updates a BookClubRating entry with rating=None.
-
-    Returns redirect to the referring page or book club detail page.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
-
-    BookClubRating.objects.mark_did_not_read(
-        book=meeting.book,
-        book_club=book_club,
-        user=request.user,  # type: ignore[arg-type]
-        meeting=meeting,
-    )
-
-    messages.success(request, f"Marked '{meeting.book.title}' as didn't read.")
 
     # Redirect back to the referring page
     referer = request.META.get("HTTP_REFERER")

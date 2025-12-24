@@ -12,7 +12,7 @@
                                 {% if entry.book.author %}<div class="text-sm opacity-70">by {{ entry.book.author }}</div>{% endif %}
                             </div>
                             <div class="flex flex-col gap-1 text-sm opacity-70">
-                                <div>📅 {{ entry.meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
+                                <div>📅 {{ entry.closed_at|date:"M d, Y" }}</div>
                                 {% if entry.average_rating %}
                                     <div class="flex gap-1 items-center">
                                         <i class="fa-solid fa-star fa-sm"></i>

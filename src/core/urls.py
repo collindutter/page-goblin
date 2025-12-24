@@ -31,7 +31,6 @@ from core.views.book_clubs import (
     join_book_club_link_view,
     join_book_club_view,
     leave_book_club_view,
-    mark_did_not_read_view,
     rate_book_view,
     remove_admin_view,
     remove_member_view,
@@ -97,11 +96,6 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/rate/",
         rate_book_view,
         name="rate_book",
-    ),
-    path(
-        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/did-not-read/",
-        mark_did_not_read_view,
-        name="mark_did_not_read",
     ),
     # Rotation management URLs
     path(
