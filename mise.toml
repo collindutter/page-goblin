@@ -142,4 +142,4 @@ run = ["uv run python src/manage.py makemigrations --check --dry-run"]
 
 # Test
 [tasks.test]
-run = ["uv run pytest"]
+run = ["uv run pytest -n auto"]

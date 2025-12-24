@@ -45,7 +45,12 @@ dev = [
   "ruff>=0.14.2",
   "pre-commit>=4.3.0",
 ]
-test = ["pytest>=8.4.2", "pytest-django>=4.11.1"]
+test = [
+  "pytest>=8.4.2",
+  "pytest-django>=4.11.1",
+  "pytest-asyncio>=0.24.0",
+  "pytest-xdist>=3.8.0",
+]
 
 [tool.ruff]
 line-length = 120
@@ -61,6 +66,7 @@ ignore = [
 ]
 [tool.ruff.lint.per-file-ignores]
 "src/**/migrations/*" = ["ALL"]
+"src/**/tests/*" = ["ANN001", "ANN201", "S101", "ARG001", "ARG002"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -75,3 +81,12 @@ venv = ".venv"
 include = ["src"]
 pythonVersion = "3.12"
 reportAttributeAccessIssue = false # incompatible with too much django magic
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "bookclub.settings"
+pythonpath = ["src"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = ["--reuse-db", "--nomigrations", "--strict-markers", "-v"]
+markers = ["smoke: Smoke tests that verify views load without errors"]
