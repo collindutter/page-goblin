@@ -467,7 +467,7 @@
         {# Unable to Add Suggestions - Show Warning or Success #}
         {% if is_accepting_suggestions and not can_add_option %}
             {% if config.poll_suggestor_type == "pick_x" and user_suggestions %}
-                {# Success message for completed suggestors #}
+                {# Success message for pick_x completed suggestors #}
                 <div class="p-4 rounded-lg alert alert-success">
                     <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
                     <div>
@@ -477,12 +477,22 @@
                         </p>
                     </div>
                 </div>
+            {% elif config.poll_suggestor_type == "one_per_member" and user_suggestions %}
+                {# Success message for one_per_member completed suggestors #}
+                <div class="p-4 rounded-lg alert alert-success">
+                    <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
+                    <div>
+                        <span class="font-semibold">You have submitted your book suggestion</span>
+                        <p class="text-sm">
+                            Each member can add one book option. You can edit or delete your suggestion above while the suggestion phase is open.
+                        </p>
+                    </div>
+                </div>
             {% else %}
                 {# Warning message for other cases #}
                 <div class="p-4 rounded-lg alert alert-warning">
                     <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                     <div>
-                        {% comment %} TODO: this appears if the config option is 'each pick one' and i already suggested one{% endcomment %}
                         <span class="font-semibold">You cannot suggest books for this book poll</span>
                         <p class="text-sm">
                             {% if config.restrict_suggesting_bad_standing and membership.status == status_choices.BAD %}
@@ -491,8 +501,6 @@
                                 Only admins can suggest books for this book poll.
                             {% elif config.poll_suggestor_type == "pick_x" %}
                                 You were not selected to suggest books for this book poll.
-                            {% else %}
-                                You have already added your book suggestion.
                             {% endif %}
                         </p>
                     </div>
