@@ -9,7 +9,7 @@
         {% endif %}
         ">
         </c-page-header>
-        {% if not poll.is_cancelled and not poll.is_closed %}
+        {% if not poll.is_canceled and not poll.is_closed %}
             {% if is_admin or poll.owned_by_user == request.user %}
                 <a href="{% url 'poll_manage' book_club.id poll.id %}"
                    class="btn btn-ghost btn-sm"
@@ -20,7 +20,7 @@
         {% endif %}
     </div>
     {# Poll Closed - Show Winner #}
-    {% if is_closed and not poll.is_cancelled %}
+    {% if is_closed and not poll.is_canceled %}
         <div class="flex flex-col gap-3">
             {% if winner %}
                 <div class="p-6 text-center bg-gradient-to-br rounded-xl border-2 from-success/20 to-success/5 border-success/30">
@@ -64,7 +64,7 @@
             {% endif %}
             {# Admin Controls - Set Current Book #}
             {% if is_admin and winner %}
-                {% if not poll.is_cancelled %}
+                {% if not poll.is_canceled %}
                     <div class="flex gap-2">
                         {% if book_club.current_book and winner.book.id == book_club.current_book.id %}
                             <button type="button" class="btn btn-primary" disabled>Already Current Book</button>
@@ -82,7 +82,7 @@
             {% endif %}
         </div>
         {# Comprehensive Vote Results - Only show when poll is closed #}
-        {% if is_closed and not poll.is_cancelled and option_stats %}
+        {% if is_closed and not poll.is_canceled and option_stats %}
             <div class="flex flex-col gap-3">
                 <div class="flex flex-wrap gap-2 justify-between items-center">
                     <h2 class="text-2xl font-bold">All Results</h2>
@@ -203,8 +203,8 @@
                 {% endif %}
             </div>
         {% endif %}
-    {% elif poll.is_cancelled %}
-        {# Poll Cancelled - No Options #}
+    {% elif poll.is_canceled %}
+        {# Poll Canceled - No Options #}
         <div class="alert alert-warning">
             <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
             <span>This book poll was canceled because no book options were submitted before voting was scheduled to begin.</span>

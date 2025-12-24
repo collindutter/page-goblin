@@ -947,7 +947,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     )
     user = request.user
 
-    # Process poll status transitions (draft→active/cancelled, active→closed)
+    # Process poll status transitions (draft→active/canceled, active→closed)
     BookClubPoll.objects.filter(book_club=book_club).process_status_transitions()
 
     # Get the poll with appropriate prefetch based on status
@@ -1293,14 +1293,14 @@ def poll_cancel_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
         book_club=book_club,
     )
 
-    # Validate poll can be cancelled
+    # Validate poll can be canceled
     if poll.is_closed():
         messages.error(request, "This book poll is already closed and cannot be canceled.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Cancel the poll (request.user is guaranteed to be User due to @login_required)
     try:
-        poll.cancel_poll(cancelled_by_user=request.user)  # type: ignore[arg-type]
+        poll.cancel_poll(canceled_by_user=request.user)  # type: ignore[arg-type]
         messages.success(request, "Book poll canceled successfully.")
     except ValueError as e:
         messages.error(request, str(e))

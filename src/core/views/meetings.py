@@ -57,12 +57,12 @@ def is_book_club_admin(request: HttpRequest, book_club: BookClub) -> bool:
 def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
     """Render the meeting proposal history page.
 
-    Shows past meeting proposals (scheduled or cancelled) for a book club.
+    Shows past meeting proposals (scheduled or canceled) for a book club.
     Only book club members can view this page.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
-    # Get only completed proposals (scheduled or cancelled), ordered by most recent first
+    # Get only completed proposals (scheduled or canceled), ordered by most recent first
     proposals = (
         book_club.meeting_proposals.select_related("created_by")
         .filter(status__in=[MeetingProposal.Status.SCHEDULED, MeetingProposal.Status.CANCELLED])
@@ -263,7 +263,7 @@ def meeting_proposal_manage_view(request: HttpRequest, book_club_id: UUID, propo
 
     # Only allow managing DRAFT or OPEN proposals
     if proposal.status not in [MeetingProposal.Status.DRAFT, MeetingProposal.Status.OPEN]:
-        messages.error(request, "Cannot manage proposals that are scheduled or cancelled.")
+        messages.error(request, "Cannot manage proposals that are scheduled or canceled.")
         return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
 
     if request.method == "POST":

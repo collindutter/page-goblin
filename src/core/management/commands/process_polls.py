@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 class Command(BaseCommand):
     """Django management command to process poll status transitions."""
 
-    help = "Process poll status transitions (draft→active/cancelled, active→closed)"
+    help = "Process poll status transitions (draft→active/canceled, active→closed)"
 
     def add_arguments(self, parser: ArgumentParser) -> None:
         """Add command arguments.
@@ -55,7 +55,7 @@ class Command(BaseCommand):
 
         # Summary
         self._print_summary(
-            dry_run=dry_run, activated=polls_to_activate, cancelled=polls_to_cancel, closed=polls_to_close
+            dry_run=dry_run, activated=polls_to_activate, canceled=polls_to_cancel, closed=polls_to_close
         )
 
     def _process_all_polls(self, *, dry_run: bool, now: datetime) -> tuple[int, int, int]:
@@ -66,7 +66,7 @@ class Command(BaseCommand):
             now: Current datetime.
 
         Returns:
-            Tuple of (polls_activated, polls_cancelled, polls_closed).
+            Tuple of (polls_activated, polls_canceled, polls_closed).
         """
         polls_to_activate = 0
         polls_to_cancel = 0
@@ -131,7 +131,7 @@ class Command(BaseCommand):
             poll.auto_cancel()
         self.stdout.write(
             self.style.WARNING(
-                f"{'Would cancel' if dry_run else 'Cancelled'} {status_type} poll {poll.id} "
+                f"{'Would cancel' if dry_run else 'Canceled'} {status_type} poll {poll.id} "
                 f"for {poll.book_club.name} (no options)"
             )
         )
@@ -150,22 +150,22 @@ class Command(BaseCommand):
             self.style.SUCCESS(f"{'Would close' if dry_run else 'Closed'} poll {poll.id} for {poll.book_club.name}")
         )
 
-    def _print_summary(self, *, dry_run: bool, activated: int, cancelled: int, closed: int) -> None:
+    def _print_summary(self, *, dry_run: bool, activated: int, canceled: int, closed: int) -> None:
         """Print summary of processed polls.
 
         Args:
             dry_run: Whether this is a dry run.
             activated: Number of polls activated.
-            cancelled: Number of polls cancelled.
+            canceled: Number of polls canceled.
             closed: Number of polls closed.
         """
-        total_processed = activated + cancelled + closed
+        total_processed = activated + canceled + closed
 
         if total_processed > 0:
             self.stdout.write(
                 self.style.SUCCESS(
                     f"\n{'Would process' if dry_run else 'Processed'} {total_processed} poll(s): "
-                    f"{activated} activated, {cancelled} cancelled, {closed} closed"
+                    f"{activated} activated, {canceled} canceled, {closed} closed"
                 )
             )
         else:
