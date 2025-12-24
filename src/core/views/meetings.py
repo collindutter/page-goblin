@@ -674,7 +674,12 @@ def meeting_proposal_availability_update_view(
             context,
         )
 
-    except (json.JSONDecodeError, ValueError, KeyError) as e:
+    except ValueError as e:
+        # Client validation error (e.g., no valid datetimes) - log as warning, not error
+        logger.warning("Invalid availability request: %s", e)
+        return JsonResponse({"error": str(e)}, status=400)
+    except (json.JSONDecodeError, KeyError) as e:
+        # Unexpected error - log with full traceback
         logger.exception("Error updating availability")
         return JsonResponse({"error": str(e)}, status=400)
 
