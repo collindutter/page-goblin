@@ -21,7 +21,6 @@ from core.models import (
     BookClubPoll,
     BookClubPollVote,
     BookClubRating,
-    Meeting,
     MeetingAvailability,
     MeetingProposal,
     User,
@@ -152,21 +151,23 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             .order_by("date_start")[:action_items_limit]
         )
 
-        # Get unrated books from past meetings
-        user_ratings_subquery = BookClubRating.objects.filter(
-            meeting=OuterRef("pk"),
-            rated_by_user=request.user,
-        )
-        unrated_meetings = (
-            Meeting.objects.filter(
+        # Get current books that user hasn't rated
+        # First, get all current book IDs from user's clubs
+        current_book_ids = [club.current_book_id for club in user_clubs if club.current_book_id]
+
+        # Query user's ratings for current books in their clubs
+        user_current_book_ratings = set(
+            BookClubRating.objects.filter(
+                rated_by_user=request.user,
                 book_club_id__in=user_club_ids,
-                meeting_at__lte=now,
-            )
-            .annotate(user_has_rated=Exists(user_ratings_subquery))
-            .filter(user_has_rated=False)
-            .select_related("book", "book_club")
-            .order_by("-meeting_at")[:action_items_limit]
+                book_id__in=current_book_ids,
+            ).values_list("book_club_id", flat=True)
         )
+
+        # Build list of clubs with unrated current books
+        unrated_current_books = [
+            club for club in user_clubs if club.current_book_id and club.id not in user_current_book_ratings
+        ]
 
         # Get recent activities across all user's book clubs
         recent_activities = (
@@ -185,8 +186,8 @@ def index_view(request: HttpRequest) -> TemplateResponse:
             if proposal.status == "open" and not proposal.user_has_responded:
                 club_actions[proposal.book_club_id]["proposals"].append(proposal)
 
-        for meeting in unrated_meetings:
-            club_actions[meeting.book_club_id]["unrated_books"].append(meeting)
+        for club in unrated_current_books:
+            club_actions[club.id]["unrated_books"].append(club)
 
         # Attach action items to each club for easier template access
         user_clubs_with_actions = []
@@ -322,19 +323,15 @@ def user_ratings_view(request: HttpRequest) -> TemplateResponse:
     """Render the user's ratings page showing all books they've rated across all clubs.
 
     Displays:
-    - When the user marked the book as read (created_at)
+    - When the user rated the book (created_at)
     - What they rated it (rating)
     - What book club it was for (book_club)
-    - When the meeting happened (meeting_at)
     """
-    # Get all ratings for the current user, ordered by when marked as read, then by meeting date
+    # Get all ratings for the current user, ordered by when rated
     ratings = (
         BookClubRating.objects.filter(rated_by_user=request.user)
-        .select_related(
-            "meeting__book",
-            "meeting__book_club",
-        )
-        .order_by("-created_at", "-meeting__meeting_at")
+        .select_related("book", "book_club")
+        .order_by("-created_at")
     )
 
     return TemplateResponse(

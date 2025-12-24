@@ -709,21 +709,10 @@ class BookClub(TimestampedModel):
                 in_rotation_members = list(active_rotation.get_in_rotation_members())
                 out_of_rotation_members = list(active_rotation.get_out_of_rotation_members())
 
-        # Get unrated meetings for this book club
-        user_ratings_subquery = BookClubRating.objects.filter(
-            meeting=OuterRef("pk"),
-            rated_by_user=request.user,
-        )
-        unrated_meetings = (
-            Meeting.objects.filter(
-                book_club=self,
-                meeting_at__lte=timezone.now(),
-            )
-            .annotate(user_has_rated=Exists(user_ratings_subquery))
-            .filter(user_has_rated=False)
-            .select_related("book")
-            .order_by("-meeting_at")[:5]
-        )
+        # Check if user has an unrated current book
+        has_unrated_current_book = False
+        if current_book and user_rating is None:
+            has_unrated_current_book = True
 
         # Get open meeting proposals where user hasn't submitted availability
         user_availability_subquery = MeetingAvailability.objects.filter(
@@ -762,7 +751,7 @@ class BookClub(TimestampedModel):
             "in_rotation_members": in_rotation_members,
             "out_of_rotation_members": out_of_rotation_members,
             "rating_scale_type": rating_scale_type,
-            "unrated_meetings": unrated_meetings,
+            "has_unrated_current_book": has_unrated_current_book,
             "open_proposals": open_proposals,
         }
 
