@@ -24,8 +24,8 @@
     </div>
     {% if is_accepting_availability %}
         <p class="text-xs opacity-70">
-            <span class="md:hidden">Tap cells to toggle availability.</span>
-            <span class="hidden md:inline">Click cells to toggle availability, or drag to select multiple cells at once.</span>
+            <span class="md:hidden">Tap cells to toggle availability. Tap day headers or time labels to select all slots for that day or time.</span>
+            <span class="hidden md:inline">Click cells to toggle availability, or drag to select multiple cells at once. You can also click day headers to select all slots for that day, or time labels to select all slots for that time.</span>
             Numbers show how many members are available for each time slot.
         </p>
     {% endif %}
@@ -44,27 +44,49 @@
     <div id="availability-grid"
          class="overflow-x-auto overflow-y-auto flex-1 min-h-0 {% if not is_accepting_availability %}opacity-50{% endif %}">
         <div class="inline-block min-w-full select-none">
-            <table class="table w-full table-compact" {% if is_accepting_availability %} data-signals="{dragging: false, datetimes: []}" data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []" data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
+            <table class="table w-full border-collapse table-compact" {% if is_accepting_availability %} data-signals="{dragging: false, datetimes: []}" data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []" data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
             {% endif %}
             >
             <thead>
                 <tr>
-                    <th class="sticky top-0 left-0 z-30 bg-base-100">Time</th>
+                    <th class="sticky top-0 left-0 bg-base-100">Time</th>
                     {% for date in unique_dates %}
-                        <th class="sticky top-0 z-20 text-center whitespace-nowrap bg-base-100">{{ date|date:"D, M d" }}</th>
+                        <th class="sticky top-0 text-center whitespace-nowrap bg-base-100">
+                            {% if is_accepting_availability %}
+                                <button type="button"
+                                        data-date="{{ date|date:'Y-m-d' }}"
+                                        data-on:click=" $datetimes = selectDaySlots(evt.target, evt.target.dataset.date); if ($datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); $datetimes = []; } "
+                                        class="py-1 px-2 w-full rounded transition-colors cursor-pointer hover:bg-base-200 active:bg-base-300">
+                                    {{ date|date:"D, M d" }}
+                                </button>
+                            {% else %}
+                                {{ date|date:"D, M d" }}
+                            {% endif %}
+                        </th>
                     {% endfor %}
                 </tr>
             </thead>
             <tbody>
                 {% for time in unique_times %}
                     <tr>
-                        <td class="sticky left-0 z-10 font-semibold whitespace-nowrap bg-base-100">{{ time|date:"g:i A" }}</td>
+                        <td class="sticky left-0 font-semibold whitespace-nowrap bg-base-100">
+                            {% if is_accepting_availability %}
+                                <button type="button"
+                                        data-time="{{ time|date:'H:i' }}"
+                                        data-on:click=" $datetimes = selectTimeSlots(evt.target, evt.target.dataset.time); if ($datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); $datetimes = []; } "
+                                        class="py-1 px-2 w-full text-left rounded transition-colors cursor-pointer hover:bg-base-200 active:bg-base-300">
+                                    {{ time|date:"g:i A" }}
+                                </button>
+                            {% else %}
+                                {{ time|date:"g:i A" }}
+                            {% endif %}
+                        </td>
                         {% for date in unique_dates %}
                             {% with date_data=grid_data|get_item:date %}
                                 {% with cell_data=date_data|get_item:time %}
                                     {% if cell_data %}
                                         {% with slot=cell_data.slot user_level=cell_data.user_level summary=cell_data.summary %}
-                                            <td class="p-0">
+                                            <td class="p-0 border border-base-300 {% if user_level == 0 %}bg-white{% elif user_level == 1 %}bg-green-300{% endif %}">
                                                 {% if is_accepting_availability %}
                                                     <button type="button"
                                                             data-datetime="{{ slot.isoformat }}"
@@ -72,18 +94,18 @@
                                                             data-on:mousedown="$dragging = true; $datetimes = [evt.target.dataset.datetime]"
                                                             data-on:mouseenter="$datetimes = addSlotIfDragging($dragging, $datetimes, evt.target.dataset.datetime)"
                                                             data-class="{'shadow-[inset_0_0_0_2px_rgb(96_165_250)]': $datetimes.includes('{{ slot.isoformat }}')}"
-                                                            class="flex justify-center items-center w-full h-12 text-sm font-semibold cursor-pointer hover:opacity-80 transition-all {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% endif %}">
+                                                            class="flex justify-center items-center w-full h-12 text-sm font-semibold transition-all cursor-pointer hover:opacity-80">
                                                         {% if summary.available > 0 %}{{ summary.available }}{% endif %}
                                                     </button>
                                                 {% else %}
-                                                    <div class="flex justify-center items-center w-full h-12 text-sm font-semibold {% if user_level == 0 %}bg-white border border-base-300{% elif user_level == 1 %}bg-green-300{% endif %}">
+                                                    <div class="flex justify-center items-center w-full h-12 text-sm font-semibold">
                                                         {% if summary.available > 0 %}{{ summary.available }}{% endif %}
                                                     </div>
                                                 {% endif %}
                                             </td>
                                         {% endwith %}
                                     {% else %}
-                                        <td class="bg-base-200"></td>
+                                        <td class="border bg-base-200 border-base-300"></td>
                                     {% endif %}
                                 {% endwith %}
                             {% endwith %}

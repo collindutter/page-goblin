@@ -131,5 +131,27 @@
 
         return datetimes;
     }
+
+    // Collect all time slots for a specific date and return them as an array
+    function selectDaySlots(element, date) {
+        const table = element.closest('table');
+        const cells = [...table.querySelectorAll('button[data-datetime]')];
+        return cells
+            .filter(cell => cell.dataset.datetime.startsWith(date))
+            .map(cell => cell.dataset.datetime);
+    }
+
+    // Collect all time slots for a specific time and return them as an array
+    function selectTimeSlots(element, time) {
+        const table = element.closest('table');
+        const cells = [...table.querySelectorAll('button[data-datetime]')];
+        return cells
+            .filter(cell => {
+                const datetime = cell.dataset.datetime;
+                const timeMatch = datetime.match(/T(\d{2}:\d{2})/);
+                return timeMatch && timeMatch[1] === time;
+            })
+            .map(cell => cell.dataset.datetime);
+    }
     </script>
 {% endblock extra_body %}
