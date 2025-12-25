@@ -62,8 +62,8 @@ ENV APP_DIR=/app
 WORKDIR $APP_DIR
 
 # Create the 'appuser' user
-RUN addgroup --system --gid 1000 appgroup \
-    && adduser --system --uid 1000 --ingroup appgroup appuser
+RUN groupadd --system --gid 1000 appgroup \
+    && useradd --system --uid 1000 --gid appgroup appuser
 
 # Only the minimal runtime dependencies
 RUN apt-get update && \
