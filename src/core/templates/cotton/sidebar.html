@@ -21,25 +21,31 @@
                     </a>
                 </li>
                 <li>
-                    <span class="text-base">
-                        <i class="fa-solid fa-book-open fa-lg"></i>
-                        Your Book Clubs
-                    </span>
-                    <ul>
-                        {% for membership in user.memberships.select_related.all %}
-                            <li>
-                                <a href="{% url 'book_club_detail' membership.book_club.id %}"
-                                   class="text-base">
-                                    <span class="block truncate">{{ membership.book_club.name }}</span>
-                                </a>
-                            </li>
-                        {% empty %}
-                            <li>
-                                <span class="text-base italic text-base-content/60">No book clubs yet</span>
-                            </li>
-                        {% endfor %}
-                    </ul>
+                    <a href="{% url 'user_ratings' %}" class="text-base">
+                        <i class="fa-solid fa-star fa-lg"></i>
+                        My Ratings
+                    </a>
                 </li>
+                <li>
+                    <a href="{% url 'global_activity_list' %}" class="text-base">
+                        <i class="fa-solid fa-bolt fa-lg"></i>
+                        Activity
+                    </a>
+                </li>
+                <div class="my-2 divider"></div>
+                <li class="menu-title">Your Book Clubs</li>
+                {% for membership in user.memberships.select_related.all %}
+                    <li>
+                        <a href="{% url 'book_club_detail' membership.book_club.id %}"
+                           class="text-base">
+                            <span class="block truncate">{{ membership.book_club.name }}</span>
+                        </a>
+                    </li>
+                {% empty %}
+                    <li>
+                        <span class="text-base italic text-base-content/60">No book clubs yet</span>
+                    </li>
+                {% endfor %}
             </ul>
             <div class="divider"></div>
             <label class="flex gap-2 justify-center items-center cursor-pointer"
@@ -62,9 +68,15 @@
                      role="button"
                      class="flex gap-2 items-center p-2 rounded-lg cursor-pointer hover:bg-base-300">
                     <div class="w-10 rounded-full ring ring-offset-2 bg-primary text-primary-content ring-primary ring-offset-base-200">
-                        <div class="flex justify-center items-center h-10">
-                            <span class="text-base font-semibold">{{ user.username.0|upper }}</span>
-                        </div>
+                        {% if user.get_profile_picture_url %}
+                            <img src="{{ user.get_profile_picture_url }}"
+                                 alt="{{ user.username }}"
+                                 class="object-cover w-10 h-10 rounded-full">
+                        {% else %}
+                            <div class="flex justify-center items-center h-10">
+                                <span class="text-base font-semibold">{{ user.username.0|upper }}</span>
+                            </div>
+                        {% endif %}
                     </div>
                     <div class="flex-1 min-w-0">
                         <p class="font-semibold truncate">{{ user.username }}</p>
