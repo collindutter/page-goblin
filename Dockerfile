@@ -1,7 +1,7 @@
 # ========================
 #  Builder Stage
 # ========================
-FROM debian:12-slim AS builder
+FROM debian:13-slim AS builder
 
 ENV APP_DIR=/app
 WORKDIR $APP_DIR
@@ -56,7 +56,7 @@ RUN chmod +x /entrypoint.sh
 # ========================
 #  Final Stage
 # ========================
-FROM debian:12-slim
+FROM debian:13-slim
 
 ENV APP_DIR=/app
 WORKDIR $APP_DIR
