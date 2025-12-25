@@ -1,14 +1,14 @@
 {
-  "name": "book-club-app",
+  "name": "page-goblin",
   "version": "0.0.0",
   "description": "",
-  "homepage": "https://github.com/collindutter/book-club-app#readme",
+  "homepage": "https://github.com/collindutter/page-goblin#readme",
   "bugs": {
-    "url": "https://github.com/collindutter/book-club-app/issues"
+    "url": "https://github.com/collindutter/page-goblin/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/collindutter/book-club-app.git"
+    "url": "git+https://github.com/collindutter/page-goblin.git"
   },
   "license": "ISC",
   "author": "",

@@ -142,7 +142,7 @@ wheels = [
 ]
 
 [[package]]
-name = "book-club-app"
+name = "page-goblin"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
