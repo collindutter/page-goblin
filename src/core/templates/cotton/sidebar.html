@@ -71,6 +71,8 @@
                         {% if user.get_profile_picture_url %}
                             <img src="{{ user.get_profile_picture_url }}"
                                  alt="{{ user.username }}"
+                                 width="40"
+                                 height="40"
                                  class="object-cover w-10 h-10 rounded-full">
                         {% else %}
                             <div class="flex justify-center items-center h-10">
