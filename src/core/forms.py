@@ -26,7 +26,7 @@ from core.models import (
 )
 
 if TYPE_CHECKING:
-    from datetime import date, datetime
+    from datetime import datetime
 
 
 class BookClubCreateForm(forms.Form):
@@ -993,6 +993,75 @@ class VoteForm(forms.Form):
         return self.cleaned_data.get("ranked_options", {})
 
 
+class MultiDatePickerWidget(forms.TextInput):
+    """Widget for flatpickr multi-date picker."""
+
+    def __init__(self, attrs: dict[str, str] | None = None) -> None:
+        """Initialize widget with default attributes.
+
+        Args:
+            attrs: Optional dictionary of HTML attributes.
+        """
+        default_attrs = {
+            "class": "input input-bordered w-full",
+            "placeholder": "Select dates...",
+        }
+        if attrs:
+            default_attrs.update(attrs)
+        super().__init__(attrs=default_attrs)
+
+
+class MultiDateField(forms.Field):
+    """Form field for multiple date selection."""
+
+    widget = MultiDatePickerWidget
+
+    def to_python(self, value: str | list[str] | None) -> list[str]:
+        """Convert string to list of date strings.
+
+        Args:
+            value: Comma-separated date string or list of dates.
+
+        Returns:
+            List of date strings in YYYY-MM-DD format.
+
+        Raises:
+            ValidationError: If date format is invalid.
+        """
+        if not value:
+            return []
+
+        if isinstance(value, list):
+            return value
+
+        from datetime import datetime  # noqa: PLC0415
+
+        dates = [d.strip() for d in value.split(",") if d.strip()]
+        validated_dates = []
+        try:
+            for date_str in dates:
+                date_obj = datetime.strptime(date_str, "%Y-%m-%d").date()  # noqa: DTZ007
+                validated_dates.append(date_obj.isoformat())
+        except (ValueError, AttributeError) as e:
+            msg = "Invalid date format"
+            raise ValidationError(msg) from e
+        else:
+            return validated_dates
+
+    def prepare_value(self, value: list[str] | str | None) -> str | None:
+        """Convert list to comma-separated string for display.
+
+        Args:
+            value: List of date strings.
+
+        Returns:
+            Comma-separated string of dates.
+        """
+        if isinstance(value, list):
+            return ", ".join(value)
+        return value
+
+
 class MeetingProposalForm(forms.Form):
     """Form for creating a meeting proposal with date/time range for availability.
 
@@ -1015,23 +1084,13 @@ class MeetingProposalForm(forms.Form):
         required=False,
         widget=forms.Textarea(attrs={"placeholder": "Optional meeting description", "rows": 3}),
     )
-    date_start = forms.DateField(
+    selected_dates = MultiDateField(
         required=True,
         error_messages={
-            "required": "Start date is required.",
-            "invalid": "Please enter a valid date.",
+            "required": "At least one date is required.",
+            "invalid": "Please select valid dates.",
         },
-        widget=forms.DateInput(attrs={"type": "date"}),
-        help_text="First day members can select availability",
-    )
-    date_end = forms.DateField(
-        required=True,
-        error_messages={
-            "required": "End date is required.",
-            "invalid": "Please enter a valid date.",
-        },
-        widget=forms.DateInput(attrs={"type": "date"}),
-        help_text="Last day members can select availability",
+        help_text="Select dates when members can indicate availability",
     )
     # Generate hourly time choices from 12:00 AM to 11:00 PM
     TIME_CHOICES: ClassVar = [
@@ -1092,14 +1151,19 @@ class MeetingProposalForm(forms.Form):
 
     def __init__(  # type: ignore[no-untyped-def]
         self,
+        book_club: BookClub | None = None,
         *args,  # noqa: ANN002
         **kwargs,  # noqa: ANN003
     ) -> None:
-        """Initialize form and set minimum date to today for date fields."""
+        """Initialize form and store book club for validation.
+
+        Args:
+            book_club: The book club to validate against (for max_meeting_proposal_dates).
+            *args: Positional arguments passed to parent form.
+            **kwargs: Keyword arguments passed to parent form.
+        """
         super().__init__(*args, **kwargs)
-        today = timezone.now().date().isoformat()
-        self.fields["date_start"].widget.attrs["min"] = today
-        self.fields["date_end"].widget.attrs["min"] = today
+        self.book_club = book_club
 
     def clean_title(self) -> str:
         """Validate and normalize the meeting title.
@@ -1116,23 +1180,27 @@ class MeetingProposalForm(forms.Form):
             raise ValidationError(msg)
         return title
 
-    def clean_date_start(self) -> date:
-        """Validate that the start date is today or in the future.
+    def clean_selected_dates(self) -> list[str]:
+        """Validate that all selected dates are today or in the future.
 
         Returns:
-            The cleaned start date.
+            The cleaned selected dates list.
 
         Raises:
-            ValidationError: If the start date is in the past.
+            ValidationError: If any date is in the past.
         """
-        date_start = self.cleaned_data["date_start"]
+        from datetime import datetime  # noqa: PLC0415
+
+        selected_dates = self.cleaned_data["selected_dates"]
         today = timezone.now().date()
 
-        if date_start < today:
-            msg = "Start date cannot be in the past."
-            raise ValidationError(msg)
+        for date_str in selected_dates:
+            date_obj = datetime.strptime(date_str, "%Y-%m-%d").date()  # noqa: DTZ007
+            if date_obj < today:
+                msg = "All selected dates must be today or in the future."
+                raise ValidationError(msg)
 
-        return date_start
+        return selected_dates
 
     def clean_closes_at(self) -> datetime:
         """Validate that the response deadline is in the future.
@@ -1153,35 +1221,38 @@ class MeetingProposalForm(forms.Form):
         return closes_at
 
     def clean(self) -> dict[str, Any]:
-        """Validate the date and time ranges.
+        """Validate the selected dates and time ranges.
 
         Returns:
             The cleaned form data.
 
         Raises:
-            ValidationError: If date or time ranges are invalid.
+            ValidationError: If dates or time ranges are invalid.
         """
-        max_date_range_days = 30
-
         cleaned_data = super().clean()
         if cleaned_data is None:
             cleaned_data = {}
 
-        date_start = cleaned_data.get("date_start")
-        date_end = cleaned_data.get("date_end")
+        selected_dates = cleaned_data.get("selected_dates")
         time_start = cleaned_data.get("time_start")
         time_end = cleaned_data.get("time_end")
 
-        # Validate date range
-        if date_start and date_end:
-            if date_end < date_start:
-                msg = "End date must be on or after the start date."
-                raise ValidationError(msg)
+        # Validate dates exist
+        if not selected_dates:
+            msg = "At least one date must be selected."
+            raise ValidationError(msg)
 
-            # Check for reasonable range
-            if (date_end - date_start).days > max_date_range_days:
-                msg = f"Date range cannot exceed {max_date_range_days} days."
-                raise ValidationError(msg)
+        # Get max dates from club configuration
+        if hasattr(self, "book_club") and self.book_club:
+            config = self.book_club.get_configuration()
+            max_dates = config.max_meeting_proposal_dates if config else 30
+        else:
+            max_dates = 30
+
+        # Validate date count
+        if len(selected_dates) > max_dates:
+            msg = f"Cannot select more than {max_dates} dates."
+            raise ValidationError(msg)
 
         # Validate time range
         if time_start and time_end and time_end <= time_start:
@@ -1198,31 +1269,20 @@ class MeetingProposalEditForm(MeetingProposalForm):
     to allow editing existing proposals that may have dates in the past.
 
     Validates that:
-    - Date range is valid (end >= start)
+    - Selected dates are valid
     - Time range is valid (end > start)
     - closes_at is in the future
     - All fields meet requirements
     """
 
-    def __init__(  # type: ignore[no-untyped-def]
-        self,
-        *args,  # noqa: ANN002
-        **kwargs,  # noqa: ANN003
-    ) -> None:
-        """Initialize form without date constraints."""
-        super().__init__(*args, **kwargs)
-        # Remove date min constraints for editing
-        self.fields["date_start"].widget.attrs.pop("min", None)
-        self.fields["date_end"].widget.attrs.pop("min", None)
-
-    def clean_date_start(self) -> date:
-        """Validate the start date without requiring it to be in the future.
+    def clean_selected_dates(self) -> list[str]:
+        """Validate selected dates without requiring them to be in the future.
 
         Returns:
-            The cleaned start date.
+            The cleaned selected dates list.
         """
-        # No future date validation for editing - just return the date
-        return self.cleaned_data["date_start"]
+        # No future date validation for editing - just return the dates
+        return self.cleaned_data["selected_dates"]
 
 
 class MarkBookReadForm(forms.Form):

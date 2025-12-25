@@ -1548,6 +1548,11 @@ class BookClubConfiguration(TimestampedModel):
         default=RatingScaleType.FIVE_STAR,
         help_text="The rating scale to use for book ratings",
     )
+    max_meeting_proposal_dates = models.PositiveIntegerField(
+        default=30,
+        validators=[MinValueValidator(1)],
+        help_text="Maximum number of dates that can be selected in meeting proposals",
+    )
 
     def __str__(self) -> str:
         """Return string representation."""
@@ -3457,8 +3462,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
         book_club: BookClub,
         created_by: User,
         title: str,
-        date_start: models.DateField,
-        date_end: models.DateField,
+        selected_dates: list[str],
         time_start: models.TimeField,
         time_end: models.TimeField,
         closes_at: models.DateTimeField,
@@ -3473,8 +3477,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
             book_club: The book club this proposal belongs to.
             created_by: The user creating the proposal.
             title: Title of the meeting.
-            date_start: Start date for availability range.
-            date_end: End date for availability range.
+            selected_dates: List of date strings in YYYY-MM-DD format.
             time_start: Start time for each day.
             time_end: End time for each day.
             closes_at: When availability responses close.
@@ -3488,8 +3491,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
             created_by=created_by,
             title=title,
             description=description,
-            date_start=date_start,
-            date_end=date_end,
+            selected_dates=selected_dates,
             time_start=time_start,
             time_end=time_end,
             closes_at=closes_at,
@@ -3522,8 +3524,12 @@ class MeetingProposal(TimestampedModel):
     )
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True, default="")
-    date_start = models.DateField()
-    date_end = models.DateField()
+    selected_dates = models.JSONField(
+        default=list,
+        help_text="List of selected dates in YYYY-MM-DD format",
+    )
+    date_start = models.DateField(null=True, blank=True)
+    date_end = models.DateField(null=True, blank=True)
     time_start = models.TimeField()
     time_end = models.TimeField()
     status = models.CharField(
@@ -3547,7 +3553,7 @@ class MeetingProposal(TimestampedModel):
         return f"{self.title} for {self.book_club.name}"
 
     def get_time_slots(self) -> list[models.DateTimeField]:
-        """Generate list of 15-minute time slots for the proposal date/time range.
+        """Generate list of 15-minute time slots for selected dates.
 
         Returns:
             List of datetime objects representing each 15-minute slot.
@@ -3555,9 +3561,9 @@ class MeetingProposal(TimestampedModel):
         from datetime import datetime, timedelta  # noqa: PLC0415
 
         slots = []
-        current_date = self.date_start
+        for date_str in self.selected_dates:
+            current_date = datetime.fromisoformat(date_str).date()
 
-        while current_date <= self.date_end:
             # Combine date with start time
             current_datetime = timezone.make_aware(
                 datetime.combine(current_date, self.time_start),
@@ -3571,11 +3577,8 @@ class MeetingProposal(TimestampedModel):
                 slots.append(current_datetime)
                 current_datetime += timedelta(minutes=15)
 
-            # Move to next day
-            from datetime import timedelta as td  # noqa: PLC0415
-
-            current_date += td(days=1)
-
+        # Sort slots chronologically
+        slots.sort()
         return slots
 
     def get_availability_summary(self) -> dict[models.DateTimeField, dict[str, int]]:
