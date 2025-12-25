@@ -1,24 +1,44 @@
 {# Rotation Enabled - Checkbox for member rotation tracking #}
+<c-vars readonly="False" />
 <div class="form-control">
     <label class="label">
         <span class="font-semibold label-text">{{ field.label }}</span>
     </label>
-    <div class="p-4 rounded-lg bg-base-200">
-        <div class="flex items-center">
-            <label class="flex gap-3 items-center cursor-pointer">
-                {{ field }}
-                <span class="label-text">Enable rotation tracking for members</span>
-            </label>
+    {% if readonly == "True" %}
+        {# Read-only display #}
+        <div class="p-4 rounded-lg bg-base-200">
+            <p class="mb-2 text-base font-medium">
+                {% if field.value %}
+                    Enabled
+                {% else %}
+                    Disabled
+                {% endif %}
+            </p>
+            <p class="text-sm opacity-70">{{ field.help_text }}</p>
+            <div class="alert alert-info">
+                <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+                <span class="text-sm">When enabled, you can track which members are currently in the rotation. Admins can remove members from the rotation or reset it to start fresh.</span>
+            </div>
         </div>
-        <p class="text-sm opacity-70">{{ field.help_text }}</p>
-        <div class="alert alert-info">
-            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-            <span class="text-sm">When enabled, you can track which members are currently in the rotation. Admins can remove members from the rotation or reset it to start fresh.</span>
+    {% else %}
+        {# Editable form #}
+        <div class="p-4 rounded-lg bg-base-200">
+            <div class="flex items-center">
+                <label class="flex gap-3 items-center cursor-pointer">
+                    {{ field }}
+                    <span class="label-text">Enable rotation tracking for members</span>
+                </label>
+            </div>
+            <p class="text-sm opacity-70">{{ field.help_text }}</p>
+            <div class="alert alert-info">
+                <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+                <span class="text-sm">When enabled, you can track which members are currently in the rotation. Admins can remove members from the rotation or reset it to start fresh.</span>
+            </div>
+            {% if field.errors %}
+                <label class="label">
+                    <span class="label-text-alt text-error">{{ field.errors.0 }}</span>
+                </label>
+            {% endif %}
         </div>
-        {% if field.errors %}
-            <label class="label">
-                <span class="label-text-alt text-error">{{ field.errors.0 }}</span>
-            </label>
-        {% endif %}
-    </div>
+    {% endif %}
 </div>

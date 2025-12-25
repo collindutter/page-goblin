@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
     <div class="flex flex-col gap-2">
-        <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#admin" back_text="{{ book_club.name }}" title="Book Club Configuration" subtitle="Configure settings for {{ book_club.name }}" />
+        {% if is_admin %}
+            <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Settings" subtitle="Configure settings for {{ book_club.name }}" />
+        {% else %}
+            <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Settings" subtitle="Manage your membership in {{ book_club.name }}" />
+        {% endif %}
         {# Tab Navigation with Hash Fragments #}
         <div data-signals="{activeTab: window.location.hash.slice(1) || 'general'}"
              data-on:hashchange="$activeTab = window.location.hash.slice(1) || 'general'">
@@ -13,20 +17,22 @@
                        data-attr:checked="$activeTab === 'general'"
                        data-on:change="window.location.hash = 'general'" />
                 <div class="tab-content">{% include "core/book_club_config_tabs/_general_content.html" %}</div>
-                <input type="radio"
-                       name="config_tabs"
-                       class="tab"
-                       aria-label="Voting & Polls"
-                       data-attr:checked="$activeTab === 'voting'"
-                       data-on:change="window.location.hash = 'voting'" />
-                <div class="tab-content">{% include "core/book_club_config_tabs/_voting_polls_content.html" %}</div>
-                <input type="radio"
-                       name="config_tabs"
-                       class="tab"
-                       aria-label="Preferences"
-                       data-attr:checked="$activeTab === 'preferences'"
-                       data-on:change="window.location.hash = 'preferences'" />
-                <div class="tab-content">{% include "core/book_club_config_tabs/_preferences_content.html" %}</div>
+                {% if is_admin %}
+                    <input type="radio"
+                           name="config_tabs"
+                           class="tab"
+                           aria-label="Voting & Polls"
+                           data-attr:checked="$activeTab === 'voting'"
+                           data-on:change="window.location.hash = 'voting'" />
+                    <div class="tab-content">{% include "core/book_club_config_tabs/_voting_polls_content.html" %}</div>
+                    <input type="radio"
+                           name="config_tabs"
+                           class="tab"
+                           aria-label="Preferences"
+                           data-attr:checked="$activeTab === 'preferences'"
+                           data-on:change="window.location.hash = 'preferences'" />
+                    <div class="tab-content">{% include "core/book_club_config_tabs/_preferences_content.html" %}</div>
+                {% endif %}
             </div>
         </div>
     </div>

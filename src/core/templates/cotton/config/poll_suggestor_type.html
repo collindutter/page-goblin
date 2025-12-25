@@ -1,37 +1,59 @@
-<c-vars signal_name="pollSuggestorType" />
+<c-vars signal_name="pollSuggestorType" readonly="False" />
 {# Poll Suggestor Type - Radio buttons for who can add poll options #}
 <div class="form-control">
     <label class="label">
         <span class="font-semibold label-text">{{ field.label }}</span>
     </label>
-    <div class="p-4 rounded-lg bg-base-200">
-        <p class="mb-2 text-sm opacity-70">Choose who can add book options to polls.</p>
-        <div class="pl-2">
+    {% if readonly == "True" %}
+        {# Read-only display #}
+        <div class="p-4 rounded-lg bg-base-200">
+            <p class="mb-2 text-sm opacity-70">Who can add book options to polls.</p>
             {% for choice_value, choice_label in field.field.choices %}
-                <label class="flex gap-3 items-start cursor-pointer">
-                    <input type="radio"
-                           name="{{ field.name }}"
-                           value="{{ choice_value }}"
-                           class="radio radio-primary"
-                           data-attr:checked="${{ signal_name }} === '{{ choice_value }}'"
-                           data-on:change="${{ signal_name }} = '{{ choice_value }}'" />
-                    <div>
-                        <span class="font-medium">{{ choice_label }}</span>
+                {% if field.value == choice_value %}
+                    <div class="mb-2">
+                        <p class="text-base font-medium">{{ choice_label }}</p>
                         {% if choice_value == "admin_controlled" %}
-                            <p class="text-xs opacity-70">Only book club administrators can add options to book polls.</p>
+                            <p class="text-sm opacity-70">Only book club administrators can add options to book polls.</p>
                         {% elif choice_value == "one_per_member" %}
-                            <p class="text-xs opacity-70">Every member can contribute one option to each book poll.</p>
+                            <p class="text-sm opacity-70">Every member can contribute one option to each book poll.</p>
                         {% elif choice_value == "pick_x" %}
-                            <p class="text-xs opacity-70">Pick X members who can each suggest one book poll option.</p>
+                            <p class="text-sm opacity-70">Pick X members who can each suggest one book poll option.</p>
                         {% endif %}
                     </div>
-                </label>
+                {% endif %}
             {% endfor %}
         </div>
-        {% if field.errors %}
-            <label class="label">
-                <span class="label-text-alt text-error">{{ field.errors.0 }}</span>
-            </label>
-        {% endif %}
-    </div>
+    {% else %}
+        {# Editable form #}
+        <div class="p-4 rounded-lg bg-base-200">
+            <p class="mb-2 text-sm opacity-70">Choose who can add book options to polls.</p>
+            <div class="pl-2">
+                {% for choice_value, choice_label in field.field.choices %}
+                    <label class="flex gap-3 items-start cursor-pointer">
+                        <input type="radio"
+                               name="{{ field.name }}"
+                               value="{{ choice_value }}"
+                               class="radio radio-primary"
+                               data-attr:checked="${{ signal_name }} === '{{ choice_value }}'"
+                               data-on:change="${{ signal_name }} = '{{ choice_value }}'" />
+                        <div>
+                            <span class="font-medium">{{ choice_label }}</span>
+                            {% if choice_value == "admin_controlled" %}
+                                <p class="text-xs opacity-70">Only book club administrators can add options to book polls.</p>
+                            {% elif choice_value == "one_per_member" %}
+                                <p class="text-xs opacity-70">Every member can contribute one option to each book poll.</p>
+                            {% elif choice_value == "pick_x" %}
+                                <p class="text-xs opacity-70">Pick X members who can each suggest one book poll option.</p>
+                            {% endif %}
+                        </div>
+                    </label>
+                {% endfor %}
+            </div>
+            {% if field.errors %}
+                <label class="label">
+                    <span class="label-text-alt text-error">{{ field.errors.0 }}</span>
+                </label>
+            {% endif %}
+        </div>
+    {% endif %}
 </div>

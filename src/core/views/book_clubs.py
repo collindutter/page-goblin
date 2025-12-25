@@ -1109,7 +1109,7 @@ def _handle_config_post(
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse | HttpResponse:
     """View for configuring book club metadata, picture, and voting permissions.
 
@@ -1117,6 +1117,14 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
     POST: Update the metadata, picture, or configuration with new settings.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+    is_admin = membership.is_admin
+
+    # Only admins can modify settings
+    if request.method == "POST" and not is_admin:
+        messages.error(request, "You don't have permission to modify book club settings.")
+        return redirect("book_club_config", book_club_id=book_club.id)
+
     config = book_club.get_configuration()
 
     if not config:
@@ -1136,6 +1144,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
         "core/book_club_config.html",
         {
             "book_club": book_club,
+            "is_admin": is_admin,
             "metadata_form": metadata_form,
             "picture_form": picture_form,
             "voting_polls_form": voting_polls_form,

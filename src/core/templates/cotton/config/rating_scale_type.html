@@ -1,40 +1,59 @@
-<c-vars signal_name="ratingScaleType" show_warning=False />
+<c-vars signal_name="ratingScaleType" show_warning=False readonly="False" />
 {# Rating Scale Type - Radio buttons for rating scale selection #}
 <div class="form-control">
     <label class="label">
         <span class="font-semibold label-text">{{ field.label }}</span>
     </label>
-    <div class="p-4 rounded-lg bg-base-200">
-        <div class="pl-2">
+    {% if readonly == "True" %}
+        {# Read-only display #}
+        <div class="p-4 rounded-lg bg-base-200">
             {% for choice_value, choice_label in field.field.choices %}
-                <label class="flex gap-3 items-start cursor-pointer">
-                    <input type="radio"
-                           name="{{ field.name }}"
-                           value="{{ choice_value }}"
-                           class="radio radio-primary"
-                           data-attr:checked="${{ signal_name }} === '{{ choice_value }}'"
-                           data-on:change="${{ signal_name }} = '{{ choice_value }}'" />
-                    <div>
-                        <span class="font-medium">{{ choice_label }}</span>
+                {% if field.value == choice_value %}
+                    <div class="mb-2">
+                        <p class="text-base font-medium">{{ choice_label }}</p>
                         {% if choice_value == "five_star" %}
-                            <p class="text-xs opacity-70">Members rate books from 0.5 to 5 stars using a visual star picker.</p>
+                            <p class="text-sm opacity-70">Members rate books from 0.5 to 5 stars using a visual star picker.</p>
                         {% elif choice_value == "ten_point" %}
-                            <p class="text-xs opacity-70">Members rate books from 0 to 10 using a simple number input.</p>
+                            <p class="text-sm opacity-70">Members rate books from 0 to 10 using a simple number input.</p>
                         {% endif %}
                     </div>
-                </label>
+                {% endif %}
             {% endfor %}
         </div>
-        {% if show_warning %}
-            <div class="mt-4 alert alert-warning">
-                <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
-                <span class="text-sm">Changing the rating scale affects new ratings only. Existing ratings will display with their original scale (e.g., "4.5/5" or "8/10").</span>
+    {% else %}
+        {# Editable form #}
+        <div class="p-4 rounded-lg bg-base-200">
+            <div class="pl-2">
+                {% for choice_value, choice_label in field.field.choices %}
+                    <label class="flex gap-3 items-start cursor-pointer">
+                        <input type="radio"
+                               name="{{ field.name }}"
+                               value="{{ choice_value }}"
+                               class="radio radio-primary"
+                               data-attr:checked="${{ signal_name }} === '{{ choice_value }}'"
+                               data-on:change="${{ signal_name }} = '{{ choice_value }}'" />
+                        <div>
+                            <span class="font-medium">{{ choice_label }}</span>
+                            {% if choice_value == "five_star" %}
+                                <p class="text-xs opacity-70">Members rate books from 0.5 to 5 stars using a visual star picker.</p>
+                            {% elif choice_value == "ten_point" %}
+                                <p class="text-xs opacity-70">Members rate books from 0 to 10 using a simple number input.</p>
+                            {% endif %}
+                        </div>
+                    </label>
+                {% endfor %}
             </div>
-        {% endif %}
-        {% if field.errors %}
-            <label class="label">
-                <span class="label-text-alt text-error">{{ field.errors.0 }}</span>
-            </label>
-        {% endif %}
-    </div>
+            {% if show_warning %}
+                <div class="mt-4 alert alert-warning">
+                    <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
+                    <span class="text-sm">Changing the rating scale affects new ratings only. Existing ratings will display with their original scale (e.g., "4.5/5" or "8/10").</span>
+                </div>
+            {% endif %}
+            {% if field.errors %}
+                <label class="label">
+                    <span class="label-text-alt text-error">{{ field.errors.0 }}</span>
+                </label>
+            {% endif %}
+        </div>
+    {% endif %}
 </div>
