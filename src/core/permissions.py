@@ -1,59 +1,52 @@
 """Permission management utilities for book club access control.
 
-This module provides helper functions to assign and revoke object-level
-permissions using django-guardian when book club memberships change.
+This module provides helper functions to manage group membership for book club roles.
+Permissions are assigned to groups, not individual users.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from guardian.shortcuts import assign_perm, remove_perm
-
 if TYPE_CHECKING:
     from core.models import BookClubMembership
 
 
 def assign_member_permissions(membership: BookClubMembership) -> None:
-    """Assign view permissions to a book club member.
+    """Add user to their role's group.
 
     Args:
         membership: The membership to grant permissions for.
     """
-    # membership.user is now the auth User model, so it works directly with guardian
-    assign_perm("core.view_book_club", membership.user, membership.book_club)
+    membership.role.group.user_set.add(membership.user)
 
 
 def assign_admin_permissions(membership: BookClubMembership) -> None:
-    """Assign admin permissions to a book club member.
-
-    This grants both view and manage permissions.
+    """Add user to their role's group.
 
     Args:
         membership: The membership to grant admin permissions for.
     """
-    assign_perm("core.view_book_club", membership.user, membership.book_club)
-    assign_perm("core.manage_book_club", membership.user, membership.book_club)
+    membership.role.group.user_set.add(membership.user)
 
 
 def revoke_admin_permissions(membership: BookClubMembership) -> None:
-    """Revoke admin permissions from a book club member.
-
-    This removes only the manage permission, leaving view permission intact.
+    """Move user from admin group to member group.
 
     Args:
         membership: The membership to revoke admin permissions from.
     """
-    remove_perm("core.manage_book_club", membership.user, membership.book_club)
+    admin_role = membership.book_club.get_role("admin")
+    member_role = membership.book_club.get_role("member")
+
+    admin_role.group.user_set.remove(membership.user)
+    member_role.group.user_set.add(membership.user)
 
 
 def revoke_all_permissions(membership: BookClubMembership) -> None:
-    """Revoke all permissions from a book club member.
-
-    This removes both view and manage permissions.
+    """Remove user from their role's group.
 
     Args:
         membership: The membership to revoke all permissions from.
     """
-    remove_perm("core.view_book_club", membership.user, membership.book_club)
-    remove_perm("core.manage_book_club", membership.user, membership.book_club)
+    membership.role.group.user_set.remove(membership.user)
