@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @plugin "daisyui" {
-  themes: light, dim;
+  /* Theme names must match THEME_DEFAULT and THEME_DARK in src/page_goblin/settings.py */
+  themes: emerald --default, light, dim;
 }
 
 @layer components {

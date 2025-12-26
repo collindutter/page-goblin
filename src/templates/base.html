@@ -1,7 +1,7 @@
 {% load static %}
 {% load compress %}
 <!DOCTYPE html>
-<html lang="en" data-preserve-attr="data-theme">
+<html lang="en">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport"
@@ -64,12 +64,9 @@
             }
         </script>
         <script>
-            // Theme System - Runs before render to prevent FOUC
-            (function() {
-                // Initialize theme from localStorage, default to 'light'
-                const currentTheme = localStorage.getItem('theme') || 'light';
-                document.documentElement.setAttribute('data-theme', currentTheme);
-            })();
+            // Initialize theme from localStorage to prevent FOUC
+            const theme = localStorage.getItem('theme') || '{{ THEME_DEFAULT }}';
+            document.documentElement.setAttribute('data-theme', theme);
         </script>
     </head>
     <body class="flex flex-col h-dvh bg-base-200">
