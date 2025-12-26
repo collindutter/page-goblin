@@ -1,4 +1,10 @@
 {% extends "base.html" %}
+{% block extra_head %}
+    {# Flatpickr for multi-date selection #}
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+{% endblock %}
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="Meetings" title="Create Meeting Proposal" subtitle="Set up a when2meet-style meeting availability poll for {{ book_club.name }}" />
     <h2 class="text-xl font-bold">Meeting Proposal Details</h2>
@@ -10,12 +16,9 @@
         <h3 class="text-lg font-semibold">Basic Information</h3>
         {{ form.title.as_field_group }}
         {{ form.description.as_field_group }}
-        {# Date Range Fields #}
+        {# Date Selection Field #}
         <h3 class="text-lg font-semibold">What dates might work?</h3>
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {{ form.date_start.as_field_group }}
-            {{ form.date_end.as_field_group }}
-        </div>
+        {{ form.selected_dates.as_field_group }}
         {# Time Range Fields #}
         <h3 class="text-lg font-semibold">What times might work?</h3>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -37,4 +40,21 @@
             <button type="submit" class="btn btn-primary">Create Meeting Proposal</button>
         </div>
     </form>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const dateInput = document.querySelector('input[name="selected_dates"]');
+            if (dateInput) {
+                flatpickr(dateInput, {
+                    mode: "multiple",
+                    dateFormat: "Y-m-d",
+                    minDate: "{{ today_date }}",
+                    conjunction: ", ",
+                    defaultDate: dateInput.value ? dateInput.value.split(', ') : [],
+                    onChange: function(selectedDates, dateStr) {
+                        dateInput.value = dateStr;
+                    }
+                });
+            }
+        });
+    </script>
 {% endblock content %}

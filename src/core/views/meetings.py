@@ -66,7 +66,7 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> Temp
     proposals = (
         book_club.meeting_proposals.select_related("created_by")
         .filter(status__in=[MeetingProposal.Status.SCHEDULED, MeetingProposal.Status.CANCELLED])
-        .order_by("-date_start")
+        .order_by("-created_at")
     )
 
     return TemplateResponse(
@@ -152,10 +152,9 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> Ht
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     today_date = timezone.now().date()
-    end_date = today_date + timedelta(days=5)
 
     if request.method == "POST":
-        form = MeetingProposalForm(request.POST)
+        form = MeetingProposalForm(book_club=book_club, data=request.POST)
 
         if form.is_valid():
             proposal = MeetingProposal.objects.create_with_slots(
@@ -163,8 +162,7 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> Ht
                 created_by=request.user,
                 title=form.cleaned_data["title"],
                 description=form.cleaned_data.get("description", ""),
-                date_start=form.cleaned_data["date_start"],
-                date_end=form.cleaned_data["date_end"],
+                selected_dates=form.cleaned_data["selected_dates"],
                 time_start=form.cleaned_data["time_start"],
                 time_end=form.cleaned_data["time_end"],
                 closes_at=form.cleaned_data["closes_at"],
@@ -181,20 +179,22 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> Ht
 
     default_title = f"{timezone.now().strftime('%B')} meeting"  # e.g., "December meeting"
 
-    # Default closes_at: same as availability start (date_start + time_start)
-    # The form's default time_start is 19:00 (7pm)
+    # Default selected dates: next 6 days starting from today
+    default_dates = [(today_date + timedelta(days=i)).isoformat() for i in range(6)]
+
+    # Default closes_at: today at 7pm (matches form's default time_start)
     from datetime import time as dt_time  # noqa: PLC0415
 
-    default_time_start = dt_time(19, 0)  # 7pm - matches form's initial time_start
+    default_time_start = dt_time(19, 0)  # 7pm
     default_closes_at = datetime.combine(today_date, default_time_start).strftime("%Y-%m-%dT%H:%M")
 
     form = MeetingProposalForm(
+        book_club=book_club,
         initial={
             "title": default_title,
-            "date_start": today_date,
-            "date_end": end_date,
+            "selected_dates": default_dates,
             "closes_at": default_closes_at,
-        }
+        },
     )
     return TemplateResponse(
         request,
@@ -268,14 +268,13 @@ def meeting_proposal_manage_view(request: HttpRequest, book_club_id: UUID, propo
 
     if request.method == "POST":
         # Handle form submission
-        form = MeetingProposalEditForm(request.POST)
+        form = MeetingProposalEditForm(book_club=book_club, data=request.POST)
 
         if form.is_valid():
             # Update all fields
             proposal.title = form.cleaned_data["title"]
             proposal.description = form.cleaned_data["description"]
-            proposal.date_start = form.cleaned_data["date_start"]
-            proposal.date_end = form.cleaned_data["date_end"]
+            proposal.selected_dates = form.cleaned_data["selected_dates"]
             proposal.time_start = form.cleaned_data["time_start"]
             proposal.time_end = form.cleaned_data["time_end"]
             proposal.closes_at = form.cleaned_data["closes_at"]
@@ -284,45 +283,50 @@ def meeting_proposal_manage_view(request: HttpRequest, book_club_id: UUID, propo
                 update_fields=[
                     "title",
                     "description",
-                    "date_start",
-                    "date_end",
+                    "selected_dates",
                     "time_start",
                     "time_end",
                     "closes_at",
                 ]
             )
 
+            # Format dates display for success message
+            max_dates_display = 3
+            dates_display = ", ".join(proposal.selected_dates[:max_dates_display])
+            if len(proposal.selected_dates) > max_dates_display:
+                dates_display += f" (+{len(proposal.selected_dates) - max_dates_display} more)"
+
             messages.success(
                 request,
                 f"Meeting proposal updated: '{proposal.title}' "
-                f"({proposal.date_start} to {proposal.date_end}, "
+                f"({dates_display}, "
                 f"{proposal.time_start.strftime('%I:%M %p')} - {proposal.time_end.strftime('%I:%M %p')})",
             )
 
             # Reinitialize form with updated values for next edit
             form = MeetingProposalEditForm(
+                book_club=book_club,
                 initial={
                     "title": proposal.title,
                     "description": proposal.description,
-                    "date_start": proposal.date_start,
-                    "date_end": proposal.date_end,
+                    "selected_dates": proposal.selected_dates,
                     "time_start": proposal.time_start,
                     "time_end": proposal.time_end,
                     "closes_at": timezone.localtime(proposal.closes_at).strftime("%Y-%m-%dT%H:%M"),
-                }
+                },
             )
     else:
         # GET request - initialize form with current proposal values
         form = MeetingProposalEditForm(
+            book_club=book_club,
             initial={
                 "title": proposal.title,
                 "description": proposal.description,
-                "date_start": proposal.date_start,
-                "date_end": proposal.date_end,
+                "selected_dates": proposal.selected_dates,
                 "time_start": proposal.time_start,
                 "time_end": proposal.time_end,
                 "closes_at": timezone.localtime(proposal.closes_at).strftime("%Y-%m-%dT%H:%M"),
-            }
+            },
         )
 
     context = {

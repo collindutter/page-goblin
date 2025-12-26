@@ -1,4 +1,10 @@
 {% extends "base.html" %}
+{% block extra_head %}
+    {# Flatpickr for multi-date selection #}
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+{% endblock %}
 {% block content %}
     <c-page-header back_url="{% url 'meeting_proposal_detail' book_club.id proposal.id %}" back_text="{{ book_club.name }}" title="{{ proposal.title }}" subtitle="Manage your meeting proposal">
     </c-page-header>
@@ -24,4 +30,20 @@
             Delete Meeting Proposal
         </button>
     </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const dateInput = document.querySelector('input[name="selected_dates"]');
+            if (dateInput) {
+                flatpickr(dateInput, {
+                    mode: "multiple",
+                    dateFormat: "Y-m-d",
+                    conjunction: ", ",
+                    defaultDate: dateInput.value ? dateInput.value.split(', ') : [],
+                    onChange: function(selectedDates, dateStr) {
+                        dateInput.value = dateStr;
+                    }
+                });
+            }
+        });
+    </script>
 {% endblock content %}
