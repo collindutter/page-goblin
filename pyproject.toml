@@ -1,5 +1,5 @@
 [project]
-name = "book-club-app"
+name = "page-goblin"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -78,14 +78,14 @@ pythonVersion = "3.12"
 reportAttributeAccessIssue = false # incompatible with too much django magic
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "bookclub.settings"
+DJANGO_SETTINGS_MODULE = "page_goblin.settings"
 pythonpath = ["src"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = ["--reuse-db", "--nomigrations", "--strict-markers", "-v"]
 filterwarnings = [
-    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:sentry_sdk",
-    "ignore:'maxsplit' is passed as positional argument:DeprecationWarning:widget_tweaks",
+  "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:sentry_sdk",
+  "ignore:'maxsplit' is passed as positional argument:DeprecationWarning:widget_tweaks",
 ]
 markers = ["smoke: Smoke tests that verify views load without errors"]

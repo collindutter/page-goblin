@@ -94,4 +94,4 @@ RUN source .venv/bin/activate
 ENTRYPOINT ["/entrypoint.sh"]
 
 # Start production ASGI server
-CMD ["sh", "-c", "cd src && ../.venv/bin/granian --interface asgi --host 0.0.0.0 --port 8000 bookclub.asgi:application"]
+CMD ["sh", "-c", "cd src && ../.venv/bin/granian --interface asgi --host 0.0.0.0 --port 8000 page_goblin.asgi:application"]

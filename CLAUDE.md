@@ -192,7 +192,7 @@ Docstring style: Google convention
 
 ```
 src/
-├── bookclub/          # Django project config
+├── page_goblin/       # Django project config
 ├── core/              # Main app (models, views, templates)
 ├── templates/         # Project-level templates (base.html)
 └── static/src/        # Tailwind source files
