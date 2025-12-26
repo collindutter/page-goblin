@@ -4,12 +4,13 @@
 from __future__ import annotations
 
 from django.contrib import admin
+from guardian.admin import GuardedModelAdmin
 
 from . import models
 
 
 @admin.register(models.BookClub)
-class BookClubAdmin(admin.ModelAdmin):
+class BookClubAdmin(GuardedModelAdmin):
     """Admin interface for BookClub model."""
 
     list_display = ["name", "shortcode", "current_book", "created_at"]
@@ -37,7 +38,7 @@ class BookClubAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.User)
-class UserAdmin(admin.ModelAdmin):
+class UserAdmin(GuardedModelAdmin):
     """Admin interface for User model."""
 
     list_display = ["username", "email", "first_name", "last_name", "date_joined"]
@@ -45,7 +46,7 @@ class UserAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.BookClubMembership)
-class BookClubMembershipAdmin(admin.ModelAdmin):
+class BookClubMembershipAdmin(GuardedModelAdmin):
     """Admin interface for BookClubMembership model."""
 
     list_display = ["user", "book_club", "role", "status", "created_at"]
@@ -56,7 +57,7 @@ class BookClubMembershipAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.MembershipStatusHistory)
-class MembershipStatusHistoryAdmin(admin.ModelAdmin):
+class MembershipStatusHistoryAdmin(GuardedModelAdmin):
     """Admin interface for MembershipStatusHistory model."""
 
     list_display = ["membership", "old_status", "new_status", "changed_by", "changed_at"]
@@ -68,7 +69,7 @@ class MembershipStatusHistoryAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.BookClubConfiguration)
-class BookClubConfigurationAdmin(admin.ModelAdmin):
+class BookClubConfigurationAdmin(GuardedModelAdmin):
     """Admin interface for BookClubConfiguration model."""
 
     list_display = ["book_club", "voting_permission_type", "poll_suggestor_type", "rotation_enabled"]
@@ -112,7 +113,7 @@ class BookClubConfigurationAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.BookClubRotation)
-class BookClubRotationAdmin(admin.ModelAdmin):
+class BookClubRotationAdmin(GuardedModelAdmin):
     """Admin interface for BookClubRotation model."""
 
     list_display = ["book_club", "rotation_number", "is_active", "started_at", "started_by", "ended_at", "ended_by"]
@@ -124,7 +125,7 @@ class BookClubRotationAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.BookClubRotationMembership)
-class BookClubRotationMembershipAdmin(admin.ModelAdmin):
+class BookClubRotationMembershipAdmin(GuardedModelAdmin):
     """Admin interface for BookClubRotationMembership model."""
 
     list_display = ["get_user", "get_book_club", "rotation", "is_in_rotation", "removed_at", "removed_by"]
@@ -145,7 +146,7 @@ class BookClubRotationMembershipAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.BookClubRotationHistory)
-class BookClubRotationHistoryAdmin(admin.ModelAdmin):
+class BookClubRotationHistoryAdmin(GuardedModelAdmin):
     """Admin interface for BookClubRotationHistory model."""
 
     list_display = ["rotation", "action_type", "get_user", "performed_by", "performed_at"]
@@ -162,7 +163,7 @@ class BookClubRotationHistoryAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.BookClubCurrentBookHistory)
-class BookClubCurrentBookHistoryAdmin(admin.ModelAdmin):
+class BookClubCurrentBookHistoryAdmin(GuardedModelAdmin):
     """Admin interface for BookClubCurrentBookHistory model."""
 
     list_display = ["book_club", "book", "set_by_user", "set_from_poll", "set_at"]
@@ -173,7 +174,7 @@ class BookClubCurrentBookHistoryAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.Book)
-class BookAdmin(admin.ModelAdmin):
+class BookAdmin(GuardedModelAdmin):
     """Admin interface for Book model."""
 
     list_display = ["title", "author", "get_usage_count"]
@@ -197,7 +198,7 @@ class BookClubPollOptionInline(admin.TabularInline):
 
 
 @admin.register(models.BookClubPoll)
-class BookClubPollAdmin(admin.ModelAdmin):
+class BookClubPollAdmin(GuardedModelAdmin):
     """Admin interface for BookClubPoll model."""
 
     list_display = ["book_club", "voting_type", "poll_opens_at", "poll_closes_at", "owned_by_user"]
@@ -211,7 +212,7 @@ class BookClubPollAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.BookClubPollOption)
-class BookClubPollOptionAdmin(admin.ModelAdmin):
+class BookClubPollOptionAdmin(GuardedModelAdmin):
     """Admin interface for BookClubPollOption model."""
 
     list_display = ["poll", "book", "option_index", "added_by_user", "created_at"]
@@ -231,7 +232,7 @@ class BookClubPollVoteOptionInline(admin.TabularInline):
 
 
 @admin.register(models.BookClubPollVote)
-class BookClubPollVoteAdmin(admin.ModelAdmin):
+class BookClubPollVoteAdmin(GuardedModelAdmin):
     """Admin interface for BookClubPollVote model."""
 
     list_display = ["poll", "user", "created_at"]
@@ -243,7 +244,7 @@ class BookClubPollVoteAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.BookClubPollVoteOption)
-class BookClubPollVoteOptionAdmin(admin.ModelAdmin):
+class BookClubPollVoteOptionAdmin(GuardedModelAdmin):
     """Admin interface for BookClubPollVoteOption model."""
 
     list_display = ["vote", "option", "rank", "get_voter", "get_book"]
@@ -262,7 +263,7 @@ class BookClubPollVoteOptionAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.Meeting)
-class MeetingAdmin(admin.ModelAdmin):
+class MeetingAdmin(GuardedModelAdmin):
     """Admin interface for Meeting model."""
 
     list_display = ["book_club", "book", "meeting_at", "meeting_location", "in_charge_user"]
@@ -273,7 +274,7 @@ class MeetingAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.MeetingProposal)
-class MeetingProposalAdmin(admin.ModelAdmin):
+class MeetingProposalAdmin(GuardedModelAdmin):
     """Admin interface for MeetingProposal model."""
 
     list_display = ["title", "book_club", "status", "date_start", "date_end", "created_by", "created_at"]
@@ -285,7 +286,7 @@ class MeetingProposalAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.MeetingAvailability)
-class MeetingAvailabilityAdmin(admin.ModelAdmin):
+class MeetingAvailabilityAdmin(GuardedModelAdmin):
     """Admin interface for MeetingAvailability model."""
 
     list_display = ["proposal", "user", "datetime", "availability_level"]
@@ -296,7 +297,7 @@ class MeetingAvailabilityAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.BookClubRating)
-class BookClubRatingAdmin(admin.ModelAdmin):
+class BookClubRatingAdmin(GuardedModelAdmin):
     """Admin interface for BookClubRating model."""
 
     list_display = ["book_club", "book", "rated_by_user", "rating", "created_at"]
