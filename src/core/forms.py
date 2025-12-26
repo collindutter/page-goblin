@@ -1642,3 +1642,50 @@ class PollSuggestorSelectionForm(forms.Form):
         """
         _ = max_members  # Kept for backward compatibility with existing view code
         super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+
+
+class DeleteBookClubConfirmForm(forms.Form):
+    """Form for confirming book club deletion with typed name verification.
+
+    Requires the user to type the exact book club name to confirm deletion.
+    """
+
+    confirmation_name = forms.CharField(
+        max_length=255,
+        required=True,
+        label="Type the book club name to confirm",
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "Type book club name here",
+                "autocomplete": "off",
+            }
+        ),
+    )
+
+    def __init__(self, *args: object, book_club_name: str | None = None, **kwargs: object) -> None:
+        """Initialize the form with the book club name to validate against.
+
+        Args:
+            book_club_name: The exact name of the book club to validate against.
+            *args: Variable length argument list.
+            **kwargs: Arbitrary keyword arguments.
+        """
+        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        self.book_club_name = book_club_name
+
+    def clean_confirmation_name(self) -> str:
+        """Validate that the typed name matches the book club name exactly.
+
+        Returns:
+            The cleaned confirmation name.
+
+        Raises:
+            ValidationError: If the typed name doesn't match the book club name.
+        """
+        confirmation_name = self.cleaned_data.get("confirmation_name", "").strip()
+        if confirmation_name != self.book_club_name:
+            msg = (
+                f"The name you entered does not match. Please type '{self.book_club_name}' exactly to confirm deletion."
+            )
+            raise ValidationError(msg)
+        return confirmation_name

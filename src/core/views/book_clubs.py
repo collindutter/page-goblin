@@ -28,6 +28,7 @@ from core.forms import (
     BookClubMetadataForm,
     BookClubPictureForm,
     BookForm,
+    DeleteBookClubConfirmForm,
     JoinBookClubForm,
     PreferencesConfigForm,
     UpdateMemberStatusForm,
@@ -540,6 +541,50 @@ def leave_book_club_view(request: HttpRequest, book_club_id: UUID) -> HttpRespon
 
     # Redirect to home page (converted to Datastar redirect by middleware)
     return redirect("index")
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def delete_book_club_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
+    """Handle deleting a book club with typed confirmation.
+
+    Only admins can delete the book club. This is a permanent, irreversible action
+    that cascades to all related objects (memberships, polls, meetings, etc.).
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    if request.method == "POST":
+        form = DeleteBookClubConfirmForm(request.POST, book_club_name=book_club.name)
+        if form.is_valid():
+            club_name = book_club.name
+
+            # Log activity BEFORE deletion (since cascade will delete everything)
+            action.send(
+                request.user,
+                verb="deleted book club",
+                action_object=book_club,
+                description=f"Permanently deleted book club: {club_name}",
+            )
+
+            # Delete the book club (CASCADE handles all related objects)
+            book_club.delete()
+
+            messages.success(request, f"Book club '{club_name}' has been permanently deleted.")
+
+            # Redirect to home page (converted to Datastar redirect by middleware)
+            return redirect("index")
+    else:
+        form = DeleteBookClubConfirmForm(book_club_name=book_club.name)
+
+    return TemplateResponse(
+        request,
+        "core/book_club_delete_confirm.html",
+        {
+            "book_club": book_club,
+            "form": form,
+        },
+    )
 
 
 def _handle_rating_update(
