@@ -203,20 +203,23 @@ class Command(BaseCommand):
 
         # Add superuser as member if they're not already the admin
         if superuser and superuser != admin_user:
+            member_role = book_club.get_role("member")
             BookClubMembership.objects.create(
                 user=superuser,
                 book_club=book_club,
-                role="member",
+                role=member_role,
             )
 
         # Add additional members (some as admins)
         start_index = 0 if admin_user == superuser else 1
         for i, member in enumerate(members[start_index:], start=1):
             should_be_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            role_name = "admin" if should_be_admin else "member"
+            role = book_club.get_role(role_name)
             BookClubMembership.objects.create(
                 user=member,
                 book_club=book_club,
-                role="admin" if should_be_admin else "member",
+                role=role,
             )
 
         # Build full members list for voting/rating
@@ -291,10 +294,11 @@ class Command(BaseCommand):
 
         # Add superuser as admin if they're not already
         if superuser and superuser != admin_user:
+            admin_role = book_club.get_role("admin")
             BookClubMembership.objects.create(
                 user=superuser,
                 book_club=book_club,
-                role="admin",
+                role=admin_role,
             )
 
         # Track memberships for standing changes
@@ -304,10 +308,12 @@ class Command(BaseCommand):
         start_index = 0 if admin_user == superuser else 1
         for i, member in enumerate(members[start_index:], start=1):
             should_be_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            role_name = "admin" if should_be_admin else "member"
+            role = book_club.get_role(role_name)
             membership = BookClubMembership.objects.create(
                 user=member,
                 book_club=book_club,
-                role="admin" if should_be_admin else "member",
+                role=role,
             )
             memberships.append(membership)
 
@@ -483,9 +489,7 @@ class Command(BaseCommand):
         # Then, put some members in bad standing
         if cycle in (2, 8):
             good_standing_members = [
-                m
-                for m in memberships
-                if m.status == BookClubMembership.Status.GOOD and m.role != BookClubMembership.Role.ADMIN
+                m for m in memberships if m.status == BookClubMembership.Status.GOOD and m.role.name != "admin"
             ]
             if good_standing_members:
                 # Put 1-2 members in bad standing
