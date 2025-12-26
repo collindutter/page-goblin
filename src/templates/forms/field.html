@@ -1,14 +1,16 @@
-{% load widget_tweaks %}
+{% load widget_tweaks form_tags %}
 {% if not field.is_hidden %}
     <div class="w-full">
         <label class="floating-label {% if field.errors %}validator{% endif %}">
-            {% if field.field.widget.input_type == "select" %}
-                {{ field | add_class:"select" }}
-            {% elif field.field.widget.input_type == "textarea" %}
-                {{ field | add_class:"textarea" }}
-            {% else %}
-                {{ field | add_class:"input" }}
-            {% endif %}
+            {% with widget_name=field|widget_type %}
+                {% if widget_name == "Select" or widget_name == "SelectMultiple" %}
+                    {{ field | add_class:"select" }}
+                {% elif widget_name == "Textarea" %}
+                    {{ field | add_class:"textarea" }}
+                {% else %}
+                    {{ field | add_class:"input" }}
+                {% endif %}
+            {% endwith %}
             <span>{{ field.label }}</span>
         </label>
         {% if field.errors %}
