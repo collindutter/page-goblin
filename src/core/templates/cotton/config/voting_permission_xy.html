@@ -1,41 +1,52 @@
-<c-vars signal_name="votingPermissionType" />
+<c-vars signal_name="votingPermissionType" readonly="False" />
 {# Voting Permission X/Y - Configure reading requirements for read_x_of_y type #}
 <div class="p-4 rounded-lg bg-base-200"
      data-show="${{ signal_name }} === 'read_x_of_y'">
-    <h3 class="font-semibold">Configure Reading Requirements</h3>
-    <p class="text-sm opacity-70">Specify how many books members must have read out of the most recent books.</p>
-    <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
-        <div class="form-control">
-            <label class="label">
-                <span class="font-medium label-text">{{ field_x.label }}</span>
-            </label>
-            {{ field_x }}
-            <label class="label">
-                <span class="opacity-70 label-text-alt">{{ field_x.help_text }}</span>
-            </label>
-            {% if field_x.errors %}
-                <label class="label">
-                    <span class="label-text-alt text-error">{{ field_x.errors.0 }}</span>
-                </label>
-            {% endif %}
+    {% if readonly == "True" %}
+        {# Read-only display #}
+        <h3 class="font-semibold">Reading Requirements</h3>
+        <p class="mb-2 text-base font-medium">Must have read {{ field_x.value }} of the last {{ field_y.value }} books</p>
+        <div class="alert alert-info">
+            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+            <span class="text-sm">Members must have read at least {{ field_x.value }} of the last {{ field_y.value }} books to vote.</span>
         </div>
-        <div class="form-control">
-            <label class="label">
-                <span class="font-medium label-text">{{ field_y.label }}</span>
-            </label>
-            {{ field_y }}
-            <label class="label">
-                <span class="opacity-70 label-text-alt">{{ field_y.help_text }}</span>
-            </label>
-            {% if field_y.errors %}
+    {% else %}
+        {# Editable form #}
+        <h3 class="font-semibold">Configure Reading Requirements</h3>
+        <p class="text-sm opacity-70">Specify how many books members must have read out of the most recent books.</p>
+        <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
+            <div class="form-control">
                 <label class="label">
-                    <span class="label-text-alt text-error">{{ field_y.errors.0 }}</span>
+                    <span class="font-medium label-text">{{ field_x.label }}</span>
                 </label>
-            {% endif %}
+                {{ field_x }}
+                <label class="label">
+                    <span class="opacity-70 label-text-alt">{{ field_x.help_text }}</span>
+                </label>
+                {% if field_x.errors %}
+                    <label class="label">
+                        <span class="label-text-alt text-error">{{ field_x.errors.0 }}</span>
+                    </label>
+                {% endif %}
+            </div>
+            <div class="form-control">
+                <label class="label">
+                    <span class="font-medium label-text">{{ field_y.label }}</span>
+                </label>
+                {{ field_y }}
+                <label class="label">
+                    <span class="opacity-70 label-text-alt">{{ field_y.help_text }}</span>
+                </label>
+                {% if field_y.errors %}
+                    <label class="label">
+                        <span class="label-text-alt text-error">{{ field_y.errors.0 }}</span>
+                    </label>
+                {% endif %}
+            </div>
         </div>
-    </div>
-    <div class="alert alert-info">
-        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-        <span class="text-sm">Example: If X=2 and Y=3, members must have read at least 2 of the last 3 books to vote.</span>
-    </div>
+        <div class="alert alert-info">
+            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+            <span class="text-sm">Example: If X=2 and Y=3, members must have read at least 2 of the last 3 books to vote.</span>
+        </div>
+    {% endif %}
 </div>

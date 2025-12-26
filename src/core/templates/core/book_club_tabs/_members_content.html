@@ -116,23 +116,6 @@
                                 </li>
                             </ul>
                         </details>
-                    {% elif member.user.username == user.username and not is_admin %}
-                        {# Non-admin viewing their own row - show leave option #}
-                        <details class="dropdown dropdown-end">
-                            <summary class="btn btn-ghost btn-sm btn-square"
-                                     data-on:click="document.querySelectorAll('details.dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
-                                <i class="fa-solid fa-ellipsis fa-lg"></i>
-                            </summary>
-                            <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
-                                <li>
-                                    <button type="button"
-                                            class="w-full text-left text-error"
-                                            data-on:click="el.closest('.dropdown').removeAttribute('open'); if (confirm('Are you sure you want to leave {{ book_club.name }}? This action cannot be undone.')) { @delete('{% url 'leave_book_club' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
-                                        Leave Book Club
-                                    </button>
-                                </li>
-                            </ul>
-                        </details>
                     {% elif member.user.username == user.username and is_admin %}
                         {# Admin viewing their own row - show self-management options #}
                         <details class="dropdown dropdown-end">
@@ -189,14 +172,6 @@
                                         </form>
                                     </li>
                                 {% endif %}
-                                {# Leave book club #}
-                                <li>
-                                    <button type="button"
-                                            class="w-full text-left text-error"
-                                            data-on:click="el.closest('.dropdown').removeAttribute('open'); if (confirm('Are you sure you want to leave {{ book_club.name }}? This action cannot be undone.')) { @delete('{% url 'leave_book_club' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
-                                        Leave Book Club
-                                    </button>
-                                </li>
                             </ul>
                         </details>
                     {% else %}

@@ -41,13 +41,11 @@
             {% else %}
                 <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="{{ book_club.name }}" />
             {% endif %}
-            {% if is_admin %}
-                <a href="{% url 'book_club_config' book_club.id %}"
-                   class="btn btn-ghost btn-sm"
-                   title="Configuration">
-                    <i class="fa-solid fa-gear fa-lg"></i>
-                </a>
-            {% endif %}
+            <a href="{% url 'book_club_config' book_club.id %}"
+               class="btn btn-ghost btn-sm"
+               title="Configuration">
+                <i class="fa-solid fa-gear fa-lg"></i>
+            </a>
         </div>
         {# Tab Navigation with Hash Fragments #}
         <div data-signals="{activeTab: window.location.hash.slice(1) || 'overview'}"
