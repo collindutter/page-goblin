@@ -7,13 +7,13 @@ Props:
 - user_rating: BookClubRating object or None (default: None)
 - current_book_rating_count: Number of users who have rated (default: 0)
 - rate_form: CurrentBookStatusForm instance (required)
-- is_admin: Boolean indicating if user is admin (default: False)
+- can_manage: Boolean indicating if user can manage the club (default: False)
 - rating_scale_type: String "five_star" or "ten_point" (default: "five_star")
 
 Example usage:
-    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :is_admin="is_admin" :rating_scale_type="rating_scale_type" />
+    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_manage="can_manage" :rating_scale_type="rating_scale_type" />
 {% endcomment %}
-<c-vars is_admin=False rating_scale_type="five_star" current_book_rating_count=0 />
+<c-vars can_manage=False rating_scale_type="five_star" current_book_rating_count=0 />
 <script>
 function clearRatingIfSame(evt, currentRating) {
     // Parse as floats for comparison (evt.target.value is string, currentRating is number)
@@ -36,7 +36,7 @@ function clearRatingIfSame(evt, currentRating) {
                 {% else %}
                     <h3 class="text-lg font-bold">No book selected yet</h3>
                     <p>
-                        {% if is_admin %}
+                        {% if can_manage %}
                             Create a poll and select a winner to set the current book
                             <br />
                             Or you can add a new book and set it as the current book in the Admin tab

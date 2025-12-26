@@ -89,7 +89,7 @@ def create_default_roles(
     BookClubRole.objects.create(
         book_club=instance,
         group=member_group,
-        name="member",
+        name=BookClubRole.MEMBER,
         is_default=True,
     )
     # Assign default member permissions
@@ -100,12 +100,29 @@ def create_default_roles(
     BookClubRole.objects.create(
         book_club=instance,
         group=admin_group,
-        name="admin",
+        name=BookClubRole.ADMIN,
         is_default=False,
     )
     # Assign default admin permissions
     assign_perm("core.view_book_club", admin_group, instance)
     assign_perm("core.manage_book_club", admin_group, instance)
+
+
+@receiver(post_delete, sender=BookClubRole)
+def cleanup_role_group(
+    sender: type[BookClubRole],  # noqa: ARG001
+    instance: BookClubRole,
+    **kwargs: Any,  # noqa: ANN401, ARG001
+) -> None:
+    """Delete the associated Group when a BookClubRole is deleted.
+
+    Args:
+        sender: The model class (BookClubRole).
+        instance: The role instance that was deleted.
+        **kwargs: Additional signal arguments.
+    """
+    if instance.group:
+        instance.group.delete()
 
 
 @receiver(pre_delete, sender=User)

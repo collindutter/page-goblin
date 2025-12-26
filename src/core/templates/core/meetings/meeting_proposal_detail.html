@@ -4,7 +4,7 @@
     <div class="flex justify-between items-center">
         <c-page-header back_text="{{ book_club.name }}" back_url="{% url 'book_club_detail' book_club.id %}#meetings" subtitle="Mark your availability for the upcoming meeting" title="{{ proposal.title }}">
         </c-page-header>
-        {% if is_admin and proposal.status in 'draft,open' %}
+        {% if can_manage and proposal.status in 'draft,open' %}
             <a href="{% url 'meeting_proposal_manage' book_club.id proposal.id %}"
                class="btn btn-ghost btn-sm"
                title="Manage Proposal">
@@ -50,7 +50,7 @@
         {# Availability Grid #}
         {% include 'core/meetings/_availability_grid.html' %}
         {# Finalize Meeting Form - show for both OPEN and CLOSED proposals #}
-        {% if is_admin and proposal.status in 'open,closed' %}
+        {% if can_manage and proposal.status in 'open,closed' %}
             <div class="flex flex-col gap-4">
                 <h3 class="text-lg font-semibold">Finalize Meeting</h3>
                 <form method="post"

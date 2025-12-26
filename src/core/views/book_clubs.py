@@ -747,7 +747,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
         "core/book_club_books_list.html",
         {
             "book_club": book_club,
-            "is_admin": request.user.has_perm("core.manage_book_club", book_club),
+            "can_manage": request.user.has_perm("core.manage_book_club", book_club),
             "reading_history": reading_history,
         },
     )
@@ -838,7 +838,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         {
             "book_club": book_club,
             "book": book,
-            "is_admin": request.user.has_perm("core.manage_book_club", book_club),
+            "can_manage": request.user.has_perm("core.manage_book_club", book_club),
             "is_current_book": is_current_book,
             "meetings": meetings,
             "all_ratings": all_ratings,
@@ -1181,10 +1181,10 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
     book_club = get_object_or_404(BookClub, id=book_club_id)
     # Verify user is a member
     _membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
-    is_admin = request.user.has_perm("core.manage_book_club", book_club)
+    can_manage = request.user.has_perm("core.manage_book_club", book_club)
 
     # Only admins can modify settings
-    if request.method == "POST" and not is_admin:
+    if request.method == "POST" and not can_manage:
         messages.error(request, "You don't have permission to modify book club settings.")
         return redirect("book_club_config", book_club_id=book_club.id)
 
@@ -1207,7 +1207,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
         "core/book_club_config.html",
         {
             "book_club": book_club,
-            "is_admin": is_admin,
+            "can_manage": can_manage,
             "metadata_form": metadata_form,
             "picture_form": picture_form,
             "voting_polls_form": voting_polls_form,
@@ -1369,11 +1369,11 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
         user__username=username,
         book_club=book_club,
     )
-    is_admin = current_user.has_perm("core.manage_book_club", book_club)  # type: ignore[arg-type]
+    can_manage = current_user.has_perm("core.manage_book_club", book_club)  # type: ignore[arg-type]
 
     if request.method == "POST":
         # Admin-only check
-        if not is_admin:
+        if not can_manage:
             return HttpResponseForbidden("Admin permission required")
 
         # Add member logic (from add_member_view)
