@@ -188,13 +188,14 @@ def poll_with_options(db, poll, book, second_book):
 @pytest.fixture
 def meeting_proposal(db, book_club, user):
     """An open meeting proposal."""
+    start_date = timezone.now().date()
+    selected_dates = [(start_date + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(6)]
     return MeetingProposal.objects.create_with_slots(
         book_club=book_club,
         created_by=user,
         title="Test Proposal",
         description="Test description",
-        date_start=timezone.now().date(),
-        date_end=timezone.now().date() + timedelta(days=5),
+        selected_dates=selected_dates,
         time_start=time(19, 0),
         time_end=time(21, 0),
         closes_at=timezone.now() + timedelta(days=1),
