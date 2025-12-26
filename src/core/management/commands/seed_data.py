@@ -818,7 +818,6 @@ class Command(BaseCommand):
             BookClubRating.objects.create(
                 book_club=meeting.book_club,
                 book=meeting.book,
-                meeting=meeting,
                 rated_by_user=rater,
                 rating=rating_value,
             )
