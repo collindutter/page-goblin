@@ -1,0 +1,19 @@
+{% load static %}
+<div class="sticky top-0 z-40 w-full shadow-sm lg:hidden navbar bg-base-200">
+    <div class="flex-none lg:hidden">
+        <label for="main-drawer"
+               aria-label="open sidebar"
+               class="btn btn-square btn-ghost">
+            <i class="fa-solid fa-bars fa-lg"></i>
+        </label>
+    </div>
+    <div class="flex flex-1 justify-center lg:hidden">
+        <a href="{% url 'index' %}" class="normal-case btn btn-ghost">
+            <img src="{% static 'images/logo.png' %}"
+                 alt="PageGoblin.club"
+                 width="1398"
+                 height="554"
+                 class="w-auto h-10 sm:h-12 md:h-14" />
+        </a>
+    </div>
+</div>
