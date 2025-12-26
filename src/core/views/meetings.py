@@ -291,10 +291,7 @@ def meeting_proposal_manage_view(request: HttpRequest, book_club_id: UUID, propo
             )
 
             # Format dates display for success message
-            max_dates_display = 3
-            dates_display = ", ".join(proposal.selected_dates[:max_dates_display])
-            if len(proposal.selected_dates) > max_dates_display:
-                dates_display += f" (+{len(proposal.selected_dates) - max_dates_display} more)"
+            dates_display = proposal.dates_display_short
 
             messages.success(
                 request,

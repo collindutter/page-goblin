@@ -3552,6 +3552,74 @@ class MeetingProposal(TimestampedModel):
         """Return string representation."""
         return f"{self.title} for {self.book_club.name}"
 
+    def format_selected_dates(
+        self,
+        *,
+        include_year: bool = False,
+        max_display: int | None = None,
+    ) -> str:
+        """Format selected_dates as a comma-separated display string.
+
+        Args:
+            include_year: Whether to include year in date formatting. If False,
+                year is only included when dates span multiple years.
+            max_display: Maximum number of dates to show before truncating.
+                If None, shows all dates.
+
+        Returns:
+            Formatted date string (e.g., "Dec 20, Dec 22, Dec 24" or
+            "Dec 20, Dec 22 (+2 more)")
+        """
+        from datetime import datetime  # noqa: PLC0415
+
+        if not self.selected_dates:
+            return ""
+
+        # Parse dates
+        parsed_dates = [datetime.fromisoformat(d).date() for d in self.selected_dates]
+        parsed_dates.sort()
+
+        # Determine if we need years (spans multiple years or explicitly requested)
+        years = {d.year for d in parsed_dates}
+        show_year = include_year or len(years) > 1
+
+        # Format dates
+        formatted_dates = []
+        base_year = parsed_dates[0].year if parsed_dates else None
+
+        for date in parsed_dates:
+            # Include year if: explicitly requested, spans multiple years, or different from base
+            if show_year and date.year != base_year:
+                formatted_dates.append(date.strftime("%b %-d, %Y"))
+            else:
+                formatted_dates.append(date.strftime("%b %-d"))
+
+        # Truncate if max_display specified
+        if max_display is not None and len(formatted_dates) > max_display:
+            displayed = formatted_dates[:max_display]
+            remaining = len(formatted_dates) - max_display
+            return ", ".join(displayed) + f" (+{remaining} more)"
+
+        return ", ".join(formatted_dates)
+
+    @property
+    def dates_display(self) -> str:
+        """Get formatted display string for dates (no year unless spanning years).
+
+        Returns:
+            Formatted date string suitable for summary views.
+        """
+        return self.format_selected_dates(include_year=False, max_display=None)
+
+    @property
+    def dates_display_short(self) -> str:
+        """Get truncated formatted display string (max 3 dates shown).
+
+        Returns:
+            Formatted date string truncated to 3 dates with count.
+        """
+        return self.format_selected_dates(include_year=False, max_display=3)
+
     def get_time_slots(self) -> list[models.DateTimeField]:
         """Generate list of 15-minute time slots for selected dates.
 

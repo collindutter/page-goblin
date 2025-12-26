@@ -94,7 +94,7 @@
                     <h4 class="card-title">{{ proposal.title }}</h4>
                     <p class="text-sm opacity-70">Respond by {{ proposal.closes_at|date:"M d, Y g:i A" }}</p>
                     <div class="text-xs opacity-70">
-                        <div>{{ proposal.date_start|date:"M d" }} - {{ proposal.date_end|date:"M d, Y" }}</div>
+                        <div>{{ proposal.dates_display_short }}</div>
                         <div>{{ proposal.time_start|time:"g:i A" }} - {{ proposal.time_end|time:"g:i A" }}</div>
                         <div>Created by {{ proposal.created_by.username }}</div>
                     </div>
