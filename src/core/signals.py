@@ -42,18 +42,18 @@ def handle_membership_saved(
         **kwargs: Additional signal arguments.
     """
     if created:
-        # New membership - assign appropriate permissions
-        if instance.is_admin:
+        # New membership - assign permissions based on role
+        if instance.role == BookClubMembership.Role.ADMIN:
             assign_admin_permissions(instance)
         else:
             assign_member_permissions(instance)
-    elif instance.is_admin:
-        # Existing membership updated - sync permissions with is_admin status
+    elif instance.role == BookClubMembership.Role.ADMIN:
+        # Existing membership updated - sync permissions with role
         assign_admin_permissions(instance)
     else:
-        # No longer admin - revoke manage permission and ensure view permission
+        # Demote from admin to member - only need to revoke manage permission
+        # (view permission is already present from when they were admin)
         revoke_admin_permissions(instance)
-        assign_member_permissions(instance)
 
 
 @receiver(post_delete, sender=BookClubMembership)

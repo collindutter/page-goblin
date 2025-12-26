@@ -27,7 +27,7 @@
                             <span class="block truncate">{{ book_club.name }}</span>
                         </h3>
                     </div>
-                    {% if is_admin %}<div class="badge badge-outline badge-sm">Admin</div>{% endif %}
+                    {% if role %}<div class="badge badge-outline badge-sm">{{ role }}</div>{% endif %}
                 </div>
                 {% if book_club.current_book %}
                     <div class="text-base-content/70">

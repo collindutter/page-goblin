@@ -206,17 +206,17 @@ class Command(BaseCommand):
             BookClubMembership.objects.create(
                 user=superuser,
                 book_club=book_club,
-                is_admin=False,
+                role="member",
             )
 
         # Add additional members (some as admins)
         start_index = 0 if admin_user == superuser else 1
         for i, member in enumerate(members[start_index:], start=1):
-            is_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            should_be_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
             BookClubMembership.objects.create(
                 user=member,
                 book_club=book_club,
-                is_admin=is_admin,
+                role="admin" if should_be_admin else "member",
             )
 
         # Build full members list for voting/rating
@@ -294,7 +294,7 @@ class Command(BaseCommand):
             BookClubMembership.objects.create(
                 user=superuser,
                 book_club=book_club,
-                is_admin=True,
+                role="admin",
             )
 
         # Track memberships for standing changes
@@ -303,11 +303,11 @@ class Command(BaseCommand):
         # Add members (some as admins)
         start_index = 0 if admin_user == superuser else 1
         for i, member in enumerate(members[start_index:], start=1):
-            is_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            should_be_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
             membership = BookClubMembership.objects.create(
                 user=member,
                 book_club=book_club,
-                is_admin=is_admin,
+                role="admin" if should_be_admin else "member",
             )
             memberships.append(membership)
 
@@ -483,7 +483,9 @@ class Command(BaseCommand):
         # Then, put some members in bad standing
         if cycle in (2, 8):
             good_standing_members = [
-                m for m in memberships if m.status == BookClubMembership.Status.GOOD and not m.is_admin
+                m
+                for m in memberships
+                if m.status == BookClubMembership.Status.GOOD and m.role != BookClubMembership.Role.ADMIN
             ]
             if good_standing_members:
                 # Put 1-2 members in bad standing

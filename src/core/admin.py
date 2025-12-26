@@ -48,8 +48,8 @@ class UserAdmin(admin.ModelAdmin):
 class BookClubMembershipAdmin(admin.ModelAdmin):
     """Admin interface for BookClubMembership model."""
 
-    list_display = ["user", "book_club", "is_admin", "status", "created_at"]
-    list_filter = ["is_admin", "status", "book_club"]
+    list_display = ["user", "book_club", "role", "status", "created_at"]
+    list_filter = ["role", "status", "book_club"]
     search_fields = ["user__username", "book_club__name"]
     autocomplete_fields = ["user", "book_club"]
     readonly_fields = ["created_at", "updated_at"]

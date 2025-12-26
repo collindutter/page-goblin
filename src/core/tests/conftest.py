@@ -82,7 +82,7 @@ def other_membership(db, other_user, book_club):
     Has view permission but not manage permission.
     """
     membership, _ = book_club.add_member(
-        user=other_user, is_admin=False, added_by_user=book_club.memberships.first().user
+        user=other_user, role="member", added_by_user=book_club.memberships.first().user
     )
     # Assign view permission only
     assign_perm("core.view_book_club", other_user, book_club)
