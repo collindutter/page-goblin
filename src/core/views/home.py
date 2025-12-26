@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from actstream.models import Action
 from django.contrib import messages
@@ -80,14 +80,17 @@ def index_view(request: HttpRequest) -> TemplateResponse:
     context = {}
 
     if request.user.is_authenticated:
+        # Type narrowing: authentication check above ensures user is authenticated
+        user = cast("User", request.user)
+
         # Get user's book clubs with current book info
         user_clubs = (
-            BookClub.objects.filter(members=request.user)
+            BookClub.objects.filter(members=user)
             .select_related("current_book")
             .prefetch_related(
                 Prefetch(
                     "memberships",
-                    queryset=BookClubMembership.objects.filter(user=request.user),
+                    queryset=BookClubMembership.objects.filter(user=user),
                 )
             )
             .order_by(Lower("name"))
@@ -98,16 +101,16 @@ def index_view(request: HttpRequest) -> TemplateResponse:
         action_items_limit = ACTION_ITEMS_PER_CLUB * len(user_club_ids) if user_club_ids else ACTION_ITEMS_PER_CLUB
 
         # Process poll status transitions for all user's book clubs
-        BookClubPoll.objects.filter(book_club__members=request.user).process_status_transitions()
+        BookClubPoll.objects.filter(book_club__members=user).process_status_transitions()
 
         # Get active and draft polls where user hasn't voted
         user_votes_subquery = BookClubPollVote.objects.filter(
             poll=OuterRef("pk"),
-            user=request.user,
+            user=user,
         )
         now = timezone.now()
         active_polls_queryset = (
-            BookClubPoll.objects.filter(book_club__members=request.user)
+            BookClubPoll.objects.filter(book_club__members=user)
             .filter(status__in=[BookClubPoll.Status.ACTIVE, BookClubPoll.Status.DRAFT])
             .annotate(
                 user_has_voted=Exists(user_votes_subquery),
@@ -126,9 +129,8 @@ def index_view(request: HttpRequest) -> TemplateResponse:
         # Show polls that have started OR polls where user is a designated suggestor
         active_polls = []
         for poll in active_polls_queryset:
-            # Type assertion: we know user is User since is_authenticated check passed
             # Include poll if it has started (voting phase) or user is a suggestor (suggestion phase)
-            if poll.has_started or poll.is_poll_suggestor(request.user):  # type: ignore[arg-type]
+            if poll.has_started or poll.is_poll_suggestor(user):
                 active_polls.append(poll)
                 if len(active_polls) >= action_items_limit:
                     break
@@ -136,13 +138,13 @@ def index_view(request: HttpRequest) -> TemplateResponse:
         # Get upcoming meeting proposals and scheduled meetings
         user_availability_subquery = MeetingAvailability.objects.filter(
             proposal=OuterRef("pk"),
-            user=request.user,
+            user=user,
         )
 
         # Get scheduled meetings (via proposals with meetings) + open proposals
         upcoming_meetings = (
             MeetingProposal.objects.filter(
-                book_club__members=request.user,
+                book_club__members=user,
                 date_end__gte=now.date(),
             )
             .filter(Q(status="scheduled") | Q(status="open"))
@@ -158,7 +160,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
         # Query user's ratings for current books in their clubs
         user_current_book_ratings = set(
             BookClubRating.objects.filter(
-                rated_by_user=request.user,
+                rated_by_user=user,
                 book_club_id__in=user_club_ids,
                 book_id__in=current_book_ids,
             ).values_list("book_club_id", flat=True)

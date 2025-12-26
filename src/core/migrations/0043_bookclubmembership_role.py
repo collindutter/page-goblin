@@ -4,15 +4,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('core', '0042_migrate_date_range_to_selected_dates'),
+        ("core", "0042_migrate_date_range_to_selected_dates"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='bookclubmembership',
-            name='role',
-            field=models.CharField(choices=[('member', 'Member'), ('admin', 'Admin')], default='member', help_text="Member's role in the book club", max_length=20),
+            model_name="bookclubmembership",
+            name="role",
+            field=models.CharField(
+                choices=[("member", "Member"), ("admin", "Admin")],
+                default="member",
+                help_text="Member's role in the book club",
+                max_length=20,
+            ),
         ),
     ]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -103,10 +103,11 @@ def _handle_current_book_update(
     membership: BookClubMembership,
 ) -> TemplateResponse:
     """Handle PATCH request to update or clear current book."""
-    username = str(request.user)
+    user = cast("User", request.user)
+    username = str(user)
 
     # Require admin permission
-    if not request.user.has_perm("core.manage_book_club", book_club):  # type: ignore[arg-type]
+    if not user.has_perm("core.manage_book_club", book_club):  # type: ignore[arg-type]
         messages.error(request, "You don't have permission to change the current book.")
         context = _build_full_page_context(request, book_club, membership)
         return TemplateResponse(request, "core/book_club_detail.html", context)
@@ -126,7 +127,7 @@ def _handle_current_book_update(
             messages.info(request, "No current book is set.")
         else:
             try:
-                _, previous_book = book_club.clear_current_book(cleared_by_user=request.user)  # type: ignore[arg-type]
+                _, previous_book = book_club.clear_current_book(cleared_by_user=user)
                 if previous_book:
                     messages.success(request, f"Cleared current book (was '{previous_book.title}')")
             except PermissionError:
@@ -146,7 +147,7 @@ def _handle_current_book_update(
         return TemplateResponse(request, "core/book_club_detail.html", context)
 
     try:
-        book_club.set_current_book(book=book, set_by_user=request.user, poll=None)  # type: ignore[arg-type]
+        book_club.set_current_book(book=book, set_by_user=user, poll=None)
         messages.success(request, f"Current book set to '{book.title}'")
     except PermissionError:
         messages.error(request, "You don't have permission to change the current book.")
@@ -170,8 +171,9 @@ def book_club_detail_view(
 
     Only accessible to members of the book club.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
+    username = str(user)
     membership = get_object_or_404(
         BookClubMembership,
         user__username=username,
@@ -185,14 +187,14 @@ def book_club_detail_view(
     # Handle POST request - add member
     if request.method == "POST":
         # Admin-only check
-        if not request.user.has_perm("core.manage_book_club", book_club):
+        if not user.has_perm("core.manage_book_club", book_club):  # type: ignore[arg-type]
             return HttpResponseForbidden("Admin permission required")
 
         form = AddMemberForm(request.POST, book_club=book_club)
         if form.is_valid():
-            user = form.cleaned_data["username"]
-            book_club.add_member(user, role="member", added_by_user=request.user)  # type: ignore[arg-type]
-            messages.success(request, f"{user.username} added to the book club!")
+            new_user = form.cleaned_data["username"]
+            book_club.add_member(new_user, role="member", added_by_user=user)
+            messages.success(request, f"{new_user.username} added to the book club!")
 
         # Return partial update for datastar
         context = _build_full_page_context(request, book_club, membership)
@@ -260,15 +262,17 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
     POST: Create the book club, configuration, and make the user an admin member.
           Optionally applies advanced configuration settings if provided.
     """
+    user = cast("User", request.user)
+
     if request.method == "POST":
         form = BookClubCreateAdvancedForm(request.POST, request.FILES)
 
         if form.is_valid():
             book_club = BookClub.objects.create_with_admin(
                 name=form.cleaned_data["name"],
-                admin_user=request.user,
+                admin_user=user,
             )
-            _apply_advanced_config(book_club, form.cleaned_data, admin_user=request.user)  # type: ignore[arg-type]
+            _apply_advanced_config(book_club, form.cleaned_data, admin_user=user)
 
             messages.success(request, f"Book club '{book_club.name}' created successfully!")
             return redirect("book_club_detail", book_club_id=book_club.id)
@@ -293,6 +297,7 @@ def join_book_club_view(request: HttpRequest) -> HttpResponse:
 
     POST: Validate shortcode and add user as member
     """
+    user = cast("User", request.user)
     form = JoinBookClubForm(request.POST)
 
     if form.is_valid():
@@ -300,16 +305,16 @@ def join_book_club_view(request: HttpRequest) -> HttpResponse:
         book_club = get_object_or_404(BookClub, shortcode=shortcode)
 
         # Check if user is already a member
-        if book_club.is_member(request.user):  # type: ignore[arg-type]
+        if book_club.is_member(user):
             messages.info(request, f"You're already a member of '{book_club.name}'!")
             return redirect("book_club_detail", book_club_id=book_club.id)
 
         # Add user as a regular member (not admin)
         try:
             book_club.add_member(
-                user=request.user,  # type: ignore[arg-type]
+                user=user,
                 role="member",
-                added_by_user=request.user,  # type: ignore[arg-type]
+                added_by_user=user,
             )
             messages.success(request, f"You've joined '{book_club.name}'!")
             return redirect("book_club_detail", book_club_id=book_club.id)
@@ -352,17 +357,20 @@ def join_book_club_link_view(request: HttpRequest, shortcode: str) -> HttpRespon
             },
         )
 
+    # Type narrowing: authentication check above ensures user is authenticated
+    user = cast("User", request.user)
+
     # Check if user is already a member
-    if book_club.is_member(request.user):  # type: ignore[arg-type]
+    if book_club.is_member(user):
         messages.info(request, f"You're already a member of '{book_club.name}'!")
         return redirect("book_club_detail", book_club_id=book_club.id)
 
     # Add user as a regular member (not admin)
     try:
         book_club.add_member(
-            user=request.user,  # type: ignore[arg-type]
+            user=user,
             role="member",
-            added_by_user=request.user,  # type: ignore[arg-type]
+            added_by_user=user,
         )
         messages.success(request, f"You've joined '{book_club.name}'!")
         return redirect("book_club_detail", book_club_id=book_club.id)
@@ -380,6 +388,7 @@ def grant_admin_view(request: HttpRequest, book_club_id: UUID, membership_id: UU
 
     Uses the membership_id from the URL to grant admin privileges.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
     try:
@@ -391,7 +400,7 @@ def grant_admin_view(request: HttpRequest, book_club_id: UUID, membership_id: UU
                 request,
                 f"Cannot grant admin privileges to {member.user.username}. Member must be in good standing.",
             )
-        elif member.grant_admin(granted_by_user=request.user):  # type: ignore[arg-type]
+        elif member.grant_admin(granted_by_user=user):
             messages.success(request, f"{member.user.username} is now an admin!")
         else:
             messages.info(request, f"{member.user.username} is already an admin.")
@@ -399,7 +408,7 @@ def grant_admin_view(request: HttpRequest, book_club_id: UUID, membership_id: UU
         messages.error(request, "Member not found.")
 
     # Render members tab with full context
-    username = str(request.user)
+    username = str(user)
     membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
     context = _build_full_page_context(request, book_club, membership)
     context["active_tab"] = "members"
@@ -454,6 +463,7 @@ def update_member_status_view(request: HttpRequest, book_club_id: UUID, membersh
 
     Uses the membership_id from the URL and status from request body.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
     form = UpdateMemberStatusForm(request.POST)
 
@@ -462,7 +472,7 @@ def update_member_status_view(request: HttpRequest, book_club_id: UUID, membersh
 
         try:
             member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
-            if member.set_status(new_status=status, changed_by_user=request.user):  # type: ignore[arg-type]
+            if member.set_status(new_status=status, changed_by_user=user):
                 status_display = member.get_status_display()
                 messages.success(request, f"{member.user.username}'s status updated to {status_display}.")
             else:
@@ -480,7 +490,7 @@ def update_member_status_view(request: HttpRequest, book_club_id: UUID, membersh
             messages.error(request, "Invalid status value.")
 
     # Render members tab with full context
-    username = str(request.user)
+    username = str(user)
     membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
     context = _build_full_page_context(request, book_club, membership)
     context["active_tab"] = "members"
@@ -496,13 +506,14 @@ def remove_member_view(request: HttpRequest, book_club_id: UUID, membership_id: 
 
     Uses the membership_id from the URL to remove the member.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
     try:
         member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
         member_username = member.user.username
         try:
-            member.remove_from_book_club(removed_by_user=request.user)  # type: ignore[arg-type]
+            member.remove_from_book_club(removed_by_user=user)
             messages.success(request, f"{member_username} has been removed from the book club.")
         except PermissionError as e:
             messages.error(request, str(e))
@@ -510,7 +521,7 @@ def remove_member_view(request: HttpRequest, book_club_id: UUID, membership_id: 
         messages.error(request, "Member not found.")
 
     # Render members tab with full context
-    username = str(request.user)
+    username = str(user)
     membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
     context = _build_full_page_context(request, book_club, membership)
     context["active_tab"] = "members"
@@ -634,8 +645,9 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: UUID) ->
 
     Returns overview content template for Datastar merging.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
+    username = str(user)
     membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
 
     # Check if there's a current book
@@ -647,11 +659,11 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: UUID) ->
             rating = BookClubRating.objects.get(
                 book=book_club.current_book,
                 book_club=book_club,
-                rated_by_user=request.user,
+                rated_by_user=user,
             )
             # Log activity before deleting
             action.send(
-                request.user,
+                user,
                 verb="removed rating from",
                 target=rating.book,
                 action_object=book_club,
@@ -693,7 +705,7 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: UUID) ->
                 _handle_rating_update(
                     request,
                     book_club,
-                    request.user,  # type: ignore[arg-type]
+                    user,
                     rating_value,
                     rating_scale,
                 )
@@ -854,6 +866,7 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
 
     Returns redirect to the referring page or book club detail page.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
     book = get_object_or_404(Book, id=book_id)
 
@@ -893,7 +906,7 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
     _rating, created, changed = BookClubRating.objects.create_or_update_rating(
         book=book,
         book_club=book_club,
-        user=request.user,  # type: ignore[arg-type]
+        user=user,
         rating_value=rating_value,
         rating_scale=rating_scale,
     )
@@ -999,6 +1012,7 @@ def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) 
     Returns:
         HttpResponse redirect if form is valid, None otherwise.
     """
+    user = cast("User", request.user)
     metadata_form = BookClubMetadataForm(request.POST)
 
     if metadata_form.is_valid():
@@ -1012,7 +1026,7 @@ def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) 
 
             # Log activity
             action.send(
-                request.user,  # type: ignore[arg-type]
+                user,
                 verb=f'renamed book club "{new_name}" from "{old_name}"',
                 action_object=book_club,
             )
@@ -1082,6 +1096,7 @@ def _handle_preferences_form_submission(
     Returns:
         HttpResponse redirect if form is valid, None otherwise.
     """
+    user = cast("User", request.user)
     preferences_form = PreferencesConfigForm(request.POST)
 
     if preferences_form.is_valid():
@@ -1091,10 +1106,10 @@ def _handle_preferences_form_submission(
         # Handle rotation enable/disable
         if rotation_enabled and not config.rotation_enabled:
             # Enabling rotation for the first time
-            config.enable_rotation(enabled_by=request.user)  # type: ignore[arg-type]
+            config.enable_rotation(enabled_by=user)
         elif not rotation_enabled and config.rotation_enabled:
             # Disabling rotation
-            config.disable_rotation(disabled_by=request.user)  # type: ignore[arg-type]
+            config.disable_rotation(disabled_by=user)
 
         config.save()
         messages.success(request, "Preferences updated successfully!")
@@ -1210,6 +1225,7 @@ def rotation_remove_member_view(request: HttpRequest, book_club_id: UUID, member
 
     Requires admin permission. Redirects back to book club detail page.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
     membership = get_object_or_404(BookClubMembership, id=membership_id, book_club=book_club)
 
@@ -1220,7 +1236,7 @@ def rotation_remove_member_view(request: HttpRequest, book_club_id: UUID, member
         return redirect("book_club_detail", book_club_id=book_club_id)
 
     try:
-        active_rotation.remove_member(membership, removed_by=request.user)  # type: ignore[arg-type]
+        active_rotation.remove_member(membership, removed_by=user)
         messages.success(request, f"Removed {membership.user.username} from the rotation.")
     except (ValueError, PermissionError) as e:
         messages.error(request, str(e))
@@ -1237,10 +1253,11 @@ def rotation_reset_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
     Ends the current rotation and starts a new one with all members in-rotation.
     Requires admin permission. Redirects back to book club detail page.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
     try:
-        new_rotation = book_club.reset_rotation(performed_by=request.user)  # type: ignore[arg-type]
+        new_rotation = book_club.reset_rotation(performed_by=user)
         messages.success(request, f"Rotation reset successfully! Starting Rotation #{new_rotation.rotation_number}.")
     except (ValueError, PermissionError) as e:
         messages.error(request, str(e))
@@ -1257,11 +1274,12 @@ def rotation_membership_update_view(request: HttpRequest, book_club_id: UUID, me
     Requires admin permission. Expects JSON body with {"in_rotation": true/false}.
     Returns full members tab for datastar merging.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
     membership = get_object_or_404(BookClubMembership, id=membership_id, book_club=book_club)
     current_user_membership = get_object_or_404(
         BookClubMembership,
-        user=request.user,
+        user=user,
         book_club=book_club,
     )
 
@@ -1287,9 +1305,9 @@ def rotation_membership_update_view(request: HttpRequest, book_club_id: UUID, me
 
                     # Update to desired state (idempotent)
                     if in_rotation and not current_state:
-                        active_rotation.add_member_to_rotation(membership, added_by=request.user)  # type: ignore[arg-type]
+                        active_rotation.add_member_to_rotation(membership, added_by=user)
                     elif not in_rotation and current_state:
-                        active_rotation.remove_member(membership, removed_by=request.user)  # type: ignore[arg-type]
+                        active_rotation.remove_member(membership, removed_by=user)
                     # else: already in desired state, no-op
                 except (ValueError, PermissionError) as e:
                     messages.error(request, str(e))
@@ -1343,14 +1361,15 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
     GET: Display members list with management UI for admins
     POST: Add new member (admin only)
     """
+    current_user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
+    username = str(current_user)
     membership = get_object_or_404(
         BookClubMembership,
         user__username=username,
         book_club=book_club,
     )
-    is_admin = request.user.has_perm("core.manage_book_club", book_club)
+    is_admin = current_user.has_perm("core.manage_book_club", book_club)  # type: ignore[arg-type]
 
     if request.method == "POST":
         # Admin-only check
@@ -1361,7 +1380,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
         form = AddMemberForm(request.POST, book_club=book_club)
         if form.is_valid():
             user = form.cleaned_data["username"]
-            book_club.add_member(user, role="member", added_by_user=request.user)  # type: ignore[arg-type]
+            book_club.add_member(user, role="member", added_by_user=current_user)
             messages.success(request, f"{user.username} added to the book club!")
 
         # Return partial update for datastar
