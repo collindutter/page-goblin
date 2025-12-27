@@ -15,9 +15,17 @@ def create_roles_for_existing_clubs(apps, schema_editor):
     # Get the content type for BookClub
     bookclub_ct = ContentType.objects.get_for_model(BookClub)
 
-    # Get the permissions
-    view_perm = Permission.objects.get(content_type=bookclub_ct, codename="view_book_club")
-    manage_perm = Permission.objects.get(content_type=bookclub_ct, codename="manage_book_club")
+    # Get or create the permissions (they might not exist during migration)
+    view_perm, _ = Permission.objects.get_or_create(
+        content_type=bookclub_ct,
+        codename="view_book_club",
+        defaults={"name": "Can view book club details and book polls"},
+    )
+    manage_perm, _ = Permission.objects.get_or_create(
+        content_type=bookclub_ct,
+        codename="manage_book_club",
+        defaults={"name": "Can manage book club members and book polls"},
+    )
 
     for club in BookClub.objects.all():
         # Create member role
