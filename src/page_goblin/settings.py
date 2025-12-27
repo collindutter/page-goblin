@@ -135,6 +135,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.request",
+                "core.context_processors.theme_settings",
             ],
         },
     },
@@ -295,6 +296,11 @@ class DaisyUiFormRenderer(TemplatesSetting):
 
 FORM_RENDERER = "page_goblin.settings.DaisyUiFormRenderer"
 
+# Theme Configuration
+# DaisyUI theme names used throughout the application
+# These must match the themes defined in src/css/input.css
+THEME_DEFAULT = "emerald"
+THEME_DARK = "dim"
 
 # https://docs.djangoproject.com/en/5.1/topics/logging/#id4
 LOGGING = {

@@ -49,18 +49,10 @@
             </ul>
             <div class="divider"></div>
             <label class="flex gap-2 justify-center items-center cursor-pointer"
-                   data-signals="{isDark: getCurrentTheme() === 'dim'}">
+                   data-signals="{isDark: (localStorage.getItem('theme') || '{{ THEME_DEFAULT }}') === '{{ THEME_DARK }}'}"
+                   data-effect="updateTheme($isDark)">
                 <i class="fa-solid fa-sun fa-lg"></i>
-                <input type="checkbox"
-                       id="theme-toggle"
-                       class="toggle"
-                       data-attr:checked="$isDark"
-                       data-on:click="$isDark = toggleTheme() === 'dim'" />
-                <script>
-                    // Set initial checked state to prevent animation on page load
-                    document.getElementById('theme-toggle').checked =
-                        (localStorage.getItem('theme') || 'light') === 'dim';
-                </script>
+                <input type="checkbox" class="toggle" data-bind="isDark" />
                 <i class="fa-solid fa-moon fa-lg"></i>
             </label>
             <div class="dropdown dropdown-top dropdown-end">
@@ -109,20 +101,11 @@
     </nav>
 </aside>
 <script>
-// Theme functions
-function toggleTheme() {
-    const html = document.documentElement;
-    const currentTheme = html.getAttribute('data-theme') || 'light';
-    const newTheme = currentTheme === 'light' ? 'dim' : 'light';
-
-    html.setAttribute('data-theme', newTheme);
-    localStorage.setItem('theme', newTheme);
-
-    return newTheme;
-}
-
-function getCurrentTheme() {
-    return document.documentElement.getAttribute('data-theme') || 'light';
+// Theme update function
+function updateTheme(isDark) {
+    const theme = isDark ? '{{ THEME_DARK }}' : '{{ THEME_DEFAULT }}';
+    localStorage.setItem('theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
 }
 
 // Auto-close drawer on mobile when clicking navigation links
