@@ -38,16 +38,24 @@
             <p class="text-sm opacity-70">Select a book to add to your ranking through quick comparisons.</p>
             <ul class="shadow list bg-base-100 rounded-box">
                 {% for book in unranked_books %}
-                    <li class="list-row">
-                        <div class="flex-1">
+                    <li class="flex gap-2 items-center list-row">
+                        <div class="w-2/3">
                             <div class="font-medium">{{ book.title }}</div>
                             {% if book.author %}<div class="text-xs opacity-60">by {{ book.author }}</div>{% endif %}
                         </div>
-                        <form method="post"
-                              action="{% url 'start_comparison' book_club.id book.id %}">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-primary btn-sm">Rank This</button>
-                        </form>
+                        <div class="flex justify-end w-1/3">
+                            <form method="post"
+                                  action="{% url 'start_comparison' book_club.id book.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    {% if rankings %}
+                                        Rank This
+                                    {% else %}
+                                        Mark as Read
+                                    {% endif %}
+                                </button>
+                            </form>
+                        </div>
                     </li>
                 {% endfor %}
             </ul>
