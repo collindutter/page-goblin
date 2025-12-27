@@ -45,6 +45,7 @@ from core.models import (
     BookClubPollOption,
     BookClubRating,
     BookClubRotation,
+    BookRanking,
     Meeting,
     MeetingProposal,
     User,
@@ -818,6 +819,13 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     form_class = get_rating_form_class(rating_scale_type)
     rate_form = form_class() if is_current_book else None
 
+    # Get user's ranking position for this book (if ranked)
+    user_ranking = BookRanking.objects.filter(
+        user=request.user,
+        book_club=book_club,
+        book=book,
+    ).first()
+
     return TemplateResponse(
         request,
         "core/book_detail.html",
@@ -834,6 +842,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "poll_options": poll_options,
             "most_recent_meeting": most_recent_meeting,
             "rate_form": rate_form,
+            "user_ranking": user_ranking,
         },
     )
 
