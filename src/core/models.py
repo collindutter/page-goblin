@@ -4339,3 +4339,334 @@ class ComparisonSession(models.Model):
         """
         state = self.search_state
         return state.get("low", 0) + 1
+
+
+# =============================================================================
+# Global Ranking Models (cross-club personal rankings)
+# =============================================================================
+
+
+class GlobalBookComparisonManager(models.Manager["GlobalBookComparison"]):
+    """Custom manager for GlobalBookComparison."""
+
+    def for_user(self, user: User) -> models.QuerySet[GlobalBookComparison]:
+        """Get all global comparisons for a user."""
+        return self.filter(user=user)
+
+    def get_comparison(
+        self,
+        user: User,
+        book_a: Book,
+        book_b: Book,
+    ) -> GlobalBookComparison | None:
+        """Get an existing comparison between two books, if any.
+
+        Returns the comparison regardless of which book was winner/loser.
+        """
+        return self.filter(user=user).filter(Q(winner=book_a, loser=book_b) | Q(winner=book_b, loser=book_a)).first()
+
+    def record_comparison(
+        self,
+        user: User,
+        winner: Book,
+        loser: Book,
+    ) -> tuple[GlobalBookComparison, bool]:
+        """Record a pairwise comparison result.
+
+        Returns (comparison, created). If comparison already exists, updates it.
+        """
+        existing = self.get_comparison(user, winner, loser)
+
+        if existing:
+            if existing.winner == winner:
+                return (existing, False)
+            # Reverse the comparison
+            existing.winner = winner
+            existing.loser = loser
+            existing.compared_at = timezone.now()
+            existing.save()
+            return (existing, False)
+
+        comparison = self.create(
+            user=user,
+            winner=winner,
+            loser=loser,
+        )
+        return (comparison, True)
+
+
+class GlobalBookComparison(models.Model):
+    """A single pairwise comparison result between two books for global ranking.
+
+    Records which book the user preferred when presented with a choice.
+    This is separate from per-club comparisons and allows ranking across all clubs.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="global_book_comparisons",
+    )
+    winner = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="global_comparison_wins",
+        help_text="The book the user preferred",
+    )
+    loser = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="global_comparison_losses",
+        help_text="The book the user did not prefer",
+    )
+    compared_at = models.DateTimeField(auto_now_add=True)
+
+    objects = GlobalBookComparisonManager()
+
+    class Meta:
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=~Q(winner=F("loser")),
+                name="global_winner_not_equal_loser",
+            ),
+        ]
+        indexes: ClassVar = [
+            models.Index(fields=["user"]),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username} (global): {self.winner.title} > {self.loser.title}"
+
+
+class GlobalBookRankingManager(models.Manager["GlobalBookRanking"]):
+    """Custom manager for GlobalBookRanking."""
+
+    def get_user_ranking(self, user: User) -> list[GlobalBookRanking]:
+        """Get user's complete global ranking, ordered by position."""
+        return list(self.filter(user=user).select_related("book", "book__book_club").order_by("position"))
+
+    def rebuild_from_comparisons(self, user: User) -> list[GlobalBookRanking]:
+        """Rebuild rankings from comparison data using topological sort.
+
+        This recomputes positions based on all recorded global comparisons.
+        """
+        comparisons = GlobalBookComparison.objects.for_user(user)
+
+        # Build adjacency list (book -> books it beat)
+        wins: dict[UUID, set[UUID]] = defaultdict(set)
+        all_books: set[UUID] = set()
+
+        for comp in comparisons:
+            wins[comp.winner_id].add(comp.loser_id)
+            all_books.add(comp.winner_id)
+            all_books.add(comp.loser_id)
+
+        if not all_books:
+            return []
+
+        # Topological sort to determine ranking
+        sorted_books = self._topological_sort(all_books, wins)
+
+        # Update rankings in database
+        with transaction.atomic():
+            self.filter(user=user).delete()
+            rankings = [
+                GlobalBookRanking(
+                    user=user,
+                    book_id=book_id,
+                    position=position,
+                )
+                for position, book_id in enumerate(sorted_books, start=1)
+            ]
+            self.bulk_create(rankings)
+
+        return self.get_user_ranking(user)
+
+    def _topological_sort(
+        self,
+        books: set[UUID],
+        wins: dict[UUID, set[UUID]],
+    ) -> list[UUID]:
+        """Sort books by win relationships using modified topological sort."""
+        # Calculate "dominance score" - books that beat more books rank higher
+        scores: dict[UUID, int] = {}
+        for book in books:
+            scores[book] = self._count_transitive_wins(book, wins, set())
+
+        # Sort by score descending
+        return sorted(books, key=lambda b: scores[b], reverse=True)
+
+    def _count_transitive_wins(
+        self,
+        book: UUID,
+        wins: dict[UUID, set[UUID]],
+        visited: set[UUID],
+    ) -> int:
+        """Count transitive wins (books beaten directly + indirectly)."""
+        if book in visited:
+            return 0
+        visited.add(book)
+
+        direct_wins = wins.get(book, set())
+        count = len(direct_wins)
+
+        for beaten in direct_wins:
+            count += self._count_transitive_wins(beaten, wins, visited.copy())
+
+        return count
+
+
+class GlobalBookRanking(models.Model):
+    """Cached ranking position for a book in a user's global personal list.
+
+    Derived from pairwise comparisons across all clubs.
+    The position represents the ordinal rank (1 = top, highest rated).
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="global_book_rankings",
+    )
+    book = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="global_rankings",
+    )
+    position = models.PositiveIntegerField(help_text="Ranking position (1 = top rated)")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = GlobalBookRankingManager()
+
+    class Meta:
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["user", "book"],
+                name="unique_global_user_book_ranking",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "position"],
+                name="unique_global_user_position",
+            ),
+        ]
+        ordering: ClassVar = ["position"]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username} (global) #{self.position}: {self.book.title}"
+
+    @property
+    def derived_score(self) -> float:
+        """Calculate a 0-10 score based on position.
+
+        Top book = 10.0, subsequent books scaled relative to total.
+        """
+        total = GlobalBookRanking.objects.filter(user=self.user).count()
+
+        if total <= 1:
+            return 10.0
+
+        # Linear scale: position 1 = 10, last position = 0
+        return 10.0 * (total - self.position) / (total - 1)
+
+
+class GlobalComparisonSession(models.Model):
+    """Tracks an in-progress global comparison session for placing a new book.
+
+    Uses binary search logic to efficiently find the right position with
+    O(log n) comparisons. Separate from per-club sessions.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="global_comparison_sessions",
+    )
+    book_to_rank = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="global_comparison_sessions",
+    )
+    # Binary search state stored as JSON
+    search_state = models.JSONField(
+        default=dict,
+        help_text="Stores low/high bounds and comparison history for binary search",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["user", "book_to_rank"],
+                condition=Q(completed_at__isnull=True),
+                name="one_active_global_session_per_book",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        status = "active" if self.completed_at is None else "completed"
+        return f"{self.user.username} (global) ranking {self.book_to_rank.title} ({status})"
+
+    def get_next_comparison_book(self) -> Book | None:
+        """Get the next book to compare against using binary search logic."""
+        rankings = GlobalBookRanking.objects.get_user_ranking(self.user)
+
+        if not rankings:
+            return None  # No comparisons needed, first book
+
+        state = self.search_state
+        low = state.get("low", 0)
+        high = state.get("high", len(rankings) - 1)
+
+        if low > high:
+            return None  # Search complete
+
+        mid = (low + high) // 2
+        return rankings[mid].book
+
+    def record_result(self, *, preferred_new_book: bool) -> bool:
+        """Record comparison result and update search bounds.
+
+        Args:
+            preferred_new_book: True if user preferred the new book over comparison book
+
+        Returns:
+            True if more comparisons needed, False if placement is determined.
+        """
+        rankings = GlobalBookRanking.objects.get_user_ranking(self.user)
+        state = self.search_state
+        low = state.get("low", 0)
+        high = state.get("high", len(rankings) - 1)
+
+        if preferred_new_book:
+            # New book is better, search in upper half (lower positions = better)
+            state["high"] = (low + high) // 2 - 1
+        else:
+            # Existing book is better, search in lower half
+            state["low"] = (low + high) // 2 + 1
+
+        self.search_state = state
+        self.save()
+
+        return state["low"] <= state["high"]
+
+    def get_final_position(self) -> int:
+        """Get the final position for the book after comparisons complete.
+
+        Returns:
+            The position (1-indexed) where the book should be inserted.
+        """
+        state = self.search_state
+        return state.get("low", 0) + 1
