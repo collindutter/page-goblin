@@ -18,7 +18,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import BooleanField, Case, Count, Exists, OuterRef, Value, When
+from django.db.models import BooleanField, Case, Count, Exists, F, OuterRef, Q, Value, When
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -3979,3 +3979,113 @@ class BookClubRating(models.Model):
             if is_ten_point and (self.rating < self.TEN_POINT_MIN or self.rating > self.TEN_POINT_MAX):
                 msg = "Rating must be between 0 and 10 for 10-point scale."
                 raise ValidationError({"rating": msg})
+
+
+class BookComparisonManager(models.Manager["BookComparison"]):
+    """Custom manager for BookComparison."""
+
+    def for_user_in_club(self, user: User, book_club: BookClub) -> models.QuerySet[BookComparison]:
+        """Get all comparisons for a user in a specific book club."""
+        return self.filter(user=user, book_club=book_club)
+
+    def get_comparison(
+        self,
+        user: User,
+        book_club: BookClub,
+        book_a: Book,
+        book_b: Book,
+    ) -> BookComparison | None:
+        """Get an existing comparison between two books, if any.
+
+        Returns the comparison regardless of which book was winner/loser.
+        """
+        return (
+            self.filter(
+                user=user,
+                book_club=book_club,
+            )
+            .filter(Q(winner=book_a, loser=book_b) | Q(winner=book_b, loser=book_a))
+            .first()
+        )
+
+    def record_comparison(
+        self,
+        user: User,
+        book_club: BookClub,
+        winner: Book,
+        loser: Book,
+    ) -> tuple[BookComparison, bool]:
+        """Record a pairwise comparison result.
+
+        Returns (comparison, created). If comparison already exists, updates it.
+        """
+        existing = self.get_comparison(user, book_club, winner, loser)
+
+        if existing:
+            if existing.winner == winner:
+                return (existing, False)
+            # Reverse the comparison
+            existing.winner = winner
+            existing.loser = loser
+            existing.compared_at = timezone.now()
+            existing.save()
+            return (existing, False)
+
+        comparison = self.create(
+            user=user,
+            book_club=book_club,
+            winner=winner,
+            loser=loser,
+        )
+        return (comparison, True)
+
+
+class BookComparison(models.Model):
+    """A single pairwise comparison result between two books.
+
+    Records which book the user preferred when presented with a choice.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        "BookClub",
+        on_delete=models.CASCADE,
+        related_name="book_comparisons",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="book_comparisons",
+    )
+    winner = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="comparison_wins",
+        help_text="The book the user preferred",
+    )
+    loser = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="comparison_losses",
+        help_text="The book the user did not prefer",
+    )
+    compared_at = models.DateTimeField(auto_now_add=True)
+
+    objects = BookComparisonManager()
+
+    class Meta:
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=~Q(winner=F("loser")),
+                name="winner_not_equal_loser",
+            ),
+        ]
+        indexes: ClassVar = [
+            models.Index(fields=["book_club", "user"]),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username}: {self.winner.title} > {self.loser.title}"
