@@ -15,8 +15,8 @@ from guardian.decorators import permission_required
 from core.models import (
     Book,
     BookClub,
-    BookClubCurrentBookHistory,
     BookClubMembership,
+    BookClubRating,
     BookComparison,
     BookRanking,
     ComparisonSession,
@@ -43,17 +43,27 @@ def comparison_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     # Get user's current ranking
     rankings = BookRanking.objects.get_user_ranking(request.user, book_club)
 
-    # Get books user has read (from reading history)
-    read_book_ids = set(
-        BookClubCurrentBookHistory.objects.filter(book_club=book_club)
-        .exclude(closed_at__isnull=True)
-        .values_list("book_id", flat=True)
+    # Get books user has rated (with an actual rating, not "didn't read")
+    rated_book_ids = set(
+        BookClubRating.objects.filter(
+            book_club=book_club,
+            rated_by_user=request.user,
+            rating__isnull=False,
+        ).values_list("book_id", flat=True)
     )
     ranked_book_ids = {r.book_id for r in rankings}
-    unranked_book_ids = read_book_ids - ranked_book_ids
+    unranked_book_ids = rated_book_ids - ranked_book_ids
 
     # Get unranked books as objects
     unranked_books = list(Book.objects.filter(id__in=unranked_book_ids))
+
+    # Check if current book exists and if user has rated it
+    current_book = book_club.current_book
+    current_book_rated = False
+    current_book_ranked = False
+    if current_book:
+        current_book_rated = current_book.id in rated_book_ids
+        current_book_ranked = current_book.id in ranked_book_ids
 
     # Check for active comparison session
     session = ComparisonSession.objects.filter(
@@ -101,6 +111,9 @@ def comparison_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
         "is_admin": membership.is_admin,
         "rankings": rankings,
         "unranked_books": unranked_books,
+        "current_book": current_book,
+        "current_book_rated": current_book_rated,
+        "current_book_ranked": current_book_ranked,
         "comparison": None,
     }
 

@@ -4,9 +4,8 @@ from http import HTTPStatus
 
 import pytest
 from django.urls import reverse
-from django.utils import timezone
 
-from core.models import Book, BookClubCurrentBookHistory, BookComparison, BookRanking, ComparisonSession
+from core.models import Book, BookClubRating, BookComparison, BookRanking, ComparisonSession
 
 # ============================================================================
 # BookComparison Model Tests
@@ -327,11 +326,9 @@ class TestComparisonView:
         assert "book_club" in response.context
 
     def test_shows_unranked_books(self, client, user, book_club, membership, book):
-        """Test that view shows books from reading history that aren't ranked."""
-        # Add book to reading history (closed)
-        BookClubCurrentBookHistory.objects.create(
-            book_club=book_club, book=book, set_by_user=user, closed_at=timezone.now()
-        )
+        """Test that view shows rated books that aren't ranked yet."""
+        # Create a rating for the book
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=4.0)
 
         client.force_login(user)
         url = reverse("comparison", kwargs={"book_club_id": book_club.id})
@@ -340,6 +337,36 @@ class TestComparisonView:
 
         assert response.status_code == HTTPStatus.OK
         assert book in response.context["unranked_books"]
+
+    def test_current_book_shows_rate_first_when_not_rated(self, client, user, book_club, membership, book):
+        """Test that current book shows 'Rate First' when user hasn't rated it."""
+        book_club.current_book = book
+        book_club.save()
+
+        client.force_login(user)
+        url = reverse("comparison", kwargs={"book_club_id": book_club.id})
+
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        assert response.context["current_book"] == book
+        assert response.context["current_book_rated"] is False
+        assert "Rate First" in response.content.decode()
+
+    def test_current_book_in_unranked_when_rated(self, client, user, book_club, membership, book):
+        """Test that current book appears in unranked_books when rated."""
+        book_club.current_book = book
+        book_club.save()
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=4.5)
+
+        client.force_login(user)
+        url = reverse("comparison", kwargs={"book_club_id": book_club.id})
+
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        assert book in response.context["unranked_books"]
+        assert response.context["current_book_rated"] is True
 
     def test_shows_active_comparison(  # noqa: PLR0913
         self, client, user, book_club, membership, book, second_book
