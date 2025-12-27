@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
@@ -115,6 +116,7 @@ def comparison_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
         "current_book_rated": current_book_rated,
         "current_book_ranked": current_book_ranked,
         "comparison": None,
+        "book_to_rank": session.book_to_rank if session else None,
     }
 
     if session:
@@ -196,3 +198,38 @@ def user_ranking_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
             "rankings": rankings,
         },
     )
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def cancel_comparison_session_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
+    """Cancel an active comparison session and discard comparisons made during it."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    # Get active session
+    session = ComparisonSession.objects.filter(
+        user=request.user,
+        book_club=book_club,
+        completed_at__isnull=True,
+    ).first()
+
+    if not session:
+        messages.info(request, "No active ranking session to cancel.")
+        return redirect("comparison", book_club_id=book_club_id)
+
+    book_title = session.book_to_rank.title
+
+    # Delete comparisons made during this session for the book being ranked
+    BookComparison.objects.filter(
+        Q(winner=session.book_to_rank) | Q(loser=session.book_to_rank),
+        user=request.user,
+        book_club=book_club,
+        compared_at__gte=session.created_at,
+    ).delete()
+
+    # Delete the session
+    session.delete()
+
+    messages.info(request, f"Ranking of '{book_title}' cancelled. Comparisons discarded.")
+    return redirect("comparison", book_club_id=book_club_id)
