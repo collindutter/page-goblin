@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Compare Books" subtitle="Rank your books through head-to-head comparisons" />
+    {% if comparison %}
+        {# Active comparison prompt #}
+        <div class="flex flex-col gap-4">
+            <h2 class="text-xl font-semibold text-center">Which did you prefer?</h2>
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {# Book A #}
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="winner" value="{{ comparison.book_a.id }}">
+                    <input type="hidden" name="loser" value="{{ comparison.book_b.id }}">
+                    <button type="submit"
+                            class="p-6 w-full h-full text-left rounded-xl border-2 transition-all hover:shadow-lg card bg-base-100 border-base-300 hover:border-primary">
+                        <h3 class="text-lg font-bold">{{ comparison.book_a.title }}</h3>
+                        {% if comparison.book_a.author %}<p class="opacity-70">by {{ comparison.book_a.author }}</p>{% endif %}
+                    </button>
+                </form>
+                {# Book B #}
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="winner" value="{{ comparison.book_b.id }}">
+                    <input type="hidden" name="loser" value="{{ comparison.book_a.id }}">
+                    <button type="submit"
+                            class="p-6 w-full h-full text-left rounded-xl border-2 transition-all hover:shadow-lg card bg-base-100 border-base-300 hover:border-primary">
+                        <h3 class="text-lg font-bold">{{ comparison.book_b.title }}</h3>
+                        {% if comparison.book_b.author %}<p class="opacity-70">by {{ comparison.book_b.author }}</p>{% endif %}
+                    </button>
+                </form>
+            </div>
+            <p class="text-sm text-center opacity-60">Click the book you enjoyed more</p>
+        </div>
+    {% elif unranked_books %}
+        {# Prompt to start ranking #}
+        <div class="flex flex-col gap-4">
+            <h2 class="text-xl font-semibold">Books to Rank</h2>
+            <p class="text-sm opacity-70">Select a book to add to your ranking through quick comparisons.</p>
+            <ul class="shadow list bg-base-100 rounded-box">
+                {% for book in unranked_books %}
+                    <li class="list-row">
+                        <div class="flex-1">
+                            <div class="font-medium">{{ book.title }}</div>
+                            {% if book.author %}<div class="text-xs opacity-60">by {{ book.author }}</div>{% endif %}
+                        </div>
+                        <form method="post"
+                              action="{% url 'start_comparison' book_club.id book.id %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-primary btn-sm">Rank This</button>
+                        </form>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% else %}
+        {# All books ranked or no books to rank #}
+        <div class="py-12 text-center">
+            <i class="mb-4 fa-solid fa-circle-check fa-3x text-success"></i>
+            <h3 class="text-lg font-semibold">All Caught Up!</h3>
+            <p class="mt-2 text-sm opacity-50">
+                You've ranked all your books. New rankings will be available after you read more books.
+            </p>
+        </div>
+    {% endif %}
+    {# Current Ranking Preview #}
+    {% if rankings %}
+        <div class="flex flex-col gap-3">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl font-semibold">Your Ranking</h2>
+                <a href="{% url 'user_ranking' book_club.id %}"
+                   class="text-sm link link-primary">View Full Ranking</a>
+            </div>
+            <ol class="list-decimal list-inside">
+                {% for ranking in rankings|slice:":5" %}
+                    <li class="py-1">
+                        <span class="font-medium">{{ ranking.book.title }}</span>
+                        <span class="text-sm opacity-60">({{ ranking.derived_score|floatformat:1 }})</span>
+                    </li>
+                {% endfor %}
+            </ol>
+            {% if rankings|length > 5 %}<p class="text-sm opacity-60">+ {{ rankings|length|add:"-5" }} more</p>{% endif %}
+        </div>
+    {% endif %}
+{% endblock content %}

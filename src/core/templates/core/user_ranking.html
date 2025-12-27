@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="My Book Ranking" subtitle="Your personal ranking based on pairwise comparisons" />
+    {% if rankings %}
+        <div class="overflow-x-auto">
+            <table class="table table-zebra">
+                <thead>
+                    <tr>
+                        <th class="w-16">Rank</th>
+                        <th>Book</th>
+                        <th class="w-24 text-right">Score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ranking in rankings %}
+                        <tr>
+                            <td>
+                                {% if ranking.position == 1 %}
+                                    <i class="fa-solid fa-trophy text-warning"></i>
+                                {% elif ranking.position == 2 %}
+                                    <i class="text-gray-400 fa-solid fa-medal"></i>
+                                {% elif ranking.position == 3 %}
+                                    <i class="text-amber-600 fa-solid fa-award"></i>
+                                {% else %}
+                                    #{{ ranking.position }}
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'book_detail' book_club.id ranking.book.id %}"
+                                   class="link link-hover link-primary">
+                                    <div class="font-medium">{{ ranking.book.title }}</div>
+                                    {% if ranking.book.author %}<div class="text-sm opacity-70">by {{ ranking.book.author }}</div>{% endif %}
+                                </a>
+                            </td>
+                            <td class="text-right">
+                                <span class="font-semibold text-primary">{{ ranking.derived_score|floatformat:1 }}/10</span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="flex gap-2 justify-center">
+            <a href="{% url 'comparison' book_club.id %}" class="btn btn-primary">
+                <i class="fa-solid fa-plus fa-sm"></i>
+                Add More Books
+            </a>
+        </div>
+    {% else %}
+        <div class="py-12 text-center">
+            <h3 class="text-lg font-semibold opacity-70">No Rankings Yet</h3>
+            <p class="mt-2 text-sm opacity-50">Start comparing books to build your personal ranking.</p>
+            <div class="mt-4">
+                <a href="{% url 'comparison' book_club.id %}" class="btn btn-primary">Start Ranking</a>
+            </div>
+        </div>
+    {% endif %}
+{% endblock content %}
