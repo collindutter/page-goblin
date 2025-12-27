@@ -27,6 +27,22 @@
             </div>
         </div>
     </div>
+    {# Global Personal Ranking #}
+    <div class="flex flex-col gap-3">
+        <h2 class="text-2xl font-bold">Global Personal Ranking</h2>
+        <div class="p-4 rounded-lg bg-base-200">
+            <div class="flex gap-4 justify-between items-center">
+                <div>
+                    <p class="font-medium">Rank All Your Books</p>
+                    <p class="text-sm opacity-70">Build a personal ranking of books across all clubs</p>
+                </div>
+                <a href="{% url 'global_comparison' %}" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-scale-balanced fa-sm"></i>
+                    Compare
+                </a>
+            </div>
+        </div>
+    </div>
     {# Recent Activity #}
     {% if recent_activities %}
         <div class="flex flex-col gap-3">
