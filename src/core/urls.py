@@ -41,6 +41,11 @@ from core.views.book_clubs import (
     update_current_book_status_view,
     update_member_status_view,
 )
+from core.views.comparisons import (
+    comparison_view,
+    start_comparison_session_view,
+    user_ranking_view,
+)
 from core.views.home import (
     dashboard_manage_view,
     dashboard_reset_order_view,
@@ -257,5 +262,21 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/ics/",
         meeting_ics_download_view,
         name="meeting_ics_download",
+    ),
+    # Pairwise comparison ranking
+    path(
+        "book-clubs/<uuid:book_club_id>/compare/",
+        comparison_view,
+        name="comparison",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/compare/start/<uuid:book_id>/",
+        start_comparison_session_view,
+        name="start_comparison",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/my-ranking/",
+        user_ranking_view,
+        name="user_ranking",
     ),
 ]
