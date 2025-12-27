@@ -151,7 +151,6 @@ This component wraps content with a DaisyUI indicator and displays a badge showi
 - Badge only appears when `count` is truthy (non-zero)
 - Counts above 5 display as "5+"
 - Badge is positioned at top-right with `right-4` offset to prevent edge overflow
-- Accepts additional classes via `class` attribute
 
 **Do NOT manually implement indicator badges** - always use this component to ensure consistent positioning and styling.
 
