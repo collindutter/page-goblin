@@ -41,7 +41,14 @@ from core.views.book_clubs import (
     update_current_book_status_view,
     update_member_status_view,
 )
-from core.views.home import global_activity_list_view, index_view, profile_view, user_ratings_view
+from core.views.home import (
+    dashboard_manage_view,
+    dashboard_reset_order_view,
+    global_activity_list_view,
+    index_view,
+    profile_view,
+    user_ratings_view,
+)
 from core.views.meetings import (
     meeting_create_view,
     meeting_ics_download_view,
@@ -75,6 +82,8 @@ from core.views.polls import (
 
 urlpatterns = [
     path("", index_view, name="index"),
+    path("dashboard/manage/", dashboard_manage_view, name="dashboard_manage"),
+    path("dashboard/reset-order/", dashboard_reset_order_view, name="dashboard_reset_order"),
     path("accounts/profile/", profile_view, name="account_profile"),
     path("my-ratings/", user_ratings_view, name="user_ratings"),
     path("activities/", global_activity_list_view, name="global_activity_list"),

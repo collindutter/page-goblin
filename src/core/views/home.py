@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 from actstream.models import Action
@@ -10,9 +11,10 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Value, When
 from django.db.models.functions import Lower
+from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.forms import UserProfileForm
 from core.models import (
@@ -27,7 +29,7 @@ from core.models import (
 )
 
 if TYPE_CHECKING:
-    from django.http import HttpRequest
+    from django.http import HttpRequest, HttpResponseRedirect
 
 # Maximum number of items to show in dashboard sections
 MAX_DASHBOARD_ACTIVITIES = 5
@@ -40,6 +42,44 @@ MAX_ACTION_BADGE_DISPLAY = 5  # Show "5+" if more than this
 ACTIVITIES_PER_PAGE = 10
 PAGINATION_SLOTS = 5
 PAGINATION_EDGE_THRESHOLD = 2
+
+
+def _get_user_clubs_ordered(user: User) -> list[BookClub]:
+    """Get user's book clubs in display order.
+
+    Returns clubs ordered by user's custom display_order if set,
+    otherwise alphabetically by name. Clubs without a display_order
+    appear after ordered clubs, sorted alphabetically.
+    """
+    user_clubs_qs = (
+        BookClub.objects.filter(members=user)
+        .select_related("current_book")
+        .prefetch_related(
+            Prefetch(
+                "memberships",
+                queryset=BookClubMembership.objects.filter(user=user),
+            )
+        )
+    )
+
+    # Check if user has custom ordering set
+    membership_orders = dict(BookClubMembership.objects.filter(user=user).values_list("book_club_id", "display_order"))
+    has_custom_order = any(order is not None for order in membership_orders.values())
+
+    if has_custom_order:
+        # Sort in Python: custom ordered first (by display_order), then NULL (alphabetically)
+        user_clubs = list(user_clubs_qs)
+        user_clubs.sort(
+            key=lambda c: (
+                membership_orders.get(c.id) is None,
+                membership_orders.get(c.id) or 0,
+                c.name.lower(),
+            )
+        )
+        return user_clubs
+
+    # Default alphabetical ordering
+    return list(user_clubs_qs.order_by(Lower("name")))
 
 
 def get_visible_page_numbers(current_page: int, total_pages: int) -> list[int | None]:
@@ -80,21 +120,12 @@ def index_view(request: HttpRequest) -> TemplateResponse:
     context = {}
 
     if request.user.is_authenticated:
-        # Get user's book clubs with current book info
-        user_clubs = (
-            BookClub.objects.filter(members=request.user)
-            .select_related("current_book")
-            .prefetch_related(
-                Prefetch(
-                    "memberships",
-                    queryset=BookClubMembership.objects.filter(user=request.user),
-                )
-            )
-            .order_by(Lower("name"))
-        )
+        # Get user's book clubs in display order (custom or alphabetical)
+        # Type assertion: we know user is User since is_authenticated check passed
+        user_clubs = _get_user_clubs_ordered(request.user)  # type: ignore[arg-type]
 
         # Get club IDs for query limits (10 items per club per type)
-        user_club_ids = list(user_clubs.values_list("id", flat=True))
+        user_club_ids = [club.id for club in user_clubs]
         action_items_limit = ACTION_ITEMS_PER_CLUB * len(user_club_ids) if user_club_ids else ACTION_ITEMS_PER_CLUB
 
         # Process poll status transitions for all user's book clubs
@@ -377,3 +408,67 @@ def global_activity_list_view(request: HttpRequest) -> TemplateResponse:
     if request.headers.get("datastar-request"):
         return TemplateResponse(request, "core/_global_activity_list_partial.html", context)
     return TemplateResponse(request, "core/global_activity_list.html", context)
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+def dashboard_manage_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
+    """Manage dashboard settings including book club ordering.
+
+    GET: Display book clubs in current order with drag-and-drop reordering.
+    POST: Save new custom order for book clubs.
+    """
+    # Get user's memberships with book clubs
+    memberships = BookClubMembership.objects.filter(user=request.user).select_related("book_club")
+
+    # Determine current order: custom first (by display_order), then NULL (alphabetically)
+    has_custom_order = memberships.filter(display_order__isnull=False).exists()
+
+    # Convert to list for sorting
+    memberships_list = list(memberships)
+
+    # Sort: custom ordered first (by display_order), then NULL (alphabetically by name)
+    memberships_list.sort(key=lambda m: (m.display_order is None, m.display_order or 0, m.book_club.name.lower()))
+
+    if request.method == "POST":
+        # Parse the ordered membership IDs from form
+        club_order_json = request.POST.get("club_order", "[]")
+        try:
+            ordered_ids = json.loads(club_order_json)
+        except json.JSONDecodeError:
+            messages.error(request, "Invalid order data.")
+            return redirect("dashboard_manage")
+
+        # Update display_order for each membership
+        membership_map = {str(m.id): m for m in memberships_list}
+        memberships_to_update = []
+        for position, membership_id in enumerate(ordered_ids, start=1):
+            if membership_id in membership_map:
+                membership = membership_map[membership_id]
+                membership.display_order = position
+                memberships_to_update.append(membership)
+
+        # Bulk update
+        if memberships_to_update:
+            BookClubMembership.objects.bulk_update(memberships_to_update, ["display_order"])
+
+        messages.success(request, "Book club order saved!")
+        return redirect("index")
+
+    return TemplateResponse(
+        request,
+        "core/dashboard_manage.html",
+        {
+            "memberships": memberships_list,
+            "has_custom_order": has_custom_order,
+        },
+    )
+
+
+@require_POST
+@login_required
+def dashboard_reset_order_view(request: HttpRequest) -> HttpResponseRedirect:
+    """Reset book club order to alphabetical (NULL all display_order values)."""
+    BookClubMembership.objects.filter(user=request.user).update(display_order=None)
+    messages.success(request, "Book club order reset to alphabetical.")
+    return redirect("index")
