@@ -141,13 +141,16 @@ This component wraps content with a DaisyUI indicator and displays a badge showi
 **Usage:**
 ```html
 <c-notification-indicator :count="unranked_books_count">
-    <div class="p-4 rounded-lg bg-base-200">
-        <!-- Your content here -->
+    <div>
+        <p class="font-medium">Title</p>
+        <p class="text-sm opacity-70">Description</p>
     </div>
+    <a href="..." class="btn btn-primary btn-sm">Action</a>
 </c-notification-indicator>
 ```
 
 **Features:**
+- Renders a styled box (`p-4 w-full rounded-lg bg-base-200`) with flexbox layout
 - Badge only appears when `count` is truthy (non-zero)
 - Counts above 5 display as "5+"
 - Badge is positioned at top-right with `right-4` offset to prevent edge overflow
