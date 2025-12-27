@@ -37,6 +37,8 @@
                 flatpickr(dateInput, {
                     mode: "multiple",
                     dateFormat: "Y-m-d",
+                    altInput: true,
+                    altFormat: "M j",
                     conjunction: ", ",
                     defaultDate: dateInput.value ? dateInput.value.split(', ') : [],
                     onChange: function(selectedDates, dateStr) {

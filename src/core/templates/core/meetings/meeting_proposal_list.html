@@ -11,8 +11,8 @@
                             {% if proposal.description %}<p class="text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
                             <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
                                 <div>
-                                    <div class="text-xs opacity-60">Date Range</div>
-                                    <div class="text-sm font-semibold">{{ proposal.date_start|date:"M d" }} - {{ proposal.date_end|date:"M d, Y" }}</div>
+                                    <div class="text-xs opacity-60">Dates</div>
+                                    <div class="text-sm font-semibold">{{ proposal.dates_display }}</div>
                                 </div>
                                 <div>
                                     <div class="text-xs opacity-60">Time Range</div>

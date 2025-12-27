@@ -1055,9 +1055,10 @@ class MultiDateField(forms.Field):
             value: List of date strings.
 
         Returns:
-            Comma-separated string of dates.
+            Comma-separated string of dates in YYYY-MM-DD format for flatpickr.
         """
         if isinstance(value, list):
+            # Return YYYY-MM-DD format for flatpickr compatibility
             return ", ".join(value)
         return value
 

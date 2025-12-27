@@ -47,6 +47,8 @@
                 flatpickr(dateInput, {
                     mode: "multiple",
                     dateFormat: "Y-m-d",
+                    altInput: true,
+                    altFormat: "M j",
                     minDate: "{{ today_date }}",
                     conjunction: ", ",
                     defaultDate: dateInput.value ? dateInput.value.split(', ') : [],
