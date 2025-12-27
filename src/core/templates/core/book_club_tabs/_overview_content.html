@@ -75,19 +75,15 @@
     <div class="flex flex-col gap-3">
         <h2 class="text-xl font-semibold">Personal Ranking</h2>
         <c-notification-indicator :count="unranked_books_count">
-        <div class="p-4 w-full rounded-lg bg-base-200">
-            <div class="flex gap-4 justify-between items-center">
-                <div>
-                    <p class="font-medium">Compare Your Books</p>
-                    <p class="text-sm opacity-70">Build a personal ranking through quick A vs B comparisons</p>
-                </div>
-                <a href="{% url 'comparison' book_club.id %}"
-                   class="btn btn-primary btn-sm">
-                    <i class="fa-solid fa-scale-balanced fa-sm"></i>
-                    Compare
-                </a>
-            </div>
+        <div>
+            <p class="font-medium">Compare Your Books</p>
+            <p class="text-sm opacity-70">Build a personal ranking through quick A vs B comparisons</p>
         </div>
+        <a href="{% url 'comparison' book_club.id %}"
+           class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-scale-balanced fa-sm"></i>
+            Compare
+        </a>
         </c-notification-indicator>
     </div>
     {# Recent Activity #}
