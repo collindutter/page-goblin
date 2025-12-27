@@ -2,7 +2,7 @@
     {# Join Code Banner #}
     <c-join-code-banner />
     {# Section 1: Add Member Form (admins only) #}
-    {% if is_admin %}
+    {% if can_manage %}
         <h2 class="text-xl font-semibold">Add Member</h2>
         <form method="post"
               data-on:submit="@post('{% url 'book_club_detail' book_club.id %}', {contentType: 'form'})">
@@ -20,7 +20,7 @@
                 <div class="list-col-grow">
                     {% with role=member.role.name|title %}<c-member-badge :user="member.user" :role="role" size="md" />{% endwith %}
                     <div class="flex flex-wrap gap-2 mt-1">
-                        {% if is_admin %}
+                        {% if can_manage %}
                             {% if member.status == status_choices.GOOD %}
                                 <span class="whitespace-nowrap badge badge-success badge-sm">{{ member.get_status_display }}</span>
                             {% elif member.status == status_choices.BAD %}
@@ -41,7 +41,7 @@
                 </div>
                 {# Column 2: Actions #}
                 <div>
-                    {% if is_admin and member.user.username != user.username %}
+                    {% if can_manage and member.user.username != user.username %}
                         <details class="dropdown dropdown-end">
                             <summary class="btn btn-ghost btn-sm btn-square"
                                      data-on:click="document.querySelectorAll('details.dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
@@ -49,7 +49,9 @@
                             </summary>
                             <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
                                 {# Admin action #}
-                                {% if member.role.name != 'admin' %}
+                                {% load guardian_tags %}
+                                {% get_obj_perms member.user for book_club as "member_perms" %}
+                                {% if "manage_book_club" not in member_perms %}
                                     <li>
                                         <button type="button"
                                                 class="text-left"
@@ -116,7 +118,7 @@
                                 </li>
                             </ul>
                         </details>
-                    {% elif member.user.username == user.username and is_admin %}
+                    {% elif member.user.username == user.username and can_manage %}
                         {# Admin viewing their own row - show self-management options #}
                         <details class="dropdown dropdown-end">
                             <summary class="btn btn-ghost btn-sm btn-square"
@@ -175,7 +177,7 @@
                             </ul>
                         </details>
                     {% else %}
-                        {% if not is_admin %}<p class="text-sm opacity-70">{{ member.created_at|date:"M d, Y" }}</p>{% endif %}
+                        {% if not can_manage %}<p class="text-sm opacity-70">{{ member.created_at|date:"M d, Y" }}</p>{% endif %}
                     {% endif %}
                 </div>
             </li>

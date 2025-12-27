@@ -36,8 +36,10 @@ def revoke_admin_permissions(membership: BookClubMembership) -> None:
     Args:
         membership: The membership to revoke admin permissions from.
     """
-    admin_role = membership.book_club.get_role("admin")
-    member_role = membership.book_club.get_role("member")
+    from core.models import BookClubRole  # noqa: PLC0415
+
+    admin_role = membership.book_club.get_role(BookClubRole.ADMIN)
+    member_role = membership.book_club.get_role(BookClubRole.MEMBER)
 
     admin_role.group.user_set.remove(membership.user)
     member_role.group.user_set.add(membership.user)

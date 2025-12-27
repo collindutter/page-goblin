@@ -8,7 +8,7 @@
                title="View All Meetings">
                 <i class="fa-solid fa-clock fa-lg"></i>
             </a>
-            {% if is_admin %}
+            {% if can_manage %}
                 <a href="{% url 'meeting_create' book_club.id %}"
                    class="btn btn-primary btn-sm">Schedule</a>
             {% endif %}
@@ -81,7 +81,7 @@
                title="View All Proposals">
                 <i class="fa-solid fa-clock fa-lg"></i>
             </a>
-            {% if is_admin %}
+            {% if can_manage %}
                 <a href="{% url 'meeting_proposal_create' book_club.id %}"
                    class="btn btn-primary btn-sm">Propose</a>
             {% endif %}

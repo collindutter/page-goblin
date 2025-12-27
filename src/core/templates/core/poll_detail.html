@@ -10,7 +10,7 @@
         ">
         </c-page-header>
         {% if not poll.is_canceled and not poll.is_closed %}
-            {% if is_admin or poll.owned_by_user == request.user %}
+            {% if can_manage or poll.owned_by_user == request.user %}
                 <a href="{% url 'poll_manage' book_club.id poll.id %}"
                    class="btn btn-ghost btn-sm"
                    title="Manage Book Poll">
@@ -63,7 +63,7 @@
                 </div>
             {% endif %}
             {# Admin Controls - Set Current Book #}
-            {% if is_admin and winner %}
+            {% if can_manage and winner %}
                 {% if not poll.is_canceled %}
                     <div class="flex gap-2">
                         {% if book_club.current_book and winner.book.id == book_club.current_book.id %}

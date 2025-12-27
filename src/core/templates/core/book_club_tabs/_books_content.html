@@ -8,13 +8,13 @@
                title="View Book History">
                 <i class="fa-solid fa-clock fa-lg"></i>
             </a>
-            {% if is_admin %}
+            {% if can_manage %}
                 <a href="{% url 'book_add' book_club.id %}"
                    class="btn btn-primary btn-sm">Add</a>
             {% endif %}
         </div>
     </div>
-    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :is_admin="is_admin" :rating_scale_type="rating_scale_type" />
+    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_manage="can_manage" :rating_scale_type="rating_scale_type" />
     {# Active Book Polls Section #}
     <div class="flex justify-between items-center">
         <h2 class="text-xl font-semibold">Active Book Polls</h2>
@@ -24,7 +24,7 @@
                title="View Poll History">
                 <i class="fa-solid fa-clock fa-lg"></i>
             </a>
-            {% if is_admin %}
+            {% if can_manage %}
                 <a href="{% url 'poll_create' book_club.id %}"
                    class="btn btn-primary btn-sm">Create</a>
             {% endif %}

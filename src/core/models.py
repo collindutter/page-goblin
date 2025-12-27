@@ -113,10 +113,7 @@ class BookClubQuerySet(models.QuerySet):
         return self.prefetch_related(
             models.Prefetch(
                 "memberships",
-                queryset=BookClubMembership.objects.select_related("user").order_by(
-                    "-is_admin",
-                    "user__username",
-                ),
+                queryset=BookClubMembership.objects.select_related("user").order_by("user__username"),
             ),
         )
 
@@ -166,7 +163,7 @@ class BookClubManager(models.Manager["BookClub"]):
             BookClubConfiguration.objects.create(
                 book_club=book_club,
             )
-            admin_role = book_club.get_role("admin")
+            admin_role = book_club.get_role(BookClubRole.ADMIN)
             BookClubMembership.objects.create(
                 user=admin_user,
                 book_club=book_club,
@@ -351,8 +348,8 @@ class BookClub(TimestampedModel):
         """Get formatted member data for display.
 
         Returns:
-            List of dicts containing user, is_admin, and joined_at fields,
-            ordered by admin status and username.
+            List of dicts containing user, role, and joined_at fields,
+            ordered by username.
         """
         memberships = self.memberships.select_related("user", "role").order_by("user__username")
         return [
@@ -749,7 +746,7 @@ class BookClub(TimestampedModel):
 
         return {
             "book_club": self,
-            "is_admin": membership.is_admin,
+            "can_manage": membership.can_manage,
             "members": members_data,
             "configuration": config,
             "active_poll": active_poll,
@@ -1054,6 +1051,10 @@ class BookClubRole(TimestampedModel):
     respective permissions assigned to the groups.
     """
 
+    # Role name constants
+    MEMBER = "member"
+    ADMIN = "admin"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     book_club = models.ForeignKey(
         BookClub,
@@ -1189,7 +1190,7 @@ class BookClubMembershipManager(models.Manager["BookClubMembership"]):
         Raises:
             BookClubMembership.DoesNotExist: If user is not an admin of the book club.
         """
-        return self.get(user__username=username, book_club=book_club, role__name="admin")
+        return self.get(user__username=username, book_club=book_club, role__name=BookClubRole.ADMIN)
 
 
 class BookClubMembership(TimestampedModel):
@@ -1238,16 +1239,16 @@ class BookClubMembership(TimestampedModel):
         return f"{self.user.username} - {self.book_club.name}"
 
     @property
-    def is_admin(self) -> bool:
-        """Check if this member has admin role.
+    def can_manage(self) -> bool:
+        """Check if this member can manage the book club.
 
-        Note: This is for display purposes only (badges, UI elements).
-        For authorization checks, use user.has_perm("core.manage_book_club", book_club).
+        Uses Django Guardian object-level permissions to determine
+        if the member has the 'manage_book_club' permission.
 
         Returns:
-            True if the member has the admin role.
+            True if the member can manage the book club, False otherwise.
         """
-        return self.role.name == "admin"
+        return self.user.has_perm("core.manage_book_club", self.book_club)
 
     def grant_admin(self, granted_by_user: User) -> bool:
         """Grant admin privileges to this member.
@@ -1258,7 +1259,7 @@ class BookClubMembership(TimestampedModel):
         Returns:
             True if admin was granted, False if already an admin.
         """
-        admin_role = self.book_club.get_role("admin")
+        admin_role = self.book_club.get_role(BookClubRole.ADMIN)
 
         if self.role == admin_role:
             return False
@@ -1292,8 +1293,8 @@ class BookClubMembership(TimestampedModel):
         Raises:
             PermissionError: If this is the last user with manage_book_club permission.
         """
-        admin_role = self.book_club.get_role("admin")
-        member_role = self.book_club.get_role("member")
+        admin_role = self.book_club.get_role(BookClubRole.ADMIN)
+        member_role = self.book_club.get_role(BookClubRole.MEMBER)
 
         if self.role != admin_role:
             return False
