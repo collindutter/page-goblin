@@ -826,6 +826,13 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         book=book,
     ).first()
 
+    # Get all times this book was current (closed periods only, newest first)
+    book_history_entries = BookClubCurrentBookHistory.objects.filter(
+        book_club=book_club,
+        book=book,
+        closed_at__isnull=False,
+    ).order_by("-closed_at")
+
     return TemplateResponse(
         request,
         "core/book_detail.html",
@@ -843,6 +850,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "most_recent_meeting": most_recent_meeting,
             "rate_form": rate_form,
             "user_ranking": user_ranking,
+            "book_history_entries": book_history_entries,
         },
     )
 

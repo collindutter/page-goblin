@@ -499,15 +499,16 @@ class BookClub(TimestampedModel):
     def get_reading_history(self) -> list[dict]:
         """Get the reading history for this book club with member ratings.
 
-        Returns a list of books that have been read (closed_at is set), ordered by
-        most recently closed first. Each entry includes the book, closed date, and ratings.
+        Returns a list of unique books that have been read (closed_at is set), ordered by
+        most recently closed first. Each book appears only once, using its most recent
+        closed_at date. Each entry includes the book, closed date, and ratings.
 
         Returns:
             List of dicts with keys:
                 - book: Book instance
-                - history_entry: BookClubCurrentBookHistory instance
-                - closed_at: datetime when the book stopped being current
-                - set_at: datetime when the book became current
+                - history_entry: BookClubCurrentBookHistory instance (most recent)
+                - closed_at: datetime when the book stopped being current (most recent)
+                - set_at: datetime when the book became current (most recent period)
                 - ratings: List of dicts with 'user' and 'rating' keys (None if not rated)
                 - average_rating: Average of all ratings (None if no ratings)
         """
@@ -515,6 +516,14 @@ class BookClub(TimestampedModel):
         history_entries = (
             self.current_book_history.filter(closed_at__isnull=False).select_related("book").order_by("-closed_at")
         )
+
+        # Deduplicate by book - keep only the most recent entry per book
+        seen_books: set[UUID] = set()
+        unique_entries = []
+        for entry in history_entries:
+            if entry.book_id not in seen_books:
+                seen_books.add(entry.book_id)
+                unique_entries.append(entry)
 
         # Get all ratings for this book club, grouped by book
         ratings_by_book: dict[UUID, list[BookClubRating]] = {}
@@ -525,7 +534,7 @@ class BookClub(TimestampedModel):
             ratings_by_book[book_id].append(rating)
 
         history = []
-        for entry in history_entries:
+        for entry in unique_entries:
             # Get ratings for this book
             book_ratings = ratings_by_book.get(entry.book_id, [])
             ratings_data = [{"user": rating.rated_by_user, "rating": rating.rating} for rating in book_ratings]
