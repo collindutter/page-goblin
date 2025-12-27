@@ -2,6 +2,14 @@
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Compare Books" subtitle="Rank your books through head-to-head comparisons" />
     {% if comparison %}
+        {# Book being ranked header #}
+        <div class="alert alert-info">
+            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+            <div>
+                <div class="font-bold">Ranking: {{ book_to_rank.title }}</div>
+                {% if book_to_rank.author %}<div class="text-sm opacity-80">by {{ book_to_rank.author }}</div>{% endif %}
+            </div>
+        </div>
         {# Active comparison prompt #}
         <div class="flex flex-col gap-4">
             <h2 class="text-xl font-semibold text-center">Which did you prefer?</h2>
@@ -31,6 +39,16 @@
             </div>
             <p class="text-sm text-center opacity-60">Click the book you enjoyed more</p>
         </div>
+        {# Cancel session button #}
+        <form method="post" action="{% url 'cancel_comparison' book_club.id %}">
+            {% csrf_token %}
+            <button type="submit"
+                    class="btn btn-error btn-sm"
+                    onclick="return confirm('Cancel ranking session for \'{{ book_to_rank.title }}\'? All comparisons made in this session will be discarded.')">
+                <i class="fa-solid fa-xmark fa-sm"></i>
+                Cancel & Start Over
+            </button>
+        </form>
     {% elif unranked_books or current_book and not current_book_rated and not current_book_ranked %}
         {# Prompt to start ranking #}
         <div class="flex flex-col gap-4">

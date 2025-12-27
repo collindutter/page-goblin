@@ -42,6 +42,7 @@ from core.views.book_clubs import (
     update_member_status_view,
 )
 from core.views.comparisons import (
+    cancel_comparison_session_view,
     comparison_view,
     start_comparison_session_view,
     user_ranking_view,
@@ -273,6 +274,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/compare/start/<uuid:book_id>/",
         start_comparison_session_view,
         name="start_comparison",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/compare/cancel/",
+        cancel_comparison_session_view,
+        name="cancel_comparison",
     ),
     path(
         "book-clubs/<uuid:book_club_id>/my-ranking/",
