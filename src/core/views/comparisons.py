@@ -46,7 +46,7 @@ def comparison_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     # Get books user has read (from reading history)
     read_book_ids = set(
         BookClubCurrentBookHistory.objects.filter(book_club=book_club)
-        .exclude(ended_at__isnull=True)
+        .exclude(closed_at__isnull=True)
         .values_list("book_id", flat=True)
     )
     ranked_book_ids = {r.book_id for r in rankings}
