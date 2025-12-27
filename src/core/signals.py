@@ -11,16 +11,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from django.contrib.auth.models import Group
 from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 from django.dispatch import receiver
+from guardian.shortcuts import assign_perm
 
-from core.models import BookClub, BookClubMembership, User
-from core.permissions import (
-    assign_admin_permissions,
-    assign_member_permissions,
-    revoke_admin_permissions,
-    revoke_all_permissions,
-)
+from core.models import BookClub, BookClubMembership, BookClubRole, User
+from core.permissions import revoke_all_permissions
 
 if TYPE_CHECKING:
     from typing import Any
@@ -33,7 +30,7 @@ def handle_membership_saved(
     created: bool,  # noqa: FBT001
     **kwargs: Any,  # noqa: ANN401, ARG001
 ) -> None:
-    """Assign permissions when a membership is created or updated.
+    """Add user to their role's group when membership is created or updated.
 
     Args:
         sender: The model class (BookClubMembership).
@@ -42,18 +39,15 @@ def handle_membership_saved(
         **kwargs: Additional signal arguments.
     """
     if created:
-        # New membership - assign permissions based on role
-        if instance.role == BookClubMembership.Role.ADMIN:
-            assign_admin_permissions(instance)
-        else:
-            assign_member_permissions(instance)
-    elif instance.role == BookClubMembership.Role.ADMIN:
-        # Existing membership updated - sync permissions with role
-        assign_admin_permissions(instance)
+        # New membership - add user to their role's group
+        instance.role.group.user_set.add(instance.user)
     else:
-        # Demote from admin to member - only need to revoke manage permission
-        # (view permission is already present from when they were admin)
-        revoke_admin_permissions(instance)
+        # Role might have changed - ensure user is in correct group
+        # Remove from all other groups for this book club
+        for role in instance.book_club.roles.exclude(id=instance.role.id):
+            role.group.user_set.remove(instance.user)
+        # Add to current role's group
+        instance.role.group.user_set.add(instance.user)
 
 
 @receiver(post_delete, sender=BookClubMembership)
@@ -70,6 +64,48 @@ def handle_membership_deleted(
         **kwargs: Additional signal arguments.
     """
     revoke_all_permissions(instance)
+
+
+@receiver(post_save, sender=BookClub)
+def create_default_roles(
+    sender: type[BookClub],  # noqa: ARG001
+    instance: BookClub,
+    created: bool,  # noqa: FBT001
+    **kwargs: Any,  # noqa: ANN401, ARG001
+) -> None:
+    """Create default member and admin roles when book club is created.
+
+    Args:
+        sender: The model class (BookClub).
+        instance: The book club instance that was saved.
+        created: True if this is a new book club.
+        **kwargs: Additional signal arguments.
+    """
+    if not created:
+        return
+
+    # Create member role
+    member_group = Group.objects.create(name=f"BookClub-{instance.id}-member")
+    BookClubRole.objects.create(
+        book_club=instance,
+        group=member_group,
+        name="member",
+        is_default=True,
+    )
+    # Assign default member permissions
+    assign_perm("core.view_book_club", member_group, instance)
+
+    # Create admin role
+    admin_group = Group.objects.create(name=f"BookClub-{instance.id}-admin")
+    BookClubRole.objects.create(
+        book_club=instance,
+        group=admin_group,
+        name="admin",
+        is_default=False,
+    )
+    # Assign default admin permissions
+    assign_perm("core.view_book_club", admin_group, instance)
+    assign_perm("core.manage_book_club", admin_group, instance)
 
 
 @receiver(pre_delete, sender=User)

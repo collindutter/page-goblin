@@ -14,11 +14,11 @@ from uuid import UUID
 
 from actstream import action
 from calendar_link import CalendarEvent, CalendarGenerator
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import BooleanField, Case, Count, Exists, IntegerField, OuterRef, Value, When
+from django.db.models import BooleanField, Case, Count, Exists, OuterRef, Value, When
 from django.db.models.functions import Lower
 from django.utils import timezone
 from guardian.shortcuts import get_users_with_perms
@@ -166,10 +166,11 @@ class BookClubManager(models.Manager["BookClub"]):
             BookClubConfiguration.objects.create(
                 book_club=book_club,
             )
+            admin_role = book_club.get_role("admin")
             BookClubMembership.objects.create(
                 user=admin_user,
                 book_club=book_club,
-                role="admin",
+                role=admin_role,
             )
         return book_club
 
@@ -212,6 +213,7 @@ class BookClub(TimestampedModel):
 
     if TYPE_CHECKING:
         memberships: models.Manager[BookClubMembership]
+        roles: models.Manager[BookClubRole]
         rotations: models.Manager[BookClubRotation]
 
     class Meta:  # type: ignore[reportIncompatibleVariableOverride]
@@ -235,6 +237,20 @@ class BookClub(TimestampedModel):
         if self.club_picture:
             return self.club_picture.url
         return None
+
+    def get_role(self, name: str) -> BookClubRole:
+        """Get a role by name for this book club.
+
+        Args:
+            name: The role name to look up (e.g., "member", "admin").
+
+        Returns:
+            The BookClubRole instance with the specified name.
+
+        Raises:
+            BookClubRole.DoesNotExist: If no role with the given name exists for this book club.
+        """
+        return self.roles.get(name=name)
 
     @classmethod
     def generate_unique_shortcode(cls) -> str:
@@ -268,7 +284,7 @@ class BookClub(TimestampedModel):
 
         Args:
             user: The user to add as a member.
-            role: The role for this member ("member" or "admin").
+            role: The role name for this member ("member" or "admin").
             added_by_user: The user who is adding this member.
 
         Returns:
@@ -277,10 +293,11 @@ class BookClub(TimestampedModel):
         Raises:
             ValueError: If user is already a member.
         """
+        role_obj = self.get_role(role)
         membership, created = BookClubMembership.objects.get_or_create(
             user=user,
             book_club=self,
-            defaults={"role": role},
+            defaults={"role": role_obj},
         )
         if not created:
             msg = f"{user.username} is already a member of this book club."
@@ -337,21 +354,11 @@ class BookClub(TimestampedModel):
             List of dicts containing user, is_admin, and joined_at fields,
             ordered by admin status and username.
         """
-        memberships = (
-            self.memberships.select_related("user")
-            .annotate(
-                admin_sort=Case(
-                    When(role=BookClubMembership.Role.ADMIN, then=Value(0)),
-                    default=Value(1),
-                    output_field=IntegerField(),
-                )
-            )
-            .order_by("admin_sort", "user__username")
-        )
+        memberships = self.memberships.select_related("user", "role").order_by("user__username")
         return [
             {
                 "user": m.user,
-                "role": m.get_role_display(),
+                "role": m.role.name.title(),
                 "joined_at": m.created_at,
             }
             for m in memberships
@@ -1039,6 +1046,46 @@ class BookClubCurrentBookHistory(models.Model):
         return f"{self.book_club.name} - {self.book.title} set {source} by {self.set_by_user.username}"
 
 
+class BookClubRole(TimestampedModel):
+    """Represents a role within a book club (member, admin, etc.).
+
+    Each role is linked to a Django Group for permission management. When a book club
+    is created, default member and admin roles are automatically created with their
+    respective permissions assigned to the groups.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        BookClub,
+        on_delete=models.CASCADE,
+        related_name="roles",
+        help_text="The book club this role belongs to",
+    )
+    group = models.OneToOneField(
+        Group,
+        on_delete=models.CASCADE,
+        help_text="Django group for permission management",
+    )
+    name = models.CharField(
+        max_length=50,
+        help_text="Display name for this role (e.g., 'member', 'admin')",
+    )
+    is_default = models.BooleanField(
+        default=False,
+        help_text="Whether this role is assigned to new members by default",
+    )
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        unique_together: ClassVar = [["book_club", "name"]]
+        ordering: ClassVar = ["book_club", "name"]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.book_club.name} - {self.name}"
+
+
 class BookClubMembershipQuerySet(models.QuerySet):
     """Custom QuerySet for BookClubMembership."""
 
@@ -1062,26 +1109,7 @@ class BookClubMembershipQuerySet(models.QuerySet):
         Returns:
             Filtered queryset with related user data, ordered by admin status and username.
         """
-        return (
-            self.filter(book_club=book_club)
-            .select_related("user")
-            .annotate(
-                admin_sort=Case(
-                    When(role=BookClubMembership.Role.ADMIN, then=Value(0)),
-                    default=Value(1),
-                    output_field=IntegerField(),
-                )
-            )
-            .order_by("admin_sort", "user__username")
-        )
-
-    def admins_only(self) -> Self:
-        """Filter to only admin memberships.
-
-        Returns:
-            Filtered queryset of admin memberships.
-        """
-        return self.filter(role=BookClubMembership.Role.ADMIN)
+        return self.filter(book_club=book_club).select_related("user", "role").order_by("user__username")
 
     def with_book_club(self) -> Self:
         """Add select_related for book_club to optimize queries.
@@ -1161,7 +1189,7 @@ class BookClubMembershipManager(models.Manager["BookClubMembership"]):
         Raises:
             BookClubMembership.DoesNotExist: If user is not an admin of the book club.
         """
-        return self.get(user__username=username, book_club=book_club, role=BookClubMembership.Role.ADMIN)
+        return self.get(user__username=username, book_club=book_club, role__name="admin")
 
 
 class BookClubMembership(TimestampedModel):
@@ -1172,12 +1200,6 @@ class BookClubMembership(TimestampedModel):
 
         GOOD = "good", "Good Standing"
         BAD = "bad", "Bad Standing"
-
-    class Role(models.TextChoices):
-        """Membership role choices."""
-
-        MEMBER = "member", "Member"
-        ADMIN = "admin", "Admin"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
@@ -1190,10 +1212,10 @@ class BookClubMembership(TimestampedModel):
         on_delete=models.CASCADE,
         related_name="memberships",
     )
-    role = models.CharField(
-        max_length=20,
-        choices=Role.choices,
-        default=Role.MEMBER,
+    role = models.ForeignKey(
+        BookClubRole,
+        on_delete=models.PROTECT,
+        related_name="memberships",
         help_text="Member's role in the book club",
     )
     status = models.CharField(
@@ -1225,7 +1247,7 @@ class BookClubMembership(TimestampedModel):
         Returns:
             True if the member has the admin role.
         """
-        return self.role == self.Role.ADMIN
+        return self.role.name == "admin"
 
     def grant_admin(self, granted_by_user: User) -> bool:
         """Grant admin privileges to this member.
@@ -1236,10 +1258,16 @@ class BookClubMembership(TimestampedModel):
         Returns:
             True if admin was granted, False if already an admin.
         """
-        if self.role == self.Role.ADMIN:
+        admin_role = self.book_club.get_role("admin")
+
+        if self.role == admin_role:
             return False
 
-        self.role = self.Role.ADMIN
+        # Remove from old group, add to admin group
+        self.role.group.user_set.remove(self.user)
+        admin_role.group.user_set.add(self.user)
+
+        self.role = admin_role
         self.save(update_fields=["role", "updated_at"])
 
         # Log activity
@@ -1262,18 +1290,25 @@ class BookClubMembership(TimestampedModel):
             True if admin was removed, False if not an admin.
 
         Raises:
-            PermissionError: If this is the last admin in the book club.
+            PermissionError: If this is the last user with manage_book_club permission.
         """
-        if self.role != self.Role.ADMIN:
+        admin_role = self.book_club.get_role("admin")
+        member_role = self.book_club.get_role("member")
+
+        if self.role != admin_role:
             return False
 
-        # Prevent removing the last admin
+        # Prevent removing the last user with manage permission
         admin_users = get_users_with_perms(self.book_club, only_with_perms_in=["manage_book_club"])
         if len(admin_users) <= 1:
-            msg = "Cannot remove admin status. You are the only admin."
+            msg = "Cannot remove admin status. You are the only user with manage permission."
             raise PermissionError(msg)
 
-        self.role = self.Role.MEMBER
+        # Remove from admin group, add to member group
+        admin_role.group.user_set.remove(self.user)
+        member_role.group.user_set.add(self.user)
+
+        self.role = member_role
         self.save(update_fields=["role", "updated_at"])
         return True
 
@@ -1359,18 +1394,18 @@ class BookClubMembership(TimestampedModel):
             removed_by_user: The admin performing the removal.
 
         Raises:
-            PermissionError: If trying to remove self or the last admin.
+            PermissionError: If trying to remove self or the last user with manage permission.
         """
         # Prevent self-removal
         if self.user == removed_by_user:
             msg = "You cannot remove yourself from the book club."
             raise PermissionError(msg)
 
-        # Prevent removing the last admin
-        if self.is_admin:
-            admin_count = self.book_club.memberships.filter(role=BookClubMembership.Role.ADMIN).count()
-            if admin_count <= 1:
-                msg = "Cannot remove the last admin. Promote another member to admin first."
+        # Prevent removing the last user with manage permission
+        if self.user.has_perm("core.manage_book_club", self.book_club):
+            admin_users = get_users_with_perms(self.book_club, only_with_perms_in=["manage_book_club"])
+            if len(admin_users) <= 1:
+                msg = "Cannot remove the last user with manage permission. Promote another member first."
                 raise PermissionError(msg)
 
         # Log activity before deletion
@@ -1388,12 +1423,13 @@ class BookClubMembership(TimestampedModel):
         """Allow a member to leave the book club.
 
         Raises:
-            PermissionError: If the member is the last admin.
+            PermissionError: If the member is the last user with manage permission.
         """
-        if self.is_admin:
-            admin_count = self.book_club.memberships.filter(role=BookClubMembership.Role.ADMIN).count()
-            if admin_count <= 1:
-                msg = "Cannot leave the book club. You are the only admin."
+        # Prevent leaving if you're the last user with manage permission
+        if self.user.has_perm("core.manage_book_club", self.book_club):
+            admin_users = get_users_with_perms(self.book_club, only_with_perms_in=["manage_book_club"])
+            if len(admin_users) <= 1:
+                msg = "Cannot leave the book club. You are the only user with manage permission."
                 raise PermissionError(msg)
 
         # Log activity before deletion
