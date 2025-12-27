@@ -1,0 +1,12 @@
+<div class="w-full indicator {{ attrs.class|default:'' }}">
+    {% if count %}
+        <span class="right-4 indicator-item badge badge-primary badge-sm">
+            {% if count > 5 %}
+                5+
+            {% else %}
+                {{ count }}
+            {% endif %}
+        </span>
+    {% endif %}
+    {{ slot }}
+</div>
