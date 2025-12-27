@@ -71,6 +71,23 @@
             </div>
         {% endif %}
     </div>
+    {# Personal Ranking #}
+    <div class="flex flex-col gap-3">
+        <h2 class="text-xl font-semibold">Personal Ranking</h2>
+        <div class="p-4 rounded-lg bg-base-200">
+            <div class="flex gap-4 justify-between items-center">
+                <div>
+                    <p class="font-medium">Compare Your Books</p>
+                    <p class="text-sm opacity-70">Build a personal ranking through quick A vs B comparisons</p>
+                </div>
+                <a href="{% url 'comparison' book_club.id %}"
+                   class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-scale-balanced fa-sm"></i>
+                    Compare
+                </a>
+            </div>
+        </div>
+    </div>
     {# Recent Activity #}
     <div class="flex justify-between items-center">
         <h2 class="text-xl font-semibold">Recent Activity</h2>
