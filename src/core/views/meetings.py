@@ -36,21 +36,6 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
 
 
-def is_book_club_admin(request: HttpRequest, book_club: BookClub) -> bool:
-    """Check if the current user is an admin of the book club.
-
-    Args:
-        request: The HTTP request.
-        book_club: The book club to check.
-
-    Returns:
-        True if the user is an admin, False otherwise.
-    """
-    if not isinstance(request.user, User):
-        return False
-    return book_club.is_admin(request.user)
-
-
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
@@ -221,7 +206,7 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: UUID, propo
 
     # Handle DELETE request (admin only)
     if request.method == "DELETE":
-        if not book_club.is_admin(request.user):  # type: ignore[arg-type]
+        if not request.user.has_perm("core.manage_book_club", book_club):  # type: ignore[arg-type]
             return HttpResponse("Forbidden", status=403)
 
         proposal_title = proposal.title
@@ -254,7 +239,7 @@ def meeting_proposal_manage_view(request: HttpRequest, book_club_id: UUID, propo
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
     # Check if user is admin
-    is_admin = is_book_club_admin(request, book_club)
+    is_admin = request.user.has_perm("core.manage_book_club", book_club)
 
     # Only admins can manage proposals
     if not is_admin:
@@ -496,7 +481,7 @@ def _build_proposal_context(
             }
         )
 
-    is_admin = is_book_club_admin(request, book_club)
+    is_admin = request.user.has_perm("core.manage_book_club", book_club)
 
     unique_dates, unique_times, grid_data = _build_availability_grid_data(
         time_slots,

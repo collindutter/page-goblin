@@ -1,4 +1,4 @@
-<c-vars size="md" show_avatar=True />
+<c-vars size="md" show_avatar=True role=None />
 <div class="flex gap-2 items-center">
     {% if show_avatar %}
         <div class="avatar {% if not user.profile_picture %}avatar-placeholder{% endif %}">
@@ -21,7 +21,7 @@
             <span class="{% if size == 'sm' %}text-sm{% elif size == 'lg' %}text-lg{% else %}text-base{% endif %} font-medium">
                 {{ user.get_full_name|default:user.username }}
             </span>
-            {% if is_admin %}<div class="whitespace-nowrap badge badge-outline badge-sm">Admin</div>{% endif %}
+            {% if role %}<div class="whitespace-nowrap badge badge-outline badge-sm">{{ role }}</div>{% endif %}
             {% if user.goodreads_url %}
                 <a href="{{ user.goodreads_url }}"
                    target="_blank"

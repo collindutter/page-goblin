@@ -18,9 +18,10 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import BooleanField, Case, Count, Exists, OuterRef, Value, When
+from django.db.models import BooleanField, Case, Count, Exists, IntegerField, OuterRef, Value, When
 from django.db.models.functions import Lower
 from django.utils import timezone
+from guardian.shortcuts import get_users_with_perms
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -168,7 +169,7 @@ class BookClubManager(models.Manager["BookClub"]):
             BookClubMembership.objects.create(
                 user=admin_user,
                 book_club=book_club,
-                is_admin=True,
+                role="admin",
             )
         return book_club
 
@@ -260,14 +261,14 @@ class BookClub(TimestampedModel):
         self,
         user: User,
         *,
-        is_admin: bool = False,
+        role: str = "member",
         added_by_user: User,
     ) -> tuple[BookClubMembership, bool]:
         """Add a member to the book club.
 
         Args:
             user: The user to add as a member.
-            is_admin: Whether the user should be an admin.
+            role: The role for this member ("member" or "admin").
             added_by_user: The user who is adding this member.
 
         Returns:
@@ -279,7 +280,7 @@ class BookClub(TimestampedModel):
         membership, created = BookClubMembership.objects.get_or_create(
             user=user,
             book_club=self,
-            defaults={"is_admin": is_admin},
+            defaults={"role": role},
         )
         if not created:
             msg = f"{user.username} is already a member of this book club."
@@ -315,19 +316,6 @@ class BookClub(TimestampedModel):
         """
         return self.memberships.filter(user=user).exists()
 
-    def is_admin(self, user: User) -> bool:
-        """Check if a user is an admin of this book club.
-
-        Uses django-guardian object-level permissions.
-
-        Args:
-            user: The user to check.
-
-        Returns:
-            True if the user has manage_book_club permission, False otherwise.
-        """
-        return user.has_perm("core.manage_book_club", self)
-
     def get_membership(self, user: User) -> BookClubMembership | None:
         """Get the membership for a user, or None if not a member.
 
@@ -349,11 +337,21 @@ class BookClub(TimestampedModel):
             List of dicts containing user, is_admin, and joined_at fields,
             ordered by admin status and username.
         """
-        memberships = self.memberships.select_related("user").order_by("-is_admin", "user__username")
+        memberships = (
+            self.memberships.select_related("user")
+            .annotate(
+                admin_sort=Case(
+                    When(role=BookClubMembership.Role.ADMIN, then=Value(0)),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                )
+            )
+            .order_by("admin_sort", "user__username")
+        )
         return [
             {
                 "user": m.user,
-                "is_admin": m.is_admin,
+                "role": m.get_role_display(),
                 "joined_at": m.created_at,
             }
             for m in memberships
@@ -397,7 +395,7 @@ class BookClub(TimestampedModel):
         Raises:
             PermissionError: If the user is not an admin of this book club.
         """
-        if not self.is_admin(set_by_user):
+        if not set_by_user.has_perm("core.manage_book_club", self):
             msg = f"{set_by_user.username} is not an admin of this book club."
             raise PermissionError(msg)
 
@@ -440,7 +438,7 @@ class BookClub(TimestampedModel):
         Raises:
             PermissionError: If the user is not an admin of this book club.
         """
-        if not self.is_admin(cleared_by_user):
+        if not cleared_by_user.has_perm("core.manage_book_club", self):
             msg = f"{cleared_by_user.username} is not an admin of this book club."
             raise PermissionError(msg)
 
@@ -613,7 +611,7 @@ class BookClub(TimestampedModel):
                 .with_options()
                 .order_by("poll_closes_at")
             )
-            if poll.has_started or poll.is_poll_suggestor(request.user) or self.is_admin(request.user)  # type: ignore[arg-type]
+            if poll.has_started or poll.is_poll_suggestor(request.user) or request.user.has_perm("core.manage_book_club", self)  # type: ignore[arg-type]
         ]
 
         current_book = book_club_with_config.current_book
@@ -696,7 +694,7 @@ class BookClub(TimestampedModel):
         reading_history = self.get_reading_history()
 
         # Get available books for override (from past polls)
-        available_books = self.get_available_books_for_override() if membership.is_admin else []
+        available_books = self.get_available_books_for_override() if request.user.has_perm("core.manage_book_club", self) else []
 
         # Get recent activities for this book club
         from actstream.models import Action  # noqa: PLC0415
@@ -901,7 +899,7 @@ class BookClub(TimestampedModel):
             PermissionError: If started_by is not an admin of this book club.
             ValueError: If an active rotation already exists.
         """
-        if not self.is_admin(started_by):
+        if not started_by.has_perm("core.manage_book_club", self):
             msg = f"{started_by.username} is not an admin of this book club."
             raise PermissionError(msg)
 
@@ -962,7 +960,7 @@ class BookClub(TimestampedModel):
             PermissionError: If performed_by is not an admin of this book club.
             ValueError: If no active rotation exists to reset.
         """
-        if not self.is_admin(performed_by):
+        if not performed_by.has_perm("core.manage_book_club", self):
             msg = f"{performed_by.username} is not an admin of this book club."
             raise PermissionError(msg)
 
@@ -1060,7 +1058,18 @@ class BookClubMembershipQuerySet(models.QuerySet):
         Returns:
             Filtered queryset with related user data, ordered by admin status and username.
         """
-        return self.filter(book_club=book_club).select_related("user").order_by("-is_admin", "user__username")
+        return (
+            self.filter(book_club=book_club)
+            .select_related("user")
+            .annotate(
+                admin_sort=Case(
+                    When(role=BookClubMembership.Role.ADMIN, then=Value(0)),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                )
+            )
+            .order_by("admin_sort", "user__username")
+        )
 
     def admins_only(self) -> Self:
         """Filter to only admin memberships.
@@ -1068,7 +1077,7 @@ class BookClubMembershipQuerySet(models.QuerySet):
         Returns:
             Filtered queryset of admin memberships.
         """
-        return self.filter(is_admin=True)
+        return self.filter(role=BookClubMembership.Role.ADMIN)
 
     def with_book_club(self) -> Self:
         """Add select_related for book_club to optimize queries.
@@ -1148,7 +1157,7 @@ class BookClubMembershipManager(models.Manager["BookClubMembership"]):
         Raises:
             BookClubMembership.DoesNotExist: If user is not an admin of the book club.
         """
-        return self.get(user__username=username, book_club=book_club, is_admin=True)
+        return self.get(user__username=username, book_club=book_club, role=BookClubMembership.Role.ADMIN)
 
 
 class BookClubMembership(TimestampedModel):
@@ -1159,6 +1168,12 @@ class BookClubMembership(TimestampedModel):
 
         GOOD = "good", "Good Standing"
         BAD = "bad", "Bad Standing"
+
+    class Role(models.TextChoices):
+        """Membership role choices."""
+
+        MEMBER = "member", "Member"
+        ADMIN = "admin", "Admin"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
@@ -1171,7 +1186,12 @@ class BookClubMembership(TimestampedModel):
         on_delete=models.CASCADE,
         related_name="memberships",
     )
-    is_admin = models.BooleanField(default=False)
+    role = models.CharField(
+        max_length=20,
+        choices=Role.choices,
+        default=Role.MEMBER,
+        help_text="Member's role in the book club",
+    )
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -1191,6 +1211,18 @@ class BookClubMembership(TimestampedModel):
         """Return string representation."""
         return f"{self.user.username} - {self.book_club.name}"
 
+    @property
+    def is_admin(self) -> bool:
+        """Check if this member has admin role.
+
+        Note: This is for display purposes only (badges, UI elements).
+        For authorization checks, use user.has_perm("core.manage_book_club", book_club).
+
+        Returns:
+            True if the member has the admin role.
+        """
+        return self.role == self.Role.ADMIN
+
     def grant_admin(self, granted_by_user: User) -> bool:
         """Grant admin privileges to this member.
 
@@ -1200,11 +1232,11 @@ class BookClubMembership(TimestampedModel):
         Returns:
             True if admin was granted, False if already an admin.
         """
-        if self.is_admin:
+        if self.role == self.Role.ADMIN:
             return False
 
-        self.is_admin = True
-        self.save(update_fields=["is_admin", "updated_at"])
+        self.role = self.Role.ADMIN
+        self.save(update_fields=["role", "updated_at"])
 
         # Log activity
         action.send(
@@ -1228,17 +1260,17 @@ class BookClubMembership(TimestampedModel):
         Raises:
             PermissionError: If this is the last admin in the book club.
         """
-        if not self.is_admin:
+        if self.role != self.Role.ADMIN:
             return False
 
         # Prevent removing the last admin
-        admin_count = self.book_club.memberships.filter(is_admin=True).count()
-        if admin_count <= 1:
+        admin_users = get_users_with_perms(self.book_club, only_with_perms_in=["manage_book_club"])
+        if len(admin_users) <= 1:
             msg = "Cannot remove admin status. You are the only admin."
             raise PermissionError(msg)
 
-        self.is_admin = False
-        self.save(update_fields=["is_admin", "updated_at"])
+        self.role = self.Role.MEMBER
+        self.save(update_fields=["role", "updated_at"])
         return True
 
     def get_rotation_status(self, rotation: BookClubRotation | None = None) -> BookClubRotationMembership | None:
@@ -1332,7 +1364,7 @@ class BookClubMembership(TimestampedModel):
 
         # Prevent removing the last admin
         if self.is_admin:
-            admin_count = self.book_club.memberships.filter(is_admin=True).count()
+            admin_count = self.book_club.memberships.filter(role=BookClubMembership.Role.ADMIN).count()
             if admin_count <= 1:
                 msg = "Cannot remove the last admin. Promote another member to admin first."
                 raise PermissionError(msg)
@@ -1355,7 +1387,7 @@ class BookClubMembership(TimestampedModel):
             PermissionError: If the member is the last admin.
         """
         if self.is_admin:
-            admin_count = self.book_club.memberships.filter(is_admin=True).count()
+            admin_count = self.book_club.memberships.filter(role=BookClubMembership.Role.ADMIN).count()
             if admin_count <= 1:
                 msg = "Cannot leave the book club. You are the only admin."
                 raise PermissionError(msg)
@@ -1790,7 +1822,7 @@ class BookClubRotation(models.Model):
             ValueError: If the member is not in the rotation.
             PermissionError: If removed_by is not an admin of the book club.
         """
-        if not self.book_club.is_admin(removed_by):
+        if not removed_by.has_perm("core.manage_book_club", self.book_club):
             msg = f"{removed_by.username} is not an admin of this book club."
             raise PermissionError(msg)
 
@@ -1849,7 +1881,7 @@ class BookClubRotation(models.Model):
             PermissionError: If toggled_by is not an admin of the book club.
             ValueError: If the rotation is not active.
         """
-        if not self.book_club.is_admin(toggled_by):
+        if not toggled_by.has_perm("core.manage_book_club", self.book_club):
             msg = f"{toggled_by.username} is not an admin of this book club."
             raise PermissionError(msg)
 
@@ -1973,7 +2005,7 @@ class BookClubRotation(models.Model):
         Raises:
             PermissionError: If ended_by is not an admin of the book club.
         """
-        if not self.book_club.is_admin(ended_by):
+        if not ended_by.has_perm("core.manage_book_club", self.book_club):
             msg = f"{ended_by.username} is not an admin of this book club."
             raise PermissionError(msg)
 
@@ -2454,7 +2486,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
                 return poll
 
             # DRAFT polls are visible if user is admin or a designated suggestor
-            if poll.status == BookClubPoll.Status.DRAFT and (book_club.is_admin(user) or poll.is_poll_suggestor(user)):
+            if poll.status == BookClubPoll.Status.DRAFT and (user.has_perm("core.manage_book_club", book_club) or poll.is_poll_suggestor(user)):
                 return poll
 
         return None
@@ -2492,7 +2524,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
             poll
             for poll in polls
             if poll.status == BookClubPoll.Status.ACTIVE
-            or (poll.status == BookClubPoll.Status.DRAFT and (book_club.is_admin(user) or poll.is_poll_suggestor(user)))
+            or (poll.status == BookClubPoll.Status.DRAFT and (user.has_perm("core.manage_book_club", book_club) or poll.is_poll_suggestor(user)))
         ]
 
     def closed(self) -> BookClubPollQuerySet:
@@ -2950,7 +2982,7 @@ class BookClubPoll(TimestampedModel):
             PermissionError: If the user is not an admin.
         """
         # Verify admin permissions
-        if not self.book_club.is_admin(selected_by):
+        if not selected_by.has_perm("core.manage_book_club", self.book_club):
             msg = "Only admins can select poll suggestors"
             raise PermissionError(msg)
 
@@ -3061,7 +3093,7 @@ class BookClubPoll(TimestampedModel):
 
         # Admin-controlled: only admins can suggest
         if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
-            return self.book_club.is_admin(user)
+            return user.has_perm("core.manage_book_club", self.book_club)
 
         # Check based on poll suggestor type
         suggestor_type = config.poll_suggestor_type
@@ -3102,7 +3134,7 @@ class BookClubPoll(TimestampedModel):
 
         # Admin-controlled: only admins can add
         if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
-            return self.book_club.is_admin(user)
+            return user.has_perm("core.manage_book_club", self.book_club)
 
         # Check based on poll suggestor type
         suggestor_type = config.poll_suggestor_type
