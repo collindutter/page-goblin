@@ -1,0 +1,185 @@
+"""Pairwise comparison views for book ranking."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect
+from django.template.response import TemplateResponse
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from guardian.decorators import permission_required
+
+from core.models import (
+    Book,
+    BookClub,
+    BookClubCurrentBookHistory,
+    BookClubMembership,
+    BookComparison,
+    BookRanking,
+    ComparisonSession,
+)
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from django.http import HttpRequest, HttpResponse
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def comparison_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
+    """Main comparison interface for ranking books.
+
+    GET: Show current comparison prompt or ranking if complete.
+    POST: Record comparison result and show next.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    # Get user's current ranking
+    rankings = BookRanking.objects.get_user_ranking(request.user, book_club)
+
+    # Get books user has read (from reading history)
+    read_book_ids = set(
+        BookClubCurrentBookHistory.objects.filter(book_club=book_club)
+        .exclude(ended_at__isnull=True)
+        .values_list("book_id", flat=True)
+    )
+    ranked_book_ids = {r.book_id for r in rankings}
+    unranked_book_ids = read_book_ids - ranked_book_ids
+
+    # Get unranked books as objects
+    unranked_books = list(Book.objects.filter(id__in=unranked_book_ids))
+
+    # Check for active comparison session
+    session = ComparisonSession.objects.filter(
+        user=request.user,
+        book_club=book_club,
+        completed_at__isnull=True,
+    ).first()
+
+    if request.method == "POST":
+        winner_id = request.POST.get("winner")
+        loser_id = request.POST.get("loser")
+
+        if winner_id and loser_id:
+            winner = get_object_or_404(Book, id=winner_id)
+            loser = get_object_or_404(Book, id=loser_id)
+
+            # Record the comparison
+            BookComparison.objects.record_comparison(
+                user=request.user,
+                book_club=book_club,
+                winner=winner,
+                loser=loser,
+            )
+
+            if session:
+                more_needed = session.record_result(preferred_new_book=(str(winner.id) == str(session.book_to_rank_id)))
+                if not more_needed:
+                    session.completed_at = timezone.now()
+                    session.save()
+                    BookRanking.objects.rebuild_from_comparisons(request.user, book_club)
+                    messages.success(request, f"'{session.book_to_rank.title}' has been ranked!")
+                    return redirect("comparison", book_club_id=book_club_id)
+
+        # Refresh data after POST
+        rankings = BookRanking.objects.get_user_ranking(request.user, book_club)
+        session = ComparisonSession.objects.filter(
+            user=request.user,
+            book_club=book_club,
+            completed_at__isnull=True,
+        ).first()
+
+    # Build context
+    context = {
+        "book_club": book_club,
+        "is_admin": membership.is_admin,
+        "rankings": rankings,
+        "unranked_books": unranked_books,
+        "comparison": None,
+    }
+
+    if session:
+        comparison_book = session.get_next_comparison_book()
+        if comparison_book:
+            context["comparison"] = {
+                "book_a": session.book_to_rank,
+                "book_b": comparison_book,
+            }
+
+    return TemplateResponse(request, "core/comparison.html", context)
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def start_comparison_session_view(
+    request: HttpRequest,
+    book_club_id: UUID,
+    book_id: UUID,
+) -> HttpResponse:
+    """Start a comparison session for a specific book."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    book = get_object_or_404(Book, id=book_id)
+
+    # Check user hasn't already ranked this book
+    if BookRanking.objects.filter(user=request.user, book_club=book_club, book=book).exists():
+        messages.info(request, f"'{book.title}' is already in your ranking.")
+        return redirect("comparison", book_club_id=book_club_id)
+
+    # Cancel any existing session
+    ComparisonSession.objects.filter(
+        user=request.user,
+        book_club=book_club,
+        completed_at__isnull=True,
+    ).update(completed_at=timezone.now())
+
+    # Get current ranking length for initial bounds
+    ranking_count = BookRanking.objects.filter(user=request.user, book_club=book_club).count()
+
+    if ranking_count == 0:
+        # First book - no comparisons needed
+        BookRanking.objects.create(
+            user=request.user,
+            book_club=book_club,
+            book=book,
+            position=1,
+        )
+        messages.success(request, f"'{book.title}' is now #1 in your ranking!")
+        return redirect("comparison", book_club_id=book_club_id)
+
+    # Create new session
+    ComparisonSession.objects.create(
+        user=request.user,
+        book_club=book_club,
+        book_to_rank=book,
+        search_state={"low": 0, "high": ranking_count - 1},
+    )
+
+    return redirect("comparison", book_club_id=book_club_id)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def user_ranking_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
+    """Display user's complete book ranking for a book club."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    rankings = BookRanking.objects.get_user_ranking(request.user, book_club)
+
+    return TemplateResponse(
+        request,
+        "core/user_ranking.html",
+        {
+            "book_club": book_club,
+            "is_admin": membership.is_admin,
+            "rankings": rankings,
+        },
+    )
