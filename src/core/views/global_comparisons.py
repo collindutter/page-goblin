@@ -14,16 +14,27 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from core.models import (
     Book,
+    BookClub,
     BookClubRating,
     GlobalBookComparison,
     GlobalBookRanking,
     GlobalComparisonSession,
+    User,
 )
 
 if TYPE_CHECKING:
     from uuid import UUID
 
     from django.http import HttpRequest, HttpResponse
+
+
+def _get_book_club_map(user: User) -> dict[UUID, BookClub]:
+    """Build a mapping of book_id -> book_club for a user's ratings."""
+    ratings = BookClubRating.objects.filter(
+        rated_by_user=user,
+        rating__isnull=False,
+    ).select_related("book_club")
+    return {rating.book_id: rating.book_club for rating in ratings}
 
 
 @require_http_methods(["GET", "POST"])
@@ -37,18 +48,32 @@ def global_comparison_view(request: HttpRequest) -> HttpResponse:
     # Get user's current global ranking
     rankings = GlobalBookRanking.objects.get_user_ranking(request.user)
 
+    # Build book -> club mapping from ratings
+    book_club_map = _get_book_club_map(request.user)  # type: ignore[arg-type]
+
     # Get all books user has rated across all clubs (with an actual rating, not "didn't read")
-    rated_book_ids = set(
-        BookClubRating.objects.filter(
-            rated_by_user=request.user,
-            rating__isnull=False,
-        ).values_list("book_id", flat=True)
-    )
+    rated_book_ids = set(book_club_map.keys())
     ranked_book_ids = {r.book_id for r in rankings}
     unranked_book_ids = rated_book_ids - ranked_book_ids
 
-    # Get unranked books as objects with their club info
-    unranked_books = list(Book.objects.filter(id__in=unranked_book_ids).select_related("book_club"))
+    # Get unranked books as objects
+    unranked_books = list(Book.objects.filter(id__in=unranked_book_ids))
+    # Attach club info to each book for template access
+    for book in unranked_books:
+        book.rated_in_club = book_club_map.get(book.id)
+
+    # Get current books from user's clubs that they haven't rated yet
+    user_clubs = BookClub.objects.filter(
+        memberships__user=request.user,
+        memberships__status="active",
+        current_book__isnull=False,
+    ).select_related("current_book")
+
+    unrated_current_books = [
+        {"book": club.current_book, "club": club}
+        for club in user_clubs
+        if club.current_book_id not in rated_book_ids and club.current_book_id not in ranked_book_ids
+    ]
 
     # Check for active comparison session
     session = GlobalComparisonSession.objects.filter(
@@ -87,19 +112,30 @@ def global_comparison_view(request: HttpRequest) -> HttpResponse:
             completed_at__isnull=True,
         ).first()
 
+    # Attach club info to ranked books
+    for ranking in rankings:
+        ranking.book.rated_in_club = book_club_map.get(ranking.book_id)
+
     # Build context
+    book_to_rank = None
+    if session:
+        book_to_rank = session.book_to_rank
+        book_to_rank.rated_in_club = book_club_map.get(book_to_rank.id)
+
     context = {
         "rankings": rankings,
         "unranked_books": unranked_books,
+        "unrated_current_books": unrated_current_books,
         "comparison": None,
-        "book_to_rank": session.book_to_rank if session else None,
+        "book_to_rank": book_to_rank,
     }
 
     if session:
         comparison_book = session.get_next_comparison_book()
         if comparison_book:
+            comparison_book.rated_in_club = book_club_map.get(comparison_book.id)
             context["comparison"] = {
-                "book_a": session.book_to_rank,
+                "book_a": book_to_rank,
                 "book_b": comparison_book,
             }
 
@@ -154,6 +190,11 @@ def start_global_comparison_session_view(
 def global_user_ranking_view(request: HttpRequest) -> HttpResponse:
     """Display user's complete global book ranking."""
     rankings = GlobalBookRanking.objects.get_user_ranking(request.user)
+
+    # Attach club info to ranked books
+    book_club_map = _get_book_club_map(request.user)  # type: ignore[arg-type]
+    for ranking in rankings:
+        ranking.book.rated_in_club = book_club_map.get(ranking.book_id)
 
     return TemplateResponse(
         request,
