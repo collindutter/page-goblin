@@ -4089,3 +4089,144 @@ class BookComparison(models.Model):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.user.username}: {self.winner.title} > {self.loser.title}"
+
+
+class BookRankingManager(models.Manager["BookRanking"]):
+    """Custom manager for BookRanking."""
+
+    def get_user_ranking(self, user: User, book_club: BookClub) -> list[BookRanking]:
+        """Get user's complete ranking for a book club, ordered by position."""
+        return list(self.filter(user=user, book_club=book_club).select_related("book").order_by("position"))
+
+    def rebuild_from_comparisons(self, user: User, book_club: BookClub) -> list[BookRanking]:
+        """Rebuild rankings from comparison data using topological sort.
+
+        This recomputes positions based on all recorded comparisons.
+        """
+        comparisons = BookComparison.objects.for_user_in_club(user, book_club)
+
+        # Build adjacency list (book -> books it beat)
+        wins: dict[UUID, set[UUID]] = defaultdict(set)
+        all_books: set[UUID] = set()
+
+        for comp in comparisons:
+            wins[comp.winner_id].add(comp.loser_id)
+            all_books.add(comp.winner_id)
+            all_books.add(comp.loser_id)
+
+        if not all_books:
+            return []
+
+        # Topological sort to determine ranking
+        sorted_books = self._topological_sort(all_books, wins)
+
+        # Update rankings in database
+        with transaction.atomic():
+            self.filter(user=user, book_club=book_club).delete()
+            rankings = [
+                BookRanking(
+                    user=user,
+                    book_club=book_club,
+                    book_id=book_id,
+                    position=position,
+                )
+                for position, book_id in enumerate(sorted_books, start=1)
+            ]
+            self.bulk_create(rankings)
+
+        return self.get_user_ranking(user, book_club)
+
+    def _topological_sort(
+        self,
+        books: set[UUID],
+        wins: dict[UUID, set[UUID]],
+    ) -> list[UUID]:
+        """Sort books by win relationships using modified topological sort."""
+        # Calculate "dominance score" - books that beat more books rank higher
+        scores: dict[UUID, int] = {}
+        for book in books:
+            scores[book] = self._count_transitive_wins(book, wins, set())
+
+        # Sort by score descending
+        return sorted(books, key=lambda b: scores[b], reverse=True)
+
+    def _count_transitive_wins(
+        self,
+        book: UUID,
+        wins: dict[UUID, set[UUID]],
+        visited: set[UUID],
+    ) -> int:
+        """Count transitive wins (books beaten directly + indirectly)."""
+        if book in visited:
+            return 0
+        visited.add(book)
+
+        direct_wins = wins.get(book, set())
+        count = len(direct_wins)
+
+        for beaten in direct_wins:
+            count += self._count_transitive_wins(beaten, wins, visited.copy())
+
+        return count
+
+
+class BookRanking(models.Model):
+    """Cached ranking position for a book in a user's personal list.
+
+    Derived from pairwise comparisons. The position represents the
+    ordinal rank (1 = top, highest rated).
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        "BookClub",
+        on_delete=models.CASCADE,
+        related_name="book_rankings",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="book_rankings",
+    )
+    book = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="rankings",
+    )
+    position = models.PositiveIntegerField(help_text="Ranking position (1 = top rated)")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = BookRankingManager()
+
+    class Meta:
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["book_club", "user", "book"],
+                name="unique_user_book_ranking",
+            ),
+            models.UniqueConstraint(
+                fields=["book_club", "user", "position"],
+                name="unique_user_position",
+            ),
+        ]
+        ordering: ClassVar = ["position"]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username} #{self.position}: {self.book.title}"
+
+    @property
+    def derived_score(self) -> float:
+        """Calculate a 0-10 score based on position.
+
+        Top book = 10.0, subsequent books scaled relative to total.
+        """
+        total = BookRanking.objects.filter(user=self.user, book_club=self.book_club).count()
+
+        if total <= 1:
+            return 10.0
+
+        # Linear scale: position 1 = 10, last position = 0
+        return 10.0 * (total - self.position) / (total - 1)
