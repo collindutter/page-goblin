@@ -611,7 +611,9 @@ class BookClub(TimestampedModel):
                 .with_options()
                 .order_by("poll_closes_at")
             )
-            if poll.has_started or poll.is_poll_suggestor(request.user) or request.user.has_perm("core.manage_book_club", self)  # type: ignore[arg-type]
+            if poll.has_started
+            or poll.is_poll_suggestor(request.user)
+            or request.user.has_perm("core.manage_book_club", self)  # type: ignore[arg-type]
         ]
 
         current_book = book_club_with_config.current_book
@@ -694,7 +696,9 @@ class BookClub(TimestampedModel):
         reading_history = self.get_reading_history()
 
         # Get available books for override (from past polls)
-        available_books = self.get_available_books_for_override() if request.user.has_perm("core.manage_book_club", self) else []
+        available_books = (
+            self.get_available_books_for_override() if request.user.has_perm("core.manage_book_club", self) else []
+        )
 
         # Get recent activities for this book club
         from actstream.models import Action  # noqa: PLC0415
@@ -2486,7 +2490,9 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
                 return poll
 
             # DRAFT polls are visible if user is admin or a designated suggestor
-            if poll.status == BookClubPoll.Status.DRAFT and (user.has_perm("core.manage_book_club", book_club) or poll.is_poll_suggestor(user)):
+            if poll.status == BookClubPoll.Status.DRAFT and (
+                user.has_perm("core.manage_book_club", book_club) or poll.is_poll_suggestor(user)
+            ):
                 return poll
 
         return None
@@ -2524,7 +2530,10 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
             poll
             for poll in polls
             if poll.status == BookClubPoll.Status.ACTIVE
-            or (poll.status == BookClubPoll.Status.DRAFT and (user.has_perm("core.manage_book_club", book_club) or poll.is_poll_suggestor(user)))
+            or (
+                poll.status == BookClubPoll.Status.DRAFT
+                and (user.has_perm("core.manage_book_club", book_club) or poll.is_poll_suggestor(user))
+            )
         ]
 
     def closed(self) -> BookClubPollQuerySet:

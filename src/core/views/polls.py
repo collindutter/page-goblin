@@ -6,7 +6,7 @@ import json
 import logging
 import math
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -661,7 +661,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     Accessible to admins and poll owners (suggesters).
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    user = request.user
+    user = cast("User", request.user)
 
     # Check if user is admin
     is_admin = user.has_perm("core.manage_book_club", book_club)
@@ -749,7 +749,7 @@ def poll_update_closing_time_view(
     Accessible to admins and poll owners during suggestion phase.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    user = request.user
+    user = cast("User", request.user)
     poll = get_object_or_404(
         BookClubPoll,
         id=poll_id,
@@ -938,14 +938,14 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     Shows poll information, all book options, and voting interface.
     Only accessible to members of the book club.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
+    username = str(user)
     membership = get_object_or_404(
         BookClubMembership,
         user__username=username,
         book_club=book_club,
     )
-    user = request.user
 
     # Process poll status transitions (draft→active/canceled, active→closed)
     BookClubPoll.objects.filter(book_club=book_club).process_status_transitions()
@@ -1006,19 +1006,16 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
         option_stats = _calculate_option_statistics(poll, winner, total_votes)
 
     # Check voting eligibility
-    # Type assertion: we know user is User since @login_required
-    can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
+    can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)
 
     # Create vote form for active polls where user hasn't voted
     vote_form = None
     show_voting_form = poll.is_active() and not has_voted and can_vote
     if show_voting_form:
-        # Type assertion: we know user is User since @login_required
-        vote_form = VoteForm(poll=poll, user=user)  # type: ignore[arg-type]
+        vote_form = VoteForm(poll=poll, user=user)
 
     # Check if user can add options
-    # Type assertion: we know user is User since @login_required
-    can_add_option = poll.can_user_add_option(user)  # type: ignore[arg-type]
+    can_add_option = poll.can_user_add_option(user)
 
     # Create option form if user can add options
     option_form = PollOptionForm() if can_add_option else None
@@ -1027,8 +1024,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     user_suggestions = []
     suggestions_with_forms = []
     if poll.is_accepting_suggestions():
-        # Type assertion: we know user is User since @login_required
-        user_suggestions = list(poll.options.filter(added_by_user=user))  # type: ignore[arg-type]
+        user_suggestions = list(poll.options.filter(added_by_user=user))
         suggestions_with_forms = [
             (
                 suggestion,
@@ -1100,14 +1096,14 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID)
     Shows poll information with the voting form pre-populated with the user's current vote.
     Only accessible to members who have already voted in an active poll.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
+    username = str(user)
     membership = get_object_or_404(
         BookClubMembership,
         user__username=username,
         book_club=book_club,
     )
-    user = request.user
 
     # Get the poll with prefetched options
     poll = get_object_or_404(
@@ -1131,10 +1127,10 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID)
     user_ranked_options = user_vote.get_ranked_options() if user_vote else []
 
     # Check voting eligibility
-    can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
+    can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)
 
     # Create vote form pre-populated with existing vote
-    vote_form = VoteForm(poll=poll, user=user) if can_vote else None  # type: ignore[arg-type]
+    vote_form = VoteForm(poll=poll, user=user) if can_vote else None
 
     # Get book club configuration
     config = book_club.get_configuration()
@@ -1181,7 +1177,7 @@ def poll_vote_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> H
     The create_vote method handles replacing existing votes automatically.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    user = request.user
+    user = cast("User", request.user)
 
     # Get the poll with prefetched options
     poll = get_object_or_404(
@@ -1197,14 +1193,14 @@ def poll_vote_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> H
 
     # Check voting eligibility
     # Type assertion: we know user is User since @login_required
-    can_vote, reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
+    can_vote, reason = book_club.can_user_vote(user)
     if not can_vote:
         messages.error(request, f"You are not eligible to vote. {reason}")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Process the vote
     # Type assertion: we know user is User since @login_required
-    form = VoteForm(request.POST, poll=poll, user=user)  # type: ignore[arg-type]
+    form = VoteForm(request.POST, poll=poll, user=user)
 
     if form.is_valid():
         # Get the option ranks from the form
@@ -1242,7 +1238,7 @@ def poll_finalize_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) 
     Only accessible to admins. The poll must be closed and have a winner.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    user = request.user
+    user = cast("User", request.user)
 
     # Get the poll
     poll = get_object_or_404(
@@ -1284,6 +1280,7 @@ def poll_cancel_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     Only accessible to admins. The poll must be DRAFT or ACTIVE.
     Cannot cancel CLOSED or already CANCELLED polls.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
     # Get the poll
@@ -1300,7 +1297,7 @@ def poll_cancel_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
 
     # Cancel the poll (request.user is guaranteed to be User due to @login_required)
     try:
-        poll.cancel_poll(canceled_by_user=request.user)  # type: ignore[arg-type]
+        poll.cancel_poll(canceled_by_user=user)
         messages.success(request, "Book poll canceled successfully.")
     except ValueError as e:
         messages.error(request, str(e))
@@ -1319,6 +1316,7 @@ def poll_close_early_view(request: HttpRequest, book_club_id: UUID, poll_id: UUI
     Only accessible to admins. The poll must be ACTIVE and have at least one vote.
     Once closed, the poll can be finalized like any normally completed poll.
     """
+    user = cast("User", request.user)
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
     # Get the poll
@@ -1330,7 +1328,7 @@ def poll_close_early_view(request: HttpRequest, book_club_id: UUID, poll_id: UUI
 
     # Close the poll early (request.user is guaranteed to be User due to @login_required)
     try:
-        poll.close_poll_early(closed_by_user=request.user)  # type: ignore[arg-type]
+        poll.close_poll_early(closed_by_user=user)
         messages.success(request, "Book poll closed successfully. You can now set the winning book.")
     except ValueError as e:
         messages.error(request, str(e))

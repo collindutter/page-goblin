@@ -32,7 +32,6 @@ def reverse_populate(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("core", "0043_bookclubmembership_role"),
     ]

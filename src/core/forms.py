@@ -832,9 +832,9 @@ class MeetingForm(forms.Form):
         ),
     )
 
-    def __init__(self, book_club: BookClub, *args: object, **kwargs: object) -> None:
+    def __init__(self, book_club: BookClub, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
         """Initialize form with book queryset filtered to club's books."""
-        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        super().__init__(*args, **kwargs)
         self.book_club = book_club
 
         # Get all books associated with this club
@@ -1633,7 +1633,7 @@ class PollSuggestorSelectionForm(forms.Form):
     This form only provides CSRF protection for the final submission.
     """
 
-    def __init__(self, *args: object, max_members: int | None = None, **kwargs: object) -> None:
+    def __init__(self, *args: Any, max_members: int | None = None, **kwargs: Any) -> None:  # noqa: ANN401
         """Initialize the form.
 
         Args:
@@ -1642,7 +1642,7 @@ class PollSuggestorSelectionForm(forms.Form):
             **kwargs: Arbitrary keyword arguments.
         """
         _ = max_members  # Kept for backward compatibility with existing view code
-        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        super().__init__(*args, **kwargs)
 
 
 class DeleteBookClubConfirmForm(forms.Form):
@@ -1663,7 +1663,7 @@ class DeleteBookClubConfirmForm(forms.Form):
         ),
     )
 
-    def __init__(self, *args: object, book_club_name: str | None = None, **kwargs: object) -> None:
+    def __init__(self, *args: Any, book_club_name: str | None = None, **kwargs: Any) -> None:  # noqa: ANN401
         """Initialize the form with the book club name to validate against.
 
         Args:
@@ -1671,7 +1671,7 @@ class DeleteBookClubConfirmForm(forms.Form):
             *args: Variable length argument list.
             **kwargs: Arbitrary keyword arguments.
         """
-        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        super().__init__(*args, **kwargs)
         self.book_club_name = book_club_name
 
     def clean_confirmation_name(self) -> str:

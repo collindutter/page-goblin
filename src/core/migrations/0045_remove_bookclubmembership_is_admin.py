@@ -4,14 +4,13 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('core', '0044_populate_role_from_is_admin'),
+        ("core", "0044_populate_role_from_is_admin"),
     ]
 
     operations = [
         migrations.RemoveField(
-            model_name='bookclubmembership',
-            name='is_admin',
+            model_name="bookclubmembership",
+            name="is_admin",
         ),
     ]
