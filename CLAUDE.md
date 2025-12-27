@@ -132,6 +132,29 @@ path("resources/<id>/delete/", delete_resource_view)
 - Use DaisyUI components (btn, card, badge, alert, etc.) instead of building with raw Tailwind utilities
 - Only fall back to custom Tailwind when DaisyUI doesn't provide the needed component or styling
 
+### Notification Badges
+
+**Use the `<c-notification-indicator>` component for displaying count badges on containers.**
+
+This component wraps content with a DaisyUI indicator and displays a badge showing a count (capped at "5+").
+
+**Usage:**
+```html
+<c-notification-indicator :count="unranked_books_count">
+    <div class="p-4 rounded-lg bg-base-200">
+        <!-- Your content here -->
+    </div>
+</c-notification-indicator>
+```
+
+**Features:**
+- Badge only appears when `count` is truthy (non-zero)
+- Counts above 5 display as "5+"
+- Badge is positioned at top-right with `right-4` offset to prevent edge overflow
+- Accepts additional classes via `class` attribute
+
+**Do NOT manually implement indicator badges** - always use this component to ensure consistent positioning and styling.
+
 ### Icons with FontAwesome
 
 **Always use FontAwesome icons instead of inline SVGs.**

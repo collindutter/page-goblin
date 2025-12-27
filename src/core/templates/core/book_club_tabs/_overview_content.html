@@ -74,30 +74,21 @@
     {# Personal Ranking #}
     <div class="flex flex-col gap-3">
         <h2 class="text-xl font-semibold">Personal Ranking</h2>
-        <div class="w-full indicator">
-            {% if unranked_books_count %}
-                <span class="right-4 indicator-item badge badge-primary badge-sm">
-                    {% if unranked_books_count > 5 %}
-                        5+
-                    {% else %}
-                        {{ unranked_books_count }}
-                    {% endif %}
-                </span>
-            {% endif %}
-            <div class="p-4 w-full rounded-lg bg-base-200">
-                <div class="flex gap-4 justify-between items-center">
-                    <div>
-                        <p class="font-medium">Compare Your Books</p>
-                        <p class="text-sm opacity-70">Build a personal ranking through quick A vs B comparisons</p>
-                    </div>
-                    <a href="{% url 'comparison' book_club.id %}"
-                       class="btn btn-primary btn-sm">
-                        <i class="fa-solid fa-scale-balanced fa-sm"></i>
-                        Compare
-                    </a>
+        <c-notification-indicator :count="unranked_books_count">
+        <div class="p-4 w-full rounded-lg bg-base-200">
+            <div class="flex gap-4 justify-between items-center">
+                <div>
+                    <p class="font-medium">Compare Your Books</p>
+                    <p class="text-sm opacity-70">Build a personal ranking through quick A vs B comparisons</p>
                 </div>
+                <a href="{% url 'comparison' book_club.id %}"
+                   class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-scale-balanced fa-sm"></i>
+                    Compare
+                </a>
             </div>
         </div>
+        </c-notification-indicator>
     </div>
     {# Recent Activity #}
     <div class="flex justify-between items-center">
