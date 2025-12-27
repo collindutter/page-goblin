@@ -23,6 +23,7 @@ from core.models import (
     BookClubPoll,
     BookClubPollVote,
     BookClubRating,
+    GlobalBookRanking,
     MeetingAvailability,
     MeetingProposal,
     User,
@@ -237,9 +238,22 @@ def index_view(request: HttpRequest) -> TemplateResponse:
         active_polls_count = len(active_polls)
         upcoming_meetings_count = upcoming_meetings.count()
 
+        # Calculate global unranked books count for comparison badge
+        global_rated_book_ids = set(
+            BookClubRating.objects.filter(
+                rated_by_user=request.user,
+                rating__isnull=False,
+            ).values_list("book_id", flat=True)
+        )
+        global_ranked_book_ids = set(
+            GlobalBookRanking.objects.filter(user=request.user).values_list("book_id", flat=True)
+        )
+        global_unranked_books_count = len(global_rated_book_ids - global_ranked_book_ids)
+
         context = {
             "user_clubs": user_clubs_with_actions,
             "recent_activities": recent_activities,
+            "global_unranked_books_count": global_unranked_books_count,
             "stats": {
                 "total_clubs": total_clubs,
                 "active_polls": active_polls_count,

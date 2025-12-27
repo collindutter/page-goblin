@@ -580,7 +580,7 @@ class BookClub(TimestampedModel):
             .order_by("-last_added")
         )
 
-    def get_detail_context(self, request: HttpRequest, membership: BookClubMembership) -> dict:
+    def get_detail_context(self, request: HttpRequest, membership: BookClubMembership) -> dict:  # noqa: PLR0915
         """Gather all context data needed for the book club detail page.
 
         Args:
@@ -747,6 +747,22 @@ class BookClub(TimestampedModel):
             .order_by("date_start")[:5]
         )
 
+        # Calculate unranked books count for comparison badge
+        rated_book_ids = set(
+            BookClubRating.objects.filter(
+                book_club=self,
+                rated_by_user=request.user,
+                rating__isnull=False,
+            ).values_list("book_id", flat=True)
+        )
+        ranked_book_ids = set(
+            BookRanking.objects.filter(
+                user=request.user,
+                book_club=self,
+            ).values_list("book_id", flat=True)
+        )
+        unranked_books_count = len(rated_book_ids - ranked_book_ids)
+
         return {
             "book_club": self,
             "is_admin": membership.is_admin,
@@ -770,6 +786,7 @@ class BookClub(TimestampedModel):
             "rating_scale_type": rating_scale_type,
             "has_unrated_current_book": has_unrated_current_book,
             "open_proposals": open_proposals,
+            "unranked_books_count": unranked_books_count,
         }
 
     def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912
