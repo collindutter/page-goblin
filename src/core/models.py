@@ -1178,6 +1178,11 @@ class BookClubMembership(TimestampedModel):
         default=Status.GOOD,
         help_text="Member's current standing in the book club",
     )
+    display_order = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="User's custom display order for this book club on the dashboard. NULL = alphabetical.",
+    )
 
     objects = BookClubMembershipManager()
 
