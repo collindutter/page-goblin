@@ -97,6 +97,20 @@
                     <p class="text-sm opacity-70">No members have rated this book yet</p>
                 {% endif %}
             </div>
+            {# User's pairwise ranking position #}
+            {% if user_ranking %}
+                <div class="flex flex-col gap-2">
+                    <h3 class="text-sm font-semibold opacity-80">Your Ranking</h3>
+                    <div class="p-4 rounded-lg bg-base-200">
+                        <div class="flex gap-2 items-center">
+                            <span class="text-3xl font-bold text-primary">#{{ user_ranking.position }}</span>
+                            <span class="opacity-70">in your personal ranking</span>
+                        </div>
+                        <a href="{% url 'user_ranking' book_club.id %}"
+                           class="mt-2 text-sm link link-primary">View Full Ranking</a>
+                    </div>
+                </div>
+            {% endif %}
             {% with poll_option=poll_options.first %}
                 {% if poll_option or most_recent_meeting %}
                     <button type="button"
