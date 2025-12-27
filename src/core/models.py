@@ -4230,3 +4230,103 @@ class BookRanking(models.Model):
 
         # Linear scale: position 1 = 10, last position = 0
         return 10.0 * (total - self.position) / (total - 1)
+
+
+class ComparisonSession(models.Model):
+    """Tracks an in-progress comparison session for placing a new book.
+
+    Uses binary search logic to efficiently find the right position with
+    O(log n) comparisons.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        "BookClub",
+        on_delete=models.CASCADE,
+        related_name="comparison_sessions",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="comparison_sessions",
+    )
+    book_to_rank = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="comparison_sessions",
+    )
+    # Binary search state stored as JSON
+    search_state = models.JSONField(
+        default=dict,
+        help_text="Stores low/high bounds and comparison history for binary search",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["book_club", "user", "book_to_rank"],
+                condition=Q(completed_at__isnull=True),
+                name="one_active_session_per_book",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        status = "active" if self.completed_at is None else "completed"
+        return f"{self.user.username} ranking {self.book_to_rank.title} ({status})"
+
+    def get_next_comparison_book(self) -> Book | None:
+        """Get the next book to compare against using binary search logic."""
+        rankings = BookRanking.objects.get_user_ranking(self.user, self.book_club)
+
+        if not rankings:
+            return None  # No comparisons needed, first book
+
+        state = self.search_state
+        low = state.get("low", 0)
+        high = state.get("high", len(rankings) - 1)
+
+        if low > high:
+            return None  # Search complete
+
+        mid = (low + high) // 2
+        return rankings[mid].book
+
+    def record_result(self, *, preferred_new_book: bool) -> bool:
+        """Record comparison result and update search bounds.
+
+        Args:
+            preferred_new_book: True if user preferred the new book over comparison book
+
+        Returns:
+            True if more comparisons needed, False if placement is determined.
+        """
+        rankings = BookRanking.objects.get_user_ranking(self.user, self.book_club)
+        state = self.search_state
+        low = state.get("low", 0)
+        high = state.get("high", len(rankings) - 1)
+
+        if preferred_new_book:
+            # New book is better, search in upper half (lower positions = better)
+            state["high"] = (low + high) // 2 - 1
+        else:
+            # Existing book is better, search in lower half
+            state["low"] = (low + high) // 2 + 1
+
+        self.search_state = state
+        self.save()
+
+        return state["low"] <= state["high"]
+
+    def get_final_position(self) -> int:
+        """Get the final position for the book after comparisons complete.
+
+        Returns:
+            The position (1-indexed) where the book should be inserted.
+        """
+        state = self.search_state
+        return state.get("low", 0) + 1
