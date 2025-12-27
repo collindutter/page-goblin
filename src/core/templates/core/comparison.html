@@ -31,12 +31,25 @@
             </div>
             <p class="text-sm text-center opacity-60">Click the book you enjoyed more</p>
         </div>
-    {% elif unranked_books %}
+    {% elif unranked_books or current_book and not current_book_rated and not current_book_ranked %}
         {# Prompt to start ranking #}
         <div class="flex flex-col gap-4">
             <h2 class="text-xl font-semibold">Books to Rank</h2>
             <p class="text-sm opacity-70">Select a book to add to your ranking through quick comparisons.</p>
             <ul class="shadow list bg-base-100 rounded-box">
+                {# Show current book first if not rated yet #}
+                {% if current_book and not current_book_rated and not current_book_ranked %}
+                    <li class="flex gap-2 items-center opacity-60 list-row">
+                        <div class="w-2/3">
+                            <div class="font-medium">{{ current_book.title }}</div>
+                            {% if current_book.author %}<div class="text-xs opacity-60">by {{ current_book.author }}</div>{% endif %}
+                        </div>
+                        <div class="flex justify-end w-1/3">
+                            <a href="{% url 'book_detail' book_club.id current_book.id %}"
+                               class="btn btn-ghost btn-sm">Rate First</a>
+                        </div>
+                    </li>
+                {% endif %}
                 {% for book in unranked_books %}
                     <li class="flex gap-2 items-center list-row">
                         <div class="w-2/3">
@@ -65,9 +78,7 @@
         <div class="py-12 text-center">
             <i class="mb-4 fa-solid fa-circle-check fa-3x text-success"></i>
             <h3 class="text-lg font-semibold">All Caught Up!</h3>
-            <p class="mt-2 text-sm opacity-50">
-                You've ranked all your books. New rankings will be available after you read more books.
-            </p>
+            <p class="mt-2 text-sm opacity-50">You've ranked all your rated books. Rate more books to add them to your ranking.</p>
         </div>
     {% endif %}
     {# Current Ranking Preview #}
