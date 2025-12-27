@@ -8,7 +8,9 @@
             <div>
                 <div class="font-bold">Ranking: {{ book_to_rank.title }}</div>
                 {% if book_to_rank.author %}<div class="text-sm opacity-80">by {{ book_to_rank.author }}</div>{% endif %}
-                <div class="text-xs opacity-60">from {{ book_to_rank.book_club.name }}</div>
+                {% if book_to_rank.rated_in_club %}
+                    <div class="text-xs opacity-60">from {{ book_to_rank.rated_in_club.name }}</div>
+                {% endif %}
             </div>
         </div>
         {# Active comparison prompt #}
@@ -24,7 +26,9 @@
                             class="p-6 w-full h-full text-left rounded-xl border-2 transition-all hover:shadow-lg card bg-base-100 border-base-300 hover:border-primary">
                         <h3 class="text-lg font-bold">{{ comparison.book_a.title }}</h3>
                         {% if comparison.book_a.author %}<p class="opacity-70">by {{ comparison.book_a.author }}</p>{% endif %}
-                        <p class="mt-1 text-xs opacity-50">{{ comparison.book_a.book_club.name }}</p>
+                        {% if comparison.book_a.rated_in_club %}
+                            <p class="mt-1 text-xs opacity-50">{{ comparison.book_a.rated_in_club.name }}</p>
+                        {% endif %}
                     </button>
                 </form>
                 {# Book B #}
@@ -36,7 +40,9 @@
                             class="p-6 w-full h-full text-left rounded-xl border-2 transition-all hover:shadow-lg card bg-base-100 border-base-300 hover:border-primary">
                         <h3 class="text-lg font-bold">{{ comparison.book_b.title }}</h3>
                         {% if comparison.book_b.author %}<p class="opacity-70">by {{ comparison.book_b.author }}</p>{% endif %}
-                        <p class="mt-1 text-xs opacity-50">{{ comparison.book_b.book_club.name }}</p>
+                        {% if comparison.book_b.rated_in_club %}
+                            <p class="mt-1 text-xs opacity-50">{{ comparison.book_b.rated_in_club.name }}</p>
+                        {% endif %}
                     </button>
                 </form>
             </div>
@@ -52,18 +58,33 @@
                 Cancel & Start Over
             </button>
         </form>
-    {% elif unranked_books %}
+    {% elif unranked_books or unrated_current_books %}
         {# Prompt to start ranking #}
         <div class="flex flex-col gap-4">
             <h2 class="text-xl font-semibold">Books to Rank</h2>
             <p class="text-sm opacity-70">Select a book to add to your global ranking through quick comparisons.</p>
             <ul class="shadow list bg-base-100 rounded-box">
+                {# Show unrated current books first #}
+                {% for item in unrated_current_books %}
+                    <li class="flex gap-2 items-center opacity-60 list-row">
+                        <div class="w-2/3">
+                            <div class="font-medium">{{ item.book.title }}</div>
+                            {% if item.book.author %}<div class="text-xs opacity-60">by {{ item.book.author }}</div>{% endif %}
+                            <div class="text-xs opacity-40">{{ item.club.name }}</div>
+                        </div>
+                        <div class="flex justify-end w-1/3">
+                            <a href="{% url 'book_detail' item.club.id item.book.id %}"
+                               class="btn btn-ghost btn-sm">Rate First</a>
+                        </div>
+                    </li>
+                {% endfor %}
+                {# Show ranked books #}
                 {% for book in unranked_books %}
                     <li class="flex gap-2 items-center list-row">
                         <div class="w-2/3">
                             <div class="font-medium">{{ book.title }}</div>
                             {% if book.author %}<div class="text-xs opacity-60">by {{ book.author }}</div>{% endif %}
-                            <div class="text-xs opacity-40">{{ book.book_club.name }}</div>
+                            {% if book.rated_in_club %}<div class="text-xs opacity-40">{{ book.rated_in_club.name }}</div>{% endif %}
                         </div>
                         <div class="flex justify-end w-1/3">
                             <form method="post" action="{% url 'start_global_comparison' book.id %}">
@@ -104,7 +125,9 @@
                     <li class="py-1">
                         <span class="font-medium">{{ ranking.book.title }}</span>
                         <span class="text-sm opacity-60">({{ ranking.derived_score|floatformat:1 }})</span>
-                        <span class="text-xs opacity-40">- {{ ranking.book.book_club.name }}</span>
+                        {% if ranking.book.rated_in_club %}
+                            <span class="text-xs opacity-40">- {{ ranking.book.rated_in_club.name }}</span>
+                        {% endif %}
                     </li>
                 {% endfor %}
             </ol>

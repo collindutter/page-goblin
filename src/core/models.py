@@ -4447,7 +4447,7 @@ class GlobalBookRankingManager(models.Manager["GlobalBookRanking"]):
 
     def get_user_ranking(self, user: User) -> list[GlobalBookRanking]:
         """Get user's complete global ranking, ordered by position."""
-        return list(self.filter(user=user).select_related("book", "book__book_club").order_by("position"))
+        return list(self.filter(user=user).select_related("book").order_by("position"))
 
     def rebuild_from_comparisons(self, user: User) -> list[GlobalBookRanking]:
         """Rebuild rankings from comparison data using topological sort.

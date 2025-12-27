@@ -1,0 +1,494 @@
+"""Tests for global pairwise comparison ranking functionality."""
+
+from http import HTTPStatus
+
+import pytest
+from django.urls import reverse
+from guardian.shortcuts import assign_perm
+
+from core.models import (
+    Book,
+    BookClub,
+    BookClubRating,
+    GlobalBookComparison,
+    GlobalBookRanking,
+    GlobalComparisonSession,
+)
+
+# ============================================================================
+# GlobalBookComparison Model Tests
+# ============================================================================
+
+
+@pytest.mark.smoke
+class TestGlobalBookComparisonManager:
+    """Tests for GlobalBookComparisonManager methods."""
+
+    def test_record_comparison_creates_new(self, user, book, second_book):
+        """Test that record_comparison creates a new comparison."""
+        comparison, created = GlobalBookComparison.objects.record_comparison(
+            user=user,
+            winner=book,
+            loser=second_book,
+        )
+
+        assert created is True
+        assert comparison.winner == book
+        assert comparison.loser == second_book
+        assert comparison.user == user
+
+    def test_record_comparison_returns_existing_if_same(self, user, book, second_book):
+        """Test that recording the same comparison returns existing without changes."""
+        first, _ = GlobalBookComparison.objects.record_comparison(user=user, winner=book, loser=second_book)
+
+        second, created = GlobalBookComparison.objects.record_comparison(user=user, winner=book, loser=second_book)
+
+        assert created is False
+        assert first.id == second.id
+
+    def test_record_comparison_updates_if_reversed(self, user, book, second_book):
+        """Test that recording reversed comparison updates existing."""
+        first, _ = GlobalBookComparison.objects.record_comparison(user=user, winner=book, loser=second_book)
+
+        # Reverse the comparison
+        second, created = GlobalBookComparison.objects.record_comparison(user=user, winner=second_book, loser=book)
+
+        assert created is False
+        assert first.id == second.id
+        second.refresh_from_db()
+        assert second.winner == second_book
+        assert second.loser == book
+
+    def test_get_comparison_finds_either_direction(self, user, book, second_book):
+        """Test that get_comparison finds comparison regardless of direction."""
+        GlobalBookComparison.objects.record_comparison(user=user, winner=book, loser=second_book)
+
+        # Should find it in original order
+        found = GlobalBookComparison.objects.get_comparison(user, book, second_book)
+        assert found is not None
+        assert found.winner == book
+
+        # Should also find it in reversed order
+        found_reversed = GlobalBookComparison.objects.get_comparison(user, second_book, book)
+        assert found_reversed is not None
+        assert found_reversed.id == found.id
+
+    def test_for_user_filters_correctly(self, user, other_user, book, second_book):
+        """Test that for_user returns only user's comparisons."""
+        GlobalBookComparison.objects.record_comparison(user=user, winner=book, loser=second_book)
+
+        user_comparisons = GlobalBookComparison.objects.for_user(user)
+        other_comparisons = GlobalBookComparison.objects.for_user(other_user)
+
+        assert user_comparisons.count() == 1
+        assert other_comparisons.count() == 0
+
+
+# ============================================================================
+# GlobalBookRanking Model Tests
+# ============================================================================
+
+
+@pytest.mark.smoke
+class TestGlobalBookRankingManager:
+    """Tests for GlobalBookRankingManager methods."""
+
+    def test_get_user_ranking_returns_ordered_list(self, user, book, second_book):
+        """Test that get_user_ranking returns rankings ordered by position."""
+        GlobalBookRanking.objects.create(user=user, book=book, position=2)
+        GlobalBookRanking.objects.create(user=user, book=second_book, position=1)
+
+        rankings = GlobalBookRanking.objects.get_user_ranking(user)
+
+        assert len(rankings) == 2  # noqa: PLR2004
+        assert rankings[0].position == 1
+        assert rankings[0].book == second_book
+        assert rankings[1].position == 2  # noqa: PLR2004
+        assert rankings[1].book == book
+
+    def test_rebuild_from_comparisons_single_comparison(self, user, book, second_book):
+        """Test rebuild_from_comparisons with a single comparison."""
+        GlobalBookComparison.objects.record_comparison(user=user, winner=book, loser=second_book)
+
+        rankings = GlobalBookRanking.objects.rebuild_from_comparisons(user)
+
+        assert len(rankings) == 2  # noqa: PLR2004
+        assert rankings[0].book == book  # Winner should be first
+        assert rankings[1].book == second_book
+
+    def test_rebuild_from_comparisons_multiple_books(self, user):
+        """Test rebuild_from_comparisons with multiple books and comparisons."""
+        book_a = Book.objects.create(title="Book A")
+        book_b = Book.objects.create(title="Book B")
+        book_c = Book.objects.create(title="Book C")
+
+        # Comparison order: A beats B, B beats C, A beats C (transitive relationship)
+        GlobalBookComparison.objects.record_comparison(user=user, winner=book_a, loser=book_b)
+        GlobalBookComparison.objects.record_comparison(user=user, winner=book_b, loser=book_c)
+        GlobalBookComparison.objects.record_comparison(user=user, winner=book_a, loser=book_c)
+
+        rankings = GlobalBookRanking.objects.rebuild_from_comparisons(user)
+
+        assert len(rankings) == 3  # noqa: PLR2004
+        assert rankings[0].book == book_a
+        assert rankings[1].book == book_b
+        assert rankings[2].book == book_c
+
+    def test_rebuild_clears_existing_rankings(self, user, book, second_book):
+        """Test that rebuild_from_comparisons clears existing rankings first."""
+        # Create an old ranking
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+
+        # Create comparison with reversed order
+        GlobalBookComparison.objects.record_comparison(user=user, winner=second_book, loser=book)
+
+        rankings = GlobalBookRanking.objects.rebuild_from_comparisons(user)
+
+        assert len(rankings) == 2  # noqa: PLR2004
+        assert rankings[0].book == second_book  # New winner should be first
+
+
+@pytest.mark.smoke
+class TestGlobalBookRankingDerivedScore:
+    """Tests for GlobalBookRanking.derived_score property."""
+
+    def test_single_book_gets_max_score(self, user, book):
+        """Test that a single book gets score of 10."""
+        ranking = GlobalBookRanking.objects.create(user=user, book=book, position=1)
+
+        assert ranking.derived_score == 10.0  # noqa: PLR2004
+
+    def test_first_of_two_gets_max_score(self, user, book, second_book):
+        """Test that first of two books gets score of 10."""
+        ranking1 = GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        GlobalBookRanking.objects.create(user=user, book=second_book, position=2)
+
+        assert ranking1.derived_score == 10.0  # noqa: PLR2004
+
+    def test_last_of_two_gets_min_score(self, user, book, second_book):
+        """Test that last of two books gets score of 0."""
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        ranking2 = GlobalBookRanking.objects.create(user=user, book=second_book, position=2)
+
+        assert ranking2.derived_score == 0.0
+
+    def test_middle_book_gets_middle_score(self, user):
+        """Test that middle book gets proportional score."""
+        book_a = Book.objects.create(title="Book A")
+        book_b = Book.objects.create(title="Book B")
+        book_c = Book.objects.create(title="Book C")
+
+        GlobalBookRanking.objects.create(user=user, book=book_a, position=1)
+        ranking_b = GlobalBookRanking.objects.create(user=user, book=book_b, position=2)
+        GlobalBookRanking.objects.create(user=user, book=book_c, position=3)
+
+        # Middle of 3 = (3-2)/(3-1) * 10 = 0.5 * 10 = 5.0
+        assert ranking_b.derived_score == 5.0  # noqa: PLR2004
+
+
+# ============================================================================
+# GlobalComparisonSession Model Tests
+# ============================================================================
+
+
+@pytest.mark.smoke
+class TestGlobalComparisonSession:
+    """Tests for GlobalComparisonSession model."""
+
+    def test_get_next_comparison_book_returns_middle(self, user, book, second_book):
+        """Test that get_next_comparison_book returns middle book."""
+        # Set up existing ranking
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        GlobalBookRanking.objects.create(user=user, book=second_book, position=2)
+
+        new_book = Book.objects.create(title="New Book")
+        session = GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=new_book,
+            search_state={"low": 0, "high": 1},
+        )
+
+        next_book = session.get_next_comparison_book()
+
+        # Mid of [0, 1] = 0, so should return position 1 book
+        assert next_book == book
+
+    def test_get_next_comparison_book_returns_none_when_complete(self, user, book):
+        """Test that get_next_comparison_book returns None when search is complete."""
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+
+        new_book = Book.objects.create(title="New Book")
+        session = GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=new_book,
+            search_state={"low": 1, "high": 0},  # low > high means complete
+        )
+
+        next_book = session.get_next_comparison_book()
+
+        assert next_book is None
+
+    def test_get_next_comparison_book_returns_none_when_no_rankings(self, user):
+        """Test that get_next_comparison_book returns None when no existing rankings."""
+        new_book = Book.objects.create(title="New Book")
+        session = GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=new_book,
+            search_state={},
+        )
+
+        next_book = session.get_next_comparison_book()
+
+        assert next_book is None
+
+    def test_record_result_narrows_search_when_new_preferred(self, user, book):
+        """Test that record_result narrows search when new book preferred."""
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+
+        new_book = Book.objects.create(title="New Book")
+        session = GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=new_book,
+            search_state={"low": 0, "high": 0},
+        )
+
+        more_needed = session.record_result(preferred_new_book=True)
+
+        assert more_needed is False
+        session.refresh_from_db()
+        assert session.search_state["high"] == -1  # Narrowed to before position 0
+
+    def test_record_result_narrows_search_when_existing_preferred(self, user, book, second_book):
+        """Test that record_result narrows search when existing book preferred."""
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        GlobalBookRanking.objects.create(user=user, book=second_book, position=2)
+
+        new_book = Book.objects.create(title="New Book")
+        session = GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=new_book,
+            search_state={"low": 0, "high": 1},
+        )
+
+        more_needed = session.record_result(preferred_new_book=False)
+
+        assert more_needed is True  # Still need to compare
+        session.refresh_from_db()
+        assert session.search_state["low"] == 1  # Narrowed to after position 0
+
+    def test_get_final_position(self, user):
+        """Test that get_final_position returns correct position."""
+        new_book = Book.objects.create(title="New Book")
+        session = GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=new_book,
+            search_state={"low": 2, "high": 1},  # Search complete at position 2
+        )
+
+        position = session.get_final_position()
+
+        assert position == 3  # noqa: PLR2004 - low + 1 = 2 + 1 = 3
+
+
+# ============================================================================
+# Global Comparison View Tests
+# ============================================================================
+
+
+@pytest.fixture
+def second_book_club(db, user):
+    """A second book club for testing cross-club functionality."""
+    club = BookClub.objects.create_with_admin(name="Second Book Club", admin_user=user)
+    assign_perm("core.view_book_club", user, club)
+    assign_perm("core.manage_book_club", user, club)
+    return club
+
+
+@pytest.mark.smoke
+class TestGlobalComparisonView:
+    """Tests for global_comparison_view."""
+
+    def test_unauthenticated_redirects(self, client):
+        """Test that unauthenticated users are redirected."""
+        url = reverse("global_comparison")
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.FOUND
+        assert "login" in response.url
+
+    def test_authenticated_user_can_access(self, client, user):
+        """Test that authenticated users can access global comparison view."""
+        client.force_login(user)
+        url = reverse("global_comparison")
+
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+
+    def test_shows_unranked_books_from_multiple_clubs(  # noqa: PLR0913
+        self, client, user, book_club, second_book_club, book, second_book
+    ):
+        """Test that view shows rated books from multiple clubs that aren't ranked yet."""
+        # Add books to different clubs and rate them
+        book.book_club = book_club
+        book.save()
+        second_book.book_club = second_book_club
+        second_book.save()
+
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=4.0)
+        BookClubRating.objects.create(book_club=second_book_club, book=second_book, rated_by_user=user, rating=3.5)
+
+        client.force_login(user)
+        url = reverse("global_comparison")
+
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        unranked_books = response.context["unranked_books"]
+        assert book in unranked_books
+        assert second_book in unranked_books
+
+    def test_shows_active_comparison(self, client, user, book, second_book):
+        """Test that view shows active comparison when session exists."""
+        # Create rankings and session
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=second_book,
+            search_state={"low": 0, "high": 0},
+        )
+
+        client.force_login(user)
+        url = reverse("global_comparison")
+
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        assert response.context["comparison"] is not None
+        assert response.context["comparison"]["book_a"] == second_book
+        assert response.context["comparison"]["book_b"] == book
+
+    def test_post_records_comparison(self, client, user, book, second_book):
+        """Test that POST records comparison and updates session."""
+        # Create ranking and session
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=second_book,
+            search_state={"low": 0, "high": 0},
+        )
+
+        client.force_login(user)
+        url = reverse("global_comparison")
+
+        response = client.post(url, {"winner": str(second_book.id), "loser": str(book.id)})
+
+        # Should redirect after completion
+        assert response.status_code in [HTTPStatus.OK, HTTPStatus.FOUND]
+
+        # Comparison should be recorded
+        comparison = GlobalBookComparison.objects.get(user=user)
+        assert comparison.winner == second_book
+        assert comparison.loser == book
+
+
+@pytest.mark.smoke
+class TestStartGlobalComparisonSessionView:
+    """Tests for start_global_comparison_session_view."""
+
+    def test_unauthenticated_redirects(self, client, book):
+        """Test that unauthenticated users are redirected."""
+        url = reverse("start_global_comparison", kwargs={"book_id": book.id})
+        response = client.post(url)
+
+        assert response.status_code == HTTPStatus.FOUND
+        assert "login" in response.url
+
+    def test_first_book_placed_directly(self, client, user, book):
+        """Test that first book is placed at position 1 without comparisons."""
+        client.force_login(user)
+        url = reverse("start_global_comparison", kwargs={"book_id": book.id})
+
+        response = client.post(url)
+
+        assert response.status_code == HTTPStatus.FOUND
+        ranking = GlobalBookRanking.objects.get(user=user, book=book)
+        assert ranking.position == 1
+
+    def test_creates_session_for_subsequent_books(self, client, user, book, second_book):
+        """Test that session is created for books after the first."""
+        # First book already ranked
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+
+        client.force_login(user)
+        url = reverse("start_global_comparison", kwargs={"book_id": second_book.id})
+
+        response = client.post(url)
+
+        assert response.status_code == HTTPStatus.FOUND
+        session = GlobalComparisonSession.objects.get(user=user, book_to_rank=second_book)
+        assert session.completed_at is None
+        assert session.search_state == {"low": 0, "high": 0}
+
+    def test_already_ranked_book_shows_message(self, client, user, book):
+        """Test that trying to rank already-ranked book shows info message."""
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+
+        client.force_login(user)
+        url = reverse("start_global_comparison", kwargs={"book_id": book.id})
+
+        response = client.post(url, follow=True)
+
+        assert response.status_code == HTTPStatus.OK
+        messages = list(response.context["messages"])
+        assert len(messages) == 1
+        assert "already in your global ranking" in str(messages[0])
+
+
+@pytest.mark.smoke
+class TestGlobalUserRankingView:
+    """Tests for global_user_ranking_view."""
+
+    def test_unauthenticated_redirects(self, client):
+        """Test that unauthenticated users are redirected."""
+        url = reverse("global_user_ranking")
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.FOUND
+        assert "login" in response.url
+
+    def test_authenticated_user_can_access(self, client, user):
+        """Test that authenticated users can access global ranking view."""
+        client.force_login(user)
+        url = reverse("global_user_ranking")
+
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        assert "rankings" in response.context
+
+    def test_shows_user_rankings(self, client, user, book, second_book):
+        """Test that view shows user's global rankings."""
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        GlobalBookRanking.objects.create(user=user, book=second_book, position=2)
+
+        client.force_login(user)
+        url = reverse("global_user_ranking")
+
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        rankings = response.context["rankings"]
+        assert len(rankings) == 2  # noqa: PLR2004
+        assert rankings[0].book == book
+        assert rankings[1].book == second_book
+
+    def test_empty_when_no_rankings(self, client, user):
+        """Test that view handles empty rankings gracefully."""
+        client.force_login(user)
+        url = reverse("global_user_ranking")
+
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        assert len(response.context["rankings"]) == 0

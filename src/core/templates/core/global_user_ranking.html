@@ -27,16 +27,23 @@
                                 {% endif %}
                             </td>
                             <td>
-                                <a href="{% url 'book_detail' ranking.book.book_club.id ranking.book.id %}"
-                                   class="link link-hover link-primary">
+                                {% if ranking.book.rated_in_club %}
+                                    <a href="{% url 'book_detail' ranking.book.rated_in_club.id ranking.book.id %}"
+                                       class="link link-hover link-primary">
+                                        <div class="font-medium">{{ ranking.book.title }}</div>
+                                        {% if ranking.book.author %}<div class="text-sm opacity-70">by {{ ranking.book.author }}</div>{% endif %}
+                                    </a>
+                                    <div class="text-xs opacity-40 md:hidden">{{ ranking.book.rated_in_club.name }}</div>
+                                {% else %}
                                     <div class="font-medium">{{ ranking.book.title }}</div>
                                     {% if ranking.book.author %}<div class="text-sm opacity-70">by {{ ranking.book.author }}</div>{% endif %}
-                                </a>
-                                <div class="text-xs opacity-40 md:hidden">{{ ranking.book.book_club.name }}</div>
+                                {% endif %}
                             </td>
                             <td class="hidden md:table-cell">
-                                <a href="{% url 'book_club_detail' ranking.book.book_club.id %}"
-                                   class="text-sm opacity-70 link link-hover">{{ ranking.book.book_club.name }}</a>
+                                {% if ranking.book.rated_in_club %}
+                                    <a href="{% url 'book_club_detail' ranking.book.rated_in_club.id %}"
+                                       class="text-sm opacity-70 link link-hover">{{ ranking.book.rated_in_club.name }}</a>
+                                {% endif %}
                             </td>
                             <td class="text-right">
                                 <span class="font-semibold text-primary">{{ ranking.derived_score|floatformat:1 }}/10</span>
