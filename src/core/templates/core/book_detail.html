@@ -112,7 +112,7 @@
                 </div>
             {% endif %}
             {% with poll_option=poll_options.first %}
-                {% if poll_option or most_recent_meeting %}
+                {% if poll_option or most_recent_meeting or book_history_entries %}
                     <button type="button"
                             class="self-start btn btn-ghost btn-sm"
                             data-on:click="$showDetails = !$showDetails">
@@ -130,6 +130,14 @@
                             <div class="text-sm">
                                 <span class="opacity-70">Led by:</span>
                                 {{ most_recent_meeting.in_charge_user.username }}
+                            </div>
+                        {% endif %}
+                        {% if book_history_entries %}
+                            <div class="flex flex-col gap-1">
+                                <span class="text-xs font-semibold opacity-70">Reading Periods</span>
+                                {% for history in book_history_entries %}
+                                    <div class="text-sm">{{ history.set_at|date:"M d, Y" }} — {{ history.closed_at|date:"M d, Y" }}</div>
+                                {% endfor %}
                             </div>
                         {% endif %}
                         {% if poll_option %}
