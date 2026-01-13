@@ -625,6 +625,10 @@ class BookClub(TimestampedModel):
             if poll.has_started or poll.is_poll_suggestor(request.user) or self.is_admin(request.user)  # type: ignore[arg-type]
         ]
 
+        # Annotate each poll with whether the user can suggest (for template display)
+        for poll in active_polls:
+            poll.user_can_suggest = poll.is_poll_suggestor(request.user)  # type: ignore[attr-defined, arg-type]
+
         current_book = book_club_with_config.current_book
 
         # Get most recent closed poll (last 24 hours, excluding canceled)
