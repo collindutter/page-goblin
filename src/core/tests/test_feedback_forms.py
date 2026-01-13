@@ -43,7 +43,7 @@ class TestUserFeedbackForm:
             "feedback_type": "bug",
             "description": "Found a bug in the application",
         }
-        form = UserFeedbackForm(data=form_data, files={"screenshot": screenshot})
+        form = UserFeedbackForm(data=form_data, files={"screenshot": screenshot})  # type: ignore[arg-type]
         assert form.is_valid()
         assert form.cleaned_data["screenshot"] is not None
 
@@ -116,7 +116,7 @@ class TestUserFeedbackForm:
             "feedback_type": "bug",
             "description": "Screenshot too large",
         }
-        form = UserFeedbackForm(data=form_data, files={"screenshot": screenshot})
+        form = UserFeedbackForm(data=form_data, files={"screenshot": screenshot})  # type: ignore[arg-type]
         assert not form.is_valid()
         assert "screenshot" in form.errors
 
@@ -133,7 +133,7 @@ class TestUserFeedbackForm:
             "feedback_type": "bug",
             "description": "Invalid screenshot format",
         }
-        form = UserFeedbackForm(data=form_data, files={"screenshot": text_file})
+        form = UserFeedbackForm(data=form_data, files={"screenshot": text_file})  # type: ignore[arg-type]
         assert not form.is_valid()
         assert "screenshot" in form.errors
 
