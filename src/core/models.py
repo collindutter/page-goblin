@@ -898,6 +898,113 @@ class BookClub(TimestampedModel):
         # Unknown permission type, allow voting by default
         return (True, "")
 
+    def can_user_suggest(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912
+        """Check if a user is eligible to suggest books based on suggestor permission configuration.
+
+        Args:
+            user: The user to check suggestion eligibility for.
+
+        Returns:
+            Tuple of (can_suggest, reason) where can_suggest is True if eligible,
+            and reason explains the eligibility status.
+        """
+        # User must be a member to suggest
+        if not self.is_member(user):
+            return (False, "You must be a member of this book club to suggest books.")
+
+        config = self.get_configuration()
+        if not config:
+            # No configuration exists, allow suggesting by default
+            return (True, "")
+
+        # Check if user is in bad standing and suggesting is restricted
+        if config.restrict_suggesting_bad_standing:
+            try:
+                membership = self.memberships.get(user=user)
+                if membership.status == BookClubMembership.Status.BAD:
+                    return (False, "You cannot suggest books while in bad standing.")
+            except BookClubMembership.DoesNotExist:
+                # User is not a member, already handled above
+                pass
+
+        # Free suggesting - everyone can suggest
+        if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.FREE:
+            return (True, "")
+
+        # Get past meetings for this book club
+        past_meetings = (
+            Meeting.objects.filter(
+                book_club=self,
+                meeting_at__lte=timezone.now(),
+            )
+            .order_by("-meeting_at")
+            .select_related("book")
+        )
+
+        # Must have read last book
+        if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK:
+            if not past_meetings.exists():
+                # No past meetings, allow suggesting
+                return (True, "")
+
+            last_meeting = past_meetings.first()
+            if not last_meeting:
+                # No last meeting found, allow suggesting
+                return (True, "")
+
+            # Check if user has a rating for the last meeting's book (indicating they've read it)
+            has_read = BookClubRating.objects.filter(
+                book_club=self, book=last_meeting.book, rated_by_user=user
+            ).exists()
+
+            if has_read:
+                return (True, "")
+            return (
+                False,
+                f"You must mark '{last_meeting.book.title}' as read before suggesting books.",
+            )
+
+        # Must have read X of last Y books
+        if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y:
+            if config.suggestor_permission_x is None or config.suggestor_permission_y is None:
+                # Configuration error, allow suggesting by default
+                return (True, "")
+
+            # Get last Y meetings
+            last_y_meetings = list(past_meetings[: config.suggestor_permission_y])
+
+            if not last_y_meetings:
+                # No past meetings yet, allow suggesting
+                return (True, "")
+
+            # Calculate required books to read
+            # If there are fewer than Y meetings, apply the fraction (X/Y) to the available meetings
+            actual_meetings_count = len(last_y_meetings)
+            if actual_meetings_count < config.suggestor_permission_y:
+                # Calculate proportional requirement: floor((X/Y) * actual_meetings_count)
+                required_books = int(
+                    (config.suggestor_permission_x / config.suggestor_permission_y) * actual_meetings_count
+                )
+            else:
+                required_books = config.suggestor_permission_x
+
+            # Count how many of the last Y books the user has read
+            books_read = BookClubRating.objects.filter(
+                meeting__in=last_y_meetings,
+                rated_by_user=user,
+            ).count()
+
+            if books_read >= required_books:
+                return (True, "")
+            return (
+                False,
+                f"You must have read at least {required_books} of the last "
+                f"{actual_meetings_count} books to suggest. You've read {books_read}.",
+            )
+
+        # Unknown permission type, allow suggesting by default
+        return (True, "")
+
     def is_rotation_enabled(self) -> bool:
         """Check if the rotation feature is enabled for this book club.
 
