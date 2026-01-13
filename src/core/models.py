@@ -826,75 +826,74 @@ class BookClub(TimestampedModel):
         if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.FREE:
             return (True, "")
 
-        # Get past meetings for this book club
-        past_meetings = (
+        # Get meetings for this book club (includes current/upcoming book)
+        meetings = (
             Meeting.objects.filter(
                 book_club=self,
-                meeting_at__lte=timezone.now(),
             )
             .order_by("-meeting_at")
             .select_related("book")
         )
 
-        # Must have read last book
+        # Must have rated current book
         if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK:
-            if not past_meetings.exists():
-                # No past meetings, allow voting
+            if not meetings.exists():
+                # No meetings, allow voting
                 return (True, "")
 
-            last_meeting = past_meetings.first()
-            if not last_meeting:
-                # No last meeting found, allow voting
+            current_meeting = meetings.first()
+            if not current_meeting:
+                # No meeting found, allow voting
                 return (True, "")
 
-            # Check if user has a rating for the last meeting's book (indicating they've read it)
-            has_read = BookClubRating.objects.filter(
-                book_club=self, book=last_meeting.book, rated_by_user=user
+            # Check if user has rated the current book (indicating they've read it)
+            has_rated = BookClubRating.objects.filter(
+                book_club=self, book=current_meeting.book, rated_by_user=user
             ).exists()
 
-            if has_read:
+            if has_rated:
                 return (True, "")
             return (
                 False,
-                f"You must mark '{last_meeting.book.title}' as read before voting.",
+                f"You must rate '{current_meeting.book.title}' before voting.",
             )
 
-        # Must have read X of last Y books
+        # Must have rated X of Y most recent books
         if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
             if config.voting_permission_x is None or config.voting_permission_y is None:
                 # Configuration error, allow voting by default
                 return (True, "")
 
-            # Get last Y meetings
-            last_y_meetings = list(past_meetings[: config.voting_permission_y])
+            # Get Y most recent meetings (includes current/upcoming)
+            recent_meetings = list(meetings[: config.voting_permission_y])
 
-            if not last_y_meetings:
-                # No past meetings yet, allow voting
+            if not recent_meetings:
+                # No meetings yet, allow voting
                 return (True, "")
 
-            # Calculate required books to read
+            # Calculate required books to rate
             # If there are fewer than Y meetings, apply the fraction (X/Y) to the available meetings
-            actual_meetings_count = len(last_y_meetings)
+            actual_meetings_count = len(recent_meetings)
             if actual_meetings_count < config.voting_permission_y:
                 # Calculate proportional requirement: floor((X/Y) * actual_meetings_count)
                 required_books = int((config.voting_permission_x / config.voting_permission_y) * actual_meetings_count)
             else:
                 required_books = config.voting_permission_x
 
-            # Count how many of the last Y books the user has read
-            book_ids = [m.book_id for m in last_y_meetings]
-            books_read = BookClubRating.objects.filter(
+            # Count how many of the recent books the user has rated
+            book_ids = [m.book_id for m in recent_meetings]
+            books_rated = BookClubRating.objects.filter(
                 book_club=self,
                 book_id__in=book_ids,
                 rated_by_user=user,
             ).count()
 
-            if books_read >= required_books:
+            if books_rated >= required_books:
                 return (True, "")
             return (
                 False,
-                f"You must have read at least {required_books} of the last "
-                f"{actual_meetings_count} books to vote. You've read {books_read}.",
+                f"You must have rated at least {required_books} of the {actual_meetings_count} "
+                f"most recent books to vote. You've rated {books_rated}.",
             )
 
         # Unknown permission type, allow voting by default
@@ -933,55 +932,54 @@ class BookClub(TimestampedModel):
         if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.FREE:
             return (True, "")
 
-        # Get past meetings for this book club
-        past_meetings = (
+        # Get meetings for this book club (includes current/upcoming book)
+        meetings = (
             Meeting.objects.filter(
                 book_club=self,
-                meeting_at__lte=timezone.now(),
             )
             .order_by("-meeting_at")
             .select_related("book")
         )
 
-        # Must have read last book
+        # Must have rated current book
         if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK:
-            if not past_meetings.exists():
-                # No past meetings, allow suggesting
+            if not meetings.exists():
+                # No meetings, allow suggesting
                 return (True, "")
 
-            last_meeting = past_meetings.first()
-            if not last_meeting:
-                # No last meeting found, allow suggesting
+            current_meeting = meetings.first()
+            if not current_meeting:
+                # No meeting found, allow suggesting
                 return (True, "")
 
-            # Check if user has a rating for the last meeting's book (indicating they've read it)
-            has_read = BookClubRating.objects.filter(
-                book_club=self, book=last_meeting.book, rated_by_user=user
+            # Check if user has rated the current book (indicating they've read it)
+            has_rated = BookClubRating.objects.filter(
+                book_club=self, book=current_meeting.book, rated_by_user=user
             ).exists()
 
-            if has_read:
+            if has_rated:
                 return (True, "")
             return (
                 False,
-                f"You must mark '{last_meeting.book.title}' as read before suggesting books.",
+                f"You must rate '{current_meeting.book.title}' before suggesting books.",
             )
 
-        # Must have read X of last Y books
+        # Must have rated X of Y most recent books
         if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y:
             if config.suggestor_permission_x is None or config.suggestor_permission_y is None:
                 # Configuration error, allow suggesting by default
                 return (True, "")
 
-            # Get last Y meetings
-            last_y_meetings = list(past_meetings[: config.suggestor_permission_y])
+            # Get Y most recent meetings (includes current/upcoming)
+            recent_meetings = list(meetings[: config.suggestor_permission_y])
 
-            if not last_y_meetings:
-                # No past meetings yet, allow suggesting
+            if not recent_meetings:
+                # No meetings yet, allow suggesting
                 return (True, "")
 
-            # Calculate required books to read
+            # Calculate required books to rate
             # If there are fewer than Y meetings, apply the fraction (X/Y) to the available meetings
-            actual_meetings_count = len(last_y_meetings)
+            actual_meetings_count = len(recent_meetings)
             if actual_meetings_count < config.suggestor_permission_y:
                 # Calculate proportional requirement: floor((X/Y) * actual_meetings_count)
                 required_books = int(
@@ -990,20 +988,20 @@ class BookClub(TimestampedModel):
             else:
                 required_books = config.suggestor_permission_x
 
-            # Count how many of the last Y books the user has read
-            book_ids = [m.book_id for m in last_y_meetings]
-            books_read = BookClubRating.objects.filter(
+            # Count how many of the recent books the user has rated
+            book_ids = [m.book_id for m in recent_meetings]
+            books_rated = BookClubRating.objects.filter(
                 book_club=self,
                 book_id__in=book_ids,
                 rated_by_user=user,
             ).count()
 
-            if books_read >= required_books:
+            if books_rated >= required_books:
                 return (True, "")
             return (
                 False,
-                f"You must have read at least {required_books} of the last "
-                f"{actual_meetings_count} books to suggest. You've read {books_read}.",
+                f"You must have rated at least {required_books} of the {actual_meetings_count} "
+                f"most recent books to suggest. You've rated {books_rated}.",
             )
 
         # Unknown permission type, allow suggesting by default
@@ -1624,8 +1622,8 @@ class BookClubConfiguration(TimestampedModel):
         """Voting permission type choices."""
 
         FREE = "free", "Free Voting (All Members Can Vote)"
-        READ_LAST_BOOK = "read_last_book", "Must Have Read Last Book"
-        READ_X_OF_Y = "read_x_of_y", "Must Have Read X of Last Y Books"
+        READ_LAST_BOOK = "read_last_book", "Must Have Rated Current Book"
+        READ_X_OF_Y = "read_x_of_y", "Must Have Rated X of Y Most Recent Books"
 
     class PollSuggestorType(models.TextChoices):
         """Poll suggestor type choices."""
@@ -1638,8 +1636,8 @@ class BookClubConfiguration(TimestampedModel):
         """Suggestor permission type choices."""
 
         FREE = "free", "All Members Eligible"
-        READ_LAST_BOOK = "read_last_book", "Must Have Read Last Book"
-        READ_X_OF_Y = "read_x_of_y", "Must Have Read X of Last Y Books"
+        READ_LAST_BOOK = "read_last_book", "Must Have Rated Current Book"
+        READ_X_OF_Y = "read_x_of_y", "Must Have Rated X of Y Most Recent Books"
 
     class RatingScaleType(models.TextChoices):
         """Rating scale type choices."""

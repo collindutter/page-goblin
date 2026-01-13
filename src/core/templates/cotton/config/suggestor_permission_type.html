@@ -15,9 +15,9 @@
                         {% if choice_value == "free" %}
                             <p class="text-sm opacity-70">All members can suggest books, respecting rotation if enabled.</p>
                         {% elif choice_value == "read_last_book" %}
-                            <p class="text-sm opacity-70">Members must have marked the most recent book as read to suggest.</p>
+                            <p class="text-sm opacity-70">Members must have rated the current book to suggest.</p>
                         {% elif choice_value == "read_x_of_y" %}
-                            <p class="text-sm opacity-70">Members must have read a minimum number of recent books to suggest.</p>
+                            <p class="text-sm opacity-70">Members must have rated a minimum number of the most recent books to suggest.</p>
                         {% endif %}
                     </div>
                 {% endif %}
@@ -43,9 +43,9 @@
                             {% if choice_value == "free" %}
                                 <p class="text-xs opacity-70">All members can suggest books, respecting rotation if enabled.</p>
                             {% elif choice_value == "read_last_book" %}
-                                <p class="text-xs opacity-70">Members must have marked the most recent book as read to suggest.</p>
+                                <p class="text-xs opacity-70">Members must have rated the current book to suggest.</p>
                             {% elif choice_value == "read_x_of_y" %}
-                                <p class="text-xs opacity-70">Members must have read a minimum number of recent books to suggest.</p>
+                                <p class="text-xs opacity-70">Members must have rated a minimum number of the most recent books to suggest.</p>
                             {% endif %}
                         </div>
                     </label>

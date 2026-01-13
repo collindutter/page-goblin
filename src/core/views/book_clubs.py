@@ -724,18 +724,13 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
     # Get reading history with ratings
     reading_history = book_club.get_reading_history()
 
-    # Add user's rating for each book and apply spoiler protection
+    # Add user's rating for each book
+    # No spoiler protection needed: all books in reading history are non-current
     for entry in reading_history:
         # Find user's rating record (if exists)
         user_rating_obj = next((r for r in entry["ratings"] if r["user"].id == request.user.id), None)
         # Extract the rating value (may be None for "didn't read")
         entry["user_rating"] = user_rating_obj["rating"] if user_rating_obj else None
-        # User has rated if a record exists (even if rating is null)
-        entry["user_has_rated"] = user_rating_obj is not None
-
-        # Apply spoiler protection: hide average if user hasn't rated
-        if not entry["user_has_rated"]:
-            entry["average_rating"] = None
 
     return TemplateResponse(
         request,

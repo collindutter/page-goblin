@@ -189,7 +189,7 @@ class TestCanUserSuggestReadLastBook:
 
         can_suggest, reason = club_with_members.can_user_suggest(member1)
         assert can_suggest is False
-        assert "must mark" in reason.lower()
+        assert "must rate" in reason.lower()
         assert book1.title in reason
 
 
@@ -284,8 +284,8 @@ class TestCanUserSuggestReadXOfY:
 
         can_suggest, reason = club_with_members.can_user_suggest(member1)
         assert can_suggest is False
-        assert "must have read at least 2" in reason.lower()
-        assert "you've read 1" in reason.lower()
+        assert "must have rated at least 2" in reason.lower()
+        assert "you've rated 1" in reason.lower()
 
     def test_proportional_requirement_with_fewer_meetings(self, club_with_members, member1, book1, admin_user):
         """Proportional requirement applies when fewer than Y meetings exist."""
