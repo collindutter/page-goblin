@@ -1,19 +1,13 @@
 {% extends "base.html" %}
 {% load static %}
 {% block head_title %}Join {{ book_club.name }} - PageGoblin.club{% endblock %}
-{% block extra_head %}
-    {# Open Graph meta tags for rich link previews #}
-    <meta property="og:title" content="Join {{ book_club.name }}" />
-    <meta property="og:description"
-          content="You've been invited to join {{ book_club.name }} on PageGoblin.club. Sign in to accept the invitation and start reading together!" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="{{ join_url }}" />
-    <meta property="og:site_name" content="PageGoblin.club" />
-    {# Twitter Card meta tags #}
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Join {{ book_club.name }}" />
-    <meta name="twitter:description"
-          content="You've been invited to join {{ book_club.name }} on PageGoblin.club. Sign in to accept the invitation and start reading together!" />
+{% block og_title %}Join {{ book_club.name }}{% endblock %}
+{% block og_description %}
+    You've been invited to join {{ book_club.name }} on PageGoblin.club. Sign in to accept the invitation and start reading together!
+{% endblock %}
+{% block twitter_title %}Join {{ book_club.name }}{% endblock %}
+{% block twitter_description %}
+    You've been invited to join {{ book_club.name }} on PageGoblin.club. Sign in to accept the invitation and start reading together!
 {% endblock %}
 {% block content %}
     <div class="flex flex-col gap-4 justify-center items-center mx-auto max-w-md text-center">
