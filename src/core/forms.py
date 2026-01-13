@@ -1571,6 +1571,42 @@ class VotingPollsConfigForm(forms.Form):
         widget=forms.CheckboxInput(attrs={}),
         help_text="Prevent members in bad standing from suggesting books for book polls",
     )
+    suggestor_permission_type = forms.ChoiceField(
+        choices=BookClubConfiguration.SuggestorPermissionType.choices,
+        required=True,
+        label="Suggestor Permission Type",
+        error_messages={"required": "Suggestor permission type is required."},
+        widget=forms.RadioSelect(),
+        help_text="Choose reading requirements for suggesting books in polls",
+    )
+    suggestor_permission_x = forms.IntegerField(
+        required=False,
+        min_value=1,
+        label="Books Read (X)",
+        error_messages={
+            "min_value": "Must be at least 1.",
+            "invalid": "Please enter a valid number.",
+        },
+        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1", "class": "input input-bordered w-24"}),
+        help_text="Number of books that must be read",
+    )
+    suggestor_permission_y = forms.IntegerField(
+        required=False,
+        min_value=1,
+        label="Out of Last Books (Y)",
+        error_messages={
+            "min_value": "Must be at least 1.",
+            "invalid": "Please enter a valid number.",
+        },
+        widget=forms.NumberInput(
+            attrs={
+                "placeholder": "e.g., 3",
+                "min": "1",
+                "class": "input input-bordered w-24",
+            }
+        ),
+        help_text="Total number of recent books to consider",
+    )
 
     def clean(self) -> dict[str, Any]:
         """Validate the voting permission and poll suggestor configuration.
@@ -1605,6 +1641,19 @@ class VotingPollsConfigForm(forms.Form):
         if poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X and poll_suggestor_x_value is None:
             msg = "Number of members (X) is required for 'Pick X Members' book poll suggestor type."
             raise ValidationError(msg)
+
+        # Validate suggestor reading permissions
+        suggestor_perm_type = cleaned_data.get("suggestor_permission_type")
+        suggestor_x = cleaned_data.get("suggestor_permission_x")
+        suggestor_y = cleaned_data.get("suggestor_permission_y")
+
+        if suggestor_perm_type == BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y:
+            if suggestor_x is None or suggestor_y is None:
+                msg = "Both X and Y values are required for 'Read X of Y' suggestor permission type."
+                raise ValidationError(msg)
+            if suggestor_x > suggestor_y:
+                msg = "Books read (X) cannot be greater than total books (Y)."
+                raise ValidationError(msg)
 
         return cleaned_data
 
