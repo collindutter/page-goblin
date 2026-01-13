@@ -207,9 +207,12 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
         x_value = cleaned_data.get("voting_permission_x")
         y_value = cleaned_data.get("voting_permission_y")
 
-        if voting_type == BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
+        if voting_type in [
+            BookClubConfiguration.VotingPermissionType.READ_X_OF_Y,
+            BookClubConfiguration.VotingPermissionType.CURRENT_AND_X_OF_Y,
+        ]:
             if x_value is None or y_value is None:
-                msg = "Both X and Y values are required for 'Read X of Y' voting permission type."
+                msg = "Both X and Y values are required for this voting permission type."
                 raise ValidationError(msg)
 
             if x_value > y_value:
@@ -1626,9 +1629,12 @@ class VotingPollsConfigForm(forms.Form):
         x_value = cleaned_data.get("voting_permission_x")
         y_value = cleaned_data.get("voting_permission_y")
 
-        if voting_type == BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
+        if voting_type in [
+            BookClubConfiguration.VotingPermissionType.READ_X_OF_Y,
+            BookClubConfiguration.VotingPermissionType.CURRENT_AND_X_OF_Y,
+        ]:
             if x_value is None or y_value is None:
-                msg = "Both X and Y values are required for 'Read X of Y' voting permission type."
+                msg = "Both X and Y values are required for this voting permission type."
                 raise ValidationError(msg)
 
             if x_value > y_value:
@@ -1647,9 +1653,12 @@ class VotingPollsConfigForm(forms.Form):
         suggestor_x = cleaned_data.get("suggestor_permission_x")
         suggestor_y = cleaned_data.get("suggestor_permission_y")
 
-        if suggestor_perm_type == BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y:
+        if suggestor_perm_type in [
+            BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y,
+            BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y,
+        ]:
             if suggestor_x is None or suggestor_y is None:
-                msg = "Both X and Y values are required for 'Read X of Y' suggestor permission type."
+                msg = "Both X and Y values are required for this suggestor permission type."
                 raise ValidationError(msg)
             if suggestor_x > suggestor_y:
                 msg = "Books read (X) cannot be greater than total books (Y)."
