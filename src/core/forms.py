@@ -1757,13 +1757,14 @@ class UserFeedbackForm(forms.Form):
 
     feedback_type = forms.ChoiceField(
         choices=[
+            ("", "Select a feedback type..."),
             ("idea", "Idea - Suggest a new feature"),
             ("bug", "Bug - Report something broken"),
             ("challenge", "Challenging Experience - Share usability issues"),
         ],
         required=True,
         label="What type of feedback are you sharing?",
-        widget=forms.RadioSelect(),
+        widget=forms.Select(),
     )
 
     description = forms.CharField(
