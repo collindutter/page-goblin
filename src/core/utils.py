@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import io
+import logging
 from typing import TYPE_CHECKING
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import InMemoryUploadedFile
+from django.core.mail import EmailMultiAlternatives
 from PIL import Image, ImageOps
 
 if TYPE_CHECKING:
     from django.core.files.uploadedfile import UploadedFile
+
+    from core.models import UserFeedback
+
+logger = logging.getLogger(__name__)
 
 
 def validate_image_file(file: UploadedFile) -> None:
@@ -116,3 +123,116 @@ def process_profile_image(file: UploadedFile, max_size: tuple[int, int] = (400, 
     # Failed to compress under 5MB even at minimum quality
     msg = "Image is too large. Even after compression, it exceeds 5MB. Please use a smaller image."
     raise ValidationError(msg)
+
+
+def send_feedback_email(feedback: UserFeedback) -> bool:
+    """Send feedback notification email to admins.
+
+    Args:
+        feedback: UserFeedback instance with user, type, description, and optional screenshot
+
+    Returns:
+        True if email sent successfully, False otherwise
+    """
+    # Email subject
+    subject = f"[PageGoblin Feedback] {feedback.get_feedback_type_display()} from {feedback.user.username}"
+
+    # Plain text body
+    text_body = f"""
+New feedback submission from {feedback.user.username} ({feedback.user.email})
+
+Type: {feedback.get_feedback_type_display()}
+Submitted: {feedback.created_at.strftime("%Y-%m-%d %H:%M:%S UTC")}
+
+Description:
+{feedback.description}
+
+User Profile: {settings.SITE_URL}/admin/core/user/{feedback.user.id}/change/
+"""
+
+    # HTML body with styling
+    type_colors = {
+        "idea": "#3b82f6",  # blue
+        "bug": "#ef4444",  # red
+        "challenge": "#f59e0b",  # orange
+    }
+    badge_color = type_colors.get(feedback.feedback_type, "#6b7280")
+
+    # Badge style (split to avoid line length issues)
+    badge_style = f"background: {badge_color}; color: white; padding: 4px 8px; border-radius: 4px; font-size: 14px;"
+
+    # Description paragraph style
+    desc_style = f"white-space: pre-wrap; background: #f9fafb; padding: 15px; border-left: 4px solid {badge_color};"
+
+    # Admin link URL
+    admin_url = f"{settings.SITE_URL}/admin/core/userfeedback/{feedback.id}/change/"
+
+    html_body = f"""
+    <html>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+        <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+            <h2 style="color: #1f2937;">New Feedback Submission</h2>
+
+            <div style="background: #f3f4f6; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                <p style="margin: 5px 0;">
+                    <strong>From:</strong> {feedback.user.username} ({feedback.user.email})
+                </p>
+                <p style="margin: 5px 0;">
+                    <strong>Type:</strong>
+                    <span style="{badge_style}">
+                        {feedback.get_feedback_type_display()}
+                    </span>
+                </p>
+                <p style="margin: 5px 0;">
+                    <strong>Submitted:</strong> {feedback.created_at.strftime("%Y-%m-%d %H:%M:%S UTC")}
+                </p>
+            </div>
+
+            <div style="margin: 20px 0;">
+                <h3 style="color: #374151;">Description:</h3>
+                <p style="{desc_style}">
+{feedback.description}
+                </p>
+            </div>
+
+            {"<p><strong>Screenshot attached</strong></p>" if feedback.screenshot else ""}
+
+            <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
+                <a href="{admin_url}" style="color: #3b82f6; text-decoration: none;">
+                    View in Admin Panel
+                </a>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+
+    # Create email
+    email = EmailMultiAlternatives(
+        subject=subject,
+        body=text_body,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=settings.FEEDBACK_RECIPIENT_EMAILS,
+    )
+    email.attach_alternative(html_body, "text/html")
+
+    # Attach screenshot if provided
+    if feedback.screenshot:
+        try:
+            email.attach(
+                feedback.screenshot.name.split("/")[-1],
+                feedback.screenshot.read(),
+                "image/jpeg",
+            )
+            feedback.screenshot.seek(0)  # Reset file pointer
+        except (OSError, AttributeError, ValueError) as e:
+            logger.warning("Failed to attach screenshot to feedback email for %s: %s", feedback.id, e)
+
+    # Send email
+    try:
+        email.send(fail_silently=False)
+    except Exception:
+        logger.exception("Failed to send feedback email for %s", feedback.id)
+        return False
+    else:
+        return True
