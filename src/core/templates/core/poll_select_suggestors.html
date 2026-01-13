@@ -7,6 +7,21 @@
         Select {{ num_to_select }} member{{ num_to_select|pluralize }} to suggest books for this book poll
     {% endif %}
     " />
+    {# Eligibility Criteria Info #}
+    <div class="alert alert-info">
+        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+        <div>
+            <span class="font-semibold">Eligibility Criteria</span>
+            <p class="text-sm">Members must meet all of the following to be eligible:</p>
+            <ul class="text-sm list-disc list-inside">
+                {% if book_club.is_rotation_enabled %}<li>Currently in rotation</li>{% endif %}
+                {% if config.restrict_suggesting_bad_standing %}<li>Not in bad standing</li>{% endif %}
+                {% if config.suggestor_permission_type != "free" %}
+                    <li>{{ config.get_suggestor_permission_type_display }}</li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
     <div class="flex flex-col gap-3">
         <h2 class="text-lg font-semibold">Book Poll Details</h2>
         <div class="grid grid-cols-2 gap-4">
