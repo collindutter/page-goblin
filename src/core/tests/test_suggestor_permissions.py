@@ -13,7 +13,6 @@ from core.models import (
     BookClubMembership,
     BookClubPoll,
     BookClubRating,
-    Meeting,
 )
 from core.views.polls import _get_eligible_members_for_poll
 
@@ -150,14 +149,8 @@ class TestCanUserSuggestReadLastBook:
 
     def test_member_who_read_last_book_can_suggest(self, club_with_members, member1, book1, admin_user):
         """Members who read the last book can suggest."""
-        # Create past meeting
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        # Set current book
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
         # Member1 has read the book (has rating)
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
@@ -172,14 +165,8 @@ class TestCanUserSuggestReadLastBook:
 
     def test_member_who_didnt_read_last_book_cannot_suggest(self, club_with_members, member1, book1, admin_user):
         """Members who didn't read the last book cannot suggest."""
-        # Create past meeting
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        # Set current book
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
         # Member1 has NOT read the book (no rating)
 
@@ -211,28 +198,16 @@ class TestCanUserSuggestReadXOfY:
 
     def test_member_meets_xy_requirement(self, club_with_members, member1, book1, book2, book3, admin_user):  # noqa: PLR0913
         """Members who meet X of Y requirement can suggest."""
-        # Create 3 past meetings
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=21),
-            meeting_location="Test Location",
-        )
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book2,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=14),
-            meeting_location="Test Location",
-        )
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book3,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        # Set book1 as current, then close it to add to history
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
+        club_with_members.clear_current_book(cleared_by_user=admin_user)
+
+        # Set book2 as current, then close it
+        club_with_members.set_current_book(book=book2, set_by_user=admin_user)
+        club_with_members.clear_current_book(cleared_by_user=admin_user)
+
+        # Set book3 as current (not closed, so it's the current book)
+        club_with_members.set_current_book(book=book3, set_by_user=admin_user)
 
         # Member1 has read 2 of 3 books
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
@@ -250,28 +225,16 @@ class TestCanUserSuggestReadXOfY:
 
     def test_member_doesnt_meet_xy_requirement(self, club_with_members, member1, book1, book2, book3, admin_user):  # noqa: PLR0913
         """Members who don't meet X of Y requirement cannot suggest."""
-        # Create 3 past meetings
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=21),
-            meeting_location="Test Location",
-        )
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book2,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=14),
-            meeting_location="Test Location",
-        )
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book3,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        # Set book1 as current, then close it to add to history
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
+        club_with_members.clear_current_book(cleared_by_user=admin_user)
+
+        # Set book2 as current, then close it
+        club_with_members.set_current_book(book=book2, set_by_user=admin_user)
+        club_with_members.clear_current_book(cleared_by_user=admin_user)
+
+        # Set book3 as current (not closed, so it's the current book)
+        club_with_members.set_current_book(book=book3, set_by_user=admin_user)
 
         # Member1 has only read 1 of 3 books (needs 2)
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
@@ -288,15 +251,9 @@ class TestCanUserSuggestReadXOfY:
         assert "you've rated 1" in reason.lower()
 
     def test_proportional_requirement_with_fewer_meetings(self, club_with_members, member1, book1, admin_user):
-        """Proportional requirement applies when fewer than Y meetings exist."""
-        # Only 1 past meeting (need 2/3 = 0.66 → floor = 0, so should allow)
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        """Proportional requirement applies when fewer than Y books exist."""
+        # Only 1 book (current book) exists (need 2/3 = 0.66 → floor = 0, so should allow)
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
         # Member1 has read the 1 book
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
@@ -335,17 +292,11 @@ class TestEligibleMembersForPoll:
         assert member3.id in eligible_ids
 
     def test_read_last_book_filters_members(self, club_with_members, member1, member2, member3, book1, admin_user):  # noqa: PLR0913
-        """Only members who read last book are eligible."""
-        # Create past meeting
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        """Only members who rated current book are eligible."""
+        # Set current book
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
-        # Only member1 and member2 have read the book
+        # Only member1 and member2 have rated the book
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member2, rating=5)
 
@@ -372,16 +323,10 @@ class TestEligibleMembersForPoll:
         member3_rotation_membership = rotation.rotation_memberships.get(membership__user=member3)
         rotation.remove_member(member3_rotation_membership.membership, removed_by=admin_user)
 
-        # Create past meeting
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        # Set current book
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
-        # Member1 and member3 have read the book, but member2 hasn't
+        # Member1 and member3 have rated the book, but member2 hasn't
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member3, rating=5)
 
@@ -392,25 +337,19 @@ class TestEligibleMembersForPoll:
         eligible = _get_eligible_members_for_poll(club_with_members)
         eligible_ids = {u.id for u in eligible}
 
-        # Only member1 is: in rotation AND has read the book
+        # Only member1 is: in rotation AND has rated the book
         assert member1.id in eligible_ids
-        assert member2.id not in eligible_ids  # In rotation but hasn't read
-        assert member3.id not in eligible_ids  # Read book but not in rotation
+        assert member2.id not in eligible_ids  # In rotation but hasn't rated
+        assert member3.id not in eligible_ids  # Rated book but not in rotation
 
     def test_bad_standing_and_reading_requirements_combined(  # noqa: PLR0913
         self, club_with_members, member1, member2, member3, book1, admin_user
     ):
         """Bad standing + reading requirements both apply."""
-        # Create past meeting
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        # Set current book
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
-        # All members have read the book
+        # All members have rated the book
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member2, rating=5)
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member3, rating=3)
@@ -444,16 +383,10 @@ class TestCanUserAddOptionWithReadingRequirements:
 
     def test_admin_controlled_respects_reading_requirements(self, club_with_members, admin_user, book1):
         """Admins must meet reading requirements in ADMIN_CONTROLLED mode."""
-        # Create past meeting
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        # Set current book
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
-        # Admin hasn't read the book
+        # Admin hasn't rated the book
 
         config = club_with_members.get_configuration()
         config.poll_suggestor_type = BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED
@@ -469,22 +402,16 @@ class TestCanUserAddOptionWithReadingRequirements:
             poll_closes_at=timezone.now() + timedelta(days=7),
         )
 
-        # Admin cannot add option because they haven't read the last book
+        # Admin cannot add option because they haven't rated the current book
         can_add = poll.can_user_add_option(admin_user)
         assert can_add is False
 
     def test_one_per_member_respects_reading_requirements(self, club_with_members, member1, member2, book1, admin_user):
         """ONE_PER_MEMBER mode respects reading requirements."""
-        # Create past meeting
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        # Set current book
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
-        # Only member1 has read the book
+        # Only member1 has rated the book
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
 
         config = club_with_members.get_configuration()
@@ -501,26 +428,20 @@ class TestCanUserAddOptionWithReadingRequirements:
             poll_closes_at=timezone.now() + timedelta(days=7),
         )
 
-        # Member1 can add (read the book)
+        # Member1 can add (rated the book)
         can_add_m1 = poll.can_user_add_option(member1)
         assert can_add_m1 is True
 
-        # Member2 cannot add (hasn't read the book)
+        # Member2 cannot add (hasn't rated the book)
         can_add_m2 = poll.can_user_add_option(member2)
         assert can_add_m2 is False
 
     def test_pick_x_respects_reading_requirements(self, club_with_members, member1, member2, book1, admin_user):
         """PICK_X mode respects reading requirements."""
-        # Create past meeting
-        Meeting.objects.create(
-            book_club=club_with_members,
-            book=book1,
-            in_charge_user=admin_user,
-            meeting_at=timezone.now() - timedelta(days=7),
-            meeting_location="Test Location",
-        )
+        # Set current book
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
-        # Only member1 has read the book
+        # Only member1 has rated the book
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
 
         config = club_with_members.get_configuration()
@@ -539,10 +460,10 @@ class TestCanUserAddOptionWithReadingRequirements:
         )
         poll.selected_suggestors.add(member1, member2)
 
-        # Member1 can add (in selected AND read the book)
+        # Member1 can add (in selected AND rated the book)
         can_add_m1 = poll.can_user_add_option(member1)
         assert can_add_m1 is True
 
-        # Member2 cannot add (in selected but hasn't read the book)
+        # Member2 cannot add (in selected but hasn't rated the book)
         can_add_m2 = poll.can_user_add_option(member2)
         assert can_add_m2 is False
