@@ -17,7 +17,7 @@
                 {% if book_club.is_rotation_enabled %}<li>Currently in rotation</li>{% endif %}
                 {% if config.restrict_suggesting_bad_standing %}<li>Not in bad standing</li>{% endif %}
                 {% if config.suggestor_permission_type != "free" %}
-                    <li>{{ config.get_suggestor_permission_type_display }}</li>
+                    <li>{{ config.get_suggestor_permission_description }}</li>
                 {% endif %}
             </ul>
         </div>
