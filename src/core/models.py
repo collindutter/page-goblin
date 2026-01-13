@@ -882,8 +882,10 @@ class BookClub(TimestampedModel):
                 required_books = config.voting_permission_x
 
             # Count how many of the last Y books the user has read
+            book_ids = [m.book_id for m in last_y_meetings]
             books_read = BookClubRating.objects.filter(
-                meeting__in=last_y_meetings,
+                book_club=self,
+                book_id__in=book_ids,
                 rated_by_user=user,
             ).count()
 
@@ -989,8 +991,10 @@ class BookClub(TimestampedModel):
                 required_books = config.suggestor_permission_x
 
             # Count how many of the last Y books the user has read
+            book_ids = [m.book_id for m in last_y_meetings]
             books_read = BookClubRating.objects.filter(
-                meeting__in=last_y_meetings,
+                book_club=self,
+                book_id__in=book_ids,
                 rated_by_user=user,
             ).count()
 
