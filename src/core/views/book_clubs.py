@@ -1088,6 +1088,9 @@ def _handle_voting_polls_form_submission(
         config.restrict_suggesting_bad_standing = voting_polls_form.cleaned_data.get(
             "restrict_suggesting_bad_standing", False
         )
+        config.suggestor_permission_type = voting_polls_form.cleaned_data["suggestor_permission_type"]
+        config.suggestor_permission_x = voting_polls_form.cleaned_data.get("suggestor_permission_x")
+        config.suggestor_permission_y = voting_polls_form.cleaned_data.get("suggestor_permission_y")
 
         # Clear X and Y if not using read_x_of_y type
         if config.voting_permission_type != BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
@@ -1097,6 +1100,11 @@ def _handle_voting_polls_form_submission(
         # Clear X if not using pick_x type
         if config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
             config.poll_suggestor_x = None
+
+        # Clear X and Y if not using read_x_of_y type for suggestor permissions
+        if config.suggestor_permission_type != BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y:
+            config.suggestor_permission_x = None
+            config.suggestor_permission_y = None
 
         config.save()
         messages.success(request, "Voting and polls configuration updated successfully!")
