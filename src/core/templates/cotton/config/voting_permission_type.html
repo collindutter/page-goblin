@@ -18,6 +18,10 @@
                             <p class="text-sm opacity-70">Members must have rated the current book to vote.</p>
                         {% elif choice_value == "read_x_of_y" %}
                             <p class="text-sm opacity-70">Members must have rated a minimum number of the most recent books to vote.</p>
+                        {% elif choice_value == "current_and_x_of_y" %}
+                            <p class="text-sm opacity-70">
+                                Members must have rated the current book AND a minimum number of the most recent books to vote.
+                            </p>
                         {% endif %}
                     </div>
                 {% endif %}
@@ -44,6 +48,10 @@
                                 <p class="text-xs opacity-70">Members must have rated the current book to vote.</p>
                             {% elif choice_value == "read_x_of_y" %}
                                 <p class="text-xs opacity-70">Members must have rated a minimum number of the most recent books to vote.</p>
+                            {% elif choice_value == "current_and_x_of_y" %}
+                                <p class="text-xs opacity-70">
+                                    Members must have rated the current book AND a minimum number of the most recent books to vote.
+                                </p>
                             {% endif %}
                         </div>
                     </label>
