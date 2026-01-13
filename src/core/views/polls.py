@@ -156,9 +156,9 @@ def _get_eligible_members_for_poll(book_club: BookClub) -> list[User]:
         if active_rotation:
             eligible_members = [rm.membership.user for rm in active_rotation.get_in_rotation_members()]
         else:
-            eligible_members = [m.user for m in book_club.members.all()]
+            eligible_members = list(book_club.members.all())
     else:
-        eligible_members = [m.user for m in book_club.members.all()]
+        eligible_members = list(book_club.members.all())
 
     # Filter out bad standing members if restriction is enabled
     config = book_club.get_configuration()
