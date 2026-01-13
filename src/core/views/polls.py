@@ -170,6 +170,11 @@ def _get_eligible_members_for_poll(book_club: BookClub) -> list[User]:
         # Filter out bad standing members
         eligible_members = [user for user in eligible_members if user.id not in bad_standing_user_ids]
 
+    # Filter based on reading requirements if configured
+    if config and config.suggestor_permission_type != BookClubConfiguration.SuggestorPermissionType.FREE:
+        # Filter eligible members based on reading requirements
+        eligible_members = [user for user in eligible_members if book_club.can_user_suggest(user)[0]]
+
     return eligible_members
 
 
