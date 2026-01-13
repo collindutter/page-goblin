@@ -13,14 +13,21 @@
                             </div>
                             <div class="flex flex-col gap-1 text-sm opacity-70">
                                 <div>📅 {{ entry.closed_at|date:"M d, Y" }}</div>
-                                {% if entry.average_rating %}
-                                    <div class="flex gap-1 items-center">
-                                        <i class="fa-solid fa-star fa-sm"></i>
-                                        {% if entry.user_rating %}<span class="font-semibold">{{ entry.user_rating }}/5</span>{% endif %}
-                                        <span>({{ entry.average_rating|floatformat:1 }} avg)</span>
-                                    </div>
+                                {% if entry.user_has_rated %}
+                                    {% if entry.average_rating %}
+                                        <div class="flex gap-1 items-center">
+                                            <i class="fa-solid fa-star fa-sm"></i>
+                                            {% if entry.user_rating %}<span class="font-semibold">{{ entry.user_rating }}/5</span>{% endif %}
+                                            <span>({{ entry.average_rating|floatformat:1 }} avg)</span>
+                                        </div>
+                                    {% else %}
+                                        <div class="opacity-60">No ratings</div>
+                                    {% endif %}
                                 {% else %}
-                                    <div class="opacity-60">No ratings</div>
+                                    <div class="flex gap-1 items-center text-xs opacity-60">
+                                        <i class="fa-solid fa-eye-slash fa-xs"></i>
+                                        <span>Rate to see avg</span>
+                                    </div>
                                 {% endif %}
                             </div>
                             <div class="justify-end card-actions">

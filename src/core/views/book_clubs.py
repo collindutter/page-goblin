@@ -724,11 +724,18 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
     # Get reading history with ratings
     reading_history = book_club.get_reading_history()
 
-    # Add user's rating for each book
+    # Add user's rating for each book and apply spoiler protection
     for entry in reading_history:
-        user_rating = next((r["rating"] for r in entry["ratings"] if r["user"].id == request.user.id), None)
-        entry["user_rating"] = user_rating
-        entry["user_has_rated"] = user_rating is not None
+        # Find user's rating record (if exists)
+        user_rating_obj = next((r for r in entry["ratings"] if r["user"].id == request.user.id), None)
+        # Extract the rating value (may be None for "didn't read")
+        entry["user_rating"] = user_rating_obj["rating"] if user_rating_obj else None
+        # User has rated if a record exists (even if rating is null)
+        entry["user_has_rated"] = user_rating_obj is not None
+
+        # Apply spoiler protection: hide average if user hasn't rated
+        if not entry["user_has_rated"]:
+            entry["average_rating"] = None
 
     return TemplateResponse(
         request,
@@ -796,6 +803,19 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     # Check if current user has rated
     user_rating = all_ratings.filter(rated_by_user=request.user).first()
 
+    # Determine if user can see ratings (must have a rating record, even if null)
+    user_has_rated = user_rating is not None
+
+    # Apply spoiler protection
+    if user_has_rated:
+        visible_all_ratings = all_ratings
+        visible_average_rating = average_rating
+        visible_ratings_count = len(ratings_with_values)
+    else:
+        visible_all_ratings = []
+        visible_average_rating = None
+        visible_ratings_count = 0
+
     # Get polls where this book appeared
     poll_options = (
         BookClubPollOption.objects.filter(
@@ -842,10 +862,11 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "is_admin": membership.is_admin,
             "is_current_book": is_current_book,
             "meetings": meetings,
-            "all_ratings": all_ratings,
-            "average_rating": average_rating,
-            "ratings_count": len(ratings_with_values),
+            "all_ratings": visible_all_ratings,
+            "average_rating": visible_average_rating,
+            "ratings_count": visible_ratings_count,
             "user_rating": user_rating,
+            "user_has_rated": user_has_rated,
             "poll_options": poll_options,
             "most_recent_meeting": most_recent_meeting,
             "rate_form": rate_form,
