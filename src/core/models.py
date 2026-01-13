@@ -59,6 +59,21 @@ def club_picture_upload_path(instance: BookClub, filename: str) -> str:
     return f"club_pictures/{instance.id}/{unique_filename}"
 
 
+def feedback_screenshot_upload_path(instance: UserFeedback, filename: str) -> str:
+    """Generate unique upload path for feedback screenshots.
+
+    Args:
+        instance: UserFeedback instance
+        filename: Original uploaded filename
+
+    Returns:
+        Unique path like: feedback-screenshots/<user_id>/<uuid>.jpg
+    """
+    ext = filename.rsplit(".", 1)[-1].lower()
+    unique_filename = f"{uuid.uuid4()}.{ext}"
+    return f"feedback-screenshots/{instance.user_id}/{unique_filename}"
+
+
 class TimestampedModel(models.Model):
     """Abstract base model with timestamp fields."""
 
@@ -96,6 +111,36 @@ class User(AbstractUser):
         if self.profile_picture:
             return self.profile_picture.url
         return None
+
+
+class UserFeedback(TimestampedModel):
+    """User feedback submissions for ideas, bugs, and usability issues."""
+
+    class FeedbackType(models.TextChoices):
+        """Feedback type choices."""
+
+        IDEA = "idea", "Idea"
+        BUG = "bug", "Bug"
+        CHALLENGE = "challenge", "Challenging Experience"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="feedback_submissions")
+    feedback_type = models.CharField(max_length=20, choices=FeedbackType.choices)
+    description = models.TextField(max_length=5000)
+    screenshot = models.ImageField(upload_to=feedback_screenshot_upload_path, blank=True, null=True)
+    email_sent = models.BooleanField(default=False)
+    email_sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        """Meta options."""
+
+        ordering: ClassVar = ["-created_at"]
+        verbose_name = "User Feedback"
+        verbose_name_plural = "User Feedback"
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.get_feedback_type_display()} from {self.user.username}"
 
 
 class BookClubQuerySet(models.QuerySet):
