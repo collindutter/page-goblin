@@ -793,7 +793,7 @@ class BookClub(TimestampedModel):
             "unranked_books_count": unranked_books_count,
         }
 
-    def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912
+    def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912, PLR0915
         """Check if a user is eligible to vote based on voting permission configuration.
 
         Args:
@@ -891,10 +891,57 @@ class BookClub(TimestampedModel):
                 f"most recent books to vote. You've rated {books_rated}.",
             )
 
+        # Must have rated current book AND X of Y most recent books
+        if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.CURRENT_AND_X_OF_Y:
+            if config.voting_permission_x is None or config.voting_permission_y is None:
+                return (True, "")  # Config error, allow by default
+
+            # First check: Must have rated current book (mandatory)
+            if not self.current_book:
+                return (True, "")  # No current book, allow
+
+            has_rated_current = BookClubRating.objects.filter(
+                book_club=self, book=self.current_book, rated_by_user=user
+            ).exists()
+
+            if not has_rated_current:
+                return (False, f"You must rate '{self.current_book.title}' before voting.")
+
+            # Second check: Must have rated X of Y most recent books (including current)
+            recent_books = []
+            if self.current_book:
+                recent_books.append(self.current_book)
+
+            reading_history = self.get_reading_history()
+            history_limit = config.voting_permission_y - len(recent_books)
+            recent_books.extend([entry["book"] for entry in reading_history[:history_limit]])
+
+            # Calculate proportional requirement
+            actual_books_count = len(recent_books)
+            if actual_books_count < config.voting_permission_y:
+                required_books = int((config.voting_permission_x / config.voting_permission_y) * actual_books_count)
+            else:
+                required_books = config.voting_permission_x
+
+            # Count rated books
+            book_ids = [book.id for book in recent_books]
+            books_rated = BookClubRating.objects.filter(
+                book_club=self, book_id__in=book_ids, rated_by_user=user
+            ).count()
+
+            if books_rated >= required_books:
+                return (True, "")
+
+            return (
+                False,
+                f"You must have rated '{self.current_book.title}' AND at least {required_books} of the "
+                f"{actual_books_count} most recent books to vote. You've rated {books_rated}.",
+            )
+
         # Unknown permission type, allow voting by default
         return (True, "")
 
-    def can_user_suggest(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912
+    def can_user_suggest(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912, PLR0915
         """Check if a user is eligible to suggest books based on suggestor permission configuration.
 
         Args:
@@ -992,6 +1039,55 @@ class BookClub(TimestampedModel):
                 False,
                 f"You must have rated at least {required_books} of the {actual_books_count} "
                 f"most recent books to suggest. You've rated {books_rated}.",
+            )
+
+        # Must have rated current book AND X of Y most recent books
+        if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y:
+            if config.suggestor_permission_x is None or config.suggestor_permission_y is None:
+                return (True, "")  # Config error, allow by default
+
+            # First check: Must have rated current book (mandatory)
+            if not self.current_book:
+                return (True, "")  # No current book, allow
+
+            has_rated_current = BookClubRating.objects.filter(
+                book_club=self, book=self.current_book, rated_by_user=user
+            ).exists()
+
+            if not has_rated_current:
+                return (False, f"You must rate '{self.current_book.title}' before suggesting books.")
+
+            # Second check: Must have rated X of Y most recent books (including current)
+            recent_books = []
+            if self.current_book:
+                recent_books.append(self.current_book)
+
+            reading_history = self.get_reading_history()
+            history_limit = config.suggestor_permission_y - len(recent_books)
+            recent_books.extend([entry["book"] for entry in reading_history[:history_limit]])
+
+            # Calculate proportional requirement
+            actual_books_count = len(recent_books)
+            if actual_books_count < config.suggestor_permission_y:
+                required_books = int(
+                    (config.suggestor_permission_x / config.suggestor_permission_y) * actual_books_count
+                )
+            else:
+                required_books = config.suggestor_permission_x
+
+            # Count rated books
+            book_ids = [book.id for book in recent_books]
+            books_rated = BookClubRating.objects.filter(
+                book_club=self, book_id__in=book_ids, rated_by_user=user
+            ).count()
+
+            if books_rated >= required_books:
+                return (True, "")
+
+            return (
+                False,
+                f"You must have rated '{self.current_book.title}' AND at least {required_books} of the "
+                f"{actual_books_count} most recent books to suggest. You've rated {books_rated}.",
             )
 
         # Unknown permission type, allow suggesting by default
