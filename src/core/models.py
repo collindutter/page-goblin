@@ -1614,6 +1614,7 @@ class BookClubConfiguration(TimestampedModel):
         FREE = "free", "Free Voting (All Members Can Vote)"
         READ_LAST_BOOK = "read_last_book", "Must Have Rated Current Book"
         READ_X_OF_Y = "read_x_of_y", "Must Have Rated X of Y Most Recent Books"
+        CURRENT_AND_X_OF_Y = "current_and_x_of_y", "Current Book + X of Y Required"
 
     class PollSuggestorType(models.TextChoices):
         """Poll suggestor type choices."""
@@ -1628,6 +1629,7 @@ class BookClubConfiguration(TimestampedModel):
         FREE = "free", "All Members Eligible"
         READ_LAST_BOOK = "read_last_book", "Must Have Rated Current Book"
         READ_X_OF_Y = "read_x_of_y", "Must Have Rated X of Y Most Recent Books"
+        CURRENT_AND_X_OF_Y = "current_and_x_of_y", "Current Book + X of Y Required"
 
     class RatingScaleType(models.TextChoices):
         """Rating scale type choices."""
