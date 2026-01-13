@@ -806,12 +806,16 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     # Determine if user can see ratings (must have a rating record, even if null)
     user_has_rated = user_rating is not None
 
-    # Apply spoiler protection
-    if user_has_rated:
+    # Check if this book is the current book (can be rated)
+    is_current_book = book_club.can_rate_book(book)
+
+    # Apply spoiler protection: only hide ratings if book is current AND user hasn't rated
+    if user_has_rated or not is_current_book:
         visible_all_ratings = all_ratings
         visible_average_rating = average_rating
         visible_ratings_count = len(ratings_with_values)
     else:
+        # Current book, user hasn't rated - hide for spoiler protection
         visible_all_ratings = []
         visible_average_rating = None
         visible_ratings_count = 0
@@ -828,9 +832,6 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
 
     # Get the most recent meeting (for display context)
     most_recent_meeting = meetings.first()
-
-    # Check if this book is the current book (can be rated)
-    is_current_book = book_club.can_rate_book(book)
 
     # Get rating scale from configuration for the form
     # Provide the form when the book is current
