@@ -6,24 +6,25 @@
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
                 {% for poll in active_polls %}
-                    {% if not poll.user_has_voted %}
+                    {% if not poll.user_has_voted and poll.has_started %}
                         <div class="shadow-sm alert alert-warning">
                             <i class="fa-solid fa-file-lines fa-xl shrink-0"></i>
                             <div class="flex-1">
                                 <h3 class="font-bold">{{ poll.title|default:"Book Poll" }}</h3>
-                                {% if poll.has_started %}
-                                    <div class="text-xs">Vote by {{ poll.poll_closes_at|date:"n/j g:iA"|lower }}</div>
-                                {% else %}
-                                    <div class="text-xs">Suggest by {{ poll.poll_opens_at|date:"n/j g:iA"|lower }}</div>
-                                {% endif %}
+                                <div class="text-xs">Vote by {{ poll.poll_closes_at|date:"n/j g:iA"|lower }}</div>
                             </div>
-                            {% if poll.has_started %}
-                                <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                                   class="btn btn-sm">Vote Now</a>
-                            {% else %}
-                                <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                                   class="btn btn-sm">Suggest Books</a>
-                            {% endif %}
+                            <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                               class="btn btn-sm">Vote Now</a>
+                        </div>
+                    {% elif poll.user_can_suggest %}
+                        <div class="shadow-sm alert alert-warning">
+                            <i class="fa-solid fa-file-lines fa-xl shrink-0"></i>
+                            <div class="flex-1">
+                                <h3 class="font-bold">{{ poll.title|default:"Book Poll" }}</h3>
+                                <div class="text-xs">Suggest by {{ poll.poll_opens_at|date:"n/j g:iA"|lower }}</div>
+                            </div>
+                            <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                               class="btn btn-sm">Suggest Books</a>
                         </div>
                     {% endif %}
                 {% endfor %}
