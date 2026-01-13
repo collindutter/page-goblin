@@ -218,7 +218,7 @@
             {% elif is_active %}
                 <span class="badge badge-success">Voting Open</span>
             {% endif %}
-            <span class="text-sm opacity-70">{{ poll.poll_opens_at|date:"M d, g:i A" }} - {{ poll.poll_closes_at|date:"M d, g:i A, Y" }}</span>
+            <span class="text-sm opacity-70">Suggestions close {{ poll.poll_opens_at|date:"M d, g:i A" }} • Voting ends {{ poll.poll_closes_at|date:"M d, g:i A, Y" }}</span>
         </div>
         {# User Has Already Voted and Not Editing #}
         {% if has_voted and not is_editing %}

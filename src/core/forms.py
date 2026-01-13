@@ -473,21 +473,23 @@ class PollCreateForm(forms.Form):
     )
     poll_opens_at = forms.DateTimeField(
         required=True,
+        label="Suggestions Close At",
         error_messages={
             "required": "Poll open date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
-        help_text="Members can add suggestions before this time",
+        help_text="Suggestions end and voting starts at this time",
     )
     poll_closes_at = forms.DateTimeField(
         required=True,
+        label="Voting Closes At",
         error_messages={
             "required": "Poll close date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
-        help_text="Voting period ends at this time",
+        help_text="Voting ends at this time",
     )
 
     def clean_poll_opens_at(self) -> datetime:
@@ -562,14 +564,14 @@ class PollCreateForm(forms.Form):
 
 
 class PollUpdateTimesForm(forms.Form):
-    """Form for updating a poll's opening and closing times.
+    """Form for updating a poll's suggestion deadline and closing times.
 
-    Allows admins to modify when an active poll opens and closes.
+    Allows admins to modify when an active poll's suggestion phase ends and when voting closes.
     """
 
     poll_opens_at = forms.DateTimeField(
         required=True,
-        label="Book Poll Opens At",
+        label="Suggestions Close At",
         error_messages={
             "required": "Book poll open date/time is required.",
             "invalid": "Please enter a valid date and time.",
@@ -579,11 +581,11 @@ class PollUpdateTimesForm(forms.Form):
                 "type": "datetime-local",
             }
         ),
-        help_text="Voting starts at this time",
+        help_text="Suggestions end and voting starts at this time",
     )
     poll_closes_at = forms.DateTimeField(
         required=True,
-        label="Book Poll Closes At",
+        label="Voting Closes At",
         error_messages={
             "required": "Book poll close date/time is required.",
             "invalid": "Please enter a valid date and time.",

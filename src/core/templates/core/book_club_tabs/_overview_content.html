@@ -21,7 +21,7 @@
                             <i class="fa-solid fa-file-lines fa-xl shrink-0"></i>
                             <div class="flex-1">
                                 <h3 class="font-bold">{{ poll.title|default:"Book Poll" }}</h3>
-                                <div class="text-xs">Suggest by {{ poll.poll_opens_at|date:"n/j g:iA"|lower }}</div>
+                                <div class="text-xs">Suggestions close {{ poll.poll_opens_at|date:"n/j g:iA"|lower }}</div>
                             </div>
                             <a href="{% url 'poll_detail' book_club.id poll.id %}"
                                class="btn btn-sm">Suggest Books</a>
