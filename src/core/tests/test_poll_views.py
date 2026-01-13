@@ -1,9 +1,14 @@
 """Smoke tests for poll views."""
 
+from datetime import timedelta
 from http import HTTPStatus
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
+from guardian.shortcuts import assign_perm
+
+from core.models import BookClub, BookClubConfiguration, BookClubMembership, BookClubPoll
 
 # ============================================================================
 # Poll Management
@@ -424,6 +429,99 @@ class TestPollCancelView:
         url = reverse("poll_cancel", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.post(url)
         assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+
+
+@pytest.mark.smoke
+class TestPollSelectSuggestorsNoEligibleMembers:
+    """Tests for poll_select_suggestors_view with no eligible members."""
+
+    @pytest.fixture
+    def pick_x_config(self, book_club_config):
+        """Configure book club for PICK_X suggestor selection."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggestorType.PICK_X
+        book_club_config.poll_suggestor_x = 3
+        book_club_config.save()
+        return book_club_config
+
+    @pytest.fixture
+    def pick_x_poll(self, db, book_club, user, pick_x_config):
+        """A PICK_X poll in DRAFT status."""
+        return BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=1),
+            title="Test PICK_X Poll",
+        )
+
+    @pytest.fixture
+    def empty_book_club(self, db, user):
+        """Book club with only admin, no other members."""
+        club = BookClub.objects.create_with_admin(name="Empty Book Club", admin_user=user)
+        assign_perm("core.view_book_club", user, club)
+        assign_perm("core.manage_book_club", user, club)
+        # Configure for PICK_X with restrictions so admin is not eligible
+        config, _ = BookClubConfiguration.objects.get_or_create(book_club=club)
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggestorType.PICK_X
+        config.poll_suggestor_x = 3
+        config.restrict_suggesting_bad_standing = True
+        config.save()
+        # Set admin to bad standing so they're not eligible
+        membership = BookClubMembership.objects.get(user=user, book_club=club)
+        membership.status = BookClubMembership.Status.BAD
+        membership.save()
+        return club
+
+    @pytest.fixture
+    def empty_club_poll(self, db, empty_book_club, user):
+        """A poll for the empty book club."""
+        return BookClubPoll.objects.create_poll(
+            book_club=empty_book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=1),
+            title="Empty Club Poll",
+        )
+
+    def test_no_eligible_members_shows_cancel_option(self, client, user, empty_book_club, empty_club_poll):
+        """Test that cancel button is shown when no eligible members."""
+        client.force_login(user)
+        url = reverse(
+            "poll_select_suggestors", kwargs={"book_club_id": empty_book_club.id, "poll_id": empty_club_poll.id}
+        )
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        content = response.content.decode()
+        assert "No Eligible Members Available" in content
+        assert "Cancel Poll" in content
+        assert 'data-on:click="if (confirm(' in content
+
+    def test_cancel_from_no_eligible_members(self, client, user, empty_book_club, empty_club_poll):
+        """Test cancelling poll from no eligible members page."""
+        assert empty_club_poll.status == BookClubPoll.Status.DRAFT
+
+        client.force_login(user)
+        cancel_url = reverse("poll_cancel", kwargs={"book_club_id": empty_book_club.id, "poll_id": empty_club_poll.id})
+        response = client.post(cancel_url)
+
+        assert response.status_code == HTTPStatus.FOUND
+        empty_club_poll.refresh_from_db()
+        assert empty_club_poll.status == BookClubPoll.Status.CANCELLED
+
+    def test_eligible_members_no_cancel_in_warning(self, client, user, book_club, pick_x_poll, pick_x_config):
+        """Test that no-eligible-members warning NOT shown when members exist."""
+        # The book_club fixture has 'user' as admin who should be eligible
+        client.force_login(user)
+        url = reverse("poll_select_suggestors", kwargs={"book_club_id": book_club.id, "poll_id": pick_x_poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        content = response.content.decode()
+        # Should NOT see the no-eligible-members warning
+        assert "No Eligible Members Available" not in content
 
 
 @pytest.mark.smoke
