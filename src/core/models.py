@@ -1523,6 +1523,13 @@ class BookClubConfiguration(TimestampedModel):
         ONE_PER_MEMBER = "one_per_member", "One Option Per Member"
         PICK_X = "pick_x", "Pick X Members"
 
+    class SuggestorPermissionType(models.TextChoices):
+        """Suggestor permission type choices."""
+
+        FREE = "free", "All Members Eligible"
+        READ_LAST_BOOK = "read_last_book", "Must Have Read Last Book"
+        READ_X_OF_Y = "read_x_of_y", "Must Have Read X of Last Y Books"
+
     class RatingScaleType(models.TextChoices):
         """Rating scale type choices."""
 
@@ -1564,6 +1571,24 @@ class BookClubConfiguration(TimestampedModel):
         blank=True,
         validators=[MinValueValidator(1)],
         help_text="Number of members who can suggest (for pick_x type)",
+    )
+    suggestor_permission_type = models.CharField(
+        max_length=20,
+        choices=SuggestorPermissionType.choices,
+        default=SuggestorPermissionType.FREE,
+        help_text="Determines reading requirements for suggesting books in polls",
+    )
+    suggestor_permission_x = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Number of books required (for read_x_of_y type)",
+    )
+    suggestor_permission_y = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Out of last Y books (for read_x_of_y type)",
     )
     rotation_enabled = models.BooleanField(
         default=False,
@@ -1611,6 +1636,13 @@ class BookClubConfiguration(TimestampedModel):
         if self.poll_suggestor_type == self.PollSuggestorType.PICK_X and self.poll_suggestor_x is None:
             msg = "X value is required for 'Pick X Members' poll suggestor type."
             raise ValidationError(msg)
+        if self.suggestor_permission_type == self.SuggestorPermissionType.READ_X_OF_Y:
+            if self.suggestor_permission_x is None or self.suggestor_permission_y is None:
+                msg = "Both X and Y values are required for 'Read X of Y' suggestor permission type."
+                raise ValidationError(msg)
+            if self.suggestor_permission_x > self.suggestor_permission_y:
+                msg = "X (books read) cannot be greater than Y (total books)."
+                raise ValidationError(msg)
 
     def get_voting_permission_description(self) -> str:
         """Get human-readable description of voting permission settings.
@@ -1642,6 +1674,23 @@ class BookClubConfiguration(TimestampedModel):
         if self.poll_suggestor_type == self.PollSuggestorType.PICK_X:
             return f"{self.poll_suggestor_x} selected members can each add one book poll option"
         return "Unknown book poll suggestor type"
+
+    def get_suggestor_permission_description(self) -> str:
+        """Get human-readable description of suggestor permission settings.
+
+        Returns:
+            String describing current suggestor permission configuration.
+        """
+        if self.suggestor_permission_type == self.SuggestorPermissionType.FREE:
+            return "All members eligible to suggest books"
+        if self.suggestor_permission_type == self.SuggestorPermissionType.READ_LAST_BOOK:
+            return "Must have read the last book to suggest"
+        if self.suggestor_permission_type == self.SuggestorPermissionType.READ_X_OF_Y:
+            return (
+                f"Must have read {self.suggestor_permission_x} of the last "
+                f"{self.suggestor_permission_y} books to suggest"
+            )
+        return "Unknown suggestor permission type"
 
     def enable_rotation(self, enabled_by: User) -> BookClubRotation:
         """Enable the rotation feature and create the initial rotation.
