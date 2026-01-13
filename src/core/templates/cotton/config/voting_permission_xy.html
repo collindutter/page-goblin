@@ -1,7 +1,7 @@
 <c-vars signal_name="votingPermissionType" readonly="False" />
 {# Voting Permission X/Y - Configure reading requirements for read_x_of_y type #}
 <div class="p-4 rounded-lg bg-base-200"
-     data-show="${{ signal_name }} === 'read_x_of_y'">
+     data-show="${{ signal_name }} === 'read_x_of_y' || ${{ signal_name }} === 'current_and_x_of_y'">
     {% if readonly == "True" %}
         {# Read-only display #}
         <h3 class="font-semibold">Rating Requirements</h3>
@@ -48,7 +48,12 @@
         </div>
         <div class="alert alert-info">
             <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-            <span class="text-sm">Example: If X=2 and Y=3, members must have rated at least 2 of the 3 most recent books to vote.</span>
+            <span class="text-sm">
+                Example: If X=2 and Y=3, members must have rated at least 2 of the 3 most recent books to vote.
+                <span data-show="${{ signal_name }} === 'current_and_x_of_y'">
+                    Additionally, the current book must be one of those rated books.
+                </span>
+            </span>
         </div>
     {% endif %}
 </div>
