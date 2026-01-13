@@ -3266,7 +3266,7 @@ class BookClubPoll(TimestampedModel):
             self.book_club.is_member(user)
         )
 
-    def can_user_add_option(self, user: User) -> bool:
+    def can_user_add_option(self, user: User) -> bool:  # noqa: PLR0911
         """Check if a user can add an option to this poll.
 
         Options can only be added during the suggestion phase (before voting opens).
@@ -3290,6 +3290,11 @@ class BookClubPoll(TimestampedModel):
             membership = self.book_club.memberships.filter(user=user).first()
             if not membership or membership.status == BookClubMembership.Status.BAD:
                 return False
+
+        # Check reading requirements for all suggestor types
+        can_suggest, _ = self.book_club.can_user_suggest(user)
+        if not can_suggest:
+            return False
 
         # Admin-controlled: only admins can add
         if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
