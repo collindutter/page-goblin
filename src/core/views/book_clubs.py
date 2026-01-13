@@ -1093,8 +1093,11 @@ def _handle_voting_polls_form_submission(
         config.suggestor_permission_x = voting_polls_form.cleaned_data.get("suggestor_permission_x")
         config.suggestor_permission_y = voting_polls_form.cleaned_data.get("suggestor_permission_y")
 
-        # Clear X and Y if not using read_x_of_y type
-        if config.voting_permission_type != BookClubConfiguration.VotingPermissionType.READ_X_OF_Y:
+        # Clear X and Y if not using read_x_of_y or current_and_x_of_y type
+        if config.voting_permission_type not in [
+            BookClubConfiguration.VotingPermissionType.READ_X_OF_Y,
+            BookClubConfiguration.VotingPermissionType.CURRENT_AND_X_OF_Y,
+        ]:
             config.voting_permission_x = None
             config.voting_permission_y = None
 
@@ -1102,8 +1105,11 @@ def _handle_voting_polls_form_submission(
         if config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
             config.poll_suggestor_x = None
 
-        # Clear X and Y if not using read_x_of_y type for suggestor permissions
-        if config.suggestor_permission_type != BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y:
+        # Clear X and Y if not using read_x_of_y or current_and_x_of_y type for suggestor permissions
+        if config.suggestor_permission_type not in [
+            BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y,
+            BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y,
+        ]:
             config.suggestor_permission_x = None
             config.suggestor_permission_y = None
 
