@@ -1,19 +1,31 @@
 {% extends "base.html" %}
-{% block extra_head %}
-    {# Open Graph meta tags for rich link previews #}
-    <meta property="og:title"
-          content="{{ poll.display_title }} - {{ book_club.name }}" />
-    <meta property="og:description"
-          content="{% if poll.is_canceled %}This book poll was canceled.{% elif is_closed %}View the poll results for {{ book_club.name }}.{% elif is_accepting_suggestions %}Add your book suggestions for {{ book_club.name }}.{% elif is_active %}Vote for the next book to read with {{ book_club.name }}.{% else %}Book poll for {{ book_club.name }}.{% endif %}" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="{{ request.build_absolute_uri }}" />
-    <meta property="og:site_name" content="PageGoblin.club" />
-    {# Twitter Card meta tags #}
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title"
-          content="{{ poll.display_title }} - {{ book_club.name }}" />
-    <meta name="twitter:description"
-          content="{% if poll.is_canceled %}This book poll was canceled.{% elif is_closed %}View the poll results for {{ book_club.name }}.{% elif is_accepting_suggestions %}Add your book suggestions for {{ book_club.name }}.{% elif is_active %}Vote for the next book to read with {{ book_club.name }}.{% else %}Book poll for {{ book_club.name }}.{% endif %}" />
+{% block og_title %}{{ poll.display_title }} - {{ book_club.name }}{% endblock %}
+{% block og_description %}
+    {% if poll.is_canceled %}
+        This book poll was canceled.
+    {% elif is_closed %}
+        View the poll results for {{ book_club.name }}.
+    {% elif is_accepting_suggestions %}
+        Add your book suggestions for {{ book_club.name }}.
+    {% elif is_active %}
+        Vote for the next book to read with {{ book_club.name }}.
+    {% else %}
+        Book poll for {{ book_club.name }}.
+    {% endif %}
+{% endblock %}
+{% block twitter_title %}{{ poll.display_title }} - {{ book_club.name }}{% endblock %}
+{% block twitter_description %}
+    {% if poll.is_canceled %}
+        This book poll was canceled.
+    {% elif is_closed %}
+        View the poll results for {{ book_club.name }}.
+    {% elif is_accepting_suggestions %}
+        Add your book suggestions for {{ book_club.name }}.
+    {% elif is_active %}
+        Vote for the next book to read with {{ book_club.name }}.
+    {% else %}
+        Book poll for {{ book_club.name }}.
+    {% endif %}
 {% endblock %}
 {% block content %}
     <div class="flex justify-between items-center">
