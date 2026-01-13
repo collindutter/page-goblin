@@ -1782,7 +1782,7 @@ class UserFeedbackForm(forms.Form):
     screenshot = forms.ImageField(
         required=False,
         label="Screenshot (optional)",
-        help_text="Max 10MB, PNG/JPEG only. Will be resized for email.",
+        help_text="Max 10MB, PNG/JPEG only.",
         error_messages={"invalid_image": "Please upload a valid image file."},
         widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg"}),
     )
