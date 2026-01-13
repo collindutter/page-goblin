@@ -269,6 +269,126 @@ class TestCanUserSuggestReadXOfY:
         assert can_suggest is True
 
 
+@pytest.mark.django_db
+class TestCanUserSuggestCurrentAndXOfY:
+    """Test can_user_suggest with CURRENT_AND_X_OF_Y permission type."""
+
+    def test_no_current_book_allows_suggesting(self, club_with_members, member1):
+        """Members can suggest when there's no current book."""
+        config = club_with_members.get_configuration()
+        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_x = 2
+        config.suggestor_permission_y = 3
+        config.save()
+
+        can_suggest, reason = club_with_members.can_user_suggest(member1)
+        assert can_suggest is True
+        assert reason == ""
+
+    def test_current_book_not_rated_rejects_suggestion(self, club_with_members, member1, book1, book2, admin_user):
+        """Members cannot suggest if current book not rated, even if X of Y met."""
+        # Set book1 as past book, member1 rated it
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
+        BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
+        club_with_members.clear_current_book(cleared_by_user=admin_user)
+
+        # Set book2 as current (not rated by member1)
+        club_with_members.set_current_book(book=book2, set_by_user=admin_user)
+
+        config = club_with_members.get_configuration()
+        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_x = 1
+        config.suggestor_permission_y = 2
+        config.save()
+
+        can_suggest, reason = club_with_members.can_user_suggest(member1)
+        assert can_suggest is False
+        assert "must rate" in reason.lower()
+        assert "Book 2" in reason
+
+    def test_current_book_rated_but_xy_not_met_rejects_suggestion(  # noqa: PLR0913
+        self, club_with_members, member1, book1, book2, book3, admin_user
+    ):
+        """Members cannot suggest if X of Y not met, even if current book rated."""
+        # Set book1 as past book (member1 did NOT rate it)
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
+        club_with_members.clear_current_book(cleared_by_user=admin_user)
+
+        # Set book2 as past book (member1 did NOT rate it)
+        club_with_members.set_current_book(book=book2, set_by_user=admin_user)
+        club_with_members.clear_current_book(cleared_by_user=admin_user)
+
+        # Set book3 as current (member1 rated it)
+        club_with_members.set_current_book(book=book3, set_by_user=admin_user)
+        BookClubRating.objects.create(book_club=club_with_members, book=book3, rated_by_user=member1, rating=5)
+
+        config = club_with_members.get_configuration()
+        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_x = 2
+        config.suggestor_permission_y = 3
+        config.save()
+
+        can_suggest, reason = club_with_members.can_user_suggest(member1)
+        assert can_suggest is False
+        assert "at least 2" in reason.lower()
+        assert "you've rated 1" in reason.lower()
+
+    def test_both_requirements_met_allows_suggestion(self, club_with_members, member1, book1, book2, book3, admin_user):  # noqa: PLR0913
+        """Members can suggest when both current book and X of Y requirements met."""
+        # Set book1 as past book, member1 rated it
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
+        BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
+        club_with_members.clear_current_book(cleared_by_user=admin_user)
+
+        # Set book2 as past book, member1 rated it
+        club_with_members.set_current_book(book=book2, set_by_user=admin_user)
+        BookClubRating.objects.create(book_club=club_with_members, book=book2, rated_by_user=member1, rating=3)
+        club_with_members.clear_current_book(cleared_by_user=admin_user)
+
+        # Set book3 as current, member1 rated it
+        club_with_members.set_current_book(book=book3, set_by_user=admin_user)
+        BookClubRating.objects.create(book_club=club_with_members, book=book3, rated_by_user=member1, rating=5)
+
+        config = club_with_members.get_configuration()
+        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_x = 2
+        config.suggestor_permission_y = 3
+        config.save()
+
+        can_suggest, reason = club_with_members.can_user_suggest(member1)
+        assert can_suggest is True
+        assert reason == ""
+
+    def test_proportional_requirement_applies(self, club_with_members, member1, book1, admin_user):
+        """Proportional requirement applies when fewer than Y books exist."""
+        # Only 1 book (current book) exists
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
+        BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
+
+        config = club_with_members.get_configuration()
+        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_x = 2
+        config.suggestor_permission_y = 3
+        config.save()
+
+        can_suggest, reason = club_with_members.can_user_suggest(member1)
+        # 2/3 * 1 = 0.66 → floor = 0, but current book is rated, so should pass
+        assert can_suggest is True
+        assert reason == ""
+
+    def test_missing_config_values_allows_suggestion(self, club_with_members, member1):
+        """Missing X or Y values allow suggesting by default."""
+        config = club_with_members.get_configuration()
+        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_x = None
+        config.suggestor_permission_y = None
+        config.save()
+
+        can_suggest, reason = club_with_members.can_user_suggest(member1)
+        assert can_suggest is True
+        assert reason == ""
+
+
 # ============================================================================
 # _get_eligible_members_for_poll() Tests
 # ============================================================================
