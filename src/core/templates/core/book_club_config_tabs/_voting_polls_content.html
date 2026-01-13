@@ -13,13 +13,17 @@
           class="flex flex-col gap-4"
           data-signals="{savingVotingPolls: false, votingPermissionType: '{{ voting_polls_form.voting_permission_type.value }}', pollSuggestorType: '{{ voting_polls_form.poll_suggestor_type.value }}', suggestorPermissionType: '{{ voting_polls_form.suggestor_permission_type.value }}'}">
         {% csrf_token %}
-        <c-config.voting-permission-type :field="voting_polls_form.voting_permission_type" signal_name="votingPermissionType" />
-        <c-config.voting-permission-xy :field_x="voting_polls_form.voting_permission_x" :field_y="voting_polls_form.voting_permission_y" signal_name="votingPermissionType" />
-        <c-config.poll-suggestor-type :field="voting_polls_form.poll_suggestor_type" signal_name="pollSuggestorType" />
-        <c-config.poll-suggestor-x :field="voting_polls_form.poll_suggestor_x" signal_name="pollSuggestorType" />
-        {# Suggestor Reading Permissions #}
-        <h3 class="font-semibold">Book Suggestion Eligibility</h3>
+        {# Voting Eligibility Section #}
+        <h3 class="font-semibold">Voting Eligibility</h3>
         <div class="flex flex-col gap-3">
+            <c-config.voting-permission-type :field="voting_polls_form.voting_permission_type" signal_name="votingPermissionType" />
+            <c-config.voting-permission-xy :field_x="voting_polls_form.voting_permission_x" :field_y="voting_polls_form.voting_permission_y" signal_name="votingPermissionType" />
+        </div>
+        {# Book Suggestion Configuration Section #}
+        <h3 class="font-semibold">Book Suggestion Configuration</h3>
+        <div class="flex flex-col gap-3">
+            <c-config.poll-suggestor-type :field="voting_polls_form.poll_suggestor_type" signal_name="pollSuggestorType" />
+            <c-config.poll-suggestor-x :field="voting_polls_form.poll_suggestor_x" signal_name="pollSuggestorType" />
             <c-config.suggestor-permission-type :field="voting_polls_form.suggestor_permission_type" signal_name="suggestorPermissionType" />
             <c-config.suggestor-permission-xy :x_field="voting_polls_form.suggestor_permission_x" :y_field="voting_polls_form.suggestor_permission_y" signal_name="suggestorPermissionType" />
             {# Show info alert when both rotation AND reading requirements are active #}
@@ -36,6 +40,8 @@
                 </div>
             {% endif %}
         </div>
+        {# Participation Restrictions Section #}
+        <h3 class="font-semibold">Participation Restrictions</h3>
         <c-config.bad-standing-restrictions :voting_field="voting_polls_form.restrict_voting_bad_standing" :suggesting_field="voting_polls_form.restrict_suggesting_bad_standing" />
         {# Form-level errors #}
         {% if voting_polls_form.non_field_errors %}
