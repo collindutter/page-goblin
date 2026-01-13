@@ -1752,12 +1752,9 @@ class BookClubConfiguration(TimestampedModel):
         if self.voting_permission_type == self.VotingPermissionType.FREE:
             return "All members can vote freely"
         if self.voting_permission_type == self.VotingPermissionType.READ_LAST_BOOK:
-            return "Members must have read the last book to vote"
+            return "Must have rated the current book"
         if self.voting_permission_type == self.VotingPermissionType.READ_X_OF_Y:
-            return (
-                f"Members must have read {self.voting_permission_x} of the last "
-                f"{self.voting_permission_y} books to vote"
-            )
+            return f"Must have rated {self.voting_permission_x} of the {self.voting_permission_y} most recent books"
         return "Unknown voting permission type"
 
     def get_poll_suggestor_description(self) -> str:
@@ -1783,11 +1780,10 @@ class BookClubConfiguration(TimestampedModel):
         if self.suggestor_permission_type == self.SuggestorPermissionType.FREE:
             return "All members eligible to suggest books"
         if self.suggestor_permission_type == self.SuggestorPermissionType.READ_LAST_BOOK:
-            return "Must have read the last book to suggest"
+            return "Must have rated the current book"
         if self.suggestor_permission_type == self.SuggestorPermissionType.READ_X_OF_Y:
             return (
-                f"Must have read {self.suggestor_permission_x} of the last "
-                f"{self.suggestor_permission_y} books to suggest"
+                f"Must have rated {self.suggestor_permission_x} of the {self.suggestor_permission_y} most recent books"
             )
         return "Unknown suggestor permission type"
 
