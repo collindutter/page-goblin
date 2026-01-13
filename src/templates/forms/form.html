@@ -1,5 +1,6 @@
+{# Form-level errors need mb-4 to prevent overlap with floating label fields below #}
 {% if form.non_field_errors %}
-    {% for error in form.non_field_errors %}<div role="alert" class="alert alert-error">{{ error }}</div>{% endfor %}
+    {% for error in form.non_field_errors %}<div role="alert" class="mb-4 alert alert-error">{{ error }}</div>{% endfor %}
 {% endif %}
 <fieldset class="fieldset">
     {% for field in form %}
