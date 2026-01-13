@@ -1014,6 +1014,11 @@ def _create_config_forms(
             "poll_suggestor_x": config.poll_suggestor_x,
             "restrict_voting_bad_standing": config.restrict_voting_bad_standing,
             "restrict_suggesting_bad_standing": config.restrict_suggesting_bad_standing,
+            "suggestor_permission_type": str(config.suggestor_permission_type)
+            if config.suggestor_permission_type
+            else "",
+            "suggestor_permission_x": config.suggestor_permission_x,
+            "suggestor_permission_y": config.suggestor_permission_y,
         }
     )
     preferences_form = PreferencesConfigForm(
