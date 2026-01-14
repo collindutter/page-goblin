@@ -16,7 +16,7 @@ from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from core.forms import UserProfileForm
+from core.forms import UserFeedbackForm, UserProfileForm
 from core.models import (
     BookClub,
     BookClubMembership,
@@ -27,7 +27,9 @@ from core.models import (
     MeetingAvailability,
     MeetingProposal,
     User,
+    UserFeedback,
 )
+from core.utils import process_profile_image, send_feedback_email
 
 if TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponseRedirect
@@ -486,3 +488,63 @@ def dashboard_reset_order_view(request: HttpRequest) -> HttpResponseRedirect:
     BookClubMembership.objects.filter(user=request.user).update(display_order=None)
     messages.success(request, "Book club order reset to alphabetical.")
     return redirect("index")
+
+
+@login_required
+def feedback_view(request: HttpRequest) -> TemplateResponse:
+    """Handle user feedback submission form.
+
+    GET: Display feedback form
+    POST: Process submission, save to database, send email notification
+    """
+    if request.method == "POST":
+        form = UserFeedbackForm(request.POST, request.FILES)
+        if form.is_valid():
+            # Create feedback instance
+            feedback = UserFeedback(
+                user=request.user,
+                feedback_type=form.cleaned_data["feedback_type"],
+                description=form.cleaned_data["description"],
+            )
+
+            # Process screenshot if provided
+            if form.cleaned_data.get("screenshot"):
+                processed_image = process_profile_image(
+                    form.cleaned_data["screenshot"],
+                    max_size=(800, 800),  # Smaller than profile pics for email
+                )
+                feedback.screenshot.save(processed_image.name, processed_image, save=False)
+
+            # Save to database first
+            feedback.save()
+
+            # Try to send email
+            email_success = send_feedback_email(feedback)
+
+            if email_success:
+                feedback.email_sent = True
+                feedback.email_sent_at = timezone.now()
+                feedback.save()
+                messages.success(request, "Thank you for your feedback! We've received your submission.")
+            else:
+                messages.warning(
+                    request,
+                    "Your feedback was saved, but we couldn't send the email notification. We'll still review it soon!",
+                )
+
+            # Return empty form for additional submissions
+            return TemplateResponse(
+                request,
+                "core/feedback.html",
+                {"form": UserFeedbackForm()},
+            )
+
+        # Form has errors
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, str(error))
+
+        return TemplateResponse(request, "core/feedback.html", {"form": form})
+
+    # GET request
+    return TemplateResponse(request, "core/feedback.html", {"form": UserFeedbackForm()})

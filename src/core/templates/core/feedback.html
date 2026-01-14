@@ -1,0 +1,38 @@
+{% extends "core/base_manage_profile.html" %}
+{% block content %}
+    <div class="flex flex-col gap-4 max-w-2xl">
+        <div>
+            <h1 class="text-2xl font-bold">Send Feedback</h1>
+            <p class="text-base-content/70">
+                Help us improve PageGoblin by sharing your ideas, reporting bugs, or describing challenges you've encountered.
+            </p>
+        </div>
+        <form method="post"
+              enctype="multipart/form-data"
+              data-on:submit="@post('{% url 'feedback' %}', {contentType: 'form'})"
+              data-indicator:saving
+              class="flex flex-col gap-3">
+            {% csrf_token %}
+            {{ form.feedback_type.as_field_group }}
+            {{ form.description.as_field_group }}
+            {{ form.screenshot.as_field_group }}
+            <div>
+                <button type="submit" class="btn btn-primary" data-attr:disabled="$saving">
+                    <span data-show="$saving" class="loading loading-spinner loading-sm"></span>
+                    <i data-show="!$saving" class="fa-solid fa-paper-plane"></i>
+                    Submit Feedback
+                </button>
+            </div>
+        </form>
+        <div class="p-4 rounded-lg alert alert-info">
+            <i class="fa-solid fa-circle-info fa-lg shrink-0"></i>
+            <div>
+                <p class="font-medium">Your feedback matters!</p>
+                <p class="text-sm">
+                    We read every submission and use your input to make PageGoblin better.
+                    Screenshots are especially helpful for bug reports.
+                </p>
+            </div>
+        </div>
+    </div>
+{% endblock %}

@@ -56,6 +56,7 @@ from core.views.global_comparisons import (
 from core.views.home import (
     dashboard_manage_view,
     dashboard_reset_order_view,
+    feedback_view,
     global_activity_list_view,
     index_view,
     profile_view,
@@ -99,6 +100,7 @@ urlpatterns = [
     path("accounts/profile/", profile_view, name="account_profile"),
     path("my-ratings/", user_ratings_view, name="user_ratings"),
     path("activities/", global_activity_list_view, name="global_activity_list"),
+    path("feedback/", feedback_view, name="feedback"),
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),
     path("book-clubs/join/", join_book_club_view, name="book_club_join"),
     path("book-clubs/join/<str:shortcode>/", join_book_club_link_view, name="book_club_join_link"),
