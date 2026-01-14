@@ -267,6 +267,41 @@ def index_view(request: HttpRequest) -> TemplateResponse:
     return TemplateResponse(request, template, context)
 
 
+def _handle_profile_picture_update(request: HttpRequest, form: UserProfileForm) -> str | None:
+    """Handle profile picture update or removal.
+
+    Returns a warning message if update was blocked, None otherwise.
+    """
+    if form.cleaned_data.get("remove_profile_picture"):
+        # Delete old picture file
+        if request.user.profile_picture:
+            request.user.profile_picture.delete(save=False)
+        request.user.profile_picture = None
+        return None
+
+    if not form.cleaned_data.get("profile_picture"):
+        return None
+
+    # Block photo uploads for demo users
+    if getattr(request.user, "is_demo", False):
+        return "Photo uploads are disabled in demo mode."
+
+    from core.utils import process_profile_image  # noqa: PLC0415
+
+    # Delete old picture if it exists
+    if request.user.profile_picture:
+        request.user.profile_picture.delete(save=False)
+
+    # Process and save new picture
+    processed_image = process_profile_image(form.cleaned_data["profile_picture"])
+    request.user.profile_picture.save(
+        processed_image.name,
+        processed_image,
+        save=False,
+    )
+    return None
+
+
 @require_http_methods(["GET", "POST"])
 @login_required
 def profile_view(request: HttpRequest) -> TemplateResponse:
@@ -299,26 +334,10 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
             request.user.last_name = form.cleaned_data["last_name"]
             request.user.goodreads_url = form.cleaned_data["goodreads_profile"]
 
-            # Handle profile picture
-            if form.cleaned_data.get("remove_profile_picture"):
-                # Delete old picture file
-                if request.user.profile_picture:
-                    request.user.profile_picture.delete(save=False)
-                request.user.profile_picture = None
-            elif form.cleaned_data.get("profile_picture"):
-                from core.utils import process_profile_image  # noqa: PLC0415
-
-                # Delete old picture if it exists
-                if request.user.profile_picture:
-                    request.user.profile_picture.delete(save=False)
-
-                # Process and save new picture
-                processed_image = process_profile_image(form.cleaned_data["profile_picture"])
-                request.user.profile_picture.save(
-                    processed_image.name,
-                    processed_image,
-                    save=False,
-                )
+            # Handle profile picture (disabled for demo users)
+            warning = _handle_profile_picture_update(request, form)
+            if warning:
+                messages.warning(request, warning)
 
             request.user.save()
             messages.success(request, "Profile updated successfully!")
@@ -518,19 +537,24 @@ def feedback_view(request: HttpRequest) -> TemplateResponse:
             # Save to database first
             feedback.save()
 
-            # Try to send email
-            email_success = send_feedback_email(feedback)
-
-            if email_success:
-                feedback.email_sent = True
-                feedback.email_sent_at = timezone.now()
-                feedback.save()
-                messages.success(request, "Thank you for your feedback! We've received your submission.")
+            # Try to send email (skip for demo users)
+            is_demo = getattr(request.user, "is_demo", False)
+            if is_demo:
+                messages.success(request, "Thank you for your feedback! (Email notifications disabled in demo mode)")
             else:
-                messages.warning(
-                    request,
-                    "Your feedback was saved, but we couldn't send the email notification. We'll still review it soon!",
-                )
+                email_success = send_feedback_email(feedback)
+
+                if email_success:
+                    feedback.email_sent = True
+                    feedback.email_sent_at = timezone.now()
+                    feedback.save()
+                    messages.success(request, "Thank you for your feedback! We've received your submission.")
+                else:
+                    messages.warning(
+                        request,
+                        "Your feedback was saved, but we couldn't send the email notification. "
+                        "We'll still review it soon!",
+                    )
 
             # Return empty form for additional submissions
             return TemplateResponse(
