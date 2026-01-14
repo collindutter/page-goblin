@@ -48,6 +48,19 @@ RATING_PROBABILITY = 0.80  # 80% chance other users rate a book
 MIN_MEMBERS_FOR_ROTATION_HISTORY = 2  # Need at least this many members to remove one
 
 
+def _round_rating_to_half_star(value: float) -> float:
+    """Round a rating value to the nearest half-star increment.
+
+    Args:
+        value: The rating value to round.
+
+    Returns:
+        The rating rounded to 0.5, 1.0, 1.5, ..., 5.0.
+    """
+    rounded = round(value * 2) / 2
+    return max(0.5, min(5.0, rounded))
+
+
 class DemoDataGenerator:
     """Generates demo data for a demo session.
 
@@ -693,9 +706,8 @@ class DemoDataGenerator:
             if not should_rate:
                 continue
 
-            # Generate rating (normal distribution around 3.5)
-            rating_value = round(random.gauss(3.5, 0.8), 1)
-            rating_value = max(0.5, min(5.0, rating_value))
+            # Generate rating (normal distribution around 3.5, half-star increments)
+            rating_value = _round_rating_to_half_star(random.gauss(3.5, 0.8))
 
             rating = BookClubRating.objects.create(
                 book_club=book_club,
