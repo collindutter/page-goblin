@@ -6,7 +6,7 @@ from actstream.models import Action
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from core.models import User
+from core.models import Book, User
 
 
 class Command(BaseCommand):
@@ -39,3 +39,16 @@ class Command(BaseCommand):
             user.delete()
 
         self.stdout.write(self.style.SUCCESS(f"Cleaned up {count} expired demo session{'s' if count != 1 else ''}."))
+
+        # Clean up orphan books (no poll options, ratings, meetings, or current_book refs)
+        orphan_books = Book.objects.filter(
+            poll_options__isnull=True,
+            book_club_ratings__isnull=True,
+            meetings__isnull=True,
+            current_book_clubs__isnull=True,
+        )
+        book_count = orphan_books.count()
+        if book_count > 0:
+            orphan_books.delete()
+            plural = "s" if book_count != 1 else ""
+            self.stdout.write(self.style.SUCCESS(f"Cleaned up {book_count} orphan book{plural}."))
