@@ -131,7 +131,7 @@ class UserFeedback(TimestampedModel):
     email_sent = models.BooleanField(default=False)
     email_sent_at = models.DateTimeField(null=True, blank=True)
 
-    class Meta:
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
         """Meta options."""
 
         ordering: ClassVar = ["-created_at"]
