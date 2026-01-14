@@ -21,8 +21,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Demo credentials
-DEMO_USERNAME = "demo"
-DEMO_PASSWORD = "PageGoblin-Demo-2024!"  # noqa: S105
+# Share as: Username: demo-541805, Password: 7f2a9c4e (add "pg" at the beginning)
+DEMO_USERNAME = "demo-541805"
+DEMO_PASSWORD = "pg7f2a9c4e"  # noqa: S105
 
 
 class DemoAuthBackend(ModelBackend):
