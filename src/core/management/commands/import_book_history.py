@@ -187,10 +187,10 @@ class Command(BaseCommand):
             msg = f"Missing book metadata in config for: {', '.join(missing_books)}"
             raise CommandError(msg)
 
+        # Warn about missing users but don't error - they'll be skipped
         missing_users = [u for u in csv_data["ratings"] if u not in users_config]
         if missing_users:
-            msg = f"Missing user mapping in config for: {', '.join(missing_users)}"
-            raise CommandError(msg)
+            self.stdout.write(self.style.WARNING(f"Skipping unmapped CSV users: {', '.join(missing_users)}"))
 
         invalid_usernames = [
             f"{csv_name} -> {username}"
@@ -279,8 +279,11 @@ class Command(BaseCommand):
 
         self.stdout.write("\nUser Mapping:")
         for csv_name in csv_data["ratings"]:
-            username = users_config.get(csv_name, "MISSING")
-            self.stdout.write(f"  {csv_name} -> {username}")
+            username = users_config.get(csv_name)
+            if username:
+                self.stdout.write(f"  {csv_name} -> {username}")
+            else:
+                self.stdout.write(self.style.WARNING(f"  {csv_name} -> [SKIPPED]"))
 
         self.stdout.write("\nRatings per book:")
         for i, book_key in enumerate(csv_data["books"]):
