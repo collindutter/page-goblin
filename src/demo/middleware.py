@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING
 
@@ -15,6 +16,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from django.http import HttpRequest
+
+# Run cleanup on ~1% of requests (1 in 100)
+CLEANUP_PROBABILITY = 0.01
 
 
 class DemoSessionMiddleware:
@@ -53,7 +57,12 @@ class DemoSessionMiddleware:
         if redirect_response:
             return redirect_response
 
-        return self.get_response(request)
+        response = self.get_response(request)
+
+        # Probabilistically clean up expired sessions
+        self._maybe_cleanup_expired_sessions()
+
+        return response
 
     async def _async_call(self, request: HttpRequest) -> HttpResponse:
         """Handle async get_response call.
@@ -71,7 +80,11 @@ class DemoSessionMiddleware:
 
         response = self.get_response(request)
         if isinstance(response, Awaitable):
-            return await response
+            response = await response
+
+        # Probabilistically clean up expired sessions
+        self._maybe_cleanup_expired_sessions()
+
         return response
 
     def _check_demo_expiry(self, request: HttpRequest) -> HttpResponseRedirect | None:
@@ -99,3 +112,26 @@ class DemoSessionMiddleware:
             return HttpResponseRedirect(reverse("account_login"))
 
         return None
+
+    def _maybe_cleanup_expired_sessions(self) -> None:
+        """Probabilistically clean up expired demo sessions.
+
+        Runs cleanup on ~1% of requests to avoid the need for external
+        schedulers like cron. Uses random sampling to spread the load.
+        """
+        if random.random() > CLEANUP_PROBABILITY:  # noqa: S311
+            return
+
+        from actstream.models import Action  # noqa: PLC0415
+
+        from core.models import User  # noqa: PLC0415
+
+        expired_users = User.objects.filter(
+            is_demo=True,
+            demo_expires_at__lt=timezone.now(),
+        )
+
+        for user in expired_users:
+            # Clean up activity stream actions (generic FK doesn't cascade)
+            Action.objects.filter(actor_object_id=str(user.id)).delete()
+            user.delete()
