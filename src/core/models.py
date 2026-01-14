@@ -567,6 +567,7 @@ class BookClub(TimestampedModel):
                 - set_at: datetime when the book became current (most recent period)
                 - ratings: List of dicts with 'user' and 'rating' keys (None if not rated)
                 - average_rating: Average of all ratings (None if no ratings)
+                - max_rating_value: Maximum rating value based on scale (5 or 10)
         """
         # Get all closed history entries (books that are no longer current)
         history_entries = (
@@ -599,6 +600,11 @@ class BookClub(TimestampedModel):
             ratings_with_values = [r["rating"] for r in ratings_data if r["rating"] is not None]
             average_rating = sum(ratings_with_values) / len(ratings_with_values) if ratings_with_values else None
 
+            # Get max rating value from first rating's scale (default to 5 if no ratings)
+            max_rating_value = 5
+            if book_ratings:
+                max_rating_value = book_ratings[0].max_rating
+
             history.append(
                 {
                     "book": entry.book,
@@ -607,6 +613,7 @@ class BookClub(TimestampedModel):
                     "set_at": entry.set_at,
                     "ratings": ratings_data,
                     "average_rating": average_rating,
+                    "max_rating_value": max_rating_value,
                 },
             )
 

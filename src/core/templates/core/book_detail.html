@@ -28,7 +28,7 @@
             {% elif average_rating %}
                 <div class="flex gap-1 items-center">
                     <i class="fa-solid fa-star fa-xl text-primary"></i>
-                    <span class="text-2xl font-bold">{{ average_rating|floatformat:1 }}/5</span>
+                    <span class="text-2xl font-bold">{{ average_rating|floatformat:1 }}/{{ max_rating_value }}</span>
                     <span class="text-sm opacity-70">({{ ratings_count }} rating{{ ratings_count|pluralize }})</span>
                 </div>
             {% else %}
