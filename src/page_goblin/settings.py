@@ -46,6 +46,7 @@ env = environ.Env(
     R2_PUBLIC_URL=(str, ""),
     FEEDBACK_RECIPIENT_EMAILS=(list, ["ethan.harlig@gmail.com", "collindutter@gmail.com"]),
     SITE_URL=(str, "http://localhost:8000"),
+    DEMO_REDIS_URL=(str, "redis://localhost:6379/0"),
 )
 
 # Read .env file
@@ -63,6 +64,9 @@ DEBUG = env("DEBUG")
 
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+
+# Demo session settings
+DEMO_REDIS_URL = env("DEMO_REDIS_URL")
 
 
 # Application definition
@@ -264,6 +268,8 @@ ACCOUNT_DEFAULT_HTTP_PROTOCOL = "http" if DEBUG else "https"
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]
 
 AUTHENTICATION_BACKENDS = [
+    # Demo auth backend - intercepts demo/demo123 credentials
+    "demo.auth.DemoAuthBackend",
     # Needed to login by username in Django admin, regardless of `allauth`
     "django.contrib.auth.backends.ModelBackend",
     # `allauth` specific authentication methods, such as login by email
