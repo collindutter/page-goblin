@@ -315,13 +315,12 @@ class Command(BaseCommand):
         for i, (book_key, (month, year)) in enumerate(zip(csv_data["books"], csv_data["headers"], strict=False)):
             book_meta = books_config[book_key]
 
-            book, created = Book.objects.get_or_create(
+            book = Book.objects.create(
                 title=book_meta["title"],
                 author=book_meta["author"],
-                defaults={"url": book_meta.get("url", "")},
+                url=book_meta.get("url", ""),
             )
-            action = "Created" if created else "Found existing"
-            self.stdout.write(f"{action} book: {book.title}")
+            self.stdout.write(f"Created book: {book.title}")
 
             if previous_history:
                 set_at = datetime(year, month, 1, tzinfo=UTC)
