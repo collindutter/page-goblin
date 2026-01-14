@@ -42,7 +42,7 @@ class DemoAuthBackend(ModelBackend):
         request: HttpRequest | None,
         username: str | None = None,
         password: str | None = None,
-        **kwargs,  # noqa: ANN003, ARG002
+        **kwargs,  # noqa: ANN003
     ) -> User | None:
         """Authenticate a user, handling demo credentials specially.
 
@@ -50,13 +50,16 @@ class DemoAuthBackend(ModelBackend):
             request: The HTTP request (may be None in some contexts).
             username: The username provided.
             password: The password provided.
-            **kwargs: Additional authentication parameters.
+            **kwargs: Additional authentication parameters (includes 'login' from allauth).
 
         Returns:
             User instance if demo auth succeeds, None otherwise.
         """
+        # Allauth passes 'login' instead of 'username'
+        login_value = username or kwargs.get("login")
+
         # Only handle demo credentials
-        if username != DEMO_USERNAME or password != DEMO_PASSWORD:
+        if login_value != DEMO_USERNAME or password != DEMO_PASSWORD:
             return None
 
         # Need request for IP-based rate limiting
