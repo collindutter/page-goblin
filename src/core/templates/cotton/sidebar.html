@@ -55,6 +55,11 @@
                 <input type="checkbox" class="toggle" data-bind="isDark" />
                 <i class="fa-solid fa-moon fa-lg"></i>
             </label>
+            <a href="{% url 'feedback' %}"
+               class="flex gap-2 items-center p-2 text-base rounded-lg cursor-pointer hover:bg-base-300">
+                <i class="fa-solid fa-comment fa-lg"></i>
+                <span>Feedback</span>
+            </a>
             <div class="dropdown dropdown-top dropdown-end">
                 <div tabindex="0"
                      role="button"
