@@ -168,16 +168,16 @@
                                     <td>
                                         {% if stat.vote_breakdown %}
                                             <button type="button"
-                                                    onclick="document.getElementById('voters-{{ stat.option.id }}').classList.toggle('hidden'); this.textContent = this.textContent === 'Hide Voters' ? 'View Voters' : 'Hide Voters';"
-                                                    class="btn btn-ghost btn-xs">Hide Voters</button>
+                                                    onclick="document.getElementById('voters-{{ stat.option.id }}').classList.toggle('hidden'); this.textContent = this.textContent === 'View Voters' ? 'Hide Voters' : 'View Voters';"
+                                                    class="btn btn-ghost btn-xs">View Voters</button>
                                         {% else %}
                                             <span class="text-sm opacity-50">No votes</span>
                                         {% endif %}
                                     </td>
                                 </tr>
-                                {# Voter details row (expanded by default) #}
+                                {# Voter details row (collapsed by default) #}
                                 {% if stat.vote_breakdown %}
-                                    <tr id="voters-{{ stat.option.id }}">
+                                    <tr id="voters-{{ stat.option.id }}" class="hidden">
                                         <td colspan="{% if poll.voting_type == 'ranked_choice' %}6{% else %}5{% endif %}"
                                             class="bg-base-200">
                                             <div class="flex flex-col gap-2 py-2">
