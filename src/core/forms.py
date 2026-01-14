@@ -1750,3 +1750,54 @@ class DeleteBookClubConfirmForm(forms.Form):
             )
             raise ValidationError(msg)
         return confirmation_name
+
+
+class UserFeedbackForm(forms.Form):
+    """Form for submitting user feedback with optional screenshot."""
+
+    feedback_type = forms.ChoiceField(
+        choices=[
+            ("idea", "Idea - Suggest a new feature"),
+            ("bug", "Bug - Report something broken"),
+            ("challenge", "Challenging Experience - Share usability issues"),
+        ],
+        required=True,
+        label="What type of feedback are you sharing?",
+        widget=forms.RadioSelect(),
+    )
+
+    description = forms.CharField(
+        max_length=5000,
+        required=True,
+        label="Tell us more",
+        widget=forms.Textarea(
+            attrs={
+                "rows": 6,
+                "placeholder": "Describe your feedback in detail. What were you trying to do? What happened?",
+            }
+        ),
+    )
+
+    screenshot = forms.ImageField(
+        required=False,
+        label="Screenshot (optional)",
+        help_text="Max 10MB, PNG/JPEG only. Will be resized for email.",
+        error_messages={"invalid_image": "Please upload a valid image file."},
+        widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg"}),
+    )
+
+    def clean_screenshot(self) -> UploadedFile | None:
+        """Validate screenshot if provided.
+
+        Returns:
+            The validated screenshot file or None.
+
+        Raises:
+            ValidationError: If the screenshot is invalid.
+        """
+        screenshot = self.cleaned_data.get("screenshot")
+        if screenshot:
+            from core.utils import validate_image_file  # noqa: PLC0415
+
+            validate_image_file(screenshot)
+        return screenshot
