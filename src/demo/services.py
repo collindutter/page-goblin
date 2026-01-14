@@ -48,6 +48,27 @@ RATING_PROBABILITY = 0.80  # 80% chance other users rate a book
 MIN_MEMBERS_FOR_ROTATION_HISTORY = 2  # Need at least this many members to remove one
 
 
+# Time rounding constants
+MINUTES_PER_HOUR = 60
+MINUTE_INCREMENT = 15
+
+
+def _round_to_15_minutes(dt: datetime) -> datetime:
+    """Round a datetime to the nearest 15-minute increment.
+
+    Args:
+        dt: The datetime to round.
+
+    Returns:
+        The datetime rounded to the nearest 15 minutes.
+    """
+    minute = dt.minute
+    rounded_minute = round(minute / MINUTE_INCREMENT) * MINUTE_INCREMENT
+    if rounded_minute == MINUTES_PER_HOUR:
+        return dt.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    return dt.replace(minute=rounded_minute, second=0, microsecond=0)
+
+
 def _round_rating_to_half_star(value: float) -> float:
     """Round a rating value to the nearest half-star increment.
 
@@ -706,8 +727,8 @@ class DemoDataGenerator:
             if not should_rate:
                 continue
 
-            # Generate rating (normal distribution around 3.5, half-star increments)
-            rating_value = _round_rating_to_half_star(random.gauss(3.5, 0.8))
+            # Generate rating (uniform distribution across valid half-star values)
+            rating_value = _round_rating_to_half_star(random.uniform(0.5, 5.0))  # noqa: S311
 
             rating = BookClubRating.objects.create(
                 book_club=book_club,
@@ -765,8 +786,8 @@ class DemoDataGenerator:
         # Use explicit times aligned to 15-minute increments
         time_start = dt_time(hour=18, minute=0)  # 6:00 PM
         time_end = dt_time(hour=21, minute=0)  # 9:00 PM
-        # closes_at should be after date_end
-        closes_at = timezone.now() + timedelta(days=14)
+        # closes_at should be after date_end (rounded to 15-min)
+        closes_at = _round_to_15_minutes(timezone.now() + timedelta(days=14))
 
         proposal = MeetingProposal.objects.create(
             book_club=book_club,
