@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
+from actstream.models import Action
 from django.db import transaction
 from django.utils import timezone
 from faker import Faker
@@ -40,23 +41,23 @@ if TYPE_CHECKING:
 DEMO_SESSION_HOURS = 12
 
 # Demo data settings
-DEMO_MEMBER_COUNT = 4
-DEMO_BOOK_CYCLES = 4
-UNRATED_BOOK_PROBABILITY = 0.1
+DEMO_MEMBER_COUNT = 7  # Total members including demo user
+HISTORY_MONTHS = 6
+RATING_PROBABILITY = 0.80  # 80% chance other users rate a book
 
 
 class DemoDataGenerator:
     """Generates demo data for a demo session.
 
     Creates book clubs with realistic history, including polls,
-    meetings, ratings, and rotations.
+    meetings, ratings, and rotations over 6 months.
     """
 
     def __init__(self, demo_user: User, expires_at: datetime) -> None:
         """Initialize the generator.
 
         Args:
-            demo_user: The primary demo user (will be admin).
+            demo_user: The primary demo user.
             expires_at: When the demo session expires.
         """
         self.demo_user = demo_user
@@ -66,42 +67,78 @@ class DemoDataGenerator:
         session_seed = hash(demo_user.username) % (2**32)
         Faker.seed(session_seed)
         random.seed(session_seed)
+        # Track actions for backdating
+        self._pending_action_updates: list[tuple[int, datetime]] = []
 
     def generate_all(self) -> None:
         """Generate all demo data."""
-        # Create fake demo members
-        members = self._create_demo_members()
-        all_members = [self.demo_user, *members]
+        # Create fake demo members (6 others + demo user = 7 total)
+        other_members = self._create_demo_members(count=DEMO_MEMBER_COUNT - 1)
+        all_members = [self.demo_user, *other_members]
 
-        # Create first book club with extensive history (demo user is admin)
-        club1 = self._create_book_club_with_history(
+        # ===== 2 ADMIN CLUBS (demo user is admin) =====
+
+        # Admin Club 1: Rotation enabled with ended rotation, 1 book/month
+        admin_club_1 = self._create_admin_club(
             name="The Seasoned Readers",
-            members=all_members,
-            admin_user=self.demo_user,
-            cycles=DEMO_BOOK_CYCLES,
+            members=all_members[:6],  # 6 members
+            books_per_cycle=1,  # monthly
             include_rotation=True,
+            rotation_ended=True,
         )
 
-        # Create second book club (simpler)
-        self._create_book_club_with_history(
-            name=f"{self.fake.word().title()} Book Society",
-            members=all_members[:3],  # Fewer members
-            admin_user=self.demo_user,
-            cycles=2,
+        # Admin Club 2: Different config, 1 book every 2 months
+        self._create_admin_club(
+            name=f"The {self.fake.word().title()} Circle",
+            members=all_members[1:5],  # 4 members (demo + 3 others)
+            books_per_cycle=2,  # bi-monthly
             include_rotation=False,
+            rotation_ended=False,
         )
 
-        # Create attention items for demo user
-        self._create_attention_items(club1, all_members)
+        # ===== 3 NON-ADMIN CLUBS (demo user is member) =====
 
-    def _create_demo_members(self) -> list[User]:
+        # Non-admin Club 1: 1 book/month
+        self._create_member_club(
+            name=f"{self.fake.city()} Book Society",
+            admin=other_members[0],
+            members=all_members[:5],  # 5 members
+            books_per_cycle=1,
+        )
+
+        # Non-admin Club 2: 1 book/month
+        self._create_member_club(
+            name=f"The {self.fake.word().title()} Readers",
+            admin=other_members[1],
+            members=[self.demo_user, *other_members[1:6]],  # 6 members
+            books_per_cycle=1,
+        )
+
+        # Non-admin Club 3: 1 book every 2 months
+        self._create_member_club(
+            name=f"{self.fake.last_name()}'s Book Club",
+            admin=other_members[2],
+            members=[self.demo_user, *other_members[2:6]],  # 5 members
+            books_per_cycle=2,
+        )
+
+        # Create attention items for demo user in admin club
+        self._create_attention_items(admin_club_1, all_members[:6])
+
+        # Apply all backdated timestamps to actions
+        self._apply_action_backdates()
+
+    def _create_demo_members(self, count: int) -> list[User]:
         """Create fake demo member users.
+
+        Args:
+            count: Number of members to create.
 
         Returns:
             List of created demo users.
         """
         members = []
-        for i in range(DEMO_MEMBER_COUNT):
+        for i in range(count):
             first_name = self.fake.first_name()
             last_name = self.fake.last_name()
             unique_id = str(uuid.uuid4())[:6]
@@ -120,83 +157,162 @@ class DemoDataGenerator:
 
         return members
 
-    def _create_book_club_with_history(
+    def _create_admin_club(
         self,
         name: str,
         members: Sequence[User],
-        admin_user: User,
-        cycles: int,
+        books_per_cycle: int,
         *,
         include_rotation: bool,
+        rotation_ended: bool,
     ) -> BookClub:
-        """Create a book club with historical data.
+        """Create a book club where demo user is admin.
 
         Args:
             name: Book club name.
-            members: List of member users.
-            admin_user: User to be admin.
-            cycles: Number of book cycles to create.
-            include_rotation: Whether to include rotation history.
+            members: List of member users (demo user should be first).
+            books_per_cycle: Months per book (1 = monthly, 2 = bi-monthly).
+            include_rotation: Whether to enable rotation.
+            rotation_ended: Whether to have an ended rotation.
 
         Returns:
             The created BookClub.
         """
-        # Create book club
-        book_club = BookClub.objects.create_with_admin(name=name, admin_user=admin_user)
+        book_club = BookClub.objects.create_with_admin(name=name, admin_user=self.demo_user)
+        self._backdate_action(book_club, months_ago=HISTORY_MONTHS)
 
         # Add other members
-        memberships = []
         for member in members:
-            if member != admin_user:
-                membership = BookClubMembership.objects.create(
+            if member != self.demo_user:
+                BookClubMembership.objects.create(
                     user=member,
                     book_club=book_club,
                     is_admin=False,
                 )
-                memberships.append(membership)
 
-        # Enable rotation if requested
+        # Handle rotation
         if include_rotation:
-            config = book_club.get_configuration()
-            if config:
-                config.rotation_enabled = True
-                config.save(update_fields=["rotation_enabled", "updated_at"])
+            self._setup_rotation(book_club, ended=rotation_ended)
 
-            # Create rotation
-            rotation = BookClubRotation.objects.create(
-                book_club=book_club,
-                rotation_number=1,
-                is_active=True,
-                started_by=admin_user,
-            )
-
-            # Add members to rotation
-            for membership in book_club.memberships.all():
-                BookClubRotationMembership.objects.create(
-                    rotation=rotation,
-                    membership=membership,
-                    is_in_rotation=True,
-                )
-
-            BookClubRotationHistory.objects.create(
-                rotation=rotation,
-                action_type=BookClubRotationHistory.ActionType.ROTATION_STARTED,
-                performed_by=admin_user,
-            )
-
-        # Create book cycles (historical)
-        start_date = timezone.now() - timedelta(days=cycles * 45)
-        current_date = start_date
-
-        for _cycle in range(cycles):
-            current_date = self._create_book_cycle(
-                book_club=book_club,
-                members=list(members),
-                admin_user=admin_user,
-                start_date=current_date,
-            )
+        # Create historical book cycles
+        self._create_history(book_club, list(members), books_per_cycle)
 
         return book_club
+
+    def _create_member_club(
+        self,
+        name: str,
+        admin: User,
+        members: Sequence[User],
+        books_per_cycle: int,
+    ) -> BookClub:
+        """Create a book club where demo user is just a member.
+
+        Args:
+            name: Book club name.
+            admin: The admin user (not demo user).
+            members: List of member users (must include demo user).
+            books_per_cycle: Months per book (1 = monthly, 2 = bi-monthly).
+
+        Returns:
+            The created BookClub.
+        """
+        book_club = BookClub.objects.create_with_admin(name=name, admin_user=admin)
+        self._backdate_action(book_club, months_ago=HISTORY_MONTHS)
+
+        # Add other members including demo user
+        for member in members:
+            if member != admin:
+                BookClubMembership.objects.create(
+                    user=member,
+                    book_club=book_club,
+                    is_admin=False,
+                )
+
+        # Create historical book cycles
+        self._create_history(book_club, list(members), books_per_cycle)
+
+        return book_club
+
+    def _setup_rotation(self, book_club: BookClub, *, ended: bool) -> None:
+        """Set up rotation for a book club.
+
+        Args:
+            book_club: The book club.
+            ended: Whether the rotation should be ended.
+        """
+        config = book_club.get_configuration()
+        if config:
+            config.rotation_enabled = True
+            config.save(update_fields=["rotation_enabled", "updated_at"])
+
+        admin_membership = book_club.memberships.filter(is_admin=True).first()
+        if not admin_membership:
+            return
+
+        rotation = BookClubRotation.objects.create(
+            book_club=book_club,
+            rotation_number=1,
+            is_active=not ended,
+            started_by=admin_membership.user,
+        )
+
+        # Add members to rotation
+        for membership in book_club.memberships.all():
+            BookClubRotationMembership.objects.create(
+                rotation=rotation,
+                membership=membership,
+                is_in_rotation=True,
+            )
+
+        BookClubRotationHistory.objects.create(
+            rotation=rotation,
+            action_type=BookClubRotationHistory.ActionType.ROTATION_STARTED,
+            performed_by=admin_membership.user,
+        )
+
+        if ended:
+            rotation.is_active = False
+            rotation.save(update_fields=["is_active"])
+            BookClubRotationHistory.objects.create(
+                rotation=rotation,
+                action_type=BookClubRotationHistory.ActionType.ROTATION_ENDED,
+                performed_by=admin_membership.user,
+            )
+
+    def _create_history(
+        self,
+        book_club: BookClub,
+        members: list[User],
+        books_per_cycle: int,
+    ) -> None:
+        """Create 6 months of book club history.
+
+        Args:
+            book_club: The book club.
+            members: Member users.
+            books_per_cycle: Months per book (1 = monthly, 2 = bi-monthly).
+        """
+        admin_user = book_club.memberships.filter(is_admin=True).first()
+        if not admin_user:
+            return
+        admin = admin_user.user
+
+        num_books = HISTORY_MONTHS // books_per_cycle
+        # Track which book demo user won't rate (random choice, 1 per club)
+        unrated_book_index = random.randint(0, num_books - 1)  # noqa: S311
+
+        start_date = timezone.now() - timedelta(days=HISTORY_MONTHS * 30)
+
+        for i in range(num_books):
+            cycle_start = start_date + timedelta(days=i * books_per_cycle * 30)
+            self._create_book_cycle(
+                book_club=book_club,
+                members=members,
+                admin_user=admin,
+                start_date=cycle_start,
+                demo_skips_rating=(i == unrated_book_index),
+            )
 
     def _create_book_cycle(
         self,
@@ -204,7 +320,9 @@ class DemoDataGenerator:
         members: list[User],
         admin_user: User,
         start_date: datetime,
-    ) -> datetime:
+        *,
+        demo_skips_rating: bool,
+    ) -> None:
         """Create a complete book cycle: poll -> meeting -> ratings.
 
         Args:
@@ -212,11 +330,8 @@ class DemoDataGenerator:
             members: Member users.
             admin_user: Admin user.
             start_date: Start date for this cycle.
-
-        Returns:
-            Date after cycle completes.
+            demo_skips_rating: Whether demo user should skip rating this book.
         """
-        # Create poll dates
         poll_created_date = start_date
         poll_closes_date = poll_created_date + timedelta(days=7)
 
@@ -233,15 +348,22 @@ class DemoDataGenerator:
 
         # Set winner as current book
         winner_option = poll.calculate_winner()
-        if winner_option:
-            book_club.set_current_book(
-                book=winner_option.book,
-                set_by_user=admin_user,
-                poll=poll,
-            )
+        if not winner_option:
+            return
 
-            # Create meeting
-            meeting_date = poll_closes_date + timedelta(days=random.randint(14, 21))  # noqa: S311
+        book_club.set_current_book(
+            book=winner_option.book,
+            set_by_user=admin_user,
+            poll=poll,
+        )
+        self._backdate_action(winner_option.book, timestamp=poll_closes_date)
+
+        # Create meeting (2-3 weeks after poll closes)
+        meeting_offset = random.randint(14, 21)  # noqa: S311
+        meeting_date = poll_closes_date + timedelta(days=meeting_offset)
+
+        # Only create meeting if it's in the past
+        if meeting_date < timezone.now():
             meeting = self._create_meeting(
                 book_club=book_club,
                 book=winner_option.book,
@@ -249,11 +371,14 @@ class DemoDataGenerator:
                 meeting_date=meeting_date,
             )
 
-            # Create ratings if meeting is in the past
-            if meeting_date < timezone.now():
-                self._create_ratings_for_meeting(meeting, members)
-
-        return poll_closes_date + timedelta(days=random.randint(35, 49))  # noqa: S311
+            # Create ratings
+            self._create_ratings(
+                book_club=book_club,
+                book=meeting.book,
+                members=members,
+                rating_date=meeting_date + timedelta(days=1),
+                demo_skips_rating=demo_skips_rating,
+            )
 
     def _create_poll(
         self,
@@ -281,12 +406,13 @@ class DemoDataGenerator:
                 f"The {self.fake.word().title()} of {self.fake.word().title()}",
                 f"{self.fake.word().title()} and {self.fake.word().title()}",
                 f"The {self.fake.word().title()} {self.fake.word().title()}",
+                f"A {self.fake.word().title()} in {self.fake.word().title()}",
             ]
             title = random.choice(title_templates)  # noqa: S311
             author = self.fake.name()
             books_data.append({"title": title, "author": author})
 
-        opens_date = closes_date - timedelta(days=1)
+        opens_date = created_date + timedelta(days=1)
 
         poll = BookClubPoll.objects.create_with_books(
             book_club=book_club,
@@ -297,8 +423,10 @@ class DemoDataGenerator:
             poll_opens_at=opens_date,
         )
 
+        # Backdate the poll
         poll.created_at = created_date
         poll.save(update_fields=["created_at"])
+        self._backdate_action(poll, timestamp=created_date)
 
         return poll
 
@@ -313,6 +441,7 @@ class DemoDataGenerator:
             poll: The poll to vote on.
             members: Member users.
         """
+        # 60-100% of members vote
         num_voters = random.randint(int(len(members) * 0.6), len(members))  # noqa: S311
         voters = random.sample(members, num_voters)
         poll_options = list(poll.options.all())
@@ -347,7 +476,7 @@ class DemoDataGenerator:
         in_charge = random.choice(members)  # noqa: S311
 
         # Create proposal
-        date_start = (meeting_date - timedelta(days=2)).date()
+        date_start = (meeting_date - timedelta(days=5)).date()
         date_end = (meeting_date + timedelta(days=2)).date()
         time_start = meeting_date.replace(hour=17, minute=0).time()
         time_end = meeting_date.replace(hour=21, minute=0).time()
@@ -372,8 +501,9 @@ class DemoDataGenerator:
         # Create meeting
         locations = [
             f"{self.fake.company()} Cafe",
-            f"{self.fake.name()}'s House",
+            f"{self.fake.first_name()}'s House",
             "Public Library",
+            "Community Center",
         ]
 
         return Meeting.objects.create(
@@ -436,33 +566,52 @@ class DemoDataGenerator:
 
         MeetingAvailability.objects.bulk_create(availability_records)
 
-    def _create_ratings_for_meeting(
+    def _create_ratings(
         self,
-        meeting: Meeting,
+        book_club: BookClub,
+        book: Book,
         members: list[User],
+        rating_date: datetime,
+        *,
+        demo_skips_rating: bool,
     ) -> None:
-        """Create ratings for a past meeting.
+        """Create ratings for a book.
+
+        Demo user rates all books except one per club (when demo_skips_rating=True).
+        Other users have 80% chance of rating.
 
         Args:
-            meeting: The meeting.
+            book_club: The book club.
+            book: The book to rate.
             members: Member users.
+            rating_date: When ratings were created.
+            demo_skips_rating: Whether demo user skips rating this book.
         """
-        num_raters = random.randint(int(len(members) * 0.5), int(len(members) * 0.8))  # noqa: S311
-        raters = random.sample(members, num_raters)
-
-        for rater in raters:
-            if random.random() < UNRATED_BOOK_PROBABILITY:  # noqa: S311
-                rating_value = None
+        for member in members:
+            # Determine if this user should rate
+            if member == self.demo_user:
+                if demo_skips_rating:
+                    continue
+                should_rate = True
             else:
-                rating_value = round(random.gauss(3.5, 0.75), 1)
-                rating_value = max(0.5, min(5.0, rating_value))
+                should_rate = random.random() < RATING_PROBABILITY  # noqa: S311
 
-            BookClubRating.objects.create(
-                book_club=meeting.book_club,
-                book=meeting.book,
-                rated_by_user=rater,
+            if not should_rate:
+                continue
+
+            # Generate rating (normal distribution around 3.5)
+            rating_value = round(random.gauss(3.5, 0.8), 1)
+            rating_value = max(0.5, min(5.0, rating_value))
+
+            rating = BookClubRating.objects.create(
+                book_club=book_club,
+                book=book,
+                rated_by_user=member,
                 rating=rating_value,
             )
+            rating.created_at = rating_date
+            rating.save(update_fields=["created_at"])
+            self._backdate_action(book, timestamp=rating_date, actor=member, verb="rated")
 
     def _create_attention_items(
         self,
@@ -516,7 +665,7 @@ class DemoDataGenerator:
             closes_at=closes_at,
         )
 
-        # Create past meeting that needs rating
+        # Create past meeting that needs rating (demo user hasn't rated)
         book = Book.objects.create(
             title=f"The {self.fake.word().title()} {self.fake.word().title()}",
             author=self.fake.name(),
@@ -529,6 +678,55 @@ class DemoDataGenerator:
             meeting_at=now - timedelta(days=3),
             meeting_location=f"{self.fake.company()} Cafe",
         )
+
+    def _backdate_action(
+        self,
+        target: Book | BookClub | BookClubPoll,
+        timestamp: datetime | None = None,
+        months_ago: int | None = None,
+        actor: User | None = None,
+        verb: str | None = None,
+    ) -> None:
+        """Queue an action for backdating.
+
+        Args:
+            target: The target object of the action.
+            timestamp: Exact timestamp to set.
+            months_ago: Alternative to timestamp - set to X months ago.
+            actor: Specific actor to match (optional).
+            verb: Specific verb to match (optional).
+        """
+        if months_ago is not None:
+            timestamp = timezone.now() - timedelta(days=months_ago * 30)
+
+        if timestamp is None:
+            return
+
+        # Find the most recent action for this target
+        from django.contrib.contenttypes.models import ContentType  # noqa: PLC0415
+
+        ct = ContentType.objects.get_for_model(target)
+        actions = Action.objects.filter(
+            target_content_type=ct,
+            target_object_id=str(target.pk),  # type: ignore[union-attr]
+        )
+
+        if actor:
+            actions = actions.filter(actor_object_id=str(actor.pk))
+        if verb:
+            actions = actions.filter(verb__icontains=verb)
+
+        actions = actions.order_by("-timestamp")
+
+        if actions.exists():
+            action = actions.first()
+            if action:
+                self._pending_action_updates.append((action.pk, timestamp))
+
+    def _apply_action_backdates(self) -> None:
+        """Apply all pending action timestamp updates."""
+        for action_pk, timestamp in self._pending_action_updates:
+            Action.objects.filter(pk=action_pk).update(timestamp=timestamp)
 
 
 def create_demo_session() -> User:
@@ -576,7 +774,7 @@ def cleanup_expired_demo_sessions() -> int:
     count = expired_users.count()
 
     for user in expired_users:
-        # Activity stream cleanup will be added in Step 8
+        # Activity stream cleanup handled by middleware
         user.delete()  # Cascade handles related data
 
     return count
