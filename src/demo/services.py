@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
+from actstream import action
 from actstream.models import Action
 from django.db import transaction
 from django.utils import timezone
@@ -44,6 +45,7 @@ DEMO_SESSION_HOURS = 12
 DEMO_MEMBER_COUNT = 7  # Total members including demo user
 HISTORY_MONTHS = 6
 RATING_PROBABILITY = 0.80  # 80% chance other users rate a book
+MIN_MEMBERS_FOR_ROTATION_HISTORY = 2  # Need at least this many members to remove one
 
 
 class DemoDataGenerator:
@@ -192,7 +194,7 @@ class DemoDataGenerator:
 
         # Handle rotation
         if include_rotation:
-            self._setup_rotation(book_club, ended=rotation_ended)
+            self._setup_rotation(book_club, with_history=rotation_ended)
 
         # Create historical book cycles
         self._create_history(book_club, list(members), books_per_cycle)
@@ -234,12 +236,13 @@ class DemoDataGenerator:
 
         return book_club
 
-    def _setup_rotation(self, book_club: BookClub, *, ended: bool) -> None:
-        """Set up rotation for a book club.
+    def _setup_rotation(self, book_club: BookClub, *, with_history: bool) -> None:
+        """Set up an active rotation for a book club with optional history.
 
         Args:
             book_club: The book club.
-            ended: Whether the rotation should be ended.
+            with_history: If True, create history showing rotation started and
+                          one member removed from rotation.
         """
         config = book_club.get_configuration()
         if config:
@@ -250,35 +253,72 @@ class DemoDataGenerator:
         if not admin_membership:
             return
 
+        # Create an active rotation
         rotation = BookClubRotation.objects.create(
             book_club=book_club,
             rotation_number=1,
-            is_active=not ended,
+            is_active=True,
             started_by=admin_membership.user,
         )
 
-        # Add members to rotation
-        for membership in book_club.memberships.all():
+        # Add all members to rotation
+        memberships = list(book_club.memberships.all())
+        for membership in memberships:
             BookClubRotationMembership.objects.create(
                 rotation=rotation,
                 membership=membership,
                 is_in_rotation=True,
             )
 
-        BookClubRotationHistory.objects.create(
+        # Record rotation started
+        start_date = timezone.now() - timedelta(days=HISTORY_MONTHS * 30)
+        history_entry = BookClubRotationHistory.objects.create(
             rotation=rotation,
             action_type=BookClubRotationHistory.ActionType.ROTATION_STARTED,
             performed_by=admin_membership.user,
         )
+        history_entry.performed_at = start_date
+        BookClubRotationHistory.objects.filter(pk=history_entry.pk).update(performed_at=start_date)
 
-        if ended:
-            rotation.is_active = False
-            rotation.save(update_fields=["is_active"])
-            BookClubRotationHistory.objects.create(
-                rotation=rotation,
-                action_type=BookClubRotationHistory.ActionType.ROTATION_ENDED,
-                performed_by=admin_membership.user,
-            )
+        # Send activity action for rotation start
+        action.send(
+            admin_membership.user,
+            verb="started rotation",
+            target=rotation,
+            action_object=book_club,
+        )
+        self._backdate_action(rotation, timestamp=start_date)
+
+        if with_history and len(memberships) > MIN_MEMBERS_FOR_ROTATION_HISTORY:
+            # Remove one non-admin member from rotation to show history
+            non_admin_memberships = [m for m in memberships if not m.is_admin]
+            if non_admin_memberships:
+                removed_membership = non_admin_memberships[0]
+                rotation_membership = BookClubRotationMembership.objects.get(
+                    rotation=rotation,
+                    membership=removed_membership,
+                )
+                rotation_membership.is_in_rotation = False
+                rotation_membership.save(update_fields=["is_in_rotation"])
+
+                # Record the removal (2 months ago)
+                removal_date = timezone.now() - timedelta(days=60)
+                removal_history = BookClubRotationHistory.objects.create(
+                    rotation=rotation,
+                    action_type=BookClubRotationHistory.ActionType.MEMBER_REMOVED,
+                    membership=removed_membership,
+                    performed_by=admin_membership.user,
+                )
+                BookClubRotationHistory.objects.filter(pk=removal_history.pk).update(performed_at=removal_date)
+
+                # Send activity action for member removal
+                action.send(
+                    admin_membership.user,
+                    verb="removed from rotation",
+                    target=removed_membership.user,
+                    action_object=book_club,
+                )
+                self._backdate_action(removed_membership.user, timestamp=removal_date)
 
     def _create_history(
         self,
@@ -299,9 +339,6 @@ class DemoDataGenerator:
         admin = admin_user.user
 
         num_books = HISTORY_MONTHS // books_per_cycle
-        # Track which book demo user won't rate (random choice, 1 per club)
-        unrated_book_index = random.randint(0, num_books - 1)  # noqa: S311
-
         start_date = timezone.now() - timedelta(days=HISTORY_MONTHS * 30)
 
         for i in range(num_books):
@@ -311,7 +348,6 @@ class DemoDataGenerator:
                 members=members,
                 admin_user=admin,
                 start_date=cycle_start,
-                demo_skips_rating=(i == unrated_book_index),
             )
 
     def _create_book_cycle(
@@ -320,8 +356,6 @@ class DemoDataGenerator:
         members: list[User],
         admin_user: User,
         start_date: datetime,
-        *,
-        demo_skips_rating: bool,
     ) -> None:
         """Create a complete book cycle: poll -> meeting -> ratings.
 
@@ -330,7 +364,6 @@ class DemoDataGenerator:
             members: Member users.
             admin_user: Admin user.
             start_date: Start date for this cycle.
-            demo_skips_rating: Whether demo user should skip rating this book.
         """
         poll_created_date = start_date
         poll_closes_date = poll_created_date + timedelta(days=7)
@@ -377,7 +410,6 @@ class DemoDataGenerator:
                 book=meeting.book,
                 members=members,
                 rating_date=meeting_date + timedelta(days=1),
-                demo_skips_rating=demo_skips_rating,
             )
 
     def _create_poll(
@@ -426,6 +458,14 @@ class DemoDataGenerator:
         # Backdate the poll
         poll.created_at = created_date
         poll.save(update_fields=["created_at"])
+
+        # Send activity action for poll creation (create_with_books doesn't do this)
+        action.send(
+            admin_user,
+            verb="created book poll",
+            target=poll,
+            action_object=book_club,
+        )
         self._backdate_action(poll, timestamp=created_date)
 
         return poll
@@ -531,16 +571,7 @@ class DemoDataGenerator:
         num_responders = random.randint(int(len(members) * 0.6), len(members))  # noqa: S311
         responders = random.sample(members, num_responders)
 
-        local_tz = ZoneInfo("America/Los_Angeles")
-        time_slots = []
-        current_date = proposal.date_start
-        while current_date <= proposal.date_end:
-            current_dt = datetime.combine(current_date, proposal.time_start, tzinfo=local_tz)
-            end_dt = datetime.combine(current_date, proposal.time_end, tzinfo=local_tz)
-            while current_dt < end_dt:
-                time_slots.append(current_dt)
-                current_dt += timedelta(minutes=15)
-            current_date += timedelta(days=1)
+        time_slots = self._generate_time_slots(proposal)
 
         availability_records = []
         for user in responders:
@@ -566,35 +597,98 @@ class DemoDataGenerator:
 
         MeetingAvailability.objects.bulk_create(availability_records)
 
+    def _create_partial_availability_for_proposal(
+        self,
+        proposal: MeetingProposal,
+        members: list[User],
+    ) -> None:
+        """Create partial availability from some members (not demo user).
+
+        This makes the open proposal look more realistic with some responses.
+
+        Args:
+            proposal: The meeting proposal.
+            members: Member users.
+        """
+        # Get members excluding demo user (they haven't responded yet)
+        other_members = [m for m in members if m != self.demo_user]
+        if not other_members:
+            return
+
+        # 50-80% of other members have responded
+        num_responders = random.randint(  # noqa: S311
+            max(1, int(len(other_members) * 0.5)),
+            len(other_members),
+        )
+        responders = random.sample(other_members, num_responders)
+
+        time_slots = self._generate_time_slots(proposal)
+
+        availability_records = []
+        for user in responders:
+            for slot in time_slots:
+                # Random availability
+                level = random.choice(  # noqa: S311
+                    [
+                        MeetingAvailability.AvailabilityLevel.UNAVAILABLE,
+                        MeetingAvailability.AvailabilityLevel.UNAVAILABLE,
+                        MeetingAvailability.AvailabilityLevel.AVAILABLE,
+                        MeetingAvailability.AvailabilityLevel.AVAILABLE,
+                        MeetingAvailability.AvailabilityLevel.AVAILABLE,
+                    ]
+                )
+                availability_records.append(
+                    MeetingAvailability(
+                        proposal=proposal,
+                        user=user,
+                        datetime=slot,
+                        availability_level=level,
+                    )
+                )
+
+        MeetingAvailability.objects.bulk_create(availability_records)
+
+    def _generate_time_slots(self, proposal: MeetingProposal) -> list[datetime]:
+        """Generate time slots for a proposal.
+
+        Args:
+            proposal: The meeting proposal.
+
+        Returns:
+            List of datetime objects for each 15-minute slot.
+        """
+        local_tz = ZoneInfo("America/Los_Angeles")
+        time_slots = []
+        current_date = proposal.date_start
+        while current_date <= proposal.date_end:
+            current_dt = datetime.combine(current_date, proposal.time_start, tzinfo=local_tz)
+            end_dt = datetime.combine(current_date, proposal.time_end, tzinfo=local_tz)
+            while current_dt < end_dt:
+                time_slots.append(current_dt)
+                current_dt += timedelta(minutes=15)
+            current_date += timedelta(days=1)
+        return time_slots
+
     def _create_ratings(
         self,
         book_club: BookClub,
         book: Book,
         members: list[User],
         rating_date: datetime,
-        *,
-        demo_skips_rating: bool,
     ) -> None:
         """Create ratings for a book.
 
-        Demo user rates all books except one per club (when demo_skips_rating=True).
-        Other users have 80% chance of rating.
+        All users (including demo user) have 80% chance of rating each book.
 
         Args:
             book_club: The book club.
             book: The book to rate.
             members: Member users.
             rating_date: When ratings were created.
-            demo_skips_rating: Whether demo user skips rating this book.
         """
         for member in members:
-            # Determine if this user should rate
-            if member == self.demo_user:
-                if demo_skips_rating:
-                    continue
-                should_rate = True
-            else:
-                should_rate = random.random() < RATING_PROBABILITY  # noqa: S311
+            # All users have 80% chance of rating
+            should_rate = random.random() < RATING_PROBABILITY  # noqa: S311
 
             if not should_rate:
                 continue
@@ -645,14 +739,18 @@ class DemoDataGenerator:
         poll.poll_opens_at = now - timedelta(hours=1)
         poll.save(update_fields=["status", "poll_opens_at"])
 
-        # Create open meeting proposal
+        # Create open meeting proposal with valid future dates and 15-minute aligned times
+        from datetime import time as dt_time  # noqa: PLC0415
+
         date_start = (now + timedelta(days=5)).date()
         date_end = (now + timedelta(days=12)).date()
-        time_start = now.replace(hour=18, minute=0, second=0, microsecond=0).time()
-        time_end = now.replace(hour=21, minute=0, second=0, microsecond=0).time()
-        closes_at = timezone.make_aware(timezone.datetime.combine(date_end, time_end) + timedelta(days=1))
+        # Use explicit times aligned to 15-minute increments
+        time_start = dt_time(hour=18, minute=0)  # 6:00 PM
+        time_end = dt_time(hour=21, minute=0)  # 9:00 PM
+        # closes_at should be after date_end
+        closes_at = timezone.now() + timedelta(days=14)
 
-        MeetingProposal.objects.create(
+        proposal = MeetingProposal.objects.create(
             book_club=book_club,
             created_by=members[1] if len(members) > 1 else self.demo_user,
             title=f"{book_club.name} - Next Meeting",
@@ -664,6 +762,9 @@ class DemoDataGenerator:
             status=MeetingProposal.Status.OPEN,
             closes_at=closes_at,
         )
+
+        # Add some existing availability from other members so it looks realistic
+        self._create_partial_availability_for_proposal(proposal, members)
 
         # Create past meeting that needs rating (demo user hasn't rated)
         book = Book.objects.create(
@@ -681,7 +782,7 @@ class DemoDataGenerator:
 
     def _backdate_action(
         self,
-        target: Book | BookClub | BookClubPoll,
+        target: Book | BookClub | BookClubPoll | BookClubRotation | User,
         timestamp: datetime | None = None,
         months_ago: int | None = None,
         actor: User | None = None,
