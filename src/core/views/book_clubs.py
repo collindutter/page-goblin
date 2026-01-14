@@ -50,6 +50,7 @@ from core.models import (
     MeetingProposal,
     User,
 )
+from demo.guards import check_can_add_member, check_can_join_book_club
 
 logger = logging.getLogger("django")
 
@@ -192,6 +193,8 @@ def book_club_detail_view(
         form = AddMemberForm(request.POST, book_club=book_club)
         if form.is_valid():
             user = form.cleaned_data["username"]
+            # Check demo isolation
+            check_can_add_member(request.user, user, book_club)  # type: ignore[arg-type]
             book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
             messages.success(request, f"{user.username} added to the book club!")
 
@@ -305,6 +308,9 @@ def join_book_club_view(request: HttpRequest) -> HttpResponse:
             messages.info(request, f"You're already a member of '{book_club.name}'!")
             return redirect("book_club_detail", book_club_id=book_club.id)
 
+        # Check demo isolation
+        check_can_join_book_club(request.user, book_club)  # type: ignore[arg-type]
+
         # Add user as a regular member (not admin)
         try:
             book_club.add_member(
@@ -357,6 +363,9 @@ def join_book_club_link_view(request: HttpRequest, shortcode: str) -> HttpRespon
     if book_club.is_member(request.user):  # type: ignore[arg-type]
         messages.info(request, f"You're already a member of '{book_club.name}'!")
         return redirect("book_club_detail", book_club_id=book_club.id)
+
+    # Check demo isolation
+    check_can_join_book_club(request.user, book_club)  # type: ignore[arg-type]
 
     # Add user as a regular member (not admin)
     try:
@@ -1411,6 +1420,8 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
         form = AddMemberForm(request.POST, book_club=book_club)
         if form.is_valid():
             user = form.cleaned_data["username"]
+            # Check demo isolation
+            check_can_add_member(request.user, user, book_club)  # type: ignore[arg-type]
             book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
             messages.success(request, f"{user.username} added to the book club!")
 
