@@ -47,6 +47,7 @@ MONTH_YEAR_PARTS = 2
 MIN_CSV_ROWS = 4
 RATING_MIN = 0.0
 RATING_MAX = 10.0
+MONTHS_IN_YEAR = 12
 
 
 def parse_month_year(header: str) -> tuple[int, int] | None:
@@ -113,6 +114,11 @@ class Command(BaseCommand):
             default=4,
             help="Column index (0-based) where book data starts (default: 4 for April)",
         )
+        parser.add_argument(
+            "--close-last",
+            action="store_true",
+            help="Close the last book's history entry (set closed_at to 1st of next month)",
+        )
 
     def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003, ARG002
         """Execute the command."""
@@ -141,7 +147,9 @@ class Command(BaseCommand):
             return
 
         with transaction.atomic():
-            self._import_data(csv_data, books_config, users_config, book_club, admin_user)
+            self._import_data(
+                csv_data, books_config, users_config, book_club, admin_user, close_last=options["close_last"]
+            )
 
         self.stdout.write(self.style.SUCCESS("\nImport completed successfully!"))
 
@@ -294,13 +302,15 @@ class Command(BaseCommand):
             )
             self.stdout.write(f"  {book_key}: {count} ratings")
 
-    def _import_data(
+    def _import_data(  # noqa: PLR0913
         self,
         csv_data: dict,
         books_config: dict,
         users_config: dict,
         book_club: BookClub,
         admin_user: User,
+        *,
+        close_last: bool,
     ) -> None:
         """Import the data into the database."""
         club_members = {m.user.username: m.user for m in book_club.memberships.select_related("user")}
@@ -312,6 +322,9 @@ class Command(BaseCommand):
         }
 
         previous_history = None
+        last_month = None
+        last_year = None
+
         for i, (book_key, (month, year)) in enumerate(zip(csv_data["books"], csv_data["headers"], strict=False)):
             book_meta = books_config[book_key]
 
@@ -338,12 +351,27 @@ class Command(BaseCommand):
             self.stdout.write(f"  Created history entry for {month}/{year}")
 
             previous_history = history
+            last_month = month
+            last_year = year
 
             ratings_created, didnt_read_created = self._create_ratings_for_book(
                 csv_data, csv_to_user, club_members, users_config, book_club, book, i
             )
 
             self.stdout.write(f"  Created {ratings_created} ratings, {didnt_read_created} 'didn't read' entries")
+
+        # Close the last history entry if requested
+        if close_last and previous_history and last_month and last_year:
+            # Calculate next month
+            next_month = last_month + 1
+            next_year = last_year
+            if next_month > MONTHS_IN_YEAR:
+                next_month = 1
+                next_year += 1
+            closed_at = datetime(next_year, next_month, 1, tzinfo=UTC)
+            previous_history.closed_at = closed_at
+            previous_history.save(update_fields=["closed_at"])
+            self.stdout.write(f"  Closed last history entry at {next_month}/{next_year}")
 
         self.stdout.write(f"\nTotal books imported: {len(csv_data['books'])}")
 
