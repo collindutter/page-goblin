@@ -804,6 +804,10 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         total = sum(r.rating for r in ratings_with_values)
         average_rating = total / len(ratings_with_values)
 
+    # Get max rating value from first rating's scale (default to 5 if no ratings)
+    first_rating = all_ratings.first()
+    max_rating_value = first_rating.max_rating if first_rating else 5
+
     # Check if current user has rated
     user_rating = all_ratings.filter(rated_by_user=request.user).first()
 
@@ -869,6 +873,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "meetings": meetings,
             "all_ratings": visible_all_ratings,
             "average_rating": visible_average_rating,
+            "max_rating_value": max_rating_value,
             "ratings_count": visible_ratings_count,
             "user_rating": user_rating,
             "user_has_rated": user_has_rated,
