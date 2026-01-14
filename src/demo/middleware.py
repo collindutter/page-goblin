@@ -141,6 +141,6 @@ class DemoSessionMiddleware:
             poll_options__isnull=True,
             book_club_ratings__isnull=True,
             meetings__isnull=True,
-            current_book_clubs__isnull=True,
+            current_for_book_clubs__isnull=True,
         )
         orphan_books.delete()
