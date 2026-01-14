@@ -114,13 +114,14 @@ class DemoDataGenerator:
 
         # ===== 2 ADMIN CLUBS (demo user is admin) =====
 
-        # Admin Club 1: Rotation enabled with ended rotation, 1 book/month
+        # Admin Club 1: Rotation enabled with ended rotation, 1 book/month, RANKED_CHOICE voting
         admin_club_1 = self._create_admin_club(
             name="The Seasoned Readers",
             members=all_members[:6],  # 6 members
             books_per_cycle=1,  # monthly
             include_rotation=True,
             rotation_ended=True,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
         )
 
         # Admin Club 2: Different config, 1 book every 2 months
@@ -134,12 +135,13 @@ class DemoDataGenerator:
 
         # ===== 3 NON-ADMIN CLUBS (demo user is member) =====
 
-        # Non-admin Club 1: 1 book/month
+        # Non-admin Club 1: 1 book/month, RANKED_CHOICE voting
         self._create_member_club(
             name=f"{self.fake.city()} Book Society",
             admin=other_members[0],
             members=all_members[:5],  # 5 members
             books_per_cycle=1,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
         )
 
         # Non-admin Club 2: 1 book/month
@@ -193,7 +195,7 @@ class DemoDataGenerator:
 
         return members
 
-    def _create_admin_club(
+    def _create_admin_club(  # noqa: PLR0913
         self,
         name: str,
         members: Sequence[User],
@@ -201,6 +203,7 @@ class DemoDataGenerator:
         *,
         include_rotation: bool,
         rotation_ended: bool,
+        voting_type: BookClubPoll.VotingType = BookClubPoll.VotingType.STANDARD,
     ) -> BookClub:
         """Create a book club where demo user is admin.
 
@@ -210,6 +213,7 @@ class DemoDataGenerator:
             books_per_cycle: Months per book (1 = monthly, 2 = bi-monthly).
             include_rotation: Whether to enable rotation.
             rotation_ended: Whether to have an ended rotation.
+            voting_type: The voting type for polls.
 
         Returns:
             The created BookClub.
@@ -231,7 +235,7 @@ class DemoDataGenerator:
             self._setup_rotation(book_club, with_history=rotation_ended)
 
         # Create historical book cycles
-        self._create_history(book_club, list(members), books_per_cycle)
+        self._create_history(book_club, list(members), books_per_cycle, voting_type=voting_type)
 
         return book_club
 
@@ -241,6 +245,7 @@ class DemoDataGenerator:
         admin: User,
         members: Sequence[User],
         books_per_cycle: int,
+        voting_type: BookClubPoll.VotingType = BookClubPoll.VotingType.STANDARD,
     ) -> BookClub:
         """Create a book club where demo user is just a member.
 
@@ -249,6 +254,7 @@ class DemoDataGenerator:
             admin: The admin user (not demo user).
             members: List of member users (must include demo user).
             books_per_cycle: Months per book (1 = monthly, 2 = bi-monthly).
+            voting_type: The voting type for polls.
 
         Returns:
             The created BookClub.
@@ -266,7 +272,7 @@ class DemoDataGenerator:
                 )
 
         # Create historical book cycles
-        self._create_history(book_club, list(members), books_per_cycle)
+        self._create_history(book_club, list(members), books_per_cycle, voting_type=voting_type)
 
         return book_club
 
@@ -305,7 +311,7 @@ class DemoDataGenerator:
             )
 
         # Record rotation started
-        start_date = timezone.now() - timedelta(days=HISTORY_MONTHS * 30)
+        start_date = _round_to_15_minutes(timezone.now() - timedelta(days=HISTORY_MONTHS * 30))
         history_entry = BookClubRotationHistory.objects.create(
             rotation=rotation,
             action_type=BookClubRotationHistory.ActionType.ROTATION_STARTED,
@@ -336,7 +342,7 @@ class DemoDataGenerator:
                 rotation_membership.save(update_fields=["is_in_rotation"])
 
                 # Record the removal (2 months ago)
-                removal_date = timezone.now() - timedelta(days=60)
+                removal_date = _round_to_15_minutes(timezone.now() - timedelta(days=60))
                 removal_history = BookClubRotationHistory.objects.create(
                     rotation=rotation,
                     action_type=BookClubRotationHistory.ActionType.MEMBER_REMOVED,
@@ -359,6 +365,7 @@ class DemoDataGenerator:
         book_club: BookClub,
         members: list[User],
         books_per_cycle: int,
+        voting_type: BookClubPoll.VotingType = BookClubPoll.VotingType.STANDARD,
     ) -> None:
         """Create 6 months of book club history.
 
@@ -366,6 +373,7 @@ class DemoDataGenerator:
             book_club: The book club.
             members: Member users.
             books_per_cycle: Months per book (1 = monthly, 2 = bi-monthly).
+            voting_type: The voting type for polls.
         """
         admin_user = book_club.memberships.filter(is_admin=True).first()
         if not admin_user:
@@ -373,7 +381,7 @@ class DemoDataGenerator:
         admin = admin_user.user
 
         num_books = HISTORY_MONTHS // books_per_cycle
-        start_date = timezone.now() - timedelta(days=HISTORY_MONTHS * 30)
+        start_date = _round_to_15_minutes(timezone.now() - timedelta(days=HISTORY_MONTHS * 30))
 
         for i in range(num_books):
             cycle_start = start_date + timedelta(days=i * books_per_cycle * 30)
@@ -382,6 +390,7 @@ class DemoDataGenerator:
                 members=members,
                 admin_user=admin,
                 start_date=cycle_start,
+                voting_type=voting_type,
             )
 
     def _create_book_cycle(
@@ -390,6 +399,7 @@ class DemoDataGenerator:
         members: list[User],
         admin_user: User,
         start_date: datetime,
+        voting_type: BookClubPoll.VotingType = BookClubPoll.VotingType.STANDARD,
     ) -> None:
         """Create a complete book cycle: poll -> meeting -> ratings.
 
@@ -398,6 +408,7 @@ class DemoDataGenerator:
             members: Member users.
             admin_user: Admin user.
             start_date: Start date for this cycle.
+            voting_type: The voting type for the poll.
         """
         poll_created_date = start_date
         poll_closes_date = poll_created_date + timedelta(days=7)
@@ -408,6 +419,7 @@ class DemoDataGenerator:
             admin_user=admin_user,
             created_date=poll_created_date,
             closes_date=poll_closes_date,
+            voting_type=voting_type,
         )
 
         # Members vote
@@ -427,7 +439,7 @@ class DemoDataGenerator:
 
         # Create meeting (2-3 weeks after poll closes)
         meeting_offset = random.randint(14, 21)  # noqa: S311
-        meeting_date = poll_closes_date + timedelta(days=meeting_offset)
+        meeting_date = _round_to_15_minutes(poll_closes_date + timedelta(days=meeting_offset))
 
         # Only create meeting if it's in the past
         if meeting_date < timezone.now():
@@ -443,15 +455,17 @@ class DemoDataGenerator:
                 book_club=book_club,
                 book=meeting.book,
                 members=members,
-                rating_date=meeting_date + timedelta(days=1),
+                rating_date=_round_to_15_minutes(meeting_date + timedelta(days=1)),
             )
 
-    def _create_poll(
+    def _create_poll(  # noqa: PLR0913
         self,
         book_club: BookClub,
         admin_user: User,
         created_date: datetime,
         closes_date: datetime,
+        voting_type: BookClubPoll.VotingType = BookClubPoll.VotingType.STANDARD,
+        min_books: int = 3,
     ) -> BookClubPoll:
         """Create a poll with book options.
 
@@ -460,11 +474,13 @@ class DemoDataGenerator:
             admin_user: User creating the poll.
             created_date: When poll was created.
             closes_date: When poll closes.
+            voting_type: The voting type for the poll.
+            min_books: Minimum number of book options.
 
         Returns:
             The created poll.
         """
-        num_books = random.randint(3, 5)  # noqa: S311
+        num_books = random.randint(max(3, min_books), max(5, min_books))  # noqa: S311
         books_data = []
 
         for _ in range(num_books):
@@ -478,12 +494,12 @@ class DemoDataGenerator:
             author = self.fake.name()
             books_data.append({"title": title, "author": author})
 
-        opens_date = created_date + timedelta(days=1)
+        opens_date = _round_to_15_minutes(created_date + timedelta(days=1))
 
         poll = BookClubPoll.objects.create_with_books(
             book_club=book_club,
             owned_by_user=admin_user,
-            voting_type=BookClubPoll.VotingType.STANDARD,
+            voting_type=voting_type,
             poll_closes_at=closes_date,
             books_data=books_data,
             poll_opens_at=opens_date,
@@ -554,7 +570,7 @@ class DemoDataGenerator:
         date_end = (meeting_date + timedelta(days=2)).date()
         time_start = meeting_date.replace(hour=17, minute=0).time()
         time_end = meeting_date.replace(hour=21, minute=0).time()
-        closes_at = meeting_date - timedelta(days=1)
+        closes_at = _round_to_15_minutes(meeting_date - timedelta(days=1))
 
         proposal = MeetingProposal.objects.create(
             book_club=book_club,
@@ -753,9 +769,9 @@ class DemoDataGenerator:
             book_club: The book club.
             members: Member users.
         """
-        now = timezone.now()
+        now = _round_to_15_minutes(timezone.now())
 
-        # Create active poll (user hasn't voted)
+        # Create active poll (user hasn't voted) - use RANKED_CHOICE to match the club
         books_data = [
             {"title": f"The {self.fake.word().title()} {self.fake.word().title()}", "author": self.fake.name()}
             for _ in range(4)
@@ -764,12 +780,12 @@ class DemoDataGenerator:
         poll = BookClubPoll.objects.create_with_books(
             book_club=book_club,
             owned_by_user=self.demo_user,
-            voting_type=BookClubPoll.VotingType.STANDARD,
-            poll_closes_at=now + timedelta(days=5),
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_closes_at=_round_to_15_minutes(now + timedelta(days=5)),
             books_data=books_data,
         )
         poll.status = BookClubPoll.Status.ACTIVE
-        poll.poll_opens_at = now - timedelta(hours=1)
+        poll.poll_opens_at = _round_to_15_minutes(now - timedelta(hours=1))
         poll.save(update_fields=["status", "poll_opens_at"])
 
         # Create open meeting proposal with valid future dates and 15-minute aligned times
@@ -816,7 +832,7 @@ class DemoDataGenerator:
             book_club=book_club,
             book=book,
             in_charge_user=self.demo_user,
-            meeting_at=now - timedelta(days=3),
+            meeting_at=_round_to_15_minutes(now - timedelta(days=3)),
             meeting_location=f"{self.fake.company()} Cafe",
         )
 
