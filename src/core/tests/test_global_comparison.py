@@ -305,6 +305,7 @@ def second_book_club(db, user):
 
 
 @pytest.mark.smoke
+@pytest.mark.django_db
 class TestGlobalComparisonView:
     """Tests for global_comparison_view."""
 
@@ -393,6 +394,7 @@ class TestGlobalComparisonView:
 
 
 @pytest.mark.smoke
+@pytest.mark.django_db
 class TestStartGlobalComparisonSessionView:
     """Tests for start_global_comparison_session_view."""
 
@@ -446,6 +448,7 @@ class TestStartGlobalComparisonSessionView:
 
 
 @pytest.mark.smoke
+@pytest.mark.django_db
 class TestGlobalUserRankingView:
     """Tests for global_user_ranking_view."""
 
