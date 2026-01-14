@@ -6,7 +6,7 @@ import random
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING
 
-from asgiref.sync import iscoroutinefunction
+from asgiref.sync import iscoroutinefunction, sync_to_async
 from django.contrib.auth import logout
 from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import reverse
@@ -73,8 +73,8 @@ class DemoSessionMiddleware:
         Returns:
             The HTTP response, or a redirect if demo session expired.
         """
-        # Check for expired demo session
-        redirect_response = self._check_demo_expiry(request)
+        # Check for expired demo session (wrap sync DB access)
+        redirect_response = await sync_to_async(self._check_demo_expiry)(request)
         if redirect_response:
             return redirect_response
 
@@ -82,8 +82,8 @@ class DemoSessionMiddleware:
         if isinstance(response, Awaitable):
             response = await response
 
-        # Probabilistically clean up expired sessions
-        self._maybe_cleanup_expired_sessions()
+        # Probabilistically clean up expired sessions (wrap sync DB access)
+        await sync_to_async(self._maybe_cleanup_expired_sessions)()
 
         return response
 
