@@ -36,6 +36,45 @@ EXTENSIVE_HISTORY_BOOK_COUNT = 12
 BAD_STANDING_PROBABILITY = 0.3
 HISTORY_MONTHS = 6
 
+# Valid half-star rating values
+VALID_RATINGS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]
+
+# Time rounding constants
+MINUTES_PER_HOUR = 60
+MINUTE_INCREMENT = 15
+
+
+def _round_to_15_minutes(dt: datetime) -> datetime:
+    """Round a datetime to the nearest 15-minute increment.
+
+    Args:
+        dt: The datetime to round.
+
+    Returns:
+        The datetime rounded to the nearest 15 minutes.
+    """
+    minute = dt.minute
+    # Round to nearest 15: 0-7 -> 0, 8-22 -> 15, 23-37 -> 30, 38-52 -> 45, 53-59 -> 0 (next hour)
+    rounded_minute = round(minute / MINUTE_INCREMENT) * MINUTE_INCREMENT
+    if rounded_minute == MINUTES_PER_HOUR:
+        return dt.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    return dt.replace(minute=rounded_minute, second=0, microsecond=0)
+
+
+def _round_rating_to_half_star(value: float) -> float:
+    """Round a rating value to the nearest half-star increment.
+
+    Args:
+        value: The rating value to round.
+
+    Returns:
+        The rating rounded to 0.5, 1.0, 1.5, ..., 5.0.
+    """
+    # Round to nearest 0.5
+    rounded = round(value * 2) / 2
+    # Clamp to valid range
+    return max(0.5, min(5.0, rounded))
+
 
 class Command(BaseCommand):
     """Seed database with realistic test data spanning 6 months."""
@@ -226,8 +265,8 @@ class Command(BaseCommand):
             if superuser not in members:
                 members.insert(0, superuser)
 
-        # Create 6-month history starting from 6 months ago
-        start_date = timezone.now() - timedelta(days=HISTORY_MONTHS * 30)
+        # Create 6-month history starting from 6 months ago (rounded to 15-min)
+        start_date = _round_to_15_minutes(timezone.now() - timedelta(days=HISTORY_MONTHS * 30))
         current_date = start_date
 
         # Pick one cycle where superuser won't rate (1 per club)
@@ -330,8 +369,8 @@ class Command(BaseCommand):
             config.rotation_enabled = True
             config.save(update_fields=["rotation_enabled", "updated_at"])
 
-        # Create 18-month history starting from 18 months ago
-        start_date = timezone.now() - timedelta(days=540)  # ~18 months
+        # Create 18-month history starting from 18 months ago (rounded to 15-min)
+        start_date = _round_to_15_minutes(timezone.now() - timedelta(days=540))  # ~18 months
         current_date = start_date
 
         # Track which members have had standing changes
@@ -555,8 +594,8 @@ class Command(BaseCommand):
                 poll=poll,
             )
 
-            # 4. Schedule meeting 2-3 weeks after poll closes
-            meeting_date = poll_closes_date + timedelta(days=random.randint(14, 21))  # noqa: S311
+            # 4. Schedule meeting 2-3 weeks after poll closes (rounded to 15-min)
+            meeting_date = _round_to_15_minutes(poll_closes_date + timedelta(days=random.randint(14, 21)))  # noqa: S311
             meeting = self._create_meeting(
                 book_club=book_club,
                 book=winner_option.book,
@@ -851,9 +890,8 @@ class Command(BaseCommand):
             if not should_rate:
                 continue
 
-            # Generate realistic ratings (normal distribution around 3.5)
-            rating_value = round(random.gauss(3.5, 0.75), 1)
-            rating_value = max(0.5, min(5.0, rating_value))
+            # Generate realistic ratings (normal distribution around 3.5, half-star increments)
+            rating_value = _round_rating_to_half_star(random.gauss(3.5, 0.75))
 
             BookClubRating.objects.create(
                 book_club=meeting.book_club,
@@ -869,8 +907,8 @@ class Command(BaseCommand):
         start_date,  # noqa: ANN001
     ) -> None:
         """Create an active poll that hasn't closed yet."""
-        poll_created = start_date + timedelta(days=random.randint(1, 5))  # noqa: S311
-        poll_closes = timezone.now() + timedelta(days=random.randint(2, 7))  # noqa: S311
+        poll_created = _round_to_15_minutes(start_date + timedelta(days=random.randint(1, 5)))  # noqa: S311
+        poll_closes = _round_to_15_minutes(timezone.now() + timedelta(days=random.randint(2, 7)))  # noqa: S311
 
         self._create_poll(
             book_club=book_club,
@@ -888,8 +926,8 @@ class Command(BaseCommand):
     ) -> None:
         """Create an upcoming meeting with book from a recently closed poll."""
         # Create a poll that closed recently (1-7 days ago)
-        poll_created = timezone.now() - timedelta(days=random.randint(14, 21))  # noqa: S311
-        poll_closes = timezone.now() - timedelta(days=random.randint(1, 7))  # noqa: S311
+        poll_created = _round_to_15_minutes(timezone.now() - timedelta(days=random.randint(14, 21)))  # noqa: S311
+        poll_closes = _round_to_15_minutes(timezone.now() - timedelta(days=random.randint(1, 7)))  # noqa: S311
 
         poll = self._create_poll(
             book_club=book_club,
@@ -911,8 +949,8 @@ class Command(BaseCommand):
                 poll=poll,
             )
 
-            # Schedule upcoming meeting
-            meeting_date = timezone.now() + timedelta(days=random.randint(7, 21))  # noqa: S311
+            # Schedule upcoming meeting (rounded to 15-min)
+            meeting_date = _round_to_15_minutes(timezone.now() + timedelta(days=random.randint(7, 21)))  # noqa: S311
 
             self._create_meeting(
                 book_club=book_club,
@@ -952,7 +990,7 @@ class Command(BaseCommand):
                 author = self.fake.name()
                 books_data.append({"title": title, "author": author})
 
-            poll_closes_at = now + timedelta(days=random.randint(3, 7))  # noqa: S311
+            poll_closes_at = _round_to_15_minutes(now + timedelta(days=random.randint(3, 7)))  # noqa: S311
 
             poll = BookClubPoll.objects.create_with_books(
                 book_club=book_club,
@@ -1003,7 +1041,7 @@ class Command(BaseCommand):
                 author=self.fake.name(),
             )
 
-            meeting_date = now - timedelta(days=random.randint(1, 14))  # noqa: S311
+            meeting_date = _round_to_15_minutes(now - timedelta(days=random.randint(1, 14)))  # noqa: S311
 
             Meeting.objects.create(
                 book_club=book_club,
