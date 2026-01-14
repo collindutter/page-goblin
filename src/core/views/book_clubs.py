@@ -50,7 +50,7 @@ from core.models import (
     MeetingProposal,
     User,
 )
-from demo.guards import check_can_add_member, check_can_join_book_club
+from demo.guards import DemoIsolationError, check_can_add_member, check_can_join_book_club
 
 logger = logging.getLogger("django")
 
@@ -193,10 +193,14 @@ def book_club_detail_view(
         form = AddMemberForm(request.POST, book_club=book_club)
         if form.is_valid():
             user = form.cleaned_data["username"]
-            # Check demo isolation
-            check_can_add_member(request.user, user, book_club)  # type: ignore[arg-type]
-            book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
-            messages.success(request, f"{user.username} added to the book club!")
+            # Check demo isolation - show "user not found" to avoid leaking user existence
+            try:
+                check_can_add_member(request.user, user, book_club)  # type: ignore[arg-type]
+            except DemoIsolationError:
+                form.add_error("username", f"User '{user.username}' does not exist.")
+            else:
+                book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
+                messages.success(request, f"{user.username} added to the book club!")
 
         # Return partial update for datastar
         context = _build_full_page_context(request, book_club, membership)
@@ -1425,10 +1429,14 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
         form = AddMemberForm(request.POST, book_club=book_club)
         if form.is_valid():
             user = form.cleaned_data["username"]
-            # Check demo isolation
-            check_can_add_member(request.user, user, book_club)  # type: ignore[arg-type]
-            book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
-            messages.success(request, f"{user.username} added to the book club!")
+            # Check demo isolation - show "user not found" to avoid leaking user existence
+            try:
+                check_can_add_member(request.user, user, book_club)  # type: ignore[arg-type]
+            except DemoIsolationError:
+                form.add_error("username", f"User '{user.username}' does not exist.")
+            else:
+                book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
+                messages.success(request, f"{user.username} added to the book club!")
 
         # Return partial update for datastar
         context = _build_full_page_context(request, book_club, membership)
