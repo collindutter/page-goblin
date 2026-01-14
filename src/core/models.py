@@ -22,6 +22,8 @@ from django.db.models import BooleanField, Case, Count, Exists, F, OuterRef, Q, 
 from django.db.models.functions import Lower
 from django.utils import timezone
 
+from core.services.rcv import RCVResult, RCVRoundResult, RCVVoteTransfer
+
 if TYPE_CHECKING:
     from django.http import HttpRequest
 
@@ -3281,6 +3283,190 @@ class BookClubPoll(TimestampedModel):
 
         # Return the last remaining option
         return remaining_options.pop() if remaining_options else None
+
+    def calculate_ranked_choice_rounds(self) -> RCVResult | None:
+        """Calculate RCV winner with detailed round-by-round data for visualization.
+
+        Returns:
+            RCVResult with complete round data, or None if no votes.
+        """
+        # Get all votes with their ranked options
+        votes = list(self.votes.prefetch_related("vote_options__option").all())
+        if not votes:
+            return None
+
+        # Get all options as candidates
+        remaining_options = set(self.options.all())
+        total_ballots = len(votes)
+        majority_threshold = total_ballots / 2
+
+        rounds: list[RCVRoundResult] = []
+
+        round_number = 0
+        while len(remaining_options) > 1:
+            round_number += 1
+            round_result = self._calculate_rcv_round(votes, remaining_options, round_number, majority_threshold)
+            rounds.append(round_result)
+
+            if round_result.winner_option_id:
+                return RCVResult(
+                    winner_option_id=round_result.winner_option_id,
+                    rounds=rounds,
+                    total_ballots=total_ballots,
+                    exhausted_ballots=total_ballots - round_result.total_active_votes,
+                )
+
+            if round_result.eliminated_option_id:
+                # Find and remove the eliminated option
+                eliminated = next(opt for opt in remaining_options if opt.id == round_result.eliminated_option_id)
+                remaining_options.remove(eliminated)
+
+        # Only one option remains - it wins
+        if remaining_options:
+            final_winner = next(iter(remaining_options))
+            round_number += 1
+            active_votes = sum(1 for vote in votes if vote.vote_options.filter(option=final_winner).exists())
+            rounds.append(
+                RCVRoundResult(
+                    round_number=round_number,
+                    vote_counts={final_winner.id: active_votes},
+                    total_active_votes=active_votes,
+                    majority_threshold=majority_threshold,
+                    eliminated_option_id=None,
+                    winner_option_id=final_winner.id,
+                    transfers=[],
+                    is_tie_break=False,
+                )
+            )
+            return RCVResult(
+                winner_option_id=final_winner.id,
+                rounds=rounds,
+                total_ballots=total_ballots,
+                exhausted_ballots=total_ballots - active_votes,
+            )
+
+        return None
+
+    def _calculate_rcv_round(
+        self,
+        votes: list[BookClubPollVote],
+        remaining_options: set[BookClubPollOption],
+        round_number: int,
+        majority_threshold: float,
+    ) -> RCVRoundResult:
+        """Calculate a single round of instant-runoff voting.
+
+        Args:
+            votes: All votes in the poll.
+            remaining_options: Options still in contention.
+            round_number: Current round number.
+            majority_threshold: Votes needed for majority (total/2).
+
+        Returns:
+            RCVRoundResult with round outcome.
+        """
+        # Count first-choice votes for each remaining option
+        vote_counts: dict[BookClubPollOption, int] = dict.fromkeys(remaining_options, 0)
+        votes_for_option: dict[BookClubPollOption, list[BookClubPollVote]] = {opt: [] for opt in remaining_options}
+
+        active_votes = 0
+        for vote in votes:
+            top_choice = self._get_top_choice(vote, remaining_options)
+            if top_choice:
+                vote_counts[top_choice] += 1
+                votes_for_option[top_choice].append(vote)
+                active_votes += 1
+
+        # Check if any option has a majority
+        for option, count in vote_counts.items():
+            if count > majority_threshold:
+                return RCVRoundResult(
+                    round_number=round_number,
+                    vote_counts={opt.id: cnt for opt, cnt in vote_counts.items()},
+                    total_active_votes=active_votes,
+                    majority_threshold=majority_threshold,
+                    eliminated_option_id=None,
+                    winner_option_id=option.id,
+                    transfers=[],
+                    is_tie_break=False,
+                )
+
+        # No majority - find option to eliminate
+        min_votes = min(vote_counts.values())
+        options_to_eliminate = [opt for opt, cnt in vote_counts.items() if cnt == min_votes]
+
+        # Check if all remaining options are tied
+        if len(options_to_eliminate) == len(remaining_options):
+            tie_winner = min(remaining_options, key=lambda x: x.option_index)
+            return RCVRoundResult(
+                round_number=round_number,
+                vote_counts={opt.id: cnt for opt, cnt in vote_counts.items()},
+                total_active_votes=active_votes,
+                majority_threshold=majority_threshold,
+                eliminated_option_id=None,
+                winner_option_id=tie_winner.id,
+                transfers=[],
+                is_tie_break=True,
+            )
+
+        # Eliminate option with fewest votes (tie-break by option_index)
+        is_tie_break = len(options_to_eliminate) > 1
+        option_to_eliminate = min(options_to_eliminate, key=lambda x: x.option_index)
+
+        # Calculate vote transfers
+        transfers = self._calculate_vote_transfers(
+            votes_for_option[option_to_eliminate],
+            option_to_eliminate,
+            remaining_options - {option_to_eliminate},
+        )
+
+        return RCVRoundResult(
+            round_number=round_number,
+            vote_counts={opt.id: cnt for opt, cnt in vote_counts.items()},
+            total_active_votes=active_votes,
+            majority_threshold=majority_threshold,
+            eliminated_option_id=option_to_eliminate.id,
+            winner_option_id=None,
+            transfers=transfers,
+            is_tie_break=is_tie_break,
+        )
+
+    def _get_top_choice(
+        self, vote: BookClubPollVote, remaining_options: set[BookClubPollOption]
+    ) -> BookClubPollOption | None:
+        """Get the highest-ranked option still in contention for a vote."""
+        ranked = vote.vote_options.filter(option__in=remaining_options).order_by("rank")
+        if ranked.exists():
+            first = ranked.first()
+            if first and first.option:
+                return first.option
+        return None
+
+    def _calculate_vote_transfers(
+        self,
+        votes_to_transfer: list[BookClubPollVote],
+        from_option: BookClubPollOption,
+        remaining_options: set[BookClubPollOption],
+    ) -> list[RCVVoteTransfer]:
+        """Calculate how votes transfer after an option is eliminated."""
+        transfer_counts: dict[UUID | None, list[UUID]] = {}
+
+        for vote in votes_to_transfer:
+            next_choice = self._get_top_choice(vote, remaining_options)
+            to_id = next_choice.id if next_choice else None
+            if to_id not in transfer_counts:
+                transfer_counts[to_id] = []
+            transfer_counts[to_id].append(vote.user.id)
+
+        return [
+            RCVVoteTransfer(
+                from_option_id=from_option.id,
+                to_option_id=to_option_id,
+                vote_count=len(voter_ids),
+                voter_ids=voter_ids,
+            )
+            for to_option_id, voter_ids in transfer_counts.items()
+        ]
 
     def select_random_suggestors(self, selected_by: User) -> list[User]:
         """Randomly select members to suggest books for this poll (PICK_X type).

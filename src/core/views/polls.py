@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from uuid import UUID
 
+    from core.services.rcv import RCVResult
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
@@ -934,6 +936,80 @@ def _calculate_option_statistics(poll: BookClubPoll, winner: BookClubPollOption 
     return option_stats
 
 
+def _build_rcv_template_data(poll: BookClubPoll, rcv_result: RCVResult) -> dict:
+    """Convert RCV round data to template-friendly format.
+
+    Args:
+        poll: The poll with options
+        rcv_result: RCVResult from calculate_ranked_choice_rounds()
+
+    Returns:
+        Dictionary with rounds data and metadata for template rendering
+    """
+    options_by_id = {opt.id: opt for opt in poll.options.all()}
+    users_by_id = {user.id: user for user in User.objects.filter(id__in=_extract_voter_ids(rcv_result))}
+
+    rounds_data = []
+    for round_result in rcv_result.rounds:
+        # Sort vote counts by votes descending
+        sorted_counts = sorted(round_result.vote_counts.items(), key=lambda x: -x[1])
+
+        round_data = {
+            "round_number": round_result.round_number,
+            "vote_counts": [
+                {
+                    "option": options_by_id.get(opt_id),
+                    "votes": count,
+                    "percentage": (count / round_result.total_active_votes * 100)
+                    if round_result.total_active_votes > 0
+                    else 0,
+                }
+                for opt_id, count in sorted_counts
+                if opt_id in options_by_id
+            ],
+            "eliminated_option": options_by_id.get(round_result.eliminated_option_id),
+            "winner_option": options_by_id.get(round_result.winner_option_id),
+            "transfers": [
+                {
+                    "to_option": options_by_id.get(t.to_option_id),
+                    "vote_count": t.vote_count,
+                    "voters": [users_by_id.get(uid) for uid in t.voter_ids if uid in users_by_id],
+                }
+                for t in round_result.transfers
+            ],
+            "is_tie_break": round_result.is_tie_break,
+            "majority_threshold": round_result.majority_threshold,
+            "total_active_votes": round_result.total_active_votes,
+        }
+        rounds_data.append(round_data)
+
+    return {
+        "rounds": rounds_data,
+        "total_ballots": rcv_result.total_ballots,
+        "exhausted_ballots": rcv_result.exhausted_ballots,
+        "total_rounds": len(rounds_data),
+    }
+
+
+def _extract_voter_ids(rcv_result: RCVResult) -> set:
+    """Extract all voter IDs from RCV result for batch querying."""
+    voter_ids = set()
+    for round_result in rcv_result.rounds:
+        for transfer in round_result.transfers:
+            voter_ids.update(transfer.voter_ids)
+    return voter_ids
+
+
+def _get_rcv_rounds_data(poll: BookClubPoll) -> dict | None:
+    """Get RCV round-by-round data for closed ranked-choice polls."""
+    if not poll.is_closed() or poll.voting_type != BookClubPoll.VotingType.RANKED_CHOICE:
+        return None
+    rcv_result = poll.calculate_ranked_choice_rounds()
+    if not rcv_result:
+        return None
+    return _build_rcv_template_data(poll, rcv_result)
+
+
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
@@ -1009,6 +1085,9 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             total_votes = poll.votes.count()
 
         option_stats = _calculate_option_statistics(poll, winner, total_votes)
+
+    # Calculate RCV round-by-round data for visualization (ranked-choice polls only)
+    rcv_rounds_data = _get_rcv_rounds_data(poll)
 
     # Check voting eligibility
     # Type assertion: we know user is User since @login_required
@@ -1092,6 +1171,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "user_suggestions": user_suggestions,
             "suggestions_with_forms": suggestions_with_forms,
             "option_stats": option_stats,
+            "rcv_rounds_data": rcv_rounds_data,
         },
     )
 
