@@ -1,0 +1,53 @@
+{
+  "books": {
+    "Annihilation": {
+      "title": "Annihilation",
+      "author": "Jeff VanderMeer"
+    },
+    "Foe": {
+      "title": "Foe",
+      "author": "Iain Reid"
+    },
+    "Stoner": {
+      "title": "Stoner",
+      "author": "John Williams"
+    },
+    "Kill for Me Kill for You": {
+      "title": "Kill for Me Kill for You",
+      "author": "Steven Cavanagh"
+    },
+    "The Memory Police": {
+      "title": "The Memory Police",
+      "author": "Yōko Ogawa"
+    },
+    "Piranesi": {
+      "title": "Piranesi",
+      "author": "Susanna Clarke"
+    },
+    "Starter Villian": {
+      "title": "Starter Villain",
+      "author": "John Scalzi"
+    },
+    "AShortStayinHell": {
+      "title": "A Short Stay in Hell",
+      "author": "Steven L. Peck"
+    },
+    "the other valley": {
+      "title": "The Other Valley",
+      "author": "Scott Alexander Howard"
+    }
+  },
+  "users": {
+    "Van": "van",
+    "Hamid": "hamid",
+    "Maddi": "maddi.rode",
+    "Chelsea": "Chelsearmay",
+    "Omar": "OmarFR",
+    "Matt": "matt",
+    "Frankie": "Frankie",
+    "Ethan": "ethan",
+    "Michaela": "Michaela",
+    "Devon": "devon",
+    "Dani": "daniosulli"
+  }
+}
