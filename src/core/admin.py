@@ -304,3 +304,14 @@ class BookClubRatingAdmin(admin.ModelAdmin):
     search_fields = ["rated_by_user__username", "book__title", "book_club__name"]
     autocomplete_fields = ["book_club", "book", "rated_by_user"]
     readonly_fields = ["created_at"]
+
+
+@admin.register(models.UserFeedback)
+class UserFeedbackAdmin(admin.ModelAdmin):
+    """Admin interface for UserFeedback model."""
+
+    list_display = ["feedback_type", "user", "created_at", "email_sent"]
+    list_filter = ["feedback_type", "email_sent", "created_at"]
+    search_fields = ["user__username", "description"]
+    readonly_fields = ["created_at", "updated_at", "email_sent_at"]
+    date_hierarchy = "created_at"
