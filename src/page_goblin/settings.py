@@ -269,7 +269,7 @@ ACCOUNT_DEFAULT_HTTP_PROTOCOL = "http" if DEBUG else "https"
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]
 
 AUTHENTICATION_BACKENDS = [
-    # Demo auth backend - intercepts demo/demo123 credentials
+    # Demo auth backend - intercepts demo credentials and creates ephemeral sessions
     "demo.auth.DemoAuthBackend",
     # Needed to login by username in Django admin, regardless of `allauth`
     "django.contrib.auth.backends.ModelBackend",
