@@ -1,6 +1,6 @@
 """Authentication backend for demo sessions.
 
-Intercepts login attempts with demo credentials (demo/demo123) and creates
+Intercepts login attempts with demo credentials and creates
 isolated ephemeral demo sessions with pre-seeded data.
 """
 
@@ -22,13 +22,13 @@ logger = logging.getLogger(__name__)
 
 # Demo credentials
 DEMO_USERNAME = "demo"
-DEMO_PASSWORD = "demo123"  # noqa: S105
+DEMO_PASSWORD = "PageGoblin-Demo-2024!"  # noqa: S105
 
 
 class DemoAuthBackend(ModelBackend):
     """Authentication backend that creates ephemeral demo sessions.
 
-    When a user logs in with demo/demo123, this backend:
+    When a user logs in with demo credentials, this backend:
     1. Checks rate limiting (1 session per IP per minute)
     2. Creates a unique ephemeral demo user
     3. Clones pre-seeded demo data to that user
