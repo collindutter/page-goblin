@@ -102,6 +102,7 @@ INSTALLED_APPS = [
     "django.forms",
     # 1p
     "core",
+    "demo",
 ]
 
 MIDDLEWARE = [
