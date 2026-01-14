@@ -102,6 +102,17 @@ class User(AbstractUser):
         help_text="Profile picture (max 10MB upload, all image formats accepted)",
     )
 
+    # Demo session fields
+    is_demo = models.BooleanField(
+        default=False,
+        help_text="Whether this is an ephemeral demo user",
+    )
+    demo_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When this demo session expires (null for non-demo users)",
+    )
+
     def get_profile_picture_url(self) -> str | None:
         """Get the URL for the user's profile picture.
 
