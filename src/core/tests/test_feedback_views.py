@@ -134,7 +134,7 @@ class TestFeedbackView:
         """Test feedback is still saved even if email sending fails."""
         client.force_login(user)
 
-        with mock.patch("core.utils.send_feedback_email", return_value=False):
+        with mock.patch("core.views.home.send_feedback_email", return_value=False):
             response = client.post(
                 reverse("feedback"),
                 data={
@@ -171,7 +171,7 @@ class TestFeedbackView:
         """Test warning message is shown when email fails."""
         client.force_login(user)
 
-        with mock.patch("core.utils.send_feedback_email", return_value=False):
+        with mock.patch("core.views.home.send_feedback_email", return_value=False):
             response = client.post(
                 reverse("feedback"),
                 data={

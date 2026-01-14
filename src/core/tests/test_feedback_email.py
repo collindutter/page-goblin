@@ -145,7 +145,7 @@ class TestSendFeedbackEmail:
     def test_handles_screenshot_attachment_failure(self, feedback_with_screenshot):
         """Test email still sends if screenshot attachment fails."""
         # Mock the attach method to raise an exception when trying to read the file
-        with mock.patch("django.core.mail.EmailMultiAlternatives.attach", side_effect=Exception("Attachment error")):
+        with mock.patch("django.core.mail.EmailMultiAlternatives.attach", side_effect=OSError("Attachment error")):
             result = send_feedback_email(feedback_with_screenshot)
 
             # Email should still be sent (the exception is caught and logged)
