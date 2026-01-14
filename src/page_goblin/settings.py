@@ -44,6 +44,8 @@ env = environ.Env(
     R2_SECRET_ACCESS_KEY=(str, ""),
     R2_BUCKET_NAME=(str, ""),
     R2_PUBLIC_URL=(str, ""),
+    FEEDBACK_RECIPIENT_EMAILS=(list, ["ethan.harlig@gmail.com", "collindutter@gmail.com"]),
+    SITE_URL=(str, "http://localhost:8000"),
 )
 
 # Read .env file
@@ -343,6 +345,12 @@ ANYMAIL = {
     "MAILGUN_API_KEY": env("MAILGUN_API_KEY"),
     "MAILGUN_SENDER_DOMAIN": env("MAILGUN_SENDER_DOMAIN"),
 }
+
+# Feedback Configuration
+FEEDBACK_RECIPIENT_EMAILS = env("FEEDBACK_RECIPIENT_EMAILS")
+
+# Site URL for email links
+SITE_URL = env("SITE_URL")
 
 
 # Sentry error tracking
