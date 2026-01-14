@@ -744,6 +744,12 @@ class DemoDataGenerator:
 
         date_start = (now + timedelta(days=5)).date()
         date_end = (now + timedelta(days=12)).date()
+        # Generate selected_dates list (YYYY-MM-DD format) - required for time slot generation
+        selected_dates = []
+        current = date_start
+        while current <= date_end:
+            selected_dates.append(current.isoformat())
+            current += timedelta(days=1)
         # Use explicit times aligned to 15-minute increments
         time_start = dt_time(hour=18, minute=0)  # 6:00 PM
         time_end = dt_time(hour=21, minute=0)  # 9:00 PM
@@ -755,6 +761,7 @@ class DemoDataGenerator:
             created_by=members[1] if len(members) > 1 else self.demo_user,
             title=f"{book_club.name} - Next Meeting",
             description="When can everyone meet to discuss the book?",
+            selected_dates=selected_dates,
             date_start=date_start,
             date_end=date_end,
             time_start=time_start,
