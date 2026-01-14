@@ -31,9 +31,10 @@ from core.models import (
 # Constants for seeding probabilities and ranges
 SECOND_ADMIN_PROBABILITY = 0.5
 ACTIVE_POLL_PROBABILITY = 0.5
-UNRATED_BOOK_PROBABILITY = 0.1
+RATING_PROBABILITY = 0.80  # 80% chance other users rate a book
 EXTENSIVE_HISTORY_BOOK_COUNT = 12
 BAD_STANDING_PROBABILITY = 0.3
+HISTORY_MONTHS = 6
 
 
 class Command(BaseCommand):
@@ -226,17 +227,21 @@ class Command(BaseCommand):
                 members.insert(0, superuser)
 
         # Create 6-month history starting from 6 months ago
-        start_date = timezone.now() - timedelta(days=180)
+        start_date = timezone.now() - timedelta(days=HISTORY_MONTHS * 30)
         current_date = start_date
 
+        # Pick one cycle where superuser won't rate (1 per club)
+        num_cycles = 3
+        unrated_cycle = random.randint(0, num_cycles - 1)  # noqa: S311
+
         # Create 3 complete cycles
-        for cycle in range(3):
+        for cycle in range(num_cycles):
             current_date = self._create_book_cycle(
                 book_club=book_club,
                 members=members,
-                admin_user=admin_user,
                 start_date=current_date,
                 cycle_number=cycle + 1,
+                superuser_skips_rating=(cycle == unrated_cycle),
             )
 
         # Maybe add one more active poll or upcoming meeting
@@ -335,14 +340,17 @@ class Command(BaseCommand):
         # Create first rotation at the start
         rotation = self._create_rotation(book_club, admin_user)
 
+        # Pick one cycle where superuser won't rate (1 per club)
+        unrated_cycle = random.randint(0, EXTENSIVE_HISTORY_BOOK_COUNT - 1)  # noqa: S311
+
         # Create 12 complete book cycles (approximately one every 6 weeks)
         for cycle in range(EXTENSIVE_HISTORY_BOOK_COUNT):
             current_date = self._create_book_cycle(
                 book_club=book_club,
                 members=all_members,
-                admin_user=admin_user,
                 start_date=current_date,
                 cycle_number=cycle + 1,
+                superuser_skips_rating=(cycle == unrated_cycle),
             )
 
             # Every 4 cycles, simulate rotation completion and reset
@@ -497,14 +505,27 @@ class Command(BaseCommand):
         self,
         book_club: BookClub,
         members: list[User],
-        admin_user: User,
         start_date,  # noqa: ANN001
         cycle_number: int,
+        *,
+        superuser_skips_rating: bool = False,
     ) -> timezone.datetime:
         """Create one complete book cycle: poll -> book selection -> meeting -> ratings.
 
-        Returns the date after this cycle completes.
+        Args:
+            book_club: The book club.
+            members: List of member users.
+            start_date: Start date for this cycle.
+            cycle_number: The cycle number.
+            superuser_skips_rating: Whether superuser should skip rating this book.
+
+        Returns:
+            The date after this cycle completes.
         """
+        # Get admin user from book club
+        admin_membership = book_club.memberships.filter(is_admin=True).first()
+        admin_user = admin_membership.user if admin_membership else members[0]
+
         # 1. Create and close poll
         poll_created_date = start_date
         poll_closes_date = poll_created_date + timedelta(days=7)
@@ -545,7 +566,11 @@ class Command(BaseCommand):
 
             # 5. Add ratings after the meeting (if it's in the past)
             if meeting_date < timezone.now():
-                self._create_ratings_for_meeting(meeting, members)
+                self._create_ratings_for_meeting(
+                    meeting,
+                    members,
+                    superuser_skips_rating=superuser_skips_rating,
+                )
 
         # Return date after this cycle (meeting + buffer)
         return poll_closes_date + timedelta(days=random.randint(35, 49))  # noqa: S311
@@ -801,24 +826,39 @@ class Command(BaseCommand):
         self,
         meeting: Meeting,
         members: list[User],
+        *,
+        superuser_skips_rating: bool = False,
     ) -> None:
-        """Create ratings for a meeting (50-80% of members rate)."""
-        num_raters = random.randint(int(len(members) * 0.5), int(len(members) * 0.8))  # noqa: S311
-        raters = random.sample(members, num_raters)
+        """Create ratings for a meeting.
 
-        for rater in raters:
-            # 10% chance of marking as read but not rated
-            if random.random() < UNRATED_BOOK_PROBABILITY:  # noqa: S311
-                rating_value = None
+        Superuser rates all books except one per club (when superuser_skips_rating=True).
+        Other users have 80% chance of rating.
+
+        Args:
+            meeting: The meeting to create ratings for.
+            members: List of member users.
+            superuser_skips_rating: Whether superuser should skip rating this book.
+        """
+        for member in members:
+            # Determine if this user should rate
+            if member == self.superuser:
+                if superuser_skips_rating:
+                    continue
+                should_rate = True
             else:
-                # Generate realistic ratings (skewed toward 3-4)
-                rating_value = round(random.gauss(3.5, 0.75), 1)
-                rating_value = max(0.5, min(5.0, rating_value))  # Clamp to valid range
+                should_rate = random.random() < RATING_PROBABILITY  # noqa: S311
+
+            if not should_rate:
+                continue
+
+            # Generate realistic ratings (normal distribution around 3.5)
+            rating_value = round(random.gauss(3.5, 0.75), 1)
+            rating_value = max(0.5, min(5.0, rating_value))
 
             BookClubRating.objects.create(
                 book_club=meeting.book_club,
                 book=meeting.book,
-                rated_by_user=rater,
+                rated_by_user=member,
                 rating=rating_value,
             )
 
