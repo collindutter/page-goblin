@@ -366,6 +366,7 @@ vite.config.ts.timestamp-*
 ### Django ###
 
 __pycache__/
+media/
 mediafiles/
 staticfiles/
 
