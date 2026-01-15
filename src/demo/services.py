@@ -425,6 +425,10 @@ class DemoDataGenerator:
         # Members vote
         self._create_votes_for_poll(poll, members)
 
+        # Explicitly close the poll so RCV visualization works
+        poll.status = BookClubPoll.Status.CLOSED
+        poll.save(update_fields=["status"])
+
         # Set winner as current book
         winner_option = poll.calculate_winner()
         if not winner_option:
@@ -527,6 +531,9 @@ class DemoDataGenerator:
     ) -> None:
         """Create votes for a poll.
 
+        For RCV polls, creates varied ranking patterns to demonstrate
+        instant runoff elimination rounds.
+
         Args:
             poll: The poll to vote on.
             members: Member users.
@@ -536,14 +543,68 @@ class DemoDataGenerator:
         voters = random.sample(members, num_voters)
         poll_options = list(poll.options.all())
 
-        for voter in voters:
-            chosen_option = random.choice(poll_options)  # noqa: S311
+        is_rcv = poll.voting_type == BookClubPoll.VotingType.RANKED_CHOICE
+
+        for i, voter in enumerate(voters):
             vote = BookClubPollVote.objects.create(poll=poll, user=voter)
-            BookClubPollVoteOption.objects.create(
+
+            if is_rcv:
+                # Create varied RCV rankings for interesting elimination scenarios
+                self._create_rcv_vote_options(vote, poll_options, voter_index=i)
+            else:
+                # Standard voting: just pick one option
+                chosen_option = random.choice(poll_options)  # noqa: S311
+                BookClubPollVoteOption.objects.create(
+                    vote=vote,
+                    option=chosen_option,
+                    rank=1,
+                )
+
+    def _create_rcv_vote_options(
+        self,
+        vote: BookClubPollVote,
+        poll_options: list,
+        voter_index: int,
+    ) -> None:
+        """Create RCV vote options with varied ranking patterns.
+
+        Creates voting patterns that lead to interesting elimination scenarios:
+        - 60% rank all options
+        - 30% rank most options (leave 1-2 unranked)
+        - 10% rank only 1-2 options (potential exhausted ballot)
+
+        Args:
+            vote: The vote to add options to.
+            poll_options: List of poll options.
+            voter_index: Index of voter for distributing first choices.
+        """
+        # Vary how many options each voter ranks
+        ranking_depth_roll = random.random()  # noqa: S311
+        if ranking_depth_roll < 0.6:  # noqa: PLR2004
+            num_to_rank = len(poll_options)
+        elif ranking_depth_roll < 0.9:  # noqa: PLR2004
+            num_to_rank = max(len(poll_options) - random.randint(1, 2), 2)  # noqa: S311
+        else:
+            num_to_rank = random.randint(1, 2)  # noqa: S311
+
+        # Bias toward different options based on voter index to spread first-choice votes
+        shuffled_options = poll_options.copy()
+        preferred_idx = voter_index % len(poll_options)
+        preferred = shuffled_options.pop(preferred_idx)
+        random.shuffle(shuffled_options)
+        shuffled_options.insert(0, preferred)
+
+        # Create vote options with ranks
+        options_to_rank = shuffled_options[:num_to_rank]
+        vote_options = [
+            BookClubPollVoteOption(
                 vote=vote,
-                option=chosen_option,
-                rank=1,
+                option=opt,
+                rank=rank,
             )
+            for rank, opt in enumerate(options_to_rank, start=1)
+        ]
+        BookClubPollVoteOption.objects.bulk_create(vote_options)
 
     def _create_meeting(
         self,
