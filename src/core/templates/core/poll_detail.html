@@ -236,7 +236,7 @@
                         {# Expandable Header #}
                         <button type="button"
                                 class="flex gap-2 justify-between items-center p-4 w-full rounded-lg transition-colors bg-base-200 hover:bg-base-300"
-                                data-on-click="$rcvExpanded = !$rcvExpanded">
+                                data-on:click="$rcvExpanded = !$rcvExpanded">
                             <div class="flex gap-2 items-center">
                                 <i class="fa-solid fa-chart-line fa-lg text-primary"></i>
                                 <span class="font-semibold">Step Through the Voting Process</span>
@@ -347,21 +347,21 @@
                                 <button type="button"
                                         class="btn btn-outline btn-sm"
                                         data-attr-disabled="$currentRound === 0"
-                                        data-on-click="$currentRound = Math.max(0, $currentRound - 1)">
+                                        data-on:click="$currentRound = Math.max(0, $currentRound - 1)">
                                     <i class="fa-solid fa-chevron-left fa-sm"></i>
                                     Previous
                                 </button>
                                 <button type="button"
                                         class="btn btn-primary btn-sm"
                                         data-show="$currentRound < {{ rcv_rounds_data.total_rounds }}"
-                                        data-on-click="$currentRound = $currentRound + 1">
+                                        data-on:click="$currentRound = $currentRound + 1">
                                     Next Round
                                     <i class="fa-solid fa-chevron-right fa-sm"></i>
                                 </button>
                                 <button type="button"
                                         class="btn btn-ghost btn-sm"
                                         data-show="$currentRound === {{ rcv_rounds_data.total_rounds }}"
-                                        data-on-click="$currentRound = 0">
+                                        data-on:click="$currentRound = 0">
                                     <i class="fa-solid fa-rotate-left fa-sm"></i>
                                     Restart
                                 </button>
