@@ -229,6 +229,153 @@
                         </div>
                     </div>
                 {% endif %}
+                {# Interactive RCV Visualization #}
+                {% if rcv_rounds_data and rcv_rounds_data.total_rounds > 1 %}
+                    <div class="flex flex-col gap-3"
+                         data-signals="{rcvExpanded: false, currentRound: 0}">
+                        {# Expandable Header #}
+                        <button type="button"
+                                class="flex gap-2 justify-between items-center p-4 w-full rounded-lg transition-colors bg-base-200 hover:bg-base-300"
+                                data-on-click="$rcvExpanded = !$rcvExpanded">
+                            <div class="flex gap-2 items-center">
+                                <i class="fa-solid fa-chart-line fa-lg text-primary"></i>
+                                <span class="font-semibold">Step Through the Voting Process</span>
+                                <span class="badge badge-neutral">{{ rcv_rounds_data.total_rounds }} rounds</span>
+                            </div>
+                            <i class="transition-transform duration-200 fa-solid"
+                               data-class="{'fa-chevron-down': !$rcvExpanded, 'fa-chevron-up': $rcvExpanded, 'rotate-180': $rcvExpanded}"></i>
+                        </button>
+                        {# Expanded Content #}
+                        <div data-show="$rcvExpanded" class="flex flex-col gap-4">
+                            {# Progress Indicator #}
+                            <div class="flex gap-2 justify-center items-center">
+                                <span class="text-sm opacity-70">Round</span>
+                                <span class="font-mono text-lg font-bold"
+                                      data-text="$currentRound === 0 ? 'Start' : $currentRound">Start</span>
+                                <span class="text-sm opacity-70">of {{ rcv_rounds_data.total_rounds }}</span>
+                            </div>
+                            {# Vote Distribution Visualization #}
+                            <div class="p-4 rounded-lg bg-base-200">
+                                {# Initial State (Round 0) #}
+                                <div data-show="$currentRound === 0" class="text-center">
+                                    <p class="mb-3 opacity-70">
+                                        {{ rcv_rounds_data.total_ballots }} ballot{{ rcv_rounds_data.total_ballots|pluralize }} cast.
+                                        A book needs more than 50% to win.
+                                    </p>
+                                    <p class="text-sm">
+                                        Click <strong>Next Round</strong> to see how the voting unfolded.
+                                    </p>
+                                </div>
+                                {# Each Round #}
+                                {% for round in rcv_rounds_data.rounds %}
+                                    <div data-show="$currentRound === {{ round.round_number }}"
+                                         class="flex flex-col gap-3">
+                                        {# Round Header #}
+                                        <h4 class="font-semibold text-center">
+                                            Round {{ round.round_number }}
+                                            {% if round.winner_option %}<span class="badge badge-success">Winner Found!</span>{% endif %}
+                                            {% if round.is_tie_break and not round.winner_option %}<span class="badge badge-warning">Tie-break</span>{% endif %}
+                                        </h4>
+                                        {# Vote Bars #}
+                                        <div class="flex flex-col gap-2">
+                                            {% for item in round.vote_counts %}
+                                                {% if item.option %}
+                                                    <div class="flex flex-col gap-1">
+                                                        <div class="flex gap-2 justify-between items-center">
+                                                            <span class="text-sm font-medium truncate max-w-50 sm:max-w-none {% if round.eliminated_option and item.option.id == round.eliminated_option.id %} line-through opacity-50 {% elif round.winner_option and item.option.id == round.winner_option.id %} text-success font-bold {% endif %}">
+                                                                {{ item.option.book.title }}
+                                                            </span>
+                                                            <span class="text-sm whitespace-nowrap">{{ item.votes }} ({{ item.percentage|floatformat:1 }}%)</span>
+                                                        </div>
+                                                        <div class="overflow-hidden w-full h-4 rounded-full bg-base-300">
+                                                            <div class="h-4 rounded-full transition-all duration-500 {% if round.eliminated_option and item.option.id == round.eliminated_option.id %} bg-error {% elif round.winner_option and item.option.id == round.winner_option.id %} bg-success {% else %} bg-primary {% endif %}"
+                                                                 style="width: {{ item.percentage }}%"></div>
+                                                        </div>
+                                                    </div>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </div>
+                                        {# Elimination Info #}
+                                        {% if round.eliminated_option %}
+                                            <div class="p-3 rounded-lg border bg-error/10 border-error/30">
+                                                <div class="flex gap-2 items-center">
+                                                    <i class="fa-solid fa-circle-xmark text-error"></i>
+                                                    <span class="text-sm">
+                                                        <strong>{{ round.eliminated_option.book.title }}</strong> eliminated
+                                                        {% if round.is_tie_break %}<span class="ml-1 badge badge-xs badge-warning">via tie-break</span>{% endif %}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            {# Vote Transfers #}
+                                            {% if round.transfers %}
+                                                <div class="flex flex-col gap-2">
+                                                    <span class="text-xs font-semibold tracking-wide uppercase opacity-70">Vote Redistribution</span>
+                                                    {% for transfer in round.transfers %}
+                                                        <div class="flex gap-2 items-center text-sm">
+                                                            <i class="fa-solid fa-arrow-right fa-sm text-primary"></i>
+                                                            <span>
+                                                                {{ transfer.vote_count }} vote{{ transfer.vote_count|pluralize }}
+                                                                {% if transfer.to_option %}
+                                                                    → <strong>{{ transfer.to_option.book.title }}</strong>
+                                                                {% else %}
+                                                                    <span class="italic opacity-70">exhausted (no more ranked choices)</span>
+                                                                {% endif %}
+                                                            </span>
+                                                        </div>
+                                                    {% endfor %}
+                                                </div>
+                                            {% endif %}
+                                        {% endif %}
+                                        {# Winner Announcement #}
+                                        {% if round.winner_option %}
+                                            <div class="p-3 rounded-lg border bg-success/10 border-success/30">
+                                                <div class="flex gap-2 items-center">
+                                                    <i class="fa-solid fa-trophy text-success"></i>
+                                                    <span class="text-sm">
+                                                        <strong>{{ round.winner_option.book.title }}</strong>
+                                                        wins with majority!
+                                                        {% if round.is_tie_break %}<span class="ml-1 badge badge-xs badge-warning">via tie-break</span>{% endif %}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                            {# Navigation Controls #}
+                            <div class="flex gap-2 justify-center">
+                                <button type="button"
+                                        class="btn btn-outline btn-sm"
+                                        data-attr-disabled="$currentRound === 0"
+                                        data-on-click="$currentRound = Math.max(0, $currentRound - 1)">
+                                    <i class="fa-solid fa-chevron-left fa-sm"></i>
+                                    Previous
+                                </button>
+                                <button type="button"
+                                        class="btn btn-primary btn-sm"
+                                        data-show="$currentRound < {{ rcv_rounds_data.total_rounds }}"
+                                        data-on-click="$currentRound = $currentRound + 1">
+                                    Next Round
+                                    <i class="fa-solid fa-chevron-right fa-sm"></i>
+                                </button>
+                                <button type="button"
+                                        class="btn btn-ghost btn-sm"
+                                        data-show="$currentRound === {{ rcv_rounds_data.total_rounds }}"
+                                        data-on-click="$currentRound = 0">
+                                    <i class="fa-solid fa-rotate-left fa-sm"></i>
+                                    Restart
+                                </button>
+                            </div>
+                            {# Summary Stats #}
+                            {% if rcv_rounds_data.exhausted_ballots > 0 %}
+                                <div class="text-sm text-center opacity-70">
+                                    {{ rcv_rounds_data.exhausted_ballots }} ballot{{ rcv_rounds_data.exhausted_ballots|pluralize }}
+                                    exhausted (voter{{ rcv_rounds_data.exhausted_ballots|pluralize }} didn't rank all options)
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
             </div>
         {% endif %}
     {% elif poll.is_canceled %}

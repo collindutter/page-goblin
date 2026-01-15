@@ -43,6 +43,10 @@ VALID_RATINGS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]
 MINUTES_PER_HOUR = 60
 MINUTE_INCREMENT = 15
 
+# RCV voting depth thresholds (for seed data variety)
+RCV_RANK_ALL_THRESHOLD = 0.6  # 60% of voters rank all options
+RCV_RANK_MOST_THRESHOLD = 0.9  # 30% rank most, 10% rank few
+
 
 def _round_to_15_minutes(dt: datetime) -> datetime:
     """Round a datetime to the nearest 15-minute increment.
@@ -163,6 +167,15 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.SUCCESS(f"Created book club '{club.name}' with 6-month history"),
                 )
+
+            # Create a dedicated RCV-focused book club with closed poll history
+            rcv_club = self._create_rcv_focused_book_club(users, superuser)
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"Created book club '{rcv_club.name}' with ranked-choice voting history "
+                    f"(instant runoff elimination rounds)"
+                ),
+            )
 
             # Create attention items for superuser (polls, proposals, unrated meetings)
             if superuser:
@@ -418,6 +431,210 @@ class Command(BaseCommand):
             )
 
         return book_club
+
+    def _create_rcv_focused_book_club(
+        self,
+        users: list[User],
+        superuser: User | None = None,
+    ) -> BookClub:
+        """Create a book club that exclusively uses ranked-choice voting.
+
+        Features:
+        - All polls use RCV (instant runoff voting)
+        - Multiple closed polls with full voting history
+        - Demonstrates vote elimination and transfer scenarios
+
+        Args:
+            users: List of users to choose members from.
+            superuser: Optional superuser to add as member.
+
+        Returns:
+            The created BookClub.
+        """
+        # Use 5+ members for realistic RCV scenarios
+        available_users = [u for u in users if u != superuser]
+        random.shuffle(available_users)
+
+        # Use 70-90% of users
+        num_members = random.randint(int(len(available_users) * 0.7), int(len(available_users) * 0.9))  # noqa: S311
+        members = available_users[: max(num_members, 4)]  # At least 4 for interesting RCV
+
+        # Pick an admin (not superuser for this club - they're just a member)
+        admin_user = members[0]
+
+        # Create book club with a descriptive name
+        book_club = BookClub.objects.create_with_admin(
+            name="The Instant Runoff Readers",
+            admin_user=admin_user,
+        )
+
+        # Add superuser as a regular member
+        if superuser:
+            BookClubMembership.objects.create(
+                user=superuser,
+                book_club=book_club,
+                is_admin=False,
+            )
+
+        # Add remaining members
+        for member in members[1:]:
+            BookClubMembership.objects.create(
+                user=member,
+                book_club=book_club,
+                is_admin=False,
+            )
+
+        # Build full members list for voting
+        all_members = [admin_user, *members[1:]]
+        if superuser and superuser not in all_members:
+            all_members.insert(0, superuser)
+
+        # Create 4 closed RCV polls over the past 4 months
+        rcv_poll_count = 4
+        start_date = _round_to_15_minutes(timezone.now() - timedelta(days=120))  # ~4 months ago
+        current_date = start_date
+
+        for _ in range(rcv_poll_count):
+            poll_created_date = current_date
+            poll_closes_date = poll_created_date + timedelta(days=7)
+
+            # Create poll with 4-5 options for interesting elimination scenarios
+            poll = self._create_rcv_poll_with_options(
+                book_club=book_club,
+                admin_user=admin_user,
+                created_date=poll_created_date,
+                closes_date=poll_closes_date,
+                num_options=random.randint(4, 5),  # noqa: S311
+            )
+
+            # Create varied voting patterns for interesting RCV scenarios
+            self._create_rcv_votes_with_variety(poll, all_members)
+
+            # Explicitly close the poll
+            poll.status = BookClubPoll.Status.CLOSED
+            poll.save(update_fields=["status"])
+
+            # Set winner as current book
+            winner_option = poll.calculate_winner()
+            if winner_option:
+                book_club.set_current_book(
+                    book=winner_option.book,
+                    set_by_user=admin_user,
+                    poll=poll,
+                )
+
+                # Create meeting for the book
+                meeting_date = _round_to_15_minutes(poll_closes_date + timedelta(days=random.randint(14, 21)))  # noqa: S311
+                if meeting_date < timezone.now():
+                    self._create_meeting(
+                        book_club=book_club,
+                        book=winner_option.book,
+                        members=all_members,
+                        meeting_date=meeting_date,
+                    )
+
+            # Move to next cycle
+            current_date = poll_closes_date + timedelta(days=30)
+
+        return book_club
+
+    def _create_rcv_poll_with_options(
+        self,
+        book_club: BookClub,
+        admin_user: User,
+        created_date,  # noqa: ANN001
+        closes_date,  # noqa: ANN001
+        num_options: int,
+    ) -> BookClubPoll:
+        """Create an RCV poll with specified number of options."""
+        books_data = []
+        for i in range(num_options):
+            # Use more memorable book titles for the RCV demo club
+            title_templates = [
+                f"The {self.fake.word().title()} Chronicles",
+                f"{self.fake.word().title()} Rising",
+                f"The Last {self.fake.word().title()}",
+                f"A Tale of {self.fake.word().title()}",
+                f"The {self.fake.word().title()} Legacy",
+            ]
+            title = title_templates[i % len(title_templates)]
+            author = self.fake.name()
+            books_data.append({"title": title, "author": author})
+
+        opens_date = closes_date - timedelta(days=1)
+
+        poll = BookClubPoll.objects.create_with_books(
+            book_club=book_club,
+            owned_by_user=admin_user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_closes_at=closes_date,
+            books_data=books_data,
+            poll_opens_at=opens_date,
+        )
+
+        poll.created_at = created_date
+        poll.save(update_fields=["created_at"])
+
+        return poll
+
+    def _create_rcv_votes_with_variety(
+        self,
+        poll: BookClubPoll,
+        members: list[User],
+    ) -> None:
+        """Create RCV votes with varied ranking patterns.
+
+        Creates voting patterns that lead to interesting elimination scenarios:
+        - Some votes only rank a few options (to create exhausted ballots)
+        - Votes are distributed to trigger multiple elimination rounds
+        """
+        poll_options = list(poll.options.all())
+
+        # 80-95% of members vote (high participation for RCV)
+        num_voters = random.randint(int(len(members) * 0.8), int(len(members) * 0.95))  # noqa: S311
+        voters = random.sample(members, max(num_voters, 3))
+
+        for i, voter in enumerate(voters):
+            # Vary how many options each voter ranks
+            # 60% rank all, 30% rank most, 10% rank few (creates exhausted ballots)
+            ranking_depth_roll = random.random()  # noqa: S311
+            if ranking_depth_roll < RCV_RANK_ALL_THRESHOLD:
+                # Rank all options
+                num_to_rank = len(poll_options)
+            elif ranking_depth_roll < RCV_RANK_MOST_THRESHOLD:
+                # Rank most options (leave 1-2 unranked)
+                num_to_rank = max(len(poll_options) - random.randint(1, 2), 2)  # noqa: S311
+            else:
+                # Only rank 1-2 options (potential exhausted ballot)
+                num_to_rank = random.randint(1, 2)  # noqa: S311
+
+            # Create varied first-choice distribution to ensure multiple rounds
+            # Different voters favor different options
+            shuffled_options = poll_options.copy()
+
+            # Bias toward different options based on voter index
+            # This creates a spread of first-choice votes
+            preferred_idx = i % len(poll_options)
+            preferred = shuffled_options.pop(preferred_idx)
+            random.shuffle(shuffled_options)
+            shuffled_options.insert(0, preferred)
+
+            # Select options to rank
+            options_to_rank = shuffled_options[:num_to_rank]
+            option_ranks = {opt.id: rank for rank, opt in enumerate(options_to_rank, start=1)}
+
+            # Create vote directly (bypass active poll validation for seeding)
+            vote = BookClubPollVote.objects.create(poll=poll, user=voter)
+
+            vote_options = [
+                BookClubPollVoteOption(
+                    vote=vote,
+                    option_id=option_id,
+                    rank=rank,
+                )
+                for option_id, rank in option_ranks.items()
+            ]
+            BookClubPollVoteOption.objects.bulk_create(vote_options)
 
     def _create_rotation(
         self,
