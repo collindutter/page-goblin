@@ -43,10 +43,6 @@ VALID_RATINGS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]
 MINUTES_PER_HOUR = 60
 MINUTE_INCREMENT = 15
 
-# RCV voting depth thresholds (for seed data variety)
-RCV_RANK_ALL_THRESHOLD = 0.6  # 60% of voters rank all options
-RCV_RANK_MOST_THRESHOLD = 0.9  # 30% rank most, 10% rank few
-
 # Number of RCV polls with guaranteed scenarios (tie-break, multi-round)
 RCV_GUARANTEED_SCENARIO_POLLS = 2
 
@@ -597,11 +593,11 @@ class Command(BaseCommand):
         poll: BookClubPoll,
         members: list[User],
     ) -> None:
-        """Create RCV votes with varied ranking patterns.
+        """Create RCV votes where every voter ranks all options.
 
-        Creates voting patterns that lead to interesting elimination scenarios:
-        - Some votes only rank a few options (to create exhausted ballots)
-        - Votes are distributed to trigger multiple elimination rounds
+        Creates voting patterns that lead to interesting elimination scenarios
+        by distributing first-choice votes across options while ensuring every
+        voter ranks every option.
         """
         poll_options = list(poll.options.all())
 
@@ -610,19 +606,6 @@ class Command(BaseCommand):
         voters = random.sample(members, max(num_voters, 3))
 
         for i, voter in enumerate(voters):
-            # Vary how many options each voter ranks
-            # 60% rank all, 30% rank most, 10% rank few (creates exhausted ballots)
-            ranking_depth_roll = random.random()  # noqa: S311
-            if ranking_depth_roll < RCV_RANK_ALL_THRESHOLD:
-                # Rank all options
-                num_to_rank = len(poll_options)
-            elif ranking_depth_roll < RCV_RANK_MOST_THRESHOLD:
-                # Rank most options (leave 1-2 unranked)
-                num_to_rank = max(len(poll_options) - random.randint(1, 2), 2)  # noqa: S311
-            else:
-                # Only rank 1-2 options (potential exhausted ballot)
-                num_to_rank = random.randint(1, 2)  # noqa: S311
-
             # Create varied first-choice distribution to ensure multiple rounds
             # Different voters favor different options
             shuffled_options = poll_options.copy()
@@ -634,8 +617,8 @@ class Command(BaseCommand):
             random.shuffle(shuffled_options)
             shuffled_options.insert(0, preferred)
 
-            # Select options to rank
-            options_to_rank = shuffled_options[:num_to_rank]
+            # Rank ALL options (every voter ranks every option)
+            options_to_rank = shuffled_options
             option_ranks = {opt.id: rank for rank, opt in enumerate(options_to_rank, start=1)}
 
             # Create vote directly (bypass active poll validation for seeding)
@@ -658,9 +641,9 @@ class Command(BaseCommand):
     ) -> None:
         """Create votes that guarantee a tie-break scenario.
 
-        All options get the same number of first-choice votes, but one option
-        has more total mentions (appears in more rankings). This demonstrates
-        how the tie-breaker uses total mentions to pick the winner.
+        All options get the same number of first-choice votes (1 each),
+        and all voters rank all options. Since total mentions are equal,
+        the tie-break falls to option_index.
 
         Requires at least 4 members and exactly 4 poll options.
         """
@@ -668,19 +651,19 @@ class Command(BaseCommand):
         voters = members[:4] if len(members) >= 4 else members  # noqa: PLR2004
 
         # Create votes where each option gets exactly 1 first-choice vote
-        # But option index 1 appears as a backup choice on more ballots
+        # Every voter ranks ALL options
         vote_patterns = [
-            # Voter 0: ranks option 0 first, only ranks that one
-            {poll_options[0].id: 1},
-            # Voter 1: ranks option 1 first, also ranks option 2
-            {poll_options[1].id: 1, poll_options[2].id: 2},
-            # Voter 2: ranks option 2 first, also ranks options 1 and 3
-            {poll_options[2].id: 1, poll_options[1].id: 2, poll_options[3].id: 3},
-            # Voter 3: ranks option 3 first, also ranks option 1
-            {poll_options[3].id: 1, poll_options[1].id: 2},
+            # Voter 0: ranks option 0 first
+            {poll_options[0].id: 1, poll_options[1].id: 2, poll_options[2].id: 3, poll_options[3].id: 4},
+            # Voter 1: ranks option 1 first
+            {poll_options[1].id: 1, poll_options[2].id: 2, poll_options[3].id: 3, poll_options[0].id: 4},
+            # Voter 2: ranks option 2 first
+            {poll_options[2].id: 1, poll_options[1].id: 2, poll_options[0].id: 3, poll_options[3].id: 4},
+            # Voter 3: ranks option 3 first
+            {poll_options[3].id: 1, poll_options[0].id: 2, poll_options[1].id: 3, poll_options[2].id: 4},
         ]
-        # Result: Option 1 has 3 total mentions, others have 1-2
-        # All have 1 first-choice vote -> tie-break by mentions -> option 1 wins
+        # Result: All options have 1 first-choice vote and 4 total mentions
+        # Tie-break by option_index -> option 0 wins
 
         for voter, pattern in zip(voters, vote_patterns, strict=False):
             vote = BookClubPollVote.objects.create(poll=poll, user=voter)
@@ -697,7 +680,8 @@ class Command(BaseCommand):
         """Create votes that guarantee multiple elimination rounds.
 
         Distributes votes to ensure no option has a majority initially,
-        forcing elimination rounds with vote transfers.
+        forcing elimination rounds with vote transfers. Every voter ranks
+        all options.
 
         Requires at least 5 members and exactly 4 poll options.
         """
@@ -707,17 +691,18 @@ class Command(BaseCommand):
         # 5 voters, need >2.5 (3+) to win
         # Option 0: 2 first-choice votes
         # Option 1: 2 first-choice votes
-        # Option 2: 1 first-choice vote (will be eliminated first, transfers to option 0)
+        # Option 2: 1 first-choice vote (will be eliminated, transfers to option 0)
         # Option 3: 0 first-choice votes (eliminated immediately)
+        # Every voter ranks ALL 4 options
         vote_patterns = [
             # Voters 0-1: first choice option 0
-            {poll_options[0].id: 1, poll_options[1].id: 2, poll_options[2].id: 3},
-            {poll_options[0].id: 1, poll_options[2].id: 2},
+            {poll_options[0].id: 1, poll_options[1].id: 2, poll_options[2].id: 3, poll_options[3].id: 4},
+            {poll_options[0].id: 1, poll_options[2].id: 2, poll_options[3].id: 3, poll_options[1].id: 4},
             # Voters 2-3: first choice option 1
-            {poll_options[1].id: 1, poll_options[0].id: 2},
-            {poll_options[1].id: 1, poll_options[2].id: 2, poll_options[0].id: 3},
+            {poll_options[1].id: 1, poll_options[0].id: 2, poll_options[3].id: 3, poll_options[2].id: 4},
+            {poll_options[1].id: 1, poll_options[2].id: 2, poll_options[0].id: 3, poll_options[3].id: 4},
             # Voter 4: first choice option 2, transfers to option 0
-            {poll_options[2].id: 1, poll_options[0].id: 2, poll_options[1].id: 3},
+            {poll_options[2].id: 1, poll_options[0].id: 2, poll_options[1].id: 3, poll_options[3].id: 4},
         ]
         # Round 1: option 3 eliminated (0 votes)
         # Round 2: option 2 eliminated (1 vote), transfers to option 0
