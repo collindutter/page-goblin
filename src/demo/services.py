@@ -566,27 +566,17 @@ class DemoDataGenerator:
         poll_options: list,
         voter_index: int,
     ) -> None:
-        """Create RCV vote options with varied ranking patterns.
+        """Create RCV vote options where voter ranks ALL options.
 
-        Creates voting patterns that lead to interesting elimination scenarios:
-        - 60% rank all options
-        - 30% rank most options (leave 1-2 unranked)
-        - 10% rank only 1-2 options (potential exhausted ballot)
+        Creates voting patterns that lead to interesting elimination scenarios
+        by distributing first-choice votes across options while ensuring every
+        voter ranks every option.
 
         Args:
             vote: The vote to add options to.
             poll_options: List of poll options.
             voter_index: Index of voter for distributing first choices.
         """
-        # Vary how many options each voter ranks
-        ranking_depth_roll = random.random()  # noqa: S311
-        if ranking_depth_roll < 0.6:  # noqa: PLR2004
-            num_to_rank = len(poll_options)
-        elif ranking_depth_roll < 0.9:  # noqa: PLR2004
-            num_to_rank = max(len(poll_options) - random.randint(1, 2), 2)  # noqa: S311
-        else:
-            num_to_rank = random.randint(1, 2)  # noqa: S311
-
         # Bias toward different options based on voter index to spread first-choice votes
         shuffled_options = poll_options.copy()
         preferred_idx = voter_index % len(poll_options)
@@ -594,15 +584,14 @@ class DemoDataGenerator:
         random.shuffle(shuffled_options)
         shuffled_options.insert(0, preferred)
 
-        # Create vote options with ranks
-        options_to_rank = shuffled_options[:num_to_rank]
+        # Rank ALL options (every voter ranks every option)
         vote_options = [
             BookClubPollVoteOption(
                 vote=vote,
                 option=opt,
                 rank=rank,
             )
-            for rank, opt in enumerate(options_to_rank, start=1)
+            for rank, opt in enumerate(shuffled_options, start=1)
         ]
         BookClubPollVoteOption.objects.bulk_create(vote_options)
 
