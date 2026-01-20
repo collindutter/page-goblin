@@ -2876,7 +2876,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         owned_by_user: User,
         voting_type: str,
         poll_closes_at: models.DateTimeField,
-        books_data: list[dict[str, str]],
+        books_data: list[dict[str, Any]],
         poll_opens_at: datetime | None = None,
     ) -> BookClubPoll:
         """Create a poll with associated books and poll options.
@@ -2888,7 +2888,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
             owned_by_user: The admin user creating the poll.
             voting_type: Either 'standard' or 'ranked_choice'.
             poll_closes_at: When the poll closes.
-            books_data: List of dicts with 'title' and 'author' keys.
+            books_data: List of dicts with 'title', 'author', and optional 'suggested_by' (User) keys.
             poll_opens_at: When voting opens (defaults to now if not provided).
 
         Returns:
@@ -2916,6 +2916,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
                     poll=poll,
                     book=book,
                     option_index=index,
+                    added_by_user=book_data.get("suggested_by"),
                 )
 
         return poll

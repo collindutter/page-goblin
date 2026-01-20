@@ -557,7 +557,18 @@ class Command(BaseCommand):
         closes_date,  # noqa: ANN001
         num_options: int,
     ) -> BookClubPoll:
-        """Create an RCV poll with specified number of options."""
+        """Create an RCV poll with specified number of options.
+
+        Args:
+            book_club: The book club.
+            admin_user: The admin user creating the poll.
+            created_date: When the poll was created.
+            closes_date: When the poll closes.
+            num_options: Number of book options to create.
+        """
+        # Get members to cycle through as suggesters
+        members = list(book_club.members.all())
+
         books_data = []
         for i in range(num_options):
             # Use more memorable book titles for the RCV demo club
@@ -570,7 +581,10 @@ class Command(BaseCommand):
             ]
             title = title_templates[i % len(title_templates)]
             author = self.fake.name()
-            books_data.append({"title": title, "author": author})
+            book_entry: dict = {"title": title, "author": author}
+            if members:
+                book_entry["suggested_by"] = members[i % len(members)]
+            books_data.append(book_entry)
 
         opens_date = closes_date - timedelta(days=1)
 
@@ -918,11 +932,22 @@ class Command(BaseCommand):
         closes_date,  # noqa: ANN001
         voting_type: str,
     ) -> BookClubPoll:
-        """Create a poll with 3-5 book options."""
+        """Create a poll with 3-5 book options.
+
+        Args:
+            book_club: The book club.
+            admin_user: The admin user creating the poll.
+            created_date: When the poll was created.
+            closes_date: When the poll closes.
+            voting_type: The voting type for the poll.
+        """
+        # Get members to cycle through as suggesters
+        members = list(book_club.members.all())
+
         num_books = random.randint(3, 5)  # noqa: S311
         books_data = []
 
-        for _ in range(num_books):
+        for i in range(num_books):
             # Generate realistic book titles
             title_templates = [
                 f"The {self.fake.word().title()} of {self.fake.word().title()}",
@@ -933,7 +958,10 @@ class Command(BaseCommand):
             title = random.choice(title_templates)  # noqa: S311
             author = self.fake.name()
 
-            books_data.append({"title": title, "author": author})
+            book_entry: dict = {"title": title, "author": author}
+            if members:
+                book_entry["suggested_by"] = members[i % len(members)]
+            books_data.append(book_entry)
 
         # Opens 1 day before close to ensure opens_at < closes_at
         opens_date = closes_date - timedelta(days=1)
@@ -1288,11 +1316,17 @@ class Command(BaseCommand):
         selected_clubs = random.sample(book_clubs, num_polls)
 
         for book_club in selected_clubs:
+            # Get members to cycle through as suggesters
+            members = list(book_club.members.all())
+
             books_data = []
-            for _ in range(random.randint(3, 5)):  # noqa: S311
+            for i in range(random.randint(3, 5)):  # noqa: S311
                 title = f"The {self.fake.word().title()} of {self.fake.word().title()}"
                 author = self.fake.name()
-                books_data.append({"title": title, "author": author})
+                book_entry: dict = {"title": title, "author": author}
+                if members:
+                    book_entry["suggested_by"] = members[i % len(members)]
+                books_data.append(book_entry)
 
             poll_closes_at = _round_to_15_minutes(now + timedelta(days=random.randint(3, 7)))  # noqa: S311
 
