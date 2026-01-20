@@ -229,14 +229,6 @@
                         </div>
                     </div>
                 {% endif %}
-                {# Debug: RCV data status (remove after debugging) #}
-                {% if poll.voting_type == "ranked_choice" %}
-                    <div class="text-xs alert alert-warning">
-                        <span>DEBUG: rcv_rounds_data={{ rcv_rounds_data|yesno:"exists,None" }}
-                            {% if rcv_rounds_data %}, total_rounds={{ rcv_rounds_data.total_rounds }}{% endif %}
-                        </span>
-                    </div>
-                {% endif %}
                 {# Interactive RCV Visualization #}
                 {% if rcv_rounds_data and rcv_rounds_data.total_rounds >= 1 %}
                     <div class="flex flex-col gap-3"
