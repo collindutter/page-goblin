@@ -52,6 +52,8 @@ Usage:
                                 <img data-show="book.cover_url"
                                      data-attr:src="book.cover_url"
                                      data-attr:alt="book.title + ' cover'"
+                                     width="40"
+                                     height="56"
                                      class="object-cover w-full h-full rounded" />
                                 <div data-show="!book.cover_url"
                                      class="flex justify-center items-center w-full h-full rounded bg-base-300">
@@ -102,6 +104,8 @@ Usage:
                 <img data-show="$selectedBook?.cover_url"
                      data-attr:src="$selectedBook?.cover_url"
                      data-attr:alt="($selectedBook?.title || '') + ' cover'"
+                     width="64"
+                     height="96"
                      class="object-cover w-full h-full rounded shadow" />
                 <div data-show="!$selectedBook?.cover_url"
                      class="flex justify-center items-center w-full h-full rounded bg-base-300">
