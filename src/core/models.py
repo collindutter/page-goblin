@@ -2798,6 +2798,12 @@ class Book(models.Model):
     author = models.CharField(max_length=255)
     url = models.URLField(blank=True, max_length=500)
 
+    # Open Library metadata (all optional for manual entry fallback)
+    open_library_key = models.CharField(max_length=50, blank=True)
+    cover_id = models.PositiveIntegerField(null=True, blank=True)
+    page_count = models.PositiveIntegerField(null=True, blank=True)
+    first_publish_year = models.PositiveIntegerField(null=True, blank=True)
+
     def __str__(self) -> str:
         """Return string representation."""
         if self.author:
@@ -2816,6 +2822,28 @@ class Book(models.Model):
         parsed = urllib.parse.urlparse(self.url)
         hostname = parsed.hostname or ""
         return hostname.removeprefix("www.")
+
+    @property
+    def cover_url_small(self) -> str:
+        """Return small cover image URL from Open Library.
+
+        Returns:
+            The cover URL for small size, or empty string if no cover_id.
+        """
+        if not self.cover_id:
+            return ""
+        return f"https://covers.openlibrary.org/b/id/{self.cover_id}-S.jpg"
+
+    @property
+    def cover_url_medium(self) -> str:
+        """Return medium cover image URL from Open Library.
+
+        Returns:
+            The cover URL for medium size, or empty string if no cover_id.
+        """
+        if not self.cover_id:
+            return ""
+        return f"https://covers.openlibrary.org/b/id/{self.cover_id}-M.jpg"
 
 
 class BookClubPollQuerySet(models.QuerySet):
