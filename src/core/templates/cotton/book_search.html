@@ -101,6 +101,6 @@
             Back to search
         </button>
     </div>
-    {# Form fields slot - shown in manual mode only #}
-    <div data-show="$manualMode">{{ slot }}</div>
+    {# Form fields slot - visible in manual mode, invisible but in DOM otherwise for form submission #}
+    <div data-class="{'invisible h-0 overflow-hidden': !$manualMode}">{{ slot }}</div>
 </div>
