@@ -495,3 +495,90 @@ class TestGlobalUserRankingView:
 
         assert response.status_code == HTTPStatus.OK
         assert len(response.context["rankings"]) == 0
+
+
+# ============================================================================
+# Global Ranking Cleanup on Club Delete Tests
+# ============================================================================
+
+
+@pytest.mark.django_db
+class TestGlobalRankingCleanupOnClubDelete:
+    """Tests for global ranking cleanup when a book club is deleted."""
+
+    def test_club_delete_removes_orphaned_book_from_global_comparison(self, user, book_club, book, second_book):
+        """Deleting a club removes global comparisons for orphaned books."""
+        # Rate both books and create global comparison
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=8)
+        BookClubRating.objects.create(book_club=book_club, book=second_book, rated_by_user=user, rating=7)
+        GlobalBookComparison.objects.record_comparison(user, book, second_book)
+
+        book_club.delete()
+
+        assert GlobalBookComparison.objects.for_user(user).count() == 0
+
+    def test_club_delete_preserves_book_rated_in_other_club(self, user, book_club, book, second_book):
+        """Books rated in other clubs remain in global rankings."""
+        other_club = BookClub.objects.create(name="Other Club")
+
+        # Rate book in both clubs, second_book only in book_club
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=8)
+        BookClubRating.objects.create(book_club=other_club, book=book, rated_by_user=user, rating=9)
+        BookClubRating.objects.create(book_club=book_club, book=second_book, rated_by_user=user, rating=7)
+
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        GlobalBookRanking.objects.create(user=user, book=second_book, position=2)
+
+        book_club.delete()
+
+        # book should remain, second_book should be removed
+        assert GlobalBookRanking.objects.filter(user=user, book=book).exists()
+        assert not GlobalBookRanking.objects.filter(user=user, book=second_book).exists()
+
+    def test_club_delete_rebuilds_rankings(self, user, book_club, book, second_book):
+        """Rankings are rebuilt after orphaned books are removed."""
+        third_book = Book.objects.create(title="Third Book")
+        other_club = BookClub.objects.create(name="Other Club")
+
+        # book rated in other_club, second_book and third_book only in book_club
+        BookClubRating.objects.create(book_club=other_club, book=book, rated_by_user=user, rating=9)
+        BookClubRating.objects.create(book_club=book_club, book=second_book, rated_by_user=user, rating=8)
+        BookClubRating.objects.create(book_club=book_club, book=third_book, rated_by_user=user, rating=7)
+
+        # Create comparison: book > second_book > third_book
+        GlobalBookComparison.objects.record_comparison(user, book, second_book)
+        GlobalBookComparison.objects.record_comparison(user, second_book, third_book)
+        GlobalBookRanking.objects.rebuild_from_comparisons(user)
+
+        book_club.delete()
+
+        # Only book should remain with position 1
+        rankings = list(GlobalBookRanking.objects.filter(user=user))
+        assert len(rankings) == 1
+        assert rankings[0].book == book
+        assert rankings[0].position == 1
+
+    def test_club_delete_removes_orphaned_comparison_sessions(self, user, book_club, book):
+        """Active global comparison sessions for orphaned books are deleted."""
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=8)
+        GlobalComparisonSession.objects.create(user=user, book_to_rank=book, search_state={"low": 0, "high": 0})
+
+        book_club.delete()
+
+        assert not GlobalComparisonSession.objects.filter(user=user).exists()
+
+    def test_club_delete_handles_empty_club(self, book_club):
+        """Deleting a club with no ratings doesn't error."""
+        book_club.delete()  # Should not raise
+
+    def test_club_delete_handles_multiple_users(self, user, other_user, book_club, book):
+        """Cleanup works correctly for multiple users in the club."""
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=8)
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=other_user, rating=7)
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        GlobalBookRanking.objects.create(user=other_user, book=book, position=1)
+
+        book_club.delete()
+
+        assert not GlobalBookRanking.objects.filter(user=user).exists()
+        assert not GlobalBookRanking.objects.filter(user=other_user).exists()

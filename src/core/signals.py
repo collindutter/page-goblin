@@ -9,12 +9,22 @@ book clubs are deleted or when images are replaced.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import TYPE_CHECKING
 
+from django.db.models import Q
 from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 from django.dispatch import receiver
 
-from core.models import BookClub, BookClubMembership, User
+from core.models import (
+    BookClub,
+    BookClubMembership,
+    BookClubRating,
+    GlobalBookComparison,
+    GlobalBookRanking,
+    GlobalComparisonSession,
+    User,
+)
 from core.permissions import (
     assign_admin_permissions,
     assign_member_permissions,
@@ -156,3 +166,67 @@ def delete_old_club_picture_on_update(
     # If club picture changed and old one exists, delete it
     if old_instance.club_picture and old_instance.club_picture != instance.club_picture:
         old_instance.club_picture.delete(save=False)
+
+
+@receiver(pre_delete, sender=BookClub)
+def cleanup_global_rankings_on_club_delete(
+    sender: type[BookClub],  # noqa: ARG001
+    instance: BookClub,
+    **kwargs: Any,  # noqa: ANN401, ARG001
+) -> None:
+    """Clean up orphaned global ranking data when a book club is deleted.
+
+    For each user who had ratings in this club, find books they rated ONLY
+    in this club (not in any other club) and remove them from global rankings.
+
+    Args:
+        sender: The model class (BookClub).
+        instance: The book club instance being deleted.
+        **kwargs: Additional signal arguments.
+    """
+    # Get all ratings in this club, grouped by user
+    ratings = BookClubRating.objects.filter(
+        book_club=instance,
+        rating__isnull=False,
+    ).values("rated_by_user_id", "book_id")
+
+    users_books_in_club: dict = defaultdict(set)
+    for rating in ratings:
+        users_books_in_club[rating["rated_by_user_id"]].add(rating["book_id"])
+
+    if not users_books_in_club:
+        return  # No ratings to clean up
+
+    users_to_rebuild = []
+
+    for user_id, club_books in users_books_in_club.items():
+        # Find books rated in OTHER clubs
+        other_club_books = set(
+            BookClubRating.objects.filter(
+                rated_by_user_id=user_id,
+                rating__isnull=False,
+            )
+            .exclude(book_club=instance)
+            .values_list("book_id", flat=True)
+        )
+
+        # Orphaned = books only rated in this club
+        orphaned_books = club_books - other_club_books
+
+        if orphaned_books:
+            # Delete comparisons where orphaned book is winner or loser
+            GlobalBookComparison.objects.filter(user_id=user_id).filter(
+                Q(winner_id__in=orphaned_books) | Q(loser_id__in=orphaned_books)
+            ).delete()
+
+            # Delete rankings for orphaned books
+            GlobalBookRanking.objects.filter(user_id=user_id, book_id__in=orphaned_books).delete()
+
+            # Delete active sessions for orphaned books
+            GlobalComparisonSession.objects.filter(user_id=user_id, book_to_rank_id__in=orphaned_books).delete()
+
+            users_to_rebuild.append(user_id)
+
+    # Rebuild rankings for affected users
+    for user in User.objects.filter(id__in=users_to_rebuild):
+        GlobalBookRanking.objects.rebuild_from_comparisons(user)
