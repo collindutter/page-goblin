@@ -66,7 +66,7 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
 
     Includes all fields from BookClubCreateForm plus optional configuration for:
     - Club picture
-    - Voting permissions and poll suggestor settings
+    - Voting permissions and poll suggester settings
     - Rotation and rating scale preferences
     """
 
@@ -121,10 +121,10 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
         help_text="Total number of recent books to consider",
     )
     poll_suggestor_type = forms.ChoiceField(
-        choices=BookClubConfiguration.PollSuggestorType.choices,
+        choices=BookClubConfiguration.PollSuggesterType.choices,
         required=False,
-        initial=BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED,
-        label="Book Poll Suggestor Type",
+        initial=BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED,
+        label="Book Poll Suggester Type",
         widget=forms.RadioSelect(),
         help_text="Choose who can add options to book polls",
     )
@@ -190,7 +190,7 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
         return file
 
     def clean(self) -> dict[str, Any]:
-        """Validate the voting permission and poll suggestor configuration.
+        """Validate the voting permission and poll suggester configuration.
 
         Returns:
             The cleaned form data.
@@ -222,8 +222,8 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
         poll_suggestor_type = cleaned_data.get("poll_suggestor_type")
         poll_suggestor_x_value = cleaned_data.get("poll_suggestor_x")
 
-        if poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X and poll_suggestor_x_value is None:
-            msg = "Number of members (X) is required for 'Pick X Members' book poll suggestor type."
+        if poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X and poll_suggestor_x_value is None:
+            msg = "Number of members (X) is required for 'Pick X Members' book poll suggester type."
             raise ValidationError(msg)
 
         return cleaned_data
@@ -1495,11 +1495,11 @@ class UserProfileForm(forms.Form):
 
 
 class VotingPollsConfigForm(forms.Form):
-    """Form for configuring voting permissions and poll suggestor settings for a book club.
+    """Form for configuring voting permissions and poll suggester settings for a book club.
 
     Validates that X and Y values are provided when read_x_of_y type is selected,
     and that X is not greater than Y. Also validates that X value is provided when
-    pick_x poll suggestor type is selected.
+    pick_x poll suggester type is selected.
     """
 
     voting_permission_type = forms.ChoiceField(
@@ -1539,10 +1539,10 @@ class VotingPollsConfigForm(forms.Form):
         help_text="Total number of recent books to consider",
     )
     poll_suggestor_type = forms.ChoiceField(
-        choices=BookClubConfiguration.PollSuggestorType.choices,
+        choices=BookClubConfiguration.PollSuggesterType.choices,
         required=True,
-        label="Book Poll Suggestor Type",
-        error_messages={"required": "Book poll suggestor type is required."},
+        label="Book Poll Suggester Type",
+        error_messages={"required": "Book poll suggester type is required."},
         widget=forms.RadioSelect(),
         help_text="Choose who can add options to book polls",
     )
@@ -1575,10 +1575,10 @@ class VotingPollsConfigForm(forms.Form):
         help_text="Prevent members in bad standing from suggesting books for book polls",
     )
     suggestor_permission_type = forms.ChoiceField(
-        choices=BookClubConfiguration.SuggestorPermissionType.choices,
+        choices=BookClubConfiguration.SuggesterPermissionType.choices,
         required=True,
-        label="Suggestor Permission Type",
-        error_messages={"required": "Suggestor permission type is required."},
+        label="Suggester Permission Type",
+        error_messages={"required": "Suggester permission type is required."},
         widget=forms.RadioSelect(),
         help_text="Choose reading requirements for suggesting books in polls",
     )
@@ -1612,7 +1612,7 @@ class VotingPollsConfigForm(forms.Form):
     )
 
     def clean(self) -> dict[str, Any]:
-        """Validate the voting permission and poll suggestor configuration.
+        """Validate the voting permission and poll suggester configuration.
 
         Returns:
             The cleaned form data.
@@ -1644,23 +1644,23 @@ class VotingPollsConfigForm(forms.Form):
         poll_suggestor_type = cleaned_data.get("poll_suggestor_type")
         poll_suggestor_x_value = cleaned_data.get("poll_suggestor_x")
 
-        if poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X and poll_suggestor_x_value is None:
-            msg = "Number of members (X) is required for 'Pick X Members' book poll suggestor type."
+        if poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X and poll_suggestor_x_value is None:
+            msg = "Number of members (X) is required for 'Pick X Members' book poll suggester type."
             raise ValidationError(msg)
 
-        # Validate suggestor reading permissions
-        suggestor_perm_type = cleaned_data.get("suggestor_permission_type")
-        suggestor_x = cleaned_data.get("suggestor_permission_x")
-        suggestor_y = cleaned_data.get("suggestor_permission_y")
+        # Validate suggester reading permissions
+        suggester_perm_type = cleaned_data.get("suggestor_permission_type")
+        suggester_x = cleaned_data.get("suggestor_permission_x")
+        suggester_y = cleaned_data.get("suggestor_permission_y")
 
-        if suggestor_perm_type in [
-            BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y,
-            BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y,
+        if suggester_perm_type in [
+            BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y,
+            BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y,
         ]:
-            if suggestor_x is None or suggestor_y is None:
-                msg = "Both X and Y values are required for this suggestor permission type."
+            if suggester_x is None or suggester_y is None:
+                msg = "Both X and Y values are required for this suggester permission type."
                 raise ValidationError(msg)
-            if suggestor_x > suggestor_y:
+            if suggester_x > suggester_y:
                 msg = "Books read (X) cannot be greater than total books (Y)."
                 raise ValidationError(msg)
 
@@ -1686,8 +1686,8 @@ class PreferencesConfigForm(forms.Form):
     )
 
 
-class PollSuggestorSelectionForm(forms.Form):
-    """Form for CSRF protection when selecting poll suggestors for PICK_X polls.
+class PollSuggesterSelectionForm(forms.Form):
+    """Form for CSRF protection when selecting poll suggesters for PICK_X polls.
 
     Selection mode and member selection are now managed in session state via DataStar.
     This form only provides CSRF protection for the final submission.
