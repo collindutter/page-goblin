@@ -1,0 +1,157 @@
+<c-vars title_input_id="" author_input_id="" url_input_id="" open_library_key_input_id="" cover_id_input_id="" page_count_input_id="" first_publish_year_input_id="" search_url="{% url 'book_search' %}" />
+{# Book search autocomplete component using Open Library API #}
+{#
+Usage:
+<c-book-search title_input_id="id_title" author_input_id="id_author" open_library_key_input_id="id_open_library_key" cover_id_input_id="id_cover_id" page_count_input_id="id_page_count" first_publish_year_input_id="id_first_publish_year">
+    {{ form.title.as_field_group }}
+    {{ form.author.as_field_group }}
+    ...
+</c-book-search>
+#}
+<div class="flex flex-col gap-3"
+     data-signals="{ bookQuery: '', bookResults: [], isSearching: false, showResults: false, selectedBook: null, manualMode: false }">
+    {# Search mode - shown when not in manual mode and no book selected #}
+    <div data-show="!$manualMode && !$selectedBook"
+         class="flex flex-col gap-2">
+        {# Search input #}
+        <div class="relative">
+            <label class="floating-label">
+                <span>Search for a book</span>
+                <input type="text"
+                       class="pr-10 w-full input input-bordered"
+                       placeholder="Search by title or author..."
+                       data-model="bookQuery"
+                       data-on:input__debounce.300ms=" if ($bookQuery.length >= 2) { $isSearching = true; $showResults = true; fetch('{{ search_url }}?q=' + encodeURIComponent($bookQuery)) .then(r => r.json()) .then(data => { $bookResults = data.results || []; $isSearching = false; }) .catch(() => { $bookResults = []; $isSearching = false; }); } else { $bookResults = []; $showResults = false; } "
+                       data-on:focus="$bookQuery.length >= 2 && ($showResults = true)"
+                       data-on:blur__debounce.200ms="$showResults = false"
+                       autocomplete="off" />
+            </label>
+            {# Loading indicator #}
+            <div data-show="$isSearching"
+                 class="absolute right-3 top-1/2 -translate-y-1/2">
+                <span class="loading loading-spinner loading-sm"></span>
+            </div>
+            {# Search icon when not loading #}
+            <div data-show="!$isSearching"
+                 class="absolute right-3 top-1/2 opacity-50 -translate-y-1/2">
+                <i class="fa-solid fa-magnifying-glass"></i>
+            </div>
+        </div>
+        {# Results dropdown #}
+        <div data-show="$showResults && ($bookResults.length > 0 || ($bookQuery.length >= 2 && !$isSearching))"
+             class="overflow-y-auto max-h-80 rounded-lg border shadow-lg bg-base-100 border-base-300">
+            {# Results list #}
+            <ul class="p-2 menu" data-show="$bookResults.length > 0">
+                <template data-for="(book, index) in $bookResults">
+                    <li>
+                        <button type="button"
+                                class="flex gap-3 items-center"
+                                data-on:mousedown__prevent=" $selectedBook = book; $showResults = false; $bookQuery = '';  // Populate hidden form fields const titleInput = document.getElementById('{{ title_input_id }}'); const authorInput = document.getElementById('{{ author_input_id }}'); const urlInput = document.getElementById('{{ url_input_id }}'); const olKeyInput = document.getElementById('{{ open_library_key_input_id }}'); const coverIdInput = document.getElementById('{{ cover_id_input_id }}'); const pageCountInput = document.getElementById('{{ page_count_input_id }}'); const yearInput = document.getElementById('{{ first_publish_year_input_id }}');  if (titleInput) titleInput.value = book.title || ''; if (authorInput) authorInput.value = book.author || ''; if (olKeyInput) olKeyInput.value = book.open_library_key || ''; if (coverIdInput) coverIdInput.value = book.cover_id || ''; if (pageCountInput) pageCountInput.value = book.page_count || ''; if (yearInput) yearInput.value = book.first_publish_year || ''; ">
+                            {# Cover image or placeholder #}
+                            <div class="w-10 h-14 shrink-0">
+                                <img data-show="book.cover_url"
+                                     data-attr:src="book.cover_url"
+                                     data-attr:alt="book.title + ' cover'"
+                                     class="object-cover w-full h-full rounded" />
+                                <div data-show="!book.cover_url"
+                                     class="flex justify-center items-center w-full h-full rounded bg-base-300">
+                                    <i class="fa-solid fa-book text-base-content/30"></i>
+                                </div>
+                            </div>
+                            {# Book info #}
+                            <div class="flex-1 min-w-0 text-left">
+                                <div class="font-medium truncate" data-text="book.title"></div>
+                                <div class="text-sm opacity-70 truncate"
+                                     data-text="book.author || 'Unknown author'"></div>
+                                <div data-show="book.first_publish_year"
+                                     class="text-xs opacity-50"
+                                     data-text="book.first_publish_year"></div>
+                            </div>
+                        </button>
+                    </li>
+                </template>
+            </ul>
+            {# No results message #}
+            <div data-show="$bookResults.length === 0 && $bookQuery.length >= 2 && !$isSearching"
+                 class="p-4 text-sm text-center opacity-70">
+                No books found for "<span data-text="$bookQuery"></span>"
+            </div>
+            {# Manual entry option - always shown at bottom #}
+            <div class="p-2 border-t border-base-300">
+                <button type="button"
+                        class="flex gap-2 items-center p-2 w-full text-sm rounded hover:bg-base-200"
+                        data-on:mousedown__prevent="$manualMode = true; $showResults = false; $bookQuery = ''">
+                    <i class="opacity-70 fa-solid fa-pen-to-square"></i>
+                    <span>Can't find it? Enter manually</span>
+                </button>
+            </div>
+        </div>
+        {# Quick manual entry link when not searching #}
+        <div data-show="!$showResults && $bookQuery.length < 2" class="text-sm">
+            <button type="button"
+                    class="link link-primary"
+                    data-on:click="$manualMode = true">Or enter book details manually</button>
+        </div>
+    </div>
+    {# Selected book display #}
+    <div data-show="$selectedBook && !$manualMode"
+         class="p-4 rounded-lg border bg-base-200 border-base-300">
+        <div class="flex gap-4 items-start">
+            {# Cover #}
+            <div class="w-16 h-24 shrink-0">
+                <img data-show="$selectedBook?.cover_url"
+                     data-attr:src="$selectedBook?.cover_url"
+                     data-attr:alt="($selectedBook?.title || '') + ' cover'"
+                     class="object-cover w-full h-full rounded shadow" />
+                <div data-show="!$selectedBook?.cover_url"
+                     class="flex justify-center items-center w-full h-full rounded bg-base-300">
+                    <i class="fa-solid fa-book fa-2x text-base-content/30"></i>
+                </div>
+            </div>
+            {# Info #}
+            <div class="flex-1 min-w-0">
+                <h4 class="text-lg font-semibold" data-text="$selectedBook?.title || ''"></h4>
+                <p class="opacity-70"
+                   data-text="$selectedBook?.author ? 'by ' + $selectedBook.author : ''"></p>
+                <div class="flex flex-wrap gap-2 mt-2">
+                    <span data-show="$selectedBook?.first_publish_year"
+                          class="badge badge-ghost badge-sm"
+                          data-text="$selectedBook?.first_publish_year || ''"></span>
+                    <span data-show="$selectedBook?.page_count"
+                          class="badge badge-ghost badge-sm"
+                          data-text="($selectedBook?.page_count || '') + ' pages'"></span>
+                </div>
+            </div>
+            {# Clear button #}
+            <button type="button"
+                    class="btn btn-ghost btn-sm btn-circle"
+                    data-on:click=" $selectedBook = null; // Clear hidden form fields const titleInput = document.getElementById('{{ title_input_id }}'); const authorInput = document.getElementById('{{ author_input_id }}'); const olKeyInput = document.getElementById('{{ open_library_key_input_id }}'); const coverIdInput = document.getElementById('{{ cover_id_input_id }}'); const pageCountInput = document.getElementById('{{ page_count_input_id }}'); const yearInput = document.getElementById('{{ first_publish_year_input_id }}');  if (titleInput) titleInput.value = ''; if (authorInput) authorInput.value = ''; if (olKeyInput) olKeyInput.value = ''; if (coverIdInput) coverIdInput.value = ''; if (pageCountInput) pageCountInput.value = ''; if (yearInput) yearInput.value = ''; "
+                    title="Clear selection">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        {# Optional URL field shown below selected book #}
+        <div class="pt-3 mt-3 border-t border-base-300">
+            <label class="floating-label">
+                <span>Book URL (optional)</span>
+                <input type="url"
+                       id="{{ url_input_id }}"
+                       name="url"
+                       class="w-full input input-bordered input-sm"
+                       placeholder="Link to Goodreads, Amazon, etc." />
+            </label>
+        </div>
+    </div>
+    {# Manual entry mode header #}
+    <div data-show="$manualMode" class="flex justify-between items-center">
+        <span class="text-sm font-medium">Manual Entry</span>
+        <button type="button"
+                class="btn btn-ghost btn-xs"
+                data-on:click="$manualMode = false">
+            <i class="fa-solid fa-arrow-left fa-sm"></i>
+            Back to search
+        </button>
+    </div>
+    {# Form fields slot - shown in manual mode only #}
+    <div data-show="$manualMode">{{ slot }}</div>
+</div>
