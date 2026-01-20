@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source "../**/*.html";
+@source "../**/*.py";
 @plugin "daisyui" {
   /* Theme names must match THEME_DEFAULT and THEME_DARK in src/page_goblin/settings.py */
   themes: emerald --default, light, dim;
