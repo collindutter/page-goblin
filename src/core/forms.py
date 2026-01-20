@@ -712,6 +712,12 @@ class PollOptionForm(forms.Form):
         ),
     )
 
+    # Open Library metadata fields (hidden, populated by autocomplete)
+    open_library_key = forms.CharField(max_length=50, required=False, widget=forms.HiddenInput())
+    cover_id = forms.IntegerField(required=False, widget=forms.HiddenInput())
+    page_count = forms.IntegerField(required=False, widget=forms.HiddenInput())
+    first_publish_year = forms.IntegerField(required=False, widget=forms.HiddenInput())
+
 
 class PollOptionEditForm(forms.Form):
     """Form for editing an existing poll option (book).
@@ -795,6 +801,12 @@ class BookForm(forms.Form):
             },
         ),
     )
+
+    # Open Library metadata fields (hidden, populated by autocomplete)
+    open_library_key = forms.CharField(max_length=50, required=False, widget=forms.HiddenInput())
+    cover_id = forms.IntegerField(required=False, widget=forms.HiddenInput())
+    page_count = forms.IntegerField(required=False, widget=forms.HiddenInput())
+    first_publish_year = forms.IntegerField(required=False, widget=forms.HiddenInput())
 
 
 class MeetingForm(forms.Form):
