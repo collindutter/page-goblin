@@ -622,9 +622,10 @@
                                            class="text-sm link link-primary">View on {{ suggestion.book.url_site_name }} →</a>
                                     {% endif %}
                                 </div>
-                                {# Edit mode - hidden by default #}
+                                {# Edit mode - hidden by default, use data-class instead of data-show to prevent FOUC #}
                                 <div id="suggestion-edit-{{ suggestion.id }}"
-                                     data-show="$editStates['{{ suggestion.id }}']">
+                                     class="hidden"
+                                     data-class="{'hidden': !$editStates['{{ suggestion.id }}']}">
                                     <form method="post"
                                           class="flex flex-col gap-2"
                                           data-on:submit="@post('{% url 'edit_poll_option' book_club.id poll.id suggestion.id %}', {contentType: 'form'}).then(() => { $editStates['{{ suggestion.id }}'] = false })">
