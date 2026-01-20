@@ -158,12 +158,12 @@ def index_view(request: HttpRequest) -> TemplateResponse:
         )
 
         # Filter and annotate polls for display
-        # Show polls that have started OR polls where user is a designated suggestor
+        # Show polls that have started OR polls where user is a designated suggester
         active_polls = []
         for poll in active_polls_queryset:
             # Type assertion: we know user is User since is_authenticated check passed
-            # Include poll if it has started (voting phase) or user is a suggestor (suggestion phase)
-            if poll.has_started or poll.is_poll_suggestor(request.user):  # type: ignore[arg-type]
+            # Include poll if it has started (voting phase) or user is a suggester (suggestion phase)
+            if poll.has_started or poll.is_poll_suggester(request.user):  # type: ignore[arg-type]
                 active_polls.append(poll)
                 if len(active_polls) >= action_items_limit:
                     break

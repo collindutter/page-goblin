@@ -1139,13 +1139,13 @@ def _handle_voting_polls_form_submission(
             config.voting_permission_y = None
 
         # Clear X if not using pick_x type
-        if config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+        if config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.PICK_X:
             config.poll_suggestor_x = None
 
-        # Clear X and Y if not using read_x_of_y or current_and_x_of_y type for suggestor permissions
+        # Clear X and Y if not using read_x_of_y or current_and_x_of_y type for suggester permissions
         if config.suggestor_permission_type not in [
-            BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y,
-            BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y,
+            BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y,
+            BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y,
         ]:
             config.suggestor_permission_x = None
             config.suggestor_permission_y = None
