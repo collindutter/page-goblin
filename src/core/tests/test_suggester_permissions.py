@@ -1,4 +1,4 @@
-"""Tests for suggestor reading permission functionality."""
+"""Tests for suggester reading permission functionality."""
 
 from datetime import timedelta
 
@@ -99,7 +99,7 @@ class TestCanUserSuggestFreePermission:
     def test_member_can_suggest_with_free_permission(self, club_with_members, member1):
         """All members can suggest with FREE permission."""
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.FREE
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.FREE
         config.save()
 
         can_suggest, reason = club_with_members.can_user_suggest(member1)
@@ -140,7 +140,7 @@ class TestCanUserSuggestReadLastBook:
     def test_no_past_meetings_allows_suggesting(self, club_with_members, member1):
         """Members can suggest when no past meetings exist."""
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         config.save()
 
         can_suggest, reason = club_with_members.can_user_suggest(member1)
@@ -156,7 +156,7 @@ class TestCanUserSuggestReadLastBook:
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
 
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         config.save()
 
         can_suggest, reason = club_with_members.can_user_suggest(member1)
@@ -171,7 +171,7 @@ class TestCanUserSuggestReadLastBook:
         # Member1 has NOT read the book (no rating)
 
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         config.save()
 
         can_suggest, reason = club_with_members.can_user_suggest(member1)
@@ -187,7 +187,7 @@ class TestCanUserSuggestReadXOfY:
     def test_no_past_meetings_allows_suggesting(self, club_with_members, member1):
         """Members can suggest when no past meetings exist."""
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y
         config.suggestor_permission_x = 2
         config.suggestor_permission_y = 3
         config.save()
@@ -214,7 +214,7 @@ class TestCanUserSuggestReadXOfY:
         BookClubRating.objects.create(book_club=club_with_members, book=book2, rated_by_user=member1, rating=5)
 
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y
         config.suggestor_permission_x = 2
         config.suggestor_permission_y = 3
         config.save()
@@ -240,7 +240,7 @@ class TestCanUserSuggestReadXOfY:
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
 
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y
         config.suggestor_permission_x = 2
         config.suggestor_permission_y = 3
         config.save()
@@ -259,7 +259,7 @@ class TestCanUserSuggestReadXOfY:
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
 
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y
         config.suggestor_permission_x = 2
         config.suggestor_permission_y = 3
         config.save()
@@ -276,7 +276,7 @@ class TestCanUserSuggestCurrentAndXOfY:
     def test_no_current_book_allows_suggesting(self, club_with_members, member1):
         """Members can suggest when there's no current book."""
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y
         config.suggestor_permission_x = 2
         config.suggestor_permission_y = 3
         config.save()
@@ -296,7 +296,7 @@ class TestCanUserSuggestCurrentAndXOfY:
         club_with_members.set_current_book(book=book2, set_by_user=admin_user)
 
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y
         config.suggestor_permission_x = 1
         config.suggestor_permission_y = 2
         config.save()
@@ -323,7 +323,7 @@ class TestCanUserSuggestCurrentAndXOfY:
         BookClubRating.objects.create(book_club=club_with_members, book=book3, rated_by_user=member1, rating=5)
 
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y
         config.suggestor_permission_x = 2
         config.suggestor_permission_y = 3
         config.save()
@@ -350,7 +350,7 @@ class TestCanUserSuggestCurrentAndXOfY:
         BookClubRating.objects.create(book_club=club_with_members, book=book3, rated_by_user=member1, rating=5)
 
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y
         config.suggestor_permission_x = 2
         config.suggestor_permission_y = 3
         config.save()
@@ -366,7 +366,7 @@ class TestCanUserSuggestCurrentAndXOfY:
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
 
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y
         config.suggestor_permission_x = 2
         config.suggestor_permission_y = 3
         config.save()
@@ -379,7 +379,7 @@ class TestCanUserSuggestCurrentAndXOfY:
     def test_missing_config_values_allows_suggestion(self, club_with_members, member1):
         """Missing X or Y values allow suggesting by default."""
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y
         config.suggestor_permission_x = None
         config.suggestor_permission_y = None
         config.save()
@@ -396,12 +396,12 @@ class TestCanUserSuggestCurrentAndXOfY:
 
 @pytest.mark.django_db
 class TestEligibleMembersForPoll:
-    """Test eligibility filtering for poll suggestors."""
+    """Test eligibility filtering for poll suggesters."""
 
     def test_free_permission_all_members_eligible(self, club_with_members, member1, member2, member3):
         """All members are eligible with FREE permission."""
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.FREE
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.FREE
         config.save()
 
         eligible = _get_eligible_members_for_poll(club_with_members)
@@ -421,7 +421,7 @@ class TestEligibleMembersForPoll:
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member2, rating=5)
 
         config = club_with_members.get_configuration()
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         config.save()
 
         eligible = _get_eligible_members_for_poll(club_with_members)
@@ -451,7 +451,7 @@ class TestEligibleMembersForPoll:
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member3, rating=5)
 
         # Set READ_LAST_BOOK requirement
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         config.save()
 
         eligible = _get_eligible_members_for_poll(club_with_members)
@@ -481,7 +481,7 @@ class TestEligibleMembersForPoll:
 
         config = club_with_members.get_configuration()
         config.restrict_suggesting_bad_standing = True
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         config.save()
 
         eligible = _get_eligible_members_for_poll(club_with_members)
@@ -509,8 +509,8 @@ class TestCanUserAddOptionWithReadingRequirements:
         # Admin hasn't rated the book
 
         config = club_with_members.get_configuration()
-        config.poll_suggestor_type = BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         config.save()
 
         # Create poll
@@ -535,8 +535,8 @@ class TestCanUserAddOptionWithReadingRequirements:
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
 
         config = club_with_members.get_configuration()
-        config.poll_suggestor_type = BookClubConfiguration.PollSuggestorType.ONE_PER_MEMBER
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         config.save()
 
         # Create poll
@@ -565,9 +565,9 @@ class TestCanUserAddOptionWithReadingRequirements:
         BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
 
         config = club_with_members.get_configuration()
-        config.poll_suggestor_type = BookClubConfiguration.PollSuggestorType.PICK_X
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
         config.poll_suggestor_x = 2
-        config.suggestor_permission_type = BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         config.save()
 
         # Create poll and select both member1 and member2
