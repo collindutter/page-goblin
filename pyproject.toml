@@ -33,6 +33,7 @@ dependencies = [
   "sentry-sdk[django]>=2.46.0",
   "servestatic>=3.1.0",
   "granian>=2.6.0",
+  "httpx>=0.28.0",
   "redis>=7.1.0",
 ]
 
