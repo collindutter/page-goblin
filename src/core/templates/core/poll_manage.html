@@ -16,7 +16,7 @@
         </div>
     {% endif %}
     {# No Members Selected Alert - show for PICK_X polls with no selections during suggestion phase (admin only) #}
-    {% if is_admin and config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and not selected_suggestors and is_accepting_suggestions %}
+    {% if is_admin and config and config.poll_suggestor_type == config.PollSuggesterType.PICK_X and not selected_suggesters and is_accepting_suggestions %}
         <div class="alert alert-warning">
             <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
             <div>
@@ -25,12 +25,12 @@
                     You need to select members who can suggest books for this book poll. Click the button below to select members.
                 </div>
             </div>
-            <a href="{% url 'poll_select_suggestors' book_club.id poll.id %}"
+            <a href="{% url 'poll_select_suggesters' book_club.id poll.id %}"
                class="btn btn-warning btn-sm">Select Members</a>
         </div>
     {% endif %}
-    {# Selected Suggestors Info - show for PICK_X polls #}
-    {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and selected_suggestors %}
+    {# Selected Suggesters Info - show for PICK_X polls #}
+    {% if config and config.poll_suggestor_type == config.PollSuggesterType.PICK_X and selected_suggesters %}
         <div class="alert alert-success">
             <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
             <div>
@@ -43,7 +43,7 @@
                     {% endif %}
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    {% for suggestor in selected_suggestors %}<span class="badge badge-lg">{{ suggestor.username }}</span>{% endfor %}
+                    {% for suggester in selected_suggesters %}<span class="badge badge-lg">{{ suggester.username }}</span>{% endfor %}
                 </div>
                 {% if suggestions_per_member > 1 %}
                     <div class="text-sm opacity-70">Each member can suggest up to {{ suggestions_per_member }} books.</div>
@@ -54,7 +54,7 @@
     {# Add Option Card - only show during suggestion phase and when members are selected for PICK_X polls #}
     {% if is_accepting_suggestions %}
         {# For PICK_X polls, only show add form if members have been selected #}
-        {% if config and config.poll_suggestor_type == config.PollSuggestorType.PICK_X and not selected_suggestors %}
+        {% if config and config.poll_suggestor_type == config.PollSuggesterType.PICK_X and not selected_suggesters %}
             {# Don't show add form - the warning alert in poll_manage.html will guide user to select members #}
         {% else %}
             <div class="flex flex-col gap-4">
