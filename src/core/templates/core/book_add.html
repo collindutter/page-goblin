@@ -3,9 +3,15 @@
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Add Book" subtitle="Add a book directly to {{ book_club.name }}'s library"></c-page-header>
     <form method="post" class="flex flex-col gap-3">
         {% csrf_token %}
+        <c-book-search title_input_id="id_title" author_input_id="id_author" url_input_id="id_url" open_library_key_input_id="id_open_library_key" cover_id_input_id="id_cover_id" page_count_input_id="id_page_count" first_publish_year_input_id="id_first_publish_year">
         {{ form.title.as_field_group }}
         {{ form.author.as_field_group }}
         {{ form.url.as_field_group }}
+        {{ form.open_library_key }}
+        {{ form.cover_id }}
+        {{ form.page_count }}
+        {{ form.first_publish_year }}
+        </c-book-search>
         <div class="flex justify-end">
             <button type="submit" class="btn btn-primary">Add Book</button>
         </div>
