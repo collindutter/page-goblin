@@ -86,8 +86,8 @@ from core.views.polls import (
     poll_finalize_view,
     poll_list_view,
     poll_manage_view,
-    poll_select_suggestors_view,
-    poll_suggestor_toggle_view,
+    poll_select_suggesters_view,
+    poll_suggester_toggle_view,
     poll_toggle_selection_mode_view,
     poll_update_closing_time_view,
     poll_vote_edit_view,
@@ -145,9 +145,9 @@ urlpatterns = [
     path("book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/", poll_detail_view, name="poll_detail"),
     path("book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/manage/", poll_manage_view, name="poll_manage"),
     path(
-        "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/select-suggestors/",
-        poll_select_suggestors_view,
-        name="poll_select_suggestors",
+        "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/select-suggesters/",
+        poll_select_suggesters_view,
+        name="poll_select_suggesters",
     ),
     path(
         "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/selection-mode/",
@@ -155,9 +155,9 @@ urlpatterns = [
         name="poll_toggle_selection_mode",
     ),
     path(
-        "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/suggestors/<str:user_id>/",
-        poll_suggestor_toggle_view,
-        name="poll_suggestor_toggle",
+        "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/suggesters/<str:user_id>/",
+        poll_suggester_toggle_view,
+        name="poll_suggester_toggle",
     ),
     path("book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/options/", add_poll_option_view, name="add_poll_option"),
     path(
