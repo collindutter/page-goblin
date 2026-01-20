@@ -688,12 +688,12 @@ class BookClub(TimestampedModel):
                 .with_options()
                 .order_by("poll_closes_at")
             )
-            if poll.has_started or poll.is_poll_suggestor(request.user) or self.is_admin(request.user)  # type: ignore[arg-type]
+            if poll.has_started or poll.is_poll_suggester(request.user) or self.is_admin(request.user)  # type: ignore[arg-type]
         ]
 
         # Annotate each poll with whether the user can suggest (for template display)
         for poll in active_polls:
-            poll.user_can_suggest = poll.is_poll_suggestor(request.user)  # type: ignore[attr-defined, arg-type]
+            poll.user_can_suggest = poll.is_poll_suggester(request.user)  # type: ignore[attr-defined, arg-type]
 
         current_book = book_club_with_config.current_book
 
@@ -1152,7 +1152,7 @@ class BookClub(TimestampedModel):
         return (True, "")
 
     def can_user_suggest(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912, PLR0915
-        """Check if a user is eligible to suggest books based on suggestor permission configuration.
+        """Check if a user is eligible to suggest books based on suggester permission configuration.
 
         Args:
             user: The user to check suggestion eligibility for.
@@ -1181,11 +1181,11 @@ class BookClub(TimestampedModel):
                 pass
 
         # Free suggesting - everyone can suggest
-        if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.FREE:
+        if config.suggestor_permission_type == BookClubConfiguration.SuggesterPermissionType.FREE:
             return (True, "")
 
         # Must have rated current book
-        if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.READ_LAST_BOOK:
+        if config.suggestor_permission_type == BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK:
             if not self.current_book:
                 # No current book set, allow suggesting
                 return (True, "")
@@ -1203,7 +1203,7 @@ class BookClub(TimestampedModel):
             )
 
         # Must have rated X of Y most recent books
-        if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.READ_X_OF_Y:
+        if config.suggestor_permission_type == BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y:
             if config.suggestor_permission_x is None or config.suggestor_permission_y is None:
                 # Configuration error, allow suggesting by default
                 return (True, "")
@@ -1252,7 +1252,7 @@ class BookClub(TimestampedModel):
             )
 
         # Must have rated current book AND X of Y most recent books
-        if config.suggestor_permission_type == BookClubConfiguration.SuggestorPermissionType.CURRENT_AND_X_OF_Y:
+        if config.suggestor_permission_type == BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y:
             if config.suggestor_permission_x is None or config.suggestor_permission_y is None:
                 return (True, "")  # Config error, allow by default
 
@@ -1937,15 +1937,15 @@ class BookClubConfiguration(TimestampedModel):
         READ_X_OF_Y = "read_x_of_y", "Must Have Rated X of Y Most Recent Books"
         CURRENT_AND_X_OF_Y = "current_and_x_of_y", "Current Book + X of Y Required"
 
-    class PollSuggestorType(models.TextChoices):
-        """Poll suggestor type choices."""
+    class PollSuggesterType(models.TextChoices):
+        """Poll suggester type choices."""
 
         ADMIN_CONTROLLED = "admin_controlled", "Admin Controlled"
         ONE_PER_MEMBER = "one_per_member", "One Option Per Member"
         PICK_X = "pick_x", "Pick X Members"
 
-    class SuggestorPermissionType(models.TextChoices):
-        """Suggestor permission type choices."""
+    class SuggesterPermissionType(models.TextChoices):
+        """Suggester permission type choices."""
 
         FREE = "free", "All Members Eligible"
         READ_LAST_BOOK = "read_last_book", "Must Have Rated Current Book"
@@ -1984,8 +1984,8 @@ class BookClubConfiguration(TimestampedModel):
     )
     poll_suggestor_type = models.CharField(
         max_length=20,
-        choices=PollSuggestorType.choices,
-        default=PollSuggestorType.ADMIN_CONTROLLED,
+        choices=PollSuggesterType.choices,
+        default=PollSuggesterType.ADMIN_CONTROLLED,
         help_text="Determines who can add options to polls",
     )
     poll_suggestor_x = models.PositiveIntegerField(
@@ -1996,8 +1996,8 @@ class BookClubConfiguration(TimestampedModel):
     )
     suggestor_permission_type = models.CharField(
         max_length=20,
-        choices=SuggestorPermissionType.choices,
-        default=SuggestorPermissionType.FREE,
+        choices=SuggesterPermissionType.choices,
+        default=SuggesterPermissionType.FREE,
         help_text="Determines reading requirements for suggesting books in polls",
     )
     suggestor_permission_x = models.PositiveIntegerField(
@@ -2055,12 +2055,12 @@ class BookClubConfiguration(TimestampedModel):
             if self.voting_permission_x > self.voting_permission_y:
                 msg = "X (books read) cannot be greater than Y (total books)."
                 raise ValidationError(msg)
-        if self.poll_suggestor_type == self.PollSuggestorType.PICK_X and self.poll_suggestor_x is None:
-            msg = "X value is required for 'Pick X Members' poll suggestor type."
+        if self.poll_suggestor_type == self.PollSuggesterType.PICK_X and self.poll_suggestor_x is None:
+            msg = "X value is required for 'Pick X Members' poll suggester type."
             raise ValidationError(msg)
-        if self.suggestor_permission_type == self.SuggestorPermissionType.READ_X_OF_Y:
+        if self.suggestor_permission_type == self.SuggesterPermissionType.READ_X_OF_Y:
             if self.suggestor_permission_x is None or self.suggestor_permission_y is None:
-                msg = "Both X and Y values are required for 'Read X of Y' suggestor permission type."
+                msg = "Both X and Y values are required for 'Read X of Y' suggester permission type."
                 raise ValidationError(msg)
             if self.suggestor_permission_x > self.suggestor_permission_y:
                 msg = "X (books read) cannot be greater than Y (total books)."
@@ -2085,40 +2085,40 @@ class BookClubConfiguration(TimestampedModel):
             )
         return "Unknown voting permission type"
 
-    def get_poll_suggestor_description(self) -> str:
-        """Get human-readable description of poll suggestor settings.
+    def get_poll_suggester_description(self) -> str:
+        """Get human-readable description of poll suggester settings.
 
         Returns:
-            String describing current poll suggestor configuration.
+            String describing current poll suggester configuration.
         """
-        if self.poll_suggestor_type == self.PollSuggestorType.ADMIN_CONTROLLED:
+        if self.poll_suggestor_type == self.PollSuggesterType.ADMIN_CONTROLLED:
             return "Only admins can add book poll options"
-        if self.poll_suggestor_type == self.PollSuggestorType.ONE_PER_MEMBER:
+        if self.poll_suggestor_type == self.PollSuggesterType.ONE_PER_MEMBER:
             return "Each member can add one book poll option"
-        if self.poll_suggestor_type == self.PollSuggestorType.PICK_X:
+        if self.poll_suggestor_type == self.PollSuggesterType.PICK_X:
             return f"{self.poll_suggestor_x} selected members can each add one book poll option"
-        return "Unknown book poll suggestor type"
+        return "Unknown book poll suggester type"
 
-    def get_suggestor_permission_description(self) -> str:
-        """Get human-readable description of suggestor permission settings.
+    def get_suggester_permission_description(self) -> str:
+        """Get human-readable description of suggester permission settings.
 
         Returns:
-            String describing current suggestor permission configuration.
+            String describing current suggester permission configuration.
         """
-        if self.suggestor_permission_type == self.SuggestorPermissionType.FREE:
+        if self.suggestor_permission_type == self.SuggesterPermissionType.FREE:
             return "All members eligible to suggest books"
-        if self.suggestor_permission_type == self.SuggestorPermissionType.READ_LAST_BOOK:
+        if self.suggestor_permission_type == self.SuggesterPermissionType.READ_LAST_BOOK:
             return "Must have rated the current book"
-        if self.suggestor_permission_type == self.SuggestorPermissionType.READ_X_OF_Y:
+        if self.suggestor_permission_type == self.SuggesterPermissionType.READ_X_OF_Y:
             return (
                 f"Must have rated {self.suggestor_permission_x} of the {self.suggestor_permission_y} most recent books"
             )
-        if self.suggestor_permission_type == self.SuggestorPermissionType.CURRENT_AND_X_OF_Y:
+        if self.suggestor_permission_type == self.SuggesterPermissionType.CURRENT_AND_X_OF_Y:
             return (
                 f"Must have rated the current book AND {self.suggestor_permission_x} of the "
                 f"{self.suggestor_permission_y} most recent books (including current)"
             )
-        return "Unknown suggestor permission type"
+        return "Unknown suggester permission type"
 
     def enable_rotation(self, enabled_by: User) -> BookClubRotation:
         """Enable the rotation feature and create the initial rotation.
@@ -2940,7 +2940,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         A poll is visible to a user if:
         - The poll is ACTIVE (visible to all members), OR
         - The poll is DRAFT and the user is an admin, OR
-        - The poll is DRAFT and the user is a designated poll suggestor
+        - The poll is DRAFT and the user is a designated poll suggester
 
         Args:
             book_club: The book club to get the visible poll for.
@@ -2966,8 +2966,8 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
             if poll.status == BookClubPoll.Status.ACTIVE:
                 return poll
 
-            # DRAFT polls are visible if user is admin or a designated suggestor
-            if poll.status == BookClubPoll.Status.DRAFT and (book_club.is_admin(user) or poll.is_poll_suggestor(user)):
+            # DRAFT polls are visible if user is admin or a designated suggester
+            if poll.status == BookClubPoll.Status.DRAFT and (book_club.is_admin(user) or poll.is_poll_suggester(user)):
                 return poll
 
         return None
@@ -2978,7 +2978,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
         A poll is visible to a user if:
         - The poll is ACTIVE (visible to all members), OR
         - The poll is DRAFT and the user is an admin, OR
-        - The poll is DRAFT and the user is a designated poll suggestor
+        - The poll is DRAFT and the user is a designated poll suggester
 
         Args:
             book_club: The book club to get visible polls for.
@@ -3000,12 +3000,12 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
 
         # Filter polls based on visibility rules
         # ACTIVE polls are visible to all members
-        # DRAFT polls are visible if user is admin or a designated suggestor
+        # DRAFT polls are visible if user is admin or a designated suggester
         return [
             poll
             for poll in polls
             if poll.status == BookClubPoll.Status.ACTIVE
-            or (poll.status == BookClubPoll.Status.DRAFT and (book_club.is_admin(user) or poll.is_poll_suggestor(user)))
+            or (poll.status == BookClubPoll.Status.DRAFT and (book_club.is_admin(user) or poll.is_poll_suggester(user)))
         ]
 
     def closed(self) -> BookClubPollQuerySet:
@@ -3137,7 +3137,7 @@ class BookClubPoll(TimestampedModel):
         User,
         related_name="polls_can_suggest_in",
         blank=True,
-        help_text="Members selected to suggest books for this poll (for PICK_X poll suggestor type)",
+        help_text="Members selected to suggest books for this poll (for PICK_X poll suggester type)",
     )
     title = models.CharField(
         max_length=255,
@@ -3629,7 +3629,7 @@ class BookClubPoll(TimestampedModel):
             for to_option_id, voter_ids in transfer_counts.items()
         ]
 
-    def select_random_suggestors(self, selected_by: User) -> list[User]:
+    def select_random_suggesters(self, selected_by: User) -> list[User]:
         """Randomly select members to suggest books for this poll (PICK_X type).
 
         Selects X random members from eligible members (in-cycle if cycles enabled, else all members)
@@ -3643,18 +3643,18 @@ class BookClubPoll(TimestampedModel):
             List of selected users.
 
         Raises:
-            ValueError: If poll suggestor type is not PICK_X.
+            ValueError: If poll suggester type is not PICK_X.
             PermissionError: If the user is not an admin.
         """
         # Verify admin permissions
         if not self.book_club.is_admin(selected_by):
-            msg = "Only admins can select poll suggestors"
+            msg = "Only admins can select poll suggesters"
             raise PermissionError(msg)
 
         # Get configuration
         config = self.book_club.get_configuration()
-        if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
-            msg = "Poll suggestor type must be PICK_X to select random suggestors"
+        if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.PICK_X:
+            msg = "Poll suggester type must be PICK_X to select random suggesters"
             raise ValueError(msg)
 
         if not config.poll_suggestor_x:
@@ -3694,14 +3694,14 @@ class BookClubPoll(TimestampedModel):
 
         return selected
 
-    def get_selected_suggestors_display(self) -> str:
-        """Get formatted string of selected suggestors for display.
+    def get_selected_suggesters_display(self) -> str:
+        """Get formatted string of selected suggesters for display.
 
         Returns:
             Comma-separated list of usernames, or empty string if no selections.
         """
-        suggestors = self.selected_suggestors.all().order_by("username")
-        return ", ".join(user.username for user in suggestors)
+        suggesters = self.selected_suggestors.all().order_by("username")
+        return ", ".join(user.username for user in suggesters)
 
     def get_suggestions_per_member(self) -> int:
         """Calculate how many suggestions each selected member can make.
@@ -3718,7 +3718,7 @@ class BookClubPoll(TimestampedModel):
             - If X=5 and M=2: returns 3 (shortage case, 2*3=6 >= 5)
         """
         config = self.book_club.get_configuration()
-        if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+        if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.PICK_X:
             return 1
 
         selected_count = self.selected_suggestors.count()
@@ -3734,8 +3734,8 @@ class BookClubPoll(TimestampedModel):
         # Otherwise, calculate ceil(X / M) to ensure M * N >= X
         return math.ceil(ideal_options / selected_count)
 
-    def is_poll_suggestor(self, user: User) -> bool:
-        """Check if a user is a designated suggestor for this poll.
+    def is_poll_suggester(self, user: User) -> bool:
+        """Check if a user is a designated suggester for this poll.
 
         This checks if the user is eligible to participate in the suggestion phase,
         regardless of whether they've used their suggestion quota. Used for determining
@@ -3745,7 +3745,7 @@ class BookClubPoll(TimestampedModel):
             user: The user to check.
 
         Returns:
-            True if the user is a designated suggestor, False otherwise.
+            True if the user is a designated suggester, False otherwise.
         """
         # Get book club configuration
         config = self.book_club.get_configuration()
@@ -3757,18 +3757,18 @@ class BookClubPoll(TimestampedModel):
                 return False
 
         # Admin-controlled: only admins can suggest
-        if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
+        if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED:
             return self.book_club.is_admin(user)
 
-        # Check based on poll suggestor type
-        suggestor_type = config.poll_suggestor_type
+        # Check based on poll suggester type
+        suggester_type = config.poll_suggestor_type
 
-        # PICK_X - check if user is in selected suggestors
-        if suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X:
+        # PICK_X - check if user is in selected suggesters
+        if suggester_type == BookClubConfiguration.PollSuggesterType.PICK_X:
             return self.selected_suggestors.filter(id=user.id).exists()
 
         # ONE_PER_MEMBER - any member can suggest
-        return suggestor_type == BookClubConfiguration.PollSuggestorType.ONE_PER_MEMBER and (
+        return suggester_type == BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER and (
             self.book_club.is_member(user)
         )
 
@@ -3797,20 +3797,20 @@ class BookClubPoll(TimestampedModel):
             if not membership or membership.status == BookClubMembership.Status.BAD:
                 return False
 
-        # Check reading requirements for all suggestor types
+        # Check reading requirements for all suggester types
         can_suggest, _ = self.book_club.can_user_suggest(user)
         if not can_suggest:
             return False
 
         # Admin-controlled: only admins can add
-        if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.ADMIN_CONTROLLED:
+        if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED:
             return self.book_club.is_admin(user)
 
-        # Check based on poll suggestor type
-        suggestor_type = config.poll_suggestor_type
+        # Check based on poll suggester type
+        suggester_type = config.poll_suggestor_type
 
-        # PICK_X - check if user is in selected suggestors and hasn't reached their limit
-        if suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X:
+        # PICK_X - check if user is in selected suggesters and hasn't reached limit
+        if suggester_type == BookClubConfiguration.PollSuggesterType.PICK_X:
             if not self.selected_suggestors.filter(id=user.id).exists():
                 return False
             options_added = self.options.filter(added_by_user=user).count()
@@ -3819,7 +3819,7 @@ class BookClubPoll(TimestampedModel):
 
         # ONE_PER_MEMBER - check membership and whether user already added an option
         # Return False for all other types (including unknown)
-        return suggestor_type == BookClubConfiguration.PollSuggestorType.ONE_PER_MEMBER and (
+        return suggester_type == BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER and (
             self.book_club.is_member(user) and not self.options.filter(added_by_user=user).exists()
         )
 
