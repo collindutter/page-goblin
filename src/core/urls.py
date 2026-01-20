@@ -18,6 +18,7 @@ Including another URLconf
 
 from django.urls import path
 
+from core.views.api import book_search_view
 from core.views.book_clubs import (
     activity_list_view,
     book_add_view,
@@ -96,6 +97,8 @@ from core.views.polls import (
 
 urlpatterns = [
     path("", index_view, name="index"),
+    # API endpoints
+    path("api/books/search/", book_search_view, name="book_search"),
     path("dashboard/manage/", dashboard_manage_view, name="dashboard_manage"),
     path("dashboard/reset-order/", dashboard_reset_order_view, name="dashboard_reset_order"),
     path("accounts/profile/", profile_view, name="account_profile"),
