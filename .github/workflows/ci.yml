@@ -124,6 +124,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           platforms: linux/amd64
+          build-args: |
+            GIT_COMMIT_SHA=${{ github.sha }}
 
       - name: Connect to Tailscale
         uses: tailscale/github-action@v4
