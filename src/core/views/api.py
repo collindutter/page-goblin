@@ -97,7 +97,7 @@ def _render_search_results(
 ) -> str:
     """Render search results as HTML."""
     return render_to_string(
-        "cotton/_book_search_results.html",
+        "core/_book_search_results.html",
         {
             "results": results,
             "query": query,
