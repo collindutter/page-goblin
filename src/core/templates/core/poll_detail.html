@@ -61,6 +61,10 @@
                             Winner
                         </div>
                     </div>
+                    {# Book Cover #}
+                    <div class="flex justify-center my-4">
+                        <c-book-cover :book="winner.book" size="large" />
+                    </div>
                     {# Book Information #}
                     <div class="mx-auto max-w-2xl">
                         <h3 class="text-2xl font-bold">{{ winner.book.title }}</h3>
@@ -138,9 +142,10 @@
                                 {# Main row #}
                                 <tr class="{% if stat.is_winner %}bg-success/10{% endif %}">
                                     <td>
-                                        <div class="flex gap-2 items-center">
-                                            {% if stat.is_winner %}<i class="fa-solid fa-trophy fa-lg text-success"></i>{% endif %}
+                                        <div class="flex gap-3 items-center">
+                                            <c-book-cover :book="stat.option.book" size="small" />
                                             <div>
+                                                {% if stat.is_winner %}<i class="fa-solid fa-trophy fa-lg text-success"></i>{% endif %}
                                                 <div class="font-semibold">{{ stat.option.book.title }}</div>
                                                 {% if stat.option.book.author %}<div class="text-sm opacity-70">by {{ stat.option.book.author }}</div>{% endif %}
                                             </div>
@@ -413,8 +418,9 @@
             <ul class="shadow list bg-base-100 rounded-box">
                 {% for option in user_ranked_options %}
                     <li class="list-row">
-                        <div class="flex gap-2 items-center list-col-grow">
+                        <div class="flex gap-3 items-center list-col-grow">
                             <div class="badge badge-primary">{{ forloop.counter }}</div>
+                            <c-book-cover :book="option.book" size="small" />
                             <div class="flex-1">
                                 <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
                                 {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
@@ -451,15 +457,18 @@
             <ul class="shadow list bg-base-100 rounded-box">
                 {% for option in poll.options.all %}
                     <li class="list-row">
-                        <div class="list-col-grow">
-                            <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
-                            {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
-                            {% if option.book.url %}
-                                <a href="{{ option.book.url }}"
-                                   target="_blank"
-                                   rel="noopener noreferrer"
-                                   class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
-                            {% endif %}
+                        <div class="flex gap-3 items-center list-col-grow">
+                            <c-book-cover :book="option.book" size="small" />
+                            <div class="flex-1">
+                                <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
+                                {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
+                                {% if option.book.url %}
+                                    <a href="{{ option.book.url }}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
+                                {% endif %}
+                            </div>
                         </div>
                     </li>
                 {% endfor %}
@@ -477,13 +486,14 @@
                     <ul class="shadow list bg-base-100 rounded-box">
                         {% for option in poll.options.all %}
                             <li class="list-row">
-                                <label class="flex gap-2 items-center cursor-pointer list-col-grow">
+                                <label class="flex gap-3 items-center cursor-pointer list-col-grow">
                                     <input type="radio"
                                            name="option"
                                            value="{{ option.id }}"
                                            class="radio radio-primary"
                                            {% if is_editing and user_ranked_options.0.id == option.id %}checked{% endif %}
                                            required />
+                                    <c-book-cover :book="option.book" size="small" />
                                     <div>
                                         <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
                                         {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
@@ -517,9 +527,10 @@
                             {# Show options in user's previous ranking order #}
                             {% for option in user_ranked_options %}
                                 <li class="list-row" data-option-id="{{ option.id }}">
-                                    <div class="flex gap-2 items-center cursor-move list-col-grow">
+                                    <div class="flex gap-3 items-center cursor-move list-col-grow">
                                         <div class="badge badge-primary"
                                              data-text="$optionOrder.indexOf('{{ option.id }}') + 1"></div>
+                                        <c-book-cover :book="option.book" size="small" />
                                         <div class="flex-1">
                                             <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
                                             {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
@@ -538,9 +549,10 @@
                             {# Show options in default order #}
                             {% for option in poll.options.all %}
                                 <li class="list-row" data-option-id="{{ option.id }}">
-                                    <div class="flex gap-2 items-center cursor-move list-col-grow">
+                                    <div class="flex gap-3 items-center cursor-move list-col-grow">
                                         <div class="badge badge-primary"
                                              data-text="$optionOrder.indexOf('{{ option.id }}') + 1"></div>
+                                        <c-book-cover :book="option.book" size="small" />
                                         <div class="flex-1">
                                             <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
                                             {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
