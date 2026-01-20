@@ -820,16 +820,19 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         .order_by(F("rating").desc(nulls_last=True), "-created_at")
     )
 
-    # Calculate average rating
+    # Get current scale from configuration
+    config = book_club.get_configuration()
+    current_scale = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
+    max_rating_value = 5 if current_scale == BookClubConfiguration.RatingScaleType.FIVE_STAR else 10
+
+    # Calculate average rating normalized to current scale
     ratings_with_values = [r for r in all_ratings if r.rating is not None]
     average_rating = None
     if ratings_with_values:
-        total = sum(r.rating for r in ratings_with_values)
-        average_rating = total / len(ratings_with_values)
-
-    # Get max rating value from first rating's scale (default to 5 if no ratings)
-    first_rating = all_ratings.first()
-    max_rating_value = first_rating.max_rating if first_rating else 5
+        normalized_ratings = [
+            normalized for r in ratings_with_values if (normalized := r.normalize_rating(current_scale)) is not None
+        ]
+        average_rating = sum(normalized_ratings) / len(normalized_ratings)
 
     # Check if current user has rated
     user_rating = all_ratings.filter(rated_by_user=request.user).first()

@@ -562,6 +562,8 @@ class BookClub(TimestampedModel):
         most recently closed first. Each book appears only once, using its most recent
         closed_at date. Each entry includes the book, closed date, and ratings.
 
+        Ratings are normalized to the club's current rating scale when calculating averages.
+
         Returns:
             List of dicts with keys:
                 - book: Book instance
@@ -569,9 +571,14 @@ class BookClub(TimestampedModel):
                 - closed_at: datetime when the book stopped being current (most recent)
                 - set_at: datetime when the book became current (most recent period)
                 - ratings: List of dicts with 'user' and 'rating' keys (None if not rated)
-                - average_rating: Average of all ratings (None if no ratings)
-                - max_rating_value: Maximum rating value based on scale (5 or 10)
+                - average_rating: Average of all ratings normalized to current scale (None if no ratings)
+                - max_rating_value: Maximum rating value based on current club scale (5 or 10)
         """
+        # Get current scale from configuration
+        config = self.get_configuration()
+        current_scale = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
+        max_rating_value = 5 if current_scale == BookClubConfiguration.RatingScaleType.FIVE_STAR else 10
+
         # Get all closed history entries (books that are no longer current)
         history_entries = (
             self.current_book_history.filter(closed_at__isnull=False).select_related("book").order_by("-closed_at")
@@ -599,14 +606,13 @@ class BookClub(TimestampedModel):
             book_ratings = ratings_by_book.get(entry.book_id, [])
             ratings_data = [{"user": rating.rated_by_user, "rating": rating.rating} for rating in book_ratings]
 
-            # Calculate average rating (only from users who provided a rating)
-            ratings_with_values = [r["rating"] for r in ratings_data if r["rating"] is not None]
-            average_rating = sum(ratings_with_values) / len(ratings_with_values) if ratings_with_values else None
-
-            # Get max rating value from first rating's scale (default to 5 if no ratings)
-            max_rating_value = 5
-            if book_ratings:
-                max_rating_value = book_ratings[0].max_rating
+            # Calculate average rating normalized to current scale
+            normalized_ratings = [
+                normalized
+                for rating in book_ratings
+                if rating.rating is not None and (normalized := rating.normalize_rating(current_scale)) is not None
+            ]
+            average_rating = sum(normalized_ratings) / len(normalized_ratings) if normalized_ratings else None
 
             history.append(
                 {
@@ -899,11 +905,100 @@ class BookClub(TimestampedModel):
 
         return suggester_books
 
+    def _get_average_rating_per_user(
+        self,
+        all_ratings: models.QuerySet[BookClubRating],
+        current_scale: str,
+    ) -> list[dict]:
+        """Calculate average rating per user, normalized to current scale."""
+        from collections import defaultdict  # noqa: PLC0415
+
+        user_ratings: dict[UUID, list[float]] = defaultdict(list)
+        for rating in all_ratings:
+            normalized = rating.normalize_rating(current_scale)
+            if normalized is not None:
+                user_ratings[rating.rated_by_user_id].append(normalized)
+
+        user_ids = list(user_ratings.keys())
+        users_by_id = {u.id: u for u in User.objects.filter(id__in=user_ids)}
+
+        result = [
+            {
+                "user": users_by_id[user_id],
+                "average_rating": sum(normalized_ratings) / len(normalized_ratings),
+                "books_rated": len(normalized_ratings),
+            }
+            for user_id, normalized_ratings in user_ratings.items()
+            if user_id in users_by_id and normalized_ratings
+        ]
+        result.sort(key=lambda x: x["average_rating"], reverse=True)
+        return result
+
+    def _get_suggester_stats(
+        self,
+        all_ratings: models.QuerySet[BookClubRating],
+        current_scale: str,
+        total_members: int,
+    ) -> tuple[list[dict], list[dict]]:
+        """Calculate suggester rating and participation stats."""
+        from collections import defaultdict  # noqa: PLC0415
+
+        suggester_books = self._get_suggester_books_mapping()
+        suggester_ids = list(suggester_books.keys())
+        suggesters_by_id = {u.id: u for u in User.objects.filter(id__in=suggester_ids)}
+
+        # Group ratings by book
+        ratings_by_book: dict[UUID, list[BookClubRating]] = defaultdict(list)
+        for rating in all_ratings:
+            ratings_by_book[rating.book_id].append(rating)
+
+        average_rating_per_suggester = []
+        participation_per_suggester = []
+
+        for suggester_id, book_ids in suggester_books.items():
+            if suggester_id not in suggesters_by_id:
+                continue
+
+            suggester_normalized_ratings = []
+            total_participation = 0
+            for book_id in book_ids:
+                book_ratings = ratings_by_book.get(book_id, [])
+                total_participation += len(book_ratings)
+                suggester_normalized_ratings.extend(
+                    normalized
+                    for rating in book_ratings
+                    if (normalized := rating.normalize_rating(current_scale)) is not None
+                )
+
+            if suggester_normalized_ratings:
+                average_rating_per_suggester.append(
+                    {
+                        "user": suggesters_by_id[suggester_id],
+                        "average_rating": sum(suggester_normalized_ratings) / len(suggester_normalized_ratings),
+                        "books_suggested": len(book_ids),
+                    }
+                )
+
+            if total_members > 0 and book_ids:
+                participation_rate = (total_participation / len(book_ids) / total_members) * 100
+                participation_per_suggester.append(
+                    {
+                        "user": suggesters_by_id[suggester_id],
+                        "participation_rate": participation_rate,
+                        "books_suggested": len(book_ids),
+                    }
+                )
+
+        average_rating_per_suggester.sort(key=lambda x: x["average_rating"], reverse=True)
+        participation_per_suggester.sort(key=lambda x: x["participation_rate"], reverse=True)
+        return average_rating_per_suggester, participation_per_suggester
+
     def get_club_stats(self) -> dict:
         """Compute club statistics for completed books.
 
         Stats are calculated only for COMPLETED books (those with closed_at set in history).
         Participation means the user read AND rated the book (rating is not null).
+        Ratings are normalized to the club's current rating scale when calculating averages.
 
         Returns:
             Dictionary containing:
@@ -913,8 +1008,6 @@ class BookClub(TimestampedModel):
                 - total_completed_books: Number of unique completed books
                 - total_members: Current member count
         """
-        from django.db.models import Avg, Count  # noqa: PLC0415
-
         completed_book_ids = set(
             self.current_book_history.filter(closed_at__isnull=False).values_list("book_id", flat=True).distinct()
         )
@@ -931,69 +1024,21 @@ class BookClub(TimestampedModel):
                 "total_members": total_members,
             }
 
-        # 1. Average rating per user
-        user_rating_stats = (
-            BookClubRating.objects.filter(
-                book_club=self,
-                book_id__in=completed_book_ids,
-                rating__isnull=False,
-            )
-            .values("rated_by_user")
-            .annotate(average_rating=Avg("rating"), books_rated=Count("id"))
-            .order_by("-average_rating")
+        # Get current scale from configuration
+        config = self.get_configuration()
+        current_scale = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
+
+        # Fetch all ratings for completed books
+        all_ratings = BookClubRating.objects.filter(
+            book_club=self,
+            book_id__in=completed_book_ids,
+            rating__isnull=False,
+        ).select_related("rated_by_user")
+
+        average_rating_per_user = self._get_average_rating_per_user(all_ratings, current_scale)
+        average_rating_per_suggester, participation_per_suggester = self._get_suggester_stats(
+            all_ratings, current_scale, total_members
         )
-
-        user_ids = [s["rated_by_user"] for s in user_rating_stats]
-        users_by_id = {u.id: u for u in User.objects.filter(id__in=user_ids)}
-
-        average_rating_per_user = [
-            {
-                "user": users_by_id[s["rated_by_user"]],
-                "average_rating": s["average_rating"],
-                "books_rated": s["books_rated"],
-            }
-            for s in user_rating_stats
-            if s["rated_by_user"] in users_by_id
-        ]
-
-        # 2. Suggester stats
-        suggester_books = self._get_suggester_books_mapping()
-        suggester_ids = list(suggester_books.keys())
-        suggesters_by_id = {u.id: u for u in User.objects.filter(id__in=suggester_ids)}
-
-        average_rating_per_suggester = []
-        participation_per_suggester = []
-
-        for suggester_id, book_ids in suggester_books.items():
-            if suggester_id not in suggesters_by_id:
-                continue
-
-            ratings_qs = BookClubRating.objects.filter(book_club=self, book_id__in=book_ids, rating__isnull=False)
-            avg_rating = ratings_qs.aggregate(avg=Avg("rating"))["avg"]
-
-            if avg_rating is not None:
-                average_rating_per_suggester.append(
-                    {
-                        "user": suggesters_by_id[suggester_id],
-                        "average_rating": avg_rating,
-                        "books_suggested": len(book_ids),
-                    }
-                )
-
-            if total_members > 0:
-                total_participation = sum(ratings_qs.filter(book_id=bid).count() for bid in book_ids)
-                avg_participants = total_participation / len(book_ids) if book_ids else 0
-                participation_rate = (avg_participants / total_members) * 100
-                participation_per_suggester.append(
-                    {
-                        "user": suggesters_by_id[suggester_id],
-                        "participation_rate": participation_rate,
-                        "books_suggested": len(book_ids),
-                    }
-                )
-
-        average_rating_per_suggester.sort(key=lambda x: x["average_rating"], reverse=True)
-        participation_per_suggester.sort(key=lambda x: x["participation_rate"], reverse=True)
 
         return {
             "average_rating_per_user": average_rating_per_user,
@@ -4653,6 +4698,27 @@ class BookClubRating(models.Model):
     def max_rating(self) -> int:
         """Return the maximum rating value based on scale."""
         return 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
+
+    def normalize_rating(self, target_scale: str) -> float | None:
+        """Normalize this rating to the target scale.
+
+        Converts the rating to an equivalent value on the target scale.
+        For example, a 4/5 (five_star) becomes 8/10 (ten_point).
+
+        Args:
+            target_scale: The target scale ("five_star" or "ten_point").
+                         Accepts both RatingScale and RatingScaleType values.
+
+        Returns:
+            The normalized rating value, or None if the original rating is None.
+        """
+        if self.rating is None:
+            return None
+
+        source_max = self.max_rating
+        target_max = 5 if target_scale == self.RatingScale.FIVE_STAR else 10
+
+        return (self.rating / source_max) * target_max
 
     def clean(self) -> None:
         """Validate the rating value based on scale."""
