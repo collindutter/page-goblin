@@ -428,7 +428,8 @@ class TestStartGlobalComparisonSessionView:
         response = client.post(url)
 
         assert response.status_code == HTTPStatus.FOUND
-        session = GlobalComparisonSession.objects.get(user=user, book_to_rank=second_book)
+        session = GlobalComparisonSession.objects.filter(user=user, book_to_rank=second_book).first()
+        assert session is not None, "GlobalComparisonSession not created"
         assert session.completed_at is None
         assert session.search_state == {"low": 0, "high": 0}
 
