@@ -484,10 +484,13 @@ class DemoDataGenerator:
         Returns:
             The created poll.
         """
-        num_books = random.randint(max(3, min_books), max(5, min_books))  # noqa: S311
-        books_data = []
+        # Get members to cycle through as suggesters
+        members = list(book_club.members.all())
 
-        for _ in range(num_books):
+        num_books = random.randint(max(3, min_books), max(5, min_books))  # noqa: S311
+        books_data: list[dict] = []
+
+        for i in range(num_books):
             title_templates = [
                 f"The {self.fake.word().title()} of {self.fake.word().title()}",
                 f"{self.fake.word().title()} and {self.fake.word().title()}",
@@ -496,7 +499,10 @@ class DemoDataGenerator:
             ]
             title = random.choice(title_templates)  # noqa: S311
             author = self.fake.name()
-            books_data.append({"title": title, "author": author})
+            book_entry: dict = {"title": title, "author": author}
+            if members:
+                book_entry["suggested_by"] = members[i % len(members)]
+            books_data.append(book_entry)
 
         opens_date = _round_to_15_minutes(created_date + timedelta(days=1))
 
@@ -823,8 +829,12 @@ class DemoDataGenerator:
 
         # Create active poll (user hasn't voted) - use RANKED_CHOICE to match the club
         books_data = [
-            {"title": f"The {self.fake.word().title()} {self.fake.word().title()}", "author": self.fake.name()}
-            for _ in range(4)
+            {
+                "title": f"The {self.fake.word().title()} {self.fake.word().title()}",
+                "author": self.fake.name(),
+                "suggested_by": members[i % len(members)] if members else None,
+            }
+            for i in range(4)
         ]
 
         poll = BookClubPoll.objects.create_with_books(
