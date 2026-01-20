@@ -4,6 +4,16 @@
     {% if book.author %}by {{ book.author }}{% endif %}
     " />
     <div class="flex flex-col gap-3" data-signals="{showDetails: false}">
+        {# Book cover and info #}
+        <div class="flex gap-4 items-start">
+            <c-book-cover :book="book" size="large" />
+            <div class="flex flex-col gap-1">
+                {% if book.first_publish_year %}
+                    <span class="badge badge-ghost badge-sm">{{ book.first_publish_year }}</span>
+                {% endif %}
+                {% if book.page_count %}<span class="badge badge-ghost badge-sm">{{ book.page_count }} pages</span>{% endif %}
+            </div>
+        </div>
         {% if book.url %}
             <div>
                 <a href="{{ book.url }}"
