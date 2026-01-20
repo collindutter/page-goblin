@@ -26,7 +26,7 @@ from core.forms import (
     PollCreateForm,
     PollOptionEditForm,
     PollOptionForm,
-    PollSuggestorSelectionForm,
+    PollSuggesterSelectionForm,
     PollUpdateTimesForm,
     VoteForm,
 )
@@ -81,11 +81,11 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
                 title=form.cleaned_data.get("title", ""),
             )
 
-            # Check if we need to select suggestors for PICK_X type
+            # Check if we need to select suggesters for PICK_X type
             config = book_club.get_configuration()
-            if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X:
+            if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X:
                 messages.success(request, "Book poll created! Now select members to suggest books.")
-                return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
+                return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
 
             # Check if the creator can add options (is a suggester)
             if poll.can_user_add_option(user):
@@ -144,7 +144,7 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
 
 
 def _get_eligible_members_for_poll(book_club: BookClub) -> list[User]:
-    """Get eligible members for poll suggestor selection.
+    """Get eligible members for poll suggester selection.
 
     Args:
         book_club: The book club to get eligible members for.
@@ -173,7 +173,7 @@ def _get_eligible_members_for_poll(book_club: BookClub) -> list[User]:
         eligible_members = [user for user in eligible_members if user.id not in bad_standing_user_ids]
 
     # Filter based on reading requirements if configured
-    if config and config.suggestor_permission_type != BookClubConfiguration.SuggestorPermissionType.FREE:
+    if config and config.suggestor_permission_type != BookClubConfiguration.SuggesterPermissionType.FREE:
         # Filter eligible members based on reading requirements
         eligible_members = [user for user in eligible_members if book_club.can_user_suggest(user)[0]]
 
@@ -188,7 +188,7 @@ def _process_manual_selection(
     """Process manual member selection for a poll.
 
     Args:
-        poll: The poll to select suggestors for.
+        poll: The poll to select suggesters for.
         selected_member_ids: List of user IDs to select.
         eligible_members: List of eligible users.
 
@@ -242,7 +242,7 @@ def _get_poll_selection_state_key(poll_id: UUID, key: str) -> str:
 
     Args:
         poll_id: The poll ID.
-        key: The state key (e.g., 'selected_suggestors', 'selection_mode').
+        key: The state key (e.g., 'selected_suggesters', 'selection_mode').
 
     Returns:
         Session key string.
@@ -250,8 +250,8 @@ def _get_poll_selection_state_key(poll_id: UUID, key: str) -> str:
     return f"poll_{poll_id}_{key}"
 
 
-def _get_selected_suggestors(request: HttpRequest, poll_id: UUID) -> list[str]:
-    """Get selected suggestor IDs from session.
+def _get_selected_suggesters(request: HttpRequest, poll_id: UUID) -> list[str]:
+    """Get selected suggester IDs from session.
 
     Args:
         request: The HTTP request.
@@ -260,19 +260,19 @@ def _get_selected_suggestors(request: HttpRequest, poll_id: UUID) -> list[str]:
     Returns:
         List of selected user IDs.
     """
-    key = _get_poll_selection_state_key(poll_id, "selected_suggestors")
+    key = _get_poll_selection_state_key(poll_id, "selected_suggesters")
     return request.session.get(key, [])
 
 
-def _set_selected_suggestors(request: HttpRequest, poll_id: UUID, member_ids: list[str]) -> None:
-    """Set selected suggestor IDs in session.
+def _set_selected_suggesters(request: HttpRequest, poll_id: UUID, member_ids: list[str]) -> None:
+    """Set selected suggester IDs in session.
 
     Args:
         request: The HTTP request.
         poll_id: The poll ID.
         member_ids: List of user IDs to store.
     """
-    key = _get_poll_selection_state_key(poll_id, "selected_suggestors")
+    key = _get_poll_selection_state_key(poll_id, "selected_suggesters")
     request.session[key] = member_ids
     request.session.modified = True
 
@@ -311,13 +311,13 @@ def _clear_poll_selection_state(request: HttpRequest, poll_id: UUID) -> None:
         request: The HTTP request.
         poll_id: The poll ID.
     """
-    for key_suffix in ["selected_suggestors", "selection_mode"]:
+    for key_suffix in ["selected_suggesters", "selection_mode"]:
         key = _get_poll_selection_state_key(poll_id, key_suffix)
         request.session.pop(key, None)
     request.session.modified = True
 
 
-def _update_suggestor_selection(
+def _update_suggester_selection(
     request: HttpRequest,
     poll_id: UUID,
     user_id: str,
@@ -325,7 +325,7 @@ def _update_suggestor_selection(
     selected: bool,
     num_to_select: int,
 ) -> None:
-    """Update the suggestor selection state.
+    """Update the suggester selection state.
 
     Args:
         request: The HTTP request.
@@ -334,7 +334,7 @@ def _update_suggestor_selection(
         selected: True to add, False to remove.
         num_to_select: Maximum number of members that can be selected.
     """
-    selected_member_ids = _get_selected_suggestors(request, poll_id)
+    selected_member_ids = _get_selected_suggesters(request, poll_id)
 
     if selected and user_id not in selected_member_ids:
         # Check max limit
@@ -345,16 +345,16 @@ def _update_suggestor_selection(
             )
         else:
             selected_member_ids.append(user_id)
-            _set_selected_suggestors(request, poll_id, selected_member_ids)
+            _set_selected_suggesters(request, poll_id, selected_member_ids)
     elif not selected and user_id in selected_member_ids:
         selected_member_ids.remove(user_id)
-        _set_selected_suggestors(request, poll_id, selected_member_ids)
+        _set_selected_suggesters(request, poll_id, selected_member_ids)
 
 
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def poll_select_suggestors_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
+def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Select members to suggest books for a PICK_X poll (random or manual).
 
     GET: Display the selection page with toggle between random/manual modes
@@ -365,7 +365,7 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: UUID, poll_i
 
     # Verify this is a PICK_X poll
     config = book_club.get_configuration()
-    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.PICK_X:
         messages.error(request, "This book poll does not require member selection.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
@@ -387,7 +387,7 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: UUID, poll_i
     num_to_select = min(num_eligible, num_requested)
 
     # Initialize the form
-    form = PollSuggestorSelectionForm(
+    form = PollSuggesterSelectionForm(
         request.POST or None,
         max_members=num_to_select,
     )
@@ -406,14 +406,14 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: UUID, poll_i
             selection_mode = _get_selection_mode(request, poll_id)
 
             if selection_mode == "random":
-                selected = poll.select_random_suggestors(selected_by=user)
+                selected = poll.select_random_suggesters(selected_by=user)
             else:
                 # Get selected members from session instead of form
-                selected_member_ids = _get_selected_suggestors(request, poll_id)
+                selected_member_ids = _get_selected_suggesters(request, poll_id)
                 selected, error = _process_manual_selection(poll, selected_member_ids, eligible_members)
                 if error:
                     messages.error(request, error)
-                    return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
+                    return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
 
             msg = _create_selection_success_message(selected, num_requested, has_shortage=has_shortage)
             messages.success(request, msg)
@@ -428,13 +428,13 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: UUID, poll_i
 
         except (ValueError, PermissionError) as e:
             messages.error(request, str(e))
-            return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
+            return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
 
     # Calculate suggestions per member (using same logic as model method)
     suggestions_per_member = math.ceil(num_requested / num_to_select) if has_shortage and num_to_select > 0 else 1
 
     # Get current session state (initialize if not present)
-    selected_member_ids = _get_selected_suggestors(request, poll_id)
+    selected_member_ids = _get_selected_suggesters(request, poll_id)
     selection_mode = _get_selection_mode(request, poll_id)
 
     # Calculate books per member for manual mode based on current selection
@@ -445,7 +445,7 @@ def poll_select_suggestors_view(request: HttpRequest, book_club_id: UUID, poll_i
     # GET request - show selection page
     return TemplateResponse(
         request,
-        "core/poll_select_suggestors.html",
+        "core/poll_select_suggesters.html",
         {
             "book_club": book_club,
             "poll": poll,
@@ -475,18 +475,18 @@ def poll_toggle_selection_mode_view(
     """Toggle between random and manual selection modes.
 
     Expects JSON body with {"mode": "random"/"manual"}.
-    Returns full poll_select_suggestors template for DataStar merging.
+    Returns full poll_select_suggesters template for DataStar merging.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     poll = get_object_or_404(BookClubPoll, id=poll_id, book_club=book_club)
 
     # Verify this is a PICK_X poll
     config = book_club.get_configuration()
-    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.PICK_X:
         messages.error(request, "This book poll does not require member selection.")
         return TemplateResponse(
             request,
-            "core/poll_select_suggestors.html",
+            "core/poll_select_suggesters.html",
             {
                 "book_club": book_club,
                 "poll": poll,
@@ -522,7 +522,7 @@ def poll_toggle_selection_mode_view(
     suggestions_per_member = math.ceil(num_requested / num_to_select) if has_shortage and num_to_select > 0 else 1
 
     # Get current session state
-    selected_member_ids = _get_selected_suggestors(request, poll_id)
+    selected_member_ids = _get_selected_suggesters(request, poll_id)
     selection_mode = _get_selection_mode(request, poll_id)
 
     # Calculate books per member for manual mode based on current selection
@@ -533,12 +533,12 @@ def poll_toggle_selection_mode_view(
     # Return full template for DataStar merging
     return TemplateResponse(
         request,
-        "core/poll_select_suggestors.html",
+        "core/poll_select_suggesters.html",
         {
             "book_club": book_club,
             "poll": poll,
             "config": config,
-            "form": PollSuggestorSelectionForm(max_members=num_to_select),
+            "form": PollSuggesterSelectionForm(max_members=num_to_select),
             "eligible_members": eligible_members,
             "excluded_members": excluded_members,
             "num_to_select": num_to_select,
@@ -555,7 +555,7 @@ def poll_toggle_selection_mode_view(
 @require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
-def poll_suggestor_toggle_view(
+def poll_suggester_toggle_view(
     request: HttpRequest,
     book_club_id: UUID,
     poll_id: UUID,
@@ -564,18 +564,18 @@ def poll_suggestor_toggle_view(
     """Add or remove a member from the temporary selection.
 
     Expects JSON body with {"selected": true/false}.
-    Returns full poll_select_suggestors template for DataStar merging.
+    Returns full poll_select_suggesters template for DataStar merging.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     poll = get_object_or_404(BookClubPoll, id=poll_id, book_club=book_club)
 
     # Verify this is a PICK_X poll
     config = book_club.get_configuration()
-    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggestorType.PICK_X:
+    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.PICK_X:
         messages.error(request, "This book poll does not require member selection.")
         return TemplateResponse(
             request,
-            "core/poll_select_suggestors.html",
+            "core/poll_select_suggesters.html",
             {
                 "book_club": book_club,
                 "poll": poll,
@@ -607,7 +607,7 @@ def poll_suggestor_toggle_view(
                 num_to_select = min(num_eligible, num_requested)
 
                 # Update selection using helper
-                _update_suggestor_selection(request, poll_id, user_id, selected=selected, num_to_select=num_to_select)
+                _update_suggester_selection(request, poll_id, user_id, selected=selected, num_to_select=num_to_select)
 
         except json.JSONDecodeError:
             messages.error(request, "Invalid JSON in request body.")
@@ -628,7 +628,7 @@ def poll_suggestor_toggle_view(
     suggestions_per_member = math.ceil(num_requested / num_to_select) if has_shortage and num_to_select > 0 else 1
 
     # Get current session state
-    selected_member_ids = _get_selected_suggestors(request, poll_id)
+    selected_member_ids = _get_selected_suggesters(request, poll_id)
     selection_mode = _get_selection_mode(request, poll_id)
 
     # Calculate books per member for manual mode based on current selection
@@ -639,12 +639,12 @@ def poll_suggestor_toggle_view(
     # Return full template for DataStar merging
     return TemplateResponse(
         request,
-        "core/poll_select_suggestors.html",
+        "core/poll_select_suggesters.html",
         {
             "book_club": book_club,
             "poll": poll,
             "config": config,
-            "form": PollSuggestorSelectionForm(max_members=num_to_select),
+            "form": PollSuggesterSelectionForm(max_members=num_to_select),
             "eligible_members": eligible_members,
             "excluded_members": excluded_members,
             "num_to_select": num_to_select,
@@ -696,7 +696,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
 
     # Get configuration for PICK_X display
     config = book_club.get_configuration()
-    selected_suggestors = poll.selected_suggestors.all() if config else []
+    selected_suggesters = poll.selected_suggestors.all() if config else []
     suggestions_per_member = poll.get_suggestions_per_member()
 
     # Create list of (option, form) tuples for template iteration
@@ -735,7 +735,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "is_accepting_suggestions": poll.is_accepting_suggestions(),
             "has_started": poll.has_started(),
             "config": config,
-            "selected_suggestors": selected_suggestors,
+            "selected_suggesters": selected_suggesters,
             "suggestions_per_member": suggestions_per_member,
         },
     )
@@ -810,7 +810,7 @@ def poll_update_closing_time_view(
 
     # Get configuration for PICK_X display
     config = book_club.get_configuration()
-    selected_suggestors = poll.selected_suggestors.all() if config else []
+    selected_suggesters = poll.selected_suggestors.all() if config else []
     suggestions_per_member = poll.get_suggestions_per_member()
 
     # Return full page template - datastar will morph only changed elements
@@ -826,7 +826,7 @@ def poll_update_closing_time_view(
         "is_accepting_suggestions": poll.is_accepting_suggestions(),
         "has_started": poll.has_started(),
         "config": config,
-        "selected_suggestors": selected_suggestors,
+        "selected_suggesters": selected_suggesters,
         "suggestions_per_member": suggestions_per_member,
     }
 
@@ -842,7 +842,7 @@ def add_poll_option_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID
     Validates the form, creates the book and poll option, and returns
     an updated options list fragment with a cleared form.
 
-    Permission is checked based on the book club's poll suggestor configuration.
+    Permission is checked based on the book club's poll suggester configuration.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     form = PollOptionForm(request.POST)
@@ -1172,13 +1172,13 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # For PICK_X polls with no selected members, redirect admins to selection page
     if (
         config
-        and config.poll_suggestor_type == BookClubConfiguration.PollSuggestorType.PICK_X
+        and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X
         and not poll.selected_suggestors.exists()
         and poll.is_accepting_suggestions()
         and membership.is_admin
     ):
         messages.info(request, "Please select members to suggest books for this book poll.")
-        return redirect("poll_select_suggestors", book_club_id=book_club.id, poll_id=poll.id)
+        return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
 
     return TemplateResponse(
         request,
@@ -1532,7 +1532,7 @@ def edit_poll_option_view(
 
             # Get configuration for PICK_X display
             config = book_club.get_configuration()
-            selected_suggestors = poll.selected_suggestors.all() if config else []
+            selected_suggesters = poll.selected_suggestors.all() if config else []
             suggestions_per_member = poll.get_suggestions_per_member()
 
             # Create list of (option, form) tuples for template iteration
@@ -1568,12 +1568,12 @@ def edit_poll_option_view(
                 "is_accepting_suggestions": poll.is_accepting_suggestions(),
                 "has_started": poll.has_started(),
                 "config": config,
-                "selected_suggestors": selected_suggestors,
+                "selected_suggesters": selected_suggesters,
                 "suggestions_per_member": suggestions_per_member,
             }
 
             return TemplateResponse(request, "core/poll_manage.html", context)
-        # Non-admin suggestors go back to poll_detail
+        # Non-admin suggesters go back to poll_detail
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Form invalid - redirect with error message
