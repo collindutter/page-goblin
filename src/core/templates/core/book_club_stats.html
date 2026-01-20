@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block head_title %}Stats - {{ book_club.name }} - PageGoblin.club{% endblock %}
+{% block content %}
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Club Statistics" />
+    {% if club_stats.total_completed_books == 0 %}
+        <div class="shadow-sm alert bg-base-100">
+            <i class="opacity-50 fa-solid fa-chart-bar fa-xl shrink-0"></i>
+            <span>No completed books yet. Stats will appear after your first book is finished.</span>
+        </div>
+    {% else %}
+        {# Summary Stats Card #}
+        <div class="shadow stats bg-base-100">
+            <div class="stat">
+                <div class="stat-title">Completed Books</div>
+                <div class="stat-value">{{ club_stats.total_completed_books }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Members</div>
+                <div class="stat-value">{{ club_stats.total_members }}</div>
+            </div>
+        </div>
+        {# Section 1: Average Rating Per User #}
+        <div class="flex flex-col gap-2">
+            <h2 class="text-lg font-semibold">
+                <i class="fa-solid fa-star fa-sm text-warning"></i>
+                Average Rating by Member
+            </h2>
+            <p class="text-sm opacity-70">How each member rates books on average</p>
+            {% if club_stats.average_rating_per_user %}
+                <ul class="shadow list bg-base-100 rounded-box">
+                    {% for stat in club_stats.average_rating_per_user %}
+                        <li class="list-row">
+                            <div class="list-col-grow">
+                                <c-member-badge :user="stat.user" size="sm" />
+                            </div>
+                            <div class="flex gap-4 items-center">
+                                <div class="text-right">
+                                    <div class="font-medium">{{ stat.average_rating|floatformat:1 }}</div>
+                                    <div class="text-xs opacity-70">{{ stat.books_rated }} book{{ stat.books_rated|pluralize }}</div>
+                                </div>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="text-sm opacity-70">No ratings yet</p>
+            {% endif %}
+        </div>
+        {# Section 2: Average Rating Per Suggester #}
+        <div class="flex flex-col gap-2">
+            <h2 class="text-lg font-semibold">
+                <i class="fa-solid fa-lightbulb fa-sm text-info"></i>
+                Book Suggester Performance
+            </h2>
+            <p class="text-sm opacity-70">How books suggested by each member are rated by the club</p>
+            {% if club_stats.average_rating_per_suggester %}
+                <ul class="shadow list bg-base-100 rounded-box">
+                    {% for stat in club_stats.average_rating_per_suggester %}
+                        <li class="list-row">
+                            <div class="list-col-grow">
+                                <c-member-badge :user="stat.user" size="sm" />
+                            </div>
+                            <div class="flex gap-4 items-center">
+                                <div class="text-right">
+                                    <div class="font-medium">{{ stat.average_rating|floatformat:1 }} avg</div>
+                                    <div class="text-xs opacity-70">{{ stat.books_suggested }} book{{ stat.books_suggested|pluralize }}</div>
+                                </div>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="text-sm opacity-70">No books with known suggesters yet</p>
+            {% endif %}
+        </div>
+        {# Section 3: Participation Rate Per Suggester #}
+        <div class="flex flex-col gap-2">
+            <h2 class="text-lg font-semibold">
+                <i class="fa-solid fa-users fa-sm text-success"></i>
+                Club Engagement by Suggester
+            </h2>
+            <p class="text-sm opacity-70">What percentage of members read and rated each suggester's books</p>
+            {% if club_stats.participation_per_suggester %}
+                <ul class="shadow list bg-base-100 rounded-box">
+                    {% for stat in club_stats.participation_per_suggester %}
+                        <li class="list-row">
+                            <div class="list-col-grow">
+                                <c-member-badge :user="stat.user" size="sm" />
+                            </div>
+                            <div class="flex gap-4 items-center">
+                                <div class="text-right">
+                                    <div class="font-medium">{{ stat.participation_rate|floatformat:0 }}%</div>
+                                    <div class="text-xs opacity-70">{{ stat.books_suggested }} book{{ stat.books_suggested|pluralize }}</div>
+                                </div>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="text-sm opacity-70">No participation data available yet</p>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock content %}

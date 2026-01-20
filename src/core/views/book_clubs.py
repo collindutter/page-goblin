@@ -213,6 +213,25 @@ def book_club_detail_view(
     return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_stats_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
+    """Render the book club statistics page.
+
+    Shows member rating averages, suggester performance, and participation stats.
+    Only accessible to members of the book club.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    club_stats = book_club.get_club_stats()
+
+    context = {
+        "book_club": book_club,
+        "club_stats": club_stats,
+    }
+    return TemplateResponse(request, "core/book_club_stats.html", context)
+
+
 def _apply_advanced_config(book_club: BookClub, cleaned_data: dict, admin_user: User) -> None:
     """Apply advanced configuration settings to a newly created book club.
 
