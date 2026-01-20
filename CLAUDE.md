@@ -30,6 +30,15 @@ All development commands use mise as the task runner:
 - `mise run test` - Run all tests
 
 
+## Git Workflow
+
+**Commit changes incrementally as you work.** Do not wait until a task is complete to commit.
+
+- Commit after each logical unit of work (e.g., model changes, then view changes, then template changes)
+- Use conventional commit prefixes: `feat:`, `fix:`, `chore:`, `refactor:`
+- Keep commits focused and atomic - one logical change per commit
+
+
 ## Architecture Patterns
 
 ### Django Models and Managers
@@ -229,4 +238,3 @@ src/
 - ALWAYS check with me before adding a noqa to suppress a linting error
 - Never start the static server yourself.
 - Never manually write database migrations.
-- Commit changes as you go, making an effort to logically break up the commits.
