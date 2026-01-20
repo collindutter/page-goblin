@@ -6,8 +6,9 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 import httpx
+from datastar_py.django import ServerSentEventGenerator as SSE
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import HttpResponse
 from django.views.decorators.http import require_GET
 
 if TYPE_CHECKING:
@@ -49,54 +50,63 @@ def _transform_search_result(doc: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _search_open_library(query: str) -> list[dict[str, Any]]:
+    """Search Open Library and return transformed results."""
+    with httpx.Client(timeout=OPEN_LIBRARY_TIMEOUT) as client:
+        response = client.get(
+            OPEN_LIBRARY_SEARCH_URL,
+            params={
+                "q": query,
+                "fields": OPEN_LIBRARY_FIELDS,
+                "limit": MAX_SEARCH_RESULTS,
+            },
+            headers={
+                "User-Agent": "PageGoblin/1.0 (Book Club App; https://github.com/ethanharlig/page-goblin)",
+            },
+        )
+        response.raise_for_status()
+        data = response.json()
+
+    docs = data.get("docs", [])
+    return [_transform_search_result(doc) for doc in docs]
+
+
 @login_required
 @require_GET
-def book_search_view(request: HttpRequest) -> JsonResponse:
+def book_search_view(request: HttpRequest) -> HttpResponse:
     """Search Open Library for books.
+
+    Returns SSE response with signals for Datastar integration.
 
     Args:
         request: HTTP request with 'q' query parameter.
 
     Returns:
-        JSON response with search results.
+        SSE response that updates bookResults and isSearching signals.
     """
     query = request.GET.get("q", "").strip()
 
     # Validate query length
     if len(query) < MIN_QUERY_LENGTH:
-        return JsonResponse({"results": []})
+        sse_content = SSE.patch_signals({"bookResults": [], "isSearching": False})
+        return HttpResponse(sse_content, content_type="text/event-stream")
 
     try:
-        # Call Open Library Search API
-        with httpx.Client(timeout=OPEN_LIBRARY_TIMEOUT) as client:
-            response = client.get(
-                OPEN_LIBRARY_SEARCH_URL,
-                params={
-                    "q": query,
-                    "fields": OPEN_LIBRARY_FIELDS,
-                    "limit": MAX_SEARCH_RESULTS,
-                },
-                headers={
-                    "User-Agent": "PageGoblin/1.0 (Book Club App; https://github.com/ethanharlig/page-goblin)",
-                },
-            )
-            response.raise_for_status()
-            data = response.json()
-
-        # Transform results
-        docs = data.get("docs", [])
-        results = [_transform_search_result(doc) for doc in docs]
-
-        return JsonResponse({"results": results})
+        results = _search_open_library(query)
+        sse_content = SSE.patch_signals({"bookResults": results, "isSearching": False})
+        return HttpResponse(sse_content, content_type="text/event-stream")
 
     except httpx.TimeoutException:
         logger.warning("Open Library search timed out for query: %s", query)
-        return JsonResponse({"results": [], "error": "Search timed out"})
+        sse_content = SSE.patch_signals({"bookResults": [], "isSearching": False})
+        return HttpResponse(sse_content, content_type="text/event-stream")
 
     except httpx.HTTPStatusError as e:
         logger.warning("Open Library search failed with status %s for query: %s", e.response.status_code, query)
-        return JsonResponse({"results": [], "error": "Search failed"})
+        sse_content = SSE.patch_signals({"bookResults": [], "isSearching": False})
+        return HttpResponse(sse_content, content_type="text/event-stream")
 
     except Exception:
         logger.exception("Unexpected error during Open Library search for query: %s", query)
-        return JsonResponse({"results": [], "error": "Search failed"})
+        sse_content = SSE.patch_signals({"bookResults": [], "isSearching": False})
+        return HttpResponse(sse_content, content_type="text/event-stream")
