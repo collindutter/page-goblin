@@ -413,7 +413,11 @@ class TestComparisonView:
         assert response.status_code in [HTTPStatus.OK, HTTPStatus.FOUND]
 
         # Comparison should be recorded
-        comparison = BookComparison.objects.get(user=user, book_club=book_club)
+        comparison = BookComparison.objects.filter(user=user, book_club=book_club).first()
+        assert comparison is not None, (
+            f"BookComparison not created. "
+            f"All comparisons: {list(BookComparison.objects.all().values_list('id', 'user_id', 'book_club_id'))}"
+        )
         assert comparison.winner == second_book
         assert comparison.loser == book
 
