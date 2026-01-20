@@ -1032,6 +1032,13 @@ class Command(BaseCommand):
         # For scheduled proposals, set closes_at to 1 day before the meeting
         closes_at = meeting_date - timedelta(days=1)
 
+        # Generate selected_dates list from date range
+        selected_dates = []
+        current = date_start
+        while current <= date_end:
+            selected_dates.append(current.isoformat())
+            current += timedelta(days=1)
+
         return MeetingProposal.objects.create(
             book_club=book_club,
             created_by=created_by,
@@ -1043,6 +1050,7 @@ class Command(BaseCommand):
             time_end=time_end,
             status=MeetingProposal.Status.SCHEDULED,
             closes_at=closes_at,
+            selected_dates=selected_dates,
         )
 
     def _create_availability_for_proposal(
@@ -1313,6 +1321,13 @@ class Command(BaseCommand):
             # For open proposals, set closes_at to 1 day after date_end
             closes_at = timezone.make_aware(timezone.datetime.combine(date_end, time_end) + timedelta(days=1))
 
+            # Generate selected_dates list from date range
+            selected_dates = []
+            current = date_start
+            while current <= date_end:
+                selected_dates.append(current.isoformat())
+                current += timedelta(days=1)
+
             MeetingProposal.objects.create(
                 book_club=book_club,
                 created_by=user,
@@ -1324,6 +1339,7 @@ class Command(BaseCommand):
                 time_end=time_end,
                 status=MeetingProposal.Status.OPEN,
                 closes_at=closes_at,
+                selected_dates=selected_dates,
             )
             items_created += 1
 
