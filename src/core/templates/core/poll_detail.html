@@ -710,7 +710,15 @@
                       action="{% url 'add_poll_option' book_club.id poll.id %}"
                       class="flex flex-col gap-3">
                     {% csrf_token %}
-                    {{ option_form }}
+                    <c-book-search title_input_id="id_title" author_input_id="id_author" url_input_id="id_url" open_library_key_input_id="id_open_library_key" cover_id_input_id="id_cover_id" page_count_input_id="id_page_count" first_publish_year_input_id="id_first_publish_year">
+                    {{ option_form.title.as_field_group }}
+                    {{ option_form.author.as_field_group }}
+                    {{ option_form.url.as_field_group }}
+                    {{ option_form.open_library_key }}
+                    {{ option_form.cover_id }}
+                    {{ option_form.page_count }}
+                    {{ option_form.first_publish_year }}
+                    </c-book-search>
                     <button type="submit" class="btn btn-primary">Add Book Option</button>
                 </form>
             </div>
