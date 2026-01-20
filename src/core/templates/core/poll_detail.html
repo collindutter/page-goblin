@@ -274,7 +274,10 @@
                                         <h4 class="font-semibold text-center">
                                             Round {{ round.round_number }}
                                             {% if round.winner_option %}<span class="badge badge-success">Winner Found!</span>{% endif %}
-                                            {% if round.is_tie_break and not round.winner_option %}<span class="badge badge-warning">Tie-break</span>{% endif %}
+                                            {% if round.is_tie_break and not round.winner_option %}
+                                                <span class="badge badge-warning tooltip tooltip-bottom"
+                                                      data-tip="Multiple books had equal votes">Tie-break</span>
+                                            {% endif %}
                                         </h4>
                                         {# Vote Bars #}
                                         <div class="flex flex-col gap-2">
@@ -298,12 +301,15 @@
                                         {# Elimination Info #}
                                         {% if round.eliminated_option %}
                                             <div class="p-3 rounded-lg border bg-error/10 border-error/30">
-                                                <div class="flex gap-2 items-center">
-                                                    <i class="fa-solid fa-circle-xmark text-error"></i>
-                                                    <span class="text-sm">
-                                                        <strong>{{ round.eliminated_option.book.title }}</strong> eliminated
-                                                        {% if round.is_tie_break %}<span class="ml-1 badge badge-xs badge-warning">via tie-break</span>{% endif %}
-                                                    </span>
+                                                <div class="flex flex-col gap-2">
+                                                    <div class="flex gap-2 items-center">
+                                                        <i class="fa-solid fa-circle-xmark text-error"></i>
+                                                        <span class="text-sm">
+                                                            <strong>{{ round.eliminated_option.book.title }}</strong> eliminated
+                                                            {% if round.is_tie_break %}<span class="ml-1 badge badge-xs badge-warning">via tie-break</span>{% endif %}
+                                                        </span>
+                                                    </div>
+                                                    {% if round.tie_break_context %}<p class="ml-6 text-xs opacity-70">{{ round.tie_break_context }}</p>{% endif %}
                                                 </div>
                                             </div>
                                             {# Vote Transfers #}
@@ -329,13 +335,20 @@
                                         {# Winner Announcement #}
                                         {% if round.winner_option %}
                                             <div class="p-3 rounded-lg border bg-success/10 border-success/30">
-                                                <div class="flex gap-2 items-center">
-                                                    <i class="fa-solid fa-trophy text-success"></i>
-                                                    <span class="text-sm">
-                                                        <strong>{{ round.winner_option.book.title }}</strong>
-                                                        wins with majority!
-                                                        {% if round.is_tie_break %}<span class="ml-1 badge badge-xs badge-warning">via tie-break</span>{% endif %}
-                                                    </span>
+                                                <div class="flex flex-col gap-2">
+                                                    <div class="flex gap-2 items-center">
+                                                        <i class="fa-solid fa-trophy text-success"></i>
+                                                        <span class="text-sm">
+                                                            <strong>{{ round.winner_option.book.title }}</strong>
+                                                            {% if round.is_tie_break %}
+                                                                wins
+                                                            {% else %}
+                                                                wins with majority!
+                                                            {% endif %}
+                                                            {% if round.is_tie_break %}<span class="ml-1 badge badge-xs badge-warning">via tie-break</span>{% endif %}
+                                                        </span>
+                                                    </div>
+                                                    {% if round.tie_break_context %}<p class="ml-6 text-xs opacity-70">{{ round.tie_break_context }}</p>{% endif %}
                                                 </div>
                                             </div>
                                         {% endif %}

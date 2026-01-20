@@ -954,6 +954,43 @@ def _build_rcv_template_data(poll: BookClubPoll, rcv_result: RCVResult) -> dict:
         # Sort vote counts by votes descending
         sorted_counts = sorted(round_result.vote_counts.items(), key=lambda x: -x[1])
 
+        # Find tied options if this was a tie-break round
+        tied_options = []
+        tie_break_context = ""
+        if round_result.is_tie_break:
+            # Group options by vote count to find ties
+            vote_count_groups: dict[int, list] = {}
+            for opt_id, count in round_result.vote_counts.items():
+                vote_count_groups.setdefault(count, []).append(opt_id)
+
+            # Find the relevant tied group (eliminated or all tied for winner)
+            if round_result.eliminated_option_id:
+                # For elimination: find options tied at the lowest vote count
+                min_votes = min(round_result.vote_counts.values())
+                tied_options = [
+                    options_by_id.get(opt_id)
+                    for opt_id in vote_count_groups.get(min_votes, [])
+                    if opt_id in options_by_id
+                ]
+                if len(tied_options) > 1:
+                    vote_word = "vote" if min_votes == 1 else "votes"
+                    tie_break_context = (
+                        f"{len(tied_options)} books were tied with {min_votes} {vote_word} each. "
+                        "The book added to the poll earliest was eliminated."
+                    )
+            elif round_result.winner_option_id:
+                # For winner: all remaining options were tied
+                tied_vote_count = next(iter(round_result.vote_counts.values()), 0)
+                tied_options = [
+                    options_by_id.get(opt_id) for opt_id in round_result.vote_counts if opt_id in options_by_id
+                ]
+                if len(tied_options) > 1:
+                    tie_break_context = (
+                        f"All {len(tied_options)} remaining books were tied with {tied_vote_count} "
+                        f"vote{'s' if tied_vote_count != 1 else ''} each. "
+                        "The book added to the poll earliest was declared the winner."
+                    )
+
         round_data = {
             "round_number": round_result.round_number,
             "vote_counts": [
@@ -978,6 +1015,8 @@ def _build_rcv_template_data(poll: BookClubPoll, rcv_result: RCVResult) -> dict:
                 for t in round_result.transfers
             ],
             "is_tie_break": round_result.is_tie_break,
+            "tie_break_context": tie_break_context,
+            "tied_options": [opt for opt in tied_options if opt],
             "majority_threshold": round_result.majority_threshold,
             "total_active_votes": round_result.total_active_votes,
         }
