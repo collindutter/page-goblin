@@ -369,6 +369,7 @@ __pycache__/
 media/
 mediafiles/
 staticfiles/
+data/
 
 *.env
 src/db.sqlite3
