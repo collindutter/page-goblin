@@ -19,7 +19,7 @@
             </label>
             <button type="button"
                     class="btn btn-primary"
-                    data-on:click="$isSearching = true; $showResults = true; @get('{{ search_url }}?q=' + encodeURIComponent($bookQuery))">
+                    data-on:click="$isSearching = true; $showResults = true; @get('{{ search_url }}')">
                 <i class="fa-solid fa-magnifying-glass" data-show="!$isSearching"></i>
                 <span class="loading loading-spinner loading-sm" data-show="$isSearching"></span>
             </button>
