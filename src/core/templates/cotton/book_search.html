@@ -6,28 +6,23 @@
     <div data-show="!$manualMode && !$selectedBook"
          class="flex flex-col gap-2">
         {# Search input #}
-        <div class="relative">
-            <label class="floating-label">
+        <div class="flex gap-2">
+            <label class="flex-1 floating-label">
                 <span>Search for a book</span>
                 <input type="text"
-                       class="pr-10 w-full input input-bordered"
+                       class="w-full input input-bordered"
                        placeholder="Search by title or author..."
                        data-model="bookQuery"
-                       data-on:input__debounce.300ms="if ($bookQuery.length >= 2) { $isSearching = true; $showResults = true; @get('{{ search_url }}?q=' + encodeURIComponent($bookQuery)) } else { $bookResults = []; $showResults = false; }"
                        data-on:focus="$bookQuery.length >= 2 && ($showResults = true)"
                        data-on:blur__debounce.200ms="$showResults = false"
                        autocomplete="off" />
             </label>
-            {# Loading indicator #}
-            <div data-show="$isSearching"
-                 class="absolute right-3 top-1/2 -translate-y-1/2">
-                <span class="loading loading-spinner loading-sm"></span>
-            </div>
-            {# Search icon when not loading #}
-            <div data-show="!$isSearching"
-                 class="absolute right-3 top-1/2 opacity-50 -translate-y-1/2">
-                <i class="fa-solid fa-magnifying-glass"></i>
-            </div>
+            <button type="button"
+                    class="btn btn-primary"
+                    data-on:click="$isSearching = true; $showResults = true; @get('{{ search_url }}?q=' + encodeURIComponent($bookQuery))">
+                <i class="fa-solid fa-magnifying-glass" data-show="!$isSearching"></i>
+                <span class="loading loading-spinner loading-sm" data-show="$isSearching"></span>
+            </button>
         </div>
         {# Results dropdown #}
         <div data-show="$showResults && ($bookResults.length > 0 || ($bookQuery.length >= 2 && !$isSearching))"
