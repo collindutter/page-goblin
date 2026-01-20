@@ -859,6 +859,150 @@ class BookClub(TimestampedModel):
             "unranked_books_count": unranked_books_count,
         }
 
+    def _get_suggester_books_mapping(self) -> dict:
+        """Get mapping of suggester user IDs to the book IDs they suggested.
+
+        Traces through the poll that selected each book to find who suggested it.
+        Only includes books that were selected via polls (not manually set).
+
+        Returns:
+            Dictionary mapping user ID to set of book IDs they suggested.
+        """
+        from django.db.models import Q  # noqa: PLC0415
+
+        completed_history = self.current_book_history.filter(
+            closed_at__isnull=False,
+            set_from_poll__isnull=False,
+        ).values("book_id", "set_from_poll_id")
+
+        poll_book_pairs = [(h["set_from_poll_id"], h["book_id"]) for h in completed_history]
+
+        if not poll_book_pairs:
+            return {}
+
+        poll_book_filter = Q()
+        for poll_id, book_id in poll_book_pairs:
+            poll_book_filter |= Q(poll_id=poll_id, book_id=book_id)
+
+        suggester_books_qs = (
+            BookClubPollOption.objects.filter(poll_book_filter, added_by_user__isnull=False)
+            .values("added_by_user", "book_id")
+            .distinct()
+        )
+
+        suggester_books: dict = {}
+        for item in suggester_books_qs:
+            suggester_id = item["added_by_user"]
+            if suggester_id not in suggester_books:
+                suggester_books[suggester_id] = set()
+            suggester_books[suggester_id].add(item["book_id"])
+
+        return suggester_books
+
+    def get_club_stats(self) -> dict:
+        """Compute club statistics for completed books.
+
+        Stats are calculated only for COMPLETED books (those with closed_at set in history).
+        Participation means the user read AND rated the book (rating is not null).
+
+        Returns:
+            Dictionary containing:
+                - average_rating_per_user: List sorted by average rating descending
+                - average_rating_per_suggester: List sorted by average rating descending
+                - participation_per_suggester: List sorted by participation rate descending
+                - total_completed_books: Number of unique completed books
+                - total_members: Current member count
+        """
+        from django.db.models import Avg, Count  # noqa: PLC0415
+
+        completed_book_ids = set(
+            self.current_book_history.filter(closed_at__isnull=False).values_list("book_id", flat=True).distinct()
+        )
+
+        total_completed_books = len(completed_book_ids)
+        total_members = self.memberships.count()
+
+        if total_completed_books == 0:
+            return {
+                "average_rating_per_user": [],
+                "average_rating_per_suggester": [],
+                "participation_per_suggester": [],
+                "total_completed_books": 0,
+                "total_members": total_members,
+            }
+
+        # 1. Average rating per user
+        user_rating_stats = (
+            BookClubRating.objects.filter(
+                book_club=self,
+                book_id__in=completed_book_ids,
+                rating__isnull=False,
+            )
+            .values("rated_by_user")
+            .annotate(average_rating=Avg("rating"), books_rated=Count("id"))
+            .order_by("-average_rating")
+        )
+
+        user_ids = [s["rated_by_user"] for s in user_rating_stats]
+        users_by_id = {u.id: u for u in User.objects.filter(id__in=user_ids)}
+
+        average_rating_per_user = [
+            {
+                "user": users_by_id[s["rated_by_user"]],
+                "average_rating": s["average_rating"],
+                "books_rated": s["books_rated"],
+            }
+            for s in user_rating_stats
+            if s["rated_by_user"] in users_by_id
+        ]
+
+        # 2. Suggester stats
+        suggester_books = self._get_suggester_books_mapping()
+        suggester_ids = list(suggester_books.keys())
+        suggesters_by_id = {u.id: u for u in User.objects.filter(id__in=suggester_ids)}
+
+        average_rating_per_suggester = []
+        participation_per_suggester = []
+
+        for suggester_id, book_ids in suggester_books.items():
+            if suggester_id not in suggesters_by_id:
+                continue
+
+            ratings_qs = BookClubRating.objects.filter(book_club=self, book_id__in=book_ids, rating__isnull=False)
+            avg_rating = ratings_qs.aggregate(avg=Avg("rating"))["avg"]
+
+            if avg_rating is not None:
+                average_rating_per_suggester.append(
+                    {
+                        "user": suggesters_by_id[suggester_id],
+                        "average_rating": avg_rating,
+                        "books_suggested": len(book_ids),
+                    }
+                )
+
+            if total_members > 0:
+                total_participation = sum(ratings_qs.filter(book_id=bid).count() for bid in book_ids)
+                avg_participants = total_participation / len(book_ids) if book_ids else 0
+                participation_rate = (avg_participants / total_members) * 100
+                participation_per_suggester.append(
+                    {
+                        "user": suggesters_by_id[suggester_id],
+                        "participation_rate": participation_rate,
+                        "books_suggested": len(book_ids),
+                    }
+                )
+
+        average_rating_per_suggester.sort(key=lambda x: x["average_rating"], reverse=True)
+        participation_per_suggester.sort(key=lambda x: x["participation_rate"], reverse=True)
+
+        return {
+            "average_rating_per_user": average_rating_per_user,
+            "average_rating_per_suggester": average_rating_per_suggester,
+            "participation_per_suggester": participation_per_suggester,
+            "total_completed_books": total_completed_books,
+            "total_members": total_members,
+        }
+
     def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912, PLR0915
         """Check if a user is eligible to vote based on voting permission configuration.
 
