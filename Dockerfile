@@ -20,7 +20,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Install Node.js
 RUN curl -fsSL https://deb.nodesource.com/setup_23.x -o nodesource_setup.sh
 RUN sudo -E bash nodesource_setup.sh
-RUN sudo apt-get install -y nodejs
+RUN sudo apt-get install -y nodejs npm
 
 # Install UV
 ENV UV_INSTALL_DIR="/usr/local/bin/" \
