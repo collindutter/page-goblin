@@ -458,7 +458,8 @@ class TestStartComparisonSessionView:
         response = client.post(url)
 
         assert response.status_code == HTTPStatus.FOUND
-        session = ComparisonSession.objects.get(user=user, book_club=book_club, book_to_rank=second_book)
+        session = ComparisonSession.objects.filter(user=user, book_club=book_club, book_to_rank=second_book).first()
+        assert session is not None, "ComparisonSession not created"
         assert session.completed_at is None
         assert session.search_state == {"low": 0, "high": 0}
 
