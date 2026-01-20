@@ -1396,6 +1396,17 @@ class BookClubMembershipQuerySet(models.QuerySet):
         """
         return self.filter(status=BookClubMembership.Status.BAD)
 
+    def ordered_for_display(self) -> Self:
+        """Order memberships by custom display order, then alphabetically.
+
+        Returns:
+            Queryset ordered by display_order (nulls last), then book club name.
+        """
+        return self.order_by(
+            F("display_order").asc(nulls_last=True),
+            Lower("book_club__name"),
+        )
+
 
 class BookClubMembershipManager(models.Manager["BookClubMembership"]):
     """Custom manager for BookClubMembership."""
@@ -1425,6 +1436,10 @@ class BookClubMembershipManager(models.Manager["BookClubMembership"]):
             Filtered queryset with related user data.
         """
         return self.get_queryset().for_book_club(book_club)
+
+    def ordered_for_display(self) -> BookClubMembershipQuerySet:
+        """Get memberships ordered for display."""
+        return self.get_queryset().ordered_for_display()
 
     def get_admin_membership(self, username: str, book_club: BookClub) -> BookClubMembership:
         """Get admin membership or raise DoesNotExist.

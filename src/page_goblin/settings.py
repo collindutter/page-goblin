@@ -145,6 +145,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.request",
                 "core.context_processors.theme_settings",
+                "core.context_processors.user_memberships",
             ],
         },
     },
