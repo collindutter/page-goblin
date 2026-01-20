@@ -1,7 +1,11 @@
 """Context processors for making settings available in templates."""
 
+from typing import Any
+
 from django.conf import settings
 from django.http import HttpRequest
+
+from core.models import BookClubMembership
 
 
 def theme_settings(_request: HttpRequest) -> dict[str, str]:
@@ -9,4 +13,16 @@ def theme_settings(_request: HttpRequest) -> dict[str, str]:
     return {
         "THEME_DEFAULT": settings.THEME_DEFAULT,
         "THEME_DARK": settings.THEME_DARK,
+    }
+
+
+def user_memberships(request: HttpRequest) -> dict[str, Any]:
+    """Provide ordered book club memberships for authenticated users."""
+    if not request.user.is_authenticated:
+        return {}
+
+    return {
+        "ordered_memberships": BookClubMembership.objects.filter(user=request.user)
+        .select_related("book_club")
+        .ordered_for_display(),
     }
