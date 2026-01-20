@@ -11,7 +11,7 @@
           data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
           data-indicator:savingVotingPolls
           class="flex flex-col gap-4"
-          data-signals="{savingVotingPolls: false, votingPermissionType: '{{ voting_polls_form.voting_permission_type.value }}', pollSuggestorType: '{{ voting_polls_form.poll_suggestor_type.value }}', suggestorPermissionType: '{{ voting_polls_form.suggestor_permission_type.value }}'}">
+          data-signals="{savingVotingPolls: false, votingPermissionType: '{{ voting_polls_form.voting_permission_type.value }}', pollSuggesterType: '{{ voting_polls_form.poll_suggestor_type.value }}', suggesterPermissionType: '{{ voting_polls_form.suggestor_permission_type.value }}'}">
         {% csrf_token %}
         {# Voting Eligibility Section #}
         <h3 class="font-semibold">Voting Eligibility</h3>
@@ -22,19 +22,19 @@
         {# Book Suggestion Configuration Section #}
         <h3 class="font-semibold">Book Suggestion Configuration</h3>
         <div class="flex flex-col gap-3">
-            <c-config.poll-suggestor-type :field="voting_polls_form.poll_suggestor_type" signal_name="pollSuggestorType" />
-            <c-config.poll-suggestor-x :field="voting_polls_form.poll_suggestor_x" signal_name="pollSuggestorType" />
-            <c-config.suggestor-permission-type :field="voting_polls_form.suggestor_permission_type" signal_name="suggestorPermissionType" />
-            <c-config.suggestor-permission-xy :x_field="voting_polls_form.suggestor_permission_x" :y_field="voting_polls_form.suggestor_permission_y" signal_name="suggestorPermissionType" />
+            <c-config.poll-suggester-type :field="voting_polls_form.poll_suggestor_type" signal_name="pollSuggesterType" />
+            <c-config.poll-suggester-x :field="voting_polls_form.poll_suggestor_x" signal_name="pollSuggesterType" />
+            <c-config.suggester-permission-type :field="voting_polls_form.suggestor_permission_type" signal_name="suggesterPermissionType" />
+            <c-config.suggester-permission-xy :x_field="voting_polls_form.suggestor_permission_x" :y_field="voting_polls_form.suggestor_permission_y" signal_name="suggesterPermissionType" />
             {# Show info alert when both rotation AND reading requirements are active #}
             {% if book_club.is_rotation_enabled %}
                 <div class="alert alert-info"
-                     data-show="$suggestorPermissionType !== 'free'">
+                     data-show="$suggesterPermissionType !== 'free'">
                     <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
                     <div>
                         <span class="font-semibold">Combined Filters Active</span>
                         <p class="text-sm">
-                            Since rotation tracking is enabled, eligible suggestors must be <strong>in rotation</strong> AND meet the reading requirements above.
+                            Since rotation tracking is enabled, eligible suggesters must be <strong>in rotation</strong> AND meet the reading requirements above.
                         </p>
                     </div>
                 </div>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Select Book Poll Suggestors" subtitle="
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Select Book Poll Suggesters" subtitle="
     {% if has_shortage %}
         Select up to {{ num_to_select }} available member{{ num_to_select|pluralize }} to suggest books for this book poll
     {% else %}
@@ -17,7 +17,7 @@
                 {% if book_club.is_rotation_enabled %}<li>Currently in rotation</li>{% endif %}
                 {% if config.restrict_suggesting_bad_standing %}<li>Not in bad standing</li>{% endif %}
                 {% if config.suggestor_permission_type != "free" %}
-                    <li>{{ config.get_suggestor_permission_description }}</li>
+                    <li>{{ config.get_suggester_permission_description }}</li>
                 {% endif %}
             </ul>
         </div>
@@ -180,7 +180,7 @@
                                             </div>
                                             <button type="button"
                                                     class="btn btn-ghost btn-xs"
-                                                    data-on:click="$selected=true; @patch('{% url 'poll_suggestor_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    data-on:click="$selected=true; @patch('{% url 'poll_suggester_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                 Select →
                                             </button>
                                         </div>
@@ -188,10 +188,10 @@
                                 {% endfor %}
                             </div>
                         </div>
-                        {# Selected Suggestors Column #}
+                        {# Selected Suggesters Column #}
                         <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-success border-success">
                             <h4 class="font-semibold text-success">
-                                <span class="mr-2">✓</span>Selected Suggestors (<span>{{ selected_member_ids|length }}</span>)
+                                <span class="mr-2">✓</span>Selected Suggesters (<span>{{ selected_member_ids|length }}</span>)
                             </h4>
                             <div class="min-h-[100px]">
                                 {% if selected_member_ids|length == 0 %}
@@ -208,7 +208,7 @@
                                                 </div>
                                                 <button type="button"
                                                         class="btn btn-ghost btn-xs"
-                                                        data-on:click="$selected=false; @patch('{% url 'poll_suggestor_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                        data-on:click="$selected=false; @patch('{% url 'poll_suggester_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                     ← Remove
                                                 </button>
                                             </div>

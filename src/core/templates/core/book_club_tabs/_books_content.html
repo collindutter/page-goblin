@@ -59,13 +59,13 @@
                             <div class="text-sm font-medium">{{ poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
                         </div>
                     {% endif %}
-                    {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggestorType.PICK_X %}
+                    {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggesterType.PICK_X %}
                         <div>
-                            <div class="text-xs opacity-70">Selected Suggestors</div>
+                            <div class="text-xs opacity-70">Selected Suggesters</div>
                             {% with selected=poll.selected_suggestors.all %}
                                 {% if selected %}
                                     <div class="flex flex-wrap gap-1">
-                                        {% for suggestor in selected %}<span class="badge badge-xs">{{ suggestor.username }}</span>{% endfor %}
+                                        {% for suggester in selected %}<span class="badge badge-xs">{{ suggester.username }}</span>{% endfor %}
                                     </div>
                                 {% else %}
                                     <div class="text-sm font-medium text-warning">Not yet selected</div>
