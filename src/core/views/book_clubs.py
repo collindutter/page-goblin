@@ -1487,6 +1487,10 @@ def book_add_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
                 title=form.cleaned_data["title"],
                 author=form.cleaned_data["author"],
                 url=form.cleaned_data["url"],
+                open_library_key=form.cleaned_data.get("open_library_key") or "",
+                cover_id=form.cleaned_data.get("cover_id"),
+                page_count=form.cleaned_data.get("page_count"),
+                first_publish_year=form.cleaned_data.get("first_publish_year"),
             )
             # Create history entry to associate book with club
             BookClubCurrentBookHistory.objects.create(
