@@ -1,9 +1,5 @@
 <c-vars book=None size="small" />
-{# Book cover component with fallback placeholder #}
-{#
-Usage:
-<c-book-cover :book="book" size="small" />  {# small (40x56px), medium (64x96px), large (96x144px) #}
-#}
+{# Book cover component with fallback placeholder - sizes: small (40x56px), medium (64x96px), large (96x144px) #}
 {% if size == "small" %}
     {% if book.cover_id %}
         <img src="{{ book.cover_url_small }}"
