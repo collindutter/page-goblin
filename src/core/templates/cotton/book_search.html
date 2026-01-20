@@ -1,7 +1,7 @@
 <c-vars title_input_id="" author_input_id="" url_input_id="" open_library_key_input_id="" cover_id_input_id="" page_count_input_id="" first_publish_year_input_id="" search_url="{% url 'book_search' %}" />
 {# Book search autocomplete component using Open Library API #}
 <div class="flex flex-col gap-3"
-     data-signals="{ bookQuery: '', isSearching: false, showResults: false, selectedBook: null, manualMode: false }">
+     data-signals="{ bookQuery: '', isSearching: false, showResults: false, selectedBook: false, manualMode: false }">
     {# Search mode - shown when not in manual mode and no book selected #}
     <div data-show="!$manualMode && !$selectedBook"
          class="flex flex-col gap-2">
@@ -105,7 +105,7 @@
             {# Clear button #}
             <button type="button"
                     class="btn btn-ghost btn-sm btn-circle"
-                    data-on:click="$selectedBook = null"
+                    data-on:click="$selectedBook = false; document.getElementById('{{ url_input_id }}').value = ''"
                     title="Clear selection">
                 <i class="fa-solid fa-xmark"></i>
             </button>
