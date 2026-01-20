@@ -65,10 +65,12 @@ WORKDIR $APP_DIR
 RUN groupadd --system --gid 1000 appgroup \
     && useradd --system --uid 1000 --gid appgroup appuser
 
-# Only the minimal runtime dependencies
+# Install runtime dependencies including Node.js for Tailwind CSS compilation
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     ca-certificates procps curl && \
+    curl -fsSL https://deb.nodesource.com/setup_23.x | bash - && \
+    apt-get install -y --no-install-recommends nodejs && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 
@@ -77,8 +79,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-
-COPY --from=builder /usr/bin/node /usr/bin/node
 COPY --from=builder --chown=appuser:appuser /app /app
 COPY --from=builder /entrypoint.sh /entrypoint.sh
 
