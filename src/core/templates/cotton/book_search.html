@@ -14,7 +14,7 @@
                        placeholder="Search by title or author..."
                        data-bind="bookQuery"
                        data-on:focus="$bookQuery.length >= 2 && ($showResults = true)"
-                       data-on:blur__debounce.200ms="$showResults = false"
+                       data-on:blur__debounce.200ms="!$isSearching && ($showResults = false)"
                        autocomplete="off" />
             </label>
             <button type="button"
