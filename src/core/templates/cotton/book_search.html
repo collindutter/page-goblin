@@ -1,7 +1,7 @@
 <c-vars title_input_id="" author_input_id="" url_input_id="" open_library_key_input_id="" cover_id_input_id="" page_count_input_id="" first_publish_year_input_id="" search_url="{% url 'book_search' %}" />
 {# Book search autocomplete component using Open Library API #}
 <div class="flex flex-col gap-3"
-     data-signals="{ bookQuery: '', bookResults: [], isSearching: false, showResults: false, selectedBook: null, manualMode: false }">
+     data-signals="{ bookQuery: '', isSearching: false, showResults: false, selectedBook: null, manualMode: false }">
     {# Search mode - shown when not in manual mode and no book selected #}
     <div data-show="!$manualMode && !$selectedBook"
          class="flex flex-col gap-2">
@@ -19,60 +19,18 @@
             </label>
             <button type="button"
                     class="btn btn-primary"
-                    data-on:click="$isSearching = true; $showResults = true; @get('{{ search_url }}')">
+                    data-on:click="$isSearching = true; $showResults = true; @get('{{ search_url }}?title_input_id={{ title_input_id }}&author_input_id={{ author_input_id }}&open_library_key_input_id={{ open_library_key_input_id }}&cover_id_input_id={{ cover_id_input_id }}&page_count_input_id={{ page_count_input_id }}&first_publish_year_input_id={{ first_publish_year_input_id }}')">
                 <i class="fa-solid fa-magnifying-glass" data-show="!$isSearching"></i>
                 <span class="loading loading-spinner loading-sm" data-show="$isSearching"></span>
             </button>
         </div>
-        {# Results dropdown #}
-        <div data-show="$showResults && ($bookResults.length > 0 || ($bookQuery.length >= 2 && !$isSearching))"
+        {# Results dropdown - content rendered server-side #}
+        <div data-show="$showResults"
              class="overflow-y-auto max-h-80 rounded-lg border shadow-lg bg-base-100 border-base-300">
-            {# Results list #}
-            <ul class="p-2 menu" data-show="$bookResults.length > 0">
-                <template data-for="(book, index) in $bookResults">
-                    <li>
-                        <button type="button"
-                                class="flex gap-3 items-center"
-                                data-on:mousedown__prevent=" $selectedBook = book; $showResults = false; $bookQuery = '';  // Populate hidden form fields const titleInput = document.getElementById('{{ title_input_id }}'); const authorInput = document.getElementById('{{ author_input_id }}'); const urlInput = document.getElementById('{{ url_input_id }}'); const olKeyInput = document.getElementById('{{ open_library_key_input_id }}'); const coverIdInput = document.getElementById('{{ cover_id_input_id }}'); const pageCountInput = document.getElementById('{{ page_count_input_id }}'); const yearInput = document.getElementById('{{ first_publish_year_input_id }}');  if (titleInput) titleInput.value = book.title || ''; if (authorInput) authorInput.value = book.author || ''; if (olKeyInput) olKeyInput.value = book.open_library_key || ''; if (coverIdInput) coverIdInput.value = book.cover_id || ''; if (pageCountInput) pageCountInput.value = book.page_count || ''; if (yearInput) yearInput.value = book.first_publish_year || ''; ">
-                            {# Cover image or placeholder #}
-                            <div class="w-10 h-14 shrink-0">
-                                <img data-show="book.cover_url"
-                                     data-attr:src="book.cover_url"
-                                     data-attr:alt="book.title + ' cover'"
-                                     width="40"
-                                     height="56"
-                                     class="object-cover w-full h-full rounded" />
-                                <div data-show="!book.cover_url"
-                                     class="flex justify-center items-center w-full h-full rounded bg-base-300">
-                                    <i class="fa-solid fa-book text-base-content/30"></i>
-                                </div>
-                            </div>
-                            {# Book info #}
-                            <div class="flex-1 min-w-0 text-left">
-                                <div class="font-medium truncate" data-text="book.title"></div>
-                                <div class="text-sm opacity-70 truncate"
-                                     data-text="book.author || 'Unknown author'"></div>
-                                <div data-show="book.first_publish_year"
-                                     class="text-xs opacity-50"
-                                     data-text="book.first_publish_year"></div>
-                            </div>
-                        </button>
-                    </li>
-                </template>
-            </ul>
-            {# No results message #}
-            <div data-show="$bookResults.length === 0 && $bookQuery.length >= 2 && !$isSearching"
-                 class="p-4 text-sm text-center opacity-70">
-                No books found for "<span data-text="$bookQuery"></span>"
-            </div>
-            {# Manual entry option - always shown at bottom #}
-            <div class="p-2 border-t border-base-300">
-                <button type="button"
-                        class="flex gap-2 items-center p-2 w-full text-sm rounded hover:bg-base-200"
-                        data-on:mousedown__prevent="$manualMode = true; $showResults = false; $bookQuery = ''">
-                    <i class="opacity-70 fa-solid fa-pen-to-square"></i>
-                    <span>Can't find it? Enter manually</span>
-                </button>
+            {# Container for server-rendered results #}
+            <div id="book-search-results">
+                {# Loading state shown until server responds #}
+                <div data-show="$isSearching" class="p-4 text-sm text-center opacity-70">Searching...</div>
             </div>
         </div>
         {# Quick manual entry link when not searching #}
