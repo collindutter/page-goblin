@@ -6,6 +6,7 @@ import json
 from typing import TYPE_CHECKING
 
 from actstream.models import Action
+from django.conf import settings as django_settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -524,6 +525,7 @@ def feedback_view(request: HttpRequest) -> TemplateResponse:
                 user=request.user,
                 feedback_type=form.cleaned_data["feedback_type"],
                 description=form.cleaned_data["description"],
+                git_commit_sha=django_settings.GIT_COMMIT_SHA,
             )
 
             # Process screenshot if provided
