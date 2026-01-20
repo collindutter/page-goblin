@@ -143,6 +143,7 @@ class UserFeedback(TimestampedModel):
     screenshot = models.ImageField(upload_to=feedback_screenshot_upload_path, blank=True, null=True)
     email_sent = models.BooleanField(default=False)
     email_sent_at = models.DateTimeField(null=True, blank=True)
+    git_commit_sha = models.CharField(max_length=40, blank=True, default="")
 
     class Meta:  # type: ignore[reportIncompatibleVariableOverride]
         """Meta options."""

@@ -137,12 +137,16 @@ def send_feedback_email(feedback: UserFeedback) -> bool:
     # Email subject
     subject = f"[PageGoblin Feedback] {feedback.get_feedback_type_display()} from {feedback.user.username}"
 
+    # Version info
+    version_str = f"Version: {feedback.git_commit_sha}" if feedback.git_commit_sha else ""
+
     # Plain text body
     text_body = f"""
 New feedback submission from {feedback.user.username} ({feedback.user.email})
 
 Type: {feedback.get_feedback_type_display()}
 Submitted: {feedback.created_at.strftime("%Y-%m-%d %H:%M:%S UTC")}
+{version_str}
 
 Description:
 {feedback.description}
@@ -167,6 +171,11 @@ User Profile: {settings.SITE_URL}/admin/core/user/{feedback.user.id}/change/
     # Admin link URL
     admin_url = f"{settings.SITE_URL}/admin/core/userfeedback/{feedback.id}/change/"
 
+    # Version HTML snippet
+    version_html = ""
+    if feedback.git_commit_sha:
+        version_html = f'<p style="margin: 5px 0;"><strong>Version:</strong> <code>{feedback.git_commit_sha}</code></p>'
+
     html_body = f"""
     <html>
     <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
@@ -186,6 +195,7 @@ User Profile: {settings.SITE_URL}/admin/core/user/{feedback.user.id}/change/
                 <p style="margin: 5px 0;">
                     <strong>Submitted:</strong> {feedback.created_at.strftime("%Y-%m-%d %H:%M:%S UTC")}
                 </p>
+                {version_html}
             </div>
 
             <div style="margin: 20px 0;">

@@ -9,6 +9,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import subprocess
 from pathlib import Path
 from typing import cast
 
@@ -359,6 +360,34 @@ FEEDBACK_RECIPIENT_EMAILS = env("FEEDBACK_RECIPIENT_EMAILS")
 
 # Site URL for email links
 SITE_URL = env("SITE_URL")
+
+
+_SHORT_SHA_LENGTH = 12
+
+
+def _get_git_commit_sha() -> str:
+    """Get git commit SHA from env var or by running git command."""
+    import os  # noqa: PLC0415
+
+    sha = os.environ.get("GIT_COMMIT_SHA", "")
+    if sha:
+        return sha[:_SHORT_SHA_LENGTH]
+    # Fallback: try to get from git (for local development)
+    try:
+        result = subprocess.run(
+            ["/usr/bin/git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=BASE_DIR.parent,
+        )
+        return result.stdout.strip()[:_SHORT_SHA_LENGTH]
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return "unknown"
+
+
+# Git commit SHA for version tracking in feedback
+GIT_COMMIT_SHA = _get_git_commit_sha()
 
 
 # Sentry error tracking
