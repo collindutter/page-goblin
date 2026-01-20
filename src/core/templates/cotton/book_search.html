@@ -40,6 +40,37 @@
                     data-on:click="$manualMode = true">Or enter book details manually</button>
         </div>
     </div>
+    {# Hidden inputs for selected book data - disabled in manual mode to avoid duplicate names with slot fields #}
+    <input type="hidden"
+           id="{{ title_input_id }}"
+           name="title"
+           data-attr:value="$selectedBook?.title || ''"
+           data-attr:disabled="$manualMode" />
+    <input type="hidden"
+           id="{{ author_input_id }}"
+           name="author"
+           data-attr:value="$selectedBook?.author || ''"
+           data-attr:disabled="$manualMode" />
+    <input type="hidden"
+           id="{{ open_library_key_input_id }}"
+           name="open_library_key"
+           data-attr:value="$selectedBook?.open_library_key || ''"
+           data-attr:disabled="$manualMode" />
+    <input type="hidden"
+           id="{{ cover_id_input_id }}"
+           name="cover_id"
+           data-attr:value="$selectedBook?.cover_id || ''"
+           data-attr:disabled="$manualMode" />
+    <input type="hidden"
+           id="{{ page_count_input_id }}"
+           name="page_count"
+           data-attr:value="$selectedBook?.page_count || ''"
+           data-attr:disabled="$manualMode" />
+    <input type="hidden"
+           id="{{ first_publish_year_input_id }}"
+           name="first_publish_year"
+           data-attr:value="$selectedBook?.first_publish_year || ''"
+           data-attr:disabled="$manualMode" />
     {# Selected book display #}
     <div data-show="$selectedBook && !$manualMode"
          class="p-4 rounded-lg border bg-base-200 border-base-300">
@@ -74,7 +105,7 @@
             {# Clear button #}
             <button type="button"
                     class="btn btn-ghost btn-sm btn-circle"
-                    data-on:click=" $selectedBook = null; // Clear hidden form fields const titleInput = document.getElementById('{{ title_input_id }}'); const authorInput = document.getElementById('{{ author_input_id }}'); const olKeyInput = document.getElementById('{{ open_library_key_input_id }}'); const coverIdInput = document.getElementById('{{ cover_id_input_id }}'); const pageCountInput = document.getElementById('{{ page_count_input_id }}'); const yearInput = document.getElementById('{{ first_publish_year_input_id }}');  if (titleInput) titleInput.value = ''; if (authorInput) authorInput.value = ''; if (olKeyInput) olKeyInput.value = ''; if (coverIdInput) coverIdInput.value = ''; if (pageCountInput) pageCountInput.value = ''; if (yearInput) yearInput.value = ''; "
+                    data-on:click="$selectedBook = null"
                     title="Clear selection">
                 <i class="fa-solid fa-xmark"></i>
             </button>
@@ -101,6 +132,9 @@
             Back to search
         </button>
     </div>
-    {# Form fields slot - visible in manual mode, sr-only otherwise (keeps focusable for form validation) #}
-    <div data-class="{'sr-only': !$manualMode}">{{ slot }}</div>
+    {# Form fields slot - visible in manual mode, disabled otherwise to prevent duplicate form submissions #}
+    <fieldset data-attr:disabled="!$manualMode"
+              data-class="{'sr-only': !$manualMode}">
+        {{ slot }}
+    </fieldset>
 </div>
