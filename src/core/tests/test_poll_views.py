@@ -139,35 +139,35 @@ class TestPollManageView:
 
 
 @pytest.mark.smoke
-class TestPollSelectSuggestorsView:
-    """Tests for poll_select_suggestors_view."""
+class TestPollSelectSuggestersView:
+    """Tests for poll_select_suggesters_view."""
 
     def test_unauthenticated(self, client, book_club, poll):
-        """Test select suggestors view redirects unauthenticated users to login."""
-        url = reverse("poll_select_suggestors", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        """Test select suggesters view redirects unauthenticated users to login."""
+        url = reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.get(url)
         assert response.status_code == HTTPStatus.FOUND
         assert "/accounts/login/" in response.url
 
     def test_get_admin(self, client, user, book_club, poll):
-        """Test admin can view select suggestors page."""
+        """Test admin can view select suggesters page."""
         client.force_login(user)
-        url = reverse("poll_select_suggestors", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        url = reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.get(url)
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND)
 
     def test_get_non_admin(self, client, other_user, book_club, poll):
         """Test non-admin gets 403 Forbidden."""
         client.force_login(other_user)
-        url = reverse("poll_select_suggestors", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        url = reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.get(url)
         assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
 
     def test_post_admin(self, client, user, book_club, poll):
-        """Test admin can submit select suggestors form."""
+        """Test admin can submit select suggesters form."""
         client.force_login(user)
-        url = reverse("poll_select_suggestors", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
-        response = client.post(url, data={"suggestors": [str(user.id)]})
+        url = reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.post(url, data={"suggesters": [str(user.id)]})
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND, HTTPStatus.BAD_REQUEST)
 
 
@@ -198,32 +198,32 @@ class TestPollToggleSelectionModeView:
 
 
 @pytest.mark.smoke
-class TestPollSuggestorToggleView:
-    """Tests for poll_suggestor_toggle_view."""
+class TestPollSuggesterToggleView:
+    """Tests for poll_suggester_toggle_view."""
 
     def test_unauthenticated(self, client, book_club, poll, user):
-        """Test suggestor toggle view redirects unauthenticated users to login."""
+        """Test suggester toggle view redirects unauthenticated users to login."""
         url = reverse(
-            "poll_suggestor_toggle", kwargs={"book_club_id": book_club.id, "poll_id": poll.id, "user_id": str(user.id)}
+            "poll_suggester_toggle", kwargs={"book_club_id": book_club.id, "poll_id": poll.id, "user_id": str(user.id)}
         )
         response = client.patch(url)
         assert response.status_code == HTTPStatus.FOUND
         assert "/accounts/login/" in response.url
 
     def test_patch_admin(self, client, user, book_club, poll):
-        """Test admin can toggle suggestor status."""
+        """Test admin can toggle suggester status."""
         client.force_login(user)
         url = reverse(
-            "poll_suggestor_toggle", kwargs={"book_club_id": book_club.id, "poll_id": poll.id, "user_id": str(user.id)}
+            "poll_suggester_toggle", kwargs={"book_club_id": book_club.id, "poll_id": poll.id, "user_id": str(user.id)}
         )
         response = client.patch(url)
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND, HTTPStatus.BAD_REQUEST)
 
     def test_patch_non_admin(self, client, other_user, book_club, poll, user):
-        """Test non-admin cannot toggle suggestor status."""
+        """Test non-admin cannot toggle suggester status."""
         client.force_login(other_user)
         url = reverse(
-            "poll_suggestor_toggle", kwargs={"book_club_id": book_club.id, "poll_id": poll.id, "user_id": str(user.id)}
+            "poll_suggester_toggle", kwargs={"book_club_id": book_club.id, "poll_id": poll.id, "user_id": str(user.id)}
         )
         response = client.patch(url)
         assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
@@ -432,13 +432,13 @@ class TestPollCancelView:
 
 
 @pytest.mark.smoke
-class TestPollSelectSuggestorsNoEligibleMembers:
-    """Tests for poll_select_suggestors_view with no eligible members."""
+class TestPollSelectSuggestersNoEligibleMembers:
+    """Tests for poll_select_suggesters_view with no eligible members."""
 
     @pytest.fixture
     def pick_x_config(self, book_club_config):
-        """Configure book club for PICK_X suggestor selection."""
-        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggestorType.PICK_X
+        """Configure book club for PICK_X suggester selection."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
         book_club_config.poll_suggestor_x = 3
         book_club_config.save()
         return book_club_config
@@ -463,7 +463,7 @@ class TestPollSelectSuggestorsNoEligibleMembers:
         assign_perm("core.manage_book_club", user, club)
         # Configure for PICK_X with restrictions so admin is not eligible
         config, _ = BookClubConfiguration.objects.get_or_create(book_club=club)
-        config.poll_suggestor_type = BookClubConfiguration.PollSuggestorType.PICK_X
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
         config.poll_suggestor_x = 3
         config.restrict_suggesting_bad_standing = True
         config.save()
@@ -489,7 +489,7 @@ class TestPollSelectSuggestorsNoEligibleMembers:
         """Test that cancel button is shown when no eligible members."""
         client.force_login(user)
         url = reverse(
-            "poll_select_suggestors", kwargs={"book_club_id": empty_book_club.id, "poll_id": empty_club_poll.id}
+            "poll_select_suggesters", kwargs={"book_club_id": empty_book_club.id, "poll_id": empty_club_poll.id}
         )
         response = client.get(url)
 
@@ -515,7 +515,7 @@ class TestPollSelectSuggestorsNoEligibleMembers:
         """Test that no-eligible-members warning NOT shown when members exist."""
         # The book_club fixture has 'user' as admin who should be eligible
         client.force_login(user)
-        url = reverse("poll_select_suggestors", kwargs={"book_club_id": book_club.id, "poll_id": pick_x_poll.id})
+        url = reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": pick_x_poll.id})
         response = client.get(url)
 
         assert response.status_code == HTTPStatus.OK
