@@ -47,6 +47,9 @@ MINUTE_INCREMENT = 15
 RCV_RANK_ALL_THRESHOLD = 0.6  # 60% of voters rank all options
 RCV_RANK_MOST_THRESHOLD = 0.9  # 30% rank most, 10% rank few
 
+# Number of RCV polls with guaranteed scenarios (tie-break, multi-round)
+RCV_GUARANTEED_SCENARIO_POLLS = 2
+
 
 def _round_to_15_minutes(dt: datetime) -> datetime:
     """Round a datetime to the nearest 15-minute increment.
@@ -490,11 +493,14 @@ class Command(BaseCommand):
             all_members.insert(0, superuser)
 
         # Create 4 closed RCV polls over the past 4 months
+        # Poll 0: Guaranteed tie-break scenario (demonstrates total mentions tie-breaking)
+        # Poll 1: Guaranteed multi-round elimination
+        # Polls 2-3: Random varied patterns
         rcv_poll_count = 4
         start_date = _round_to_15_minutes(timezone.now() - timedelta(days=120))  # ~4 months ago
         current_date = start_date
 
-        for _ in range(rcv_poll_count):
+        for poll_index in range(rcv_poll_count):
             poll_created_date = current_date
             poll_closes_date = poll_created_date + timedelta(days=7)
 
@@ -504,11 +510,20 @@ class Command(BaseCommand):
                 admin_user=admin_user,
                 created_date=poll_created_date,
                 closes_date=poll_closes_date,
-                num_options=random.randint(4, 5),  # noqa: S311
+                num_options=4 if poll_index < RCV_GUARANTEED_SCENARIO_POLLS else random.randint(4, 5),  # noqa: S311
             )
 
-            # Create varied voting patterns for interesting RCV scenarios
-            self._create_rcv_votes_with_variety(poll, all_members)
+            # Create voting patterns based on poll index
+            if poll_index == 0:
+                # Guaranteed tie-break: all options get same first-choice votes,
+                # but one has more total mentions
+                self._create_guaranteed_tie_break_votes(poll, all_members)
+            elif poll_index == 1:
+                # Guaranteed multi-round: spread votes to force multiple eliminations
+                self._create_guaranteed_multiround_votes(poll, all_members)
+            else:
+                # Random varied patterns for the remaining polls
+                self._create_rcv_votes_with_variety(poll, all_members)
 
             # Explicitly close the poll
             poll.status = BookClubPoll.Status.CLOSED
@@ -633,6 +648,85 @@ class Command(BaseCommand):
                     rank=rank,
                 )
                 for option_id, rank in option_ranks.items()
+            ]
+            BookClubPollVoteOption.objects.bulk_create(vote_options)
+
+    def _create_guaranteed_tie_break_votes(
+        self,
+        poll: BookClubPoll,
+        members: list[User],
+    ) -> None:
+        """Create votes that guarantee a tie-break scenario.
+
+        All options get the same number of first-choice votes, but one option
+        has more total mentions (appears in more rankings). This demonstrates
+        how the tie-breaker uses total mentions to pick the winner.
+
+        Requires at least 4 members and exactly 4 poll options.
+        """
+        poll_options = list(poll.options.order_by("option_index"))
+        voters = members[:4] if len(members) >= 4 else members  # noqa: PLR2004
+
+        # Create votes where each option gets exactly 1 first-choice vote
+        # But option index 1 appears as a backup choice on more ballots
+        vote_patterns = [
+            # Voter 0: ranks option 0 first, only ranks that one
+            {poll_options[0].id: 1},
+            # Voter 1: ranks option 1 first, also ranks option 2
+            {poll_options[1].id: 1, poll_options[2].id: 2},
+            # Voter 2: ranks option 2 first, also ranks options 1 and 3
+            {poll_options[2].id: 1, poll_options[1].id: 2, poll_options[3].id: 3},
+            # Voter 3: ranks option 3 first, also ranks option 1
+            {poll_options[3].id: 1, poll_options[1].id: 2},
+        ]
+        # Result: Option 1 has 3 total mentions, others have 1-2
+        # All have 1 first-choice vote -> tie-break by mentions -> option 1 wins
+
+        for voter, pattern in zip(voters, vote_patterns, strict=False):
+            vote = BookClubPollVote.objects.create(poll=poll, user=voter)
+            vote_options = [
+                BookClubPollVoteOption(vote=vote, option_id=opt_id, rank=rank) for opt_id, rank in pattern.items()
+            ]
+            BookClubPollVoteOption.objects.bulk_create(vote_options)
+
+    def _create_guaranteed_multiround_votes(
+        self,
+        poll: BookClubPoll,
+        members: list[User],
+    ) -> None:
+        """Create votes that guarantee multiple elimination rounds.
+
+        Distributes votes to ensure no option has a majority initially,
+        forcing elimination rounds with vote transfers.
+
+        Requires at least 5 members and exactly 4 poll options.
+        """
+        poll_options = list(poll.options.order_by("option_index"))
+        voters = members[:5] if len(members) >= 5 else members  # noqa: PLR2004
+
+        # 5 voters, need >2.5 (3+) to win
+        # Option 0: 2 first-choice votes
+        # Option 1: 2 first-choice votes
+        # Option 2: 1 first-choice vote (will be eliminated first, transfers to option 0)
+        # Option 3: 0 first-choice votes (eliminated immediately)
+        vote_patterns = [
+            # Voters 0-1: first choice option 0
+            {poll_options[0].id: 1, poll_options[1].id: 2, poll_options[2].id: 3},
+            {poll_options[0].id: 1, poll_options[2].id: 2},
+            # Voters 2-3: first choice option 1
+            {poll_options[1].id: 1, poll_options[0].id: 2},
+            {poll_options[1].id: 1, poll_options[2].id: 2, poll_options[0].id: 3},
+            # Voter 4: first choice option 2, transfers to option 0
+            {poll_options[2].id: 1, poll_options[0].id: 2, poll_options[1].id: 3},
+        ]
+        # Round 1: option 3 eliminated (0 votes)
+        # Round 2: option 2 eliminated (1 vote), transfers to option 0
+        # Round 3: option 0 wins with 3 votes vs option 1 with 2
+
+        for voter, pattern in zip(voters, vote_patterns, strict=False):
+            vote = BookClubPollVote.objects.create(poll=poll, user=voter)
+            vote_options = [
+                BookClubPollVoteOption(vote=vote, option_id=opt_id, rank=rank) for opt_id, rank in pattern.items()
             ]
             BookClubPollVoteOption.objects.bulk_create(vote_options)
 
