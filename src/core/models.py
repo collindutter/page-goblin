@@ -3137,7 +3137,7 @@ class BookClubPoll(TimestampedModel):
         User,
         related_name="polls_can_suggest_in",
         blank=True,
-        help_text="Members selected to suggest books for this poll (for PICK_X poll suggester type)",
+        help_text="Members selected to suggest books for this poll (for PICK_X poll suggestor type)",
     )
     title = models.CharField(
         max_length=255,
