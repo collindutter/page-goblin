@@ -78,19 +78,13 @@
     <div class="hidden p-4 rounded-lg border bg-base-200 border-base-300"
          data-class="{'hidden': !$selectedBook || $manualMode}">
         <div class="flex gap-4 items-start">
-            {# Cover #}
-            <div class="w-16 h-24 shrink-0">
-                <img data-show="$selectedBook?.cover_url"
-                     data-attr:src="$selectedBook?.cover_url"
-                     data-attr:alt="($selectedBook?.title || '') + ' cover'"
-                     width="64"
-                     height="96"
-                     class="object-cover w-full h-full rounded shadow" />
-                <div data-show="!$selectedBook?.cover_url"
-                     class="flex justify-center items-center w-full h-full rounded bg-base-300">
-                    <i class="fa-solid fa-book fa-2x text-base-content/30"></i>
-                </div>
-            </div>
+            {# Cover - only shown if book has cover #}
+            <img data-show="$selectedBook?.cover_url"
+                 data-attr:src="$selectedBook?.cover_url"
+                 data-attr:alt="($selectedBook?.title || '') + ' cover'"
+                 width="64"
+                 height="96"
+                 class="object-cover w-16 h-24 rounded shadow shrink-0" />
             {# Info #}
             <div class="flex-1 min-w-0">
                 <h4 class="text-lg font-semibold" data-text="$selectedBook?.title || ''"></h4>

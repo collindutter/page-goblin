@@ -1,40 +1,24 @@
 <c-vars book=None size="small" />
-{# Book cover component with fallback placeholder - sizes: small (40x56px), medium (64x96px), large (96x144px) #}
-{% if size == "small" %}
-    {% if book.cover_id %}
+{# Book cover component - only renders if book has a cover_id #}
+{# Sizes: small (40x56px), medium (64x96px), large (96x144px) #}
+{% if book.cover_id %}
+    {% if size == "small" %}
         <img src="{{ book.cover_url_small }}"
              alt="{{ book.title }} cover"
              width="40"
              height="56"
              class="object-cover w-10 h-14 rounded" />
-    {% else %}
-        <div class="flex justify-center items-center w-10 h-14 rounded bg-base-300">
-            <i class="fa-solid fa-book text-base-content/30"></i>
-        </div>
-    {% endif %}
-{% elif size == "medium" %}
-    {% if book.cover_id %}
+    {% elif size == "medium" %}
         <img src="{{ book.cover_url_medium }}"
              alt="{{ book.title }} cover"
              width="64"
              height="96"
              class="object-cover w-16 h-24 rounded shadow" />
     {% else %}
-        <div class="flex justify-center items-center w-16 h-24 rounded bg-base-300">
-            <i class="fa-solid fa-book fa-2x text-base-content/30"></i>
-        </div>
-    {% endif %}
-{% else %}
-    {# large #}
-    {% if book.cover_id %}
         <img src="{{ book.cover_url_medium }}"
              alt="{{ book.title }} cover"
              width="96"
              height="144"
              class="object-cover w-24 h-36 rounded shadow-lg" />
-    {% else %}
-        <div class="flex justify-center items-center w-24 h-36 rounded bg-base-300">
-            <i class="fa-solid fa-book fa-3x text-base-content/30"></i>
-        </div>
     {% endif %}
 {% endif %}
