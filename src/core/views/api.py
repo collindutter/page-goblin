@@ -50,6 +50,13 @@ def _build_cover_url(cover_id: int | None) -> str:
     return f"https://covers.openlibrary.org/b/id/{cover_id}-S.jpg"
 
 
+def _build_open_library_url(key: str) -> str:
+    """Build Open Library book page URL from work/edition key."""
+    if not key:
+        return ""
+    return f"https://openlibrary.org{key}"
+
+
 def _transform_search_result(doc: dict[str, Any]) -> dict[str, Any]:
     """Transform an Open Library search result to our format."""
     # Get first author if available
@@ -57,6 +64,7 @@ def _transform_search_result(doc: dict[str, Any]) -> dict[str, Any]:
     author = authors[0] if authors else ""
 
     cover_id = doc.get("cover_i")
+    open_library_key = doc.get("key", "")
 
     return {
         "title": doc.get("title", ""),
@@ -65,7 +73,8 @@ def _transform_search_result(doc: dict[str, Any]) -> dict[str, Any]:
         "cover_id": cover_id,
         "cover_url": _build_cover_url(cover_id),
         "page_count": doc.get("number_of_pages_median"),
-        "open_library_key": doc.get("key", ""),
+        "open_library_key": open_library_key,
+        "url": _build_open_library_url(open_library_key),
     }
 
 
