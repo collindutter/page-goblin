@@ -3274,12 +3274,12 @@ class BookClubPoll(TimestampedModel):
                 # Find all options with minimum votes (handle ties)
                 options_to_eliminate = [opt for opt, count in vote_counts.items() if count == min_votes]
 
-                # If all remaining options have the same votes, use tie-break to pick winner
+                # If all remaining options have the same votes, return the first one (by option_index)
                 if len(options_to_eliminate) == len(remaining_options):
-                    return self._break_tie(list(remaining_options), votes, prefer_higher_mentions=True)
+                    return min(remaining_options, key=lambda x: x.option_index)
 
-                # Eliminate the option with fewest mentions among tied options
-                option_to_eliminate = self._break_tie(options_to_eliminate, votes, prefer_higher_mentions=False)
+                # Eliminate the option with the lowest index among tied options
+                option_to_eliminate = min(options_to_eliminate, key=lambda x: x.option_index)
                 remaining_options.remove(option_to_eliminate)
 
         # Return the last remaining option
@@ -3398,8 +3398,7 @@ class BookClubPoll(TimestampedModel):
 
         # Check if all remaining options are tied
         if len(options_to_eliminate) == len(remaining_options):
-            # Use total mentions to pick winner (more mentions = more support)
-            tie_winner = self._break_tie(list(remaining_options), votes, prefer_higher_mentions=True)
+            tie_winner = min(remaining_options, key=lambda x: x.option_index)
             return RCVRoundResult(
                 round_number=round_number,
                 vote_counts={opt.id: cnt for opt, cnt in vote_counts.items()},
@@ -3411,9 +3410,9 @@ class BookClubPoll(TimestampedModel):
                 is_tie_break=True,
             )
 
-        # Eliminate option with fewest votes (tie-break by total mentions - fewer mentions eliminated first)
+        # Eliminate option with fewest votes (tie-break by option_index)
         is_tie_break = len(options_to_eliminate) > 1
-        option_to_eliminate = self._break_tie(options_to_eliminate, votes, prefer_higher_mentions=False)
+        option_to_eliminate = min(options_to_eliminate, key=lambda x: x.option_index)
 
         # Calculate vote transfers
         transfers = self._calculate_vote_transfers(
@@ -3469,62 +3468,6 @@ class BookClubPoll(TimestampedModel):
             )
             for to_option_id, voter_ids in transfer_counts.items()
         ]
-
-    def _count_total_mentions(
-        self, votes: list[BookClubPollVote], options: set[BookClubPollOption] | list[BookClubPollOption]
-    ) -> dict[BookClubPollOption, int]:
-        """Count how many ballots include each option in any rank position.
-
-        This is used for tie-breaking - an option that appears on more ballots
-        has broader support and should win/survive ties.
-
-        Args:
-            votes: All votes in the poll.
-            options: Options to count mentions for.
-
-        Returns:
-            Dictionary mapping each option to its total mention count.
-        """
-        mention_counts: dict[BookClubPollOption, int] = dict.fromkeys(options, 0)
-        option_ids = {opt.id for opt in options}
-
-        for vote in votes:
-            mentioned_in_vote = set()
-            for vote_option in vote.vote_options.all():
-                if vote_option.option_id in option_ids:
-                    mentioned_in_vote.add(vote_option.option_id)
-
-            for opt in options:
-                if opt.id in mentioned_in_vote:
-                    mention_counts[opt] += 1
-
-        return mention_counts
-
-    def _break_tie(
-        self,
-        tied_options: list[BookClubPollOption],
-        votes: list[BookClubPollVote],
-        *,
-        prefer_higher_mentions: bool = True,
-    ) -> BookClubPollOption:
-        """Break a tie between options using total mentions, then option_index.
-
-        Args:
-            tied_options: Options that are tied.
-            votes: All votes in the poll (for counting mentions).
-            prefer_higher_mentions: If True, prefer option with MORE mentions (for winner).
-                                   If False, prefer option with FEWER mentions (for elimination).
-
-        Returns:
-            The option that wins the tie-break.
-        """
-        mention_counts = self._count_total_mentions(votes, tied_options)
-
-        if prefer_higher_mentions:
-            # For choosing a winner: prefer more mentions, then lower option_index
-            return max(tied_options, key=lambda x: (mention_counts[x], -x.option_index))
-        # For choosing to eliminate: prefer fewer mentions, then higher option_index
-        return min(tied_options, key=lambda x: (mention_counts[x], -x.option_index))
 
     def select_random_suggestors(self, selected_by: User) -> list[User]:
         """Randomly select members to suggest books for this poll (PICK_X type).

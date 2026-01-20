@@ -169,8 +169,8 @@ class TestCalculateRankedChoiceRounds:
         assert result is not None
         assert result.winner_option_id is not None
 
-    def test_tie_break_prefers_more_mentions(self, poll_with_four_options, user, other_user, other_membership):
-        """Test that tie-breaker prefers options with more total mentions across all ballots."""
+    def test_tie_break_uses_option_index(self, poll_with_four_options, user, other_user, other_membership):
+        """Test that tie-breaker uses option_index (earliest added to poll wins)."""
         _ = other_membership  # Required fixture for permissions
         poll = poll_with_four_options
         options = list(poll.options.order_by("option_index"))
@@ -178,24 +178,23 @@ class TestCalculateRankedChoiceRounds:
         # Create additional users
         users = [user, other_user, *_create_additional_users(poll, user, 2)]
 
-        # Set up votes where all 4 options have 1 first-choice vote each,
-        # but options[1] appears as a ranking on more ballots (higher total mentions)
-        # - options[0]: 1 first-choice, appears on 1 ballot (1 mention)
-        # - options[1]: 1 first-choice, appears on 3 ballots (3 mentions) <- should win tie
-        # - options[2]: 1 first-choice, appears on 2 ballots (2 mentions)
-        # - options[3]: 1 first-choice, appears on 2 ballots (2 mentions)
-        poll.votes.create_vote(poll, users[0], {options[0].id: 1})  # Only ranks option 0
-        poll.votes.create_vote(poll, users[1], {options[1].id: 1, options[2].id: 2})  # Ranks 1, 2
-        poll.votes.create_vote(poll, users[2], {options[2].id: 1, options[1].id: 2, options[3].id: 3})  # Ranks 2, 1, 3
-        poll.votes.create_vote(poll, users[3], {options[3].id: 1, options[1].id: 2})  # Ranks 3, 1
+        # Set up votes where all 4 options have 1 first-choice vote each
+        # - options[0]: index 0 <- should win tie (earliest added)
+        # - options[1]: index 1
+        # - options[2]: index 2
+        # - options[3]: index 3
+        poll.votes.create_vote(poll, users[0], {options[0].id: 1})
+        poll.votes.create_vote(poll, users[1], {options[1].id: 1})
+        poll.votes.create_vote(poll, users[2], {options[2].id: 1})
+        poll.votes.create_vote(poll, users[3], {options[3].id: 1})
 
         _close_poll(poll)
         result = poll.calculate_ranked_choice_rounds()
 
         assert result is not None
-        # options[1] has the most total mentions (3), so should win the tie-break
-        assert result.winner_option_id == options[1].id
-        # Should be marked as a tie-break since all started with 1 vote
+        # options[0] has the lowest option_index, so should win the tie-break
+        assert result.winner_option_id == options[0].id
+        # Should be marked as a tie-break since all have 1 vote
         final_round = result.rounds[-1]
         assert final_round.is_tie_break is True
 
