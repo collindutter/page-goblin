@@ -32,7 +32,7 @@
     <div class="p-2 border-t border-base-300">
         <button type="button"
                 class="flex gap-2 items-center p-2 w-full text-sm rounded hover:bg-base-200"
-                data-on:mousedown__prevent="$manualMode = true; $showResults = false; $bookQuery = ''; $isSearching = false">
+                data-on:mousedown__prevent="$manualMode = true; $showResults = false; $isSearching = false; $bookTitle = $bookQuery">
             <i class="opacity-70 fa-solid fa-pen-to-square"></i>
             <span>Can't find it? Enter manually</span>
         </button>
