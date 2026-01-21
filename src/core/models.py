@@ -613,7 +613,10 @@ class BookClub(TimestampedModel):
         for entry in unique_entries:
             # Get ratings for this book
             book_ratings = ratings_by_book.get(entry.book_id, [])
-            ratings_data = [{"user": rating.rated_by_user, "rating": rating.rating} for rating in book_ratings]
+            ratings_data = [
+                {"user": rating.rated_by_user, "rating": rating.rating, "rating_display": rating.rating_display}
+                for rating in book_ratings
+            ]
 
             # Calculate average rating normalized to current scale
             normalized_ratings = [

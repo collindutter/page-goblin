@@ -16,9 +16,7 @@
                                 {% if entry.average_rating %}
                                     <div class="flex gap-1 items-center">
                                         <i class="fa-solid fa-star fa-sm"></i>
-                                        {% if entry.user_rating %}
-                                            <span class="font-semibold">{{ entry.user_rating }}/{{ entry.max_rating_value }}</span>
-                                        {% endif %}
+                                        {% if entry.user_rating_display %}<span class="font-semibold">{{ entry.user_rating_display }}</span>{% endif %}
                                         <span>({{ entry.average_rating|floatformat:1 }} avg)</span>
                                     </div>
                                 {% else %}
