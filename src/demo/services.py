@@ -332,7 +332,7 @@ class DemoDataGenerator:
 
         if with_history and len(memberships) > MIN_MEMBERS_FOR_ROTATION_HISTORY:
             # Remove one non-admin member from rotation to show history
-            non_admin_memberships = [m for m in memberships if not m.can_manage]
+            non_admin_memberships = [m for m in memberships if not m.is_admin]
             if non_admin_memberships:
                 removed_membership = non_admin_memberships[0]
                 rotation_membership = BookClubRotationMembership.objects.get(

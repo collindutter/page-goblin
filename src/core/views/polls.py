@@ -1180,7 +1180,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
         and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X
         and not poll.selected_suggestors.exists()
         and poll.is_accepting_suggestions()
-        and membership.can_manage
+        and membership.is_admin
     ):
         messages.info(request, "Please select members to suggest books for this book poll.")
         return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
@@ -1191,7 +1191,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
         {
             "book_club": book_club,
             "poll": poll,
-            "is_admin": membership.can_manage,
+            "is_admin": membership.is_admin,
             "membership": membership,
             "status_choices": BookClubMembership.Status,
             "has_voted": has_voted,
@@ -1274,7 +1274,7 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID)
         {
             "book_club": book_club,
             "poll": poll,
-            "is_admin": membership.can_manage,
+            "is_admin": membership.is_admin,
             "membership": membership,
             "status_choices": BookClubMembership.Status,
             "has_voted": True,
@@ -1668,7 +1668,7 @@ def poll_list_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
         "core/poll_history.html",
         {
             "book_club": book_club,
-            "is_admin": membership.can_manage,
+            "is_admin": membership.is_admin,
             "polls_with_winners": polls_with_winners,
             "most_recent_poll_id": most_recent_poll_id,
             "current_book": book_club.current_book,
