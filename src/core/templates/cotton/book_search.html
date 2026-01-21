@@ -107,7 +107,7 @@
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
-        {# Optional URL field shown below selected book #}
+        {# URL field - pre-filled with Open Library URL, user can edit #}
         <div class="pt-3 mt-3 border-t border-base-300">
             <label class="floating-label">
                 <span>Book URL (optional)</span>
@@ -115,7 +115,8 @@
                        id="{{ url_input_id }}"
                        name="url"
                        class="w-full input input-bordered input-sm"
-                       placeholder="Link to Goodreads, Amazon, etc." />
+                       data-attr:value="$selectedBook?.url || ''"
+                       placeholder="Link to Open Library, Goodreads, etc." />
             </label>
         </div>
     </div>
