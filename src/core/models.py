@@ -1842,7 +1842,7 @@ class BookClubMembership(TimestampedModel):
         # Log activity
         action.send(
             changed_by_user,
-            verb=f"changed status to {self.get_status_display()}",
+            verb=f"set {self.get_status_display()} for",
             target=self.user,
             action_object=self.book_club,
         )
