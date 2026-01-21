@@ -53,10 +53,10 @@ def _transform_search_result(doc: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _search_open_library(query: str) -> list[dict[str, Any]]:
+async def _search_open_library(query: str) -> list[dict[str, Any]]:
     """Search Open Library and return transformed results."""
-    with httpx.Client(timeout=OPEN_LIBRARY_TIMEOUT) as client:
-        response = client.get(
+    async with httpx.AsyncClient(timeout=OPEN_LIBRARY_TIMEOUT) as client:
+        response = await client.get(
             OPEN_LIBRARY_SEARCH_URL,
             params={
                 "q": query,
@@ -98,7 +98,7 @@ async def book_search_view(request: HttpRequest) -> AsyncGenerator[DatastarEvent
         return
 
     try:
-        results = _search_open_library(query)
+        results = await _search_open_library(query)
         yield SSE.patch_signals({"bookResults": results, "isSearching": False})
 
     except httpx.TimeoutException:
