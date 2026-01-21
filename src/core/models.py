@@ -442,6 +442,7 @@ class BookClub(TimestampedModel):
         book: Book,
         set_by_user: User,
         poll: BookClubPoll | None = None,
+        suggested_by_user: User | None = None,
     ) -> Self:
         """Set the current book for this book club and record in history.
 
@@ -449,6 +450,7 @@ class BookClub(TimestampedModel):
             book: The book to set as current.
             set_by_user: The admin user setting the book.
             poll: Optional poll that resulted in this book being selected.
+            suggested_by_user: Optional user who suggested this book (auto-detected from poll if provided).
 
         Returns:
             The updated BookClub instance.
@@ -459,6 +461,12 @@ class BookClub(TimestampedModel):
         if not self.is_admin(set_by_user):
             msg = f"{set_by_user.username} is not an admin of this book club."
             raise PermissionError(msg)
+
+        # If a poll is provided, look up who suggested the winning book
+        if poll and not suggested_by_user:
+            poll_option = BookClubPollOption.objects.filter(poll=poll, book=book).first()
+            if poll_option:
+                suggested_by_user = poll_option.added_by_user
 
         with transaction.atomic():
             # Close only the previous current book's history entry (not all open entries)
@@ -475,6 +483,7 @@ class BookClub(TimestampedModel):
                 book=book,
                 set_by_user=set_by_user,
                 set_from_poll=poll,
+                suggested_by_user=suggested_by_user,
             )
 
             # Log activity
