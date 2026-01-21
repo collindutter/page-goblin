@@ -12,7 +12,7 @@
         </div>
         {# Active comparison prompt #}
         <div class="flex flex-col gap-4">
-            <h2 class="text-xl font-semibold text-center">Which did you prefer?</h2>
+            <h2 class="text-center heading-subsection">Which did you prefer?</h2>
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {# Book A #}
                 <form method="post">
@@ -21,7 +21,7 @@
                     <input type="hidden" name="loser" value="{{ comparison.book_b.id }}">
                     <button type="submit"
                             class="p-6 w-full h-full text-left rounded-xl border-2 transition-all hover:shadow-lg card bg-base-100 border-base-300 hover:border-primary">
-                        <h3 class="text-lg font-bold">{{ comparison.book_a.title }}</h3>
+                        <h3 class="heading-card">{{ comparison.book_a.title }}</h3>
                         {% if comparison.book_a.author %}<p class="opacity-70">by {{ comparison.book_a.author }}</p>{% endif %}
                     </button>
                 </form>
@@ -32,7 +32,7 @@
                     <input type="hidden" name="loser" value="{{ comparison.book_a.id }}">
                     <button type="submit"
                             class="p-6 w-full h-full text-left rounded-xl border-2 transition-all hover:shadow-lg card bg-base-100 border-base-300 hover:border-primary">
-                        <h3 class="text-lg font-bold">{{ comparison.book_b.title }}</h3>
+                        <h3 class="heading-card">{{ comparison.book_b.title }}</h3>
                         {% if comparison.book_b.author %}<p class="opacity-70">by {{ comparison.book_b.author }}</p>{% endif %}
                     </button>
                 </form>
@@ -52,7 +52,7 @@
     {% elif unranked_books or current_book and not current_book_rated and not current_book_ranked %}
         {# Prompt to start ranking #}
         <div class="flex flex-col gap-4">
-            <h2 class="text-xl font-semibold">Books to Rank</h2>
+            <h2 class="heading-subsection">Books to Rank</h2>
             <p class="text-sm opacity-70">Select a book to add to your ranking through quick comparisons.</p>
             <ul class="shadow list bg-base-100 rounded-box">
                 {# Show current book first if not rated yet #}
@@ -95,7 +95,7 @@
         {# All books ranked or no books to rank #}
         <div class="py-12 text-center">
             <i class="mb-4 fa-solid fa-circle-check fa-3x text-success"></i>
-            <h3 class="text-lg font-semibold">All Caught Up!</h3>
+            <h3 class="heading-card">All Caught Up!</h3>
             <p class="mt-2 text-sm opacity-50">You've ranked all your rated books. Rate more books to add them to your ranking.</p>
         </div>
     {% endif %}
@@ -103,7 +103,7 @@
     {% if rankings %}
         <div class="flex flex-col gap-3">
             <div class="flex justify-between items-center">
-                <h2 class="text-xl font-semibold">Your Ranking</h2>
+                <h2 class="heading-subsection">Your Ranking</h2>
                 <a href="{% url 'user_ranking' book_club.id %}"
                    class="text-sm link link-primary">View Full Ranking</a>
             </div>

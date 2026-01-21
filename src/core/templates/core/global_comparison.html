@@ -15,7 +15,7 @@
         </div>
         {# Active comparison prompt #}
         <div class="flex flex-col gap-4">
-            <h2 class="text-xl font-semibold text-center">Which did you prefer?</h2>
+            <h2 class="text-center heading-subsection">Which did you prefer?</h2>
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {# Book A #}
                 <form method="post">
@@ -24,7 +24,7 @@
                     <input type="hidden" name="loser" value="{{ comparison.book_b.id }}">
                     <button type="submit"
                             class="p-6 w-full h-full text-left rounded-xl border-2 transition-all hover:shadow-lg card bg-base-100 border-base-300 hover:border-primary">
-                        <h3 class="text-lg font-bold">{{ comparison.book_a.title }}</h3>
+                        <h3 class="heading-card">{{ comparison.book_a.title }}</h3>
                         {% if comparison.book_a.author %}<p class="opacity-70">by {{ comparison.book_a.author }}</p>{% endif %}
                         {% if comparison.book_a.rated_in_club %}
                             <p class="mt-1 text-xs opacity-50">{{ comparison.book_a.rated_in_club.name }}</p>
@@ -38,7 +38,7 @@
                     <input type="hidden" name="loser" value="{{ comparison.book_a.id }}">
                     <button type="submit"
                             class="p-6 w-full h-full text-left rounded-xl border-2 transition-all hover:shadow-lg card bg-base-100 border-base-300 hover:border-primary">
-                        <h3 class="text-lg font-bold">{{ comparison.book_b.title }}</h3>
+                        <h3 class="heading-card">{{ comparison.book_b.title }}</h3>
                         {% if comparison.book_b.author %}<p class="opacity-70">by {{ comparison.book_b.author }}</p>{% endif %}
                         {% if comparison.book_b.rated_in_club %}
                             <p class="mt-1 text-xs opacity-50">{{ comparison.book_b.rated_in_club.name }}</p>
@@ -61,7 +61,7 @@
     {% elif unranked_books or unrated_current_books %}
         {# Prompt to start ranking #}
         <div class="flex flex-col gap-4">
-            <h2 class="text-xl font-semibold">Books to Rank</h2>
+            <h2 class="heading-subsection">Books to Rank</h2>
             <p class="text-sm opacity-70">Select a book to add to your global ranking through quick comparisons.</p>
             <ul class="shadow list bg-base-100 rounded-box">
                 {# Show unrated current books first #}
@@ -106,7 +106,7 @@
         {# All books ranked or no books to rank #}
         <div class="py-12 text-center">
             <i class="mb-4 fa-solid fa-circle-check fa-3x text-success"></i>
-            <h3 class="text-lg font-semibold">All Caught Up!</h3>
+            <h3 class="heading-card">All Caught Up!</h3>
             <p class="mt-2 text-sm opacity-50">
                 You've ranked all your rated books. Rate more books in your clubs to add them here.
             </p>
@@ -116,7 +116,7 @@
     {% if rankings %}
         <div class="flex flex-col gap-3">
             <div class="flex justify-between items-center">
-                <h2 class="text-xl font-semibold">Your Global Ranking</h2>
+                <h2 class="heading-subsection">Your Global Ranking</h2>
                 <a href="{% url 'global_user_ranking' %}"
                    class="text-sm link link-primary">View Full Ranking</a>
             </div>
