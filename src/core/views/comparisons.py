@@ -109,7 +109,7 @@ def comparison_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     # Build context
     context = {
         "book_club": book_club,
-        "is_admin": membership.is_admin,
+        "is_admin": membership.can_manage,
         "rankings": rankings,
         "unranked_books": unranked_books,
         "current_book": current_book,
@@ -194,7 +194,7 @@ def user_ranking_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
         "core/user_ranking.html",
         {
             "book_club": book_club,
-            "is_admin": membership.is_admin,
+            "is_admin": membership.can_manage,
             "rankings": rankings,
         },
     )
