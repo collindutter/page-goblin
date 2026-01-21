@@ -42,9 +42,9 @@ class Command(BaseCommand):
             help="Limit number of books to process (0 = no limit)",
         )
         parser.add_argument(
-            "--exclude-demo",
+            "--include-demo",
             action="store_true",
-            help="Exclude books from book clubs with 'demo' in their name",
+            help="Include books from demo book clubs (excluded by default)",
         )
         parser.add_argument(
             "--book-id",
@@ -129,8 +129,8 @@ class Command(BaseCommand):
         if not options["force"]:
             queryset = queryset.filter(Q(open_library_key="") | Q(open_library_key__isnull=True))
 
-        # Exclude demo book clubs if requested
-        if options["exclude_demo"]:
+        # Exclude demo book clubs by default (unless --include-demo)
+        if not options["include_demo"]:
             # Get books that are NOT in any demo book clubs
             # A book can be in multiple clubs via polls/history, so we check all relationships
             demo_book_ids_from_history = BookClubCurrentBookHistory.objects.filter(
