@@ -34,6 +34,7 @@ All development commands use mise as the task runner:
 
 **Commit changes incrementally as you work.** Do not wait until a task is complete to commit.
 
+- Do not ask me to commit, just do it.
 - Commit after each logical unit of work (e.g., model changes, then view changes, then template changes)
 - Use conventional commit prefixes: `feat:`, `fix:`, `chore:`, `refactor:`
 - Keep commits focused and atomic - one logical change per commit
