@@ -13,7 +13,7 @@
                        class="pr-10 w-full input input-bordered"
                        placeholder="Search by title or author..."
                        data-model="bookQuery"
-                       data-on:input__debounce.300ms=" if ($bookQuery.length >= 2) { $isSearching = true; $showResults = true; fetch('{{ search_url }}?q=' + encodeURIComponent($bookQuery)) .then(r => r.json()) .then(data => { $bookResults = data.results || []; $isSearching = false; }) .catch(() => { $bookResults = []; $isSearching = false; }); } else { $bookResults = []; $showResults = false; } "
+                       data-on:input__debounce.300ms="(async () => { if ($bookQuery.length >= 2) { $isSearching = true; $showResults = true; try { const r = await fetch('{{ search_url }}?q=' + encodeURIComponent($bookQuery)); const data = await r.json(); $bookResults = data.results || []; } catch (e) { $bookResults = []; } $isSearching = false; } else { $bookResults = []; $showResults = false; } })()"
                        data-on:focus="$bookQuery.length >= 2 && ($showResults = true)"
                        data-on:blur__debounce.200ms="$showResults = false"
                        autocomplete="off" />
