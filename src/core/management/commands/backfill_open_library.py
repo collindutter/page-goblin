@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.db.models import Q
 
-from core.models import Book, BookClubCurrentBookHistory, PollOption
+from core.models import Book, BookClubCurrentBookHistory, BookClubMembership, BookClubPollOption
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
@@ -42,9 +42,9 @@ class Command(BaseCommand):
             help="Limit number of books to process (0 = no limit)",
         )
         parser.add_argument(
-            "--include-demo",
+            "--include-orphans",
             action="store_true",
-            help="Include books from demo book clubs (excluded by default)",
+            help="Include books not referenced by any active book club (excluded by default)",
         )
         parser.add_argument(
             "--book-id",
@@ -129,20 +129,22 @@ class Command(BaseCommand):
         if not options["force"]:
             queryset = queryset.filter(Q(open_library_key="") | Q(open_library_key__isnull=True))
 
-        # Exclude demo book clubs by default (unless --include-demo)
-        if not options["include_demo"]:
-            # Get books that are NOT in any demo book clubs
-            # A book can be in multiple clubs via polls/history, so we check all relationships
-            demo_book_ids_from_history = BookClubCurrentBookHistory.objects.filter(
-                book_club__name__icontains="demo"
+        # Only include books from active book clubs (those with at least one member)
+        if not options["include_orphans"]:
+            # Get book clubs that have at least one member
+            active_club_ids = BookClubMembership.objects.values_list("book_club_id", flat=True).distinct()
+
+            # Get books referenced by active book clubs via history or polls
+            book_ids_from_history = BookClubCurrentBookHistory.objects.filter(
+                book_club_id__in=active_club_ids
             ).values_list("book_id", flat=True)
 
-            demo_book_ids_from_polls = PollOption.objects.filter(poll__book_club__name__icontains="demo").values_list(
+            book_ids_from_polls = BookClubPollOption.objects.filter(poll__book_club_id__in=active_club_ids).values_list(
                 "book_id", flat=True
             )
 
-            demo_book_ids = set(demo_book_ids_from_history) | set(demo_book_ids_from_polls)
-            queryset = queryset.exclude(id__in=demo_book_ids)
+            active_book_ids = set(book_ids_from_history) | set(book_ids_from_polls)
+            queryset = queryset.filter(id__in=active_book_ids)
 
         queryset = queryset.order_by("title")
 
