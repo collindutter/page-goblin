@@ -1,10 +1,10 @@
 <div class="flex flex-col gap-4">
     {# Current Book Selection #}
-    <h2 class="text-xl font-semibold">Current Book</h2>
+    <h2 class="heading-subsection">Current Book</h2>
     {% if available_books %}
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
-                <h3 class="text-lg font-bold">Set Current Book</h3>
+                <h3 class="heading-card">Set Current Book</h3>
                 <p class="text-sm opacity-70">Select which book your club is currently reading</p>
                 <div class="flex gap-2 items-end"
                      data-signals="{current_book: '{{ current_book.id|default:'' }}'}">
@@ -36,14 +36,14 @@
     {% else %}
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
-                <h3 class="text-lg font-bold">No books available</h3>
+                <h3 class="heading-card">No books available</h3>
                 <p>Add books through polls or the Books tab</p>
             </div>
         </div>
     {% endif %}
     {# Rotation Management (if enabled) #}
     {% if configuration.rotation_enabled and active_rotation %}
-        <h2 class="text-xl font-semibold">Rotation Management</h2>
+        <h2 class="heading-subsection">Rotation Management</h2>
         <div class="shadow card bg-base-100 card-border">
             <div class="card-body">
                 <h3 class="card-title">Rotation #{{ active_rotation.rotation_number }}</h3>
@@ -64,7 +64,7 @@
         {# Rotation Reset Confirmation Modal #}
         <dialog id="rotation_reset_modal" class="modal">
             <div class="modal-box">
-                <h3 class="text-lg font-bold">Reset Rotation?</h3>
+                <h3 class="heading-card">Reset Rotation?</h3>
                 <p class="py-4">
                     Are you sure you want to reset Rotation #{{ active_rotation.rotation_number }}?
                     All members will be moved back into the rotation and a new rotation will start.
