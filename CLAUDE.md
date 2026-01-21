@@ -84,6 +84,40 @@ The base pattern is “things that involve one model instance go on the model cl
 
 **Note:** Heading margins are automatically removed within flex containers to prevent double spacing with gap utilities.
 
+### Typography
+
+**Use semantic heading classes instead of inline Tailwind utilities.**
+
+| Class | Size | Weight | Use Case |
+|-------|------|--------|----------|
+| `.heading-page` | text-2xl/md:text-4xl | bold | Main page title (one per page) |
+| `.heading-section` | text-2xl | bold | Major content divisions |
+| `.heading-subsection` | text-xl | semibold | Tab headers, form sections |
+| `.heading-card` | text-lg | bold | Card titles, book titles in lists |
+| `.heading-item` | text-lg | semibold | Secondary item titles |
+| `.heading-label` | base | semibold | Config labels, small section markers |
+
+**Example:**
+```html
+{% block content %}
+    <h1 class="heading-page">Page Title</h1>
+
+    <div class="flex flex-col gap-3">
+        <h2 class="heading-section">Main Section</h2>
+        <p>Content...</p>
+    </div>
+
+    <div class="flex flex-col gap-3">
+        <h2 class="heading-subsection">Sub Section</h2>
+        <div class="card">
+            <h3 class="heading-card">Card Title</h3>
+        </div>
+    </div>
+{% endblock %}
+```
+
+**Note:** Continue using DaisyUI's `card-title` class inside card body components for proper integration.
+
 ### Client-Side Interactivity
 
 **Datastar should only be used when traditional POST-Redirect-GET (PRG) patterns do not suffice.** When client-side interactivity is necessary, ALWAYS prefer Datastar over native JavaScript.
