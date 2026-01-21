@@ -76,9 +76,7 @@ def other_membership(db, other_user, book_club):
 
     Has view permission but not manage permission (via member role).
     """
-    membership, _ = book_club.add_member(
-        user=other_user, is_admin=False, added_by_user=book_club.memberships.first().user
-    )
+    membership, _ = book_club.add_member(user=other_user, added_by_user=book_club.memberships.first().user)
     return membership
 
 

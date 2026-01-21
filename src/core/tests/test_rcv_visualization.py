@@ -67,7 +67,7 @@ def _create_test_user(username: str, poll: BookClubPoll, admin_user: User) -> Us
         email=f"{username}@test.com",
         password="pass",  # noqa: S106
     )
-    poll.book_club.add_member(new_user, is_admin=False, added_by_user=admin_user)
+    poll.book_club.add_member(new_user, added_by_user=admin_user)
     return new_user
 
 
