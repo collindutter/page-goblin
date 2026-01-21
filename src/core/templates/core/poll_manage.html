@@ -77,57 +77,7 @@
         <ul class="shadow list bg-base-100 rounded-box"
             data-signals="{editStates: {}}">
             {% for option, option_form in options_with_forms %}
-                <li class="list-row" id="option-{{ option.id }}">
-                    <div class="list-col-grow">
-                        <div class="flex-1">
-                            {# Display mode - default view #}
-                            <div id="option-display-{{ option.id }}"
-                                 data-show="!$editStates['{{ option.id }}']">
-                                <h3 class="text-lg font-semibold break-words">{{ option.book.title }}</h3>
-                                {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
-                                {% if option.added_by_user %}
-                                    <p class="text-xs opacity-60">
-                                        Suggested by {{ option.added_by_user.username }}
-                                        {% if option.added_by_user.first_name or option.added_by_user.last_name %}
-                                            ({{ option.added_by_user.first_name }} {{ option.added_by_user.last_name }})
-                                        {% endif %}
-                                    </p>
-                                {% endif %}
-                                {% if option.book.url %}
-                                    <a href="{{ option.book.url }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
-                                       class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
-                                {% endif %}
-                            </div>
-                            {# Edit mode - hidden by default #}
-                            <div id="option-edit-{{ option.id }}"
-                                 data-show="$editStates['{{ option.id }}']">
-                                <form method="post"
-                                      class="flex flex-col gap-2"
-                                      data-on:submit="@post('{% url 'edit_poll_option' book_club.id poll.id option.id %}', {contentType: 'form'}).then(() => { $editStates['{{ option.id }}'] = false })">
-                                    {% csrf_token %}
-                                    {{ option_form.title.as_field_group }}
-                                    {{ option_form.author.as_field_group }}
-                                    {{ option_form.url.as_field_group }}
-                                    <div class="flex justify-between">
-                                        <button type="button"
-                                                class="btn btn-xs btn-ghost"
-                                                data-on:click="$editStates['{{ option.id }}'] = false">Cancel</button>
-                                        <button type="submit" class="btn btn-xs btn-primary">Save</button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                    {# Edit button - show on right side of list row #}
-                    {% if not is_closed %}
-                        <button type="button"
-                                class="btn btn-xs btn-outline"
-                                data-show="!$editStates['{{ option.id }}']"
-                                data-on:click="$editStates['{{ option.id }}'] = true">Edit</button>
-                    {% endif %}
-                </li>
+                {% include "core/partials/poll_option_item.html" with show_delete=False show_suggester=True %}
             {% endfor %}
         </ul>
     {% else %}

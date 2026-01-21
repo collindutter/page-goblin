@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
@@ -44,7 +45,7 @@ from core.models import (
 logger = logging.getLogger("django")
 
 if TYPE_CHECKING:
-    from django.http import HttpRequest, HttpResponse
+    from django.http import HttpRequest
 
 
 @require_http_methods(["GET", "POST"])
@@ -1520,71 +1521,34 @@ def edit_poll_option_view(
 
         messages.success(request, f"Updated '{book.title}' successfully!")
 
-        # Redirect based on user role
-        if is_admin:
-            # Admins go back to poll_manage (for datastar updates)
-            # Refetch the poll to get the updated options list
-            poll = get_object_or_404(
-                BookClubPoll.objects.with_options(),
-                id=poll_id,
-                book_club=book_club,
-            )
-
-            # Render options-list partial
-            current_open_time = poll.poll_opens_at.strftime("%Y-%m-%dT%H:%M")
-            current_close_time = poll.poll_closes_at.strftime("%Y-%m-%dT%H:%M")
-
-            # Get configuration for PICK_X display
-            config = book_club.get_configuration()
-            selected_suggesters = poll.selected_suggestors.all() if config else []
-            suggestions_per_member = poll.get_suggestions_per_member()
-
-            # Create list of (option, form) tuples for template iteration
-            options_with_forms = [
-                (
-                    opt,
-                    PollOptionEditForm(
-                        initial={
-                            "title": opt.book.title,
-                            "author": opt.book.author,
-                            "url": opt.book.url,
-                        }
-                    ),
-                )
-                for opt in poll.options.all()
-            ]
-
-            context = {
-                "book_club": book_club,
-                "poll": poll,
-                "is_admin": is_admin,
-                "option_form": PollOptionForm(),
-                "options_with_forms": options_with_forms,
-                "closing_time_form": PollUpdateTimesForm(
-                    initial={
-                        "poll_opens_at": current_open_time,
-                        "poll_closes_at": current_close_time,
-                    }
-                ),
-                "current_utc_time": timezone.now(),
-                "is_closed": poll.is_closed(),
-                "is_active": poll.is_active(),
-                "is_accepting_suggestions": poll.is_accepting_suggestions(),
-                "has_started": poll.has_started(),
-                "config": config,
-                "selected_suggesters": selected_suggesters,
-                "suggestions_per_member": suggestions_per_member,
+        # Return just the updated option as a partial for Datastar to merge
+        option_form = PollOptionEditForm(
+            initial={
+                "title": book.title,
+                "author": book.author,
+                "url": book.url,
             }
+        )
 
-            return TemplateResponse(request, "core/poll_manage.html", context)
-        # Non-admin suggesters go back to poll_detail
-        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+        # Determine context flags based on where the request likely came from
+        # If user is the suggester, they're probably on poll_detail; if admin, could be either
+        is_own_suggestion = option.added_by_user == request.user
 
-    # Form invalid - redirect with error message
-    messages.error(request, "Failed to update book option. Please try again.")
-    if is_admin:
-        return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
-    return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+        context = {
+            "book_club": book_club,
+            "poll": poll,
+            "option": option,
+            "option_form": option_form,
+            "is_closed": poll.is_closed(),
+            "show_delete": is_own_suggestion and poll.is_accepting_suggestions(),
+            "show_suggester": is_admin and not is_own_suggestion,
+        }
+
+        return TemplateResponse(request, "core/partials/poll_option_item.html", context)
+
+    # Form invalid - return 400 with error message
+    messages.error(request, "Failed to update book option. Please check the form and try again.")
+    return HttpResponse(status=400)
 
 
 @require_POST

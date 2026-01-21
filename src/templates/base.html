@@ -95,12 +95,10 @@
         </div>
         {% block extra_body %}
         {% endblock extra_body %}
-        {% if messages %}
-            <div id="toast-container" class="toast toast-bottom toast-center">
-                {% for message in messages %}
-                    {% include "core/_toast.html" %}
-                {% endfor %}
-            </div>
-        {% endif %}
+        <div id="toast-container" class="toast toast-bottom toast-center">
+            {% for message in messages %}
+                {% include "core/_toast.html" %}
+            {% endfor %}
+        </div>
     </body>
 </html>
