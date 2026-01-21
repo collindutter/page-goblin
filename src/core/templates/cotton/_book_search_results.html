@@ -1,0 +1,47 @@
+{# Book search results partial - rendered server-side #}
+<c-vars results=None query="" title_input_id="" author_input_id="" open_library_key_input_id="" cover_id_input_id="" page_count_input_id="" first_publish_year_input_id="" />
+<div id="book-search-results">
+    {% if results %}
+        <ul class="p-2 menu">
+            {% for book in results %}
+                <li>
+                    <button type="button"
+                            class="flex gap-3 items-center"
+                            data-on:mousedown__prevent=" $selectedBook = { title: '{{ book.title|escapejs }}', author: '{{ book.author|escapejs }}', cover_url: '{{ book.cover_url|escapejs }}', cover_id: {{ book.cover_id|default:'null' }}, page_count: {{ book.page_count|default:'null' }}, first_publish_year: {{ book.first_publish_year|default:'null' }}, open_library_key: '{{ book.open_library_key|escapejs }}' }; $showResults = false; $bookQuery = ''; $isSearching = false; const titleInput = document.getElementById('{{ title_input_id }}'); const authorInput = document.getElementById('{{ author_input_id }}'); const olKeyInput = document.getElementById('{{ open_library_key_input_id }}'); const coverIdInput = document.getElementById('{{ cover_id_input_id }}'); const pageCountInput = document.getElementById('{{ page_count_input_id }}'); const yearInput = document.getElementById('{{ first_publish_year_input_id }}'); if (titleInput) titleInput.value = '{{ book.title|escapejs }}'; if (authorInput) authorInput.value = '{{ book.author|escapejs }}'; if (olKeyInput) olKeyInput.value = '{{ book.open_library_key|escapejs }}'; if (coverIdInput) coverIdInput.value = '{{ book.cover_id|default:"" }}'; if (pageCountInput) pageCountInput.value = '{{ book.page_count|default:"" }}'; if (yearInput) yearInput.value = '{{ book.first_publish_year|default:"" }}'; ">
+                        {# Cover image or placeholder #}
+                        <div class="w-10 h-14 shrink-0">
+                            {% if book.cover_url %}
+                                <img src="{{ book.cover_url }}"
+                                     alt="{{ book.title }} cover"
+                                     width="40"
+                                     height="56"
+                                     class="object-cover w-full h-full rounded" />
+                            {% else %}
+                                <div class="flex justify-center items-center w-full h-full rounded bg-base-300">
+                                    <i class="fa-solid fa-book text-base-content/30"></i>
+                                </div>
+                            {% endif %}
+                        </div>
+                        {# Book info #}
+                        <div class="flex-1 min-w-0 text-left">
+                            <div class="font-medium truncate">{{ book.title }}</div>
+                            <div class="text-sm opacity-70 truncate">{{ book.author|default:"Unknown author" }}</div>
+                            {% if book.first_publish_year %}<div class="text-xs opacity-50">{{ book.first_publish_year }}</div>{% endif %}
+                        </div>
+                    </button>
+                </li>
+            {% endfor %}
+        </ul>
+    {% elif query %}
+        <div class="p-4 text-sm text-center opacity-70">No books found for "{{ query }}"</div>
+    {% endif %}
+    {# Manual entry option - always shown at bottom #}
+    <div class="p-2 border-t border-base-300">
+        <button type="button"
+                class="flex gap-2 items-center p-2 w-full text-sm rounded hover:bg-base-200"
+                data-on:mousedown__prevent="$manualMode = true; $showResults = false; $bookQuery = ''; $isSearching = false">
+            <i class="opacity-70 fa-solid fa-pen-to-square"></i>
+            <span>Can't find it? Enter manually</span>
+        </button>
+    </div>
+</div>
