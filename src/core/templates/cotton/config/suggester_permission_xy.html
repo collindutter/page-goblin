@@ -4,7 +4,7 @@
      data-show="${{ signal_name }} === 'read_x_of_y' || ${{ signal_name }} === 'current_and_x_of_y'">
     {% if readonly == "True" %}
         {# Read-only display #}
-        <h3 class="font-semibold">Rating Requirements</h3>
+        <h3 class="heading-label">Rating Requirements</h3>
         <p class="mb-2 text-base font-medium">
             Must have rated {{ x_field.value }} of the {{ y_field.value }} most recent books
         </p>
@@ -14,7 +14,7 @@
         </div>
     {% else %}
         {# Editable form #}
-        <h3 class="font-semibold">Configure Rating Requirements</h3>
+        <h3 class="heading-label">Configure Rating Requirements</h3>
         <p class="text-sm opacity-70">Specify how many books members must have rated out of the most recent books.</p>
         <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
             <div class="form-control">
