@@ -980,6 +980,9 @@ def create_demo_session() -> User:
 def cleanup_expired_demo_sessions() -> int:
     """Delete all expired demo users and their data.
 
+    Also cleans up orphaned book clubs (no members) and orphan books
+    (no relationships) that may remain after demo user deletion.
+
     Returns:
         Number of demo sessions cleaned up.
     """
@@ -993,5 +996,16 @@ def cleanup_expired_demo_sessions() -> int:
     for user in expired_users:
         # Activity stream cleanup handled by middleware
         user.delete()  # Cascade handles related data
+
+    # Clean up orphan book clubs (no members left after demo user deletion)
+    BookClub.objects.filter(memberships__isnull=True).delete()
+
+    # Clean up orphan books (no poll options, ratings, meetings, or current_book refs)
+    Book.objects.filter(
+        poll_options__isnull=True,
+        book_club_ratings__isnull=True,
+        meetings__isnull=True,
+        current_for_book_clubs__isnull=True,
+    ).delete()
 
     return count

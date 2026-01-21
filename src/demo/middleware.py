@@ -124,7 +124,7 @@ class DemoSessionMiddleware:
 
         from actstream.models import Action  # noqa: PLC0415
 
-        from core.models import Book, User  # noqa: PLC0415
+        from core.models import Book, BookClub, User  # noqa: PLC0415
 
         expired_users = User.objects.filter(
             is_demo=True,
@@ -135,6 +135,9 @@ class DemoSessionMiddleware:
             # Clean up activity stream actions (generic FK doesn't cascade)
             Action.objects.filter(actor_object_id=str(user.id)).delete()
             user.delete()
+
+        # Clean up orphan book clubs (no members left after demo user deletion)
+        BookClub.objects.filter(memberships__isnull=True).delete()
 
         # Clean up orphan books (no poll options, ratings, meetings, or current_book refs)
         orphan_books = Book.objects.filter(
