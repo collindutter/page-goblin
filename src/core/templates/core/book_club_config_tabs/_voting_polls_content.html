@@ -1,7 +1,7 @@
 {# Voting & Polls Configuration Tab #}
 <div class="flex flex-col gap-3">
     <div>
-        <h2 class="text-2xl font-bold">Voting & Polls Configuration</h2>
+        <h2 class="heading-section">Voting & Polls Configuration</h2>
         <p class="text-sm opacity-70">
             Configure voting eligibility, poll suggestion settings, and participation restrictions.
         </p>
@@ -14,13 +14,13 @@
           data-signals="{savingVotingPolls: false, votingPermissionType: '{{ voting_polls_form.voting_permission_type.value }}', pollSuggesterType: '{{ voting_polls_form.poll_suggestor_type.value }}', suggesterPermissionType: '{{ voting_polls_form.suggestor_permission_type.value }}'}">
         {% csrf_token %}
         {# Voting Eligibility Section #}
-        <h3 class="font-semibold">Voting Eligibility</h3>
+        <h3 class="heading-label">Voting Eligibility</h3>
         <div class="flex flex-col gap-3">
             <c-config.voting-permission-type :field="voting_polls_form.voting_permission_type" signal_name="votingPermissionType" />
             <c-config.voting-permission-xy :field_x="voting_polls_form.voting_permission_x" :field_y="voting_polls_form.voting_permission_y" signal_name="votingPermissionType" />
         </div>
         {# Book Suggestion Configuration Section #}
-        <h3 class="font-semibold">Book Suggestion Configuration</h3>
+        <h3 class="heading-label">Book Suggestion Configuration</h3>
         <div class="flex flex-col gap-3">
             <c-config.poll-suggester-type :field="voting_polls_form.poll_suggestor_type" signal_name="pollSuggesterType" />
             <c-config.poll-suggester-x :field="voting_polls_form.poll_suggestor_x" signal_name="pollSuggesterType" />
@@ -41,7 +41,7 @@
             {% endif %}
         </div>
         {# Participation Restrictions Section #}
-        <h3 class="font-semibold">Participation Restrictions</h3>
+        <h3 class="heading-label">Participation Restrictions</h3>
         <c-config.bad-standing-restrictions :voting_field="voting_polls_form.restrict_voting_bad_standing" :suggesting_field="voting_polls_form.restrict_suggesting_bad_standing" />
         {# Form-level errors #}
         {% if voting_polls_form.non_field_errors %}
