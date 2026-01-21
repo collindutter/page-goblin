@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 from datastar_py.django import ServerSentEventGenerator as SSE
+from datastar_py.django import read_signals
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.views.decorators.http import require_GET
@@ -79,12 +80,14 @@ def book_search_view(request: HttpRequest) -> HttpResponse:
     Returns SSE response with signals for Datastar integration.
 
     Args:
-        request: HTTP request with 'q' query parameter.
+        request: HTTP request with bookQuery in datastar signals.
 
     Returns:
         SSE response that updates bookResults and isSearching signals.
     """
-    query = request.GET.get("q", "").strip()
+    # Read bookQuery from datastar signals (sent in datastar header)
+    signals = read_signals(request)
+    query = signals.get("bookQuery", "").strip()
 
     # Validate query length
     if len(query) < MIN_QUERY_LENGTH:
