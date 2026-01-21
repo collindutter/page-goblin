@@ -14,7 +14,7 @@ from uuid import UUID
 
 from actstream import action
 from calendar_link import CalendarEvent, CalendarGenerator
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
@@ -271,6 +271,7 @@ class BookClub(TimestampedModel):
     if TYPE_CHECKING:
         memberships: models.Manager[BookClubMembership]
         rotations: models.Manager[BookClubRotation]
+        roles: models.Manager[BookClubRole]
 
     class Meta:  # type: ignore[reportIncompatibleVariableOverride]
         """Meta options."""
@@ -374,10 +375,11 @@ class BookClub(TimestampedModel):
         """
         return self.memberships.filter(user=user).exists()
 
-    def is_admin(self, user: User) -> bool:
-        """Check if a user is an admin of this book club.
+    def can_user_manage(self, user: User) -> bool:
+        """Check if a user can manage this book club (admin permission).
 
-        Uses django-guardian object-level permissions.
+        Uses django-guardian object-level permissions via group membership.
+        This is the preferred method over checking is_admin directly.
 
         Args:
             user: The user to check.
@@ -386,6 +388,47 @@ class BookClub(TimestampedModel):
             True if the user has manage_book_club permission, False otherwise.
         """
         return user.has_perm("core.manage_book_club", self)
+
+    def can_user_view(self, user: User) -> bool:
+        """Check if a user can view this book club.
+
+        Uses django-guardian object-level permissions.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user has view_book_club permission, False otherwise.
+        """
+        return user.has_perm("core.view_book_club", self)
+
+    def is_admin(self, user: User) -> bool:
+        """Check if a user is an admin of this book club.
+
+        Uses django-guardian object-level permissions.
+        Note: Prefer using can_user_manage() for new code.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user has manage_book_club permission, False otherwise.
+        """
+        return self.can_user_manage(user)
+
+    def get_role(self, role_type: str) -> BookClubRole:
+        """Get a role by type for this book club.
+
+        Args:
+            role_type: The role type to look up (e.g., "member", "admin").
+
+        Returns:
+            The BookClubRole instance with the specified type.
+
+        Raises:
+            BookClubRole.DoesNotExist: If no role with the given type exists for this book club.
+        """
+        return self.roles.get(role_type=role_type)
 
     def get_membership(self, user: User) -> BookClubMembership | None:
         """Get the membership for a user, or None if not a member.
@@ -1548,6 +1591,49 @@ class BookClubCurrentBookHistory(models.Model):
         """Return string representation."""
         source = f"from poll {self.set_from_poll.id}" if self.set_from_poll else "manually"
         return f"{self.book_club.name} - {self.book.title} set {source} by {self.set_by_user.username}"
+
+
+class BookClubRole(TimestampedModel):
+    """A role within a specific book club that maps to a Django Group for permissions.
+
+    Each role is scoped to a single book club and links to a Django Group that holds
+    the actual permissions. This allows different book clubs to have independent role
+    definitions while leveraging Django's built-in permission system.
+    """
+
+    class RoleType(models.TextChoices):
+        """Standard role types with increasing permission levels."""
+
+        MEMBER = "member", "Member"
+        ADMIN = "admin", "Admin"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        BookClub,
+        on_delete=models.CASCADE,
+        related_name="roles",
+    )
+    role_type = models.CharField(
+        max_length=20,
+        choices=RoleType.choices,
+        default=RoleType.MEMBER,
+    )
+    group = models.OneToOneField(
+        Group,
+        on_delete=models.CASCADE,
+        related_name="book_club_role",
+        help_text="Django Group that holds the actual permissions for this role",
+    )
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        unique_together: ClassVar = [["book_club", "role_type"]]
+        ordering: ClassVar = ["book_club", "role_type"]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.book_club.name} - {self.get_role_type_display()}"
 
 
 class BookClubMembershipQuerySet(models.QuerySet):
