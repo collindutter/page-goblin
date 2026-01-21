@@ -12,7 +12,7 @@
                 <input type="text"
                        class="w-full input input-bordered"
                        placeholder="Search by title or author..."
-                       data-bind="$bookQuery"
+                       data-bind="bookQuery"
                        data-on:focus="$bookQuery.length >= 2 && ($showResults = true)"
                        data-on:blur__debounce.200ms="$showResults = false"
                        autocomplete="off" />
