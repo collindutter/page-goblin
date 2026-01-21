@@ -18,7 +18,7 @@
             <li class="list-row">
                 {# Column 1: User Info #}
                 <div class="list-col-grow">
-                    <c-member-badge :user="member.user" :is_admin="member.is_admin" size="md" />
+                    <c-member-badge :user="member.user" :is_admin="member.is_admin" size="md" show_full_name />
                     <div class="flex flex-wrap gap-2 mt-1">
                         {% if is_admin %}
                             {% if member.status == status_choices.GOOD %}
