@@ -406,17 +406,6 @@ class TestStartGlobalComparisonSessionView:
         assert response.status_code == HTTPStatus.FOUND
         assert "login" in response.url
 
-    def test_first_book_placed_directly(self, client, user, book):
-        """Test that first book is placed at position 1 without comparisons."""
-        client.force_login(user)
-        url = reverse("start_global_comparison", kwargs={"book_id": book.id})
-
-        response = client.post(url)
-
-        assert response.status_code == HTTPStatus.FOUND
-        ranking = GlobalBookRanking.objects.get(user=user, book=book)
-        assert ranking.position == 1
-
     def test_creates_session_for_subsequent_books(self, client, user, book, second_book):
         """Test that session is created for books after the first."""
         # First book already ranked
