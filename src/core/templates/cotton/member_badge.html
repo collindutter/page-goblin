@@ -1,4 +1,4 @@
-<c-vars size="md" show_avatar=True />
+<c-vars size="md" show_avatar=True show_full_name=False />
 <div class="flex gap-2 items-center">
     {% if show_avatar %}
         <div class="avatar {% if not user.profile_picture %}avatar-placeholder{% endif %}">
@@ -19,7 +19,11 @@
     <div class="flex flex-col {% if size == 'sm' %}gap-0{% else %}gap-1{% endif %}">
         <div class="flex flex-wrap gap-2 items-center">
             <span class="{% if size == 'sm' %}text-sm{% elif size == 'lg' %}text-lg{% else %}text-base{% endif %} font-medium">
-                {{ user.get_full_name|default:user.username }}
+                {% if show_full_name %}
+                    {{ user.get_full_name|default:user.username }}
+                {% else %}
+                    {{ user.username }}
+                {% endif %}
             </span>
             {% if is_admin %}<div class="whitespace-nowrap badge badge-outline badge-sm">Admin</div>{% endif %}
             {% if user.goodreads_url %}
@@ -32,7 +36,7 @@
                 </a>
             {% endif %}
         </div>
-        {% if user.get_full_name and size != 'sm' %}
+        {% if show_full_name and user.get_full_name and size != 'sm' %}
             <span class="text-xs text-base-content/70">@{{ user.username }}</span>
         {% endif %}
     </div>

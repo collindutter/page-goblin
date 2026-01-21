@@ -70,12 +70,7 @@
                         <h3 class="heading-section">{{ winner.book.title }}</h3>
                         {% if winner.book.author %}<p class="text-base opacity-80">by {{ winner.book.author }}</p>{% endif %}
                         {% if winner.added_by_user %}
-                            <p class="text-sm opacity-70">
-                                Suggested by {{ winner.added_by_user.username }}
-                                {% if winner.added_by_user.first_name or winner.added_by_user.last_name %}
-                                    ({{ winner.added_by_user.first_name }} {{ winner.added_by_user.last_name }})
-                                {% endif %}
-                            </p>
+                            <p class="text-sm opacity-70">Suggested by {{ winner.added_by_user.username }}</p>
                         {% endif %}
                     </div>
                     {# External Link #}
@@ -154,9 +149,6 @@
                                     <td>
                                         {% if stat.option.added_by_user %}
                                             {{ stat.option.added_by_user.username }}
-                                            {% if stat.option.added_by_user.first_name or stat.option.added_by_user.last_name %}
-                                                <span class="text-sm opacity-70">({{ stat.option.added_by_user.first_name }} {{ stat.option.added_by_user.last_name }})</span>
-                                            {% endif %}
                                         {% else %}
                                             <span class="opacity-50">-</span>
                                         {% endif %}
@@ -205,12 +197,7 @@
                                                             {% endif %}
                                                         </span>
                                                         <div class="inline-flex flex-wrap gap-1 ml-2">
-                                                            {% for voter in voters %}
-                                                                <span class="badge badge-sm">
-                                                                    {{ voter.username }}
-                                                                    {% if voter.first_name or voter.last_name %}({{ voter.first_name }} {{ voter.last_name }}){% endif %}
-                                                                </span>
-                                                            {% endfor %}
+                                                            {% for voter in voters %}<span class="badge badge-sm">{{ voter.username }}</span>{% endfor %}
                                                         </div>
                                                     </div>
                                                 {% endfor %}
