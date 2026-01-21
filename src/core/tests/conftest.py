@@ -6,7 +6,6 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.test import AsyncClient
 from django.utils import timezone
-from guardian.shortcuts import assign_perm
 
 from core.models import (
     Book,
@@ -60,13 +59,9 @@ def other_user(db):
 def book_club(db, user):
     """Book club with 'user' as admin member.
 
-    Includes guardian permissions for object-level access.
+    Permissions are assigned automatically via role-based groups.
     """
-    club = BookClub.objects.create_with_admin(name="Test Book Club", admin_user=user)
-    # Assign guardian permissions explicitly
-    assign_perm("core.view_book_club", user, club)
-    assign_perm("core.manage_book_club", user, club)
-    return club
+    return BookClub.objects.create_with_admin(name="Test Book Club", admin_user=user)
 
 
 @pytest.fixture
@@ -79,13 +74,11 @@ def membership(db, user, book_club):
 def other_membership(db, other_user, book_club):
     """Regular (non-admin) membership for 'other_user'.
 
-    Has view permission but not manage permission.
+    Has view permission but not manage permission (via member role).
     """
     membership, _ = book_club.add_member(
         user=other_user, is_admin=False, added_by_user=book_club.memberships.first().user
     )
-    # Assign view permission only
-    assign_perm("core.view_book_club", other_user, book_club)
     return membership
 
 

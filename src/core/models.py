@@ -224,10 +224,13 @@ class BookClubManager(models.Manager["BookClub"]):
             BookClubConfiguration.objects.create(
                 book_club=book_club,
             )
+            # Get the admin role (created by signal on book_club.save())
+            admin_role = book_club.get_role(BookClubRole.RoleType.ADMIN)
             BookClubMembership.objects.create(
                 user=admin_user,
                 book_club=book_club,
                 is_admin=True,
+                role=admin_role,
             )
         return book_club
 
@@ -336,10 +339,17 @@ class BookClub(TimestampedModel):
         Raises:
             ValueError: If user is already a member.
         """
+        # Get the appropriate role for this membership
+        role_type = BookClubRole.RoleType.ADMIN if is_admin else BookClubRole.RoleType.MEMBER
+        try:
+            role = self.get_role(role_type)
+        except BookClubRole.DoesNotExist:
+            role = None
+
         membership, created = BookClubMembership.objects.get_or_create(
             user=user,
             book_club=self,
-            defaults={"is_admin": is_admin},
+            defaults={"is_admin": is_admin, "role": role},
         )
         if not created:
             msg = f"{user.username} is already a member of this book club."
