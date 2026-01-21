@@ -770,6 +770,7 @@ class BookForm(forms.Form):
             attrs={
                 "placeholder": "Book title",
                 "class": "input input-bordered w-full",
+                "data-bind:book-title": "",
             },
         ),
     )
@@ -799,6 +800,11 @@ class BookForm(forms.Form):
                 "placeholder": "Book URL (optional)",
                 "class": "input input-bordered w-full",
             },
+        ),
+        help_text=(
+            "<a data-attr:href=\"'https://www.goodreads.com/search?q=' + encodeURIComponent($bookTitle || '')\" "
+            'target="_blank" rel="noopener noreferrer" class="link link-primary" '
+            "data-text=\"$bookTitle ? `Search for \\'${$bookTitle}\\' on Goodreads` : 'Search on Goodreads'\"></a>"
         ),
     )
 
