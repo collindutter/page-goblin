@@ -1,7 +1,7 @@
 <c-vars title_input_id="" author_input_id="" url_input_id="" open_library_key_input_id="" cover_id_input_id="" page_count_input_id="" first_publish_year_input_id="" search_url="{% url 'book_search' %}" />
 {# Book search autocomplete component using Open Library API #}
 <div class="flex flex-col gap-3"
-     data-signals="{ bookQuery: '', isSearching: false, showResults: false, selectedBook: false, manualMode: false }">
+     data-signals="{ bookQuery: '', isSearching: false, showResults: false, selectedBook: false, manualMode: false, bookTitle: '' }">
     {# Search mode - shown when not in manual mode and no book selected #}
     <div data-show="!$manualMode && !$selectedBook"
          class="flex flex-col gap-2">
@@ -40,7 +40,7 @@
         <div data-show="!$showResults && $bookQuery.length < 2" class="text-sm">
             <button type="button"
                     class="link link-primary"
-                    data-on:click="$manualMode = true">Or enter book details manually</button>
+                    data-on:click="$manualMode = true; $bookTitle = $bookQuery">Or enter book details manually</button>
         </div>
     </div>
     {# Hidden inputs for selected book data - disabled in manual mode to avoid duplicate names with slot fields #}
