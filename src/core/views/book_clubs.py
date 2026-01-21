@@ -763,6 +763,8 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
         user_rating_obj = next((r for r in entry["ratings"] if r["user"].id == request.user.id), None)
         # Extract the rating value (may be None for "didn't read")
         entry["user_rating"] = user_rating_obj["rating"] if user_rating_obj else None
+        # Extract rating display with correct scale
+        entry["user_rating_display"] = user_rating_obj["rating_display"] if user_rating_obj else None
 
     return TemplateResponse(
         request,
