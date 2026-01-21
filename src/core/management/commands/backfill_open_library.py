@@ -56,7 +56,7 @@ class Command(BaseCommand):
             help="Re-fetch metadata even for books that already have open_library_key",
         )
 
-    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003, ARG002
+    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003, ARG002, C901
         """Execute the command."""
         books = self._get_books_to_process(options)
 
@@ -70,6 +70,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING("\n[DRY RUN MODE - No changes will be made]\n"))
 
         updated = 0
+        skipped = 0
         not_found = 0
         errors = 0
 
@@ -77,19 +78,15 @@ class Command(BaseCommand):
             self.stdout.write(f"\n[{i}/{len(books)}] Processing: {book.title} by {book.author or 'Unknown'}")
 
             try:
-                result = self._search_open_library(book.title, book.author)
+                action, result = self._search_and_confirm(book, dry_run=options["dry_run"])
 
-                if not result:
-                    self.stdout.write(self.style.WARNING("  No match found on Open Library"))
+                if action == "not_found":
                     not_found += 1
-                    continue
-
-                self._display_match(result)
-
-                if not options["dry_run"]:
-                    self._update_book(book, result)
-                    updated += 1
-                else:
+                elif action == "skip":
+                    skipped += 1
+                elif action == "apply" and result:
+                    if not options["dry_run"]:
+                        self._update_book(book, result)
                     updated += 1
 
             except httpx.HTTPError as e:
@@ -106,6 +103,7 @@ class Command(BaseCommand):
 
         self.stdout.write("\n" + "=" * 50)
         self.stdout.write(f"Updated: {updated}")
+        self.stdout.write(f"Skipped: {skipped}")
         self.stdout.write(f"Not found: {not_found}")
         self.stdout.write(f"Errors: {errors}")
 
@@ -113,6 +111,50 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING("\n[DRY RUN] No changes were made"))
         else:
             self.stdout.write(self.style.SUCCESS(f"\nSuccessfully updated {updated} books!"))
+
+    def _search_and_confirm(self, book: Book, *, dry_run: bool) -> tuple[str, dict[str, Any] | None]:
+        """Search for a book and prompt for confirmation.
+
+        Returns:
+            Tuple of (action, result) where action is:
+            - "apply": Use the result for updating
+            - "skip": User skipped this book
+            - "not_found": No match found
+        """
+        search_query = f"{book.title} {book.author or ''}".strip()
+
+        while True:
+            result = self._search_open_library(book.title, book.author, query_override=search_query)
+
+            if not result:
+                self.stdout.write(self.style.WARNING("  No match found on Open Library"))
+                # Prompt for retry with new search term
+                new_query = input("  Enter new search term (or press Enter to skip): ").strip()
+                if not new_query:
+                    return ("not_found", None)
+                search_query = new_query
+                time.sleep(REQUEST_DELAY)
+                continue
+
+            self._display_match(result)
+
+            # Prompt for confirmation (even in dry run for testing)
+            action_text = "Would apply" if dry_run else "Apply"
+            response = input(f"  {action_text} this match? [y]es / [n]o / [r]etry with new search: ").strip().lower()
+
+            if response in ("y", "yes", ""):
+                return ("apply", result)
+            if response in ("n", "no"):
+                self.stdout.write(self.style.WARNING("  Skipped"))
+                return ("skip", None)
+            if response in ("r", "retry"):
+                new_query = input("  Enter new search term: ").strip()
+                if new_query:
+                    search_query = new_query
+                    time.sleep(REQUEST_DELAY)
+                    continue
+            # Invalid input, ask again
+            self.stdout.write("  Invalid input. Please enter y, n, or r.")
 
     def _get_books_to_process(self, options: dict[str, Any]) -> list[Book]:
         """Get the list of books to process based on options."""
@@ -153,13 +195,18 @@ class Command(BaseCommand):
 
         return list(queryset)
 
-    def _search_open_library(self, title: str, author: str) -> dict[str, Any] | None:
+    def _search_open_library(
+        self, title: str, author: str, *, query_override: str | None = None
+    ) -> dict[str, Any] | None:
         """Search Open Library for a book by title and author."""
-        # Build search query - combine title and author for better results
-        query_parts = [title]
-        if author:
-            query_parts.append(author)
-        query = " ".join(query_parts)
+        # Use override if provided, otherwise build from title/author
+        if query_override:
+            query = query_override
+        else:
+            query_parts = [title]
+            if author:
+                query_parts.append(author)
+            query = " ".join(query_parts)
 
         with httpx.Client(timeout=OPEN_LIBRARY_TIMEOUT) as client:
             response = client.get(
