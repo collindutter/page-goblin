@@ -7,20 +7,14 @@
                     <button type="button"
                             class="flex gap-3 items-center"
                             data-on:mousedown__prevent="$selectedBook = { title: '{{ book.title|escapejs }}', author: '{{ book.author|escapejs }}', cover_url: '{{ book.cover_url|escapejs }}', cover_id: {{ book.cover_id|default:'null' }}, page_count: {{ book.page_count|default:'null' }}, first_publish_year: {{ book.first_publish_year|default:'null' }}, open_library_key: '{{ book.open_library_key|escapejs }}' }; $showResults = false; $bookQuery = ''; $isSearching = false">
-                        {# Cover image or placeholder #}
-                        <div class="w-10 h-14 shrink-0">
-                            {% if book.cover_url %}
-                                <img src="{{ book.cover_url }}"
-                                     alt="{{ book.title }} cover"
-                                     width="40"
-                                     height="56"
-                                     class="object-cover w-full h-full rounded" />
-                            {% else %}
-                                <div class="flex justify-center items-center w-full h-full rounded bg-base-300">
-                                    <i class="fa-solid fa-book text-base-content/30"></i>
-                                </div>
-                            {% endif %}
-                        </div>
+                        {# Cover image - only shown if book has cover #}
+                        {% if book.cover_url %}
+                            <img src="{{ book.cover_url }}"
+                                 alt="{{ book.title }} cover"
+                                 width="40"
+                                 height="56"
+                                 class="object-cover w-10 h-14 rounded shrink-0" />
+                        {% endif %}
                         {# Book info #}
                         <div class="flex-1 min-w-0 text-left">
                             <div class="font-medium truncate">{{ book.title }}</div>
