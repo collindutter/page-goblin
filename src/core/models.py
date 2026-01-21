@@ -1798,7 +1798,7 @@ class BookClubMembership(TimestampedModel):
     is_admin = models.BooleanField(default=False)
     role = models.ForeignKey(
         BookClubRole,
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="memberships",
