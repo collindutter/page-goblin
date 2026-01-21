@@ -20,17 +20,20 @@
             <button type="button"
                     class="btn btn-primary"
                     data-on:click="$isSearching = true; $showResults = true; @get('{{ search_url }}?title_input_id={{ title_input_id }}&author_input_id={{ author_input_id }}&open_library_key_input_id={{ open_library_key_input_id }}&cover_id_input_id={{ cover_id_input_id }}&page_count_input_id={{ page_count_input_id }}&first_publish_year_input_id={{ first_publish_year_input_id }}')">
-                <i class="fa-solid fa-magnifying-glass" data-show="!$isSearching"></i>
-                <span class="loading loading-spinner loading-sm" data-show="$isSearching"></span>
+                <i class="fa-solid fa-magnifying-glass"
+                   data-class="{'hidden': $isSearching}"></i>
+                <span class="hidden loading loading-spinner loading-sm"
+                      data-class="{'hidden': !$isSearching}"></span>
             </button>
         </div>
         {# Results dropdown - content rendered server-side #}
-        <div data-show="$showResults"
-             class="overflow-y-auto max-h-80 rounded-lg border shadow-lg bg-base-100 border-base-300">
+        <div class="hidden overflow-y-auto max-h-80 rounded-lg border shadow-lg bg-base-100 border-base-300"
+             data-class="{'hidden': !$showResults}">
             {# Container for server-rendered results #}
             <div id="book-search-results">
                 {# Loading state shown until server responds #}
-                <div data-show="$isSearching" class="p-4 text-sm text-center opacity-70">Searching...</div>
+                <div class="hidden p-4 text-sm text-center opacity-70"
+                     data-class="{'hidden': !$isSearching}">Searching...</div>
             </div>
         </div>
         {# Quick manual entry link when not searching #}
@@ -72,8 +75,8 @@
            data-attr:value="$selectedBook?.first_publish_year || ''"
            data-attr:disabled="$manualMode" />
     {# Selected book display #}
-    <div data-show="$selectedBook && !$manualMode"
-         class="p-4 rounded-lg border bg-base-200 border-base-300">
+    <div class="hidden p-4 rounded-lg border bg-base-200 border-base-300"
+         data-class="{'hidden': !$selectedBook || $manualMode}">
         <div class="flex gap-4 items-start">
             {# Cover #}
             <div class="w-16 h-24 shrink-0">
@@ -123,14 +126,16 @@
         </div>
     </div>
     {# Manual entry mode header #}
-    <div data-show="$manualMode" class="flex justify-between items-center">
-        <span class="text-sm font-medium">Manual Entry</span>
-        <button type="button"
-                class="btn btn-ghost btn-xs"
-                data-on:click="$manualMode = false">
-            <i class="fa-solid fa-arrow-left fa-sm"></i>
-            Back to search
-        </button>
+    <div class="hidden" data-class="{'hidden': !$manualMode}">
+        <div class="flex justify-between items-center">
+            <span class="text-sm font-medium">Manual Entry</span>
+            <button type="button"
+                    class="btn btn-ghost btn-xs"
+                    data-on:click="$manualMode = false">
+                <i class="fa-solid fa-arrow-left fa-sm"></i>
+                Back to search
+            </button>
+        </div>
     </div>
     {# Form fields slot - visible in manual mode, disabled otherwise to prevent duplicate form submissions #}
     {# Start hidden to prevent flash before Datastar initializes #}
