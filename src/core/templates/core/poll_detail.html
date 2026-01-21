@@ -607,61 +607,7 @@
             <ul class="shadow list bg-base-100 rounded-box"
                 data-signals="{editStates: {}}">
                 {% for suggestion, suggestion_form in suggestions_with_forms %}
-                    <li class="list-row" id="suggestion-{{ suggestion.id }}">
-                        <div class="list-col-grow">
-                            <div class="flex-1">
-                                {# Display mode - default view #}
-                                <div id="suggestion-display-{{ suggestion.id }}"
-                                     data-show="!$editStates['{{ suggestion.id }}']">
-                                    <h4 class="text-lg font-semibold break-words">{{ suggestion.book.title }}</h4>
-                                    {% if suggestion.book.author %}<p class="text-sm opacity-70">by {{ suggestion.book.author }}</p>{% endif %}
-                                    {% if suggestion.book.url %}
-                                        <a href="{{ suggestion.book.url }}"
-                                           target="_blank"
-                                           rel="noopener noreferrer"
-                                           class="text-sm link link-primary">View on {{ suggestion.book.url_site_name }} →</a>
-                                    {% endif %}
-                                </div>
-                                {# Edit mode - hidden by default, use data-class instead of data-show to prevent FOUC #}
-                                <div id="suggestion-edit-{{ suggestion.id }}"
-                                     class="hidden"
-                                     data-class="{'hidden': !$editStates['{{ suggestion.id }}']}">
-                                    <form method="post"
-                                          class="flex flex-col gap-2"
-                                          data-on:submit="@post('{% url 'edit_poll_option' book_club.id poll.id suggestion.id %}', {contentType: 'form'}).then(() => { $editStates['{{ suggestion.id }}'] = false })">
-                                        {% csrf_token %}
-                                        {{ suggestion_form.title.as_field_group }}
-                                        {{ suggestion_form.author.as_field_group }}
-                                        {{ suggestion_form.url.as_field_group }}
-                                        <div class="flex justify-between">
-                                            <button type="button"
-                                                    class="btn btn-xs btn-ghost"
-                                                    data-on:click="$editStates['{{ suggestion.id }}'] = false">
-                                                Cancel
-                                            </button>
-                                            <button type="submit" class="btn btn-xs btn-primary">Save</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                        {# Edit and Delete buttons - show on right side of list row #}
-                        <div class="flex gap-2">
-                            <button type="button"
-                                    class="btn btn-xs btn-outline"
-                                    data-show="!$editStates['{{ suggestion.id }}']"
-                                    data-on:click="$editStates['{{ suggestion.id }}'] = true">Edit</button>
-                            <form method="post"
-                                  action="{% url 'delete_poll_option' book_club.id poll.id suggestion.id %}"
-                                  onsubmit="return confirm('Are you sure you want to delete this suggestion?');"
-                                  class="inline">
-                                {% csrf_token %}
-                                <button type="submit"
-                                        class="btn btn-xs btn-error btn-outline"
-                                        data-show="!$editStates['{{ suggestion.id }}']">Delete</button>
-                            </form>
-                        </div>
-                    </li>
+                    {% include "core/partials/poll_option_item.html" with option=suggestion option_form=suggestion_form show_delete=True show_suggester=False is_closed=False %}
                 {% endfor %}
             </ul>
         {% endif %}
