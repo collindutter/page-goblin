@@ -19,6 +19,7 @@ from core.models import (
     BookClubPollVote,
     BookClubPollVoteOption,
     BookClubRating,
+    BookClubRole,
     BookClubRotation,
     BookClubRotationHistory,
     BookClubRotationMembership,
@@ -258,17 +259,18 @@ class Command(BaseCommand):
             BookClubMembership.objects.create(
                 user=superuser,
                 book_club=book_club,
-                is_admin=False,
+                role=book_club.get_role(BookClubRole.RoleType.MEMBER),
             )
 
         # Add additional members (some as admins)
         start_index = 0 if admin_user == superuser else 1
         for i, member in enumerate(members[start_index:], start=1):
-            is_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            make_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            role_type = BookClubRole.RoleType.ADMIN if make_admin else BookClubRole.RoleType.MEMBER
             BookClubMembership.objects.create(
                 user=member,
                 book_club=book_club,
-                is_admin=is_admin,
+                role=book_club.get_role(role_type),
             )
 
         # Build full members list for voting/rating
@@ -350,7 +352,7 @@ class Command(BaseCommand):
             BookClubMembership.objects.create(
                 user=superuser,
                 book_club=book_club,
-                is_admin=True,
+                role=book_club.get_role(BookClubRole.RoleType.ADMIN),
             )
 
         # Track memberships for standing changes
@@ -359,11 +361,12 @@ class Command(BaseCommand):
         # Add members (some as admins)
         start_index = 0 if admin_user == superuser else 1
         for i, member in enumerate(members[start_index:], start=1):
-            is_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            make_admin = i == 1 and random.random() > SECOND_ADMIN_PROBABILITY  # noqa: S311
+            role_type = BookClubRole.RoleType.ADMIN if make_admin else BookClubRole.RoleType.MEMBER
             membership = BookClubMembership.objects.create(
                 user=member,
                 book_club=book_club,
-                is_admin=is_admin,
+                role=book_club.get_role(role_type),
             )
             memberships.append(membership)
 
@@ -472,7 +475,7 @@ class Command(BaseCommand):
             BookClubMembership.objects.create(
                 user=superuser,
                 book_club=book_club,
-                is_admin=False,
+                role=book_club.get_role(BookClubRole.RoleType.MEMBER),
             )
 
         # Add remaining members
@@ -480,7 +483,7 @@ class Command(BaseCommand):
             BookClubMembership.objects.create(
                 user=member,
                 book_club=book_club,
-                is_admin=False,
+                role=book_club.get_role(BookClubRole.RoleType.MEMBER),
             )
 
         # Build full members list for voting
@@ -840,7 +843,7 @@ class Command(BaseCommand):
         # Then, put some members in bad standing
         if cycle in (2, 8):
             good_standing_members = [
-                m for m in memberships if m.status == BookClubMembership.Status.GOOD and not m.is_admin
+                m for m in memberships if m.status == BookClubMembership.Status.GOOD and not m.can_manage
             ]
             if good_standing_members:
                 # Put 1-2 members in bad standing
@@ -872,7 +875,7 @@ class Command(BaseCommand):
             The date after this cycle completes.
         """
         # Get admin user from book club
-        admin_membership = book_club.memberships.filter(is_admin=True).first()
+        admin_membership = book_club.memberships.admins_only().first()
         admin_user = admin_membership.user if admin_membership else members[0]
 
         # 1. Create and close poll

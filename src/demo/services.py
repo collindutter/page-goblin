@@ -26,6 +26,7 @@ from core.models import (
     BookClubPollVote,
     BookClubPollVoteOption,
     BookClubRating,
+    BookClubRole,
     BookClubRotation,
     BookClubRotationHistory,
     BookClubRotationMembership,
@@ -227,7 +228,7 @@ class DemoDataGenerator:
                 BookClubMembership.objects.create(
                     user=member,
                     book_club=book_club,
-                    is_admin=False,
+                    role=book_club.get_role(BookClubRole.RoleType.MEMBER),
                 )
 
         # Handle rotation
@@ -268,7 +269,7 @@ class DemoDataGenerator:
                 BookClubMembership.objects.create(
                     user=member,
                     book_club=book_club,
-                    is_admin=False,
+                    role=book_club.get_role(BookClubRole.RoleType.MEMBER),
                 )
 
         # Create historical book cycles
@@ -289,7 +290,7 @@ class DemoDataGenerator:
             config.rotation_enabled = True
             config.save(update_fields=["rotation_enabled", "updated_at"])
 
-        admin_membership = book_club.memberships.filter(is_admin=True).first()
+        admin_membership = book_club.memberships.admins_only().first()
         if not admin_membership:
             return
 
@@ -331,7 +332,7 @@ class DemoDataGenerator:
 
         if with_history and len(memberships) > MIN_MEMBERS_FOR_ROTATION_HISTORY:
             # Remove one non-admin member from rotation to show history
-            non_admin_memberships = [m for m in memberships if not m.is_admin]
+            non_admin_memberships = [m for m in memberships if not m.can_manage]
             if non_admin_memberships:
                 removed_membership = non_admin_memberships[0]
                 rotation_membership = BookClubRotationMembership.objects.get(
@@ -375,7 +376,7 @@ class DemoDataGenerator:
             books_per_cycle: Months per book (1 = monthly, 2 = bi-monthly).
             voting_type: The voting type for polls.
         """
-        admin_user = book_club.memberships.filter(is_admin=True).first()
+        admin_user = book_club.memberships.admins_only().first()
         if not admin_user:
             return
         admin = admin_user.user
