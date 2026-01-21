@@ -13,7 +13,7 @@
                 {% if book.page_count %}<span class="badge badge-ghost badge-sm">{{ book.page_count }} pages</span>{% endif %}
             </div>
         </div>
-        {% if book.cover_url %}<c-book-cover :book="book" size="large" />{% endif %}
+        {% if book.cover_id %}<c-book-cover :book="book" size="large" />{% endif %}
     </div>
     <div class="flex flex-col gap-3" data-signals="{showDetails: false}">
         {% if book.url %}
