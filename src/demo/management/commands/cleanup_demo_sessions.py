@@ -14,12 +14,27 @@ class Command(BaseCommand):
 
     help = "Delete expired demo sessions and all associated data"
 
+    def _report_cleanup(self, count: int, label: str, *, dry_run: bool) -> None:
+        """Report cleanup results for a given entity type."""
+        if count == 0:
+            return
+        plural = "s" if count != 1 else ""
+        if dry_run:
+            self.stdout.write(f"Would delete {count} {label}{plural}.")
+        else:
+            self.stdout.write(self.style.SUCCESS(f"Cleaned up {count} {label}{plural}."))
+
     def add_arguments(self, parser: object) -> None:
         """Add command arguments."""
         parser.add_argument(  # type: ignore[attr-defined]
             "--all",
             action="store_true",
             help="Delete all demo sessions, not just expired ones",
+        )
+        parser.add_argument(  # type: ignore[attr-defined]
+            "--dry-run",
+            action="store_true",
+            help="Show what would be deleted without actually deleting",
         )
 
     def handle(self, *_args: object, **_options: object) -> None:
@@ -30,7 +45,11 @@ class Command(BaseCommand):
         the database. Activity stream actions require manual cleanup since
         they use generic foreign keys.
         """
-        delete_all = _options.get("all", False)
+        delete_all = bool(_options.get("all", False))
+        dry_run = bool(_options.get("dry_run", False))
+
+        if dry_run:
+            self.stdout.write(self.style.WARNING("DRY RUN - no changes will be made"))
 
         if delete_all:
             demo_users = User.objects.filter(is_demo=True)
@@ -45,23 +64,20 @@ class Command(BaseCommand):
         count = demo_users.count()
         if count == 0:
             self.stdout.write(f"No {label}s to clean up.")
-            return
-
-        for user in demo_users:
-            # Clean up activity stream actions (generic FK doesn't cascade)
-            Action.objects.filter(actor_object_id=str(user.id)).delete()
-            # Delete user (cascade handles memberships, votes, etc.)
-            user.delete()
-
-        self.stdout.write(self.style.SUCCESS(f"Cleaned up {count} {label}{'s' if count != 1 else ''}."))
+        elif not dry_run:
+            for user in demo_users:
+                # Clean up activity stream actions (generic FK doesn't cascade)
+                Action.objects.filter(actor_object_id=str(user.id)).delete()
+                # Delete user (cascade handles memberships, votes, etc.)
+                user.delete()
+        self._report_cleanup(count, label, dry_run=dry_run)
 
         # Clean up orphan book clubs (no members left after demo user deletion)
         orphan_clubs = BookClub.objects.filter(memberships__isnull=True)
         club_count = orphan_clubs.count()
-        if club_count > 0:
+        if club_count > 0 and not dry_run:
             orphan_clubs.delete()
-            plural = "s" if club_count != 1 else ""
-            self.stdout.write(self.style.SUCCESS(f"Cleaned up {club_count} orphan book club{plural}."))
+        self._report_cleanup(club_count, "orphan book club", dry_run=dry_run)
 
         # Clean up orphan books (no poll options, ratings, meetings, or current_book refs)
         orphan_books = Book.objects.filter(
@@ -71,7 +87,6 @@ class Command(BaseCommand):
             current_for_book_clubs__isnull=True,
         )
         book_count = orphan_books.count()
-        if book_count > 0:
+        if book_count > 0 and not dry_run:
             orphan_books.delete()
-            plural = "s" if book_count != 1 else ""
-            self.stdout.write(self.style.SUCCESS(f"Cleaned up {book_count} orphan book{plural}."))
+        self._report_cleanup(book_count, "orphan book", dry_run=dry_run)
