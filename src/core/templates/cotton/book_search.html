@@ -133,8 +133,10 @@
         </button>
     </div>
     {# Form fields slot - visible in manual mode, disabled otherwise to prevent duplicate form submissions #}
-    <fieldset data-attr:disabled="!$manualMode"
-              data-class="{'sr-only': !$manualMode}">
+    {# Start hidden to prevent flash before Datastar initializes #}
+    <fieldset class="hidden"
+              data-attr:disabled="!$manualMode"
+              data-class="{'hidden': !$manualMode}">
         {{ slot }}
     </fieldset>
 </div>
