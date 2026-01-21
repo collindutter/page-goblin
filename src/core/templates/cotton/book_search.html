@@ -1,13 +1,5 @@
 <c-vars title_input_id="" author_input_id="" url_input_id="" open_library_key_input_id="" cover_id_input_id="" page_count_input_id="" first_publish_year_input_id="" search_url="{% url 'book_search' %}" />
 {# Book search autocomplete component using Open Library API #}
-{#
-Usage:
-<c-book-search title_input_id="id_title" author_input_id="id_author" open_library_key_input_id="id_open_library_key" cover_id_input_id="id_cover_id" page_count_input_id="id_page_count" first_publish_year_input_id="id_first_publish_year">
-    {{ form.title.as_field_group }}
-    {{ form.author.as_field_group }}
-    ...
-</c-book-search>
-#}
 <div class="flex flex-col gap-3"
      data-signals="{ bookQuery: '', bookResults: [], isSearching: false, showResults: false, selectedBook: null, manualMode: false }">
     {# Search mode - shown when not in manual mode and no book selected #}
