@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -112,7 +113,9 @@ class Command(BaseCommand):
         else:
             self.stdout.write(self.style.SUCCESS(f"\nSuccessfully updated {updated} books!"))
 
-    def _search_and_confirm(self, book: Book, *, dry_run: bool) -> tuple[str, dict[str, Any] | None]:
+    def _search_and_confirm(  # noqa: C901, PLR0912
+        self, book: Book, *, dry_run: bool
+    ) -> tuple[str, dict[str, Any] | None]:
         """Search for a book and prompt for confirmation.
 
         Returns:
@@ -128,11 +131,26 @@ class Command(BaseCommand):
 
             if not result:
                 self.stdout.write(self.style.WARNING("  No match found on Open Library"))
-                # Prompt for retry with new search term
-                new_query = input("  Enter new search term (or press Enter to skip): ").strip()
-                if not new_query:
+                # Prompt for retry with new search term or work ID
+                response = input("  [r]etry search / [w]ork ID / Enter to skip: ").strip().lower()
+                if not response:
                     return ("not_found", None)
-                search_query = new_query
+                if response in ("w", "work"):
+                    work_id = input("  Enter work ID (e.g., /works/OL123W or OL123W): ").strip()
+                    if work_id:
+                        result = self._fetch_by_work_id(work_id)
+                        if result:
+                            self._display_match(result)
+                            confirm = input("  Apply this match? [y]es / [n]o: ").strip().lower()
+                            if confirm in ("y", "yes", ""):
+                                return ("apply", result)
+                        else:
+                            self.stdout.write(self.style.WARNING("  Could not fetch work"))
+                    continue
+                if response in ("r", "retry"):
+                    new_query = input("  Enter new search term: ").strip()
+                    if new_query:
+                        search_query = new_query
                 time.sleep(REQUEST_DELAY)
                 continue
 
@@ -140,7 +158,8 @@ class Command(BaseCommand):
 
             # Prompt for confirmation (even in dry run for testing)
             action_text = "Would apply" if dry_run else "Apply"
-            response = input(f"  {action_text} this match? [y]es / [n]o / [r]etry with new search: ").strip().lower()
+            prompt = f"  {action_text} this match? [y]es / [n]o / [r]etry / [w]ork ID: "
+            response = input(prompt).strip().lower()
 
             if response in ("y", "yes", ""):
                 return ("apply", result)
@@ -153,8 +172,20 @@ class Command(BaseCommand):
                     search_query = new_query
                     time.sleep(REQUEST_DELAY)
                     continue
+            if response in ("w", "work"):
+                work_id = input("  Enter work ID (e.g., /works/OL123W or OL123W): ").strip()
+                if work_id:
+                    result = self._fetch_by_work_id(work_id)
+                    if result:
+                        self._display_match(result)
+                        confirm = input("  Apply this match? [y]es / [n]o: ").strip().lower()
+                        if confirm in ("y", "yes", ""):
+                            return ("apply", result)
+                    else:
+                        self.stdout.write(self.style.WARNING("  Could not fetch work"))
+                continue
             # Invalid input, ask again
-            self.stdout.write("  Invalid input. Please enter y, n, or r.")
+            self.stdout.write("  Invalid input. Please enter y, n, r, or w.")
 
     def _get_books_to_process(self, options: dict[str, Any]) -> list[Book]:
         """Get the list of books to process based on options."""
@@ -238,6 +269,72 @@ class Command(BaseCommand):
             "page_count": doc.get("number_of_pages_median"),
             "open_library_key": doc.get("key", ""),
         }
+
+    def _fetch_by_work_id(self, work_id: str) -> dict[str, Any] | None:
+        """Fetch book data directly from Open Library work ID.
+
+        Args:
+            work_id: Work ID like "/works/OL123W" or just "OL123W"
+        """
+        # Normalize the work ID
+        if not work_id.startswith("/works/"):
+            work_id = f"/works/{work_id}"
+
+        work_url = f"https://openlibrary.org{work_id}.json"
+
+        try:
+            with httpx.Client(timeout=OPEN_LIBRARY_TIMEOUT) as client:
+                # Fetch work data
+                response = client.get(
+                    work_url,
+                    headers={
+                        "User-Agent": "PageGoblin/1.0 (Book Club App; https://github.com/ethanharlig/page-goblin)",
+                    },
+                )
+                response.raise_for_status()
+                work_data = response.json()
+
+                # Get author info
+                author = ""
+                authors_refs = work_data.get("authors", [])
+                if authors_refs:
+                    author_ref = authors_refs[0].get("author", {})
+                    author_key = author_ref.get("key", "")
+                    if author_key:
+                        author_response = client.get(
+                            f"https://openlibrary.org{author_key}.json",
+                            headers={
+                                "User-Agent": "PageGoblin/1.0 (Book Club App)",
+                            },
+                        )
+                        if author_response.status_code == 200:  # noqa: PLR2004
+                            author_data = author_response.json()
+                            author = author_data.get("name", "")
+
+                # Get cover from covers array
+                covers = work_data.get("covers", [])
+                cover_id = covers[0] if covers else None
+
+                # Parse first publish year from date string (e.g., "1925" or "March 1925")
+                first_publish_date = work_data.get("first_publish_date", "") or ""
+                first_publish_year = None
+                if first_publish_date:
+                    # Extract 4-digit year from the string
+                    year_match = re.search(r"\b(\d{4})\b", first_publish_date)
+                    if year_match:
+                        first_publish_year = int(year_match.group(1))
+
+                return {
+                    "title": work_data.get("title", ""),
+                    "author": author,
+                    "first_publish_year": first_publish_year,
+                    "cover_id": cover_id,
+                    "page_count": None,  # Works don't have page count, only editions do
+                    "open_library_key": work_id,
+                }
+
+        except httpx.HTTPError:
+            return None
 
     def _display_match(self, result: dict[str, Any]) -> None:
         """Display the match information."""
