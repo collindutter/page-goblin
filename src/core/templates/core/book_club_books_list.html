@@ -17,7 +17,7 @@
                                     <div class="flex gap-1 items-center">
                                         <i class="fa-solid fa-star fa-sm"></i>
                                         {% if entry.user_rating_display %}<span class="font-semibold">{{ entry.user_rating_display }}</span>{% endif %}
-                                        <span>({{ entry.average_rating|floatformat:1 }} avg)</span>
+                                        <span>({{ entry.average_rating|floatformat:1 }}/{{ entry.max_rating_value }} avg)</span>
                                     </div>
                                 {% else %}
                                     <div class="opacity-60">No ratings</div>
