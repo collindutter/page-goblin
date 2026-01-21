@@ -10,6 +10,31 @@
   #content a:not(.btn) {
     @apply link;
   }
+
+  /* Typography Scale */
+  .heading-page {
+    @apply text-2xl font-bold md:text-4xl;
+  }
+
+  .heading-section {
+    @apply text-2xl font-bold;
+  }
+
+  .heading-subsection {
+    @apply text-xl font-semibold;
+  }
+
+  .heading-card {
+    @apply text-lg font-bold;
+  }
+
+  .heading-item {
+    @apply text-lg font-semibold;
+  }
+
+  .heading-label {
+    @apply font-semibold;
+  }
 }
 
 @layer base {
