@@ -7,12 +7,14 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 from datastar_py.django import ServerSentEventGenerator as SSE
-from datastar_py.django import read_signals
+from datastar_py.django import datastar_response, read_signals
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
 from django.views.decorators.http import require_GET
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
+
+    from datastar_py.sse import DatastarEvent
     from django.http import HttpRequest
 
 logger = logging.getLogger(__name__)
@@ -74,7 +76,8 @@ def _search_open_library(query: str) -> list[dict[str, Any]]:
 
 @login_required
 @require_GET
-def book_search_view(request: HttpRequest) -> HttpResponse:
+@datastar_response
+async def book_search_view(request: HttpRequest) -> AsyncGenerator[DatastarEvent]:  # type: ignore[misc]
     """Search Open Library for books.
 
     Returns SSE response with signals for Datastar integration.
@@ -82,34 +85,30 @@ def book_search_view(request: HttpRequest) -> HttpResponse:
     Args:
         request: HTTP request with bookQuery in datastar signals.
 
-    Returns:
-        SSE response that updates bookResults and isSearching signals.
+    Yields:
+        SSE events that update bookResults and isSearching signals.
     """
     # Read bookQuery from datastar signals (sent in datastar header)
     signals = read_signals(request)
-    query = signals.get("bookQuery", "").strip()
+    query = (signals.get("bookQuery", "") if signals else "").strip()
 
     # Validate query length
     if len(query) < MIN_QUERY_LENGTH:
-        sse_content = SSE.patch_signals({"bookResults": [], "isSearching": False})
-        return HttpResponse(sse_content, content_type="text/event-stream")
+        yield SSE.patch_signals({"bookResults": [], "isSearching": False})
+        return
 
     try:
         results = _search_open_library(query)
-        sse_content = SSE.patch_signals({"bookResults": results, "isSearching": False})
-        return HttpResponse(sse_content, content_type="text/event-stream")
+        yield SSE.patch_signals({"bookResults": results, "isSearching": False})
 
     except httpx.TimeoutException:
         logger.warning("Open Library search timed out for query: %s", query)
-        sse_content = SSE.patch_signals({"bookResults": [], "isSearching": False})
-        return HttpResponse(sse_content, content_type="text/event-stream")
+        yield SSE.patch_signals({"bookResults": [], "isSearching": False})
 
     except httpx.HTTPStatusError as e:
         logger.warning("Open Library search failed with status %s for query: %s", e.response.status_code, query)
-        sse_content = SSE.patch_signals({"bookResults": [], "isSearching": False})
-        return HttpResponse(sse_content, content_type="text/event-stream")
+        yield SSE.patch_signals({"bookResults": [], "isSearching": False})
 
     except Exception:
         logger.exception("Unexpected error during Open Library search for query: %s", query)
-        sse_content = SSE.patch_signals({"bookResults": [], "isSearching": False})
-        return HttpResponse(sse_content, content_type="text/event-stream")
+        yield SSE.patch_signals({"bookResults": [], "isSearching": False})
