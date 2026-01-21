@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-3">
     {# Upcoming Meetings Section #}
     <div class="flex justify-between items-center">
-        <h2 class="text-xl font-semibold">Upcoming Meetings</h2>
+        <h2 class="heading-subsection">Upcoming Meetings</h2>
         <div class="flex gap-2">
             <a href="{% url 'meeting_list' book_club.id %}"
                class="btn btn-ghost btn-sm"
@@ -67,14 +67,14 @@
     {% else %}
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
-                <h3 class="text-lg font-bold">No upcoming meetings</h3>
+                <h3 class="heading-card">No upcoming meetings</h3>
                 <p>No meetings have been scheduled yet</p>
             </div>
         </div>
     {% endif %}
     {# Open Proposals Section #}
     <div class="flex justify-between items-center">
-        <h2 class="text-xl font-semibold">Meeting Proposals</h2>
+        <h2 class="heading-subsection">Meeting Proposals</h2>
         <div class="flex gap-2">
             <a href="{% url 'meeting_proposal_list' book_club.id %}"
                class="btn btn-ghost btn-sm"
@@ -114,7 +114,7 @@
     {% else %}
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
-                <h3 class="text-lg font-bold">No open proposals</h3>
+                <h3 class="heading-card">No open proposals</h3>
                 <p>No meeting proposals have been created yet</p>
             </div>
         </div>
