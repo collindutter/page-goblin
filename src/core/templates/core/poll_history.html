@@ -7,7 +7,7 @@
                 <div class="card-body">
                     <div class="flex flex-col gap-3 md:flex-row md:justify-between md:items-start">
                         <div class="flex-1">
-                            {% if poll_data.poll.display_title %}<h2 class="text-2xl font-bold">{{ poll_data.poll.display_title }}</h2>{% endif %}
+                            {% if poll_data.poll.display_title %}<h2 class="heading-section">{{ poll_data.poll.display_title }}</h2>{% endif %}
                             {% if poll_data.has_user_voted %}<span class="badge badge-success badge-sm">You Voted</span>{% endif %}
                             <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
                                 <div>
@@ -36,7 +36,7 @@
                                                     Winner
                                                 </span>
                                             </div>
-                                            <h3 class="text-xl font-bold">{{ poll_data.winner.book.title }}</h3>
+                                            <h3 class="heading-card">{{ poll_data.winner.book.title }}</h3>
                                             {% if poll_data.winner.book.author %}
                                                 <p class="text-sm opacity-80">by {{ poll_data.winner.book.author }}</p>
                                             {% endif %}
@@ -77,7 +77,7 @@
     {% else %}
         <div class="shadow card card-border bg-base-100">
             <div class="card-body">
-                <h3 class="text-lg font-bold">No closed book polls yet</h3>
+                <h3 class="heading-card">No closed book polls yet</h3>
                 <p>No book polls have been completed yet</p>
             </div>
         </div>

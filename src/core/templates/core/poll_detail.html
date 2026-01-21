@@ -67,7 +67,7 @@
                     </div>
                     {# Book Information #}
                     <div class="mx-auto max-w-2xl">
-                        <h3 class="text-2xl font-bold">{{ winner.book.title }}</h3>
+                        <h3 class="heading-section">{{ winner.book.title }}</h3>
                         {% if winner.book.author %}<p class="text-base opacity-80">by {{ winner.book.author }}</p>{% endif %}
                         {% if winner.added_by_user %}
                             <p class="text-sm opacity-70">
@@ -117,7 +117,7 @@
         {% if is_closed and not poll.is_canceled and option_stats %}
             <div class="flex flex-col gap-3">
                 <div class="flex flex-wrap gap-2 justify-between items-center">
-                    <h2 class="text-2xl font-bold">All Results</h2>
+                    <h2 class="heading-section">All Results</h2>
                     <div class="flex flex-wrap gap-1.5">
                         <span class="badge badge-neutral">{{ poll.get_voting_type_display }}</span>
                         <span class="badge badge-info">Closed</span>
@@ -422,7 +422,7 @@
                             <div class="badge badge-primary">{{ forloop.counter }}</div>
                             <c-book-cover :book="option.book" size="small" />
                             <div class="flex-1">
-                                <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
+                                <h3 class="heading-item">{{ option.book.title }}</h3>
                                 {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
                                 {% if option.book.url %}
                                     <a href="{{ option.book.url }}"
@@ -453,14 +453,14 @@
                 </div>
             </div>
             {# Show poll options in read-only mode #}
-            <h2 class="text-2xl font-bold">Book Poll Options</h2>
+            <h2 class="heading-section">Book Poll Options</h2>
             <ul class="shadow list bg-base-100 rounded-box">
                 {% for option in poll.options.all %}
                     <li class="list-row">
                         <div class="flex gap-3 items-center list-col-grow">
                             <c-book-cover :book="option.book" size="small" />
                             <div class="flex-1">
-                                <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
+                                <h3 class="heading-item">{{ option.book.title }}</h3>
                                 {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
                                 {% if option.book.url %}
                                     <a href="{{ option.book.url }}"
@@ -495,7 +495,7 @@
                                            required />
                                     <c-book-cover :book="option.book" size="small" />
                                     <div>
-                                        <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
+                                        <h3 class="heading-item">{{ option.book.title }}</h3>
                                         {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
                                         {% if option.book.url %}
                                             <a href="{{ option.book.url }}"
@@ -532,7 +532,7 @@
                                              data-text="$optionOrder.indexOf('{{ option.id }}') + 1"></div>
                                         <c-book-cover :book="option.book" size="small" />
                                         <div class="flex-1">
-                                            <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
+                                            <h3 class="heading-item">{{ option.book.title }}</h3>
                                             {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
                                             {% if option.book.url %}
                                                 <a href="{{ option.book.url }}"
@@ -554,7 +554,7 @@
                                              data-text="$optionOrder.indexOf('{{ option.id }}') + 1"></div>
                                         <c-book-cover :book="option.book" size="small" />
                                         <div class="flex-1">
-                                            <h3 class="text-lg font-semibold">{{ option.book.title }}</h3>
+                                            <h3 class="heading-item">{{ option.book.title }}</h3>
                                             {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
                                             {% if option.book.url %}
                                                 <a href="{{ option.book.url }}"
@@ -603,7 +603,7 @@
         {% endif %}
         {# User's Suggestions - show during suggestion phase #}
         {% if is_accepting_suggestions and suggestions_with_forms %}
-            <h2 class="text-2xl font-bold">Your Book Suggestions</h2>
+            <h2 class="heading-section">Your Book Suggestions</h2>
             <ul class="shadow list bg-base-100 rounded-box"
                 data-signals="{editStates: {}}">
                 {% for suggestion, suggestion_form in suggestions_with_forms %}
@@ -658,7 +658,7 @@
         {% if can_add_option and option_form %}
             <div class="flex flex-col gap-3">
                 <div>
-                    <h2 class="text-2xl font-bold">Add Your Book Suggestion</h2>
+                    <h2 class="heading-section">Add Your Book Suggestion</h2>
                     {% if config.poll_suggestor_type == "one_per_member" %}
                         <p class="text-sm opacity-70">
                             You can add one book option to this book poll. Once added, you won't be able to add another.

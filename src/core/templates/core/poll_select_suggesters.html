@@ -23,7 +23,7 @@
         </div>
     </div>
     <div class="flex flex-col gap-3">
-        <h2 class="text-lg font-semibold">Book Poll Details</h2>
+        <h2 class="heading-item">Book Poll Details</h2>
         <div class="grid grid-cols-2 gap-4">
             <div>
                 <div class="text-sm opacity-70">Voting Type</div>
@@ -64,7 +64,7 @@
                 {% endif %}
                 {# Selection Mode Toggle #}
                 <div class="mb-6">
-                    <h3 class="text-lg font-semibold">Selection Method</h3>
+                    <h3 class="heading-item">Selection Method</h3>
                     <div class="flex gap-4">
                         <label class="gap-2 cursor-pointer label">
                             <input type="radio"
@@ -89,7 +89,7 @@
                 {# Random Selection Interface #}
                 <div id="random-interface"
                      class="flex flex-col gap-3{% if selection_mode == "manual" %} hidden{% endif %}">
-                    <h3 class="text-lg font-semibold">Eligible Members ({{ eligible_members|length }})</h3>
+                    <h3 class="heading-item">Eligible Members ({{ eligible_members|length }})</h3>
                     <div class="grid grid-cols-2 gap-2 p-4 rounded-lg md:grid-cols-3 bg-base-200">
                         {% for member in eligible_members %}
                             <div class="flex gap-2 items-center">
@@ -139,7 +139,7 @@
                 {# Manual Selection Interface #}
                 <div id="manual-interface"
                      class="flex flex-col gap-3{% if selection_mode == "random" %} hidden{% endif %}">
-                    <h3 class="text-lg font-semibold">
+                    <h3 class="heading-item">
                         Manual Selection
                         <span class="ml-2 text-sm font-normal opacity-70">({{ selected_member_ids|length }} of {{ num_to_select }} selected)</span>
                     </h3>
@@ -165,7 +165,7 @@
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                         {# Available Members Column #}
                         <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-base-300 border-base-300">
-                            <h4 class="font-semibold">
+                            <h4 class="heading-label">
                                 <span class="mr-2">○</span>Available Members
                             </h4>
                             <div>
