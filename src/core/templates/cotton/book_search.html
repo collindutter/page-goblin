@@ -15,6 +15,7 @@
                        data-bind="bookQuery"
                        data-on:focus="$bookQuery.length >= 2 && ($showResults = true)"
                        data-on:blur__debounce.200ms="!$isSearching && ($showResults = false)"
+                       data-on:keydown="evt.key === 'Enter' && (evt.preventDefault(), $isSearching = true, $showResults = true, @get('{{ search_url }}?title_input_id={{ title_input_id }}&author_input_id={{ author_input_id }}&open_library_key_input_id={{ open_library_key_input_id }}&cover_id_input_id={{ cover_id_input_id }}&page_count_input_id={{ page_count_input_id }}&first_publish_year_input_id={{ first_publish_year_input_id }}'))"
                        autocomplete="off" />
             </label>
             <button type="button"
