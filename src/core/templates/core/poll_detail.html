@@ -125,10 +125,10 @@
                         <thead>
                             <tr>
                                 <th>Book</th>
-                                <th>Suggested By</th>
-                                <th>1st Choice Votes</th>
-                                <th>%</th>
-                                {% if poll.voting_type == "ranked_choice" %}<th>Total Mentions</th>{% endif %}
+                                <th class="text-center">Suggested By</th>
+                                <th class="text-center">1st Choice Votes</th>
+                                <th class="text-center">%</th>
+                                {% if poll.voting_type == "ranked_choice" %}<th class="text-center">Total Mentions</th>{% endif %}
                                 <th></th>
                             </tr>
                         </thead>
@@ -146,23 +146,23 @@
                                             </div>
                                         </div>
                                     </td>
-                                    <td>
+                                    <td class="text-center">
                                         {% if stat.option.added_by_user %}
                                             {{ stat.option.added_by_user.username }}
                                         {% else %}
                                             <span class="opacity-50">-</span>
                                         {% endif %}
                                     </td>
-                                    <td>
+                                    <td class="text-center">
                                         <span class="font-semibold">{{ stat.first_choice_votes }}</span>
                                     </td>
-                                    <td>
+                                    <td class="text-center">
                                         <span class="{% if stat.is_winner %}font-semibold text-success{% endif %}">
                                             {{ stat.first_choice_percentage|floatformat:1 }}%
                                         </span>
                                     </td>
-                                    {% if poll.voting_type == "ranked_choice" %}<td>{{ stat.total_mentions }}</td>{% endif %}
-                                    <td>
+                                    {% if poll.voting_type == "ranked_choice" %}<td class="text-center">{{ stat.total_mentions }}</td>{% endif %}
+                                    <td class="text-center">
                                         {% if stat.vote_breakdown %}
                                             <button type="button"
                                                     onclick="document.getElementById('voters-{{ stat.option.id }}').classList.toggle('hidden'); this.textContent = this.textContent === 'View Voters' ? 'Hide Voters' : 'View Voters';"
