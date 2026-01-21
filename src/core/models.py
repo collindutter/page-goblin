@@ -868,37 +868,50 @@ class BookClub(TimestampedModel):
     def _get_suggester_books_mapping(self) -> dict:
         """Get mapping of suggester user IDs to the book IDs they suggested.
 
-        Traces through the poll that selected each book to find who suggested it.
-        Only includes books that were selected via polls (not manually set).
+        Traces through the poll that selected each book to find who suggested it,
+        or uses the direct suggested_by_user field for books without polls.
 
         Returns:
             Dictionary mapping user ID to set of book IDs they suggested.
         """
         from django.db.models import Q  # noqa: PLC0415
 
-        completed_history = self.current_book_history.filter(
+        suggester_books: dict = {}
+
+        # Get suggesters from polls
+        poll_history = self.current_book_history.filter(
             closed_at__isnull=False,
             set_from_poll__isnull=False,
         ).values("book_id", "set_from_poll_id")
 
-        poll_book_pairs = [(h["set_from_poll_id"], h["book_id"]) for h in completed_history]
+        poll_book_pairs = [(h["set_from_poll_id"], h["book_id"]) for h in poll_history]
 
-        if not poll_book_pairs:
-            return {}
+        if poll_book_pairs:
+            poll_book_filter = Q()
+            for poll_id, book_id in poll_book_pairs:
+                poll_book_filter |= Q(poll_id=poll_id, book_id=book_id)
 
-        poll_book_filter = Q()
-        for poll_id, book_id in poll_book_pairs:
-            poll_book_filter |= Q(poll_id=poll_id, book_id=book_id)
+            suggester_books_qs = (
+                BookClubPollOption.objects.filter(poll_book_filter, added_by_user__isnull=False)
+                .values("added_by_user", "book_id")
+                .distinct()
+            )
 
-        suggester_books_qs = (
-            BookClubPollOption.objects.filter(poll_book_filter, added_by_user__isnull=False)
-            .values("added_by_user", "book_id")
-            .distinct()
-        )
+            for item in suggester_books_qs:
+                suggester_id = item["added_by_user"]
+                if suggester_id not in suggester_books:
+                    suggester_books[suggester_id] = set()
+                suggester_books[suggester_id].add(item["book_id"])
 
-        suggester_books: dict = {}
-        for item in suggester_books_qs:
-            suggester_id = item["added_by_user"]
+        # Get suggesters from direct suggested_by_user field (for books without polls)
+        direct_suggesters = self.current_book_history.filter(
+            closed_at__isnull=False,
+            set_from_poll__isnull=True,
+            suggested_by_user__isnull=False,
+        ).values("book_id", "suggested_by_user_id")
+
+        for item in direct_suggesters:
+            suggester_id = item["suggested_by_user_id"]
             if suggester_id not in suggester_books:
                 suggester_books[suggester_id] = set()
             suggester_books[suggester_id].add(item["book_id"])
@@ -1501,6 +1514,14 @@ class BookClubCurrentBookHistory(models.Model):
         null=True,
         blank=True,
         related_name="current_book_selections",
+    )
+    suggested_by_user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="book_suggestions",
+        help_text="User who suggested this book (for books not selected via polls)",
     )
     set_at = models.DateTimeField(auto_now_add=True)
     closed_at = models.DateTimeField(null=True, blank=True)
