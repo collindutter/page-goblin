@@ -30,11 +30,11 @@ function clearRatingIfSame(evt, currentRating) {
         <div class="flex gap-4 justify-between items-start">
             <div>
                 {% if current_book %}
-                    <h3 class="text-lg font-bold">{{ current_book.title }}</h3>
+                    <h3 class="heading-card">{{ current_book.title }}</h3>
                     <p class="text-base opacity-90">by {{ current_book.author }}</p>
                     <p class="text-sm opacity-60">{{ current_book_rating_count }} rating{{ current_book_rating_count|pluralize }}</p>
                 {% else %}
-                    <h3 class="text-lg font-bold">No book selected yet</h3>
+                    <h3 class="heading-card">No book selected yet</h3>
                     <p>
                         {% if is_admin %}
                             Create a poll and select a winner to set the current book
