@@ -1,19 +1,21 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_books_list' book_club.id %}" back_text="Reading History" title="{{ book.title }}" subtitle="
-    {% if book.author %}by {{ book.author }}{% endif %}
-    " />
-    <div class="flex flex-col gap-3" data-signals="{showDetails: false}">
-        {# Book cover and info #}
-        <div class="flex gap-4 items-start">
-            <c-book-cover :book="book" size="large" />
-            <div class="flex flex-col gap-1">
+    <a href="{% url 'book_club_books_list' book_club.id %}"
+       class="text-sm link link-hover">← Back to Reading History</a>
+    <div class="flex gap-4 justify-between items-start">
+        <div>
+            <h1 class="text-2xl font-bold md:text-4xl">{{ book.title }}</h1>
+            {% if book.author %}<p class="text-sm opacity-70">by {{ book.author }}</p>{% endif %}
+            <div class="flex gap-1 mt-2">
                 {% if book.first_publish_year %}
                     <span class="badge badge-ghost badge-sm">{{ book.first_publish_year }}</span>
                 {% endif %}
                 {% if book.page_count %}<span class="badge badge-ghost badge-sm">{{ book.page_count }} pages</span>{% endif %}
             </div>
         </div>
+        {% if book.cover_url %}<c-book-cover :book="book" size="large" />{% endif %}
+    </div>
+    <div class="flex flex-col gap-3" data-signals="{showDetails: false}">
         {% if book.url %}
             <div>
                 <a href="{{ book.url }}"
