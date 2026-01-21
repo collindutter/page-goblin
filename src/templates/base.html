@@ -67,6 +67,14 @@
             // Initialize theme from localStorage to prevent FOUC
             const theme = localStorage.getItem('theme') || '{{ THEME_DEFAULT }}';
             document.documentElement.setAttribute('data-theme', theme);
+
+            // Preserve theme across Datastar DOM updates
+            new MutationObserver(() => {
+                const stored = localStorage.getItem('theme');
+                if (stored && document.documentElement.getAttribute('data-theme') !== stored) {
+                    document.documentElement.setAttribute('data-theme', stored);
+                }
+            }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
         </script>
     </head>
     <body class="flex flex-col h-dvh bg-base-100">
