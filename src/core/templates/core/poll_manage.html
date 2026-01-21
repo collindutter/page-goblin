@@ -58,7 +58,7 @@
             {# Don't show add form - the warning alert in poll_manage.html will guide user to select members #}
         {% else %}
             <div class="flex flex-col gap-4">
-                <h2 class="text-2xl font-bold">Add Book Option</h2>
+                <h2 class="heading-section">Add Book Option</h2>
                 <form id="add-option-form"
                       method="post"
                       action="{% url 'add_poll_option' book_club.id poll.id %}">
@@ -71,7 +71,7 @@
             </div>
         {% endif %}
     {% endif %}
-    <h2 class="text-2xl font-bold">Book Options</h2>
+    <h2 class="heading-section">Book Options</h2>
     {# Current Options #}
     {% if options_with_forms %}
         <ul class="shadow list bg-base-100 rounded-box"
@@ -88,7 +88,7 @@
     {# Update Poll Times - only show during suggestion phase (before voting starts) #}
     {% if is_accepting_suggestions %}
         <div class="flex flex-col gap-4">
-            <h2 class="text-2xl font-bold">Update Book Poll Times</h2>
+            <h2 class="heading-section">Update Book Poll Times</h2>
             <form method="post"
                   id="update-closing-time-form"
                   data-on:submit="@post('{% url 'poll_update_closing_time' book_club.id poll.id %}', {contentType: 'form'})">
@@ -112,7 +112,7 @@
     {# Cancel Poll - show at bottom for non-closed polls #}
     {% if not is_closed %}
         <div class="flex flex-col gap-3">
-            <h2 class="text-2xl font-bold">Danger Zone</h2>
+            <h2 class="heading-section">Danger Zone</h2>
             <form method="post"
                   action="{% url 'poll_cancel' book_club.id poll.id %}"
                   onsubmit="return confirm('Are you sure you want to cancel this book poll? This cannot be undone.');">
