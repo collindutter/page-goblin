@@ -60,15 +60,6 @@
                         <div class="justify-end card-actions">
                             <a href="{% url 'poll_detail' book_club.id poll_data.poll.id %}"
                                class="btn btn-outline btn-sm">View Poll</a>
-                            {% if can_manage and poll_data.winner and poll_data.poll.id == most_recent_poll_id %}
-                                {% if not current_book or poll_data.winner.book.id != current_book.id %}
-                                    <form method="post"
-                                          action="{% url 'poll_finalize' book_club.id poll_data.poll.id %}">
-                                        {% csrf_token %}
-                                        <button type="submit" class="w-full btn btn-primary btn-sm">Set as Current Book</button>
-                                    </form>
-                                {% endif %}
-                            {% endif %}
                         </div>
                     </div>
                 </div>
