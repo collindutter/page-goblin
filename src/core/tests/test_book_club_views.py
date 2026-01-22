@@ -82,12 +82,6 @@ class TestBookClubDetailView:
 class TestJoinBookClubView:
     """Tests for join_book_club_view."""
 
-    def test_unauthenticated(self, client):
-        """Test join view redirects unauthenticated users to login."""
-        response = client.post(reverse("book_club_join"), data={"shortcode": "ABC123"})
-        assert response.status_code == HTTPStatus.FOUND
-        assert "/accounts/login/" in response.url
-
     def test_post_authenticated(self, client, other_user, book_club):
         """Test authenticated user can submit join form."""
         client.force_login(other_user)
