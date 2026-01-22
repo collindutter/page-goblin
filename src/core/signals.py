@@ -44,7 +44,7 @@ def create_default_roles(
     created: bool,  # noqa: FBT001
     **kwargs: Any,  # noqa: ANN401, ARG001
 ) -> None:
-    """Create default member and admin roles when a book club is created.
+    """Create default member, manager, and admin roles when a book club is created.
 
     Args:
         sender: The model class (BookClub).
@@ -65,6 +65,19 @@ def create_default_roles(
     # Assign member permissions to group
     assign_perm("core.view_book_club", member_group, instance)
 
+    # Create manager role
+    manager_group = Group.objects.create(name=f"BookClub-{instance.id}-manager")
+    BookClubRole.objects.create(
+        book_club=instance,
+        group=manager_group,
+        role_type=BookClubRole.RoleType.MANAGER,
+    )
+    # Assign manager permissions to group (polls, meetings, current book)
+    assign_perm("core.view_book_club", manager_group, instance)
+    assign_perm("core.manage_polls", manager_group, instance)
+    assign_perm("core.manage_meetings", manager_group, instance)
+    assign_perm("core.set_current_book", manager_group, instance)
+
     # Create admin role
     admin_group = Group.objects.create(name=f"BookClub-{instance.id}-admin")
     BookClubRole.objects.create(
@@ -72,9 +85,14 @@ def create_default_roles(
         group=admin_group,
         role_type=BookClubRole.RoleType.ADMIN,
     )
-    # Assign admin permissions to group
+    # Assign all permissions to admin group (including legacy manage_book_club)
     assign_perm("core.view_book_club", admin_group, instance)
-    assign_perm("core.manage_book_club", admin_group, instance)
+    assign_perm("core.manage_polls", admin_group, instance)
+    assign_perm("core.manage_meetings", admin_group, instance)
+    assign_perm("core.set_current_book", admin_group, instance)
+    assign_perm("core.manage_members", admin_group, instance)
+    assign_perm("core.manage_club_settings", admin_group, instance)
+    assign_perm("core.manage_book_club", admin_group, instance)  # backward compat
 
 
 @receiver(post_delete, sender=BookClubRole)
