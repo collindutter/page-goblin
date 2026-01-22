@@ -283,8 +283,13 @@ class BookClub(TimestampedModel):
         """Meta options."""
 
         permissions: ClassVar = [
-            ("view_book_club", "Can view book club details and book polls"),
-            ("manage_book_club", "Can manage book club members and book polls"),
+            ("view_book_club", "Can view book club details"),
+            ("manage_polls", "Can create and manage polls"),
+            ("manage_meetings", "Can schedule and manage meetings"),
+            ("set_current_book", "Can set the current book"),
+            ("manage_members", "Can add/remove members and change roles"),
+            ("manage_club_settings", "Can edit club name, picture, and configuration"),
+            ("manage_book_club", "Full admin access (legacy, kept for backward compat)"),
         ]
 
     def __str__(self) -> str:
@@ -414,6 +419,61 @@ class BookClub(TimestampedModel):
             True if the user has view_book_club permission, False otherwise.
         """
         return user.has_perm("core.view_book_club", self)
+
+    def can_user_manage_polls(self, user: User) -> bool:
+        """Check if a user can manage polls in this book club.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user has manage_polls permission, False otherwise.
+        """
+        return user.has_perm("core.manage_polls", self)
+
+    def can_user_manage_meetings(self, user: User) -> bool:
+        """Check if a user can manage meetings in this book club.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user has manage_meetings permission, False otherwise.
+        """
+        return user.has_perm("core.manage_meetings", self)
+
+    def can_user_set_current_book(self, user: User) -> bool:
+        """Check if a user can set the current book in this book club.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user has set_current_book permission, False otherwise.
+        """
+        return user.has_perm("core.set_current_book", self)
+
+    def can_user_manage_members(self, user: User) -> bool:
+        """Check if a user can manage members in this book club.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user has manage_members permission, False otherwise.
+        """
+        return user.has_perm("core.manage_members", self)
+
+    def can_user_manage_club_settings(self, user: User) -> bool:
+        """Check if a user can manage club settings.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user has manage_club_settings permission, False otherwise.
+        """
+        return user.has_perm("core.manage_club_settings", self)
 
     def is_admin(self, user: User) -> bool:
         """Check if a user has the admin role in this book club.
@@ -1626,6 +1686,7 @@ class BookClubRole(TimestampedModel):
         """Standard role types with increasing permission levels."""
 
         MEMBER = "member", "Member"
+        MANAGER = "manager", "Manager"
         ADMIN = "admin", "Admin"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -1874,6 +1935,60 @@ class BookClubMembership(TimestampedModel):
         """
         return self.role is not None and self.role.role_type == BookClubRole.RoleType.ADMIN
 
+    @property
+    def is_manager(self) -> bool:
+        """Check if this member has the manager role.
+
+        Returns:
+            True if the member has the manager role, False otherwise.
+        """
+        return self.role is not None and self.role.role_type == BookClubRole.RoleType.MANAGER
+
+    @property
+    def can_manage_polls(self) -> bool:
+        """Check if this member can manage polls.
+
+        Returns:
+            True if the member has manage_polls permission, False otherwise.
+        """
+        return self.user.has_perm("core.manage_polls", self.book_club)
+
+    @property
+    def can_manage_meetings(self) -> bool:
+        """Check if this member can manage meetings.
+
+        Returns:
+            True if the member has manage_meetings permission, False otherwise.
+        """
+        return self.user.has_perm("core.manage_meetings", self.book_club)
+
+    @property
+    def can_set_current_book(self) -> bool:
+        """Check if this member can set the current book.
+
+        Returns:
+            True if the member has set_current_book permission, False otherwise.
+        """
+        return self.user.has_perm("core.set_current_book", self.book_club)
+
+    @property
+    def can_manage_members(self) -> bool:
+        """Check if this member can manage other members.
+
+        Returns:
+            True if the member has manage_members permission, False otherwise.
+        """
+        return self.user.has_perm("core.manage_members", self.book_club)
+
+    @property
+    def can_manage_club_settings(self) -> bool:
+        """Check if this member can manage club settings.
+
+        Returns:
+            True if the member has manage_club_settings permission, False otherwise.
+        """
+        return self.user.has_perm("core.manage_club_settings", self.book_club)
+
     def grant_admin(self, granted_by_user: User) -> bool:
         """Grant admin privileges to this member.
 
@@ -1923,6 +2038,92 @@ class BookClubMembership(TimestampedModel):
         self.role = self.book_club.get_role(BookClubRole.RoleType.MEMBER)
         self.save(update_fields=["role", "updated_at"])
         return True
+
+    def set_role(self, role_type: str, changed_by_user: User) -> bool:
+        """Change this member's role to the specified type.
+
+        This is the generic method for role transitions. Use convenience methods
+        (make_manager, make_admin, demote_to_member) for specific transitions.
+
+        Args:
+            role_type: The new role type (from BookClubRole.RoleType).
+            changed_by_user: The user making the change.
+
+        Returns:
+            True if the role was changed, False if already that role.
+
+        Raises:
+            PermissionError: If demoting the last admin.
+        """
+        if self.role and self.role.role_type == role_type:
+            return False
+
+        # Prevent demoting the last admin
+        if self.is_admin and role_type != BookClubRole.RoleType.ADMIN:
+            admin_count = self.book_club.memberships.admins_only().count()
+            if admin_count <= 1:
+                msg = "Cannot change role. You are the only admin."
+                raise PermissionError(msg)
+
+        old_role_type = self.role.role_type if self.role else None
+        self.role = self.book_club.get_role(role_type)
+        self.save(update_fields=["role", "updated_at"])
+
+        # Log activity with appropriate verb
+        if role_type == BookClubRole.RoleType.ADMIN:
+            verb = "promoted to admin"
+        elif role_type == BookClubRole.RoleType.MANAGER:
+            verb = "promoted to manager" if old_role_type == BookClubRole.RoleType.MEMBER else "changed to manager"
+        else:
+            verb = "demoted to member"
+
+        action.send(
+            changed_by_user,
+            verb=verb,
+            target=self.user,
+            action_object=self.book_club,
+        )
+
+        return True
+
+    def make_manager(self, changed_by_user: User) -> bool:
+        """Set this member's role to Manager.
+
+        Args:
+            changed_by_user: The user making the change.
+
+        Returns:
+            True if role was changed, False if already a manager.
+
+        Raises:
+            PermissionError: If this is the last admin being demoted.
+        """
+        return self.set_role(BookClubRole.RoleType.MANAGER, changed_by_user)
+
+    def make_admin(self, changed_by_user: User) -> bool:
+        """Set this member's role to Admin.
+
+        Args:
+            changed_by_user: The user making the change.
+
+        Returns:
+            True if role was changed, False if already an admin.
+        """
+        return self.set_role(BookClubRole.RoleType.ADMIN, changed_by_user)
+
+    def demote_to_member(self, changed_by_user: User) -> bool:
+        """Set this member's role to Member.
+
+        Args:
+            changed_by_user: The user making the change.
+
+        Returns:
+            True if role was changed, False if already a member.
+
+        Raises:
+            PermissionError: If this is the last admin being demoted.
+        """
+        return self.set_role(BookClubRole.RoleType.MEMBER, changed_by_user)
 
     def get_rotation_status(self, rotation: BookClubRotation | None = None) -> BookClubRotationMembership | None:
         """Get the rotation membership status for this member.
