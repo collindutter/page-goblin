@@ -4179,6 +4179,10 @@ class BookClubPoll(TimestampedModel):
             # Filter out bad standing members
             eligible_members = [user for user in eligible_members if user.id not in bad_standing_user_ids]
 
+        # Filter based on reading requirements if configured
+        if config.suggestor_permission_type != BookClubConfiguration.SuggesterPermissionType.FREE:
+            eligible_members = [user for user in eligible_members if self.book_club.can_user_suggest(user)[0]]
+
         # Select members: if we have enough, randomly select X; otherwise, select all
         num_to_select = min(len(eligible_members), config.poll_suggestor_x)
         selected = random.sample(eligible_members, num_to_select) if num_to_select > 0 else []
