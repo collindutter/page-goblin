@@ -12,14 +12,17 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
+from django.contrib.auth.models import Group
 from django.db.models import Q
 from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 from django.dispatch import receiver
+from guardian.shortcuts import assign_perm
 
 from core.models import (
     BookClub,
     BookClubMembership,
     BookClubRating,
+    BookClubRole,
     GlobalBookComparison,
     GlobalBookRanking,
     GlobalComparisonSession,
@@ -28,12 +31,71 @@ from core.models import (
 from core.permissions import (
     assign_admin_permissions,
     assign_member_permissions,
+    assign_role_to_membership,
     revoke_admin_permissions,
     revoke_all_permissions,
 )
 
 if TYPE_CHECKING:
     from typing import Any
+
+
+@receiver(post_save, sender=BookClub)
+def create_default_roles(
+    sender: type[BookClub],  # noqa: ARG001
+    instance: BookClub,
+    created: bool,  # noqa: FBT001
+    **kwargs: Any,  # noqa: ANN401, ARG001
+) -> None:
+    """Create default member and admin roles when a book club is created.
+
+    Args:
+        sender: The model class (BookClub).
+        instance: The book club instance that was saved.
+        created: True if this is a new book club.
+        **kwargs: Additional signal arguments.
+    """
+    if not created:
+        return
+
+    # Create member role
+    member_group = Group.objects.create(name=f"BookClub-{instance.id}-member")
+    BookClubRole.objects.create(
+        book_club=instance,
+        group=member_group,
+        role_type=BookClubRole.RoleType.MEMBER,
+    )
+    # Assign member permissions to group
+    assign_perm("core.view_book_club", member_group, instance)
+
+    # Create admin role
+    admin_group = Group.objects.create(name=f"BookClub-{instance.id}-admin")
+    BookClubRole.objects.create(
+        book_club=instance,
+        group=admin_group,
+        role_type=BookClubRole.RoleType.ADMIN,
+    )
+    # Assign admin permissions to group
+    assign_perm("core.view_book_club", admin_group, instance)
+    assign_perm("core.manage_book_club", admin_group, instance)
+
+
+@receiver(post_delete, sender=BookClubRole)
+def cleanup_role_group(
+    sender: type[BookClubRole],  # noqa: ARG001
+    instance: BookClubRole,
+    **kwargs: Any,  # noqa: ANN401, ARG001
+) -> None:
+    """Delete the associated Group when a BookClubRole is deleted.
+
+    Args:
+        sender: The model class (BookClubRole).
+        instance: The role instance that was deleted.
+        **kwargs: Additional signal arguments.
+    """
+    if instance.group_id:
+        # Group may have already been deleted by cascade
+        Group.objects.filter(id=instance.group_id).delete()
 
 
 @receiver(post_save, sender=BookClubMembership)
@@ -45,23 +107,29 @@ def handle_membership_saved(
 ) -> None:
     """Assign permissions when a membership is created or updated.
 
+    Uses role-based group assignment when a role is set, otherwise falls back
+    to legacy is_admin-based permission assignment.
+
     Args:
         sender: The model class (BookClubMembership).
         instance: The membership instance that was saved.
         created: True if this is a new membership.
         **kwargs: Additional signal arguments.
     """
-    if created:
-        # New membership - assign appropriate permissions
+    if instance.role:
+        # Role-based: add user to role's group
+        assign_role_to_membership(instance, instance.role)
+    elif created:
+        # Legacy: new membership - assign appropriate permissions based on is_admin
         if instance.is_admin:
             assign_admin_permissions(instance)
         else:
             assign_member_permissions(instance)
     elif instance.is_admin:
-        # Existing membership updated - sync permissions with is_admin status
+        # Legacy: existing membership updated - sync permissions with is_admin status
         assign_admin_permissions(instance)
     else:
-        # No longer admin - revoke manage permission and ensure view permission
+        # Legacy: no longer admin - revoke manage permission and ensure view permission
         revoke_admin_permissions(instance)
         assign_member_permissions(instance)
 
