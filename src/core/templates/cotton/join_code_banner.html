@@ -1,5 +1,5 @@
-{# Admin Join Code Section #}
-{% if is_admin %}
+{# Join Code Section - visible to those who can manage members #}
+{% if can_manage_members %}
     <div class="shadow-sm alert alert-info">
         <i class="fa-solid fa-key fa-xl shrink-0"></i>
         <div class="flex-1 min-w-0">

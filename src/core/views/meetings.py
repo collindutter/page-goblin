@@ -221,9 +221,9 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: UUID, propo
 
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
-    # Handle DELETE request (admin only)
+    # Handle DELETE request (meeting managers only)
     if request.method == "DELETE":
-        if not book_club.is_admin(request.user):  # type: ignore[arg-type]
+        if not book_club.can_user_manage_meetings(request.user):  # type: ignore[arg-type]
             return HttpResponse("Forbidden", status=403)
 
         proposal_title = proposal.title
@@ -256,10 +256,10 @@ def meeting_proposal_manage_view(request: HttpRequest, book_club_id: UUID, propo
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
     # Check if user is admin
-    is_admin = can_manage_meetings(request, book_club)
+    can_manage = can_manage_meetings(request, book_club)
 
-    # Only admins can manage proposals
-    if not is_admin:
+    # Only meeting managers can manage proposals
+    if not can_manage:
         messages.error(request, "You don't have permission to manage this meeting proposal.")
         return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
 
@@ -331,7 +331,7 @@ def meeting_proposal_manage_view(request: HttpRequest, book_club_id: UUID, propo
     context = {
         "book_club": book_club,
         "proposal": proposal,
-        "is_admin": is_admin,
+        "can_manage": can_manage,
         "edit_form": form,
     }
 
@@ -498,7 +498,7 @@ def _build_proposal_context(
             }
         )
 
-    is_admin = can_manage_meetings(request, book_club)
+    can_manage = can_manage_meetings(request, book_club)
 
     unique_dates, unique_times, grid_data = _build_availability_grid_data(
         time_slots,
@@ -507,7 +507,7 @@ def _build_proposal_context(
     )
 
     available_books = []
-    if is_admin:
+    if can_manage:
         available_books = list(book_club.get_available_books_for_override())
         if book_club.current_book and book_club.current_book not in available_books:
             available_books.append(book_club.current_book)
@@ -515,7 +515,7 @@ def _build_proposal_context(
     return {
         "book_club": book_club,
         "proposal": proposal,
-        "is_admin": is_admin,
+        "can_manage": can_manage,
         "unique_dates": unique_dates,
         "unique_times": unique_times,
         "grid_data": grid_data,

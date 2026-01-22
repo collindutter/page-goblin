@@ -72,7 +72,7 @@ def _build_full_page_context(
     active_rotation = book_club.get_active_rotation()
     context["in_rotation_count"] = _add_rotation_status_to_members(members, active_rotation)
     context["members"] = members
-    context["add_member_form"] = AddMemberForm() if membership.is_admin else None
+    context["add_member_form"] = AddMemberForm() if context.get("can_manage_members") else None
     context["status_choices"] = BookClubMembership.Status
 
     # Books tab context
@@ -92,8 +92,8 @@ def _build_full_page_context(
     )
     context["proposals"] = proposals
 
-    # Admin tab context (if admin)
-    if membership.is_admin:
+    # Admin tab context (if user can set current book)
+    if context.get("can_set_current_book"):
         context["available_books"] = book_club.get_all_books().order_by("title")
 
     return context
@@ -107,8 +107,8 @@ def _handle_current_book_update(
     """Handle PATCH request to update or clear current book."""
     username = str(request.user)
 
-    # Require admin permission
-    if not book_club.is_admin(request.user):  # type: ignore[arg-type]
+    # Require set_current_book permission
+    if not book_club.can_user_set_current_book(request.user):  # type: ignore[arg-type]
         messages.error(request, "You don't have permission to change the current book.")
         context = _build_full_page_context(request, book_club, membership)
         return TemplateResponse(request, "core/book_club_detail.html", context)
@@ -186,9 +186,9 @@ def book_club_detail_view(
 
     # Handle POST request - add member
     if request.method == "POST":
-        # Admin-only check
-        if not membership.is_admin:
-            return HttpResponseForbidden("Admin permission required")
+        # Member management permission check
+        if not book_club.can_user_manage_members(request.user):  # type: ignore[arg-type]
+            return HttpResponseForbidden("Permission denied")
 
         form = AddMemberForm(request.POST, book_club=book_club)
         if form.is_valid():
@@ -1328,11 +1328,10 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
     POST: Update the metadata, picture, or configuration with new settings.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
-    is_admin = membership.is_admin
+    can_manage = book_club.can_user_manage_club_settings(request.user)  # type: ignore[arg-type]
 
-    # Only admins can modify settings
-    if request.method == "POST" and not is_admin:
+    # Only users with manage_club_settings permission can modify settings
+    if request.method == "POST" and not can_manage:
         messages.error(request, "You don't have permission to modify book club settings.")
         return redirect("book_club_config", book_club_id=book_club.id)
 
@@ -1355,7 +1354,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
         "core/book_club_config.html",
         {
             "book_club": book_club,
-            "is_admin": is_admin,
+            "can_manage": can_manage,
             "metadata_form": metadata_form,
             "picture_form": picture_form,
             "voting_polls_form": voting_polls_form,
@@ -1513,12 +1512,12 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
         user__username=username,
         book_club=book_club,
     )
-    is_admin = membership.is_admin
+    can_manage_members = book_club.can_user_manage_members(request.user)  # type: ignore[arg-type]
 
     if request.method == "POST":
-        # Admin-only check
-        if not is_admin:
-            return HttpResponseForbidden("Admin permission required")
+        # Member management permission check
+        if not can_manage_members:
+            return HttpResponseForbidden("Permission denied")
 
         # Add member logic (from add_member_view)
         form = AddMemberForm(request.POST, book_club=book_club)
@@ -1702,9 +1701,9 @@ def book_club_admin_view(request: HttpRequest, book_club_id: UUID) -> HttpRespon
         book_club=book_club,
     )
 
-    # Admin-only check
-    if not membership.is_admin:
-        return HttpResponseForbidden("Admin permission required")
+    # Check if user can set current book (for admin tab access)
+    if not book_club.can_user_set_current_book(request.user):  # type: ignore[arg-type]
+        return HttpResponseForbidden("Permission denied")
 
     context = _build_full_page_context(request, book_club, membership)
     return TemplateResponse(request, "core/book_club_detail.html", context)
