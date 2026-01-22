@@ -20,7 +20,23 @@ def create_manager_roles_and_assign_permissions(apps, schema_editor):
     # Get the BookClub content type for guardian permissions
     book_club_content_type = ContentType.objects.get_for_model(BookClub)
 
-    # Get all new permissions
+    # Create permissions if they don't exist (Django normally creates them post-migrate)
+    # These permission definitions match the Meta.permissions in the BookClub model
+    permission_defs = [
+        ("manage_polls", "Can create and manage polls"),
+        ("manage_meetings", "Can schedule and manage meetings"),
+        ("set_current_book", "Can set the current book"),
+        ("manage_members", "Can add/remove members and change roles"),
+        ("manage_club_settings", "Can edit club name, picture, and configuration"),
+    ]
+    for codename, name in permission_defs:
+        Permission.objects.get_or_create(
+            codename=codename,
+            content_type=book_club_content_type,
+            defaults={"name": name},
+        )
+
+    # Get all permissions (now guaranteed to exist)
     manage_polls_perm = Permission.objects.get(
         codename="manage_polls",
         content_type=book_club_content_type,
