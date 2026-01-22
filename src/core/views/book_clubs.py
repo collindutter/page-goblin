@@ -477,6 +477,79 @@ def remove_admin_view(request: HttpRequest, book_club_id: UUID, membership_id: U
     return TemplateResponse(request, "core/book_club_detail.html", context)
 
 
+@require_http_methods(["PATCH"])
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def make_manager_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
+    """Handle promoting a member to manager via datastar.
+
+    Uses the membership_id from the URL to set the manager role.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    try:
+        member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
+
+        # Check if member is in good standing
+        if member.status != BookClubMembership.Status.GOOD:
+            messages.error(
+                request,
+                f"Cannot promote {member.user.username} to manager. Member must be in good standing.",
+            )
+        elif member.make_manager(changed_by_user=request.user):  # type: ignore[arg-type]
+            messages.success(request, f"{member.user.username} is now a manager!")
+        else:
+            messages.info(request, f"{member.user.username} is already a manager.")
+    except BookClubMembership.DoesNotExist:
+        messages.error(request, "Member not found.")
+
+    # Render members tab with full context
+    username = str(request.user)
+    membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
+    context = _build_full_page_context(request, book_club, membership)
+    context["active_tab"] = "members"
+
+    return TemplateResponse(request, "core/book_club_detail.html", context)
+
+
+@require_http_methods(["PATCH"])
+@login_required
+@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+def demote_to_member_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
+    """Handle demoting a manager/admin to member via datastar.
+
+    Uses the membership_id from the URL to set the member role.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(
+        BookClubMembership,
+        user__username=username,
+        book_club=book_club,
+    )
+
+    try:
+        member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)
+        try:
+            if member.demote_to_member(changed_by_user=request.user):  # type: ignore[arg-type]
+                messages.success(request, f"{member.user.username} is now a member.")
+            else:
+                messages.info(request, f"{member.user.username} is already a member.")
+        except PermissionError as e:
+            messages.error(request, str(e))
+    except BookClubMembership.DoesNotExist:
+        messages.error(request, "Member not found.")
+
+    # Refresh membership from database in case user demoted themselves
+    membership.refresh_from_db()
+
+    # Render members tab with full context
+    context = _build_full_page_context(request, book_club, membership)
+    context["active_tab"] = "members"
+
+    return TemplateResponse(request, "core/book_club_detail.html", context)
+
+
 @require_POST
 @login_required
 @permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))

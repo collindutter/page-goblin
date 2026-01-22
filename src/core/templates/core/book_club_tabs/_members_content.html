@@ -18,7 +18,7 @@
             <li class="list-row">
                 {# Column 1: User Info #}
                 <div class="list-col-grow">
-                    <c-member-badge :user="member.user" :is_admin="member.is_admin" size="md" show_full_name />
+                    <c-member-badge :user="member.user" :is_admin="member.is_admin" :is_manager="member.is_manager" size="md" show_full_name />
                     <div class="flex flex-wrap gap-2 mt-1">
                         {% if is_admin %}
                             {% if member.status == status_choices.GOOD %}
@@ -48,8 +48,25 @@
                                 <i class="fa-solid fa-ellipsis fa-lg"></i>
                             </summary>
                             <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
-                                {# Admin action #}
-                                {% if not member.is_admin %}
+                                {# Role actions - different options based on current role #}
+                                {% if member.is_admin %}
+                                    {# Admin: can demote to Manager or Member #}
+                                    <li>
+                                        <button type="button"
+                                                class="text-left"
+                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'make_manager' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                            Demote to Manager
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button type="button"
+                                                class="text-left"
+                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'demote_to_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                            Demote to Member
+                                        </button>
+                                    </li>
+                                {% elif member.is_manager %}
+                                    {# Manager: can promote to Admin or demote to Member #}
                                     <li>
                                         <button type="button"
                                                 class="text-left"
@@ -57,12 +74,27 @@
                                             Make Admin
                                         </button>
                                     </li>
-                                {% else %}
                                     <li>
                                         <button type="button"
                                                 class="text-left"
-                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'remove_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                            Remove Admin
+                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'demote_to_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                            Demote to Member
+                                        </button>
+                                    </li>
+                                {% else %}
+                                    {# Member: can promote to Manager or Admin #}
+                                    <li>
+                                        <button type="button"
+                                                class="text-left"
+                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'make_manager' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                            Make Manager
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button type="button"
+                                                class="text-left"
+                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                            Make Admin
                                         </button>
                                     </li>
                                 {% endif %}
@@ -124,12 +156,19 @@
                                 <i class="fa-solid fa-ellipsis fa-lg"></i>
                             </summary>
                             <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
-                                {# Remove self as admin #}
+                                {# Self role demotion options #}
                                 <li>
                                     <button type="button"
                                             class="text-left"
-                                            data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'remove_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                        Remove Admin
+                                            data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'make_manager' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                        Demote to Manager
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button"
+                                            class="text-left"
+                                            data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'demote_to_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                        Demote to Member
                                     </button>
                                 </li>
                                 {# Rotation status action #}
