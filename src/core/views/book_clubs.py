@@ -594,13 +594,18 @@ def update_member_status_view(request: HttpRequest, book_club_id: UUID, membersh
 
 @require_http_methods(["DELETE"])
 @login_required
-@permission_required("core.manage_members", (BookClub, "id", "book_club_id"))
-def remove_member_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def remove_member_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> HttpResponse:
     """Handle removing a member from the book club via datastar.
 
     Uses the membership_id from the URL to remove the member.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
+    current_membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    # Role-based permission check - only admins can remove members
+    if not current_membership.is_admin:
+        return HttpResponseForbidden("Only admins can remove members from the book club.")
 
     try:
         member = BookClubMembership.objects.get(id=membership_id, book_club=book_club)

@@ -16,7 +16,7 @@ from datastar_py.django import ServerSentEventGenerator as SSE
 from datastar_py.django import datastar_response, read_signals
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
@@ -149,15 +149,20 @@ def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.manage_meetings", (BookClub, "id", "book_club_id"))
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Render and handle the meeting proposal creation form.
 
     GET: Display the form
     POST: Create the meeting proposal
-    Only book club admins can create proposals.
+    Only admins and managers can create proposals.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    # Role-based permission check (prevents superuser bypass)
+    if not (membership.is_admin or membership.is_manager):
+        return HttpResponseForbidden("You don't have permission to create meeting proposals.")
     today_date = timezone.now().date()
 
     if request.method == "POST":

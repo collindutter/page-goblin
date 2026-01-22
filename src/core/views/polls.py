@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Render and handle poll creation form.
 
@@ -66,6 +66,11 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
         user__username=username,
         book_club=book_club,
     )
+
+    # Role-based permission check (prevents superuser bypass)
+    if not (membership.is_admin or membership.is_manager):
+        return HttpResponseForbidden("You don't have permission to create polls.")
+
     user = membership.user
 
     if request.method == "POST":
