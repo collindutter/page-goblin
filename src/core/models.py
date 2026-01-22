@@ -490,6 +490,21 @@ class BookClub(TimestampedModel):
         membership = self.memberships.filter(user=user).select_related("role").first()
         return membership is not None and membership.is_admin
 
+    def is_admin_or_manager(self, user: User) -> bool:
+        """Check if a user has the admin or manager role in this book club.
+
+        This checks the actual role assignment, not the effective permission.
+        Superusers are NOT automatically admins/managers - they must have the role.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user has the admin or manager role, False otherwise.
+        """
+        membership = self.memberships.filter(user=user).select_related("role").first()
+        return membership is not None and (membership.is_admin or membership.is_manager)
+
     def get_role(self, role_type: str) -> BookClubRole:
         """Get a role by type for this book club.
 
@@ -572,7 +587,7 @@ class BookClub(TimestampedModel):
 
         Args:
             book: The book to set as current.
-            set_by_user: The admin user setting the book.
+            set_by_user: The admin or manager user setting the book.
             poll: Optional poll that resulted in this book being selected.
             suggested_by_user: Optional user who suggested this book (auto-detected from poll if provided).
 
@@ -580,10 +595,10 @@ class BookClub(TimestampedModel):
             The updated BookClub instance.
 
         Raises:
-            PermissionError: If the user is not an admin of this book club.
+            PermissionError: If the user is not an admin or manager of this book club.
         """
-        if not self.is_admin(set_by_user):
-            msg = f"{set_by_user.username} is not an admin of this book club."
+        if not self.is_admin_or_manager(set_by_user):
+            msg = f"{set_by_user.username} is not an admin or manager of this book club."
             raise PermissionError(msg)
 
         # If a poll is provided, look up who suggested the winning book
@@ -624,16 +639,16 @@ class BookClub(TimestampedModel):
         """Clear the current book for this book club and record activity.
 
         Args:
-            cleared_by_user: The admin user clearing the book.
+            cleared_by_user: The admin or manager user clearing the book.
 
         Returns:
             Tuple of (updated BookClub instance, previous book if any).
 
         Raises:
-            PermissionError: If the user is not an admin of this book club.
+            PermissionError: If the user is not an admin or manager of this book club.
         """
-        if not self.is_admin(cleared_by_user):
-            msg = f"{cleared_by_user.username} is not an admin of this book club."
+        if not self.is_admin_or_manager(cleared_by_user):
+            msg = f"{cleared_by_user.username} is not an admin or manager of this book club."
             raise PermissionError(msg)
 
         previous_book = self.current_book
