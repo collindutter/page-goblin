@@ -44,9 +44,6 @@ VALID_RATINGS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]
 MINUTES_PER_HOUR = 60
 MINUTE_INCREMENT = 15
 
-# Number of RCV polls with guaranteed scenarios (tie-break, multi-round)
-RCV_GUARANTEED_SCENARIO_POLLS = 2
-
 
 def _round_to_15_minutes(dt: datetime) -> datetime:
     """Round a datetime to the nearest 15-minute increment.
@@ -462,13 +459,12 @@ class Command(BaseCommand):
         Returns:
             The created BookClub.
         """
-        # Use 5+ members for realistic RCV scenarios
+        # Use ALL available users to maximize voters for interesting RCV scenarios
         available_users = [u for u in users if u != superuser]
         random.shuffle(available_users)
 
-        # Use 70-90% of users
-        num_members = random.randint(int(len(available_users) * 0.7), int(len(available_users) * 0.9))  # noqa: S311
-        members = available_users[: max(num_members, 4)]  # At least 4 for interesting RCV
+        # Use all users (need at least 4 for interesting RCV, ideally 5+)
+        members = available_users[: max(len(available_users), 4)]
 
         # Pick an admin (not superuser for this club - they're just a member)
         admin_user = members[0]
@@ -501,37 +497,34 @@ class Command(BaseCommand):
             all_members.insert(0, superuser)
 
         # Create 4 closed RCV polls over the past 4 months
-        # Poll 0: Guaranteed tie-break scenario (demonstrates total mentions tie-breaking)
-        # Poll 1: Guaranteed multi-round elimination
-        # Polls 2-3: Random varied patterns
-        rcv_poll_count = 4
+        # Poll 0: Four-round elimination showcase (5 options, 11 voters)
+        # Poll 1: Close race with come-from-behind winner (4 options, 9 voters)
+        # Poll 2: Weighted variety pattern (4-5 options)
+        # Poll 3: Tie-break demonstration (4 options)
         start_date = _round_to_15_minutes(timezone.now() - timedelta(days=120))  # ~4 months ago
         current_date = start_date
 
-        for poll_index in range(rcv_poll_count):
+        # Map poll index to (num_options, vote_creator_method)
+        poll_scenarios = [
+            (4, self._create_multiround_scenario),  # 3 rounds, no first-round ties
+            (4, self._create_close_race_scenario),  # Close race, come-from-behind
+            (random.randint(4, 5), self._create_rcv_votes_with_variety),  # noqa: S311
+            (4, self._create_guaranteed_tie_break_votes),  # Tie-break demo
+        ]
+
+        for num_options, vote_creator in poll_scenarios:
             poll_created_date = current_date
             poll_closes_date = poll_created_date + timedelta(days=7)
 
-            # Create poll with 4-5 options for interesting elimination scenarios
             poll = self._create_rcv_poll_with_options(
                 book_club=book_club,
                 admin_user=admin_user,
                 created_date=poll_created_date,
                 closes_date=poll_closes_date,
-                num_options=4 if poll_index < RCV_GUARANTEED_SCENARIO_POLLS else random.randint(4, 5),  # noqa: S311
+                num_options=num_options,
             )
 
-            # Create voting patterns based on poll index
-            if poll_index == 0:
-                # Guaranteed tie-break: all options get same first-choice votes,
-                # but one has more total mentions
-                self._create_guaranteed_tie_break_votes(poll, all_members)
-            elif poll_index == 1:
-                # Guaranteed multi-round: spread votes to force multiple eliminations
-                self._create_guaranteed_multiround_votes(poll, all_members)
-            else:
-                # Random varied patterns for the remaining polls
-                self._create_rcv_votes_with_variety(poll, all_members)
+            vote_creator(poll, all_members)
 
             # Explicitly close the poll
             poll.status = BookClubPoll.Status.CLOSED
@@ -694,32 +687,38 @@ class Command(BaseCommand):
         poll: BookClubPoll,
         members: list[User],
     ) -> None:
-        """Create RCV votes where every voter ranks all options.
+        """Create RCV votes with weighted distribution to avoid first-round ties.
 
-        Creates voting patterns that lead to interesting elimination scenarios
-        by distributing first-choice votes across options while ensuring every
-        voter ranks every option.
+        Uses weighted random selection for first-choice votes to create clear
+        losers in early rounds while maintaining competitive margins. This avoids
+        the even distribution that causes ties when using modulo-based assignment.
+
+        Every voter ranks all options. The weights favor earlier options slightly,
+        creating a gradient that ensures multiple elimination rounds with clear
+        (but not overwhelming) losers.
         """
-        poll_options = list(poll.options.all())
+        poll_options = list(poll.options.order_by("option_index"))
+        num_options = len(poll_options)
 
         # 80-95% of members vote (high participation for RCV)
         num_voters = random.randint(int(len(members) * 0.8), int(len(members) * 0.95))  # noqa: S311
         voters = random.sample(members, max(num_voters, 3))
 
-        for i, voter in enumerate(voters):
-            # Create varied first-choice distribution to ensure multiple rounds
-            # Different voters favor different options
-            shuffled_options = poll_options.copy()
+        # Create descending weights: first option gets highest weight, last gets lowest
+        # e.g., for 5 options: [5, 4, 3, 2, 1] → probabilities [5/15, 4/15, 3/15, 2/15, 1/15]
+        # This ensures clear losers (last options) without a dominant first-round winner
+        weights = list(range(num_options, 0, -1))
 
-            # Bias toward different options based on voter index
-            # This creates a spread of first-choice votes
-            preferred_idx = i % len(poll_options)
-            preferred = shuffled_options.pop(preferred_idx)
-            random.shuffle(shuffled_options)
-            shuffled_options.insert(0, preferred)
+        for voter in voters:
+            # Select first choice using weighted random (favors earlier options)
+            preferred = random.choices(poll_options, weights=weights, k=1)[0]  # noqa: S311
+
+            # Build remaining options list and shuffle for ranks 2+
+            remaining = [opt for opt in poll_options if opt != preferred]
+            random.shuffle(remaining)
 
             # Rank ALL options (every voter ranks every option)
-            options_to_rank = shuffled_options
+            options_to_rank = [preferred, *remaining]
             option_ranks = {opt.id: rank for rank, opt in enumerate(options_to_rank, start=1)}
 
             # Create vote directly (bypass active poll validation for seeding)
@@ -773,41 +772,98 @@ class Command(BaseCommand):
             ]
             BookClubPollVoteOption.objects.bulk_create(vote_options)
 
-    def _create_guaranteed_multiround_votes(
+    def _create_close_race_scenario(
         self,
         poll: BookClubPoll,
         members: list[User],
     ) -> None:
-        """Create votes that guarantee multiple elimination rounds.
+        """Create votes showing a come-from-behind victory through vote transfers.
 
-        Distributes votes to ensure no option has a majority initially,
-        forcing elimination rounds with vote transfers. Every voter ranks
-        all options.
+        Designed for 5+ voters and 4 options. Shows how a candidate trailing in
+        first-choice votes can win through favorable vote transfers - a key feature
+        of ranked-choice voting. Note: RCV eliminates LOWEST index when tied.
 
-        Requires at least 5 members and exactly 4 poll options.
+        With 5 voters and 4 options (majority threshold = 2.5):
+        - Round 1: a=1, b=1, c=1, d=2 → a eliminated (tie-break, lowest index)
+        - Round 2: b=1, c=2, d=2 → b eliminated (clear loser)
+        - Round 3: c=3, d=2 → c wins with majority (come-from-behind!)
+
+        c starts with 1 vote and wins with 3 through favorable transfers.
         """
         poll_options = list(poll.options.order_by("option_index"))
-        voters = members[:5] if len(members) >= 5 else members  # noqa: PLR2004
+        num_options = len(poll_options)
+        voters = members[: min(len(members), num_options + 1)]
 
-        # 5 voters, need >2.5 (3+) to win
-        # Option 0: 2 first-choice votes
-        # Option 1: 2 first-choice votes
-        # Option 2: 1 first-choice vote (will be eliminated, transfers to option 0)
-        # Option 3: 0 first-choice votes (eliminated immediately)
-        # Every voter ranks ALL 4 options
+        if num_options < 4 or len(voters) < 4:  # noqa: PLR2004
+            self._create_rcv_votes_with_variety(poll, members)
+            return
+
+        # Alias: a=lowest index (eliminated first in ties), d=highest index
+        a, b, c, d = (opt.id for opt in poll_options[:4])
+
+        # Design for 5 voters showing come-from-behind victory
+        # d leads initially with 2 votes, but c wins through transfers
         vote_patterns = [
-            # Voters 0-1: first choice option 0
-            {poll_options[0].id: 1, poll_options[1].id: 2, poll_options[2].id: 3, poll_options[3].id: 4},
-            {poll_options[0].id: 1, poll_options[2].id: 2, poll_options[3].id: 3, poll_options[1].id: 4},
-            # Voters 2-3: first choice option 1
-            {poll_options[1].id: 1, poll_options[0].id: 2, poll_options[3].id: 3, poll_options[2].id: 4},
-            {poll_options[1].id: 1, poll_options[2].id: 2, poll_options[0].id: 3, poll_options[3].id: 4},
-            # Voter 4: first choice option 2, transfers to option 0
-            {poll_options[2].id: 1, poll_options[0].id: 2, poll_options[1].id: 3, poll_options[3].id: 4},
+            {d: 1, b: 2, a: 3, c: 4},  # Voter 0: d first (initial leader)
+            {d: 1, b: 2, c: 3, a: 4},  # Voter 1: d first
+            {c: 1, d: 2, b: 3, a: 4},  # Voter 2: c first (eventual winner)
+            {b: 1, c: 2, d: 3, a: 4},  # Voter 3: b first → transfers to c
+            {a: 1, c: 2, b: 3, d: 4},  # Voter 4: a first → transfers to c
         ]
-        # Round 1: option 3 eliminated (0 votes)
-        # Round 2: option 2 eliminated (1 vote), transfers to option 0
-        # Round 3: option 0 wins with 3 votes vs option 1 with 2
+        # Round 1: a, b, c tied with 1, d has 2 → a eliminated (lowest index)
+        # Round 2: a's vote transfers to c → b=1, c=2, d=2 → b eliminated (clear loser)
+        # Round 3: b's vote transfers to c → c=3, d=2 → c wins with majority!
+        # Come-from-behind: c goes from 1 → 2 → 3 votes to beat initial leader d
+
+        for voter, pattern in zip(voters, vote_patterns, strict=False):
+            vote = BookClubPollVote.objects.create(poll=poll, user=voter)
+            vote_options = [
+                BookClubPollVoteOption(vote=vote, option_id=opt_id, rank=rank) for opt_id, rank in pattern.items()
+            ]
+            BookClubPollVoteOption.objects.bulk_create(vote_options)
+
+    def _create_multiround_scenario(
+        self,
+        poll: BookClubPoll,
+        members: list[User],
+    ) -> None:
+        """Create votes that go through 3 elimination rounds.
+
+        Adapts to available voters: with 5+ voters and 4+ options, creates a clean
+        3-round scenario. Note: The RCV algorithm eliminates the LOWEST index
+        when options are tied for fewest votes.
+
+        With 5 voters and 4 options (majority threshold = 2.5):
+        - Round 1: a=1, b=1, c=1, d=2 → a eliminated (tie-break, lowest index)
+        - Round 2: b=1, c=2, d=2 → b eliminated (clear loser)
+        - Round 3: c=2, d=3 → d wins with majority
+
+        Falls back gracefully if fewer voters available.
+        """
+        poll_options = list(poll.options.order_by("option_index"))
+        num_options = len(poll_options)
+        voters = members[: min(len(members), num_options + 1)]
+
+        if num_options < 4 or len(voters) < 4:  # noqa: PLR2004
+            self._create_rcv_votes_with_variety(poll, members)
+            return
+
+        # Alias: a=lowest index (eliminated first in ties), d=highest index
+        a, b, c, d = (opt.id for opt in poll_options[:4])
+
+        # Design for 5 voters - Round 1 has a tie-break, Rounds 2-3 have clear outcomes
+        # d gets 2 first-choice votes (the eventual winner)
+        # a, b, c each get 1 first-choice vote (will be eliminated one by one)
+        vote_patterns = [
+            {d: 1, c: 2, b: 3, a: 4},  # Voter 0: d first (eventual winner)
+            {d: 1, c: 2, a: 3, b: 4},  # Voter 1: d first
+            {c: 1, d: 2, b: 3, a: 4},  # Voter 2: c first → transfers to d
+            {b: 1, d: 2, c: 3, a: 4},  # Voter 3: b first → transfers to d
+            {a: 1, c: 2, d: 3, b: 4},  # Voter 4: a first → transfers to c
+        ]
+        # Round 1: a, b, c tied with 1 vote each, d has 2 → a eliminated (lowest index)
+        # Round 2: a's vote transfers to c → b=1, c=2, d=2 → b eliminated (clear loser)
+        # Round 3: b's vote transfers to d → c=2, d=3 → d wins with majority
 
         for voter, pattern in zip(voters, vote_patterns, strict=False):
             vote = BookClubPollVote.objects.create(poll=poll, user=voter)
