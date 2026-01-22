@@ -1863,14 +1863,15 @@ class BookClubMembership(TimestampedModel):
 
     @property
     def is_admin(self) -> bool:
-        """Check if this member is an admin.
+        """Check if this member has the admin role.
 
-        Backward-compatible property that delegates to can_manage.
+        This checks the actual role assignment, not the effective permission.
+        Use can_manage for permission enforcement (which includes superuser bypass).
 
         Returns:
-            True if the member can manage the book club, False otherwise.
+            True if the member has the admin role, False otherwise.
         """
-        return self.can_manage
+        return self.role is not None and self.role.role_type == BookClubRole.RoleType.ADMIN
 
     def grant_admin(self, granted_by_user: User) -> bool:
         """Grant admin privileges to this member.
