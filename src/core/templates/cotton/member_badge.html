@@ -25,7 +25,11 @@
                     {{ user.username }}
                 {% endif %}
             </span>
-            {% if is_admin %}<div class="whitespace-nowrap badge badge-outline badge-sm">Admin</div>{% endif %}
+            {% if is_admin %}
+                <div class="whitespace-nowrap badge badge-outline badge-sm">Admin</div>
+            {% elif is_manager %}
+                <div class="whitespace-nowrap badge badge-outline badge-sm">Manager</div>
+            {% endif %}
             {% if user.goodreads_url %}
                 <a href="{{ user.goodreads_url }}"
                    target="_blank"
