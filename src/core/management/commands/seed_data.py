@@ -44,6 +44,9 @@ VALID_RATINGS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]
 MINUTES_PER_HOUR = 60
 MINUTE_INCREMENT = 15
 
+# Probability that a user votes in a poll (90%)
+POLL_PARTICIPATION_PROBABILITY = 0.9
+
 
 def _round_to_15_minutes(dt: datetime) -> datetime:
     """Round a datetime to the nearest 15-minute increment.
@@ -710,6 +713,10 @@ class Command(BaseCommand):
         weights = list(range(num_options, 0, -1))
 
         for voter in voters:
+            # 90% chance the voter participates
+            if random.random() > POLL_PARTICIPATION_PROBABILITY:  # noqa: S311
+                continue
+
             # Select first choice using weighted random (favors earlier options)
             preferred = random.choices(poll_options, weights=weights, k=1)[0]  # noqa: S311
 
@@ -766,6 +773,10 @@ class Command(BaseCommand):
         # Tie-break by option_index -> option 0 wins
 
         for voter, pattern in zip(voters, vote_patterns, strict=False):
+            # 90% chance the voter participates
+            if random.random() > POLL_PARTICIPATION_PROBABILITY:  # noqa: S311
+                continue
+
             vote = BookClubPollVote.objects.create(poll=poll, user=voter)
             vote_options = [
                 BookClubPollVoteOption(vote=vote, option_id=opt_id, rank=rank) for opt_id, rank in pattern.items()
@@ -816,6 +827,10 @@ class Command(BaseCommand):
         # Come-from-behind: c goes from 1 → 2 → 3 votes to beat initial leader d
 
         for voter, pattern in zip(voters, vote_patterns, strict=False):
+            # 90% chance the voter participates
+            if random.random() > POLL_PARTICIPATION_PROBABILITY:  # noqa: S311
+                continue
+
             vote = BookClubPollVote.objects.create(poll=poll, user=voter)
             vote_options = [
                 BookClubPollVoteOption(vote=vote, option_id=opt_id, rank=rank) for opt_id, rank in pattern.items()
@@ -866,6 +881,10 @@ class Command(BaseCommand):
         # Round 3: b's vote transfers to d → c=2, d=3 → d wins with majority
 
         for voter, pattern in zip(voters, vote_patterns, strict=False):
+            # 90% chance the voter participates
+            if random.random() > POLL_PARTICIPATION_PROBABILITY:  # noqa: S311
+                continue
+
             vote = BookClubPollVote.objects.create(poll=poll, user=voter)
             vote_options = [
                 BookClubPollVoteOption(vote=vote, option_id=opt_id, rank=rank) for opt_id, rank in pattern.items()
@@ -1141,6 +1160,10 @@ class Command(BaseCommand):
         poll_options = list(poll.options.all())
 
         for voter in voters:
+            # 90% chance the voter participates
+            if random.random() > POLL_PARTICIPATION_PROBABILITY:  # noqa: S311
+                continue
+
             if voting_type == BookClubPoll.VotingType.STANDARD:
                 # Standard voting: just pick one option (rank 1)
                 chosen_option = random.choice(poll_options)  # noqa: S311
