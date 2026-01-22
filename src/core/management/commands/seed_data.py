@@ -703,16 +703,12 @@ class Command(BaseCommand):
         poll_options = list(poll.options.order_by("option_index"))
         num_options = len(poll_options)
 
-        # 80-95% of members vote (high participation for RCV)
-        num_voters = random.randint(int(len(members) * 0.8), int(len(members) * 0.95))  # noqa: S311
-        voters = random.sample(members, max(num_voters, 3))
-
         # Create descending weights: first option gets highest weight, last gets lowest
         # e.g., for 5 options: [5, 4, 3, 2, 1] → probabilities [5/15, 4/15, 3/15, 2/15, 1/15]
         # This ensures clear losers (last options) without a dominant first-round winner
         weights = list(range(num_options, 0, -1))
 
-        for voter in voters:
+        for voter in members:
             # 90% chance the voter participates
             if random.random() > POLL_PARTICIPATION_PROBABILITY:  # noqa: S311
                 continue
@@ -1154,12 +1150,9 @@ class Command(BaseCommand):
         Note: For historical polls, we bypass the active poll validation
         by creating vote objects directly.
         """
-        num_voters = random.randint(int(len(members) * 0.6), int(len(members) * 0.9))  # noqa: S311
-        voters = random.sample(members, num_voters)
-
         poll_options = list(poll.options.all())
 
-        for voter in voters:
+        for voter in members:
             # 90% chance the voter participates
             if random.random() > POLL_PARTICIPATION_PROBABILITY:  # noqa: S311
                 continue
