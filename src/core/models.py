@@ -1786,6 +1786,14 @@ class BookClubMembership(TimestampedModel):
         related_name="memberships",
     )
     is_admin = models.BooleanField(default=False)
+    role = models.ForeignKey(
+        BookClubRole,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="memberships",
+        help_text="Member's role in the book club",
+    )
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -1809,6 +1817,18 @@ class BookClubMembership(TimestampedModel):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.user.username} - {self.book_club.name}"
+
+    @property
+    def can_manage(self) -> bool:
+        """Check if this member can manage the book club.
+
+        Uses django-guardian object-level permissions via group membership
+        to determine if the member has the 'manage_book_club' permission.
+
+        Returns:
+            True if the member can manage the book club, False otherwise.
+        """
+        return self.user.has_perm("core.manage_book_club", self.book_club)
 
     def grant_admin(self, granted_by_user: User) -> bool:
         """Grant admin privileges to this member.
