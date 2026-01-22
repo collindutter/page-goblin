@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
 def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Render and handle poll creation form.
 
@@ -354,7 +354,7 @@ def _update_suggester_selection(
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
 def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Select members to suggest books for a PICK_X poll (random or manual).
 
@@ -467,7 +467,7 @@ def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_i
 
 @require_http_methods(["PATCH"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
 def poll_toggle_selection_mode_view(
     request: HttpRequest,
     book_club_id: UUID,
@@ -555,7 +555,7 @@ def poll_toggle_selection_mode_view(
 
 @require_http_methods(["PATCH"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
 def poll_suggester_toggle_view(
     request: HttpRequest,
     book_club_id: UUID,
@@ -671,8 +671,8 @@ def poll_manage_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     book_club = get_object_or_404(BookClub, id=book_club_id)
     user = request.user
 
-    # Check if user is admin
-    is_admin = book_club.is_admin(user)  # type: ignore[arg-type]
+    # Check if user can manage polls (admins and managers)
+    can_manage = book_club.can_user_manage_polls(user)  # type: ignore[arg-type]
 
     # Get the poll with prefetched options
     poll = get_object_or_404(
@@ -684,8 +684,8 @@ def poll_manage_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # Check if user is poll owner
     is_owner = poll.owned_by_user == user
 
-    # Only admins or poll owners can access this view
-    if not (is_admin or is_owner):
+    # Only users with poll management permission or poll owners can access this view
+    if not (can_manage or is_owner):
         messages.error(request, "You don't have permission to manage this book poll.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
@@ -721,7 +721,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
         {
             "book_club": book_club,
             "poll": poll,
-            "is_admin": is_admin,
+            "can_manage": can_manage,
             "option_form": PollOptionForm(),
             "options_with_forms": options_with_forms,
             "closing_time_form": PollUpdateTimesForm(
@@ -764,12 +764,12 @@ def poll_update_closing_time_view(
         book_club=book_club,
     )
 
-    # Check if user is admin or poll owner
-    is_admin = book_club.is_admin(user)  # type: ignore[arg-type]
+    # Check if user can manage polls or is poll owner
+    can_manage = book_club.can_user_manage_polls(user)  # type: ignore[arg-type]
     is_owner = poll.owned_by_user == user
 
-    # Only admins or poll owners can update times
-    if not (is_admin or is_owner):
+    # Only users with poll management permission or poll owners can update times
+    if not (can_manage or is_owner):
         messages.error(request, "You don't have permission to update this book poll.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
@@ -818,7 +818,7 @@ def poll_update_closing_time_view(
     context = {
         "book_club": book_club,
         "poll": poll,
-        "is_admin": is_admin,
+        "can_manage": can_manage,
         "option_form": PollOptionForm(),
         "closing_time_form": form,
         "current_utc_time": timezone.now(),
@@ -1364,7 +1364,7 @@ def poll_vote_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> H
 
 @require_POST
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
 def poll_finalize_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Finalize a closed poll by setting the winner as the current book.
 
@@ -1406,7 +1406,7 @@ def poll_finalize_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) 
 
 @require_POST
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
 def poll_cancel_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Cancel an active or draft poll (admin only).
 
@@ -1441,7 +1441,7 @@ def poll_cancel_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
 
 @require_POST
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
 def poll_close_early_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
     """Close an active poll early (admin only).
 
@@ -1471,7 +1471,7 @@ def poll_close_early_view(request: HttpRequest, book_club_id: UUID, poll_id: UUI
 
 @require_POST
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
 def edit_poll_option_view(
     request: HttpRequest,
     book_club_id: UUID,
@@ -1495,17 +1495,17 @@ def edit_poll_option_view(
         poll=poll,
     )
 
-    # Check if user is admin (admins can edit at any time, including after poll starts)
+    # Check if user can manage polls (admins and managers can edit at any time)
     # Type assertion: we know user is User since @login_required
-    is_admin = book_club.is_admin(request.user)  # type: ignore[arg-type]
+    can_manage = book_club.can_user_manage_polls(request.user)  # type: ignore[arg-type]
 
-    # Non-admins cannot edit once poll has started (only allow during suggestion phase)
-    if not is_admin and not poll.is_accepting_suggestions():
+    # Non-managers cannot edit once poll has started (only allow during suggestion phase)
+    if not can_manage and not poll.is_accepting_suggestions():
         messages.error(request, "Cannot edit options once the book poll has started.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
-    # Non-admins cannot edit options that have received votes
-    if not is_admin and option.has_votes():
+    # Non-managers cannot edit options that have received votes
+    if not can_manage and option.has_votes():
         messages.error(request, "Cannot edit a book option that has already received votes.")
         return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
 
@@ -1541,7 +1541,7 @@ def edit_poll_option_view(
             "option_form": option_form,
             "is_closed": poll.is_closed(),
             "show_delete": is_own_suggestion and poll.is_accepting_suggestions(),
-            "show_suggester": is_admin and not is_own_suggestion,
+            "show_suggester": can_manage and not is_own_suggestion,
         }
 
         return TemplateResponse(request, "core/partials/poll_option_item.html", context)
@@ -1581,12 +1581,12 @@ def delete_poll_option_view(
         messages.error(request, "Cannot delete options once the book poll has started.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
-    # Only allow deletion by the user who added it or admins
+    # Only allow deletion by the user who added it or those with poll management permission
     # Type assertion: we know user is User since @login_required
-    is_admin = book_club.is_admin(request.user)  # type: ignore[arg-type]
+    can_manage = book_club.can_user_manage_polls(request.user)  # type: ignore[arg-type]
     is_owner = option.added_by_user == request.user
 
-    if not (is_admin or is_owner):
+    if not (can_manage or is_owner):
         messages.error(request, "You don't have permission to delete this option.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
