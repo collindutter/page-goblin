@@ -843,7 +843,7 @@ class Command(BaseCommand):
         # Then, put some members in bad standing
         if cycle in (2, 8):
             good_standing_members = [
-                m for m in memberships if m.status == BookClubMembership.Status.GOOD and not m.can_manage
+                m for m in memberships if m.status == BookClubMembership.Status.GOOD and not m.is_admin
             ]
             if good_standing_members:
                 # Put 1-2 members in bad standing

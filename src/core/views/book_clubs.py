@@ -72,7 +72,7 @@ def _build_full_page_context(
     active_rotation = book_club.get_active_rotation()
     context["in_rotation_count"] = _add_rotation_status_to_members(members, active_rotation)
     context["members"] = members
-    context["add_member_form"] = AddMemberForm() if membership.can_manage else None
+    context["add_member_form"] = AddMemberForm() if membership.is_admin else None
     context["status_choices"] = BookClubMembership.Status
 
     # Books tab context
@@ -93,7 +93,7 @@ def _build_full_page_context(
     context["proposals"] = proposals
 
     # Admin tab context (if admin)
-    if membership.can_manage:
+    if membership.is_admin:
         context["available_books"] = book_club.get_all_books().order_by("title")
 
     return context
@@ -187,7 +187,7 @@ def book_club_detail_view(
     # Handle POST request - add member
     if request.method == "POST":
         # Admin-only check
-        if not membership.can_manage:
+        if not membership.is_admin:
             return HttpResponseForbidden("Admin permission required")
 
         form = AddMemberForm(request.POST, book_club=book_club)
@@ -769,7 +769,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
         "core/book_club_books_list.html",
         {
             "book_club": book_club,
-            "is_admin": membership.can_manage,
+            "is_admin": membership.is_admin,
             "reading_history": reading_history,
         },
     )
@@ -894,7 +894,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         {
             "book_club": book_club,
             "book": book,
-            "is_admin": membership.can_manage,
+            "is_admin": membership.is_admin,
             "is_current_book": is_current_book,
             "meetings": meetings,
             "all_ratings": visible_all_ratings,
@@ -1256,7 +1256,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
-    is_admin = membership.can_manage
+    is_admin = membership.is_admin
 
     # Only admins can modify settings
     if request.method == "POST" and not is_admin:
@@ -1440,7 +1440,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
         user__username=username,
         book_club=book_club,
     )
-    is_admin = membership.can_manage
+    is_admin = membership.is_admin
 
     if request.method == "POST":
         # Admin-only check
@@ -1630,7 +1630,7 @@ def book_club_admin_view(request: HttpRequest, book_club_id: UUID) -> HttpRespon
     )
 
     # Admin-only check
-    if not membership.can_manage:
+    if not membership.is_admin:
         return HttpResponseForbidden("Admin permission required")
 
     context = _build_full_page_context(request, book_club, membership)

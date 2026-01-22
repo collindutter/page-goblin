@@ -416,18 +416,19 @@ class BookClub(TimestampedModel):
         return user.has_perm("core.view_book_club", self)
 
     def is_admin(self, user: User) -> bool:
-        """Check if a user is an admin of this book club.
+        """Check if a user has the admin role in this book club.
 
-        Uses django-guardian object-level permissions.
-        Note: Prefer using can_user_manage() for new code.
+        This checks the actual role assignment, not the effective permission.
+        Superusers are NOT automatically admins - they must have the admin role.
 
         Args:
             user: The user to check.
 
         Returns:
-            True if the user has manage_book_club permission, False otherwise.
+            True if the user has the admin role, False otherwise.
         """
-        return self.can_user_manage(user)
+        membership = self.memberships.filter(user=user).select_related("role").first()
+        return membership is not None and membership.is_admin
 
     def get_role(self, role_type: str) -> BookClubRole:
         """Get a role by type for this book club.
@@ -475,7 +476,7 @@ class BookClub(TimestampedModel):
         return [
             {
                 "user": m.user,
-                "is_admin": m.can_manage,
+                "is_admin": m.is_admin,
                 "joined_at": m.created_at,
             }
             for m in memberships
@@ -856,7 +857,7 @@ class BookClub(TimestampedModel):
         reading_history = self.get_reading_history()
 
         # Get available books for override (from past polls)
-        available_books = self.get_available_books_for_override() if membership.can_manage else []
+        available_books = self.get_available_books_for_override() if membership.is_admin else []
 
         # Get recent activities for this book club
         from actstream.models import Action  # noqa: PLC0415
@@ -916,7 +917,7 @@ class BookClub(TimestampedModel):
 
         return {
             "book_club": self,
-            "is_admin": membership.can_manage,
+            "is_admin": membership.is_admin,
             "members": members_data,
             "configuration": config,
             "active_poll": active_poll,
@@ -1882,7 +1883,7 @@ class BookClubMembership(TimestampedModel):
         Returns:
             True if admin was granted, False if already an admin.
         """
-        if self.can_manage:
+        if self.is_admin:
             return False
 
         self.role = self.book_club.get_role(BookClubRole.RoleType.ADMIN)
@@ -1910,7 +1911,7 @@ class BookClubMembership(TimestampedModel):
         Raises:
             PermissionError: If this is the last admin in the book club.
         """
-        if not self.can_manage:
+        if not self.is_admin:
             return False
 
         # Prevent removing the last admin
@@ -2013,7 +2014,7 @@ class BookClubMembership(TimestampedModel):
             raise PermissionError(msg)
 
         # Prevent removing the last admin
-        if self.can_manage:
+        if self.is_admin:
             admin_count = self.book_club.memberships.admins_only().count()
             if admin_count <= 1:
                 msg = "Cannot remove the last admin. Promote another member to admin first."
@@ -2036,7 +2037,7 @@ class BookClubMembership(TimestampedModel):
         Raises:
             PermissionError: If the member is the last admin.
         """
-        if self.can_manage:
+        if self.is_admin:
             admin_count = self.book_club.memberships.admins_only().count()
             if admin_count <= 1:
                 msg = "Cannot leave the book club. You are the only admin."
