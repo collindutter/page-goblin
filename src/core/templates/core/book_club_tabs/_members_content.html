@@ -18,7 +18,7 @@
             <li class="list-row">
                 {# Column 1: User Info #}
                 <div class="list-col-grow">
-                    <c-member-badge :user="member.user" :can_manage_members="member.can_manage_members" :is_manager="member.is_manager" size="md" show_full_name />
+                    <c-member-badge :user="member.user" :is_admin="member.is_admin" :is_manager="member.is_manager" size="md" show_full_name />
                     <div class="flex flex-wrap gap-2 mt-1">
                         {% if can_manage_members %}
                             {% if member.status == status_choices.GOOD %}
@@ -49,7 +49,7 @@
                             </summary>
                             <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
                                 {# Role actions - different options based on current role #}
-                                {% if member.can_manage_members %}
+                                {% if member.is_admin %}
                                     {# Admin: can demote to Manager or Member #}
                                     <li>
                                         <button type="button"
