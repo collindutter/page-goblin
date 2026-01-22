@@ -238,7 +238,8 @@
                                data-class="{'fa-chevron-down': !$rcvExpanded, 'fa-chevron-up': $rcvExpanded, 'rotate-180': $rcvExpanded}"></i>
                         </button>
                         {# Expanded Content #}
-                        <div data-show="$rcvExpanded" class="flex hidden flex-col gap-4">
+                        <div data-class="{'hidden': !$rcvExpanded}"
+                             class="flex hidden flex-col gap-4">
                             {# Progress Indicator #}
                             <div class="flex gap-2 justify-center items-center">
                                 <span class="text-sm opacity-70">Round</span>
