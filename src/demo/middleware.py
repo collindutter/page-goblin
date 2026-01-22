@@ -119,6 +119,12 @@ class DemoSessionMiddleware:
         Runs cleanup on ~1% of requests to avoid the need for external
         schedulers like cron. Uses random sampling to spread the load.
         """
+        # Skip cleanup during tests to avoid DB access in tests that don't need it
+        import sys  # noqa: PLC0415
+
+        if "pytest" in sys.modules:
+            return
+
         if random.random() > CLEANUP_PROBABILITY:  # noqa: S311
             return
 
