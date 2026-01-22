@@ -10,6 +10,14 @@
         <div class="flex flex-col gap-3">
             <h2 class="text-lg font-semibold">Book Club Details</h2>
             {{ form.name.as_field_group }}
+            {# Advanced Toggle #}
+            <button type="button"
+                    class="self-start btn btn-ghost btn-sm"
+                    data-on:click="$showAdvanced = !$showAdvanced">
+                <i class="fa-solid fa-chevron-down"
+                   data-class="{'fa-chevron-down': !$showAdvanced, 'fa-chevron-up': $showAdvanced}"></i>
+                <span data-text="$showAdvanced ? 'Hide Advanced' : 'Show Advanced'">Show Advanced</span>
+            </button>
             {# Club Picture - shown when advanced is toggled #}
             <div data-class="{'hidden': !$showAdvanced}" class="hidden form-control">
                 <label class="label">
@@ -26,14 +34,6 @@
                 </label>
             </div>
         </div>
-        {# Advanced Toggle #}
-        <button type="button"
-                class="self-start btn btn-ghost btn-sm"
-                data-on:click="$showAdvanced = !$showAdvanced">
-            <i class="fa-solid fa-chevron-down"
-               data-class="{'fa-chevron-down': !$showAdvanced, 'fa-chevron-up': $showAdvanced}"></i>
-            <span data-text="$showAdvanced ? 'Hide Advanced' : 'Show Advanced'">Show Advanced</span>
-        </button>
         {# Voting & Polls - Advanced Section #}
         <div data-class="{'hidden': !$showAdvanced}"
              class="flex hidden flex-col gap-3">
