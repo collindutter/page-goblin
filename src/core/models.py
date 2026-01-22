@@ -1843,6 +1843,14 @@ class BookClubMembershipManager(models.Manager["BookClubMembership"]):
         """Get memberships ordered for display."""
         return self.get_queryset().ordered_for_display()
 
+    def admins_only(self) -> BookClubMembershipQuerySet:
+        """Filter to only admin memberships.
+
+        Returns:
+            Filtered queryset of admin memberships.
+        """
+        return self.get_queryset().admins_only()
+
     def get_admin_membership(self, username: str, book_club: BookClub) -> BookClubMembership:
         """Get admin membership or raise DoesNotExist.
 
