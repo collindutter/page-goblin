@@ -177,6 +177,15 @@ class Command(BaseCommand):
                 ),
             )
 
+            # Create a book club where superuser is a manager (not admin)
+            if superuser:
+                manager_club = self._create_manager_test_book_club(users, superuser)
+                self.stdout.write(
+                    self.style.SUCCESS(
+                        f"Created book club '{manager_club.name}' where '{superuser.username}' is a Manager"
+                    ),
+                )
+
             # Create attention items for superuser (polls, proposals, unrated meetings)
             if superuser:
                 attention_items = self._create_attention_items(superuser)
@@ -549,6 +558,81 @@ class Command(BaseCommand):
 
             # Move to next cycle
             current_date = poll_closes_date + timedelta(days=30)
+
+        return book_club
+
+    def _create_manager_test_book_club(
+        self,
+        users: list[User],
+        superuser: User,
+    ) -> BookClub:
+        """Create a book club where superuser is a Manager (not Admin).
+
+        This demonstrates the Manager role:
+        - Another user is the Admin
+        - Superuser has Manager role (can manage polls, meetings, current book)
+        - Superuser cannot manage members or club settings
+
+        Args:
+            users: List of users to choose members from.
+            superuser: The superuser to assign as Manager.
+
+        Returns:
+            The created BookClub.
+        """
+        # Use regular users for this club (exclude superuser initially)
+        available_users = [u for u in users if u != superuser]
+        random.shuffle(available_users)
+
+        # Pick 3-5 members plus superuser
+        num_members = random.randint(3, min(5, len(available_users)))  # noqa: S311
+        members = available_users[:num_members]
+
+        # First user becomes admin
+        admin_user = members[0]
+
+        # Create book club with the regular user as admin
+        book_club = BookClub.objects.create_with_admin(
+            name="The Manager's Corner",
+            admin_user=admin_user,
+        )
+
+        # Add superuser as a MANAGER
+        BookClubMembership.objects.create(
+            user=superuser,
+            book_club=book_club,
+            role=book_club.get_role(BookClubRole.RoleType.MANAGER),
+        )
+
+        # Add remaining members
+        for member in members[1:]:
+            BookClubMembership.objects.create(
+                user=member,
+                book_club=book_club,
+                role=book_club.get_role(BookClubRole.RoleType.MEMBER),
+            )
+
+        # Build full members list
+        all_members = [admin_user, superuser, *members[1:]]
+
+        # Create a short history (2 book cycles)
+        start_date = _round_to_15_minutes(timezone.now() - timedelta(days=90))  # ~3 months ago
+        current_date = start_date
+
+        for cycle in range(2):
+            current_date = self._create_book_cycle(
+                book_club=book_club,
+                members=all_members,
+                start_date=current_date,
+                cycle_number=cycle + 1,
+            )
+
+        # Add an active poll that the manager can manage
+        self._create_active_poll(
+            book_club=book_club,
+            admin_user=superuser,  # Manager creates the poll
+            start_date=current_date,
+        )
 
         return book_club
 
