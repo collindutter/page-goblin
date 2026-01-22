@@ -57,9 +57,9 @@ def member3(db):
 def club_with_members(db, admin_user, member1, member2, member3):
     """Book club with admin and three members."""
     club = BookClub.objects.create_with_admin(name="Test Club", admin_user=admin_user)
-    club.add_member(user=member1, is_admin=False, added_by_user=admin_user)
-    club.add_member(user=member2, is_admin=False, added_by_user=admin_user)
-    club.add_member(user=member3, is_admin=False, added_by_user=admin_user)
+    club.add_member(user=member1, added_by_user=admin_user)
+    club.add_member(user=member2, added_by_user=admin_user)
+    club.add_member(user=member3, added_by_user=admin_user)
     return club
 
 
