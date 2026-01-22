@@ -72,7 +72,7 @@ def _build_full_page_context(
     active_rotation = book_club.get_active_rotation()
     context["in_rotation_count"] = _add_rotation_status_to_members(members, active_rotation)
     context["members"] = members
-    context["add_member_form"] = AddMemberForm() if membership.is_admin else None
+    context["add_member_form"] = AddMemberForm() if membership.can_manage else None
     context["status_choices"] = BookClubMembership.Status
 
     # Books tab context
@@ -93,7 +93,7 @@ def _build_full_page_context(
     context["proposals"] = proposals
 
     # Admin tab context (if admin)
-    if membership.is_admin:
+    if membership.can_manage:
         context["available_books"] = book_club.get_all_books().order_by("title")
 
     return context
@@ -187,7 +187,7 @@ def book_club_detail_view(
     # Handle POST request - add member
     if request.method == "POST":
         # Admin-only check
-        if not membership.is_admin:
+        if not membership.can_manage:
             return HttpResponseForbidden("Admin permission required")
 
         form = AddMemberForm(request.POST, book_club=book_club)
@@ -199,7 +199,7 @@ def book_club_detail_view(
             except DemoIsolationError:
                 form.add_error("username", f"User '{user.username}' does not exist.")
             else:
-                book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
+                book_club.add_member(user, added_by_user=request.user)  # type: ignore[arg-type]
                 messages.success(request, f"{user.username} added to the book club!")
 
         # Return partial update for datastar
@@ -338,7 +338,6 @@ def join_book_club_view(request: HttpRequest) -> HttpResponse:
         try:
             book_club.add_member(
                 user=request.user,  # type: ignore[arg-type]
-                is_admin=False,
                 added_by_user=request.user,  # type: ignore[arg-type]
             )
             messages.success(request, f"You've joined '{book_club.name}'!")
@@ -394,7 +393,6 @@ def join_book_club_link_view(request: HttpRequest, shortcode: str) -> HttpRespon
     try:
         book_club.add_member(
             user=request.user,  # type: ignore[arg-type]
-            is_admin=False,
             added_by_user=request.user,  # type: ignore[arg-type]
         )
         messages.success(request, f"You've joined '{book_club.name}'!")
@@ -771,7 +769,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
         "core/book_club_books_list.html",
         {
             "book_club": book_club,
-            "is_admin": membership.is_admin,
+            "is_admin": membership.can_manage,
             "reading_history": reading_history,
         },
     )
@@ -896,7 +894,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         {
             "book_club": book_club,
             "book": book,
-            "is_admin": membership.is_admin,
+            "is_admin": membership.can_manage,
             "is_current_book": is_current_book,
             "meetings": meetings,
             "all_ratings": visible_all_ratings,
@@ -1258,7 +1256,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
-    is_admin = membership.is_admin
+    is_admin = membership.can_manage
 
     # Only admins can modify settings
     if request.method == "POST" and not is_admin:
@@ -1442,7 +1440,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
         user__username=username,
         book_club=book_club,
     )
-    is_admin = membership.is_admin
+    is_admin = membership.can_manage
 
     if request.method == "POST":
         # Admin-only check
@@ -1459,7 +1457,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
             except DemoIsolationError:
                 form.add_error("username", f"User '{user.username}' does not exist.")
             else:
-                book_club.add_member(user, is_admin=False, added_by_user=request.user)  # type: ignore[arg-type]
+                book_club.add_member(user, added_by_user=request.user)  # type: ignore[arg-type]
                 messages.success(request, f"{user.username} added to the book club!")
 
         # Return partial update for datastar
@@ -1632,7 +1630,7 @@ def book_club_admin_view(request: HttpRequest, book_club_id: UUID) -> HttpRespon
     )
 
     # Admin-only check
-    if not membership.is_admin:
+    if not membership.can_manage:
         return HttpResponseForbidden("Admin permission required")
 
     context = _build_full_page_context(request, book_club, membership)
