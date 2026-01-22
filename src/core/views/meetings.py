@@ -25,7 +25,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from guardian.decorators import permission_required
 
 from core.forms import MeetingForm, MeetingProposalEditForm, MeetingProposalForm
-from core.models import Book, BookClub, Meeting, MeetingAvailability, MeetingProposal, User
+from core.models import Book, BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal, User
 
 logger = logging.getLogger("django")
 
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 def can_manage_meetings(request: HttpRequest, book_club: BookClub) -> bool:
     """Check if the current user can manage meetings for the book club.
 
-    This returns True for both Admins and Managers.
+    This returns True for both Admins and Managers (role-based check to avoid superuser bypass).
 
     Args:
         request: The HTTP request.
@@ -50,7 +50,12 @@ def can_manage_meetings(request: HttpRequest, book_club: BookClub) -> bool:
     """
     if not isinstance(request.user, User):
         return False
-    return book_club.can_user_manage_meetings(request.user)
+    try:
+        membership = BookClubMembership.objects.get(user=request.user, book_club=book_club)
+    except BookClubMembership.DoesNotExist:
+        return False
+    else:
+        return membership.is_admin or membership.is_manager
 
 
 @require_GET
@@ -220,10 +225,11 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: UUID, propo
     MeetingProposal.objects.filter(book_club=book_club).process_status_transitions()
 
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
 
-    # Handle DELETE request (meeting managers only)
+    # Handle DELETE request (meeting managers only - role-based check)
     if request.method == "DELETE":
-        if not book_club.can_user_manage_meetings(request.user):  # type: ignore[arg-type]
+        if not (membership.is_admin or membership.is_manager):
             return HttpResponse("Forbidden", status=403)
 
         proposal_title = proposal.title
