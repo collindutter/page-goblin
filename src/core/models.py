@@ -1853,7 +1853,8 @@ class BookClubMembership(TimestampedModel):
             return False
 
         self.is_admin = True
-        self.save(update_fields=["is_admin", "updated_at"])
+        self.role = self.book_club.get_role(BookClubRole.RoleType.ADMIN)
+        self.save(update_fields=["is_admin", "role", "updated_at"])
 
         # Log activity
         action.send(
@@ -1887,7 +1888,8 @@ class BookClubMembership(TimestampedModel):
             raise PermissionError(msg)
 
         self.is_admin = False
-        self.save(update_fields=["is_admin", "updated_at"])
+        self.role = self.book_club.get_role(BookClubRole.RoleType.MEMBER)
+        self.save(update_fields=["is_admin", "role", "updated_at"])
         return True
 
     def get_rotation_status(self, rotation: BookClubRotation | None = None) -> BookClubRotationMembership | None:
