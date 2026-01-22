@@ -29,10 +29,7 @@ from core.models import (
     User,
 )
 from core.permissions import (
-    assign_admin_permissions,
-    assign_member_permissions,
     assign_role_to_membership,
-    revoke_admin_permissions,
     revoke_all_permissions,
 )
 
@@ -102,13 +99,12 @@ def cleanup_role_group(
 def handle_membership_saved(
     sender: type[BookClubMembership],  # noqa: ARG001
     instance: BookClubMembership,
-    created: bool,  # noqa: FBT001
+    created: bool,  # noqa: ARG001, FBT001
     **kwargs: Any,  # noqa: ANN401, ARG001
 ) -> None:
     """Assign permissions when a membership is created or updated.
 
-    Uses role-based group assignment when a role is set, otherwise falls back
-    to legacy is_admin-based permission assignment.
+    Uses role-based group assignment to add the user to the appropriate group.
 
     Args:
         sender: The model class (BookClubMembership).
@@ -117,21 +113,7 @@ def handle_membership_saved(
         **kwargs: Additional signal arguments.
     """
     if instance.role:
-        # Role-based: add user to role's group
         assign_role_to_membership(instance, instance.role)
-    elif created:
-        # Legacy: new membership - assign appropriate permissions based on is_admin
-        if instance.is_admin:
-            assign_admin_permissions(instance)
-        else:
-            assign_member_permissions(instance)
-    elif instance.is_admin:
-        # Legacy: existing membership updated - sync permissions with is_admin status
-        assign_admin_permissions(instance)
-    else:
-        # Legacy: no longer admin - revoke manage permission and ensure view permission
-        revoke_admin_permissions(instance)
-        assign_member_permissions(instance)
 
 
 @receiver(post_delete, sender=BookClubMembership)
