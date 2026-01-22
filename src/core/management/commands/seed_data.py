@@ -1471,8 +1471,15 @@ class Command(BaseCommand):
             return 0
 
         # 1. Create 1-2 active polls where user hasn't voted
-        num_polls = min(random.randint(1, 2), len(book_clubs))  # noqa: S311
-        selected_clubs = random.sample(book_clubs, num_polls)
+        # Only select clubs that don't already have an active poll
+        clubs_without_active_poll = [
+            club for club in book_clubs if not club.polls.filter(status=BookClubPoll.Status.ACTIVE).exists()
+        ]
+        if clubs_without_active_poll:
+            num_polls = min(random.randint(1, 2), len(clubs_without_active_poll))  # noqa: S311
+            selected_clubs = random.sample(clubs_without_active_poll, num_polls)
+        else:
+            selected_clubs = []
 
         for book_club in selected_clubs:
             # Get members to cycle through as suggesters
