@@ -92,8 +92,8 @@ def _build_full_page_context(
     )
     context["proposals"] = proposals
 
-    # Admin tab context (if user can set current book)
-    if context.get("can_set_current_book"):
+    # Admin tab context (if user is admin)
+    if membership.is_admin:
         context["available_books"] = book_club.get_all_books().order_by("title")
 
     return context
@@ -1701,9 +1701,9 @@ def book_club_admin_view(request: HttpRequest, book_club_id: UUID) -> HttpRespon
         book_club=book_club,
     )
 
-    # Check if user can set current book (for admin tab access)
-    if not book_club.can_user_set_current_book(request.user):  # type: ignore[arg-type]
-        return HttpResponseForbidden("Permission denied")
+    # Admin tab is only for actual admins
+    if not membership.is_admin:
+        return HttpResponseForbidden("Admin permission required")
 
     context = _build_full_page_context(request, book_club, membership)
     return TemplateResponse(request, "core/book_club_detail.html", context)
