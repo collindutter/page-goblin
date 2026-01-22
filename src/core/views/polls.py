@@ -670,9 +670,10 @@ def poll_manage_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     user = request.user
+    membership = get_object_or_404(BookClubMembership, user=user, book_club=book_club)
 
-    # Check if user can manage polls (admins and managers)
-    can_manage = book_club.can_user_manage_polls(user)  # type: ignore[arg-type]
+    # Check if user can manage polls (admins and managers - role-based check)
+    can_manage = membership.is_admin or membership.is_manager
 
     # Get the poll with prefetched options
     poll = get_object_or_404(
@@ -758,14 +759,15 @@ def poll_update_closing_time_view(
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     user = request.user
+    membership = get_object_or_404(BookClubMembership, user=user, book_club=book_club)
     poll = get_object_or_404(
         BookClubPoll,
         id=poll_id,
         book_club=book_club,
     )
 
-    # Check if user can manage polls or is poll owner
-    can_manage = book_club.can_user_manage_polls(user)  # type: ignore[arg-type]
+    # Check if user can manage polls or is poll owner (role-based check)
+    can_manage = membership.is_admin or membership.is_manager
     is_owner = poll.owned_by_user == user
 
     # Only users with poll management permission or poll owners can update times
@@ -1174,7 +1176,8 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # Get book club configuration
     config = book_club.get_configuration()
 
-    can_manage = book_club.can_user_manage_polls(request.user)  # type: ignore[arg-type]
+    # Role-based check to avoid superuser bypass
+    can_manage = membership.is_admin or membership.is_manager
 
     # For PICK_X polls with no selected members, redirect poll managers to selection page
     if (
@@ -1270,7 +1273,8 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID)
     # Get book club configuration
     config = book_club.get_configuration()
 
-    can_manage = book_club.can_user_manage_polls(request.user)  # type: ignore[arg-type]
+    # Role-based check to avoid superuser bypass
+    can_manage = membership.is_admin or membership.is_manager
 
     return TemplateResponse(
         request,
@@ -1500,8 +1504,9 @@ def edit_poll_option_view(
     )
 
     # Check if user can manage polls (admins and managers can edit at any time)
-    # Type assertion: we know user is User since @login_required
-    can_manage = book_club.can_user_manage_polls(request.user)  # type: ignore[arg-type]
+    # Use role-based check to avoid superuser bypass of Django permissions
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+    can_manage = membership.is_admin or membership.is_manager
 
     # Non-managers cannot edit once poll has started (only allow during suggestion phase)
     if not can_manage and not poll.is_accepting_suggestions():
@@ -1586,8 +1591,9 @@ def delete_poll_option_view(
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Only allow deletion by the user who added it or those with poll management permission
-    # Type assertion: we know user is User since @login_required
-    can_manage = book_club.can_user_manage_polls(request.user)  # type: ignore[arg-type]
+    # Use role-based check to avoid superuser bypass of Django permissions
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+    can_manage = membership.is_admin or membership.is_manager
     is_owner = option.added_by_user == request.user
 
     if not (can_manage or is_owner):
@@ -1661,7 +1667,9 @@ def poll_list_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     # Get the most recent poll ID (polls are ordered most recent first)
     most_recent_poll_id = historical_polls[0].id if historical_polls else None
 
-    can_manage = book_club.can_user_manage_polls(request.user)  # type: ignore[arg-type]
+    # Use role-based check to avoid superuser bypass of Django permissions
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+    can_manage = membership.is_admin or membership.is_manager
 
     return TemplateResponse(
         request,

@@ -107,8 +107,8 @@ def _handle_current_book_update(
     """Handle PATCH request to update or clear current book."""
     username = str(request.user)
 
-    # Require set_current_book permission
-    if not book_club.can_user_set_current_book(request.user):  # type: ignore[arg-type]
+    # Require set_current_book permission (role-based check to avoid superuser bypass)
+    if not (membership.is_admin or membership.is_manager):
         messages.error(request, "You don't have permission to change the current book.")
         context = _build_full_page_context(request, book_club, membership)
         return TemplateResponse(request, "core/book_club_detail.html", context)
@@ -186,9 +186,9 @@ def book_club_detail_view(
 
     # Handle POST request - add member
     if request.method == "POST":
-        # Member management permission check
-        if not book_club.can_user_manage_members(request.user):  # type: ignore[arg-type]
-            return HttpResponseForbidden("Permission denied")
+        # Only admins can add members (role-based check to avoid superuser bypass)
+        if not membership.is_admin:
+            return HttpResponseForbidden("Admin permission required")
 
         form = AddMemberForm(request.POST, book_club=book_club)
         if form.is_valid():
@@ -1328,9 +1328,10 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
     POST: Update the metadata, picture, or configuration with new settings.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    can_manage = book_club.can_user_manage_club_settings(request.user)  # type: ignore[arg-type]
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+    can_manage = membership.is_admin  # Role-based check to avoid superuser bypass
 
-    # Only users with manage_club_settings permission can modify settings
+    # Only admins can modify settings
     if request.method == "POST" and not can_manage:
         messages.error(request, "You don't have permission to modify book club settings.")
         return redirect("book_club_config", book_club_id=book_club.id)
@@ -1512,12 +1513,13 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
         user__username=username,
         book_club=book_club,
     )
-    can_manage_members = book_club.can_user_manage_members(request.user)  # type: ignore[arg-type]
+    # Role-based check to avoid superuser bypass
+    can_manage_members = membership.is_admin
 
     if request.method == "POST":
-        # Member management permission check
+        # Only admins can manage members
         if not can_manage_members:
-            return HttpResponseForbidden("Permission denied")
+            return HttpResponseForbidden("Admin permission required")
 
         # Add member logic (from add_member_view)
         form = AddMemberForm(request.POST, book_club=book_club)

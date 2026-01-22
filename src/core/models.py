@@ -916,12 +916,14 @@ class BookClub(TimestampedModel):
         # Get reading history with ratings
         reading_history = self.get_reading_history()
 
-        # Get granular permission flags
-        can_manage_members = self.can_user_manage_members(request.user)  # type: ignore[arg-type]
-        can_manage_polls = self.can_user_manage_polls(request.user)  # type: ignore[arg-type]
-        can_manage_meetings = self.can_user_manage_meetings(request.user)  # type: ignore[arg-type]
-        can_set_current_book = self.can_user_set_current_book(request.user)  # type: ignore[arg-type]
-        can_manage_club_settings = self.can_user_manage_club_settings(request.user)  # type: ignore[arg-type]
+        # Get granular permission flags based on role (not Django permissions, to avoid superuser bypass)
+        # Admin-only: member management and club settings
+        can_manage_members = membership.is_admin
+        can_manage_club_settings = membership.is_admin
+        # Manager+Admin: polls, meetings, current book
+        can_manage_polls = membership.is_admin or membership.is_manager
+        can_manage_meetings = membership.is_admin or membership.is_manager
+        can_set_current_book = membership.is_admin or membership.is_manager
 
         # Get available books for override (from past polls) - for users who can set current book
         available_books = self.get_available_books_for_override() if can_set_current_book else []
