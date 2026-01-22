@@ -1174,13 +1174,15 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # Get book club configuration
     config = book_club.get_configuration()
 
-    # For PICK_X polls with no selected members, redirect admins to selection page
+    can_manage = book_club.can_user_manage_polls(request.user)  # type: ignore[arg-type]
+
+    # For PICK_X polls with no selected members, redirect poll managers to selection page
     if (
         config
         and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X
         and not poll.selected_suggestors.exists()
         and poll.is_accepting_suggestions()
-        and membership.is_admin
+        and can_manage
     ):
         messages.info(request, "Please select members to suggest books for this book poll.")
         return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
@@ -1191,7 +1193,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
         {
             "book_club": book_club,
             "poll": poll,
-            "is_admin": membership.is_admin,
+            "can_manage": can_manage,
             "membership": membership,
             "status_choices": BookClubMembership.Status,
             "has_voted": has_voted,
@@ -1268,13 +1270,15 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID)
     # Get book club configuration
     config = book_club.get_configuration()
 
+    can_manage = book_club.can_user_manage_polls(request.user)  # type: ignore[arg-type]
+
     return TemplateResponse(
         request,
         "core/poll_detail.html",
         {
             "book_club": book_club,
             "poll": poll,
-            "is_admin": membership.is_admin,
+            "can_manage": can_manage,
             "membership": membership,
             "status_choices": BookClubMembership.Status,
             "has_voted": True,
@@ -1615,12 +1619,6 @@ def poll_list_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     Only accessible to members of the book club.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
-    membership = get_object_or_404(
-        BookClubMembership,
-        user__username=username,
-        book_club=book_club,
-    )
 
     # Get all historical (closed) polls with options and winners
     historical_polls = BookClubPoll.objects.get_poll_history_for_book_club(book_club)
@@ -1663,12 +1661,14 @@ def poll_list_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     # Get the most recent poll ID (polls are ordered most recent first)
     most_recent_poll_id = historical_polls[0].id if historical_polls else None
 
+    can_manage = book_club.can_user_manage_polls(request.user)  # type: ignore[arg-type]
+
     return TemplateResponse(
         request,
         "core/poll_history.html",
         {
             "book_club": book_club,
-            "is_admin": membership.is_admin,
+            "can_manage": can_manage,
             "polls_with_winners": polls_with_winners,
             "most_recent_poll_id": most_recent_poll_id,
             "current_book": book_club.current_book,

@@ -1,6 +1,6 @@
 {# General Settings Tab - Book Club Name and Picture #}
 <div class="flex flex-col gap-4">
-    {% if is_admin %}
+    {% if can_manage %}
         {# Book Club Settings #}
         <div class="flex flex-col gap-3">
             <div>
@@ -126,7 +126,7 @@
         </div>
     {% endif %}
     {# Danger Zone - Leave Book Club (non-admins only) #}
-    {% if not is_admin %}
+    {% if not can_manage %}
         <div class="flex flex-col gap-3">
             <div>
                 <h2 class="heading-section text-error">Danger Zone</h2>

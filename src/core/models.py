@@ -830,7 +830,7 @@ class BookClub(TimestampedModel):
                 .with_options()
                 .order_by("poll_closes_at")
             )
-            if poll.has_started or poll.is_poll_suggester(request.user) or self.is_admin(request.user)  # type: ignore[arg-type]
+            if poll.has_started or poll.is_poll_suggester(request.user) or self.can_user_manage_polls(request.user)  # type: ignore[arg-type]
         ]
 
         # Annotate each poll with whether the user can suggest (for template display)
@@ -916,8 +916,15 @@ class BookClub(TimestampedModel):
         # Get reading history with ratings
         reading_history = self.get_reading_history()
 
-        # Get available books for override (from past polls)
-        available_books = self.get_available_books_for_override() if membership.is_admin else []
+        # Get granular permission flags
+        can_manage_members = self.can_user_manage_members(request.user)  # type: ignore[arg-type]
+        can_manage_polls = self.can_user_manage_polls(request.user)  # type: ignore[arg-type]
+        can_manage_meetings = self.can_user_manage_meetings(request.user)  # type: ignore[arg-type]
+        can_set_current_book = self.can_user_set_current_book(request.user)  # type: ignore[arg-type]
+        can_manage_club_settings = self.can_user_manage_club_settings(request.user)  # type: ignore[arg-type]
+
+        # Get available books for override (from past polls) - for users who can set current book
+        available_books = self.get_available_books_for_override() if can_set_current_book else []
 
         # Get recent activities for this book club
         from actstream.models import Action  # noqa: PLC0415
@@ -977,7 +984,12 @@ class BookClub(TimestampedModel):
 
         return {
             "book_club": self,
-            "is_admin": membership.is_admin,
+            "is_admin": membership.is_admin,  # Keep for backward compat, prefer granular permissions
+            "can_manage_members": can_manage_members,
+            "can_manage_polls": can_manage_polls,
+            "can_manage_meetings": can_manage_meetings,
+            "can_set_current_book": can_set_current_book,
+            "can_manage_club_settings": can_manage_club_settings,
             "members": members_data,
             "configuration": config,
             "active_poll": active_poll,

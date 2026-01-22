@@ -79,7 +79,7 @@
                        data-attr:checked="$activeTab === 'members'"
                        data-on:change="window.location.hash = 'members'" />
                 <div class="tab-content">{% include "core/book_club_tabs/_members_content.html" %}</div>
-                {% if is_admin %}
+                {% if can_set_current_book %}
                     <input type="radio"
                            name="book_club_tabs"
                            class="tab"
