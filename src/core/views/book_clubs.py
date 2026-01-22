@@ -405,7 +405,7 @@ def join_book_club_link_view(request: HttpRequest, shortcode: str) -> HttpRespon
 
 @require_http_methods(["PATCH"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_members", (BookClub, "id", "book_club_id"))
 def grant_admin_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
     """Handle granting admin privileges via datastar.
 
@@ -440,7 +440,7 @@ def grant_admin_view(request: HttpRequest, book_club_id: UUID, membership_id: UU
 
 @require_http_methods(["PATCH"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_members", (BookClub, "id", "book_club_id"))
 def remove_admin_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
     """Handle removing admin privileges via datastar.
 
@@ -479,7 +479,7 @@ def remove_admin_view(request: HttpRequest, book_club_id: UUID, membership_id: U
 
 @require_http_methods(["PATCH"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_members", (BookClub, "id", "book_club_id"))
 def make_manager_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
     """Handle promoting a member to manager via datastar.
 
@@ -514,7 +514,7 @@ def make_manager_view(request: HttpRequest, book_club_id: UUID, membership_id: U
 
 @require_http_methods(["PATCH"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_members", (BookClub, "id", "book_club_id"))
 def demote_to_member_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
     """Handle demoting a manager/admin to member via datastar.
 
@@ -552,7 +552,7 @@ def demote_to_member_view(request: HttpRequest, book_club_id: UUID, membership_i
 
 @require_POST
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_members", (BookClub, "id", "book_club_id"))
 def update_member_status_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
     """Handle updating member status via datastar.
 
@@ -594,7 +594,7 @@ def update_member_status_view(request: HttpRequest, book_club_id: UUID, membersh
 
 @require_http_methods(["DELETE"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_members", (BookClub, "id", "book_club_id"))
 def remove_member_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
     """Handle removing a member from the book club via datastar.
 
@@ -649,7 +649,7 @@ def leave_book_club_view(request: HttpRequest, book_club_id: UUID) -> HttpRespon
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_club_settings", (BookClub, "id", "book_club_id"))
 def delete_book_club_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Handle deleting a book club with typed confirmation.
 
@@ -1367,7 +1367,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
 
 @require_POST
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.set_current_book", (BookClub, "id", "book_club_id"))
 def rotation_remove_member_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> HttpResponse:
     """Remove a member from the active book club rotation.
 
@@ -1393,7 +1393,7 @@ def rotation_remove_member_view(request: HttpRequest, book_club_id: UUID, member
 
 @require_POST
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.set_current_book", (BookClub, "id", "book_club_id"))
 def rotation_reset_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Reset the book club rotation.
 
@@ -1413,7 +1413,7 @@ def rotation_reset_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
 
 @require_http_methods(["PATCH"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.set_current_book", (BookClub, "id", "book_club_id"))
 def rotation_membership_update_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
     """Update a member's rotation status to explicit in_rotation state.
 
@@ -1548,7 +1548,7 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.set_current_book", (BookClub, "id", "book_club_id"))
 def book_add_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Handle adding a book directly to the club library."""
     book_club = get_object_or_404(BookClub, id=book_club_id)

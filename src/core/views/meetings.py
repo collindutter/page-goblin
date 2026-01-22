@@ -36,19 +36,21 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
 
 
-def is_book_club_admin(request: HttpRequest, book_club: BookClub) -> bool:
-    """Check if the current user is an admin of the book club.
+def can_manage_meetings(request: HttpRequest, book_club: BookClub) -> bool:
+    """Check if the current user can manage meetings for the book club.
+
+    This returns True for both Admins and Managers.
 
     Args:
         request: The HTTP request.
         book_club: The book club to check.
 
     Returns:
-        True if the user is an admin, False otherwise.
+        True if the user can manage meetings, False otherwise.
     """
     if not isinstance(request.user, User):
         return False
-    return book_club.is_admin(request.user)
+    return book_club.can_user_manage_meetings(request.user)
 
 
 @require_GET
@@ -109,7 +111,7 @@ def meeting_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateRespo
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_meetings", (BookClub, "id", "book_club_id"))
 def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Handle creating a meeting directly without a proposal."""
     book_club = get_object_or_404(BookClub, id=book_club_id)
@@ -142,7 +144,7 @@ def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
 
 @require_http_methods(["GET", "POST"])
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_meetings", (BookClub, "id", "book_club_id"))
 def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Render and handle the meeting proposal creation form.
 
@@ -254,7 +256,7 @@ def meeting_proposal_manage_view(request: HttpRequest, book_club_id: UUID, propo
     proposal = get_object_or_404(MeetingProposal, id=proposal_id, book_club=book_club)
 
     # Check if user is admin
-    is_admin = is_book_club_admin(request, book_club)
+    is_admin = can_manage_meetings(request, book_club)
 
     # Only admins can manage proposals
     if not is_admin:
@@ -496,7 +498,7 @@ def _build_proposal_context(
             }
         )
 
-    is_admin = is_book_club_admin(request, book_club)
+    is_admin = can_manage_meetings(request, book_club)
 
     unique_dates, unique_times, grid_data = _build_availability_grid_data(
         time_slots,
@@ -687,7 +689,7 @@ def meeting_proposal_availability_update_view(
 
 @require_POST
 @login_required
-@permission_required("core.manage_book_club", (BookClub, "id", "book_club_id"))
+@permission_required("core.manage_meetings", (BookClub, "id", "book_club_id"))
 def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: UUID, proposal_id: UUID) -> HttpResponse:
     """Finalize a meeting proposal by converting it to a scheduled Meeting.
 

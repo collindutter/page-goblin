@@ -15,8 +15,8 @@
             <span>This book poll closed on {{ poll.poll_closes_at|date:"M d, Y g:i A" }}. Book poll options and settings can no longer be modified.</span>
         </div>
     {% endif %}
-    {# No Members Selected Alert - show for PICK_X polls with no selections during suggestion phase (admin only) #}
-    {% if is_admin and config and config.poll_suggestor_type == config.PollSuggesterType.PICK_X and not selected_suggesters and is_accepting_suggestions %}
+    {# No Members Selected Alert - show for PICK_X polls with no selections during suggestion phase (managers/admins only) #}
+    {% if can_manage and config and config.poll_suggestor_type == config.PollSuggesterType.PICK_X and not selected_suggesters and is_accepting_suggestions %}
         <div class="alert alert-warning">
             <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
             <div>
