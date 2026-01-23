@@ -6,11 +6,13 @@
     <nav class="flex flex-col gap-3 p-4 w-80 min-h-full menu bg-base-200"
          aria-label="Main navigation">
         <a href="{% url 'index' %}"
-           class="hidden gap-2 justify-center items-center lg:flex">
-            <img src="{% static 'images/logo-icon.png' %}" alt="" class="w-auto h-16" />
+           class="hidden gap-2 justify-center items-center max-w-full lg:flex">
+            <img src="{% static 'images/logo-icon.png' %}"
+                 alt=""
+                 class="w-auto h-12 shrink-0" />
             <img src="{% static 'images/wordmark.png' %}"
                  alt="PageGoblin.club"
-                 class="w-auto h-16" />
+                 class="w-auto min-w-0 h-12" />
         </a>
         {% if user.is_authenticated %}
             <ul class="flex-1">
