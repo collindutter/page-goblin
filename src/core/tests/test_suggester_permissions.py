@@ -587,3 +587,227 @@ class TestCanUserAddOptionWithReadingRequirements:
         # Member2 cannot add (in selected but hasn't rated the book)
         can_add_m2 = poll.can_user_add_option(member2)
         assert can_add_m2 is False
+
+
+# ============================================================================
+# BookClub.is_user_eligible_for_rotation() Tests
+# ============================================================================
+
+
+@pytest.mark.django_db
+class TestIsUserEligibleForRotation:
+    """Test is_user_eligible_for_rotation helper method."""
+
+    def test_returns_true_when_rotation_disabled(self, club_with_members, member1):
+        """All members eligible when rotation is disabled."""
+        config = club_with_members.get_configuration()
+        config.rotation_enabled = False
+        config.save()
+
+        assert club_with_members.is_user_eligible_for_rotation(member1) is True
+
+    def test_returns_true_when_no_active_rotation(self, club_with_members, member1):
+        """All members eligible when rotation enabled but no active rotation exists."""
+        config = club_with_members.get_configuration()
+        config.rotation_enabled = True
+        config.save()
+        # No rotation started yet
+
+        assert club_with_members.is_user_eligible_for_rotation(member1) is True
+
+    def test_returns_true_when_member_in_rotation(self, club_with_members, admin_user, member1):
+        """Returns True for members in the active rotation."""
+        config = club_with_members.get_configuration()
+        config.enable_rotation(enabled_by=admin_user)
+
+        assert club_with_members.is_user_eligible_for_rotation(member1) is True
+
+    def test_returns_false_when_member_out_of_rotation(self, club_with_members, admin_user, member1):
+        """Returns False for members removed from the active rotation."""
+        config = club_with_members.get_configuration()
+        rotation = config.enable_rotation(enabled_by=admin_user)
+
+        # Remove member1 from rotation
+        member1_rotation_membership = rotation.rotation_memberships.get(membership__user=member1)
+        rotation.remove_member(member1_rotation_membership.membership, removed_by=admin_user)
+
+        assert club_with_members.is_user_eligible_for_rotation(member1) is False
+
+    def test_returns_false_for_non_member(self, club_with_members, admin_user):
+        """Returns False for non-members even if rotation is enabled."""
+        non_member = User.objects.create_user(
+            username="nonmember",
+            email="nonmember@example.com",
+            password="testpass123",  # noqa: S106
+        )
+
+        config = club_with_members.get_configuration()
+        config.enable_rotation(enabled_by=admin_user)
+
+        assert club_with_members.is_user_eligible_for_rotation(non_member) is False
+
+
+# ============================================================================
+# BookClubPoll.can_user_add_option() with Rotation Tests
+# ============================================================================
+
+
+@pytest.mark.django_db
+class TestCanUserAddOptionWithRotation:
+    """Test can_user_add_option with rotation enabled."""
+
+    def test_one_per_member_respects_rotation(self, club_with_members, admin_user, member1, member2, member3):
+        """ONE_PER_MEMBER mode respects rotation status."""
+        # Enable rotation
+        config = club_with_members.get_configuration()
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        rotation = config.enable_rotation(enabled_by=admin_user)
+
+        # Remove member3 from rotation
+        member3_rotation_membership = rotation.rotation_memberships.get(membership__user=member3)
+        rotation.remove_member(member3_rotation_membership.membership, removed_by=admin_user)
+
+        # Create poll
+        poll = BookClubPoll.objects.create_poll(
+            book_club=club_with_members,
+            owned_by_user=admin_user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=7),
+        )
+
+        # member1 (in rotation) can add
+        assert poll.can_user_add_option(member1) is True
+
+        # member2 (in rotation) can add
+        assert poll.can_user_add_option(member2) is True
+
+        # member3 (out of rotation) cannot add
+        assert poll.can_user_add_option(member3) is False
+
+    def test_one_per_member_allows_all_when_rotation_disabled(
+        self, club_with_members, admin_user, member1, member2, member3
+    ):
+        """ONE_PER_MEMBER allows all members when rotation is disabled."""
+        config = club_with_members.get_configuration()
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        config.rotation_enabled = False
+        config.save()
+
+        # Create poll
+        poll = BookClubPoll.objects.create_poll(
+            book_club=club_with_members,
+            owned_by_user=admin_user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=7),
+        )
+
+        # All members can add
+        assert poll.can_user_add_option(member1) is True
+        assert poll.can_user_add_option(member2) is True
+        assert poll.can_user_add_option(member3) is True
+
+    def test_one_per_member_allows_all_when_no_active_rotation(
+        self, club_with_members, admin_user, member1, member2, member3
+    ):
+        """ONE_PER_MEMBER allows all members when rotation enabled but no active rotation."""
+        config = club_with_members.get_configuration()
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        config.rotation_enabled = True
+        config.save()
+        # No rotation started
+
+        # Create poll
+        poll = BookClubPoll.objects.create_poll(
+            book_club=club_with_members,
+            owned_by_user=admin_user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=7),
+        )
+
+        # All members can add
+        assert poll.can_user_add_option(member1) is True
+        assert poll.can_user_add_option(member2) is True
+        assert poll.can_user_add_option(member3) is True
+
+    def test_one_per_member_rotation_and_reading_requirements_combined(  # noqa: PLR0913
+        self, club_with_members, admin_user, member1, member2, member3, book1
+    ):
+        """Rotation AND reading requirements work together for ONE_PER_MEMBER."""
+        # Enable rotation
+        config = club_with_members.get_configuration()
+        rotation = config.enable_rotation(enabled_by=admin_user)
+
+        # Remove member3 from rotation
+        member3_rotation_membership = rotation.rotation_memberships.get(membership__user=member3)
+        rotation.remove_member(member3_rotation_membership.membership, removed_by=admin_user)
+
+        # Set current book and configure reading requirement
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
+        config.save()
+
+        # Only member1 has rated the book
+        BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
+        # member3 also rated the book (but is out of rotation)
+        BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member3, rating=5)
+
+        # Create poll
+        poll = BookClubPoll.objects.create_poll(
+            book_club=club_with_members,
+            owned_by_user=admin_user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=7),
+        )
+
+        # member1: in rotation AND rated book -> CAN add
+        assert poll.can_user_add_option(member1) is True
+
+        # member2: in rotation but hasn't rated -> CANNOT add
+        assert poll.can_user_add_option(member2) is False
+
+        # member3: rated book but out of rotation -> CANNOT add
+        assert poll.can_user_add_option(member3) is False
+
+    def test_one_per_member_rotation_and_bad_standing_combined(
+        self, club_with_members, admin_user, member1, member2, member3
+    ):
+        """Rotation AND bad standing restrictions work together for ONE_PER_MEMBER."""
+        # Enable rotation
+        config = club_with_members.get_configuration()
+        rotation = config.enable_rotation(enabled_by=admin_user)
+
+        # Remove member3 from rotation
+        member3_rotation_membership = rotation.rotation_memberships.get(membership__user=member3)
+        rotation.remove_member(member3_rotation_membership.membership, removed_by=admin_user)
+
+        # Put member2 in bad standing
+        membership2 = club_with_members.memberships.get(user=member2)
+        membership2.status = BookClubMembership.Status.BAD
+        membership2.save()
+
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        config.restrict_suggesting_bad_standing = True
+        config.save()
+
+        # Create poll
+        poll = BookClubPoll.objects.create_poll(
+            book_club=club_with_members,
+            owned_by_user=admin_user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=7),
+        )
+
+        # member1: in rotation AND good standing -> CAN add
+        assert poll.can_user_add_option(member1) is True
+
+        # member2: in rotation but bad standing -> CANNOT add
+        assert poll.can_user_add_option(member2) is False
+
+        # member3: good standing but out of rotation -> CANNOT add
+        assert poll.can_user_add_option(member3) is False
