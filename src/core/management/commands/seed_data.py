@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import random
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -1261,14 +1260,12 @@ class Command(BaseCommand):
         if self.superuser and self.superuser in members and self.superuser not in responders:
             responders.append(self.superuser)
 
-        # Generate time slots with local timezone (so they store correctly in UTC)
-        local_tz = ZoneInfo("America/Los_Angeles")
+        # Generate time slots using Django's timezone to match model's get_time_slots()
         time_slots = []
         current_date = proposal.date_start
         while current_date <= proposal.date_end:
-            # Create slots for this day in local timezone
-            current_dt = datetime.combine(current_date, proposal.time_start, tzinfo=local_tz)
-            end_dt = datetime.combine(current_date, proposal.time_end, tzinfo=local_tz)
+            current_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_start))
+            end_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_end))
             while current_dt < end_dt:
                 time_slots.append(current_dt)
                 current_dt += timedelta(minutes=15)

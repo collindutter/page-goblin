@@ -10,7 +10,6 @@ import random
 import uuid
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
-from zoneinfo import ZoneInfo
 
 from actstream import action
 from actstream.models import Action
@@ -764,12 +763,11 @@ class DemoDataGenerator:
         Returns:
             List of datetime objects for each 15-minute slot.
         """
-        local_tz = ZoneInfo("America/Los_Angeles")
         time_slots = []
         current_date = proposal.date_start
         while current_date <= proposal.date_end:
-            current_dt = datetime.combine(current_date, proposal.time_start, tzinfo=local_tz)
-            end_dt = datetime.combine(current_date, proposal.time_end, tzinfo=local_tz)
+            current_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_start))
+            end_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_end))
             while current_dt < end_dt:
                 time_slots.append(current_dt)
                 current_dt += timedelta(minutes=15)
