@@ -548,3 +548,148 @@ class TestPollCloseEarlyView:
         url = reverse("poll_close_early", kwargs={"book_club_id": book_club.id, "poll_id": active_poll.id})
         response = client.post(url)
         assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+
+
+# ============================================================================
+# Poll Create View Eligibility Context Tests
+# ============================================================================
+
+
+@pytest.mark.django_db
+class TestPollCreateViewEligibilityContext:
+    """Tests for poll_create_view eligibility context."""
+
+    def test_context_includes_config(self, client, user, book_club):
+        """Test that config is included in context."""
+        client.force_login(user)
+        url = reverse("poll_create", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        assert "config" in response.context
+        assert response.context["config"] == book_club.get_configuration()
+
+    def test_context_includes_eligible_members(self, client, user, book_club, other_membership):
+        """Test that eligible_members is included in context."""
+        client.force_login(user)
+        url = reverse("poll_create", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        assert "eligible_members" in response.context
+        eligible_ids = {m.id for m in response.context["eligible_members"]}
+        # Admin (user) and other_user should both be eligible
+        assert user.id in eligible_ids
+        assert other_membership.user.id in eligible_ids
+
+    def test_eligible_members_respects_rotation(self, client, user, book_club, other_membership, book_club_config):
+        """Test that eligible_members respects rotation status."""
+        # Enable rotation
+        rotation = book_club_config.enable_rotation(enabled_by=user)
+
+        # Remove other_user from rotation
+        other_rotation_membership = rotation.rotation_memberships.get(membership=other_membership)
+        rotation.remove_member(other_rotation_membership.membership, removed_by=user)
+
+        client.force_login(user)
+        url = reverse("poll_create", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        eligible_ids = {m.id for m in response.context["eligible_members"]}
+        # Admin (user) should be eligible (in rotation)
+        assert user.id in eligible_ids
+        # other_user should NOT be eligible (out of rotation)
+        assert other_membership.user.id not in eligible_ids
+
+    def test_eligible_members_respects_bad_standing(self, client, user, book_club, other_membership, book_club_config):
+        """Test that eligible_members respects bad standing restriction."""
+        # Enable bad standing restriction
+        book_club_config.restrict_suggesting_bad_standing = True
+        book_club_config.save()
+
+        # Put other_user in bad standing
+        other_membership.status = BookClubMembership.Status.BAD
+        other_membership.save()
+
+        client.force_login(user)
+        url = reverse("poll_create", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        eligible_ids = {m.id for m in response.context["eligible_members"]}
+        # Admin (user) should be eligible (good standing)
+        assert user.id in eligible_ids
+        # other_user should NOT be eligible (bad standing)
+        assert other_membership.user.id not in eligible_ids
+
+    def test_template_shows_eligibility_info_one_per_member(self, client, user, book_club, book_club_config):
+        """Test that eligibility info is shown for ONE_PER_MEMBER."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+
+        client.force_login(user)
+        url = reverse("poll_create", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        content = response.content.decode()
+        assert "Suggester Eligibility" in content
+        assert "Each eligible member can suggest one book" in content
+
+    def test_template_shows_eligibility_info_pick_x(self, client, user, book_club, book_club_config):
+        """Test that eligibility info is shown for PICK_X."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        book_club_config.poll_suggestor_x = 3
+        book_club_config.save()
+
+        client.force_login(user)
+        url = reverse("poll_create", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        content = response.content.decode()
+        assert "Suggester Eligibility" in content
+        assert "select members to suggest books after creating the poll" in content
+
+    def test_template_shows_admin_controlled_message(self, client, user, book_club, book_club_config):
+        """Test that admin controlled message is shown."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
+        book_club_config.save()
+
+        client.force_login(user)
+        url = reverse("poll_create", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        content = response.content.decode()
+        assert "Only admins can add book options to this poll" in content
+
+    def test_template_shows_rotation_criteria(self, client, user, book_club, book_club_config):
+        """Test that rotation criteria is shown when enabled."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+        book_club_config.enable_rotation(enabled_by=user)
+
+        client.force_login(user)
+        url = reverse("poll_create", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        content = response.content.decode()
+        assert "Currently in rotation" in content
+
+    def test_template_shows_eligible_member_count(self, client, user, book_club, other_membership, book_club_config):
+        """Test that eligible member count is shown."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+
+        client.force_login(user)
+        url = reverse("poll_create", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        content = response.content.decode()
+        # Should show "2 eligible members" (user and other_membership.user)
+        assert "2 eligible members" in content
+        assert other_membership.user.username in content
