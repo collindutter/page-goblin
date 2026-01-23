@@ -11,7 +11,7 @@
             <h2 class="text-lg font-semibold">Book Club Details</h2>
             {{ form.name.as_field_group }}
             {# Club Picture - shown when advanced is toggled #}
-            <div data-show="$showAdvanced" class="form-control">
+            <div data-show="$showAdvanced" class="hidden form-control">
                 <label class="label">
                     <span class="font-semibold label-text">{{ form.club_picture.label }}</span>
                 </label>
@@ -27,7 +27,7 @@
             </div>
         </div>
         {# Voting & Polls - Advanced Section #}
-        <div data-show="$showAdvanced" class="flex flex-col gap-3">
+        <div data-show="$showAdvanced" class="flex hidden flex-col gap-3">
             <h2 class="text-lg font-semibold">Voting & Polls</h2>
             <c-config.voting-permission-type :field="form.voting_permission_type" signal_name="votingPermissionType" />
             <c-config.voting-permission-xy :field_x="form.voting_permission_x" :field_y="form.voting_permission_y" signal_name="votingPermissionType" />
@@ -36,7 +36,7 @@
             <c-config.bad-standing-restrictions :voting_field="form.restrict_voting_bad_standing" :suggesting_field="form.restrict_suggesting_bad_standing" />
         </div>
         {# Preferences - Advanced Section #}
-        <div data-show="$showAdvanced" class="flex flex-col gap-3">
+        <div data-show="$showAdvanced" class="flex hidden flex-col gap-3">
             <h2 class="text-lg font-semibold">Preferences</h2>
             <c-config.rotation-enabled :field="form.rotation_enabled" />
             <c-config.rating-scale-type :field="form.rating_scale_type" signal_name="ratingScaleType" />
