@@ -636,6 +636,14 @@
                                 Only admins can suggest books for this book poll.
                             {% elif config.poll_suggestor_type == "pick_x" %}
                                 You were not selected to suggest books for this book poll.
+                            {% elif config.poll_suggestor_type == "one_per_member" %}
+                                {% if book_club.is_rotation_enabled %}
+                                    You are currently out of rotation and cannot suggest books.
+                                {% else %}
+                                    You do not meet the eligibility requirements to suggest books.
+                                {% endif %}
+                            {% else %}
+                                You are not eligible to suggest books for this book poll.
                             {% endif %}
                         </p>
                     </div>

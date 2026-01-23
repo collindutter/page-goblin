@@ -133,6 +133,10 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     date_str = now.strftime("%b %-d")
     default_title = f"{owner_name}'s book poll on {date_str}"
 
+    # Get eligibility info for display
+    config = book_club.get_configuration()
+    eligible_members = _get_eligible_members_for_poll(book_club)
+
     return TemplateResponse(
         request,
         "core/poll_create.html",
@@ -145,6 +149,8 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
                 }
             ),
             "book_club": book_club,
+            "config": config,
+            "eligible_members": eligible_members,
         },
     )
 

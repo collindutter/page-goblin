@@ -1546,6 +1546,28 @@ class BookClub(TimestampedModel):
         except BookClubRotation.DoesNotExist:
             return None
 
+    def is_user_eligible_for_rotation(self, user: User) -> bool:
+        """Check if a user is eligible based on rotation status.
+
+        Returns True if rotation is not enabled, no active rotation exists,
+        or the user is currently in the active rotation.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if user passes rotation eligibility, False otherwise.
+        """
+        if not self.is_rotation_enabled():
+            return True
+        active_rotation = self.get_active_rotation()
+        if not active_rotation:
+            return True
+        membership = self.memberships.filter(user=user).first()
+        if not membership:
+            return False
+        return membership.is_in_rotation(active_rotation)
+
     def start_rotation(self, started_by: User) -> BookClubRotation:
         """Create a new rotation with all current members.
 
@@ -4315,11 +4337,16 @@ class BookClubPoll(TimestampedModel):
             allowed_suggestions = self.get_suggestions_per_member()
             return options_added < allowed_suggestions
 
-        # ONE_PER_MEMBER - check membership and whether user already added an option
-        # Return False for all other types (including unknown)
-        return suggester_type == BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER and (
-            self.book_club.is_member(user) and not self.options.filter(added_by_user=user).exists()
-        )
+        # ONE_PER_MEMBER - check rotation, membership, and whether user already added an option
+        if suggester_type == BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER:
+            return (
+                self.book_club.is_member(user)
+                and not self.options.filter(added_by_user=user).exists()
+                and self.book_club.is_user_eligible_for_rotation(user)
+            )
+
+        # Return False for all other/unknown types
+        return False
 
     def set_winner_as_current_book(self, set_by_user: User) -> tuple[BookClubPollOption | None, bool]:
         """Calculate the poll winner and set it as the book club's current book.
