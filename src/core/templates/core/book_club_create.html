@@ -26,6 +26,14 @@
                 </label>
             </div>
         </div>
+        {# Advanced Toggle #}
+        <button type="button"
+                class="self-start btn btn-ghost btn-sm"
+                data-on:click="$showAdvanced = !$showAdvanced">
+            <i class="fa-solid fa-chevron-down"
+               data-class="{'fa-chevron-down': !$showAdvanced, 'fa-chevron-up': $showAdvanced}"></i>
+            <span data-text="$showAdvanced ? 'Hide Advanced' : 'Show Advanced'">Show Advanced</span>
+        </button>
         {# Voting & Polls - Advanced Section #}
         <div data-class="{'hidden': !$showAdvanced}"
              class="flex hidden flex-col gap-3">
@@ -51,14 +59,7 @@
             </div>
         {% endif %}
         {# Form Actions #}
-        <div class="flex justify-between items-center">
-            <button type="button"
-                    class="btn btn-ghost btn-sm"
-                    data-on:click="$showAdvanced = !$showAdvanced">
-                <i class="fa-solid fa-chevron-down"
-                   data-class="{'fa-chevron-down': !$showAdvanced, 'fa-chevron-up': $showAdvanced}"></i>
-                <span data-text="$showAdvanced ? 'Hide Advanced' : 'Show Advanced'">Show Advanced</span>
-            </button>
+        <div class="flex justify-end">
             <button type="submit" class="btn btn-primary">Create Book Club</button>
         </div>
     </form>
