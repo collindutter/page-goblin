@@ -234,11 +234,11 @@
                                 <span class="font-semibold">Step Through the Voting Process</span>
                                 <span class="badge badge-neutral badge-sm shrink-0">{{ rcv_rounds_data.total_rounds }} rounds</span>
                             </div>
-                            <i class="transition-transform duration-200 fa-solid"
+                            <i class="transition-transform duration-200 fa-solid fa-chevron-down"
                                data-class="{'fa-chevron-down': !$rcvExpanded, 'fa-chevron-up': $rcvExpanded, 'rotate-180': $rcvExpanded}"></i>
                         </button>
                         {# Expanded Content #}
-                        <div data-show="$rcvExpanded" class="flex flex-col gap-4">
+                        <div data-show="$rcvExpanded" class="flex hidden flex-col gap-4">
                             {# Progress Indicator #}
                             <div class="flex gap-2 justify-center items-center">
                                 <span class="text-sm opacity-70">Round</span>

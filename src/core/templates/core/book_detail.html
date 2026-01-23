@@ -147,12 +147,12 @@
                     <button type="button"
                             class="self-start btn btn-ghost btn-sm"
                             data-on:click="$showDetails = !$showDetails">
-                        <i class="fa-solid"
+                        <i class="fa-solid fa-chevron-down"
                            data-class="{'fa-chevron-down': !$showDetails, 'fa-chevron-up': $showDetails}"></i>
                         <span data-text="$showDetails ? 'Hide Details' : 'Show Details'">Show Details</span>
                     </button>
                     <div data-show="$showDetails"
-                         class="flex flex-col gap-2 p-4 rounded-lg bg-base-200">
+                         class="flex hidden flex-col gap-2 p-4 rounded-lg bg-base-200">
                         {% if most_recent_meeting %}
                             <div class="text-sm">
                                 <span class="opacity-70">Meeting:</span>
