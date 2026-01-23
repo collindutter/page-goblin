@@ -628,6 +628,13 @@ class DemoDataGenerator:
         time_end = meeting_date.replace(hour=21, minute=0).time()
         closes_at = _round_to_15_minutes(meeting_date - timedelta(days=1))
 
+        # Generate selected_dates list from date range
+        selected_dates = []
+        current = date_start
+        while current <= date_end:
+            selected_dates.append(current.isoformat())
+            current += timedelta(days=1)
+
         proposal = MeetingProposal.objects.create(
             book_club=book_club,
             created_by=in_charge,
@@ -639,6 +646,7 @@ class DemoDataGenerator:
             time_end=time_end,
             status=MeetingProposal.Status.SCHEDULED,
             closes_at=closes_at,
+            selected_dates=selected_dates,
         )
 
         # Create availability
