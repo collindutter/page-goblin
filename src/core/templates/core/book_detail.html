@@ -151,7 +151,7 @@
                            data-class="{'fa-chevron-down': !$showDetails, 'fa-chevron-up': $showDetails}"></i>
                         <span data-text="$showDetails ? 'Hide Details' : 'Show Details'">Show Details</span>
                     </button>
-                    <div data-show="$showDetails"
+                    <div data-class="{'hidden': !$showDetails}"
                          class="flex hidden flex-col gap-2 p-4 rounded-lg bg-base-200">
                         {% if most_recent_meeting %}
                             <div class="text-sm">
