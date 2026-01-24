@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% load static %}
 {% block head_title %}{{ book_club.name }} - PageGoblin.club{% endblock %}
-{% block og_title %}{{ book_club.name }} - PageGoblin.club{% endblock %}
-{% block twitter_title %}{{ book_club.name }} - PageGoblin.club{% endblock %}
-{% block og_description %}
-    Join {{ book_club.name }} on PageGoblin.club - organize meetings, vote on books, and connect with fellow readers in this book club.
+{% block og_title_tag %}<meta property="og:title" content="{{ book_club.name }} - PageGoblin.club" />{% endblock %}
+{% block twitter_title_tag %}
+    <meta name="twitter:title" content="{{ book_club.name }} - PageGoblin.club" />
 {% endblock %}
-{% block twitter_description %}
-    Join {{ book_club.name }} on PageGoblin.club - organize meetings, vote on books, and connect with fellow readers in this book club.
+{% block og_description_tag %}
+    <meta property="og:description"
+          content="Join {{ book_club.name }} on PageGoblin.club - organize meetings, vote on books, and connect with fellow readers in this book club." />
+{% endblock %}
+{% block twitter_description_tag %}
+    <meta name="twitter:description"
+          content="Join {{ book_club.name }} on PageGoblin.club - organize meetings, vote on books, and connect with fellow readers in this book club." />
 {% endblock %}
 {% block og_image %}
     {% if book_club.club_picture %}
