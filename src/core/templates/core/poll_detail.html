@@ -51,14 +51,12 @@
         {% endif %}
         ">
         </c-page-header>
-        {% if not poll.is_canceled and not poll.is_closed %}
-            {% if can_manage or poll.owned_by_user == request.user %}
-                <a href="{% url 'poll_manage' book_club.id poll.id %}"
-                   class="btn btn-ghost btn-sm"
-                   title="Manage Book Poll">
-                    <i class="fa-solid fa-gear fa-lg"></i>
-                </a>
-            {% endif %}
+        {% if not poll.is_canceled and not poll.is_closed and can_manage %}
+            <a href="{% url 'poll_manage' book_club.id poll.id %}"
+               class="btn btn-ghost btn-sm"
+               title="Manage Book Poll">
+                <i class="fa-solid fa-gear fa-lg"></i>
+            </a>
         {% endif %}
     </div>
     {# Poll Closed - Show Winner #}
