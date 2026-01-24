@@ -11,9 +11,9 @@
   default: true;
   color-scheme: light;
 
-  --color-base-100: oklch(0.97 0.04 95);        /* #fff5d0 cream */
-  --color-base-200: oklch(0.93 0.04 95);        /* darker cream */
-  --color-base-300: oklch(0.89 0.04 95);        /* hover states */
+  --color-base-100: oklch(1 0 0);               /* white background */
+  --color-base-200: oklch(0.97 0.04 95);        /* #fff5d0 cream (sidebar, cards) */
+  --color-base-300: oklch(0.93 0.04 95);        /* darker cream (hover states) */
   --color-base-content: oklch(0 0 0);           /* #000000 black */
 
   --color-primary: oklch(0.64 0.12 165);        /* #43aa8b green */
