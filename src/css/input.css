@@ -1,4 +1,12 @@
 @import "tailwindcss";
+
+@font-face {
+  font-family: "Arexa";
+  src: url("../static/fonts/arexa.otf") format("opentype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
 @source "../**/*.html";
 @source "../**/*.py";
 @plugin "daisyui" {
@@ -13,31 +21,35 @@
 
   /* Typography Scale */
   .heading-page {
-    @apply text-2xl font-bold md:text-4xl;
+    @apply font-title text-2xl font-bold md:text-4xl;
   }
 
   .heading-section {
-    @apply text-2xl font-bold;
+    @apply font-title text-2xl font-bold;
   }
 
   .heading-subsection {
-    @apply text-xl font-semibold;
+    @apply font-body text-xl font-semibold;
   }
 
   .heading-card {
-    @apply text-lg font-bold;
+    @apply font-body text-lg font-bold;
   }
 
   .heading-item {
-    @apply text-lg font-semibold;
+    @apply font-body text-lg font-semibold;
   }
 
   .heading-label {
-    @apply font-semibold;
+    @apply font-body font-semibold;
   }
 }
 
 @layer base {
+  body {
+    @apply font-body;
+  }
+
   /* Remove default margins within flex containers to prevent double spacing with gap */
   .flex h1, .flex h2, .flex h3, .flex h4, .flex h5, .flex h6 {
     @apply mb-0;
