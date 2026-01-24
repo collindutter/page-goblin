@@ -19,10 +19,11 @@
         {# Open Graph meta tags for rich link previews #}
         <meta property="og:site_name" content="PageGoblin.club" />
         <meta property="og:type" content="website" />
-        <meta property="og:title"
-              content="{% block og_title %}PageGoblin.club - Manage Your Book Club{% endblock %}" />
-        <meta property="og:description"
-              content="{% block og_description %}Manage your book club with ease - organize meetings, vote on books, track reading progress, and connect with fellow readers.{% endblock %}" />
+        {% block og_title_tag %}<meta property="og:title" content="PageGoblin.club - Manage Your Book Club" />{% endblock %}
+        {% block og_description_tag %}
+            <meta property="og:description"
+                  content="Manage your book club with ease - organize meetings, vote on books, track reading progress, and connect with fellow readers." />
+        {% endblock %}
         <meta property="og:url" content="{{ request.build_absolute_uri }}" />
         {% block og_image %}
             <meta property="og:image"
@@ -31,10 +32,14 @@
         {% endblock %}
         {# Twitter Card meta tags #}
         <meta name="twitter:card" content="summary" />
-        <meta name="twitter:title"
-              content="{% block twitter_title %}PageGoblin.club - Manage Your Book Club{% endblock %}" />
-        <meta name="twitter:description"
-              content="{% block twitter_description %}Manage your book club with ease - organize meetings, vote on books, track reading progress, and connect with fellow readers.{% endblock %}" />
+        {% block twitter_title_tag %}
+            <meta name="twitter:title"
+                  content="PageGoblin.club - Manage Your Book Club" />
+        {% endblock %}
+        {% block twitter_description_tag %}
+            <meta name="twitter:description"
+                  content="Manage your book club with ease - organize meetings, vote on books, track reading progress, and connect with fellow readers." />
+        {% endblock %}
         {% block twitter_image %}
             <meta name="twitter:image"
                   content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />

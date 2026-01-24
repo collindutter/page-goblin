@@ -1,30 +1,44 @@
 {% extends "base.html" %}
-{% block og_title %}{{ poll.display_title }} - {{ book_club.name }}{% endblock %}
-{% block og_description %}
+{% block og_title_tag %}
+    <meta property="og:title"
+          content="{{ poll.display_title }} - {{ book_club.name }}" />
+{% endblock %}
+{% block og_description_tag %}
     {% if poll.is_canceled %}
-        This book poll was canceled.
+        <meta property="og:description" content="This book poll was canceled." />
     {% elif is_closed %}
-        View the poll results for {{ book_club.name }}.
+        <meta property="og:description"
+              content="View the poll results for {{ book_club.name }}." />
     {% elif is_accepting_suggestions %}
-        Add your book suggestions for {{ book_club.name }}.
+        <meta property="og:description"
+              content="Add your book suggestions for {{ book_club.name }}." />
     {% elif is_active %}
-        Vote for the next book to read with {{ book_club.name }}.
+        <meta property="og:description"
+              content="Vote for the next book to read with {{ book_club.name }}." />
     {% else %}
-        Book poll for {{ book_club.name }}.
+        <meta property="og:description"
+              content="Book poll for {{ book_club.name }}." />
     {% endif %}
 {% endblock %}
-{% block twitter_title %}{{ poll.display_title }} - {{ book_club.name }}{% endblock %}
-{% block twitter_description %}
+{% block twitter_title_tag %}
+    <meta name="twitter:title"
+          content="{{ poll.display_title }} - {{ book_club.name }}" />
+{% endblock %}
+{% block twitter_description_tag %}
     {% if poll.is_canceled %}
-        This book poll was canceled.
+        <meta name="twitter:description" content="This book poll was canceled." />
     {% elif is_closed %}
-        View the poll results for {{ book_club.name }}.
+        <meta name="twitter:description"
+              content="View the poll results for {{ book_club.name }}." />
     {% elif is_accepting_suggestions %}
-        Add your book suggestions for {{ book_club.name }}.
+        <meta name="twitter:description"
+              content="Add your book suggestions for {{ book_club.name }}." />
     {% elif is_active %}
-        Vote for the next book to read with {{ book_club.name }}.
+        <meta name="twitter:description"
+              content="Vote for the next book to read with {{ book_club.name }}." />
     {% else %}
-        Book poll for {{ book_club.name }}.
+        <meta name="twitter:description"
+              content="Book poll for {{ book_club.name }}." />
     {% endif %}
 {% endblock %}
 {% block content %}
