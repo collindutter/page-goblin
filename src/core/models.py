@@ -925,7 +925,8 @@ class BookClub(TimestampedModel):
         # Initialize forms for rating based on config's rating scale
         rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
         form_class = get_current_book_status_form_class(rating_scale_type)
-        initial_rating = user_rating.rating if user_rating else None
+        # Normalize the rating to the current scale (e.g., 4.5/5 becomes 9/10 if scale changed)
+        initial_rating = user_rating.normalize_rating(rating_scale_type) if user_rating else None
         rate_form = form_class(initial={"rating": initial_rating})
 
         # Get reading history with ratings
@@ -1016,6 +1017,7 @@ class BookClub(TimestampedModel):
             "upcoming_meetings": upcoming_meetings,
             "current_book_meeting": current_book_meeting,
             "user_rating": user_rating,
+            "normalized_user_rating_value": initial_rating,
             "current_book_rating_count": current_book_rating_count,
             "rate_form": rate_form,
             "reading_history": reading_history,
