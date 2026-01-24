@@ -8,12 +8,12 @@ Props:
 - current_book_rating_count: Number of users who have rated (default: 0)
 - rate_form: CurrentBookStatusForm instance (required)
 - can_set_current_book: Boolean indicating if user can set current book (default: False)
-- rating_scale_type: String "five_star" or "ten_point" (default: "five_star")
+- user_rating_scale_type: String "five_star" or "ten_point" - the scale used for user's rating (default: "five_star")
 
 Example usage:
-    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :rating_scale_type="rating_scale_type" />
+    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" />
 {% endcomment %}
-<c-vars can_set_current_book=False rating_scale_type="five_star" current_book_rating_count=0 />
+<c-vars can_set_current_book=False user_rating_scale_type="five_star" current_book_rating_count=0 />
 <script>
 function clearRatingIfSame(evt, currentRating) {
     // Parse as floats for comparison (evt.target.value is string, currentRating is number)
@@ -51,10 +51,10 @@ function clearRatingIfSame(evt, currentRating) {
         {% if current_book %}
             {# Rating Section #}
             <div class="card-actions" id="reading-status">
-                {% if rating_scale_type == "ten_point" %}
+                {% if user_rating_scale_type == "ten_point" %}
                     {# Numeric rating with submit button #}
                     <form method="post"
-                          data-signals:rating="{{ normalized_user_rating_value|default:'' }}"
+                          data-signals:rating="{{ user_rating.rating|default:'' }}"
                           data-on:submit__prevent="$rating = evt.target.querySelector('input[name=rating]').value; @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
                           class="flex gap-2 items-center">
                         {% csrf_token %}
@@ -71,7 +71,7 @@ function clearRatingIfSame(evt, currentRating) {
                 {% else %}
                     {# Star rating with auto-submit on click #}
                     <form method="post"
-                          data-signals:rating="{{ normalized_user_rating_value|default:'' }}"
+                          data-signals:rating="{{ user_rating.rating|default:'' }}"
                           data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
                           data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
                           class="flex gap-2 items-center">
