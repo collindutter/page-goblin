@@ -3,108 +3,63 @@
     <div>
         <h2 class="heading-section">Voting & Polls Configuration</h2>
         <p class="text-sm opacity-70">
-            {% if can_manage %}
-                Configure voting eligibility, poll suggestion settings, and participation restrictions.
-            {% else %}
-                View voting eligibility, poll suggestion settings, and participation restrictions.
-            {% endif %}
+            Configure voting eligibility, poll suggestion settings, and participation restrictions.
         </p>
     </div>
-    {% if can_manage %}
-        <form method="post"
-              id="voting-polls-form"
-              data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
-              data-indicator:savingVotingPolls
-              class="flex flex-col gap-4"
-              data-signals="{savingVotingPolls: false, votingPermissionType: '{{ voting_polls_form.voting_permission_type.value }}', pollSuggesterType: '{{ voting_polls_form.poll_suggestor_type.value }}', suggesterPermissionType: '{{ voting_polls_form.suggestor_permission_type.value }}'}">
-            {% csrf_token %}
-            {# Voting Eligibility Section #}
-            <h3 class="heading-label">Voting Eligibility</h3>
-            <div class="flex flex-col gap-3">
-                <c-config.voting-permission-type :field="voting_polls_form.voting_permission_type" signal_name="votingPermissionType" />
-                <c-config.voting-permission-xy :field_x="voting_polls_form.voting_permission_x" :field_y="voting_polls_form.voting_permission_y" signal_name="votingPermissionType" />
-            </div>
-            {# Book Suggestion Configuration Section #}
-            <h3 class="heading-label">Book Suggestion Configuration</h3>
-            <div class="flex flex-col gap-3">
-                <c-config.poll-suggester-type :field="voting_polls_form.poll_suggestor_type" signal_name="pollSuggesterType" />
-                <c-config.poll-suggester-x :field="voting_polls_form.poll_suggestor_x" signal_name="pollSuggesterType" />
-                <c-config.suggester-permission-type :field="voting_polls_form.suggestor_permission_type" signal_name="suggesterPermissionType" />
-                <c-config.suggester-permission-xy :x_field="voting_polls_form.suggestor_permission_x" :y_field="voting_polls_form.suggestor_permission_y" signal_name="suggesterPermissionType" />
-                {# Show info alert when both rotation AND reading requirements are active #}
-                {% if book_club.is_rotation_enabled %}
-                    <div class="alert alert-info"
-                         data-show="$suggesterPermissionType !== 'free'">
-                        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                        <div>
-                            <span class="font-semibold">Combined Filters Active</span>
-                            <p class="text-sm">
-                                Since rotation tracking is enabled, eligible suggesters must be <strong>in rotation</strong> AND meet the reading requirements above.
-                            </p>
-                        </div>
+    <form method="post"
+          id="voting-polls-form"
+          data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
+          data-indicator:savingVotingPolls
+          class="flex flex-col gap-4"
+          data-signals="{savingVotingPolls: false, votingPermissionType: '{{ voting_polls_form.voting_permission_type.value }}', pollSuggesterType: '{{ voting_polls_form.poll_suggestor_type.value }}', suggesterPermissionType: '{{ voting_polls_form.suggestor_permission_type.value }}'}">
+        {% csrf_token %}
+        {# Voting Eligibility Section #}
+        <h3 class="heading-label">Voting Eligibility</h3>
+        <div class="flex flex-col gap-3">
+            <c-config.voting-permission-type :field="voting_polls_form.voting_permission_type" signal_name="votingPermissionType" />
+            <c-config.voting-permission-xy :field_x="voting_polls_form.voting_permission_x" :field_y="voting_polls_form.voting_permission_y" signal_name="votingPermissionType" />
+        </div>
+        {# Book Suggestion Configuration Section #}
+        <h3 class="heading-label">Book Suggestion Configuration</h3>
+        <div class="flex flex-col gap-3">
+            <c-config.poll-suggester-type :field="voting_polls_form.poll_suggestor_type" signal_name="pollSuggesterType" />
+            <c-config.poll-suggester-x :field="voting_polls_form.poll_suggestor_x" signal_name="pollSuggesterType" />
+            <c-config.suggester-permission-type :field="voting_polls_form.suggestor_permission_type" signal_name="suggesterPermissionType" />
+            <c-config.suggester-permission-xy :x_field="voting_polls_form.suggestor_permission_x" :y_field="voting_polls_form.suggestor_permission_y" signal_name="suggesterPermissionType" />
+            {# Show info alert when both rotation AND reading requirements are active #}
+            {% if book_club.is_rotation_enabled %}
+                <div class="alert alert-info"
+                     data-show="$suggesterPermissionType !== 'free'">
+                    <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+                    <div>
+                        <span class="font-semibold">Combined Filters Active</span>
+                        <p class="text-sm">
+                            Since rotation tracking is enabled, eligible suggesters must be <strong>in rotation</strong> AND meet the reading requirements above.
+                        </p>
                     </div>
-                {% endif %}
-            </div>
-            {# Participation Restrictions Section #}
-            <h3 class="heading-label">Participation Restrictions</h3>
-            <c-config.bad-standing-restrictions :voting_field="voting_polls_form.restrict_voting_bad_standing" :suggesting_field="voting_polls_form.restrict_suggesting_bad_standing" />
-            {# Form-level errors #}
-            {% if voting_polls_form.non_field_errors %}
-                <div class="alert alert-error">
-                    <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
-                    <span>{{ voting_polls_form.non_field_errors.0 }}</span>
                 </div>
             {% endif %}
-            <div class="flex justify-between">
-                <a href="{% url 'book_club_detail' book_club.id %}"
-                   class="btn btn-ghost">Cancel</a>
-                <button type="submit"
-                        name="save_voting_polls"
-                        class="btn btn-primary"
-                        data-attr:disabled="$savingVotingPolls">
-                    <span data-show="$savingVotingPolls" class="loading loading-spinner"></span>
-                    Save Voting & Polls
-                </button>
-            </div>
-        </form>
-    {% else %}
-        {# Read-only display for non-admins #}
-        <div class="flex flex-col gap-4">
-            {# Voting Eligibility Section #}
-            <h3 class="heading-label">Voting Eligibility</h3>
-            <div class="flex flex-col gap-3">
-                <c-config.voting-permission-type :field="voting_polls_form.voting_permission_type" readonly="True" />
-                {% if config.voting_permission_type == 'read_x_of_y' or config.voting_permission_type == 'current_and_x_of_y' %}
-                    <c-config.voting-permission-xy :field_x="voting_polls_form.voting_permission_x" :field_y="voting_polls_form.voting_permission_y" readonly="True" />
-                {% endif %}
-            </div>
-            {# Book Suggestion Configuration Section #}
-            <h3 class="heading-label">Book Suggestion Configuration</h3>
-            <div class="flex flex-col gap-3">
-                <c-config.poll-suggester-type :field="voting_polls_form.poll_suggestor_type" readonly="True" />
-                {% if config.poll_suggestor_type == 'pick_x' %}
-                    <c-config.poll-suggester-x :field="voting_polls_form.poll_suggestor_x" readonly="True" />
-                {% endif %}
-                <c-config.suggester-permission-type :field="voting_polls_form.suggestor_permission_type" readonly="True" />
-                {% if config.suggestor_permission_type == 'read_x_of_y' or config.suggestor_permission_type == 'current_and_x_of_y' %}
-                    <c-config.suggester-permission-xy :x_field="voting_polls_form.suggestor_permission_x" :y_field="voting_polls_form.suggestor_permission_y" readonly="True" />
-                {% endif %}
-                {# Show info alert when both rotation AND reading requirements are active #}
-                {% if book_club.is_rotation_enabled and config.suggestor_permission_type != 'free' %}
-                    <div class="alert alert-info">
-                        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                        <div>
-                            <span class="font-semibold">Combined Filters Active</span>
-                            <p class="text-sm">
-                                Since rotation tracking is enabled, eligible suggesters must be <strong>in rotation</strong> AND meet the reading requirements above.
-                            </p>
-                        </div>
-                    </div>
-                {% endif %}
-            </div>
-            {# Participation Restrictions Section #}
-            <h3 class="heading-label">Participation Restrictions</h3>
-            <c-config.bad-standing-restrictions :voting_field="voting_polls_form.restrict_voting_bad_standing" :suggesting_field="voting_polls_form.restrict_suggesting_bad_standing" readonly="True" />
         </div>
-    {% endif %}
+        {# Participation Restrictions Section #}
+        <h3 class="heading-label">Participation Restrictions</h3>
+        <c-config.bad-standing-restrictions :voting_field="voting_polls_form.restrict_voting_bad_standing" :suggesting_field="voting_polls_form.restrict_suggesting_bad_standing" />
+        {# Form-level errors #}
+        {% if voting_polls_form.non_field_errors %}
+            <div class="alert alert-error">
+                <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
+                <span>{{ voting_polls_form.non_field_errors.0 }}</span>
+            </div>
+        {% endif %}
+        <div class="flex justify-between">
+            <a href="{% url 'book_club_detail' book_club.id %}"
+               class="btn btn-ghost">Cancel</a>
+            <button type="submit"
+                    name="save_voting_polls"
+                    class="btn btn-primary"
+                    data-attr:disabled="$savingVotingPolls">
+                <span data-show="$savingVotingPolls" class="loading loading-spinner"></span>
+                Save Voting & Polls
+            </button>
+        </div>
+    </form>
 </div>
