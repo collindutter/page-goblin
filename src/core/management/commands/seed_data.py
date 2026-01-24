@@ -103,7 +103,7 @@ class Command(BaseCommand):
             help="Skip superuser creation",
         )
 
-    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003, ARG002
+    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003, ARG002, C901
         """Execute the command."""
         self.fake = Faker()
         self.superuser: User | None = None  # Track superuser for availability
@@ -182,6 +182,16 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.SUCCESS(
                         f"Created book club '{manager_club.name}' where '{superuser.username}' is a Manager"
+                    ),
+                )
+
+            # Create a book club where superuser is a regular member with completed rotation history
+            if superuser:
+                rotation_club = self._create_rotation_member_book_club(users, superuser)
+                self.stdout.write(
+                    self.style.SUCCESS(
+                        f"Created book club '{rotation_club.name}' where '{superuser.username}' is a Member "
+                        f"with completed rotation history"
                     ),
                 )
 
@@ -628,6 +638,148 @@ class Command(BaseCommand):
             admin_user=superuser,  # Manager creates the poll
             start_date=current_date,
         )
+
+        return book_club
+
+    def _create_rotation_member_book_club(
+        self,
+        users: list[User],
+        superuser: User,
+    ) -> BookClub:
+        """Create a book club where superuser is a regular member with completed rotation.
+
+        Features:
+        - Another user is the Admin
+        - Superuser has Member role (can view settings but not edit)
+        - Rotation is enabled with at least one completed full rotation cycle
+        - Shows rotation history (members removed and rotation reset)
+
+        Args:
+            users: List of users to choose members from.
+            superuser: The superuser to assign as a regular Member.
+
+        Returns:
+            The created BookClub.
+        """
+        # Use regular users for this club (exclude superuser initially)
+        available_users = [u for u in users if u != superuser]
+        random.shuffle(available_users)
+
+        # Pick 4-5 members plus superuser (need enough for meaningful rotation)
+        num_members = random.randint(4, min(5, len(available_users)))  # noqa: S311
+        members = available_users[:num_members]
+
+        # First user becomes admin
+        admin_user = members[0]
+
+        # Create book club with the regular user as admin
+        book_club = BookClub.objects.create_with_admin(
+            name="The Rotating Readers",
+            admin_user=admin_user,
+        )
+
+        # Add superuser as a regular MEMBER
+        BookClubMembership.objects.create(
+            user=superuser,
+            book_club=book_club,
+            role=book_club.get_role(BookClubRole.RoleType.MEMBER),
+        )
+
+        # Add remaining members
+        for member in members[1:]:
+            BookClubMembership.objects.create(
+                user=member,
+                book_club=book_club,
+                role=book_club.get_role(BookClubRole.RoleType.MEMBER),
+            )
+
+        # Build full members list
+        all_members = [admin_user, superuser, *members[1:]]
+
+        # Enable rotation feature
+        config = book_club.get_configuration()
+        if config:
+            config.rotation_enabled = True
+            config.save(update_fields=["rotation_enabled", "updated_at"])
+
+        # Create history starting from 12 months ago
+        start_date = _round_to_15_minutes(timezone.now() - timedelta(days=365))
+        current_date = start_date
+
+        # Create first rotation with all members
+        first_rotation = self._create_rotation(book_club, admin_user, rotation_number=1)
+
+        # Create book cycles for each member (completing the first rotation)
+        # Each member gets their book picked, then they're removed from rotation
+        all_memberships = list(book_club.memberships.all())
+
+        for cycle, membership in enumerate(all_memberships):
+            current_date = self._create_book_cycle(
+                book_club=book_club,
+                members=all_members,
+                start_date=current_date,
+                cycle_number=cycle + 1,
+            )
+
+            # Remove this member from rotation (their book was picked)
+            rotation_membership = BookClubRotationMembership.objects.filter(
+                rotation=first_rotation,
+                membership=membership,
+            ).first()
+            if rotation_membership:
+                rotation_membership.is_in_rotation = False
+                rotation_membership.save(update_fields=["is_in_rotation", "updated_at"])
+
+                # Log the removal
+                BookClubRotationHistory.objects.create(
+                    rotation=first_rotation,
+                    action_type=BookClubRotationHistory.ActionType.MEMBER_REMOVED,
+                    performed_by=admin_user,
+                    target_membership=membership,
+                )
+
+        # End first rotation (all members have had their turn)
+        first_rotation.is_active = False
+        first_rotation.ended_at = current_date
+        first_rotation.ended_by = admin_user
+        first_rotation.save(update_fields=["is_active", "ended_at", "ended_by"])
+
+        # Log the rotation end
+        BookClubRotationHistory.objects.create(
+            rotation=first_rotation,
+            action_type=BookClubRotationHistory.ActionType.ROTATION_RESET,
+            performed_by=admin_user,
+        )
+
+        # Start second rotation (current active one)
+        second_rotation = self._create_rotation(book_club, admin_user, rotation_number=2)
+
+        # Create 1-2 more book cycles in the second rotation
+        for cycle in range(2):
+            current_date = self._create_book_cycle(
+                book_club=book_club,
+                members=all_members,
+                start_date=current_date,
+                cycle_number=len(all_memberships) + cycle + 1,
+            )
+
+            # Remove a member from the current rotation
+            if cycle < len(all_memberships):
+                membership = all_memberships[cycle]
+                rotation_membership = BookClubRotationMembership.objects.filter(
+                    rotation=second_rotation,
+                    membership=membership,
+                ).first()
+                if rotation_membership:
+                    rotation_membership.is_in_rotation = False
+                    rotation_membership.save(update_fields=["is_in_rotation", "updated_at"])
+
+                    BookClubRotationHistory.objects.create(
+                        rotation=second_rotation,
+                        action_type=BookClubRotationHistory.ActionType.MEMBER_REMOVED,
+                        performed_by=admin_user,
+                        target_membership=membership,
+                    )
 
         return book_club
 
