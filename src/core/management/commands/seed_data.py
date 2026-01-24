@@ -735,7 +735,7 @@ class Command(BaseCommand):
                     rotation=first_rotation,
                     action_type=BookClubRotationHistory.ActionType.MEMBER_REMOVED,
                     performed_by=admin_user,
-                    target_membership=membership,
+                    membership=membership,
                 )
 
         # End first rotation (all members have had their turn)
@@ -778,7 +778,7 @@ class Command(BaseCommand):
                         rotation=second_rotation,
                         action_type=BookClubRotationHistory.ActionType.MEMBER_REMOVED,
                         performed_by=admin_user,
-                        target_membership=membership,
+                        membership=membership,
                     )
 
         return book_club
