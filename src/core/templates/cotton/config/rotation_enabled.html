@@ -2,7 +2,14 @@
 <c-vars readonly="False" />
 <div class="form-control">
     <label class="label">
-        <span class="font-semibold label-text">{{ field.label }}</span>
+        <span class="flex gap-2 items-center font-semibold label-text">
+            {{ field.label }}
+            <button type="button"
+                    class="text-base-content/60 hover:text-base-content"
+                    onclick="rotation_info_modal.showModal()">
+                <i class="fa-solid fa-circle-question"></i>
+            </button>
+        </span>
     </label>
     {% if readonly == "True" %}
         {# Read-only display #}
@@ -15,10 +22,6 @@
                 {% endif %}
             </p>
             <p class="text-sm opacity-70">{{ field.help_text }}</p>
-            <div class="alert alert-info">
-                <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                <span class="text-sm">When enabled, you can track which members are currently in the rotation. Admins can remove members from the rotation or reset it to start fresh.</span>
-            </div>
         </div>
     {% else %}
         {# Editable form #}
@@ -30,10 +33,6 @@
                 </label>
             </div>
             <p class="text-sm opacity-70">{{ field.help_text }}</p>
-            <div class="alert alert-info">
-                <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                <span class="text-sm">When enabled, you can track which members are currently in the rotation. Admins can remove members from the rotation or reset it to start fresh.</span>
-            </div>
             {% if field.errors %}
                 <label class="label">
                     <span class="label-text-alt text-error">{{ field.errors.0 }}</span>
@@ -42,3 +41,39 @@
         </div>
     {% endif %}
 </div>
+{# Rotation Info Modal #}
+<dialog id="rotation_info_modal" class="modal">
+    <div class="modal-box">
+        <h3 class="heading-card">What is Rotation?</h3>
+        <div class="flex flex-col gap-4 py-4">
+            <p class="text-sm opacity-80">
+                Rotation tracking helps book clubs where members take turns picking the next book. When enabled, the club maintains a list of members who are "in rotation" - meaning they haven't had their turn yet.
+            </p>
+            <div>
+                <h4 class="heading-label">How it works</h4>
+                <ul class="pl-4 text-sm list-disc opacity-80">
+                    <li>All members start in the rotation</li>
+                    <li>When a member's book is selected, they're removed from the rotation</li>
+                    <li>Only members still in rotation can suggest books for polls</li>
+                    <li>Once everyone has had a turn, admins can reset the rotation</li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="heading-label">Benefits</h4>
+                <ul class="pl-4 text-sm list-disc opacity-80">
+                    <li>Ensures fair participation - everyone gets a turn</li>
+                    <li>Prevents the same members from always picking books</li>
+                    <li>Easy to track who's next in line</li>
+                </ul>
+            </div>
+        </div>
+        <div class="modal-action">
+            <form method="dialog">
+                <button class="btn">Got it</button>
+            </form>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button>close</button>
+    </form>
+</dialog>
