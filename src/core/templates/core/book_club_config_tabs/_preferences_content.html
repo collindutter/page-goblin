@@ -2,34 +2,48 @@
 <div class="flex flex-col gap-3">
     <div>
         <h2 class="heading-section">Preferences</h2>
-        <p class="text-sm opacity-70">Configure member rotation tracking and rating scale settings.</p>
+        <p class="text-sm opacity-70">
+            {% if can_manage %}
+                Configure member rotation tracking and rating scale settings.
+            {% else %}
+                View member rotation tracking and rating scale settings.
+            {% endif %}
+        </p>
     </div>
-    <form method="post"
-          id="preferences-form"
-          data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
-          data-indicator:savingPreferences
-          data-signals="{savingPreferences: false, ratingScaleType: '{{ preferences_form.rating_scale_type.value }}'}"
-          class="flex flex-col gap-4">
-        {% csrf_token %}
-        <c-config.rotation-enabled :field="preferences_form.rotation_enabled" />
-        <c-config.rating-scale-type :field="preferences_form.rating_scale_type" signal_name="ratingScaleType" show_warning=True />
-        {# Form-level errors #}
-        {% if preferences_form.non_field_errors %}
-            <div class="alert alert-error">
-                <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
-                <span>{{ preferences_form.non_field_errors.0 }}</span>
+    {% if can_manage %}
+        <form method="post"
+              id="preferences-form"
+              data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
+              data-indicator:savingPreferences
+              data-signals="{savingPreferences: false, ratingScaleType: '{{ preferences_form.rating_scale_type.value }}'}"
+              class="flex flex-col gap-4">
+            {% csrf_token %}
+            <c-config.rotation-enabled :field="preferences_form.rotation_enabled" />
+            <c-config.rating-scale-type :field="preferences_form.rating_scale_type" signal_name="ratingScaleType" show_warning=True />
+            {# Form-level errors #}
+            {% if preferences_form.non_field_errors %}
+                <div class="alert alert-error">
+                    <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
+                    <span>{{ preferences_form.non_field_errors.0 }}</span>
+                </div>
+            {% endif %}
+            <div class="flex justify-between">
+                <a href="{% url 'book_club_detail' book_club.id %}"
+                   class="btn btn-ghost">Cancel</a>
+                <button type="submit"
+                        name="save_preferences"
+                        class="btn btn-primary"
+                        data-attr:disabled="$savingPreferences">
+                    <span data-show="$savingPreferences" class="loading loading-spinner"></span>
+                    Save Preferences
+                </button>
             </div>
-        {% endif %}
-        <div class="flex justify-between">
-            <a href="{% url 'book_club_detail' book_club.id %}"
-               class="btn btn-ghost">Cancel</a>
-            <button type="submit"
-                    name="save_preferences"
-                    class="btn btn-primary"
-                    data-attr:disabled="$savingPreferences">
-                <span data-show="$savingPreferences" class="loading loading-spinner"></span>
-                Save Preferences
-            </button>
+        </form>
+    {% else %}
+        {# Read-only display for non-admins #}
+        <div class="flex flex-col gap-4">
+            <c-config.rotation-enabled :field="preferences_form.rotation_enabled" readonly="True" />
+            <c-config.rating-scale-type :field="preferences_form.rating_scale_type" readonly="True" />
         </div>
-    </form>
+    {% endif %}
 </div>
