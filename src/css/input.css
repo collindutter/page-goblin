@@ -2,8 +2,8 @@
 @source "../**/*.html";
 @source "../**/*.py";
 @plugin "daisyui" {
+  /* Custom themes defined via @plugin "daisyui/theme" blocks below */
   /* Theme names must match THEME_DEFAULT and THEME_DARK in src/page_goblin/settings.py */
-  themes: emerald --default, light, dim;
 }
 
 @plugin "daisyui/theme" {
