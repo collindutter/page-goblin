@@ -311,8 +311,8 @@ FORM_RENDERER = "page_goblin.settings.DaisyUiFormRenderer"
 # Theme Configuration
 # DaisyUI theme names used throughout the application
 # These must match the themes defined in src/css/input.css
-THEME_DEFAULT = "emerald"
-THEME_DARK = "dim"
+THEME_DEFAULT = "goblin-light"
+THEME_DARK = "goblin-dark"
 
 # https://docs.djangoproject.com/en/5.1/topics/logging/#id4
 LOGGING = {
