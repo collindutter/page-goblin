@@ -17,13 +17,15 @@
                        data-attr:checked="$activeTab === 'general'"
                        data-on:change="window.location.hash = 'general'" />
                 <div class="tab-content">{% include "core/book_club_config_tabs/_general_content.html" %}</div>
-                <input type="radio"
-                       name="config_tabs"
-                       class="tab"
-                       aria-label="Voting & Polls"
-                       data-attr:checked="$activeTab === 'voting'"
-                       data-on:change="window.location.hash = 'voting'" />
-                <div class="tab-content">{% include "core/book_club_config_tabs/_voting_polls_content.html" %}</div>
+                {% if can_manage %}
+                    <input type="radio"
+                           name="config_tabs"
+                           class="tab"
+                           aria-label="Voting & Polls"
+                           data-attr:checked="$activeTab === 'voting'"
+                           data-on:change="window.location.hash = 'voting'" />
+                    <div class="tab-content">{% include "core/book_club_config_tabs/_voting_polls_content.html" %}</div>
+                {% endif %}
                 <input type="radio"
                        name="config_tabs"
                        class="tab"
