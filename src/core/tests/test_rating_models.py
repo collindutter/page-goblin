@@ -6,7 +6,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Book, BookClubCurrentBookHistory, BookClubRating
+from core.models import Book, BookClubConfiguration, BookClubCurrentBookHistory, BookClubRating
 
 # ============================================================================
 # can_rate_book Tests
@@ -214,3 +214,120 @@ class TestRateBookViewRestrictions:
         assert response.status_code == HTTPStatus.FOUND
         # Rating should be created
         assert BookClubRating.objects.filter(book=book, book_club=book_club, rated_by_user=user).exists()
+
+
+# ============================================================================
+# Rating Scale Preservation Tests
+# ============================================================================
+
+
+@pytest.mark.smoke
+class TestRatingScalePreservation:
+    """Tests for preserving the original rating scale in current book card display.
+
+    When a user rates a book on one scale (e.g., 4.5/5) and the club's rating
+    scale is later changed (e.g., to /10), the card should display using the
+    original scale the rating was made on.
+    """
+
+    def test_user_rating_scale_type_uses_rating_scale_when_user_has_rating(  # noqa: PLR0913
+        self, rf, user, book_club, book, book_club_config, membership
+    ):
+        """Test that user_rating_scale_type uses the rating's scale, not club config."""
+        # User rates on /5 scale
+        book_club.current_book = book
+        book_club.save()
+        BookClubRating.objects.create(
+            book_club=book_club,
+            book=book,
+            rated_by_user=user,
+            rating=4.5,
+            rating_scale=BookClubRating.RatingScale.FIVE_STAR,
+        )
+
+        # Club changes to /10 scale
+        book_club_config.rating_scale_type = BookClubConfiguration.RatingScaleType.TEN_POINT
+        book_club_config.save()
+
+        # Get detail context
+        request = rf.get("/")
+        request.user = user
+        context = book_club.get_detail_context(request, membership)
+
+        # user_rating_scale_type should be five_star (from the rating), not ten_point (from config)
+        assert context["user_rating_scale_type"] == BookClubConfiguration.RatingScaleType.FIVE_STAR
+        # The rating value should be preserved (not normalized)
+        assert context["rate_form"].initial["rating"] == 4.5  # noqa: PLR2004
+
+    def test_user_rating_scale_type_uses_config_when_no_rating(  # noqa: PLR0913
+        self, rf, user, book_club, book, book_club_config, membership
+    ):
+        """Test that user_rating_scale_type uses club config when user has no rating."""
+        # Club uses /10 scale
+        book_club_config.rating_scale_type = BookClubConfiguration.RatingScaleType.TEN_POINT
+        book_club_config.save()
+
+        book_club.current_book = book
+        book_club.save()
+
+        # User has no rating
+        request = rf.get("/")
+        request.user = user
+        context = book_club.get_detail_context(request, membership)
+
+        # user_rating_scale_type should be ten_point (from config)
+        assert context["user_rating_scale_type"] == BookClubConfiguration.RatingScaleType.TEN_POINT
+        assert context["rate_form"].initial["rating"] is None
+
+    def test_user_rating_scale_type_preserves_ten_point_rating_when_club_changes_to_five_star(  # noqa: PLR0913
+        self, rf, user, book_club, book, book_club_config, membership
+    ):
+        """Test that a /10 rating is preserved when club changes to /5 scale."""
+        # User rates on /10 scale
+        book_club.current_book = book
+        book_club.save()
+        BookClubRating.objects.create(
+            book_club=book_club,
+            book=book,
+            rated_by_user=user,
+            rating=8.5,
+            rating_scale=BookClubRating.RatingScale.TEN_POINT,
+        )
+
+        # Club changes to /5 scale
+        book_club_config.rating_scale_type = BookClubConfiguration.RatingScaleType.FIVE_STAR
+        book_club_config.save()
+
+        # Get detail context
+        request = rf.get("/")
+        request.user = user
+        context = book_club.get_detail_context(request, membership)
+
+        # user_rating_scale_type should be ten_point (from the rating)
+        assert context["user_rating_scale_type"] == BookClubConfiguration.RatingScaleType.TEN_POINT
+        # The rating value should be preserved (not normalized to 4.25)
+        assert context["rate_form"].initial["rating"] == 8.5  # noqa: PLR2004
+
+    def test_user_rating_scale_type_matches_config_when_scales_are_same(  # noqa: PLR0913
+        self, rf, user, book_club, book, book_club_config, membership
+    ):
+        """Test that user_rating_scale_type matches when rating and config scales are same."""
+        # Both club and rating use /5 scale
+        book_club.current_book = book
+        book_club.save()
+        BookClubRating.objects.create(
+            book_club=book_club,
+            book=book,
+            rated_by_user=user,
+            rating=4.0,
+            rating_scale=BookClubRating.RatingScale.FIVE_STAR,
+        )
+        book_club_config.rating_scale_type = BookClubConfiguration.RatingScaleType.FIVE_STAR
+        book_club_config.save()
+
+        request = rf.get("/")
+        request.user = user
+        context = book_club.get_detail_context(request, membership)
+
+        assert context["user_rating_scale_type"] == BookClubConfiguration.RatingScaleType.FIVE_STAR
+        assert context["rate_form"].initial["rating"] == 4.0  # noqa: PLR2004
