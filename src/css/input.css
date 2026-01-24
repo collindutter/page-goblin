@@ -6,6 +6,38 @@
   themes: emerald --default, light, dim;
 }
 
+@plugin "daisyui/theme" {
+  name: "goblin-light";
+  default: true;
+  color-scheme: light;
+
+  --color-base-100: oklch(0.97 0.04 95);        /* #fff5d0 cream */
+  --color-base-200: oklch(0.93 0.04 95);        /* darker cream */
+  --color-base-300: oklch(0.89 0.04 95);        /* hover states */
+  --color-base-content: oklch(0 0 0);           /* #000000 black */
+
+  --color-primary: oklch(0.64 0.12 165);        /* #43aa8b green */
+  --color-primary-content: oklch(1 0 0);        /* white */
+
+  --color-secondary: oklch(0.50 0.08 165);      /* darker green */
+  --color-secondary-content: oklch(1 0 0);
+
+  --color-accent: oklch(0.68 0.19 25);          /* #ff6f59 coral */
+  --color-accent-content: oklch(1 0 0);
+
+  --color-neutral: oklch(0.30 0.02 45);
+  --color-neutral-content: oklch(0.97 0.04 95);
+
+  --color-info: oklch(0.70 0.15 240);
+  --color-info-content: oklch(0 0 0);
+  --color-success: oklch(0.64 0.12 165);
+  --color-success-content: oklch(1 0 0);
+  --color-warning: oklch(0.80 0.15 85);
+  --color-warning-content: oklch(0 0 0);
+  --color-error: oklch(0.60 0.20 25);
+  --color-error-content: oklch(1 0 0);
+}
+
 @layer components {
   #content a:not(.btn) {
     @apply link;
