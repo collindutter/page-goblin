@@ -6,8 +6,14 @@
             <div class="max-w-md">
                 {% if not user.is_authenticated %}
                     <div class="flex gap-2 justify-center items-center mx-auto">
-                        <img src="{% static 'images/logo-icon.png' %}" alt="" />
-                        <img src="{% static 'images/wordmark.png' %}" alt="PageGoblin.club" />
+                        <img src="{% static 'images/logo-icon.png' %}"
+                             alt=""
+                             width="64"
+                             height="64" />
+                        <img src="{% static 'images/wordmark.png' %}"
+                             alt="PageGoblin.club"
+                             width="200"
+                             height="64" />
                     </div>
                 {% endif %}
                 <h1 class="text-5xl font-bold">404</h1>
