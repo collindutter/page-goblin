@@ -1204,7 +1204,17 @@ class Command(BaseCommand):
         # 2. Members vote on the poll
         self._create_votes_for_poll(poll, members, voting_type)
 
-        # 3. Set winner as current book (after poll closes)
+        # 3. Set poll status based on dates
+        now = timezone.now()
+        opens_date = poll_closes_date - timedelta(days=1)  # Same logic as _create_poll
+        if poll_closes_date < now:
+            poll.status = BookClubPoll.Status.CLOSED
+            poll.save(update_fields=["status"])
+        elif opens_date < now:
+            poll.status = BookClubPoll.Status.ACTIVE
+            poll.save(update_fields=["status"])
+
+        # 4. Set winner as current book (after poll closes)
         winner_option = poll.calculate_winner()
         if winner_option:
             book_club.set_current_book(
@@ -1213,7 +1223,7 @@ class Command(BaseCommand):
                 poll=poll,
             )
 
-            # 4. Schedule meeting 2-3 weeks after poll closes (rounded to 15-min)
+            # 5. Schedule meeting 2-3 weeks after poll closes (rounded to 15-min)
             meeting_date = _round_to_15_minutes(poll_closes_date + timedelta(days=random.randint(14, 21)))  # noqa: S311
             meeting = self._create_meeting(
                 book_club=book_club,
@@ -1222,7 +1232,7 @@ class Command(BaseCommand):
                 meeting_date=meeting_date,
             )
 
-            # 5. Add ratings after the meeting (if it's in the past)
+            # 6. Add ratings after the meeting (if it's in the past)
             if meeting_date < timezone.now():
                 self._create_ratings_for_meeting(
                     meeting,
