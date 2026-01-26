@@ -296,6 +296,10 @@ LOGIN_REDIRECT_URL = "/"
 ACCOUNT_SIGNUP_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 
+# Django Guardian settings
+# Render 404 template instead of blank response when object permissions fail.
+GUARDIAN_RENDER_404 = True
+
 # Form rendering
 
 
