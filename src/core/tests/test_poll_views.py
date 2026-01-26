@@ -34,11 +34,11 @@ class TestPollCreateView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_admin(self, client, other_user, book_club, other_membership):
-        """Test non-admin gets 403 Forbidden."""
+        """Test non-admin member gets 403 Forbidden (lacks manage_polls permission)."""
         client.force_login(other_user)
         url = reverse("poll_create", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.FORBIDDEN
 
     def test_post_admin(self, client, user, book_club):
         """Test admin can submit create poll form."""
@@ -78,7 +78,7 @@ class TestPollListView:
         client.force_login(other_user)
         url = reverse("poll_list", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -104,7 +104,7 @@ class TestPollDetailView:
         client.force_login(other_user)
         url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -130,7 +130,7 @@ class TestPollManageView:
         client.force_login(other_user)
         url = reverse("poll_manage", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 # ============================================================================
@@ -161,7 +161,7 @@ class TestPollSelectSuggestersView:
         client.force_login(other_user)
         url = reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
     def test_post_admin(self, client, user, book_club, poll):
         """Test admin can submit select suggesters form."""
@@ -194,7 +194,7 @@ class TestPollToggleSelectionModeView:
         client.force_login(other_user)
         url = reverse("poll_toggle_selection_mode", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.patch(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -226,7 +226,7 @@ class TestPollSuggesterToggleView:
             "poll_suggester_toggle", kwargs={"book_club_id": book_club.id, "poll_id": poll.id, "user_id": str(user.id)}
         )
         response = client.patch(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -305,7 +305,7 @@ class TestEditPollOptionView:
             "edit_poll_option", kwargs={"book_club_id": book_club.id, "poll_id": poll.id, "option_id": poll_option.id}
         )
         response = client.post(url, data={"title": "Updated Title"})
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -402,7 +402,7 @@ class TestPollFinalizeView:
         client.force_login(other_user)
         url = reverse("poll_finalize", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.post(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -428,7 +428,7 @@ class TestPollCancelView:
         client.force_login(other_user)
         url = reverse("poll_cancel", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.post(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -547,7 +547,7 @@ class TestPollCloseEarlyView:
         client.force_login(other_user)
         url = reverse("poll_close_early", kwargs={"book_club_id": book_club.id, "poll_id": active_poll.id})
         response = client.post(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 # ============================================================================

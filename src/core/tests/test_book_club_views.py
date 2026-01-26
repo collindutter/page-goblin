@@ -53,11 +53,11 @@ class TestBookClubDetailView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_member(self, client, other_user, book_club):
-        """Test non-member gets 403 Forbidden or 302 redirect."""
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("book_club_detail", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
     def test_post_admin(self, client, user, book_club):
         """Test admin can POST to book club detail."""
@@ -150,11 +150,11 @@ class TestBookClubMembersView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_member(self, client, other_user, book_club):
-        """Test non-member gets 403 Forbidden or 302 redirect."""
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("book_club_members", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -175,12 +175,12 @@ class TestGrantAdminView:
         response = client.patch(url)
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND)
 
-    def test_patch_non_admin(self, client, other_user, book_club, membership):
-        """Test non-admin cannot grant admin rights."""
+    def test_patch_non_member(self, client, other_user, book_club, membership):
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("grant_admin", kwargs={"book_club_id": book_club.id, "membership_id": membership.id})
         response = client.patch(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -201,12 +201,12 @@ class TestRemoveAdminView:
         response = client.patch(url)
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND, HTTPStatus.BAD_REQUEST)
 
-    def test_patch_non_admin(self, client, other_user, book_club, membership):
-        """Test non-admin cannot remove admin rights."""
+    def test_patch_non_member(self, client, other_user, book_club, membership):
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("remove_admin", kwargs={"book_club_id": book_club.id, "membership_id": membership.id})
         response = client.patch(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -231,12 +231,12 @@ class TestUpdateMemberStatusView:
         response = client.post(url, data={"status": "good_standing"})
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND)
 
-    def test_post_non_admin(self, client, other_user, book_club, membership):
-        """Test non-admin cannot update member status."""
+    def test_post_non_member(self, client, other_user, book_club, membership):
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("update_member_status", kwargs={"book_club_id": book_club.id, "membership_id": membership.id})
         response = client.post(url, data={"status": "good_standing"})
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -257,12 +257,12 @@ class TestRemoveMemberView:
         response = client.delete(url)
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND)
 
-    def test_delete_non_admin(self, client, other_user, book_club, membership):
-        """Test non-admin cannot remove a member."""
+    def test_delete_non_member(self, client, other_user, book_club, membership):
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("remove_member", kwargs={"book_club_id": book_club.id, "membership_id": membership.id})
         response = client.delete(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 # ============================================================================
@@ -289,11 +289,11 @@ class TestBookClubBooksListView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_member(self, client, other_user, book_club):
-        """Test non-member gets 403 Forbidden or 302 redirect."""
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("book_club_books_list", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -315,11 +315,11 @@ class TestBookAddView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_admin(self, client, other_user, book_club, other_membership):
-        """Test non-admin gets 403 Forbidden or 302 redirect."""
+        """Test non-admin member gets 404 Not Found (lacks manage permission)."""
         client.force_login(other_user)
         url = reverse("book_add", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
     def test_post_admin(self, client, user, book_club):
         """Test admin can submit add book form."""
@@ -355,11 +355,11 @@ class TestBookDetailView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_member(self, client, other_user, book_club, book):
-        """Test non-member gets 403 Forbidden or 302 redirect."""
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("book_detail", kwargs={"book_club_id": book_club.id, "book_id": book.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 # ============================================================================
@@ -478,11 +478,11 @@ class TestRotationResetView:
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND, HTTPStatus.BAD_REQUEST)
 
     def test_post_non_admin(self, client, other_user, book_club, other_membership):
-        """Test non-admin cannot reset rotation."""
+        """Test non-admin member gets 404 Not Found (lacks manage permission)."""
         client.force_login(other_user)
         url = reverse("rotation_reset", kwargs={"book_club_id": book_club.id})
         response = client.post(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -505,12 +505,12 @@ class TestRotationRemoveMemberView:
         response = client.post(url)
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND, HTTPStatus.BAD_REQUEST)
 
-    def test_post_non_admin(self, client, other_user, book_club, membership):
-        """Test non-admin cannot remove member from rotation."""
+    def test_post_non_member(self, client, other_user, book_club, membership):
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("rotation_remove_member", kwargs={"book_club_id": book_club.id, "membership_id": membership.id})
         response = client.post(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -535,14 +535,14 @@ class TestRotationMembershipUpdateView:
         response = client.patch(url)
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND, HTTPStatus.BAD_REQUEST)
 
-    def test_patch_non_admin(self, client, other_user, book_club, membership):
-        """Test non-admin cannot update rotation membership."""
+    def test_patch_non_member(self, client, other_user, book_club, membership):
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse(
             "rotation_membership_update", kwargs={"book_club_id": book_club.id, "membership_id": membership.id}
         )
         response = client.patch(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 # ============================================================================
@@ -569,8 +569,8 @@ class TestActivityListView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_member(self, client, other_user, book_club):
-        """Test non-member gets 403 Forbidden or 302 redirect."""
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("activity_list", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
