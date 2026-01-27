@@ -31,11 +31,11 @@ class TestMeetingListView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_member(self, client, other_user, book_club):
-        """Test non-member gets 403 Forbidden."""
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("meeting_list", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -57,11 +57,11 @@ class TestMeetingCreateView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_admin(self, client, other_user, book_club, other_membership):
-        """Test non-admin gets 403 Forbidden."""
+        """Test non-admin member gets 404 Not Found (lacks manage permission)."""
         client.force_login(other_user)
         url = reverse("meeting_create", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
     def test_post_admin(self, client, user, book_club, meeting_proposal):
         """Test admin can submit create meeting form."""
@@ -97,11 +97,11 @@ class TestMeetingIcsDownloadView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_member(self, client, other_user, book_club, upcoming_meeting):
-        """Test non-member gets 403 Forbidden."""
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("meeting_ics_download", kwargs={"book_club_id": book_club.id, "meeting_id": upcoming_meeting.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 # ============================================================================
@@ -128,11 +128,11 @@ class TestMeetingProposalListView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_member(self, client, other_user, book_club):
-        """Test non-member gets 403 Forbidden."""
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse("meeting_proposal_list", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -201,13 +201,13 @@ class TestMeetingProposalDetailView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_member(self, client, other_user, book_club, meeting_proposal):
-        """Test non-member gets 403 Forbidden."""
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse(
             "meeting_proposal_detail", kwargs={"book_club_id": book_club.id, "proposal_id": meeting_proposal.id}
         )
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
     def test_delete_member(self, client, user, book_club, meeting_proposal):
         """Test member can delete proposal."""
@@ -242,13 +242,13 @@ class TestMeetingProposalManageView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_member(self, client, other_user, book_club, meeting_proposal):
-        """Test non-member gets 403 Forbidden."""
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse(
             "meeting_proposal_manage", kwargs={"book_club_id": book_club.id, "proposal_id": meeting_proposal.id}
         )
         response = client.get(url)
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 @pytest.mark.smoke
@@ -315,14 +315,14 @@ class TestMeetingProposalFinalizeView:
         response = client.post(url, data={"selected_datetime": "2025-12-25 19:00"})
         assert response.status_code in (HTTPStatus.OK, HTTPStatus.FOUND, HTTPStatus.BAD_REQUEST)
 
-    def test_post_non_admin(self, client, other_user, book_club, meeting_proposal):
-        """Test non-admin cannot finalize proposal."""
+    def test_post_non_member(self, client, other_user, book_club, meeting_proposal):
+        """Test non-member gets 404 Not Found."""
         client.force_login(other_user)
         url = reverse(
             "meeting_proposal_finalize", kwargs={"book_club_id": book_club.id, "proposal_id": meeting_proposal.id}
         )
         response = client.post(url, data={})
-        assert response.status_code in (HTTPStatus.FOUND, HTTPStatus.FORBIDDEN)
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 # ============================================================================
