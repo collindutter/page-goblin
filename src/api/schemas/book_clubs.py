@@ -18,6 +18,12 @@ class BookClubJoin(Schema):
     shortcode: str
 
 
+class BookClubUpdate(Schema):
+    """Input schema for updating a book club."""
+
+    name: str | None = None
+
+
 class BookClubOut(Schema):
     """Output schema for book club details."""
 

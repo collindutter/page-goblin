@@ -6,15 +6,17 @@ from django.http import HttpRequest
 from ninja import Router
 from ninja.errors import HttpError
 
-from api.permissions import require_membership
+from api.permissions import require_admin, require_membership
 from api.schemas.book_clubs import (
     BookClubCreate,
     BookClubJoin,
     BookClubListOut,
     BookClubOut,
+    BookClubUpdate,
     MembershipOut,
 )
 from core.models import BookClub, BookClubMembership
+from core.permissions import revoke_all_permissions
 
 router = Router(tags=["book-clubs"])
 
@@ -152,3 +154,110 @@ def list_book_club_members(request: HttpRequest, book_club_id: UUID) -> list[Mem
         )
         for m in memberships
     ]
+
+
+@router.patch("/{book_club_id}/", response=BookClubOut)
+@require_admin
+def update_book_club(request: HttpRequest, book_club_id: UUID, payload: BookClubUpdate) -> BookClubOut:  # noqa: ARG001
+    """Update book club settings.
+
+    Requires admin role in the book club.
+
+    Returns:
+        BookClubOut: The updated book club.
+    """
+    club = request.book_club  # type: ignore[attr-defined]
+
+    if payload.name is not None:
+        club.name = payload.name
+        club.save(update_fields=["name", "updated_at"])
+
+    return BookClubOut(
+        id=club.id,
+        name=club.name,
+        shortcode=club.shortcode,
+        club_picture_url=club.club_picture.url if club.club_picture else None,
+        current_book_id=club.current_book_id,
+        created_at=club.created_at,
+    )
+
+
+@router.delete("/{book_club_id}/", response={204: None})
+@require_admin
+def delete_book_club(request: HttpRequest, book_club_id: UUID) -> tuple[int, None]:  # noqa: ARG001
+    """Delete a book club.
+
+    Requires admin role in the book club.
+
+    Returns:
+        204: No content on success.
+    """
+    club = request.book_club  # type: ignore[attr-defined]
+    club.delete()
+    return 204, None
+
+
+@router.post("/{book_club_id}/leave/", response={204: None})
+@require_membership
+def leave_book_club(request: HttpRequest, book_club_id: UUID) -> tuple[int, None]:  # noqa: ARG001
+    """Leave a book club.
+
+    Returns:
+        204: No content on success.
+
+    Raises:
+        400: Cannot leave if you are the only admin.
+    """
+    club = request.book_club  # type: ignore[attr-defined]
+    membership = request.membership  # type: ignore[attr-defined]
+
+    # Check if user is the only admin
+    if membership.is_admin:
+        admin_count = BookClubMembership.objects.filter(
+            book_club=club,
+            role__role_type="admin",
+        ).count()
+        if admin_count == 1:
+            raise HttpError(400, "Cannot leave: you are the only admin. Transfer admin role first.")
+
+    # Remove permissions and delete membership
+    revoke_all_permissions(membership)
+    membership.delete()
+
+    return 204, None
+
+
+@router.delete("/{book_club_id}/members/{user_id}/", response={204: None})
+@require_admin
+def remove_member(request: HttpRequest, book_club_id: UUID, user_id: int) -> tuple[int, None]:  # noqa: ARG001
+    """Remove a member from the book club.
+
+    Requires admin role in the book club.
+
+    Returns:
+        204: No content on success.
+
+    Raises:
+        404: Member not found.
+        400: Cannot remove yourself or another admin.
+    """
+    club = request.book_club  # type: ignore[attr-defined]
+    user = request.auth
+
+    # Cannot remove yourself via this endpoint
+    if user.id == user_id:
+        raise HttpError(400, "Cannot remove yourself. Use the leave endpoint instead.")
+
+    membership = BookClubMembership.objects.filter(book_club=club, user_id=user_id).first()
+    if not membership:
+        raise HttpError(404, "Member not found")
+
+    # Cannot remove another admin
+    if membership.is_admin:
+        raise HttpError(400, "Cannot remove another admin")
+
+    # Remove permissions and delete membership
+    revoke_all_permissions(membership)
+    membership.delete()
+
+    return 204, None
