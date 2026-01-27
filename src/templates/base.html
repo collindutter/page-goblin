@@ -1,5 +1,6 @@
 {% load static %}
 {% load compress %}
+{% load pwa %}
 <!DOCTYPE html>
 <html lang="en">
     <head>
@@ -46,6 +47,7 @@
             <meta name="twitter:image:alt" content="PageGoblin.club logo" />
         {% endblock %}
         {% block extra_head %}{% endblock %}
+        {% progressive_web_app_meta %}
         <script type="module"
                 async
                 src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.0-RC.7/bundles/datastar.js"></script>
