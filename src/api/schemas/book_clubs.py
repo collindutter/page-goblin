@@ -12,6 +12,12 @@ class BookClubCreate(Schema):
     name: str
 
 
+class BookClubJoin(Schema):
+    """Input schema for joining a book club."""
+
+    shortcode: str
+
+
 class BookClubOut(Schema):
     """Output schema for book club details."""
 
