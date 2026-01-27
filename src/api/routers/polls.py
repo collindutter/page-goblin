@@ -132,7 +132,7 @@ def submit_vote(
     if not poll:
         raise HttpError(404, "Poll not found")
 
-    if not poll.is_open:
+    if not poll.is_active():
         raise HttpError(400, "Poll is not open for voting")
 
     if poll.has_user_voted(user):
@@ -225,7 +225,7 @@ def delete_my_vote(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> t
     if not poll:
         raise HttpError(404, "Poll not found")
 
-    if not poll.is_open:
+    if not poll.is_active():
         raise HttpError(400, "Cannot delete vote: poll is not open for voting")
 
     vote = BookClubPollVote.objects.filter(poll=poll, user=user).first()

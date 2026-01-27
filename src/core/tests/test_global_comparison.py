@@ -100,10 +100,10 @@ class TestGlobalBookRankingManager:
 
         rankings = GlobalBookRanking.objects.get_user_ranking(user)
 
-        assert len(rankings) == 2  # noqa: PLR2004
+        assert len(rankings) == 2
         assert rankings[0].position == 1
         assert rankings[0].book == second_book
-        assert rankings[1].position == 2  # noqa: PLR2004
+        assert rankings[1].position == 2
         assert rankings[1].book == book
 
     def test_rebuild_from_comparisons_single_comparison(self, user, book, second_book):
@@ -112,7 +112,7 @@ class TestGlobalBookRankingManager:
 
         rankings = GlobalBookRanking.objects.rebuild_from_comparisons(user)
 
-        assert len(rankings) == 2  # noqa: PLR2004
+        assert len(rankings) == 2
         assert rankings[0].book == book  # Winner should be first
         assert rankings[1].book == second_book
 
@@ -129,7 +129,7 @@ class TestGlobalBookRankingManager:
 
         rankings = GlobalBookRanking.objects.rebuild_from_comparisons(user)
 
-        assert len(rankings) == 3  # noqa: PLR2004
+        assert len(rankings) == 3
         assert rankings[0].book == book_a
         assert rankings[1].book == book_b
         assert rankings[2].book == book_c
@@ -144,7 +144,7 @@ class TestGlobalBookRankingManager:
 
         rankings = GlobalBookRanking.objects.rebuild_from_comparisons(user)
 
-        assert len(rankings) == 2  # noqa: PLR2004
+        assert len(rankings) == 2
         assert rankings[0].book == second_book  # New winner should be first
 
 
@@ -156,14 +156,14 @@ class TestGlobalBookRankingDerivedScore:
         """Test that a single book gets score of 10."""
         ranking = GlobalBookRanking.objects.create(user=user, book=book, position=1)
 
-        assert ranking.derived_score == 10.0  # noqa: PLR2004
+        assert ranking.derived_score == 10.0
 
     def test_first_of_two_gets_max_score(self, user, book, second_book):
         """Test that first of two books gets score of 10."""
         ranking1 = GlobalBookRanking.objects.create(user=user, book=book, position=1)
         GlobalBookRanking.objects.create(user=user, book=second_book, position=2)
 
-        assert ranking1.derived_score == 10.0  # noqa: PLR2004
+        assert ranking1.derived_score == 10.0
 
     def test_last_of_two_gets_min_score(self, user, book, second_book):
         """Test that last of two books gets score of 0."""
@@ -183,7 +183,7 @@ class TestGlobalBookRankingDerivedScore:
         GlobalBookRanking.objects.create(user=user, book=book_c, position=3)
 
         # Middle of 3 = (3-2)/(3-1) * 10 = 0.5 * 10 = 5.0
-        assert ranking_b.derived_score == 5.0  # noqa: PLR2004
+        assert ranking_b.derived_score == 5.0
 
 
 # ============================================================================
@@ -287,7 +287,7 @@ class TestGlobalComparisonSession:
 
         position = session.get_final_position()
 
-        assert position == 3  # noqa: PLR2004 - low + 1 = 2 + 1 = 3
+        assert position == 3
 
 
 # ============================================================================
@@ -472,7 +472,7 @@ class TestGlobalUserRankingView:
 
         assert response.status_code == HTTPStatus.OK
         rankings = response.context["rankings"]
-        assert len(rankings) == 2  # noqa: PLR2004
+        assert len(rankings) == 2
         assert rankings[0].book == book
         assert rankings[1].book == second_book
 

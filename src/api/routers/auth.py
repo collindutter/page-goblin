@@ -3,6 +3,7 @@
 from django.contrib.auth import authenticate
 from django.http import HttpRequest
 from ninja import Router
+from ninja.errors import HttpError
 from ninja_jwt.tokens import AccessToken, RefreshToken
 
 from api.schemas.auth import (
@@ -29,7 +30,7 @@ def obtain_token_pair(request: HttpRequest, payload: TokenObtainPairInput) -> To
     """
     user = authenticate(request, username=payload.username, password=payload.password)
     if user is None:
-        return request.api.create_response(request, {"detail": "Invalid credentials"}, status=401)  # type: ignore[return-value]
+        raise HttpError(401, "Invalid credentials")
 
     refresh = RefreshToken.for_user(user)
     return TokenObtainPairOutput(
@@ -39,7 +40,7 @@ def obtain_token_pair(request: HttpRequest, payload: TokenObtainPairInput) -> To
 
 
 @router.post("/token/refresh/", response=TokenRefreshOutput, auth=None)
-def refresh_token(request: HttpRequest, payload: TokenRefreshInput) -> TokenRefreshOutput:
+def refresh_token(request: HttpRequest, payload: TokenRefreshInput) -> TokenRefreshOutput:  # noqa: ARG001
     """Refresh an access token using a refresh token.
 
     Returns:
@@ -52,7 +53,7 @@ def refresh_token(request: HttpRequest, payload: TokenRefreshInput) -> TokenRefr
         refresh = RefreshToken(payload.refresh)
         return TokenRefreshOutput(access=str(refresh.access_token))
     except Exception:  # noqa: BLE001
-        return request.api.create_response(request, {"detail": "Invalid or expired refresh token"}, status=401)  # type: ignore[return-value]
+        raise HttpError(401, "Invalid or expired refresh token") from None
 
 
 @router.post("/token/verify/", response=TokenVerifyOutput, auth=None)
@@ -66,4 +67,4 @@ def verify_token(request: HttpRequest, payload: TokenVerifyInput) -> TokenVerify
         AccessToken(payload.token)
         return TokenVerifyOutput(valid=True)
     except Exception:  # noqa: BLE001
-        return TokenVerifyOutput(valid=False)
+        raise HttpError(401, "Invalid token") from None
