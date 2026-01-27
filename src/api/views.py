@@ -2,14 +2,15 @@
 
 from typing import ClassVar
 
+from django.db.models import QuerySet
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from api.serializers import RegisterSerializer, UserSerializer
-from core.models import User
+from api.serializers import BookClubListSerializer, RegisterSerializer, UserSerializer
+from core.models import BookClub, User
 
 
 class RegisterView(generics.CreateAPIView):
@@ -47,3 +48,14 @@ class CurrentUserView(generics.RetrieveAPIView):
     def get_object(self) -> User:
         """Return the current user."""
         return self.request.user  # type: ignore[return-value]
+
+
+class BookClubListView(generics.ListAPIView):
+    """List book clubs for the authenticated user."""
+
+    serializer_class = BookClubListSerializer
+    permission_classes: ClassVar = [IsAuthenticated]
+
+    def get_queryset(self) -> QuerySet[BookClub]:  # type: ignore[override]
+        """Return book clubs the user is a member of."""
+        return BookClub.objects.filter(members=self.request.user).select_related("current_book")
