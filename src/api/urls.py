@@ -3,7 +3,7 @@
 from django.urls import URLPattern, URLResolver, path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from api.views import BookClubListView, CurrentUserView, RegisterView
+from api.views import BookClubDetailView, BookClubListView, CurrentUserView, RegisterView
 
 urlpatterns: list[URLPattern | URLResolver] = [
     # Auth - JWT token endpoints
@@ -13,4 +13,5 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("auth/user/", CurrentUserView.as_view(), name="api_current_user"),
     # Book Clubs
     path("book-clubs/", BookClubListView.as_view(), name="api_book_club_list"),
+    path("book-clubs/<uuid:pk>/", BookClubDetailView.as_view(), name="api_book_club_detail"),
 ]
