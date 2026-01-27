@@ -96,6 +96,8 @@ INSTALLED_APPS = [
     "health_check.contrib.migrations",
     "health_check.contrib.db_heartbeat",
     "health_check.contrib.mail",
+    "rest_framework",
+    "rest_framework_simplejwt",
     # django
     "django.contrib.admin",
     "django.contrib.auth",
