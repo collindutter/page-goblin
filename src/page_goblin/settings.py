@@ -96,6 +96,7 @@ INSTALLED_APPS = [
     "health_check.contrib.migrations",
     "health_check.contrib.db_heartbeat",
     "health_check.contrib.mail",
+    "pwa",
     # django
     "django.contrib.admin",
     "django.contrib.auth",
@@ -414,3 +415,25 @@ sentry_sdk.init(
     # run the profiler on when there is an active transaction
     profile_lifecycle="trace",
 )
+
+# Progressive Web App (PWA) Configuration
+# https://github.com/silviolleite/django-pwa
+
+PWA_APP_NAME = "Page Goblin"
+PWA_APP_DESCRIPTION = "Manage your book club with ease - organize meetings, vote on books, track reading progress"
+PWA_APP_THEME_COLOR = "#1f2937"
+PWA_APP_BACKGROUND_COLOR = "#ffffff"
+PWA_APP_DISPLAY = "standalone"
+PWA_APP_SCOPE = "/"
+PWA_APP_START_URL = "/"
+PWA_APP_ORIENTATION = "any"
+PWA_APP_STATUS_BAR_COLOR = "default"
+PWA_APP_ICONS = [
+    {"src": "/static/images/pwa-icon-192.png", "sizes": "192x192"},
+    {"src": "/static/images/pwa-icon-512.png", "sizes": "512x512"},
+]
+PWA_APP_ICONS_APPLE = [
+    {"src": "/static/images/pwa-icon-192.png", "sizes": "192x192"},
+]
+PWA_APP_DIR = "ltr"
+PWA_APP_LANG = "en-US"
