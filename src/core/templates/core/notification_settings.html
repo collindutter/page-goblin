@@ -1,0 +1,36 @@
+{% extends "core/base_manage_profile.html" %}
+{% load webpush_notifications %}
+{% block content %}
+    <div class="flex flex-col gap-6">
+        <div class="flex flex-col gap-3">
+            <h2 class="heading-section">Push Notifications</h2>
+            <p class="text-base-content/70">
+                Get notified when new polls are created, meetings are scheduled, or other important updates happen in your book clubs.
+            </p>
+        </div>
+        <div class="card bg-base-200">
+            <div class="card-body">
+                <h3 class="card-title">
+                    <i class="fa-solid fa-bell"></i>
+                    Browser Notifications
+                </h3>
+                <p class="text-sm text-base-content/70">
+                    Subscribe to receive push notifications in this browser. You'll need to allow notifications when prompted.
+                </p>
+                <div class="mt-4 card-actions">{% webpush_button with_class="btn btn-primary" %}</div>
+            </div>
+        </div>
+        <div class="alert alert-info">
+            <i class="fa-solid fa-circle-info fa-lg"></i>
+            <div>
+                <p class="font-medium">How it works</p>
+                <ul class="mt-1 text-sm list-disc list-inside">
+                    <li>Click the button above to subscribe to notifications</li>
+                    <li>Allow notifications when your browser prompts you</li>
+                    <li>You'll receive alerts for new polls, meetings, and updates</li>
+                    <li>You can unsubscribe at any time by clicking the button again</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+{% endblock content %}

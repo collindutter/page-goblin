@@ -63,6 +63,7 @@ from core.views.home import (
     feedback_view,
     global_activity_list_view,
     index_view,
+    notification_settings_view,
     profile_view,
     user_ratings_view,
 )
@@ -104,6 +105,7 @@ urlpatterns = [
     path("dashboard/manage/", dashboard_manage_view, name="dashboard_manage"),
     path("dashboard/reset-order/", dashboard_reset_order_view, name="dashboard_reset_order"),
     path("accounts/profile/", profile_view, name="account_profile"),
+    path("accounts/notifications/", notification_settings_view, name="account_notifications"),
     path("my-ratings/", user_ratings_view, name="user_ratings"),
     path("activities/", global_activity_list_view, name="global_activity_list"),
     path("feedback/", feedback_view, name="feedback"),
