@@ -441,6 +441,7 @@ PWA_APP_ICONS_APPLE = [
 ]
 PWA_APP_DIR = "ltr"
 PWA_APP_LANG = "en-US"
+PWA_SERVICE_WORKER_PATH = BASE_DIR / "static" / "serviceworker.js"
 
 # Web Push Notifications Configuration
 # https://github.com/safwanrahman/django-webpush
