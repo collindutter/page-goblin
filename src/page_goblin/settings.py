@@ -108,6 +108,7 @@ INSTALLED_APPS = [
     "django.contrib.humanize",
     "django.forms",
     # 1p
+    "api",
     "core",
     "demo",
 ]
