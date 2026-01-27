@@ -5,6 +5,7 @@ from ninja import NinjaAPI
 from ninja.errors import ValidationError as NinjaValidationError
 
 from api.auth import JWTAuth
+from api.routers.auth import router as auth_router
 
 api = NinjaAPI(
     title="Page Goblin API",
@@ -13,6 +14,9 @@ api = NinjaAPI(
     auth=JWTAuth(),
     urls_namespace="api",
 )
+
+# Register routers
+api.add_router("/auth", auth_router)
 
 
 @api.exception_handler(Http404)
