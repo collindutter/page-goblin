@@ -74,6 +74,7 @@ DEMO_REDIS_URL = env("DEMO_REDIS_URL")
 
 INSTALLED_APPS = [
     # 3p
+    "corsheaders",
     "django_http_compression",
     "daphne",
     "django_browser_reload",
@@ -112,6 +113,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "servestatic.middleware.ServeStaticMiddleware",
     "django_http_compression.middleware.HttpCompressionMiddleware",
@@ -429,3 +431,7 @@ NINJA_JWT = {
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
 }
+
+# CORS settings for mobile app
+# https://github.com/adamchainz/django-cors-headers
+CORS_ALLOW_ALL_ORIGINS = DEBUG
