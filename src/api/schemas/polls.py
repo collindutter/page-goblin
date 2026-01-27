@@ -75,3 +75,19 @@ class VoteOut(Schema):
     poll_id: UUID
     created_at: datetime
     options: list[VoteOptionOut]
+
+
+class PollCreateIn(Schema):
+    """Input schema for creating a poll."""
+
+    title: str = ""
+    voting_type: str = "standard"
+    poll_opens_at: datetime
+    poll_closes_at: datetime
+
+
+class PollOptionAddIn(Schema):
+    """Input schema for adding a book option to a poll."""
+
+    book_title: str
+    book_author: str
