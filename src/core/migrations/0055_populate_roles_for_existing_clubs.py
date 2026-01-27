@@ -128,6 +128,7 @@ def reverse_create_roles(apps, schema_editor):
 class Migration(migrations.Migration):
     dependencies = [
         ("core", "0054_bookclubrole_bookclubmembership_role"),
+        ("guardian", "0002_generic_permissions_index"),
     ]
 
     operations = [

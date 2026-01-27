@@ -11,6 +11,11 @@ def create_manager_roles_and_assign_permissions(apps, schema_editor):
     2. Assign new granular permissions to admin and manager groups
     """
     BookClub = apps.get_model("core", "BookClub")
+
+    # On a fresh database, there are no book clubs to migrate, so exit early
+    if not BookClub.objects.exists():
+        return
+
     BookClubRole = apps.get_model("core", "BookClubRole")
     Group = apps.get_model("auth", "Group")
     Permission = apps.get_model("auth", "Permission")
@@ -144,6 +149,7 @@ def reverse_create_manager_roles(apps, schema_editor):
 class Migration(migrations.Migration):
     dependencies = [
         ("core", "0058_alter_bookclub_options_alter_bookclubrole_role_type"),
+        ("guardian", "0002_generic_permissions_index"),
     ]
 
     operations = [
