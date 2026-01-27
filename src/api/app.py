@@ -7,6 +7,7 @@ from ninja.errors import ValidationError as NinjaValidationError
 from api.auth import JWTAuth
 from api.routers.auth import router as auth_router
 from api.routers.book_clubs import router as book_clubs_router
+from api.routers.polls import router as polls_router
 from api.routers.users import router as users_router
 
 api = NinjaAPI(
@@ -21,6 +22,7 @@ api = NinjaAPI(
 api.add_router("/auth", auth_router)
 api.add_router("/users", users_router)
 api.add_router("/book-clubs", book_clubs_router)
+api.add_router("/book-clubs", polls_router)
 
 
 @api.exception_handler(Http404)

@@ -1,0 +1,54 @@
+"""Poll schemas for API request/response models."""
+
+from datetime import datetime
+from uuid import UUID
+
+from ninja import Schema
+
+
+class BookOut(Schema):
+    """Output schema for a book in a poll option."""
+
+    id: UUID
+    title: str
+    author: str
+    cover_url_small: str | None
+    cover_url_medium: str | None
+
+
+class PollOptionOut(Schema):
+    """Output schema for a poll option."""
+
+    id: UUID
+    book: BookOut
+    option_index: int
+    added_by_username: str | None
+    vote_count: int
+
+
+class PollOut(Schema):
+    """Output schema for poll details."""
+
+    id: UUID
+    title: str
+    voting_type: str
+    status: str
+    poll_opens_at: datetime
+    poll_closes_at: datetime
+    created_at: datetime
+    owned_by_username: str
+
+
+class PollDetailOut(Schema):
+    """Output schema for poll with options."""
+
+    id: UUID
+    title: str
+    voting_type: str
+    status: str
+    poll_opens_at: datetime
+    poll_closes_at: datetime
+    created_at: datetime
+    owned_by_username: str
+    options: list[PollOptionOut]
+    user_has_voted: bool
