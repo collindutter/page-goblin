@@ -10,6 +10,12 @@
                        class="tab whitespace-nowrap {% if request.path == profile_url_ %}tab-active{% endif %}"
                        href="{{ profile_url_ }}">Profile</a>
                 {% endif %}
+                {% url 'account_notifications' as notifications_url_ %}
+                {% if notifications_url_ %}
+                    <a role="tab"
+                       class="tab whitespace-nowrap {% if request.path == notifications_url_ %}tab-active{% endif %}"
+                       href="{{ notifications_url_ }}">Notifications</a>
+                {% endif %}
                 {% url 'account_email' as email_url_ %}
                 {% if email_url_ %}
                     <a role="tab"

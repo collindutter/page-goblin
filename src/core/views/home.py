@@ -574,3 +574,13 @@ def feedback_view(request: HttpRequest) -> TemplateResponse:
 
     # GET request
     return TemplateResponse(request, "core/feedback.html", {"form": UserFeedbackForm()})
+
+
+@require_GET
+@login_required
+def notification_settings_view(request: HttpRequest) -> TemplateResponse:
+    """Render the notification settings page for push notification subscription.
+
+    Displays the webpush subscription button and current subscription status.
+    """
+    return TemplateResponse(request, "core/notification_settings.html", {})
