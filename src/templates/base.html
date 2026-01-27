@@ -1,6 +1,7 @@
 {% load static %}
 {% load compress %}
 {% load pwa %}
+{% load webpush_notifications %}
 <!DOCTYPE html>
 <html lang="en">
     <head>
@@ -48,6 +49,7 @@
         {% endblock %}
         {% block extra_head %}{% endblock %}
         {% progressive_web_app_meta %}
+        {% webpush_header %}
         <script type="module"
                 async
                 src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.0-RC.7/bundles/datastar.js"></script>
