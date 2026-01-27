@@ -398,6 +398,24 @@ def _get_git_commit_sha() -> str:
 GIT_COMMIT_SHA = _get_git_commit_sha()
 
 
+# Django REST Framework
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+}
+
+# Simple JWT
+SIMPLE_JWT = {
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "USER_ID_FIELD": "id",
+    "USER_ID_CLAIM": "user_id",
+}
+
+
 # Sentry error tracking
 sentry_sdk.init(
     dsn=env("SENTRY_DSN"),  # pyright: ignore[reportArgumentType]
