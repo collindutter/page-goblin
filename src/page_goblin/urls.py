@@ -5,10 +5,13 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from api.app import api
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("__reload__/", include("django_browser_reload.urls")),
     path("ht/", include("health_check.urls")),
+    path("api/v1/", api.urls),
     path("", include("core.urls")),
     path("accounts/", include("allauth.urls")),
     *static(settings.STATIC_URL, document_root=settings.STATIC_ROOT),
