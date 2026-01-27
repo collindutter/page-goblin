@@ -36,6 +36,7 @@ dependencies = [
   "httpx>=0.28.0",
   "redis>=7.1.0",
   "django-pwa>=1.1.0",
+  "django-webpush>=0.3.4",
 ]
 
 

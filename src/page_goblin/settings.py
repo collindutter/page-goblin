@@ -48,6 +48,9 @@ env = environ.Env(
     FEEDBACK_RECIPIENT_EMAILS=(list, ["ethan.harlig@gmail.com", "collindutter@gmail.com"]),
     SITE_URL=(str, "http://localhost:8000"),
     DEMO_REDIS_URL=(str, "redis://localhost:6379/0"),
+    VAPID_PUBLIC_KEY=(str, ""),
+    VAPID_PRIVATE_KEY=(str, ""),
+    VAPID_ADMIN_EMAIL=(str, "admin@pagegoblin.club"),
 )
 
 # Read .env file
@@ -97,6 +100,7 @@ INSTALLED_APPS = [
     "health_check.contrib.db_heartbeat",
     "health_check.contrib.mail",
     "pwa",
+    "webpush",
     # django
     "django.contrib.admin",
     "django.contrib.auth",
@@ -437,3 +441,13 @@ PWA_APP_ICONS_APPLE = [
 ]
 PWA_APP_DIR = "ltr"
 PWA_APP_LANG = "en-US"
+
+# Web Push Notifications Configuration
+# https://github.com/safwanrahman/django-webpush
+# Generate VAPID keys with: python manage.py webpush_generate_vapid_keypair
+
+WEBPUSH_SETTINGS = {
+    "VAPID_PUBLIC_KEY": env("VAPID_PUBLIC_KEY"),
+    "VAPID_PRIVATE_KEY": env("VAPID_PRIVATE_KEY"),
+    "VAPID_ADMIN_EMAIL": env("VAPID_ADMIN_EMAIL"),
+}
