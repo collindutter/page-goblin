@@ -9,6 +9,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("__reload__/", include("django_browser_reload.urls")),
     path("ht/", include("health_check.urls")),
+    path("", include("pwa.urls")),  # PWA manifest and service worker
     path("", include("core.urls")),
     path("accounts/", include("allauth.urls")),
     *static(settings.STATIC_URL, document_root=settings.STATIC_ROOT),
