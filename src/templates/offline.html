@@ -1,0 +1,32 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="emerald">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <meta name="description" content="You are currently offline." />
+        <meta name="keywords" content="offline" />
+        <title>Offline - Page Goblin</title>
+        <link rel="icon"
+              type="image/png"
+              href="{% static 'images/logo-icon.png' %}">
+        <link rel="stylesheet" href="{% static 'src/output.css' %}" />
+    </head>
+    <body class="flex flex-col h-dvh bg-base-100">
+        <main class="flex flex-col flex-1 justify-center items-center p-8">
+            <div class="flex flex-col gap-6 items-center max-w-md text-center">
+                <i class="text-base-content/50 fa-solid fa-wifi-slash fa-4x"></i>
+                <h1 class="text-2xl font-bold">You're Offline</h1>
+                <p class="text-base-content/70">
+                    It looks like you've lost your internet connection.
+                    Please check your connection and try again.
+                </p>
+                <button class="btn btn-primary" onclick="window.location.reload()">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    Try Again
+                </button>
+            </div>
+        </main>
+    </body>
+</html>
