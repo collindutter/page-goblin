@@ -52,3 +52,26 @@ class PollDetailOut(Schema):
     owned_by_username: str
     options: list[PollOptionOut]
     user_has_voted: bool
+
+
+class VoteIn(Schema):
+    """Input schema for submitting a vote."""
+
+    option_ranks: dict[UUID, int]
+
+
+class VoteOptionOut(Schema):
+    """Output schema for a vote option."""
+
+    option_id: UUID
+    book_title: str
+    rank: int
+
+
+class VoteOut(Schema):
+    """Output schema for user's vote."""
+
+    id: UUID
+    poll_id: UUID
+    created_at: datetime
+    options: list[VoteOptionOut]
