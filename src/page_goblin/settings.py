@@ -296,11 +296,6 @@ LOGIN_REDIRECT_URL = "/"
 ACCOUNT_SIGNUP_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 
-# Django Guardian settings
-# Render 404 instead of redirecting to login when object permissions fail.
-# Prevents infinite redirect loops for authenticated users without access.
-GUARDIAN_RENDER_404 = True
-
 # Form rendering
 
 

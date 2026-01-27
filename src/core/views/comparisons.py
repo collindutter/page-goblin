@@ -11,8 +11,8 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
-from guardian.decorators import permission_required
 
+from core.decorators import permission_required
 from core.models import (
     Book,
     BookClub,
