@@ -1,3 +1,6 @@
+# Mobile app (React Native) - not needed for web deployment
+mobile/
+
 # Python
 .venv/
 __pycache__/
