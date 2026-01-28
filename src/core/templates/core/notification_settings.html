@@ -1,9 +1,5 @@
 {% extends "core/base_manage_profile.html" %}
-{% load webpush_notifications %}
-{% block extra_head %}
-    {{ block.super }}
-    {% webpush_header %}
-{% endblock extra_head %}
+{% load static %}
 {% block content %}
     <div class="flex flex-col gap-6">
         <div class="flex flex-col gap-3">
@@ -21,7 +17,30 @@
                 <p class="text-sm text-base-content/70">
                     Subscribe to receive push notifications in this browser. You'll need to allow notifications when prompted.
                 </p>
-                <div class="mt-4 card-actions">{% webpush_button with_class="btn btn-primary" %}</div>
+                <div id="push-ios-notice" class="hidden mt-4 alert alert-warning">
+                    <i class="fa-solid fa-mobile-screen fa-lg"></i>
+                    <div>
+                        <p class="font-medium">Install App First</p>
+                        <p class="text-sm">
+                            On iOS, push notifications only work when the app is installed to your Home Screen.
+                            Tap the Share button <i class="fa-solid fa-arrow-up-from-bracket"></i> and select "Add to Home Screen".
+                        </p>
+                    </div>
+                </div>
+                <div id="push-not-supported" class="hidden mt-4 alert alert-error">
+                    <i class="fa-solid fa-triangle-exclamation fa-lg"></i>
+                    <span id="push-not-supported-text">Push notifications are not supported in this browser.</span>
+                </div>
+                <div id="push-status" class="hidden mt-4 alert">
+                    <i id="push-status-icon" class="fa-lg"></i>
+                    <span id="push-status-text"></span>
+                </div>
+                <div class="mt-4 card-actions">
+                    <button id="push-btn" class="btn btn-primary" disabled>
+                        <span id="push-spinner" class="hidden loading loading-spinner loading-sm"></span>
+                        <span id="push-btn-text">Checking...</span>
+                    </button>
+                </div>
             </div>
         </div>
         <div class="alert alert-info">
@@ -37,4 +56,230 @@
             </div>
         </div>
     </div>
+    <script>
+    (function() {
+        // Configuration from Django settings
+        const VAPID_PUBLIC_KEY = '{{ vapid_public_key }}';
+        const SAVE_URL = '{% url "save_webpush_info" %}';
+        const SERVICE_WORKER_URL = '{% url "service_worker" %}';
+        const CSRF_TOKEN = '{{ csrf_token }}';
+
+        // DOM elements
+        const btn = document.getElementById('push-btn');
+        const btnText = document.getElementById('push-btn-text');
+        const spinner = document.getElementById('push-spinner');
+        const iosNotice = document.getElementById('push-ios-notice');
+        const notSupported = document.getElementById('push-not-supported');
+        const notSupportedText = document.getElementById('push-not-supported-text');
+        const statusDiv = document.getElementById('push-status');
+        const statusIcon = document.getElementById('push-status-icon');
+        const statusText = document.getElementById('push-status-text');
+
+        let swRegistration = null;
+        let isSubscribed = false;
+
+        // Utility functions
+        function urlB64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        function getBrowserName() {
+            const ua = navigator.userAgent.toLowerCase();
+            if (ua.includes('firefox')) return 'firefox';
+            if (ua.includes('edg')) return 'edge';
+            if (ua.includes('chrome')) return 'chrome';
+            if (ua.includes('safari')) return 'safari';
+            return 'unknown';
+        }
+
+        function setLoading(loading) {
+            btn.disabled = loading;
+            spinner.classList.toggle('hidden', !loading);
+        }
+
+        function showStatus(message, type) {
+            statusDiv.classList.remove('hidden', 'alert-success', 'alert-error', 'alert-warning');
+            statusDiv.classList.add('alert-' + type);
+            statusIcon.className = 'fa-lg fa-solid' + (type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-xmark' : 'fa-triangle-exclamation');
+            statusText.textContent = message;
+        }
+
+        function updateButton() {
+            btnText.textContent = isSubscribed ? 'Unsubscribe' : 'Subscribe to Notifications';
+            btn.classList.toggle('btn-primary', !isSubscribed);
+            btn.classList.toggle('btn-outline', isSubscribed);
+        }
+
+        // Check if iOS Safari (not installed as PWA)
+        function isIOSSafariBrowser() {
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+            const isStandalone = window.navigator.standalone === true;
+            return isIOS && !isStandalone;
+        }
+
+        // Initialize
+        async function init() {
+            // Check basic support
+            if (!('serviceWorker' in navigator)) {
+                notSupportedText.textContent = 'Service workers are not supported in this browser.';
+                notSupported.classList.remove('hidden');
+                return;
+            }
+
+            // Check for iOS Safari (not installed)
+            if (isIOSSafariBrowser() && !('PushManager' in window)) {
+                iosNotice.classList.remove('hidden');
+                btnText.textContent = 'Not Available';
+                return;
+            }
+
+            // Check PushManager support
+            if (!('PushManager' in window)) {
+                notSupportedText.textContent = 'Push notifications are not supported in this browser.';
+                notSupported.classList.remove('hidden');
+                return;
+            }
+
+            // Check notification permission
+            if (Notification.permission === 'denied') {
+                notSupportedText.textContent = 'Push notifications are blocked. Please enable them in your browser settings.';
+                notSupported.classList.remove('hidden');
+                btnText.textContent = 'Blocked';
+                return;
+            }
+
+            // Register service worker
+            try {
+                swRegistration = await navigator.serviceWorker.register(SERVICE_WORKER_URL);
+                await navigator.serviceWorker.ready;
+            } catch (error) {
+                console.error('Service worker registration failed:', error);
+                notSupportedText.textContent = 'Failed to register service worker. Please refresh and try again.';
+                notSupported.classList.remove('hidden');
+                return;
+            }
+
+            // Check current subscription status
+            try {
+                const subscription = await swRegistration.pushManager.getSubscription();
+                isSubscribed = subscription !== null;
+
+                if (isSubscribed) {
+                    // Sync with server
+                    await postSubscription('subscribe', subscription);
+                }
+
+                updateButton();
+                btn.disabled = false;
+            } catch (error) {
+                console.error('Error checking subscription:', error);
+                btn.disabled = false;
+                updateButton();
+            }
+        }
+
+        // Subscribe to push notifications
+        async function subscribe() {
+            setLoading(true);
+            statusDiv.classList.add('hidden');
+
+            try {
+                const subscription = await swRegistration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC_KEY)
+                });
+
+                const response = await postSubscription('subscribe', subscription);
+
+                if (response.ok) {
+                    isSubscribed = true;
+                    updateButton();
+                    showStatus('Successfully subscribed to notifications!', 'success');
+                } else {
+                    throw new Error('Server returned ' + response.status);
+                }
+            } catch (error) {
+                console.error('Subscribe error:', error);
+                if (error.name === 'NotAllowedError') {
+                    showStatus('Permission denied. Please allow notifications in your browser settings.', 'error');
+                } else {
+                    showStatus('Failed to subscribe. Please try again.', 'error');
+                }
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Unsubscribe from push notifications
+        async function unsubscribe() {
+            setLoading(true);
+            statusDiv.classList.add('hidden');
+
+            try {
+                const subscription = await swRegistration.pushManager.getSubscription();
+                if (!subscription) {
+                    isSubscribed = false;
+                    updateButton();
+                    return;
+                }
+
+                const response = await postSubscription('unsubscribe', subscription);
+
+                if (response.ok || response.status === 202) {
+                    await subscription.unsubscribe();
+                    isSubscribed = false;
+                    updateButton();
+                    showStatus('Successfully unsubscribed from notifications.', 'success');
+                } else {
+                    throw new Error('Server returned ' + response.status);
+                }
+            } catch (error) {
+                console.error('Unsubscribe error:', error);
+                showStatus('Failed to unsubscribe. Please try again.', 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Post subscription to server
+        async function postSubscription(statusType, subscription) {
+            const data = {
+                status_type: statusType,
+                subscription: subscription.toJSON(),
+                browser: getBrowserName(),
+                user_agent: navigator.userAgent,
+                group: null
+            };
+
+            return fetch(SAVE_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF_TOKEN
+                },
+                body: JSON.stringify(data),
+                credentials: 'include'
+            });
+        }
+
+        // Event listeners
+        btn.addEventListener('click', function() {
+            if (isSubscribed) {
+                unsubscribe();
+            } else {
+                subscribe();
+            }
+        });
+
+        // Start initialization
+        init();
+    })();
+    </script>
 {% endblock content %}

@@ -583,4 +583,9 @@ def notification_settings_view(request: HttpRequest) -> TemplateResponse:
 
     Displays the webpush subscription button and current subscription status.
     """
-    return TemplateResponse(request, "core/notification_settings.html", {})
+    vapid_public_key = django_settings.WEBPUSH_SETTINGS.get("VAPID_PUBLIC_KEY", "")
+    return TemplateResponse(
+        request,
+        "core/notification_settings.html",
+        {"vapid_public_key": vapid_public_key},
+    )
