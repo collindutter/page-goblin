@@ -480,9 +480,6 @@ class Migration(migrations.Migration):
                     ),
                 ),
             ],
-            options={
-                "unique_together": {("meeting", "rated_by_user")},
-            },
         ),
         migrations.CreateModel(
             name="BookClubConfiguration",
@@ -893,9 +890,34 @@ class Migration(migrations.Migration):
                 to="core.meeting",
             ),
         ),
-        migrations.AlterUniqueTogether(
-            name="bookclubrating",
-            unique_together={("book_club", "book", "rated_by_user")},
+        migrations.SeparateDatabaseAndState(
+            state_operations=[
+                migrations.AlterUniqueTogether(
+                    name="bookclubrating",
+                    unique_together={("book_club", "book", "rated_by_user")},
+                ),
+            ],
+            database_operations=[
+                migrations.RunSQL(
+                    sql="""
+                        DO $$
+                        BEGIN
+                            IF EXISTS (
+                                SELECT 1 FROM pg_constraint
+                                WHERE conname = 'core_bookclubrating_meeting_id_rated_by_user_id_key'
+                            ) THEN
+                                ALTER TABLE core_bookclubrating
+                                DROP CONSTRAINT core_bookclubrating_meeting_id_rated_by_user_id_key;
+                            END IF;
+                        END $$;
+                        CREATE UNIQUE INDEX IF NOT EXISTS core_bookclubrating_book_club_book_user_uniq
+                        ON core_bookclubrating (book_club_id, book_id, rated_by_user_id);
+                    """,
+                    reverse_sql="""
+                        DROP INDEX IF EXISTS core_bookclubrating_book_club_book_user_uniq;
+                    """,
+                ),
+            ],
         ),
         migrations.AddField(
             model_name="user",
