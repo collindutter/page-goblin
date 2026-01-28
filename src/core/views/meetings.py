@@ -26,6 +26,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from core.decorators import permission_required
 from core.forms import MeetingForm, MeetingProposalEditForm, MeetingProposalForm
 from core.models import Book, BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal, User
+from core.notifications import NotificationType, notify_book_club, schedule_notification
 
 logger = logging.getLogger("django")
 
@@ -179,6 +180,24 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> Ht
                 time_end=form.cleaned_data["time_end"],
                 closes_at=form.cleaned_data["closes_at"],
             )
+
+            # Send push notification to all members about new proposal
+            notify_book_club(
+                book_club,
+                NotificationType.MEETING_PROPOSAL_OPEN,
+                {"proposal": proposal, "book_club": book_club},
+                exclude_users=[membership.user],
+            )
+
+            # Schedule "closing soon" reminder for 2 hours before close
+            reminder_time = proposal.closes_at - timedelta(hours=2)
+            if reminder_time > timezone.now():
+                schedule_notification(
+                    NotificationType.MEETING_PROPOSAL_CLOSING_SOON,
+                    send_at=reminder_time,
+                    book_club=book_club,
+                    context={"proposal_id": str(proposal.id)},
+                )
 
             messages.success(request, f"Meeting proposal '{proposal.title}' created successfully!")
             return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
@@ -742,7 +761,7 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: UUID, pro
             selected_dt = timezone.make_aware(selected_dt)
 
         # Create the meeting
-        Meeting.objects.create(
+        meeting = Meeting.objects.create(
             book_club=book_club,
             in_charge_user=proposal.created_by,
             book=book,
@@ -754,6 +773,24 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: UUID, pro
         # Mark proposal as scheduled
         proposal.status = MeetingProposal.Status.SCHEDULED
         proposal.save(update_fields=["status", "updated_at"])
+
+        # Send push notification about scheduled meeting
+        notify_book_club(
+            book_club,
+            NotificationType.MEETING_SCHEDULED,
+            {"meeting": meeting, "proposal": proposal, "book_club": book_club},
+            exclude_users=[proposal.created_by],
+        )
+
+        # Schedule reminder for 1 day before meeting
+        reminder_time = meeting.meeting_at - timedelta(days=1)
+        if reminder_time > timezone.now():
+            schedule_notification(
+                NotificationType.MEETING_REMINDER,
+                send_at=reminder_time,
+                book_club=book_club,
+                context={"meeting_id": str(meeting.id)},
+            )
 
         messages.success(request, f"Meeting scheduled for {selected_dt.strftime('%B %d, %Y at %I:%M %p')}!")
         return redirect("book_club_detail", book_club_id=book_club.id)
