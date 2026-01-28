@@ -20,18 +20,29 @@ def create_roles_for_existing_clubs(apps, schema_editor):
     Permission = apps.get_model("auth", "Permission")
     ContentType = apps.get_model("contenttypes", "ContentType")
 
+    # On a fresh database, there are no book clubs to migrate, so exit early
+    if not BookClub.objects.exists():
+        return
+
     # Get the BookClub content type for guardian permissions
     book_club_content_type = ContentType.objects.get_for_model(BookClub)
 
-    # Get permissions
-    view_perm = Permission.objects.get(
-        codename="view_book_club",
-        content_type=book_club_content_type,
-    )
-    manage_perm = Permission.objects.get(
-        codename="manage_book_club",
-        content_type=book_club_content_type,
-    )
+    # Get permissions - on a fresh DB these may not exist yet (created by post_migrate)
+    # but if there are no book clubs, we already returned above
+    try:
+        view_perm = Permission.objects.get(
+            codename="view_book_club",
+            content_type=book_club_content_type,
+        )
+        manage_perm = Permission.objects.get(
+            codename="manage_book_club",
+            content_type=book_club_content_type,
+        )
+    except Permission.DoesNotExist:
+        # Permissions don't exist yet - this happens on fresh databases
+        # Since we checked for existing book clubs above, this shouldn't happen
+        # but we handle it gracefully anyway
+        return
 
     # Guardian's object permission model
     UserObjectPermission = apps.get_model("guardian", "UserObjectPermission")
