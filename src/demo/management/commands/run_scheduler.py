@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 
 # Schedule intervals
 CLEANUP_INTERVAL_MINUTES = 30
-REMINDER_INTERVAL_MINUTES = 10
-POLLS_INTERVAL_MINUTES = 10
+REMINDER_INTERVAL_MINUTES = 5
+POLLS_INTERVAL_MINUTES = 5
 OLD_EXECUTIONS_MAX_AGE_SECONDS = 604_800  # 7 days
 
 
@@ -117,7 +117,7 @@ class Command(BaseCommand):
             replace_existing=True,
         )
 
-        # Schedule reminder notifications every 10 minutes
+        # Schedule reminder notifications every 5 minutes
         scheduler.add_job(
             trigger_reminders_task,
             trigger=IntervalTrigger(minutes=REMINDER_INTERVAL_MINUTES),
@@ -126,7 +126,7 @@ class Command(BaseCommand):
             replace_existing=True,
         )
 
-        # Schedule poll status transitions every 10 minutes
+        # Schedule poll status transitions every 5 minutes
         scheduler.add_job(
             trigger_polls_task,
             trigger=IntervalTrigger(minutes=POLLS_INTERVAL_MINUTES),
