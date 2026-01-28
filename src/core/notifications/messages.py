@@ -3,12 +3,43 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
+
+from django.utils import timezone
 
 from core.notifications.types import NotificationType
 
 if TYPE_CHECKING:
     from core.models import Book, BookClub, BookClubPoll, Meeting, MeetingProposal, User
+
+
+def _format_time_remaining(end_time: datetime) -> str:
+    """Format time remaining until end_time as a human-readable string.
+
+    Args:
+        end_time: The datetime when the event ends.
+
+    Returns:
+        Human-readable string like "1 hour 34 minutes" or "45 minutes".
+    """
+    remaining = end_time - timezone.now()
+
+    # Handle edge cases
+    if remaining <= timedelta(0):
+        return "less than a minute"
+
+    total_minutes = int(remaining.total_seconds() // 60)
+    hours = total_minutes // 60
+    minutes = total_minutes % 60
+
+    parts = []
+    if hours > 0:
+        parts.append(f"{hours} hour" if hours == 1 else f"{hours} hours")
+    if minutes > 0:
+        parts.append(f"{minutes} minute" if minutes == 1 else f"{minutes} minutes")
+
+    return " ".join(parts) if parts else "less than a minute"
 
 
 @dataclass
@@ -73,9 +104,10 @@ def _poll_suggestion_closing_soon(context: dict[str, Any]) -> NotificationMessag
     poll: BookClubPoll = context["poll"]
     book_club: BookClub = context["book_club"]
     title = poll.title or "Book Poll"
+    time_remaining = _format_time_remaining(poll.poll_opens_at)
     return NotificationMessage(
         title=f"Suggest Soon - {book_club.name}",
-        body=f'"{title}" suggestions close in 2 hours. Add your suggestion!',
+        body=f'"{title}" suggestions close in {time_remaining}. Add your suggestion!',
         url=f"/book-clubs/{book_club.id}/polls/{poll.id}/",
     )
 
@@ -97,9 +129,10 @@ def _poll_closing_soon(context: dict[str, Any]) -> NotificationMessage:
     poll: BookClubPoll = context["poll"]
     book_club: BookClub = context["book_club"]
     title = poll.title or "Book Poll"
+    time_remaining = _format_time_remaining(poll.poll_closes_at)
     return NotificationMessage(
         title=f"Vote Soon - {book_club.name}",
-        body=f'"{title}" closes in 2 hours. Don\'t forget to vote!',
+        body=f'"{title}" closes in {time_remaining}. Don\'t forget to vote!',
         url=f"/book-clubs/{book_club.id}/polls/{poll.id}/",
     )
 
@@ -134,9 +167,10 @@ def _meeting_proposal_closing_soon(context: dict[str, Any]) -> NotificationMessa
     """Reminder: meeting proposal is closing soon."""
     proposal: MeetingProposal = context["proposal"]
     book_club: BookClub = context["book_club"]
+    time_remaining = _format_time_remaining(proposal.closes_at)
     return NotificationMessage(
         title=f"Respond Soon - {book_club.name}",
-        body=f'"{proposal.title}" closes in 2 hours. Share your availability!',
+        body=f'"{proposal.title}" closes in {time_remaining}. Share your availability!',
         url=f"/book-clubs/{book_club.id}/meetings/proposals/{proposal.id}/",
     )
 
