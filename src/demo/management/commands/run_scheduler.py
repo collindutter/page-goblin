@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import logging
 
+from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 from django_apscheduler.jobstores import DjangoJobStore
 from django_apscheduler.models import DjangoJobExecution
 
@@ -18,13 +20,41 @@ CLEANUP_INTERVAL_MINUTES = 1
 OLD_EXECUTIONS_MAX_AGE_SECONDS = 604_800  # 7 days
 
 
+def job_listener(event: object) -> None:
+    """Log job execution events.
+
+    Args:
+        event: The APScheduler event object.
+    """
+    from apscheduler.events import JobExecutionEvent  # noqa: PLC0415
+
+    if not isinstance(event, JobExecutionEvent):
+        return
+
+    if event.exception:
+        logger.error(
+            "[%s] Job %s FAILED with exception: %s",
+            timezone.now().strftime("%Y-%m-%d %H:%M:%S"),
+            event.job_id,
+            event.exception,
+        )
+    else:
+        logger.info(
+            "[%s] Job %s executed successfully",
+            timezone.now().strftime("%Y-%m-%d %H:%M:%S"),
+            event.job_id,
+        )
+
+
 def delete_old_job_executions(max_age: int = OLD_EXECUTIONS_MAX_AGE_SECONDS) -> None:
     """Delete job execution records older than max_age seconds.
 
     Args:
         max_age: Maximum age in seconds (default 7 days).
     """
+    logger.info("Deleting old job executions older than %d seconds", max_age)
     DjangoJobExecution.objects.delete_old_job_executions(max_age)
+    logger.info("Old job execution cleanup complete")
 
 
 class Command(BaseCommand):
@@ -38,6 +68,9 @@ class Command(BaseCommand):
 
         scheduler = BlockingScheduler(timezone=settings.TIME_ZONE)
         scheduler.add_jobstore(DjangoJobStore(), "default")
+
+        # Add event listeners for logging
+        scheduler.add_listener(job_listener, EVENT_JOB_EXECUTED | EVENT_JOB_ERROR)
 
         # Schedule demo cleanup every 30 minutes
         scheduler.add_job(
@@ -57,9 +90,17 @@ class Command(BaseCommand):
             replace_existing=True,
         )
 
+        self.stdout.write("=" * 60)
         self.stdout.write(self.style.SUCCESS("Starting APScheduler..."))
-        self.stdout.write(f"Demo cleanup scheduled every {CLEANUP_INTERVAL_MINUTES} minutes")
-        self.stdout.write("Press Ctrl+C to exit")
+        self.stdout.write(f"Timezone: {settings.TIME_ZONE}")
+        self.stdout.write(f"Current time: {timezone.now()}")
+        self.stdout.write("")
+        self.stdout.write("Scheduled jobs:")
+        self.stdout.write(f"  - cleanup_demo_sessions: every {CLEANUP_INTERVAL_MINUTES} minute(s)")
+        self.stdout.write("  - delete_old_job_executions: every 7 days")
+        self.stdout.write("")
+        self.stdout.write("=" * 60)
+        self.stdout.write("Scheduler running. Press Ctrl+C to exit.")
 
         try:
             scheduler.start()
