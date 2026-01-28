@@ -1,28 +1,16 @@
 name: Deploy to Dev
 
 on:
+  push:
+    branches: ["main"]
   workflow_dispatch:
-    inputs:
-      skip_checks:
-        description: 'Skip lint/test checks (faster, use for quick iterations)'
-        required: false
-        default: false
-        type: boolean
 
 jobs:
   checks:
-    if: ${{ !inputs.skip_checks }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
-      - run: uv sync --all-groups --all-extras
-      - run: uv run ruff check
-      - run: uv run pyright
+    uses: ./.github/workflows/checks.yml
 
   deploy-dev:
     needs: [checks]
-    if: ${{ always() && (needs.checks.result == 'success' || inputs.skip_checks) }}
     runs-on: ubuntu-latest
 
     steps:
@@ -74,7 +62,7 @@ jobs:
           -d '{
             "json": {
               "applicationId": "${{ secrets.DOKPLOY_DEV_APP_ID }}",
-              "description": "Manual deploy: ${{ github.ref_name }} @ ${{ github.sha }} by ${{ github.actor }}"
+              "description": "Dev auto-deploy: ${{ github.ref_name }} @ ${{ github.sha }} by ${{ github.actor }}"
             }
           }'
 
