@@ -48,6 +48,7 @@ env = environ.Env(
     FEEDBACK_RECIPIENT_EMAILS=(list, ["ethan.harlig@gmail.com", "collindutter@gmail.com"]),
     SITE_URL=(str, "http://localhost:8000"),
     DEMO_REDIS_URL=(str, "redis://localhost:6379/0"),
+    DRAMATIQ_REDIS_URL=(str, "redis://localhost:6379/1"),
     VAPID_PUBLIC_KEY=(str, ""),
     VAPID_PRIVATE_KEY=(str, ""),
     VAPID_ADMIN_EMAIL=(str, "admin@pagegoblin.club"),
@@ -76,7 +77,9 @@ DEMO_REDIS_URL = env("DEMO_REDIS_URL")
 # Application definition
 
 INSTALLED_APPS = [
-    # 3p
+    # 3p (dramatiq must come before apps that define tasks)
+    "django_dramatiq",
+    "django_apscheduler",
     "django_http_compression",
     "daphne",
     "django_browser_reload",
@@ -456,3 +459,37 @@ WEBPUSH_SETTINGS = {
     "VAPID_PRIVATE_KEY": env("VAPID_PRIVATE_KEY"),
     "VAPID_ADMIN_EMAIL": env("VAPID_ADMIN_EMAIL"),
 }
+
+# Dramatiq Configuration
+# https://github.com/Bogdanp/django_dramatiq
+
+DRAMATIQ_BROKER = {
+    "BROKER": "dramatiq.brokers.redis.RedisBroker",
+    "OPTIONS": {
+        "url": env("DRAMATIQ_REDIS_URL"),
+    },
+    "MIDDLEWARE": [
+        "dramatiq.middleware.AgeLimit",
+        "dramatiq.middleware.TimeLimit",
+        "dramatiq.middleware.Callbacks",
+        "dramatiq.middleware.Retries",
+        "django_dramatiq.middleware.DbConnectionsMiddleware",
+        "django_dramatiq.middleware.AdminMiddleware",
+    ],
+}
+
+DRAMATIQ_RESULT_BACKEND = {
+    "BACKEND": "dramatiq.results.backends.redis.RedisBackend",
+    "BACKEND_OPTIONS": {
+        "url": env("DRAMATIQ_REDIS_URL"),
+    },
+    "MIDDLEWARE_OPTIONS": {
+        "result_ttl": 60000,  # 1 minute TTL for results
+    },
+}
+
+# APScheduler Configuration
+# https://github.com/jcass77/django-apscheduler
+
+APSCHEDULER_DATETIME_FORMAT = "N j, Y, f:s a"
+APSCHEDULER_RUN_NOW_TIMEOUT = 25  # Seconds
