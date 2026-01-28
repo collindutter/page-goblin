@@ -12,11 +12,7 @@
                  width="48"
                  height="48"
                  class="w-auto h-12 shrink-0" />
-            <img src="{% static 'images/wordmark.png' %}"
-                 alt="PageGoblin.club"
-                 width="150"
-                 height="48"
-                 class="w-auto min-w-0 h-12" />
+            <c-wordmark :class="'w-auto min-w-0 h-12'" />
         </a>
         {% if user.is_authenticated %}
             <ul class="flex-1">
