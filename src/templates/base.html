@@ -7,44 +7,27 @@
         <meta charset="utf-8" />
         <meta name="viewport"
               content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-        <meta name="description"
-              content="Manage your book club with ease - organize meetings, vote on books, track reading progress, and connect with fellow readers." />
+        <meta name="description" content="Manage your book club" />
         <meta name="keywords"
               content="book club, reading group, book voting, meeting scheduler, book ratings, reading community" />
         <title>
-            {% block head_title %}PageGoblin.club{% endblock %}
+            {% block head_title %}Page Goblin{% endblock %}
         </title>
         <link rel="icon"
               type="image/png"
               href="{% static 'images/logo-icon.png' %}">
         {# Open Graph meta tags for rich link previews #}
-        <meta property="og:site_name" content="PageGoblin.club" />
+        <meta property="og:site_name" content="Page Goblin" />
         <meta property="og:type" content="website" />
-        {% block og_title_tag %}<meta property="og:title" content="PageGoblin.club - Manage Your Book Club" />{% endblock %}
-        {% block og_description_tag %}
-            <meta property="og:description"
-                  content="Manage your book club with ease - organize meetings, vote on books, track reading progress, and connect with fellow readers." />
-        {% endblock %}
+        <meta property="og:title"
+              content="{% block meta_title %}Page Goblin - Manage Your Book Club{% endblock %}" />
+        <meta property="og:description"
+              content="{% block meta_description %}Manage your book club{% endblock %}" />
         <meta property="og:url" content="{{ request.build_absolute_uri }}" />
         {% block og_image %}
             <meta property="og:image"
                   content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />
-            <meta property="og:image:alt" content="PageGoblin.club logo" />
-        {% endblock %}
-        {# Twitter Card meta tags #}
-        <meta name="twitter:card" content="summary" />
-        {% block twitter_title_tag %}
-            <meta name="twitter:title"
-                  content="PageGoblin.club - Manage Your Book Club" />
-        {% endblock %}
-        {% block twitter_description_tag %}
-            <meta name="twitter:description"
-                  content="Manage your book club with ease - organize meetings, vote on books, track reading progress, and connect with fellow readers." />
-        {% endblock %}
-        {% block twitter_image %}
-            <meta name="twitter:image"
-                  content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />
-            <meta name="twitter:image:alt" content="PageGoblin.club logo" />
+            <meta property="og:image:alt" content="Page Goblin logo" />
         {% endblock %}
         {% block extra_head %}{% endblock %}
         {% progressive_web_app_meta %}

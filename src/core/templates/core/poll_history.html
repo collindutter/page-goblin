@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% block meta_title %}Book Poll History - {{ book_club.name }}{% endblock %}
+{% block meta_description %}Book poll history for {{ book_club.name }}{% endblock %}
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Book Poll History" subtitle="View all past book polls for {{ book_club.name }}" />
     {% if polls_with_winners %}

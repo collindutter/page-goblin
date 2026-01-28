@@ -1,18 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
-{% block head_title %}{{ book_club.name }} - PageGoblin.club{% endblock %}
-{% block og_title_tag %}<meta property="og:title" content="{{ book_club.name }} - PageGoblin.club" />{% endblock %}
-{% block twitter_title_tag %}
-    <meta name="twitter:title" content="{{ book_club.name }} - PageGoblin.club" />
-{% endblock %}
-{% block og_description_tag %}
-    <meta property="og:description"
-          content="Join {{ book_club.name }} on PageGoblin.club - organize meetings, vote on books, and connect with fellow readers in this book club." />
-{% endblock %}
-{% block twitter_description_tag %}
-    <meta name="twitter:description"
-          content="Join {{ book_club.name }} on PageGoblin.club - organize meetings, vote on books, and connect with fellow readers in this book club." />
-{% endblock %}
+{% block head_title %}{{ book_club.name }} - Page Goblin{% endblock %}
+{% block meta_title %}{{ book_club.name }} - Page Goblin{% endblock %}
+{% block meta_description %}Join {{ book_club.name }} on Page Goblin{% endblock %}
 {% block og_image %}
     {% if book_club.club_picture %}
         <meta property="og:image"
@@ -22,19 +12,7 @@
     {% else %}
         <meta property="og:image"
               content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />
-        <meta property="og:image:alt" content="PageGoblin.club logo" />
-    {% endif %}
-{% endblock %}
-{% block twitter_image %}
-    {% if book_club.club_picture %}
-        <meta name="twitter:image"
-              content="{{ request.scheme }}://{{ request.get_host }}{{ book_club.club_picture.url }}" />
-        <meta name="twitter:image:alt"
-              content="{{ book_club.name }} book club picture" />
-    {% else %}
-        <meta name="twitter:image"
-              content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />
-        <meta name="twitter:image:alt" content="PageGoblin.club logo" />
+        <meta property="og:image:alt" content="Page Goblin logo" />
     {% endif %}
 {% endblock %}
 {% block content %}
