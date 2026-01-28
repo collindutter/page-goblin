@@ -22,6 +22,7 @@ from django.db.models import BooleanField, Case, Count, Exists, F, OuterRef, Q, 
 from django.db.models.functions import Lower
 from django.utils import timezone
 
+from core.notifications import NotificationType, notify_book_club, notify_user
 from core.services.rcv import RCVResult, RCVRoundResult, RCVVoteTransfer
 
 if TYPE_CHECKING:
@@ -380,6 +381,21 @@ class BookClub(TimestampedModel):
                 action_object=self,
             )
 
+        # Send push notifications
+        # 1. Welcome the new member
+        notify_user(
+            user,
+            NotificationType.MEMBER_ADDED,
+            {"book_club": self},
+        )
+        # 2. Announce to other club members
+        notify_book_club(
+            self,
+            NotificationType.MEMBER_ADDED_ANNOUNCEMENT,
+            {"book_club": self, "new_member": user},
+            exclude_users=[user, added_by_user],
+        )
+
         return membership, created
 
     def is_member(self, user: User) -> bool:
@@ -631,6 +647,14 @@ class BookClub(TimestampedModel):
                 verb="set current book",
                 target=book,
                 action_object=self,
+            )
+
+            # Send push notification to all members
+            notify_book_club(
+                self,
+                NotificationType.NEW_CURRENT_BOOK,
+                {"book": book, "book_club": self},
+                exclude_users=[set_by_user],
             )
 
         return self
@@ -2153,7 +2177,38 @@ class BookClubMembership(TimestampedModel):
             action_object=self.book_club,
         )
 
+        # Send push notification about role change
+        notification_type = self._get_role_change_notification_type(old_role_type, role_type)
+        if notification_type:
+            notify_user(self.user, notification_type, {"book_club": self.book_club})
+
         return True
+
+    def _get_role_change_notification_type(
+        self,
+        old_role_type: str | None,
+        new_role_type: str,
+    ) -> NotificationType | None:
+        """Determine the notification type for a role change.
+
+        Args:
+            old_role_type: The previous role type (or None if no previous role).
+            new_role_type: The new role type.
+
+        Returns:
+            The appropriate NotificationType or None if no notification needed.
+        """
+        role_notification_map = {
+            (None, BookClubRole.RoleType.ADMIN): NotificationType.ROLE_PROMOTED_TO_ADMIN,
+            (None, BookClubRole.RoleType.MANAGER): NotificationType.ROLE_PROMOTED_TO_MANAGER,
+            (BookClubRole.RoleType.MEMBER, BookClubRole.RoleType.ADMIN): NotificationType.ROLE_PROMOTED_TO_ADMIN,
+            (BookClubRole.RoleType.MEMBER, BookClubRole.RoleType.MANAGER): NotificationType.ROLE_PROMOTED_TO_MANAGER,
+            (BookClubRole.RoleType.MANAGER, BookClubRole.RoleType.ADMIN): NotificationType.ROLE_PROMOTED_TO_ADMIN,
+            (BookClubRole.RoleType.MANAGER, BookClubRole.RoleType.MEMBER): NotificationType.ROLE_DEMOTED_FROM_MANAGER,
+            (BookClubRole.RoleType.ADMIN, BookClubRole.RoleType.MANAGER): NotificationType.ROLE_DEMOTED_FROM_ADMIN,
+            (BookClubRole.RoleType.ADMIN, BookClubRole.RoleType.MEMBER): NotificationType.ROLE_DEMOTED_FROM_ADMIN,
+        }
+        return role_notification_map.get((old_role_type, new_role_type))
 
     def make_manager(self, changed_by_user: User) -> bool:
         """Set this member's role to Manager.
@@ -2267,6 +2322,14 @@ class BookClubMembership(TimestampedModel):
             action_object=self.book_club,
         )
 
+        # Send push notification about standing change
+        notification_type = (
+            NotificationType.STANDING_CHANGED_TO_BAD
+            if new_status == self.Status.BAD
+            else NotificationType.STANDING_CHANGED_TO_GOOD
+        )
+        notify_user(self.user, notification_type, {"book_club": self.book_club})
+
         return True
 
     def remove_from_book_club(self, removed_by_user: User) -> None:
@@ -2297,6 +2360,9 @@ class BookClubMembership(TimestampedModel):
             target=self.user,
             action_object=self.book_club,
         )
+
+        # Send push notification to removed member (before deletion)
+        notify_user(self.user, NotificationType.MEMBER_REMOVED, {"book_club": self.book_club})
 
         # Delete the membership
         self.delete()
@@ -4222,6 +4288,14 @@ class BookClubPoll(TimestampedModel):
         # Store selections
         self.selected_suggestors.set(selected)
 
+        # Send push notifications to selected suggestors
+        for user in selected:
+            notify_user(
+                user,
+                NotificationType.POLL_SUGGESTOR_SELECTED,
+                {"poll": self, "book_club": self.book_club},
+            )
+
         return selected
 
     def get_selected_suggesters_display(self) -> str:
@@ -5914,3 +5988,7 @@ class GlobalComparisonSession(models.Model):
         """
         state = self.search_state
         return state.get("low", 0) + 1
+
+
+# Import notification models so Django can discover them
+from core.notifications.models import ScheduledNotification  # noqa: E402, F401

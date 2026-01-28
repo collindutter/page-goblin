@@ -1,0 +1,267 @@
+"""Message templates for each notification type."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from core.notifications.types import NotificationType
+
+if TYPE_CHECKING:
+    from core.models import Book, BookClub, BookClubPoll, Meeting, MeetingProposal, User
+
+
+@dataclass
+class NotificationMessage:
+    """A notification message with title, body, and optional URL."""
+
+    title: str
+    body: str
+    url: str | None = None
+
+
+def get_message(notification_type: NotificationType, context: dict[str, Any]) -> NotificationMessage:
+    """Generate notification message from type and context.
+
+    Args:
+        notification_type: The type of notification.
+        context: Dict containing contextual data (book_club, poll, user, etc.).
+
+    Returns:
+        NotificationMessage with formatted title, body, and URL.
+    """
+    generators = {
+        NotificationType.POLL_SUGGESTOR_SELECTED: _poll_suggestor_selected,
+        NotificationType.POLL_OPEN_FOR_VOTING: _poll_open_for_voting,
+        NotificationType.POLL_CLOSING_SOON: _poll_closing_soon,
+        NotificationType.POLL_RESULTS_AVAILABLE: _poll_results_available,
+        NotificationType.MEETING_PROPOSAL_OPEN: _meeting_proposal_open,
+        NotificationType.MEETING_PROPOSAL_CLOSING_SOON: _meeting_proposal_closing_soon,
+        NotificationType.MEETING_SCHEDULED: _meeting_scheduled,
+        NotificationType.MEETING_REMINDER: _meeting_reminder,
+        NotificationType.NEW_CURRENT_BOOK: _new_current_book,
+        NotificationType.MEMBER_ADDED: _member_added,
+        NotificationType.MEMBER_ADDED_ANNOUNCEMENT: _member_added_announcement,
+        NotificationType.MEMBER_REMOVED: _member_removed,
+        NotificationType.ROLE_PROMOTED_TO_MANAGER: _role_promoted_to_manager,
+        NotificationType.ROLE_PROMOTED_TO_ADMIN: _role_promoted_to_admin,
+        NotificationType.ROLE_DEMOTED_FROM_MANAGER: _role_demoted_from_manager,
+        NotificationType.ROLE_DEMOTED_FROM_ADMIN: _role_demoted_from_admin,
+        NotificationType.STANDING_CHANGED_TO_BAD: _standing_changed_to_bad,
+        NotificationType.STANDING_CHANGED_TO_GOOD: _standing_changed_to_good,
+    }
+    return generators[notification_type](context)
+
+
+# Poll notifications
+
+
+def _poll_suggestor_selected(context: dict[str, Any]) -> NotificationMessage:
+    """You've been selected to suggest a book."""
+    poll: BookClubPoll = context["poll"]
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Suggest a Book - {book_club.name}",
+        body="You've been selected to suggest a book for the upcoming poll!",
+        url=f"/book-clubs/{book_club.id}/polls/{poll.id}/",
+    )
+
+
+def _poll_open_for_voting(context: dict[str, Any]) -> NotificationMessage:
+    """A poll is now open for voting."""
+    poll: BookClubPoll = context["poll"]
+    book_club: BookClub = context["book_club"]
+    title = poll.title or "Book Poll"
+    return NotificationMessage(
+        title=f"Vote Now - {book_club.name}",
+        body=f'"{title}" is open for voting. Cast your vote!',
+        url=f"/book-clubs/{book_club.id}/polls/{poll.id}/",
+    )
+
+
+def _poll_closing_soon(context: dict[str, Any]) -> NotificationMessage:
+    """Reminder: poll is closing soon and you haven't voted."""
+    poll: BookClubPoll = context["poll"]
+    book_club: BookClub = context["book_club"]
+    title = poll.title or "Book Poll"
+    return NotificationMessage(
+        title=f"Vote Soon - {book_club.name}",
+        body=f'"{title}" closes in 2 hours. Don\'t forget to vote!',
+        url=f"/book-clubs/{book_club.id}/polls/{poll.id}/",
+    )
+
+
+def _poll_results_available(context: dict[str, Any]) -> NotificationMessage:
+    """Poll results are now available."""
+    poll: BookClubPoll = context["poll"]
+    book_club: BookClub = context["book_club"]
+    title = poll.title or "Book Poll"
+    return NotificationMessage(
+        title=f"Poll Results - {book_club.name}",
+        body=f'"{title}" has ended. See the results!',
+        url=f"/book-clubs/{book_club.id}/polls/{poll.id}/",
+    )
+
+
+# Meeting notifications
+
+
+def _meeting_proposal_open(context: dict[str, Any]) -> NotificationMessage:
+    """A meeting proposal is open for responses."""
+    proposal: MeetingProposal = context["proposal"]
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Schedule Meeting - {book_club.name}",
+        body=f'"{proposal.title}" - Share your availability!',
+        url=f"/book-clubs/{book_club.id}/meetings/proposals/{proposal.id}/",
+    )
+
+
+def _meeting_proposal_closing_soon(context: dict[str, Any]) -> NotificationMessage:
+    """Reminder: meeting proposal is closing soon."""
+    proposal: MeetingProposal = context["proposal"]
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Respond Soon - {book_club.name}",
+        body=f'"{proposal.title}" closes in 2 hours. Share your availability!',
+        url=f"/book-clubs/{book_club.id}/meetings/proposals/{proposal.id}/",
+    )
+
+
+def _meeting_scheduled(context: dict[str, Any]) -> NotificationMessage:
+    """A meeting has been scheduled."""
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    meeting_date = meeting.meeting_at.strftime("%B %d at %I:%M %p")
+    return NotificationMessage(
+        title=f"Meeting Scheduled - {book_club.name}",
+        body=f"Meeting scheduled for {meeting_date}",
+        url=f"/book-clubs/{book_club.id}/meetings/",
+    )
+
+
+def _meeting_reminder(context: dict[str, Any]) -> NotificationMessage:
+    """Reminder: meeting is tomorrow."""
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    meeting_time = meeting.meeting_at.strftime("%I:%M %p")
+    return NotificationMessage(
+        title=f"Meeting Tomorrow - {book_club.name}",
+        body=f"Reminder: Your book club meets tomorrow at {meeting_time}",
+        url=f"/book-clubs/{book_club.id}/meetings/",
+    )
+
+
+# Book club events
+
+
+def _new_current_book(context: dict[str, Any]) -> NotificationMessage:
+    """A new current book has been set."""
+    book: Book = context["book"]
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"New Book - {book_club.name}",
+        body=f'Now reading: "{book.title}"',
+        url=f"/book-clubs/{book_club.id}/",
+    )
+
+
+# Membership events
+
+
+def _member_added(context: dict[str, Any]) -> NotificationMessage:
+    """Welcome message to the new member."""
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Welcome to {book_club.name}!",
+        body="You've joined the book club. Check out what's happening!",
+        url=f"/book-clubs/{book_club.id}/",
+    )
+
+
+def _member_added_announcement(context: dict[str, Any]) -> NotificationMessage:
+    """Announce new member to the club."""
+    book_club: BookClub = context["book_club"]
+    new_member: User = context["new_member"]
+    display_name = new_member.get_full_name() or new_member.username
+    return NotificationMessage(
+        title=f"New Member - {book_club.name}",
+        body=f"{display_name} has joined the book club!",
+        url=f"/book-clubs/{book_club.id}/members/",
+    )
+
+
+def _member_removed(context: dict[str, Any]) -> NotificationMessage:
+    """Notify removed member."""
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Removed from {book_club.name}",
+        body="You have been removed from the book club.",
+        url=None,
+    )
+
+
+# Role changes
+
+
+def _role_promoted_to_manager(context: dict[str, Any]) -> NotificationMessage:
+    """Notify user they've been promoted to manager."""
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Promoted - {book_club.name}",
+        body="You've been promoted to Manager! You can now manage polls and meetings.",
+        url=f"/book-clubs/{book_club.id}/",
+    )
+
+
+def _role_promoted_to_admin(context: dict[str, Any]) -> NotificationMessage:
+    """Notify user they've been promoted to admin."""
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Promoted - {book_club.name}",
+        body="You've been promoted to Admin! You now have full control over the book club.",
+        url=f"/book-clubs/{book_club.id}/config/",
+    )
+
+
+def _role_demoted_from_manager(context: dict[str, Any]) -> NotificationMessage:
+    """Notify user they've been demoted from manager."""
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Role Changed - {book_club.name}",
+        body="You are no longer a Manager.",
+        url=f"/book-clubs/{book_club.id}/",
+    )
+
+
+def _role_demoted_from_admin(context: dict[str, Any]) -> NotificationMessage:
+    """Notify user they've been demoted from admin."""
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Role Changed - {book_club.name}",
+        body="You are no longer an Admin.",
+        url=f"/book-clubs/{book_club.id}/",
+    )
+
+
+# Standing changes
+
+
+def _standing_changed_to_bad(context: dict[str, Any]) -> NotificationMessage:
+    """Notify user their standing changed to bad."""
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Standing Changed - {book_club.name}",
+        body="Your standing in the book club has been changed to Bad.",
+        url=f"/book-clubs/{book_club.id}/",
+    )
+
+
+def _standing_changed_to_good(context: dict[str, Any]) -> NotificationMessage:
+    """Notify user their standing changed to good."""
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Standing Restored - {book_club.name}",
+        body="Your standing in the book club has been restored to Good.",
+        url=f"/book-clubs/{book_club.id}/",
+    )
