@@ -46,6 +46,18 @@ def job_listener(event: object) -> None:
         )
 
 
+def trigger_cleanup_task() -> None:
+    """Wrapper function to trigger the cleanup task.
+
+    This wrapper exists because APScheduler needs to pickle job functions,
+    and dramatiq's .send() method cannot be pickled directly.
+    """
+    from demo.tasks import cleanup_expired_demo_sessions_task  # noqa: PLC0415
+
+    logger.info("Scheduler triggering cleanup_expired_demo_sessions_task")
+    cleanup_expired_demo_sessions_task.send()
+
+
 def delete_old_job_executions(max_age: int = OLD_EXECUTIONS_MAX_AGE_SECONDS) -> None:
     """Delete job execution records older than max_age seconds.
 
@@ -64,8 +76,6 @@ class Command(BaseCommand):
 
     def handle(self, *_args: object, **_options: object) -> None:
         """Execute the scheduler."""
-        from demo.tasks import cleanup_expired_demo_sessions_task  # noqa: PLC0415
-
         scheduler = BlockingScheduler(timezone=settings.TIME_ZONE)
         scheduler.add_jobstore(DjangoJobStore(), "default")
 
@@ -74,7 +84,7 @@ class Command(BaseCommand):
 
         # Schedule demo cleanup every 30 minutes
         scheduler.add_job(
-            cleanup_expired_demo_sessions_task.send,
+            trigger_cleanup_task,
             trigger=IntervalTrigger(minutes=CLEANUP_INTERVAL_MINUTES),
             id="cleanup_demo_sessions",
             name="Clean up expired demo sessions",
