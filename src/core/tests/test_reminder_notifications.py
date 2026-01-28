@@ -472,3 +472,160 @@ def meeting_tomorrow(db, book_club, user, book):
         meeting_at=timezone.now() + timedelta(hours=20),
         meeting_location="Test Location",
     )
+
+
+class TestTimeChangeSignalHandlers:
+    """Tests for signal handlers that trigger immediate notifications on time changes."""
+
+    @pytest.mark.django_db
+    def test_poll_time_shortened_triggers_immediate_notification(
+        self, book_club, user, book, other_user, other_membership
+    ):
+        """Changing poll close time to within 1 hour triggers immediate notification."""
+        # Create poll closing in 5 hours (outside immediate window)
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() - timedelta(hours=2),
+            poll_closes_at=timezone.now() + timedelta(hours=5),
+            title="Time Change Test Poll",
+        )
+        poll.status = BookClubPoll.Status.ACTIVE
+        poll.save(update_fields=["status"])
+        BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
+
+        # Change time to within 1 hour (triggers signal handler)
+        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+            poll.poll_closes_at = timezone.now() + timedelta(minutes=30)
+            poll.save(update_fields=["poll_closes_at"])
+
+        # All non-voters should be notified
+        expected_member_count = book_club.members.count()
+        assert mock_notify.call_count == expected_member_count
+
+    @pytest.mark.django_db
+    def test_poll_time_extended_does_not_trigger_immediate(self, book_club, user, book, other_membership):
+        """Extending poll close time doesn't trigger immediate notification."""
+        # Create poll closing in 30 minutes
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() - timedelta(hours=2),
+            poll_closes_at=timezone.now() + timedelta(minutes=30),
+            title="Time Extend Test Poll",
+        )
+        poll.status = BookClubPoll.Status.ACTIVE
+        poll.save(update_fields=["status"])
+        BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
+
+        # Clear any notifications from initial save
+        SentReminderRecord.objects.all().delete()
+
+        # Extend time to 5 hours from now
+        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+            poll.poll_closes_at = timezone.now() + timedelta(hours=5)
+            poll.save(update_fields=["poll_closes_at"])
+
+        # No notifications should be sent (time was extended, not shortened)
+        mock_notify.assert_not_called()
+
+    @pytest.mark.django_db
+    def test_inactive_poll_time_change_does_not_trigger(self, book_club, user, book, other_membership):
+        """Changing time on inactive poll doesn't trigger notification."""
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() - timedelta(hours=2),
+            poll_closes_at=timezone.now() + timedelta(hours=5),
+            title="Inactive Poll",
+        )
+        poll.status = BookClubPoll.Status.CLOSED
+        poll.save(update_fields=["status"])
+        BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
+
+        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+            poll.poll_closes_at = timezone.now() + timedelta(minutes=30)
+            poll.save(update_fields=["poll_closes_at"])
+
+        mock_notify.assert_not_called()
+
+    @pytest.mark.django_db
+    def test_proposal_time_shortened_triggers_immediate_notification(
+        self, book_club, user, other_user, other_membership
+    ):
+        """Changing proposal close time to within 1 hour triggers immediate notification."""
+        start_date = timezone.now().date()
+        selected_dates = [(start_date + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(3)]
+        proposal = MeetingProposal.objects.create_with_slots(
+            book_club=book_club,
+            created_by=user,
+            title="Time Change Test Proposal",
+            description="",
+            selected_dates=selected_dates,
+            time_start=dt_time(19, 0),
+            time_end=dt_time(21, 0),
+            closes_at=timezone.now() + timedelta(hours=5),
+        )
+        proposal.status = MeetingProposal.Status.OPEN
+        proposal.save(update_fields=["status"])
+
+        # Change time to within 1 hour
+        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+            proposal.closes_at = timezone.now() + timedelta(minutes=30)
+            proposal.save(update_fields=["closes_at"])
+
+        # All non-responders should be notified
+        expected_member_count = book_club.members.count()
+        assert mock_notify.call_count == expected_member_count
+
+    @pytest.mark.django_db
+    def test_meeting_time_shortened_triggers_immediate_notification(
+        self, book_club, user, book, other_user, other_membership
+    ):
+        """Changing meeting time to within 2 hours triggers immediate notification."""
+        meeting = Meeting.objects.create(
+            book_club=book_club,
+            in_charge_user=user,
+            book=book,
+            meeting_at=timezone.now() + timedelta(days=3),
+            meeting_location="Test Location",
+        )
+
+        # Change time to within 2 hours
+        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+            meeting.meeting_at = timezone.now() + timedelta(hours=1)
+            meeting.save(update_fields=["meeting_at"])
+
+        # All members should be notified
+        expected_member_count = book_club.members.count()
+        assert mock_notify.call_count == expected_member_count
+
+    @pytest.mark.django_db
+    def test_signal_respects_sent_reminder_records(self, book_club, user, book, other_user, other_membership):
+        """Signal handler doesn't re-notify users who already received reminder."""
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() - timedelta(hours=2),
+            poll_closes_at=timezone.now() + timedelta(hours=5),
+            title="Already Notified Poll",
+        )
+        poll.status = BookClubPoll.Status.ACTIVE
+        poll.save(update_fields=["status"])
+        BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
+
+        # Mark one user as already notified
+        SentReminderRecord.objects.record_sent(poll, "poll_closing_soon", other_user)
+
+        # Change time to within 1 hour
+        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+            poll.poll_closes_at = timezone.now() + timedelta(minutes=30)
+            poll.save(update_fields=["poll_closes_at"])
+
+        # Only user (not other_user) should be notified
+        assert mock_notify.call_count == 1
+        assert mock_notify.call_args[0][0] == user
