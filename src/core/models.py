@@ -381,14 +381,7 @@ class BookClub(TimestampedModel):
                 action_object=self,
             )
 
-        # Send push notifications
-        # 1. Welcome the new member
-        notify_user(
-            user,
-            NotificationType.MEMBER_ADDED,
-            {"book_club": self},
-        )
-        # 2. Announce to other club members
+        # Send push notification to announce new member to other club members
         notify_book_club(
             self,
             NotificationType.MEMBER_ADDED_ANNOUNCEMENT,
