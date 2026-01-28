@@ -10,7 +10,14 @@ import pytest
 from django.core.management import call_command
 from django.utils import timezone
 
-from core.models import BookClubPoll, BookClubPollOption, BookClubPollVote, MeetingAvailability, MeetingProposal
+from core.models import (
+    BookClubPoll,
+    BookClubPollOption,
+    BookClubPollVote,
+    Meeting,
+    MeetingAvailability,
+    MeetingProposal,
+)
 from core.notifications.models import SentReminderRecord
 
 
@@ -336,6 +343,82 @@ class TestProcessRemindersCommandProposals:
         assert context["book_club"] == open_proposal_closing_soon.book_club
 
 
+class TestProcessRemindersCommandMeetings:
+    """Tests for process_reminders management command - meeting reminders."""
+
+    @pytest.mark.django_db
+    def test_sends_meeting_reminder_to_all_members(self, meeting_tomorrow, user, other_user, other_membership):
+        """All members receive MEETING_REMINDER for upcoming meetings."""
+        expected_member_count = meeting_tomorrow.book_club.members.count()
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+
+        # Both members should be notified
+        assert mock_notify.call_count == expected_member_count
+        notified_users = [call[0][0] for call in mock_notify.call_args_list]
+        assert user in notified_users
+        assert other_user in notified_users
+
+    @pytest.mark.django_db
+    def test_does_not_send_duplicate_meeting_reminders(self, meeting_tomorrow, user, other_membership):
+        """Running twice doesn't send duplicate notifications."""
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+            first_count = mock_notify.call_count
+
+            call_command("process_reminders")
+            second_count = mock_notify.call_count
+
+        # Second run should not send any new notifications
+        assert second_count == first_count
+
+    @pytest.mark.django_db
+    def test_skips_meeting_outside_window(self, book_club, user, book):
+        """Meeting in 3 days is not in the 1d15m window."""
+        Meeting.objects.create(
+            book_club=book_club,
+            in_charge_user=user,
+            book=book,
+            meeting_at=timezone.now() + timedelta(days=3),
+            meeting_location="Test Location",
+        )
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+
+        mock_notify.assert_not_called()
+
+    @pytest.mark.django_db
+    def test_skips_past_meetings(self, book_club, user, book):
+        """Meetings that have already happened don't trigger reminders."""
+        Meeting.objects.create(
+            book_club=book_club,
+            in_charge_user=user,
+            book=book,
+            meeting_at=timezone.now() - timedelta(hours=1),
+            meeting_location="Test Location",
+        )
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+
+        mock_notify.assert_not_called()
+
+    @pytest.mark.django_db
+    def test_notification_context_includes_meeting_and_book_club(self, meeting_tomorrow, user, other_membership):
+        """Notification context includes meeting and book_club."""
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+
+        # Check context of first notification
+        context = mock_notify.call_args_list[0][0][2]
+        assert "meeting" in context
+        assert "book_club" in context
+        assert context["meeting"] == meeting_tomorrow
+        assert context["book_club"] == meeting_tomorrow.book_club
+
+
 # Fixtures for poll reminder tests
 @pytest.fixture
 def active_poll_closing_soon(db, book_club, user, book):
@@ -376,3 +459,16 @@ def open_proposal_closing_soon(db, book_club, user):
     proposal.status = MeetingProposal.Status.OPEN
     proposal.save(update_fields=["status"])
     return proposal
+
+
+# Fixtures for meeting reminder tests
+@pytest.fixture
+def meeting_tomorrow(db, book_club, user, book):
+    """A meeting happening in 20 hours (within 1 day reminder window)."""
+    return Meeting.objects.create(
+        book_club=book_club,
+        in_charge_user=user,
+        book=book,
+        meeting_at=timezone.now() + timedelta(hours=20),
+        meeting_location="Test Location",
+    )
