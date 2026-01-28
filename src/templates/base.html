@@ -121,6 +121,21 @@
         {% if user.is_authenticated %}
             {% include "core/_pwa_ios_modal.html" %}
             {% include "core/_pwa_generic_modal.html" %}
+            <script>
+            // Prompt for notifications on first PWA launch
+            (function() {
+                const isStandalone = window.navigator.standalone === true ||
+                                    window.matchMedia('(display-mode: standalone)').matches;
+                const hasBeenPrompted = localStorage.getItem('pwa_notifications_prompted');
+                const notificationsUrl = '{% url "account_notifications" %}';
+
+                // Only redirect if in PWA mode, not prompted before, and not already on notifications page
+                if (isStandalone && !hasBeenPrompted && !window.location.pathname.startsWith('/accounts/notifications')) {
+                    localStorage.setItem('pwa_notifications_prompted', 'true');
+                    window.location.href = notificationsUrl;
+                }
+            })();
+            </script>
         {% endif %}
     </body>
 </html>

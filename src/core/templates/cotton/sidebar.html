@@ -143,14 +143,25 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Show PWA install link if not in standalone mode
+    // Show PWA install link only on mobile and not in standalone mode
     const installLink = document.getElementById('pwa-install-link');
     if (installLink) {
-        const isStandalone = window.navigator.standalone === true ||
-                            window.matchMedia('(display-mode: standalone)').matches;
-        if (!isStandalone) {
-            installLink.style.display = 'flex';
+        function shouldShowInstallLink() {
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+                             window.innerWidth <= 768;
+            const isStandalone = window.navigator.standalone === true ||
+                                window.matchMedia('(display-mode: standalone)').matches;
+            return isMobile && !isStandalone;
         }
+
+        function updateInstallLinkVisibility() {
+            installLink.style.display = shouldShowInstallLink() ? 'flex' : 'none';
+        }
+
+        updateInstallLinkVisibility();
+
+        // Update on resize (in case viewport changes)
+        window.addEventListener('resize', updateInstallLinkVisibility);
 
         // Hide if app gets installed
         window.addEventListener('pwa-installed', () => {
