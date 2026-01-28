@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% block meta_title %}Select Book Poll Suggesters - {{ book_club.name }}{% endblock %}
+{% block meta_description %}Select book poll suggesters for {{ book_club.name }}{% endblock %}
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Select Book Poll Suggesters" subtitle="
     {% if has_shortage %}

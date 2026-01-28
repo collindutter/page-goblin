@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% block meta_title %}Create a Book Poll - {{ book_club.name }}{% endblock %}
+{% block meta_description %}Create a book poll for {{ book_club.name }}{% endblock %}
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Create a Book Poll" subtitle="Set up a book poll to let members vote on the next book" />
     {# Eligibility Info #}
