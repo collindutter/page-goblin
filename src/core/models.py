@@ -2098,6 +2098,9 @@ class BookClubMembership(TimestampedModel):
             action_object=self.book_club,
         )
 
+        # Send push notification about promotion
+        notify_user(self.user, NotificationType.ROLE_PROMOTED_TO_ADMIN, {"book_club": self.book_club})
+
         return True
 
     def remove_admin(self, requesting_user: User) -> bool:  # noqa: ARG002
