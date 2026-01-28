@@ -53,7 +53,7 @@
             {% csrf_token %}
             <button type="submit"
                     class="btn btn-error btn-sm"
-                    onclick="return confirm('Cancel ranking session for \'{{ book_to_rank.title }}\'? All comparisons made in this session will be discarded.')">
+                    onclick="return confirm('Cancel ranking session for \'{{ book_to_rank.title|escapejs }}\'? All comparisons made in this session will be discarded.')">
                 <i class="fa-solid fa-xmark fa-sm"></i>
                 Cancel & Start Over
             </button>
