@@ -41,6 +41,7 @@ from core.models import (
     BookClubPollVote,
     User,
 )
+from core.notifications import NotificationType, notify_user
 
 logger = logging.getLogger("django")
 
@@ -92,6 +93,13 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
             if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X:
                 messages.success(request, "Book poll created! Now select members to suggest books.")
                 return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
+
+            # For ONE_PER_MEMBER, notify all eligible members that they can suggest
+            if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER:
+                context = {"poll": poll, "book_club": book_club}
+                for member in book_club.members.exclude(id=user.id):
+                    if poll.can_user_add_option(member):
+                        notify_user(member, NotificationType.POLL_SUGGESTOR_SELECTED, context)
 
             # Check if the creator can add options (is a suggester)
             if poll.can_user_add_option(user):
