@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from core.models import BookClubPoll
+from core.models import BookClubPoll, MeetingProposal
 from core.notifications import NotificationType, notify_user
 from core.notifications.models import SentReminderRecord
 
@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
 # Notification windows (with buffer for scan interval)
 POLL_REMINDER_WINDOW = timedelta(hours=2, minutes=15)
+PROPOSAL_REMINDER_WINDOW = timedelta(hours=2, minutes=15)
 
 
 class Command(BaseCommand):
@@ -60,8 +61,9 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING("DRY RUN MODE - No notifications will be sent"))
 
         poll_count = self._process_poll_reminders(dry_run=dry_run)
+        proposal_count = self._process_proposal_reminders(dry_run=dry_run)
 
-        self._print_summary(dry_run=dry_run, poll_count=poll_count)
+        self._print_summary(dry_run=dry_run, poll_count=poll_count, proposal_count=proposal_count)
 
     def _process_poll_reminders(self, *, dry_run: bool) -> int:
         """Send POLL_CLOSING_SOON to non-voters for polls closing soon.
@@ -107,22 +109,76 @@ class Command(BaseCommand):
 
         return sent_count
 
+    def _process_proposal_reminders(self, *, dry_run: bool) -> int:
+        """Send MEETING_PROPOSAL_CLOSING_SOON to non-responders for proposals closing soon.
+
+        Args:
+            dry_run: Whether this is a dry run.
+
+        Returns:
+            Number of notifications sent.
+        """
+        now = timezone.now()
+        window_end = now + PROPOSAL_REMINDER_WINDOW
+
+        # Find open proposals closing within window
+        proposals = MeetingProposal.objects.filter(
+            status=MeetingProposal.Status.OPEN,
+            closes_at__lte=window_end,
+            closes_at__gt=now,  # Not yet closed
+        ).select_related("book_club")
+
+        sent_count = 0
+        for proposal in proposals:
+            # Get non-responders (users who have not submitted any availability)
+            responders = proposal.availabilities.values_list("user_id", flat=True).distinct()
+            non_responders = proposal.book_club.members.exclude(id__in=responders)
+
+            for member in non_responders:
+                # Check if already notified
+                if SentReminderRecord.objects.has_been_sent(proposal, "proposal_closing_soon", member):
+                    continue
+
+                if dry_run:
+                    self.stdout.write(
+                        f"Would send MEETING_PROPOSAL_CLOSING_SOON to {member.username} for proposal {proposal.id}"
+                    )
+                    sent_count += 1
+                    continue
+
+                # Send notification
+                context = {"proposal": proposal, "book_club": proposal.book_club}
+                if notify_user(member, NotificationType.MEETING_PROPOSAL_CLOSING_SOON, context):
+                    SentReminderRecord.objects.record_sent(proposal, "proposal_closing_soon", member)
+                    sent_count += 1
+                    self.stdout.write(
+                        f"Sent MEETING_PROPOSAL_CLOSING_SOON to {member.username} for proposal {proposal.id}"
+                    )
+
+        return sent_count
+
     def _print_summary(
         self,
         *,
         dry_run: bool,
         poll_count: int,
+        proposal_count: int,
     ) -> None:
         """Print summary of processed reminders.
 
         Args:
             dry_run: Whether this is a dry run.
             poll_count: Number of poll reminders sent.
+            proposal_count: Number of proposal reminders sent.
         """
-        total = poll_count
+        total = poll_count + proposal_count
 
         if total > 0:
             action = "Would send" if dry_run else "Sent"
-            self.stdout.write(self.style.SUCCESS(f"\n{action} {total} reminder(s): {poll_count} poll closing"))
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"\n{action} {total} reminder(s): {poll_count} poll closing, {proposal_count} proposal closing"
+                )
+            )
         else:
             self.stdout.write(self.style.SUCCESS("No reminders to send"))
