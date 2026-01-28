@@ -26,6 +26,34 @@ services:
     depends_on:
       - redis
     env_file: ".env"
+
+  dramatiq-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: >
+      sh -c "./.venv/bin/python src/manage.py rundramatiq --threads 2 --processes 1"
+    volumes:
+      - ./src:/app/src
+    depends_on:
+      - redis
+    env_file: ".env"
+    restart: unless-stopped
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: >
+      sh -c "./.venv/bin/python src/manage.py run_scheduler"
+    volumes:
+      - ./src:/app/src
+    depends_on:
+      - redis
+      - dramatiq-worker
+    env_file: ".env"
+    restart: unless-stopped
+
   redis:
     image: redis:7-alpine
     ports:
