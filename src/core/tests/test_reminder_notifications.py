@@ -11,6 +11,8 @@ from django.core.management import call_command
 from django.utils import timezone
 
 from core.models import (
+    Book,
+    BookClubConfiguration,
     BookClubPoll,
     BookClubPollOption,
     BookClubPollVote,
@@ -474,6 +476,161 @@ def meeting_tomorrow(db, book_club, user, book):
     )
 
 
+# Fixtures for suggestion reminder tests
+@pytest.fixture
+def draft_poll_suggestions_closing_soon(db, book_club, user, book_club_config):
+    """A draft poll with suggestion window closing in 1 hour."""
+    return BookClubPoll.objects.create_poll(
+        book_club=book_club,
+        owned_by_user=user,
+        voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+        poll_opens_at=timezone.now() + timedelta(hours=1),  # Suggestions close in 1 hour
+        poll_closes_at=timezone.now() + timedelta(days=3),
+        title="Suggestions Closing Soon Poll",
+    )
+    # Poll stays as DRAFT (suggestion phase)
+
+
+class TestProcessRemindersCommandSuggestions:
+    """Tests for process_reminders management command - suggestion reminders."""
+
+    @pytest.mark.django_db
+    def test_sends_suggestion_reminder_one_per_member(
+        self, draft_poll_suggestions_closing_soon, book_club_config, user, other_user, other_membership
+    ):
+        """ONE_PER_MEMBER: Non-suggesters receive POLL_SUGGESTION_CLOSING_SOON."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+
+        expected_member_count = draft_poll_suggestions_closing_soon.book_club.members.count()
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+
+        # Both members should be notified since neither suggested
+        assert mock_notify.call_count == expected_member_count
+        notified_users = [call[0][0] for call in mock_notify.call_args_list]
+        assert user in notified_users
+        assert other_user in notified_users
+
+    @pytest.mark.django_db
+    def test_sends_suggestion_reminder_pick_x(
+        self, draft_poll_suggestions_closing_soon, book_club_config, user, other_user, other_membership
+    ):
+        """PICK_X: Only selected suggestors receive POLL_SUGGESTION_CLOSING_SOON."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        book_club_config.poll_suggestor_x = 2
+        book_club_config.save()
+
+        # Select only other_user as a suggester
+        draft_poll_suggestions_closing_soon.selected_suggestors.add(other_user)
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+
+        # Only other_user (selected suggester) should be notified
+        assert mock_notify.call_count == 1
+        assert mock_notify.call_args[0][0] == other_user
+
+    @pytest.mark.django_db
+    def test_skips_admin_controlled_polls(
+        self, draft_poll_suggestions_closing_soon, book_club_config, user, other_membership
+    ):
+        """ADMIN_CONTROLLED: No suggestion reminders are sent."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
+        book_club_config.save()
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+
+        mock_notify.assert_not_called()
+
+    @pytest.mark.django_db
+    def test_does_not_notify_users_who_already_suggested(
+        self, draft_poll_suggestions_closing_soon, book_club_config, user, other_user, other_membership
+    ):
+        """Users who already added an option don't receive reminders."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+
+        # Create a book and add suggestion from other_user
+        test_book = Book.objects.create(title="Test Suggestion", author="Test Author", page_count=200)
+        BookClubPollOption.objects.create(
+            poll=draft_poll_suggestions_closing_soon, book=test_book, option_index=1, added_by_user=other_user
+        )
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+
+        # Only user (who hasn't suggested) should be notified
+        assert mock_notify.call_count == 1
+        assert mock_notify.call_args[0][0] == user
+
+    @pytest.mark.django_db
+    def test_does_not_send_duplicate_suggestion_reminders(
+        self, draft_poll_suggestions_closing_soon, book_club_config, user, other_membership
+    ):
+        """Running twice doesn't send duplicate notifications."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+            first_count = mock_notify.call_count
+
+            call_command("process_reminders")
+            second_count = mock_notify.call_count
+
+        # Second run should not send any new notifications
+        assert second_count == first_count
+
+    @pytest.mark.django_db
+    def test_skips_poll_outside_suggestion_window(self, book_club, user, book_club_config, other_membership):
+        """Poll with suggestion window ending in 5 hours is not in the 2h15m window."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+
+        BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=5),  # Far in future
+            poll_closes_at=timezone.now() + timedelta(days=7),
+            title="Far Future Poll",
+        )
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+
+        mock_notify.assert_not_called()
+
+    @pytest.mark.django_db
+    def test_skips_active_polls(self, book_club, user, book, book_club_config, other_membership):
+        """ACTIVE polls (in voting phase) don't trigger suggestion reminders."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() - timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(hours=1),  # Close soon (would trigger POLL_CLOSING_SOON)
+            title="Active Poll",
+        )
+        BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
+        poll.status = BookClubPoll.Status.ACTIVE
+        poll.save(update_fields=["status"])
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+
+        # Should only get POLL_CLOSING_SOON notifications, not POLL_SUGGESTION_CLOSING_SOON
+        for call in mock_notify.call_args_list:
+            notification_type = call[0][1]
+            assert notification_type.value != "poll_suggestion_closing_soon"
+
+
 class TestTimeChangeSignalHandlers:
     """Tests for signal handlers that trigger immediate notifications on time changes."""
 
@@ -629,3 +786,58 @@ class TestTimeChangeSignalHandlers:
         # Only user (not other_user) should be notified
         assert mock_notify.call_count == 1
         assert mock_notify.call_args[0][0] == user
+
+    @pytest.mark.django_db
+    def test_suggestion_time_shortened_triggers_immediate_notification(
+        self, book_club, book_club_config, user, other_user, other_membership
+    ):
+        """Changing poll_opens_at to within 1 hour triggers immediate suggestion notification."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+
+        # Refresh book_club to pick up config changes
+        book_club.refresh_from_db()
+
+        # Create DRAFT poll with suggestion window ending in 5 hours
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=5),
+            poll_closes_at=timezone.now() + timedelta(days=7),
+            title="Suggestion Time Change Poll",
+        )
+        # Keep as DRAFT
+
+        # Change poll_opens_at to within 1 hour
+        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+            poll.poll_opens_at = timezone.now() + timedelta(minutes=30)
+            poll.save(update_fields=["poll_opens_at"])
+
+        # All members who can suggest should be notified
+        expected_member_count = book_club.members.count()
+        assert mock_notify.call_count == expected_member_count
+
+    @pytest.mark.django_db
+    def test_suggestion_time_change_skips_admin_controlled(self, book_club, book_club_config, user, other_membership):
+        """ADMIN_CONTROLLED polls don't trigger suggestion reminders on time change."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
+        book_club_config.save()
+
+        # Refresh book_club to pick up config changes
+        book_club.refresh_from_db()
+
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=5),
+            poll_closes_at=timezone.now() + timedelta(days=7),
+            title="Admin Controlled Poll",
+        )
+
+        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+            poll.poll_opens_at = timezone.now() + timedelta(minutes=30)
+            poll.save(update_fields=["poll_opens_at"])
+
+        mock_notify.assert_not_called()
