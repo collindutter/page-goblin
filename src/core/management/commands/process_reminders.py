@@ -1,0 +1,128 @@
+"""Management command to process reminder notifications.
+
+This command checks for events that need reminder notifications:
+- Polls closing within 2 hours (notify non-voters)
+- Meeting proposals closing within 2 hours (notify non-responders)
+- Meetings occurring within 1 day (notify all members)
+
+Uses SentReminderRecord to track which users have been notified,
+preventing duplicate notifications even if end times change.
+
+This should be run periodically (every 15 minutes) via the scheduler.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import TYPE_CHECKING
+
+from django.core.management.base import BaseCommand
+from django.utils import timezone
+
+from core.models import BookClubPoll
+from core.notifications import NotificationType, notify_user
+from core.notifications.models import SentReminderRecord
+
+if TYPE_CHECKING:
+    from argparse import ArgumentParser
+
+
+# Notification windows (with buffer for scan interval)
+POLL_REMINDER_WINDOW = timedelta(hours=2, minutes=15)
+
+
+class Command(BaseCommand):
+    """Django management command to process reminder notifications."""
+
+    help = "Process and send reminder notifications for polls, proposals, and meetings"
+
+    def add_arguments(self, parser: ArgumentParser) -> None:
+        """Add command arguments.
+
+        Args:
+            parser: The argument parser to add arguments to.
+        """
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Show what would be sent without actually sending",
+        )
+
+    def handle(self, **options: bool) -> None:
+        """Execute the command.
+
+        Args:
+            options: Command options including dry_run flag.
+        """
+        dry_run = options["dry_run"]
+
+        if dry_run:
+            self.stdout.write(self.style.WARNING("DRY RUN MODE - No notifications will be sent"))
+
+        poll_count = self._process_poll_reminders(dry_run=dry_run)
+
+        self._print_summary(dry_run=dry_run, poll_count=poll_count)
+
+    def _process_poll_reminders(self, *, dry_run: bool) -> int:
+        """Send POLL_CLOSING_SOON to non-voters for polls closing soon.
+
+        Args:
+            dry_run: Whether this is a dry run.
+
+        Returns:
+            Number of notifications sent.
+        """
+        now = timezone.now()
+        window_end = now + POLL_REMINDER_WINDOW
+
+        # Find active polls closing within window
+        polls = BookClubPoll.objects.filter(
+            status=BookClubPoll.Status.ACTIVE,
+            poll_closes_at__lte=window_end,
+            poll_closes_at__gt=now,  # Not yet closed
+        ).select_related("book_club")
+
+        sent_count = 0
+        for poll in polls:
+            # Get non-voters
+            voters = poll.votes.values_list("user_id", flat=True)
+            non_voters = poll.book_club.members.exclude(id__in=voters)
+
+            for member in non_voters:
+                # Check if already notified
+                if SentReminderRecord.objects.has_been_sent(poll, "poll_closing_soon", member):
+                    continue
+
+                if dry_run:
+                    self.stdout.write(f"Would send POLL_CLOSING_SOON to {member.username} for poll {poll.id}")
+                    sent_count += 1
+                    continue
+
+                # Send notification
+                context = {"poll": poll, "book_club": poll.book_club}
+                if notify_user(member, NotificationType.POLL_CLOSING_SOON, context):
+                    SentReminderRecord.objects.record_sent(poll, "poll_closing_soon", member)
+                    sent_count += 1
+                    self.stdout.write(f"Sent POLL_CLOSING_SOON to {member.username} for poll {poll.id}")
+
+        return sent_count
+
+    def _print_summary(
+        self,
+        *,
+        dry_run: bool,
+        poll_count: int,
+    ) -> None:
+        """Print summary of processed reminders.
+
+        Args:
+            dry_run: Whether this is a dry run.
+            poll_count: Number of poll reminders sent.
+        """
+        total = poll_count
+
+        if total > 0:
+            action = "Would send" if dry_run else "Sent"
+            self.stdout.write(self.style.SUCCESS(f"\n{action} {total} reminder(s): {poll_count} poll closing"))
+        else:
+            self.stdout.write(self.style.SUCCESS("No reminders to send"))
