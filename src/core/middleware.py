@@ -53,11 +53,14 @@ class TimezoneMiddleware:
             return self._async_call(request)
 
         # Read timezone from cookie (primary) or session (fallback)
-        tzname = request.COOKIES.get("django_timezone") or request.session.get("django_timezone")
+        cookie_tz = request.COOKIES.get("django_timezone")
+        session_tz = request.session.get("django_timezone")
+        tzname = cookie_tz or session_tz
+
         if tzname:
             timezone.activate(zoneinfo.ZoneInfo(tzname))
             # Sync cookie value to session if different
-            if request.session.get("django_timezone") != tzname:
+            if cookie_tz and cookie_tz != session_tz:
                 request.session["django_timezone"] = tzname
         else:
             timezone.deactivate()
@@ -74,11 +77,14 @@ class TimezoneMiddleware:
             The HTTP response from the next middleware or view.
         """
         # Read timezone from cookie (primary) or session (fallback)
-        tzname = request.COOKIES.get("django_timezone") or await request.session.aget("django_timezone")
+        cookie_tz = request.COOKIES.get("django_timezone")
+        session_tz = await request.session.aget("django_timezone")
+        tzname = cookie_tz or session_tz
+
         if tzname:
             timezone.activate(zoneinfo.ZoneInfo(tzname))
             # Sync cookie value to session if different
-            if await request.session.aget("django_timezone") != tzname:
+            if cookie_tz and cookie_tz != session_tz:
                 await request.session.aset("django_timezone", tzname)
         else:
             timezone.deactivate()
