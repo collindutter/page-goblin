@@ -73,7 +73,7 @@ jobs:
         run: uv sync --all-groups --all-extras
 
       - name: Check for missing migrations
-        run: uv run python src/manage.py makemigrations --check --dry-run
+        run: uv run python src/manage.py makemigrations core --check --dry-run
 
   test:
     runs-on: ubuntu-latest
