@@ -96,7 +96,7 @@
                     {% include "_navbar.html" %}
                 {% endif %}
                 <main class="flex overflow-y-auto flex-col flex-1 min-h-0">
-                    {% if user.is_demo %}
+                    {% if user.is_authenticated and user.is_demo %}
                         <div class="gap-3 justify-center py-2 rounded-none alert alert-warning">
                             <i class="fa-solid fa-flask fa-lg"></i>
                             <span>Demo mode - changes are temporary and will be deleted when you leave</span>
