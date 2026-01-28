@@ -227,6 +227,15 @@ def _process_manual_selection(
 
     poll.selected_suggestors.set(selected)
     poll.save()
+
+    # Send push notifications to selected suggestors
+    for user in selected:
+        notify_user(
+            user,
+            NotificationType.POLL_SUGGESTOR_SELECTED,
+            {"poll": poll, "book_club": poll.book_club},
+        )
+
     return selected, None
 
 
