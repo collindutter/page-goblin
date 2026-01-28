@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body %}
+    <div class="h-full hero">
+        <div class="text-center hero-content">
+            <div class="max-w-md">
+                {% if not user.is_authenticated %}
+                    <div class="flex gap-2 justify-center items-center mx-auto">
+                        <img src="{% static 'images/logo-icon.png' %}"
+                             alt=""
+                             width="64"
+                             height="64" />
+                        <c-wordmark />
+                    </div>
+                {% endif %}
+                <h1 class="text-5xl font-bold">500</h1>
+                <p class="py-6">Oi! Something broke in the workshop. The tinker goblins have been notified!</p>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'index' %}" class="btn btn-primary">Back to the Hoard</a>
+                {% else %}
+                    <a href="{% url 'index' %}" class="btn btn-primary">Scurry Home</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock body %}
