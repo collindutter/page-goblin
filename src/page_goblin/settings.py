@@ -29,6 +29,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
     # Set casting and default values
     DEBUG=(bool, True),
+    USE_HTTPS_COOKIES=(bool, False),
     ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
     CSRF_TRUSTED_ORIGINS=(list, []),
     SECRET_KEY=(str, "django-insecure-%(olqq0siapgab6&bbytck&a-c12=s5!1r-)zljo*bu5%*6qev"),
@@ -66,6 +67,12 @@ SECRET_KEY = env("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env("DEBUG")
+
+# When accessing via HTTPS (e.g., Tailscale Funnel) while DEBUG=True,
+# cookies need to be marked as Secure for browsers to send them.
+if env("USE_HTTPS_COOKIES"):
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
