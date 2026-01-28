@@ -52,19 +52,31 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
-      - name: Trigger Dokploy deployment
+      - name: Trigger Dokploy deployments
         run: |
+          # Deploy web app
           curl -X POST \
-          '${{ secrets.DOKPLOY_URL }}/api/trpc/application.deploy' \
-          -H 'accept: application/json' \
-          -H 'x-api-key: ${{ secrets.DOKPLOY_API_KEY }}' \
-          -H 'Content-Type: application/json' \
-          -d '{
-            "json": {
-              "applicationId": "${{ secrets.DOKPLOY_DEV_APP_ID }}",
-              "description": "Dev auto-deploy: ${{ github.ref_name }} @ ${{ github.sha }} by ${{ github.actor }}"
-            }
-          }'
+            '${{ secrets.DOKPLOY_URL }}/api/trpc/application.deploy' \
+            -H 'accept: application/json' \
+            -H 'x-api-key: ${{ secrets.DOKPLOY_API_KEY }}' \
+            -H 'Content-Type: application/json' \
+            -d '{"json": {"applicationId": "${{ secrets.DOKPLOY_DEV_APP_ID }}", "description": "Dev auto-deploy: ${{ github.ref_name }} @ ${{ github.sha }}"}}'
+
+          # Deploy dramatiq worker
+          curl -X POST \
+            '${{ secrets.DOKPLOY_URL }}/api/trpc/application.deploy' \
+            -H 'accept: application/json' \
+            -H 'x-api-key: ${{ secrets.DOKPLOY_API_KEY }}' \
+            -H 'Content-Type: application/json' \
+            -d '{"json": {"applicationId": "${{ secrets.DOKPLOY_DEV_WORKER_APP_ID }}", "description": "Dev auto-deploy: ${{ github.ref_name }} @ ${{ github.sha }}"}}'
+
+          # Deploy scheduler
+          curl -X POST \
+            '${{ secrets.DOKPLOY_URL }}/api/trpc/application.deploy' \
+            -H 'accept: application/json' \
+            -H 'x-api-key: ${{ secrets.DOKPLOY_API_KEY }}' \
+            -H 'Content-Type: application/json' \
+            -d '{"json": {"applicationId": "${{ secrets.DOKPLOY_DEV_SCHEDULER_APP_ID }}", "description": "Dev auto-deploy: ${{ github.ref_name }} @ ${{ github.sha }}"}}'
 
       - name: Summary
         run: |
