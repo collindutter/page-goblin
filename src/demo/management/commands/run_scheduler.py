@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 # Schedule intervals
 CLEANUP_INTERVAL_MINUTES = 30
-REMINDER_INTERVAL_MINUTES = 15
+REMINDER_INTERVAL_MINUTES = 1
 OLD_EXECUTIONS_MAX_AGE_SECONDS = 604_800  # 7 days
 
 
@@ -65,7 +65,7 @@ def trigger_reminders_task() -> None:
     This wrapper exists because APScheduler needs to pickle job functions,
     and dramatiq's .send() method cannot be pickled directly.
     """
-    from core.notifications.tasks import process_reminders_task  # noqa: PLC0415
+    from core.tasks import process_reminders_task  # noqa: PLC0415
 
     logger.info("Scheduler triggering process_reminders_task")
     process_reminders_task.send()
