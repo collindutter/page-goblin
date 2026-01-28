@@ -66,6 +66,14 @@
                 <i class="fa-solid fa-comment fa-lg"></i>
                 <span>Feedback</span>
             </a>
+            <button type="button"
+                    id="pwa-install-link"
+                    class="gap-2 items-center p-2 text-base rounded-lg cursor-pointer hover:bg-base-300"
+                    style="display: none"
+                    onclick="handlePWAInstall()">
+                <i class="fa-solid fa-mobile-screen fa-lg"></i>
+                <span>Install App</span>
+            </button>
             <div class="dropdown dropdown-top dropdown-end">
                 <div tabindex="0"
                      role="button"
@@ -134,5 +142,39 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
+
+    // Show PWA install link if not in standalone mode
+    const installLink = document.getElementById('pwa-install-link');
+    if (installLink) {
+        const isStandalone = window.navigator.standalone === true ||
+                            window.matchMedia('(display-mode: standalone)').matches;
+        if (!isStandalone) {
+            installLink.style.display = 'flex';
+        }
+
+        // Hide if app gets installed
+        window.addEventListener('pwa-installed', () => {
+            installLink.style.display = 'none';
+        });
+    }
 });
+
+// Handle PWA install from sidebar
+function handlePWAInstall() {
+    // Check if we have a deferred prompt (Android/Chrome)
+    if (window.PWAInstall && window.PWAInstall.hasDeferredPrompt()) {
+        window.PWAInstall.triggerInstall();
+        return;
+    }
+
+    // For iOS, show instructions modal
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    if (isIOS) {
+        document.getElementById('pwa-ios-modal')?.showModal();
+        return;
+    }
+
+    // For other browsers, show generic instructions modal
+    document.getElementById('pwa-generic-modal')?.showModal();
+}
 </script>
