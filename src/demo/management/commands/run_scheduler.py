@@ -65,7 +65,7 @@ def trigger_reminders_task() -> None:
     This wrapper exists because APScheduler needs to pickle job functions,
     and dramatiq's .send() method cannot be pickled directly.
     """
-    from core.tasks import process_reminders_task  # noqa: PLC0415
+    from core.tasks.reminders import process_reminders_task  # noqa: PLC0415
 
     logger.info("Scheduler triggering process_reminders_task")
     process_reminders_task.send()
