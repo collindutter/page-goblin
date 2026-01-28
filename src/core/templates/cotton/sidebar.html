@@ -68,8 +68,7 @@
             </a>
             <button type="button"
                     id="pwa-install-link"
-                    class="gap-2 items-center p-2 text-base rounded-lg cursor-pointer hover:bg-base-300"
-                    style="display: none"
+                    class="hidden gap-2 items-center p-2 text-base rounded-lg cursor-pointer hover:bg-base-300"
                     onclick="handlePWAInstall()">
                 <i class="fa-solid fa-mobile-screen fa-lg"></i>
                 <span>Install App</span>
@@ -155,7 +154,9 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         function updateInstallLinkVisibility() {
-            installLink.style.display = shouldShowInstallLink() ? 'flex' : 'none';
+            const show = shouldShowInstallLink();
+            installLink.classList.toggle('hidden', !show);
+            installLink.classList.toggle('flex', show);
         }
 
         updateInstallLinkVisibility();
@@ -165,7 +166,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // Hide if app gets installed
         window.addEventListener('pwa-installed', () => {
-            installLink.style.display = 'none';
+            installLink.classList.add('hidden');
+            installLink.classList.remove('flex');
         });
     }
 });
