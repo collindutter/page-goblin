@@ -35,6 +35,20 @@
   .heading-label {
     @apply font-semibold;
   }
+
+  /* Theme-aware visibility utilities */
+  .theme-light-only {
+    display: block;
+  }
+  .theme-dark-only {
+    display: none;
+  }
+  [data-theme="dim"] .theme-light-only {
+    display: none;
+  }
+  [data-theme="dim"] .theme-dark-only {
+    display: block;
+  }
 }
 
 @layer base {
