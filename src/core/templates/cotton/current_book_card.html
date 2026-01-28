@@ -46,7 +46,7 @@ function clearRatingIfSame(evt, currentRating) {
                     </p>
                 {% endif %}
             </div>
-            {% if current_book.cover_id %}<c-book-cover :book="current_book" size="medium" />{% endif %}
+            {% if current_book and current_book.cover_id %}<c-book-cover :book="current_book" size="medium" />{% endif %}
         </div>
         {% if current_book %}
             {# Rating Section #}
