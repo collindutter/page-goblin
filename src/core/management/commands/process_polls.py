@@ -3,18 +3,21 @@
 This command checks all polls and:
 - Transitions DRAFT polls to ACTIVE (if they have options) or CANCELLED (if no options)
 - Transitions ACTIVE polls to CLOSED when their end time has passed
+- Sends push notifications for poll status changes
 
 This can be run periodically via cron for proactive poll status management.
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from core.models import BookClubPoll
+from core.notifications import NotificationType, notify_book_club, schedule_notification
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
@@ -113,6 +116,25 @@ class Command(BaseCommand):
         if not dry_run:
             poll.status = BookClubPoll.Status.ACTIVE
             poll.save(update_fields=["status"])
+
+            # Notify all book club members that poll is open
+            context = {"poll": poll, "book_club": poll.book_club}
+            notify_book_club(
+                poll.book_club,
+                NotificationType.POLL_OPEN_FOR_VOTING,
+                context,
+            )
+
+            # Schedule "closing soon" reminder for 2 hours before close
+            reminder_time = poll.poll_closes_at - timedelta(hours=2)
+            if reminder_time > timezone.now():
+                schedule_notification(
+                    NotificationType.POLL_CLOSING_SOON,
+                    send_at=reminder_time,
+                    book_club=poll.book_club,
+                    context={"poll_id": str(poll.id), "book_club": poll.book_club},
+                )
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"{'Would activate' if dry_run else 'Activated'} poll {poll.id} for {poll.book_club.name}"
@@ -146,6 +168,15 @@ class Command(BaseCommand):
         if not dry_run:
             poll.status = BookClubPoll.Status.CLOSED
             poll.save(update_fields=["status"])
+
+            # Notify all book club members that results are available
+            context = {"poll": poll, "book_club": poll.book_club}
+            notify_book_club(
+                poll.book_club,
+                NotificationType.POLL_RESULTS_AVAILABLE,
+                context,
+            )
+
         self.stdout.write(
             self.style.SUCCESS(f"{'Would close' if dry_run else 'Closed'} poll {poll.id} for {poll.book_club.name}")
         )
