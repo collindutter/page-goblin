@@ -1,6 +1,7 @@
 """Management command to process reminder notifications.
 
 This command checks for events that need reminder notifications:
+- Poll suggestion windows closing within 2 hours (notify eligible suggesters who haven't suggested)
 - Polls closing within 2 hours (notify non-voters)
 - Meeting proposals closing within 2 hours (notify non-responders)
 - Meetings occurring within 1 day (notify all members)
@@ -19,7 +20,7 @@ from typing import TYPE_CHECKING
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from core.models import BookClubPoll, Meeting, MeetingProposal
+from core.models import BookClubConfiguration, BookClubPoll, Meeting, MeetingProposal
 from core.notifications import NotificationType, notify_user
 from core.notifications.models import SentReminderRecord
 
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
 
 
 # Notification windows (with buffer for scan interval)
+SUGGESTION_REMINDER_WINDOW = timedelta(hours=2, minutes=15)
 POLL_REMINDER_WINDOW = timedelta(hours=2, minutes=15)
 PROPOSAL_REMINDER_WINDOW = timedelta(hours=2, minutes=15)
 MEETING_REMINDER_WINDOW = timedelta(days=1, minutes=15)
@@ -61,16 +63,82 @@ class Command(BaseCommand):
         if dry_run:
             self.stdout.write(self.style.WARNING("DRY RUN MODE - No notifications will be sent"))
 
+        suggestion_count = self._process_suggestion_reminders(dry_run=dry_run)
         poll_count = self._process_poll_reminders(dry_run=dry_run)
         proposal_count = self._process_proposal_reminders(dry_run=dry_run)
         meeting_count = self._process_meeting_reminders(dry_run=dry_run)
 
         self._print_summary(
             dry_run=dry_run,
+            suggestion_count=suggestion_count,
             poll_count=poll_count,
             proposal_count=proposal_count,
             meeting_count=meeting_count,
         )
+
+    def _process_suggestion_reminders(self, *, dry_run: bool) -> int:
+        """Send POLL_SUGGESTION_CLOSING_SOON to eligible suggesters who haven't suggested.
+
+        Applies to DRAFT polls where:
+        - poll_opens_at (suggestion window end) is within the reminder window
+        - The suggester type is ONE_PER_MEMBER or PICK_X (not ADMIN_CONTROLLED)
+
+        Args:
+            dry_run: Whether this is a dry run.
+
+        Returns:
+            Number of notifications sent.
+        """
+        now = timezone.now()
+        window_end = now + SUGGESTION_REMINDER_WINDOW
+
+        # Find DRAFT polls with suggestion window ending soon
+        polls = BookClubPoll.objects.filter(
+            status=BookClubPoll.Status.DRAFT,
+            poll_opens_at__lte=window_end,
+            poll_opens_at__gt=now,  # Suggestion window hasn't ended yet
+        ).select_related("book_club")
+
+        sent_count = 0
+        for poll in polls:
+            config = poll.book_club.get_configuration()
+
+            # Skip ADMIN_CONTROLLED polls - no reminders for regular members
+            if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED:
+                continue
+
+            # Determine who should be reminded based on suggester type
+            if config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X:
+                # Only selected suggestors should be reminded
+                potential_suggesters = poll.selected_suggestors.all()
+            else:
+                # ONE_PER_MEMBER - all members are potential suggesters
+                potential_suggesters = poll.book_club.members.all()
+
+            # Filter to those who can still add an option (haven't suggested yet)
+            for member in potential_suggesters:
+                if not poll.can_user_add_option(member):
+                    continue  # Already suggested or not eligible
+
+                # Check if already notified
+                if SentReminderRecord.objects.has_been_sent(poll, "suggestion_closing_soon", member):
+                    continue
+
+                if dry_run:
+                    self.stdout.write(
+                        f"Would send POLL_SUGGESTION_CLOSING_SOON to {member.username} for poll {poll.id}"
+                    )
+                    sent_count += 1
+                    continue
+
+                # Send notification
+                context = {"poll": poll, "book_club": poll.book_club}
+                if notify_user(member, NotificationType.POLL_SUGGESTION_CLOSING_SOON, context):
+                    SentReminderRecord.objects.record_sent(poll, "suggestion_closing_soon", member)
+                    sent_count += 1
+                    self.stdout.write(f"Sent POLL_SUGGESTION_CLOSING_SOON to {member.username} for poll {poll.id}")
+
+        return sent_count
 
     def _process_poll_reminders(self, *, dry_run: bool) -> int:
         """Send POLL_CLOSING_SOON to non-voters for polls closing soon.
@@ -208,6 +276,7 @@ class Command(BaseCommand):
         self,
         *,
         dry_run: bool,
+        suggestion_count: int,
         poll_count: int,
         proposal_count: int,
         meeting_count: int,
@@ -216,18 +285,20 @@ class Command(BaseCommand):
 
         Args:
             dry_run: Whether this is a dry run.
+            suggestion_count: Number of suggestion reminders sent.
             poll_count: Number of poll reminders sent.
             proposal_count: Number of proposal reminders sent.
             meeting_count: Number of meeting reminders sent.
         """
-        total = poll_count + proposal_count + meeting_count
+        total = suggestion_count + poll_count + proposal_count + meeting_count
 
         if total > 0:
             action = "Would send" if dry_run else "Sent"
             self.stdout.write(
                 self.style.SUCCESS(
                     f"\n{action} {total} reminder(s): "
-                    f"{poll_count} poll closing, {proposal_count} proposal closing, {meeting_count} meeting"
+                    f"{suggestion_count} suggestion closing, {poll_count} poll closing, "
+                    f"{proposal_count} proposal closing, {meeting_count} meeting"
                 )
             )
         else:

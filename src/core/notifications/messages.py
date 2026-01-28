@@ -32,6 +32,7 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
     """
     generators = {
         NotificationType.POLL_SUGGESTOR_SELECTED: _poll_suggestor_selected,
+        NotificationType.POLL_SUGGESTION_CLOSING_SOON: _poll_suggestion_closing_soon,
         NotificationType.POLL_OPEN_FOR_VOTING: _poll_open_for_voting,
         NotificationType.POLL_CLOSING_SOON: _poll_closing_soon,
         NotificationType.POLL_RESULTS_AVAILABLE: _poll_results_available,
@@ -63,6 +64,18 @@ def _poll_suggestor_selected(context: dict[str, Any]) -> NotificationMessage:
     return NotificationMessage(
         title=f"Suggest a Book - {book_club.name}",
         body="You've been selected to suggest a book for the upcoming poll!",
+        url=f"/book-clubs/{book_club.id}/polls/{poll.id}/",
+    )
+
+
+def _poll_suggestion_closing_soon(context: dict[str, Any]) -> NotificationMessage:
+    """Reminder: suggestion window is closing soon and you haven't suggested."""
+    poll: BookClubPoll = context["poll"]
+    book_club: BookClub = context["book_club"]
+    title = poll.title or "Book Poll"
+    return NotificationMessage(
+        title=f"Suggest Soon - {book_club.name}",
+        body=f'"{title}" suggestions close in 2 hours. Add your suggestion!',
         url=f"/book-clubs/{book_club.id}/polls/{poll.id}/",
     )
 

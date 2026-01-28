@@ -8,6 +8,7 @@ class NotificationType(str, Enum):
 
     # Poll events
     POLL_SUGGESTOR_SELECTED = "poll_suggestor_selected"
+    POLL_SUGGESTION_CLOSING_SOON = "poll_suggestion_closing_soon"
     POLL_OPEN_FOR_VOTING = "poll_open_for_voting"
     POLL_CLOSING_SOON = "poll_closing_soon"
     POLL_RESULTS_AVAILABLE = "poll_results_available"
