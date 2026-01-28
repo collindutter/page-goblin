@@ -523,6 +523,26 @@ class TestPollSelectSuggestersNoEligibleMembers:
         # Should NOT see the no-eligible-members warning
         assert "No Eligible Members Available" not in content
 
+    def test_post_random_selection_with_eligible_members(self, client, user, book_club, pick_x_poll, pick_x_config):
+        """Test random selection POST succeeds when members are eligible.
+
+        This test specifically exercises the select_random_suggesters() method
+        which iterates over book_club.members - a regression test for the
+        AttributeError when accessing .user on User objects.
+        """
+        client.force_login(user)
+        url = reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": pick_x_poll.id})
+
+        # POST to submit selection (default mode is 'random')
+        # The form requires confirmation checkbox for successful submission
+        response = client.post(url, data={"confirm_selection": True})
+
+        # Should redirect to poll detail or poll manage on success
+        assert response.status_code == HTTPStatus.FOUND
+        # Verify suggestors were selected
+        pick_x_poll.refresh_from_db()
+        assert pick_x_poll.selected_suggestors.count() > 0
+
 
 @pytest.mark.smoke
 class TestPollCloseEarlyView:

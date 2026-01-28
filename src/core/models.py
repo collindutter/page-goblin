@@ -4254,10 +4254,10 @@ class BookClubPoll(TimestampedModel):
                 eligible_members = [rm.membership.user for rm in active_rotation.get_in_rotation_members()]
             else:
                 # No active rotation - fall back to all members
-                eligible_members = [m.user for m in self.book_club.members.all()]
+                eligible_members = list(self.book_club.members.all())
         else:
             # Rotations not enabled - use all members
-            eligible_members = [m.user for m in self.book_club.members.all()]
+            eligible_members = list(self.book_club.members.all())
 
         # Filter out bad standing members if restriction is enabled
         if config.restrict_suggesting_bad_standing:
