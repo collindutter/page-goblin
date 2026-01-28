@@ -25,32 +25,46 @@ def cleanup_expired_demo_sessions_task() -> dict[str, int]:
     Returns:
         Dict with cleanup statistics.
     """
+    logger.info("=" * 50)
     logger.info("Starting demo session cleanup task")
+    logger.info("Current time: %s", timezone.now())
 
     # Find expired demo users
     expired_users = User.objects.filter(
         is_demo=True,
         demo_expires_at__lt=timezone.now(),
     )
+    expired_count = expired_users.count()
+    logger.info("Found %d expired demo users to clean up", expired_count)
 
     user_count = 0
     for user in expired_users:
+        logger.info("Deleting expired demo user: %s (expired at %s)", user.username, user.demo_expires_at)
         # Clean up activity stream actions (generic FK doesn't cascade)
-        Action.objects.filter(actor_object_id=str(user.id)).delete()
+        actions_deleted = Action.objects.filter(actor_object_id=str(user.id)).delete()[0]
+        logger.info("  - Deleted %d activity stream actions", actions_deleted)
         user.delete()
         user_count += 1
 
     # Clean up orphan book clubs (no members left after demo user deletion)
-    club_result = BookClub.objects.filter(memberships__isnull=True).delete()
+    orphan_clubs = BookClub.objects.filter(memberships__isnull=True)
+    orphan_club_names = list(orphan_clubs.values_list("name", flat=True))
+    if orphan_club_names:
+        logger.info("Found %d orphan book clubs to delete: %s", len(orphan_club_names), orphan_club_names)
+    club_result = orphan_clubs.delete()
     club_count = club_result[0]
 
     # Clean up orphan books (no poll options, ratings, meetings, or current_book refs)
-    book_result = Book.objects.filter(
+    orphan_books = Book.objects.filter(
         poll_options__isnull=True,
         book_club_ratings__isnull=True,
         meetings__isnull=True,
         current_for_book_clubs__isnull=True,
-    ).delete()
+    )
+    orphan_book_titles = list(orphan_books.values_list("title", flat=True))
+    if orphan_book_titles:
+        logger.info("Found %d orphan books to delete: %s", len(orphan_book_titles), orphan_book_titles)
+    book_result = orphan_books.delete()
     book_count = book_result[0]
 
     result = {
@@ -60,4 +74,5 @@ def cleanup_expired_demo_sessions_task() -> dict[str, int]:
     }
 
     logger.info("Demo cleanup completed: %s", result)
+    logger.info("=" * 50)
     return result
