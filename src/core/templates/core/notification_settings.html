@@ -61,7 +61,7 @@
         // Configuration from Django settings
         const VAPID_PUBLIC_KEY = '{{ vapid_public_key }}';
         const SAVE_URL = '{% url "save_webpush_info" %}';
-        const SERVICE_WORKER_URL = '{% url "service_worker" %}';
+        const SERVICE_WORKER_URL = '{% url "serviceworker" %}';
         const CSRF_TOKEN = '{{ csrf_token }}';
 
         // DOM elements
@@ -209,8 +209,10 @@
                 console.error('Subscribe error:', error);
                 if (error.name === 'NotAllowedError') {
                     showStatus('Permission denied. Please allow notifications in your browser settings.', 'error');
+                } else if (error.message && (error.message.includes('401') || error.message.includes('403'))) {
+                    showStatus('Please log in to enable notifications.', 'error');
                 } else {
-                    showStatus('Failed to subscribe. Please try again.', 'error');
+                    showStatus('Failed to subscribe: ' + (error.message || 'Unknown error'), 'error');
                 }
             } finally {
                 setLoading(false);
