@@ -72,6 +72,7 @@
                 document.cookie = `django_timezone=${timezone}; path=/; max-age=31536000; SameSite=Lax`;
             }
         </script>
+        <script src="{% static 'src/pwa-install.js' %}"></script>
         <script>
             // Initialize theme from localStorage to prevent FOUC
             const theme = localStorage.getItem('theme') || '{{ THEME_DEFAULT }}';
@@ -117,5 +118,9 @@
                 {% include "core/_toast.html" %}
             {% endfor %}
         </div>
+        {% if user.is_authenticated %}
+            {% include "core/_pwa_ios_modal.html" %}
+            {% include "core/_pwa_generic_modal.html" %}
+        {% endif %}
     </body>
 </html>
