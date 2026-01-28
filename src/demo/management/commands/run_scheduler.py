@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 # Schedule intervals
 CLEANUP_INTERVAL_MINUTES = 30
+REMINDER_INTERVAL_MINUTES = 15
 OLD_EXECUTIONS_MAX_AGE_SECONDS = 604_800  # 7 days
 
 
@@ -58,6 +59,18 @@ def trigger_cleanup_task() -> None:
     cleanup_expired_demo_sessions_task.send()
 
 
+def trigger_reminders_task() -> None:
+    """Wrapper function to trigger the reminder notifications task.
+
+    This wrapper exists because APScheduler needs to pickle job functions,
+    and dramatiq's .send() method cannot be pickled directly.
+    """
+    from core.notifications.tasks import process_reminders_task  # noqa: PLC0415
+
+    logger.info("Scheduler triggering process_reminders_task")
+    process_reminders_task.send()
+
+
 def delete_old_job_executions(max_age: int = OLD_EXECUTIONS_MAX_AGE_SECONDS) -> None:
     """Delete job execution records older than max_age seconds.
 
@@ -91,6 +104,15 @@ class Command(BaseCommand):
             replace_existing=True,
         )
 
+        # Schedule reminder notifications every 15 minutes
+        scheduler.add_job(
+            trigger_reminders_task,
+            trigger=IntervalTrigger(minutes=REMINDER_INTERVAL_MINUTES),
+            id="process_reminders",
+            name="Process reminder notifications",
+            replace_existing=True,
+        )
+
         # Schedule cleanup of old job execution records (weekly)
         scheduler.add_job(
             delete_old_job_executions,
@@ -107,6 +129,7 @@ class Command(BaseCommand):
         self.stdout.write("")
         self.stdout.write("Scheduled jobs:")
         self.stdout.write(f"  - cleanup_demo_sessions: every {CLEANUP_INTERVAL_MINUTES} minute(s)")
+        self.stdout.write(f"  - process_reminders: every {REMINDER_INTERVAL_MINUTES} minute(s)")
         self.stdout.write("  - delete_old_job_executions: every 7 days")
         self.stdout.write("")
         self.stdout.write("=" * 60)
