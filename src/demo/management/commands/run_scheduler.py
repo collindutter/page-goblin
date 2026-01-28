@@ -16,7 +16,7 @@ from django_apscheduler.models import DjangoJobExecution
 logger = logging.getLogger(__name__)
 
 # Schedule intervals
-CLEANUP_INTERVAL_MINUTES = 1
+CLEANUP_INTERVAL_MINUTES = 30
 OLD_EXECUTIONS_MAX_AGE_SECONDS = 604_800  # 7 days
 
 
