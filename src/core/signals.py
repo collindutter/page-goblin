@@ -21,11 +21,14 @@ from guardian.shortcuts import assign_perm
 from core.models import (
     BookClub,
     BookClubMembership,
+    BookClubPoll,
     BookClubRating,
     BookClubRole,
     GlobalBookComparison,
     GlobalBookRanking,
     GlobalComparisonSession,
+    Meeting,
+    MeetingProposal,
     User,
 )
 from core.permissions import (
@@ -298,3 +301,176 @@ def cleanup_global_rankings_on_club_delete(
     # Rebuild rankings for affected users
     for user in User.objects.filter(id__in=users_to_rebuild):
         GlobalBookRanking.objects.rebuild_from_comparisons(user)
+
+
+# =============================================================================
+# Time Change Signal Handlers for Immediate Notifications
+# =============================================================================
+# These handlers trigger immediate reminder notifications when event times
+# are changed to be within the notification window (less than 1 hour away).
+# This handles the edge case where times are shortened and the periodic
+# scheduler might miss the notification window.
+
+
+def _send_immediate_poll_reminder(poll: BookClubPoll) -> None:
+    """Send immediate poll closing reminder to eligible users.
+
+    Args:
+        poll: The poll to send reminders for.
+    """
+    from core.notifications import NotificationType, notify_user  # noqa: PLC0415
+    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
+
+    # Get non-voters who haven't been notified
+    voters = poll.votes.values_list("user_id", flat=True)
+    non_voters = poll.book_club.members.exclude(id__in=voters)
+
+    for member in non_voters:
+        if not SentReminderRecord.objects.has_been_sent(poll, "poll_closing_soon", member):
+            context = {"poll": poll, "book_club": poll.book_club}
+            if notify_user(member, NotificationType.POLL_CLOSING_SOON, context):
+                SentReminderRecord.objects.record_sent(poll, "poll_closing_soon", member)
+
+
+def _send_immediate_proposal_reminder(proposal: MeetingProposal) -> None:
+    """Send immediate proposal closing reminder to eligible users.
+
+    Args:
+        proposal: The proposal to send reminders for.
+    """
+    from core.notifications import NotificationType, notify_user  # noqa: PLC0415
+    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
+
+    # Get non-responders who haven't been notified
+    responders = proposal.availabilities.values_list("user_id", flat=True).distinct()
+    non_responders = proposal.book_club.members.exclude(id__in=responders)
+
+    for member in non_responders:
+        if not SentReminderRecord.objects.has_been_sent(proposal, "proposal_closing_soon", member):
+            context = {"proposal": proposal, "book_club": proposal.book_club}
+            if notify_user(member, NotificationType.MEETING_PROPOSAL_CLOSING_SOON, context):
+                SentReminderRecord.objects.record_sent(proposal, "proposal_closing_soon", member)
+
+
+def _send_immediate_meeting_reminder(meeting: Meeting) -> None:
+    """Send immediate meeting reminder to all members.
+
+    Args:
+        meeting: The meeting to send reminders for.
+    """
+    from core.notifications import NotificationType, notify_user  # noqa: PLC0415
+    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
+
+    for member in meeting.book_club.members.all():
+        if not SentReminderRecord.objects.has_been_sent(meeting, "meeting_reminder", member):
+            context = {"meeting": meeting, "book_club": meeting.book_club}
+            if notify_user(member, NotificationType.MEETING_REMINDER, context):
+                SentReminderRecord.objects.record_sent(meeting, "meeting_reminder", member)
+
+
+@receiver(pre_save, sender=BookClubPoll)
+def handle_poll_time_change(
+    sender: type[BookClubPoll],  # noqa: ARG001
+    instance: BookClubPoll,
+    **kwargs: Any,  # noqa: ANN401, ARG001
+) -> None:
+    """Send immediate notification if poll close time changed to within 1 hour.
+
+    Args:
+        sender: The model class (BookClubPoll).
+        instance: The poll instance being saved.
+        **kwargs: Additional signal arguments.
+    """
+    from datetime import timedelta  # noqa: PLC0415
+
+    from django.utils import timezone  # noqa: PLC0415
+
+    if not instance.pk:
+        return  # New instance
+
+    try:
+        old = BookClubPoll.objects.get(pk=instance.pk)
+    except BookClubPoll.DoesNotExist:
+        return
+
+    # Check if poll_closes_at changed
+    if old.poll_closes_at == instance.poll_closes_at:
+        return
+
+    if instance.status != BookClubPoll.Status.ACTIVE:
+        return
+
+    time_until_close = instance.poll_closes_at - timezone.now()
+    if timedelta(0) < time_until_close <= timedelta(hours=1):
+        _send_immediate_poll_reminder(instance)
+
+
+@receiver(pre_save, sender=MeetingProposal)
+def handle_proposal_time_change(
+    sender: type[MeetingProposal],  # noqa: ARG001
+    instance: MeetingProposal,
+    **kwargs: Any,  # noqa: ANN401, ARG001
+) -> None:
+    """Send immediate notification if proposal close time changed to within 1 hour.
+
+    Args:
+        sender: The model class (MeetingProposal).
+        instance: The proposal instance being saved.
+        **kwargs: Additional signal arguments.
+    """
+    from datetime import timedelta  # noqa: PLC0415
+
+    from django.utils import timezone  # noqa: PLC0415
+
+    if not instance.pk:
+        return  # New instance
+
+    try:
+        old = MeetingProposal.objects.get(pk=instance.pk)
+    except MeetingProposal.DoesNotExist:
+        return
+
+    # Check if closes_at changed
+    if old.closes_at == instance.closes_at:
+        return
+
+    if instance.status != MeetingProposal.Status.OPEN:
+        return
+
+    time_until_close = instance.closes_at - timezone.now()
+    if timedelta(0) < time_until_close <= timedelta(hours=1):
+        _send_immediate_proposal_reminder(instance)
+
+
+@receiver(pre_save, sender=Meeting)
+def handle_meeting_time_change(
+    sender: type[Meeting],  # noqa: ARG001
+    instance: Meeting,
+    **kwargs: Any,  # noqa: ANN401, ARG001
+) -> None:
+    """Send immediate notification if meeting time changed to within 2 hours.
+
+    Args:
+        sender: The model class (Meeting).
+        instance: The meeting instance being saved.
+        **kwargs: Additional signal arguments.
+    """
+    from datetime import timedelta  # noqa: PLC0415
+
+    from django.utils import timezone  # noqa: PLC0415
+
+    if not instance.pk:
+        return  # New instance
+
+    try:
+        old = Meeting.objects.get(pk=instance.pk)
+    except Meeting.DoesNotExist:
+        return
+
+    # Check if meeting_at changed
+    if old.meeting_at == instance.meeting_at:
+        return
+
+    time_until_meeting = instance.meeting_at - timezone.now()
+    if timedelta(0) < time_until_meeting <= timedelta(hours=2):
+        _send_immediate_meeting_reminder(instance)
