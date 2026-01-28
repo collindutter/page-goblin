@@ -1,0 +1,46 @@
+name: Publish Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to publish (e.g., v1.0.0)'
+        required: true
+        type: string
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0  # Fetch all history and tags
+
+      - name: Verify tag exists
+        run: |
+          if ! git rev-parse ${{ inputs.tag }} >/dev/null 2>&1; then
+            echo "Error: Tag '${{ inputs.tag }}' does not exist locally"
+            echo "Available tags:"
+            git tag -l
+            exit 1
+          fi
+          echo "Tag ${{ inputs.tag }} verified"
+
+      - name: Push tag to remote
+        run: |
+          git push origin ${{ inputs.tag }}
+          echo "Successfully pushed ${{ inputs.tag }} to remote"
+          echo "This will trigger the production deployment workflow"
+
+      - name: Summary
+        run: |
+          echo "## Release Published" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Tag:** ${{ inputs.tag }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Published by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "The production deployment workflow will now be triggered." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "[View Deployment Status](https://github.com/${{ github.repository }}/actions/workflows/deploy-prod.yml)" >> $GITHUB_STEP_SUMMARY
