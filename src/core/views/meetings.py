@@ -121,18 +121,38 @@ def meeting_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateRespo
 def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Handle creating a meeting directly without a proposal."""
     book_club = get_object_or_404(BookClub, id=book_club_id)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
 
     if request.method == "POST":
         form = MeetingForm(book_club, request.POST)
         if form.is_valid():
             meeting = Meeting.objects.create(
                 book_club=book_club,
-                in_charge_user=request.user,
+                in_charge_user=membership.user,
                 book=form.cleaned_data["book"],
                 meeting_at=form.cleaned_data["meeting_at"],
                 meeting_location=form.cleaned_data["meeting_location"],
                 proposal=None,  # Direct meeting, no proposal
             )
+
+            # Send push notification about scheduled meeting
+            notify_book_club(
+                book_club,
+                NotificationType.MEETING_SCHEDULED,
+                {"meeting": meeting, "book_club": book_club},
+                exclude_users=[membership.user],
+            )
+
+            # Schedule reminder for 1 day before meeting
+            reminder_time = meeting.meeting_at - timedelta(days=1)
+            if reminder_time > timezone.now():
+                schedule_notification(
+                    NotificationType.MEETING_REMINDER,
+                    send_at=reminder_time,
+                    book_club=book_club,
+                    context={"meeting_id": str(meeting.id)},
+                )
+
             messages.success(request, f"Meeting scheduled for {meeting.meeting_at.strftime('%B %d, %Y at %I:%M %p')}.")
             return redirect("book_club_detail", book_club_id=book_club.id)
     else:
