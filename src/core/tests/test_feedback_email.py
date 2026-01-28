@@ -85,7 +85,7 @@ class TestSendFeedbackEmail:
 
         # Check HTML alternative
         assert len(email.alternatives) == 1
-        html_content = email.alternatives[0][0]
+        html_content = str(email.alternatives[0][0])
         assert "testuser" in html_content
         assert "Bug" in html_content
         assert "#ef4444" in html_content  # Bug badge color (red)
@@ -121,7 +121,7 @@ class TestSendFeedbackEmail:
             send_feedback_email(feedback)
 
             email = mail.outbox[-1]
-            html_content = email.alternatives[0][0]
+            html_content = str(email.alternatives[0][0])
             assert expected_color in html_content, f"Expected color {expected_color} for {feedback_type}"
 
     def test_email_contains_admin_link(self, feedback_without_screenshot, settings):
@@ -131,7 +131,7 @@ class TestSendFeedbackEmail:
         send_feedback_email(feedback_without_screenshot)
 
         email = mail.outbox[0]
-        html_content = email.alternatives[0][0]
+        html_content = str(email.alternatives[0][0])
         expected_link = f"https://pagegoblin.club/admin/core/userfeedback/{feedback_without_screenshot.id}/change/"
         assert expected_link in html_content
 
@@ -165,7 +165,7 @@ class TestSendFeedbackEmail:
         send_feedback_email(feedback)
 
         email = mail.outbox[0]
-        html_content = email.alternatives[0][0]
+        html_content = str(email.alternatives[0][0])
         assert "white-space: pre-wrap" in html_content
 
     def test_email_sent_with_correct_timestamp(self, feedback_without_screenshot):
@@ -185,7 +185,7 @@ class TestSendFeedbackEmail:
         send_feedback_email(feedback_with_screenshot)
 
         email = mail.outbox[0]
-        html_content = email.alternatives[0][0]
+        html_content = str(email.alternatives[0][0])
         assert "Screenshot attached" in html_content
 
     def test_email_no_screenshot_indicator_when_missing(self, feedback_without_screenshot):
@@ -193,5 +193,5 @@ class TestSendFeedbackEmail:
         send_feedback_email(feedback_without_screenshot)
 
         email = mail.outbox[0]
-        html_content = email.alternatives[0][0]
+        html_content = str(email.alternatives[0][0])
         assert "Screenshot attached" not in html_content
