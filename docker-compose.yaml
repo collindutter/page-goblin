@@ -26,6 +26,8 @@ services:
     depends_on:
       - redis
     env_file: ".env"
+    environment:
+      - RUN_MIGRATIONS=true
 
   dramatiq-worker:
     build:
@@ -38,6 +40,8 @@ services:
     depends_on:
       - redis
     env_file: ".env"
+    environment:
+      - DRAMATIQ_REDIS_URL=redis://redis:6379/1
     restart: unless-stopped
 
   scheduler:
@@ -52,6 +56,8 @@ services:
       - redis
       - dramatiq-worker
     env_file: ".env"
+    environment:
+      - DRAMATIQ_REDIS_URL=redis://redis:6379/1
     restart: unless-stopped
 
   redis:
