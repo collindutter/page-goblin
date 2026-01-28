@@ -143,3 +143,13 @@ run = ["uv run python src/manage.py makemigrations --check --dry-run"]
 # Test
 [tasks.test]
 run = ["uv run pytest -n auto"]
+
+# Release Management
+[tasks."bump:patch"]
+run = ["uv version --bump patch"]
+
+[tasks."bump:minor"]
+run = ["uv version --bump minor"]
+
+[tasks."bump:major"]
+run = ["uv version --bump major"]
