@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import random
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING
 
@@ -16,9 +15,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from django.http import HttpRequest
-
-# Run cleanup on ~1% of requests (1 in 100)
-CLEANUP_PROBABILITY = 0.01
 
 
 class DemoSessionMiddleware:
@@ -57,12 +53,7 @@ class DemoSessionMiddleware:
         if redirect_response:
             return redirect_response
 
-        response = self.get_response(request)
-
-        # Probabilistically clean up expired sessions
-        self._maybe_cleanup_expired_sessions()
-
-        return response
+        return self.get_response(request)
 
     async def _async_call(self, request: HttpRequest) -> HttpResponse:
         """Handle async get_response call.
@@ -81,9 +72,6 @@ class DemoSessionMiddleware:
         response = self.get_response(request)
         if isinstance(response, Awaitable):
             response = await response
-
-        # Probabilistically clean up expired sessions (wrap sync DB access)
-        await sync_to_async(self._maybe_cleanup_expired_sessions)()
 
         return response
 
@@ -112,44 +100,3 @@ class DemoSessionMiddleware:
             return HttpResponseRedirect(reverse("account_login"))
 
         return None
-
-    def _maybe_cleanup_expired_sessions(self) -> None:
-        """Probabilistically clean up expired demo sessions.
-
-        Runs cleanup on ~1% of requests to avoid the need for external
-        schedulers like cron. Uses random sampling to spread the load.
-        """
-        # Skip cleanup during tests to avoid DB access in tests that don't need it
-        import sys  # noqa: PLC0415
-
-        if "pytest" in sys.modules:
-            return
-
-        if random.random() > CLEANUP_PROBABILITY:  # noqa: S311
-            return
-
-        from actstream.models import Action  # noqa: PLC0415
-
-        from core.models import Book, BookClub, User  # noqa: PLC0415
-
-        expired_users = User.objects.filter(
-            is_demo=True,
-            demo_expires_at__lt=timezone.now(),
-        )
-
-        for user in expired_users:
-            # Clean up activity stream actions (generic FK doesn't cascade)
-            Action.objects.filter(actor_object_id=str(user.id)).delete()
-            user.delete()
-
-        # Clean up orphan book clubs (no members left after demo user deletion)
-        BookClub.objects.filter(memberships__isnull=True).delete()
-
-        # Clean up orphan books (no poll options, ratings, meetings, or current_book refs)
-        orphan_books = Book.objects.filter(
-            poll_options__isnull=True,
-            book_club_ratings__isnull=True,
-            meetings__isnull=True,
-            current_for_book_clubs__isnull=True,
-        )
-        orphan_books.delete()
