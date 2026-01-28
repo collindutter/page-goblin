@@ -13,6 +13,45 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+def create_rating_unique_index(_apps, schema_editor):
+    """Create unique index on bookclubrating, handling both PostgreSQL and SQLite."""
+    connection = schema_editor.connection
+
+    if connection.vendor == "postgresql":
+        # For PostgreSQL, try to drop old constraint if it exists
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                DO $$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM pg_constraint
+                        WHERE conname = 'core_bookclubrating_meeting_id_rated_by_user_id_key'
+                    ) THEN
+                        ALTER TABLE core_bookclubrating
+                        DROP CONSTRAINT core_bookclubrating_meeting_id_rated_by_user_id_key;
+                    END IF;
+                END $$;
+            """)
+            cursor.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS core_bookclubrating_book_club_book_user_uniq
+                ON core_bookclubrating (book_club_id, book_id, rated_by_user_id);
+            """)
+    else:
+        # For SQLite and other databases, just create the index
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS core_bookclubrating_book_club_book_user_uniq
+                ON core_bookclubrating (book_club_id, book_id, rated_by_user_id);
+            """)
+
+
+def drop_rating_unique_index(_apps, schema_editor):
+    """Drop unique index on bookclubrating."""
+    connection = schema_editor.connection
+    with connection.cursor() as cursor:
+        cursor.execute("DROP INDEX IF EXISTS core_bookclubrating_book_club_book_user_uniq;")
+
+
 class Migration(migrations.Migration):
     initial = True
 
@@ -898,24 +937,9 @@ class Migration(migrations.Migration):
                 ),
             ],
             database_operations=[
-                migrations.RunSQL(
-                    sql="""
-                        DO $$
-                        BEGIN
-                            IF EXISTS (
-                                SELECT 1 FROM pg_constraint
-                                WHERE conname = 'core_bookclubrating_meeting_id_rated_by_user_id_key'
-                            ) THEN
-                                ALTER TABLE core_bookclubrating
-                                DROP CONSTRAINT core_bookclubrating_meeting_id_rated_by_user_id_key;
-                            END IF;
-                        END $$;
-                        CREATE UNIQUE INDEX IF NOT EXISTS core_bookclubrating_book_club_book_user_uniq
-                        ON core_bookclubrating (book_club_id, book_id, rated_by_user_id);
-                    """,
-                    reverse_sql="""
-                        DROP INDEX IF EXISTS core_bookclubrating_book_club_book_user_uniq;
-                    """,
+                migrations.RunPython(
+                    code=create_rating_unique_index,
+                    reverse_code=drop_rating_unique_index,
                 ),
             ],
         ),
