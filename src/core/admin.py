@@ -3,7 +3,18 @@
 # ruff: noqa: RUF012
 from __future__ import annotations
 
-from django.contrib import admin
+from typing import TYPE_CHECKING
+
+from django.contrib import admin, messages
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
+    from django.http import HttpRequest, HttpResponse
+from django.http import HttpResponseRedirect
+from django.shortcuts import render
+from django.urls import reverse
+from webpush import send_user_notification
+from webpush.models import PushInformation
 
 from . import models
 
@@ -40,8 +51,64 @@ class BookClubAdmin(admin.ModelAdmin):
 class UserAdmin(admin.ModelAdmin):
     """Admin interface for User model."""
 
-    list_display = ["username", "email", "first_name", "last_name", "date_joined"]
+    list_display = ["username", "email", "first_name", "last_name", "date_joined", "has_push_subscription"]
     search_fields = ["username", "email", "first_name", "last_name"]
+    actions = ["send_push_notification"]
+
+    @admin.display(boolean=True, description="Push Subscribed")
+    def has_push_subscription(self, obj: models.User) -> bool:
+        """Check if user has any push subscriptions."""
+        return PushInformation.objects.filter(user=obj).exists()
+
+    @admin.action(description="Send push notification to selected users")
+    def send_push_notification(
+        self,
+        request: HttpRequest,
+        queryset: QuerySet[models.User],
+    ) -> HttpResponseRedirect | HttpResponse:
+        """Send a push notification to selected users."""
+        if "apply" in request.POST:
+            title = request.POST.get("title", "")
+            body = request.POST.get("body", "")
+            url = request.POST.get("url", "")
+
+            if not title or not body:
+                messages.error(request, "Title and body are required.")
+                return HttpResponseRedirect(request.get_full_path())
+
+            payload = {"head": title, "body": body}
+            if url:
+                payload["url"] = url
+
+            success_count = 0
+            skip_count = 0
+            for user in queryset:
+                # Check if user has push subscriptions
+                if not PushInformation.objects.filter(user=user).exists():
+                    skip_count += 1
+                    continue
+                try:
+                    send_user_notification(user=user, payload=payload, ttl=86400)
+                    success_count += 1
+                except Exception as e:  # noqa: BLE001
+                    messages.warning(request, f"Failed to send to {user.username}: {e}")
+
+            if success_count:
+                messages.success(request, f"Sent notification to {success_count} user(s).")
+            if skip_count:
+                messages.info(request, f"Skipped {skip_count} user(s) with no push subscriptions.")
+
+            return HttpResponseRedirect(reverse("admin:core_user_changelist"))
+
+        return render(
+            request,
+            "admin/send_notification.html",
+            {
+                "title": "Send Push Notification",
+                "users": queryset,
+                "opts": self.model._meta,  # noqa: SLF001
+            },
+        )
 
 
 @admin.register(models.BookClubMembership)
