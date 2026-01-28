@@ -100,6 +100,13 @@ run = ["uv run python src/manage.py seed_data --clear"]
 [tasks.compress]
 run = ["uv run python src/manage.py compress --force"]
 
+# Dramatiq worker and scheduler
+[tasks.worker]
+run = ["uv run python src/manage.py rundramatiq --threads 2 --processes 1"]
+
+[tasks.scheduler]
+run = ["uv run python src/manage.py run_scheduler"]
+
 # Code
 
 [tasks.check]
