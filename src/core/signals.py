@@ -312,6 +312,39 @@ def cleanup_global_rankings_on_club_delete(
 # scheduler might miss the notification window.
 
 
+def _send_immediate_suggestion_reminder(poll: BookClubPoll) -> None:
+    """Send immediate suggestion closing reminder to eligible suggesters.
+
+    Args:
+        poll: The poll to send reminders for.
+    """
+    from core.models import BookClubConfiguration  # noqa: PLC0415
+    from core.notifications import NotificationType, notify_user  # noqa: PLC0415
+    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
+
+    config = poll.book_club.get_configuration()
+
+    # Skip ADMIN_CONTROLLED polls - no reminders for regular members
+    if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED:
+        return
+
+    # Determine who should be reminded based on suggester type
+    if config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X:
+        potential_suggesters = poll.selected_suggestors.all()
+    else:
+        # ONE_PER_MEMBER
+        potential_suggesters = poll.book_club.members.all()
+
+    for member in potential_suggesters:
+        if not poll.can_user_add_option(member):
+            continue  # Already suggested or not eligible
+
+        if not SentReminderRecord.objects.has_been_sent(poll, "suggestion_closing_soon", member):
+            context = {"poll": poll, "book_club": poll.book_club}
+            if notify_user(member, NotificationType.POLL_SUGGESTION_CLOSING_SOON, context):
+                SentReminderRecord.objects.record_sent(poll, "suggestion_closing_soon", member)
+
+
 def _send_immediate_poll_reminder(poll: BookClubPoll) -> None:
     """Send immediate poll closing reminder to eligible users.
 
@@ -374,7 +407,11 @@ def handle_poll_time_change(
     instance: BookClubPoll,
     **kwargs: Any,  # noqa: ANN401, ARG001
 ) -> None:
-    """Send immediate notification if poll close time changed to within 1 hour.
+    """Send immediate notification if poll times changed to within threshold.
+
+    Handles two cases:
+    - DRAFT polls: poll_opens_at (suggestion window end) changed to within 1 hour
+    - ACTIVE polls: poll_closes_at (voting end) changed to within 1 hour
 
     Args:
         sender: The model class (BookClubPoll).
@@ -393,16 +430,19 @@ def handle_poll_time_change(
     except BookClubPoll.DoesNotExist:
         return
 
-    # Check if poll_closes_at changed
-    if old.poll_closes_at == instance.poll_closes_at:
-        return
+    now = timezone.now()
 
-    if instance.status != BookClubPoll.Status.ACTIVE:
-        return
+    # Check for suggestion window changes (DRAFT polls)
+    if instance.status == BookClubPoll.Status.DRAFT and old.poll_opens_at != instance.poll_opens_at:
+        time_until_open = instance.poll_opens_at - now
+        if timedelta(0) < time_until_open <= timedelta(hours=1):
+            _send_immediate_suggestion_reminder(instance)
 
-    time_until_close = instance.poll_closes_at - timezone.now()
-    if timedelta(0) < time_until_close <= timedelta(hours=1):
-        _send_immediate_poll_reminder(instance)
+    # Check for voting window changes (ACTIVE polls)
+    if instance.status == BookClubPoll.Status.ACTIVE and old.poll_closes_at != instance.poll_closes_at:
+        time_until_close = instance.poll_closes_at - now
+        if timedelta(0) < time_until_close <= timedelta(hours=1):
+            _send_immediate_poll_reminder(instance)
 
 
 @receiver(pre_save, sender=MeetingProposal)
