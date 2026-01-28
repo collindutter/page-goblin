@@ -481,9 +481,13 @@ DRAMATIQ_BROKER = {
         "dramatiq.middleware.Callbacks",
         "dramatiq.middleware.Retries",
         "django_dramatiq.middleware.DbConnectionsMiddleware",
-        "django_dramatiq.middleware.AdminMiddleware",
     ],
 }
+
+# AdminMiddleware tracks task status in Django admin but causes SQLite "database is locked"
+# errors with multiple processes. Only enable for PostgreSQL.
+if "ENGINE" in DATABASES["default"] and "postgresql" in DATABASES["default"]["ENGINE"]:
+    DRAMATIQ_BROKER["MIDDLEWARE"].append("django_dramatiq.middleware.AdminMiddleware")
 
 DRAMATIQ_RESULT_BACKEND = {
     "BACKEND": "dramatiq.results.backends.redis.RedisBackend",
