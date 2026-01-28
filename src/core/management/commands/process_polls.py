@@ -10,14 +10,13 @@ This can be run periodically via cron for proactive poll status management.
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from core.models import BookClubPoll
-from core.notifications import NotificationType, notify_book_club, schedule_notification
+from core.notifications import NotificationType, notify_book_club
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
@@ -124,16 +123,6 @@ class Command(BaseCommand):
                 NotificationType.POLL_OPEN_FOR_VOTING,
                 context,
             )
-
-            # Schedule "closing soon" reminder for 2 hours before close
-            reminder_time = poll.poll_closes_at - timedelta(hours=2)
-            if reminder_time > timezone.now():
-                schedule_notification(
-                    NotificationType.POLL_CLOSING_SOON,
-                    send_at=reminder_time,
-                    book_club=poll.book_club,
-                    context={"poll_id": str(poll.id), "book_club": poll.book_club},
-                )
 
         self.stdout.write(
             self.style.SUCCESS(
