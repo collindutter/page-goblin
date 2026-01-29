@@ -1,18 +1,4 @@
 {% extends "base.html" %}
-{% block meta_title %}{{ poll.display_title|default:"Book Poll" }} - {{ book_club.name }}{% endblock %}
-{% block meta_description %}
-    {% if poll.is_canceled %}
-        This book poll was canceled
-    {% elif is_closed %}
-        View poll results for {{ book_club.name }}
-    {% elif is_accepting_suggestions %}
-        Add book suggestions for {{ book_club.name }}
-    {% elif is_active %}
-        Vote for the next book with {{ book_club.name }}
-    {% else %}
-        Book poll for {{ book_club.name }}
-    {% endif %}
-{% endblock %}
 {% block content %}
     <div class="flex justify-between items-center">
         <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="

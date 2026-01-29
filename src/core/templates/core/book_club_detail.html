@@ -1,20 +1,5 @@
 {% extends "base.html" %}
 {% load static %}
-{% block head_title %}{{ book_club.name }} - Page Goblin{% endblock %}
-{% block meta_title %}{{ book_club.name }} - Page Goblin{% endblock %}
-{% block meta_description %}Join {{ book_club.name }} on Page Goblin{% endblock %}
-{% block og_image %}
-    {% if book_club.club_picture %}
-        <meta property="og:image"
-              content="{{ request.scheme }}://{{ request.get_host }}{{ book_club.club_picture.url }}" />
-        <meta property="og:image:alt"
-              content="{{ book_club.name }} book club picture" />
-    {% else %}
-        <meta property="og:image"
-              content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />
-        <meta property="og:image:alt" content="Page Goblin logo" />
-    {% endif %}
-{% endblock %}
 {% block content %}
     <div class="flex flex-col gap-2">
         <div class="flex justify-between items-center">
