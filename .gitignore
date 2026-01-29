@@ -374,3 +374,4 @@ data/
 *.env
 src/db.sqlite3
 .playwright-mcp
+scripts/locust/test_users.csv

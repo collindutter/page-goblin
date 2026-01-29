@@ -51,6 +51,7 @@ dev = [
   "pyright>=1.1.408",
   "ruff>=0.14.2",
   "pre-commit>=4.3.0",
+  "locust>=2.35.0",
 ]
 test = [
   "pytest>=8.4.2",

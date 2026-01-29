@@ -151,6 +151,13 @@ run = ["uv run python src/manage.py makemigrations --check --dry-run"]
 [tasks.test]
 run = ["uv run pytest -n auto"]
 
+# Load Testing
+[tasks.loadtest]
+usage = '''
+arg "[host]" help="Target host for load testing" default="https://pagegoblin.club"
+'''
+run = ["uv run locust -f scripts/locust/locustfile.py --host ${usage_host}"]
+
 # Release Management
 [tasks."bump:patch"]
 run = ["""
