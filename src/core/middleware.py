@@ -270,7 +270,10 @@ class NavigationHistoryMiddleware:
             return False
         if any(request.path.startswith(p) for p in self.EXCLUDED_PREFIXES):
             return False
-        return not request.headers.get("datastar-request")
+        if request.headers.get("datastar-request"):
+            return False
+        # Only track authenticated users to avoid session writes for anonymous users
+        return request.user.is_authenticated
 
     def _record_navigation(self, request: HttpRequest, response: HttpResponse | StreamingHttpResponse) -> None:
         """Record this page in navigation history (sync version).
