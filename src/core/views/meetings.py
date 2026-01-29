@@ -126,12 +126,16 @@ def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
     if request.method == "POST":
         form = MeetingForm(book_club, request.POST)
         if form.is_valid():
+            scheduler_timezone = (
+                request.COOKIES.get("django_timezone") or request.session.get("django_timezone") or "UTC"
+            )
             meeting = Meeting.objects.create(
                 book_club=book_club,
                 in_charge_user=membership.user,
                 book=form.cleaned_data["book"],
                 meeting_at=form.cleaned_data["meeting_at"],
                 meeting_location=form.cleaned_data["meeting_location"],
+                timezone=scheduler_timezone,
                 proposal=None,  # Direct meeting, no proposal
             )
 
@@ -760,6 +764,9 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: UUID, pro
         if timezone.is_naive(selected_dt):
             selected_dt = timezone.make_aware(selected_dt)
 
+        # Capture scheduler's timezone
+        scheduler_timezone = request.COOKIES.get("django_timezone") or request.session.get("django_timezone") or "UTC"
+
         # Create the meeting
         meeting = Meeting.objects.create(
             book_club=book_club,
@@ -767,6 +774,7 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: UUID, pro
             book=book,
             meeting_at=selected_dt,
             meeting_location=meeting_location,
+            timezone=scheduler_timezone,
             proposal=proposal,
         )
 
