@@ -18,6 +18,7 @@ class NotificationType(str, Enum):
     MEETING_PROPOSAL_CLOSING_SOON = "meeting_proposal_closing_soon"
     MEETING_SCHEDULED = "meeting_scheduled"
     MEETING_REMINDER = "meeting_reminder"
+    RATE_BOOK_BEFORE_MEETING = "rate_book_before_meeting"
 
     # Book club events
     NEW_CURRENT_BOOK = "new_current_book"

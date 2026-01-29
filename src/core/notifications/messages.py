@@ -113,6 +113,7 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.MEETING_PROPOSAL_CLOSING_SOON: _meeting_proposal_closing_soon,
         NotificationType.MEETING_SCHEDULED: _meeting_scheduled,
         NotificationType.MEETING_REMINDER: _meeting_reminder,
+        NotificationType.RATE_BOOK_BEFORE_MEETING: _rate_book_before_meeting,
         NotificationType.NEW_CURRENT_BOOK: _new_current_book,
         NotificationType.MEMBER_ADDED: _member_added,
         NotificationType.MEMBER_ADDED_BY_ADMIN: _member_added_by_admin,
@@ -239,6 +240,19 @@ def _meeting_reminder(context: dict[str, Any]) -> NotificationMessage:
         title=f"Meeting Tomorrow - {book_club.name}",
         body=f"Reminder: Your book club meets tomorrow at {meeting_time}",
         url=f"/book-clubs/{book_club.id}/meetings/",
+    )
+
+
+def _rate_book_before_meeting(context: dict[str, Any]) -> NotificationMessage:
+    """Reminder: rate the book before tomorrow's meeting."""
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    book: Book = meeting.book
+    meeting_time = _format_meeting_time_with_tz(meeting.meeting_at, meeting.timezone)
+    return NotificationMessage(
+        title=f"Rate {book.title} - {book_club.name}",
+        body=f"Don't forget to rate the book before tomorrow's meeting at {meeting_time}",
+        url=f"/book-clubs/{book_club.id}/books/{book.id}/",
     )
 
 

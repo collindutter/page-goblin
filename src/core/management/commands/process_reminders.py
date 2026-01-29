@@ -14,18 +14,35 @@ This should be run periodically (every minute) via the scheduler.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from core.models import BookClubConfiguration, BookClubPoll, Meeting, MeetingProposal
+from core.models import BookClubConfiguration, BookClubPoll, BookClubRating, Meeting, MeetingProposal
 from core.notifications import NotificationType, notify_user
 from core.notifications.models import SentReminderRecord
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
+
+
+@dataclass
+class ReminderCounts:
+    """Counts of reminders sent by type."""
+
+    suggestion: int = 0
+    poll: int = 0
+    proposal: int = 0
+    meeting: int = 0
+    rate_book: int = 0
+
+    @property
+    def total(self) -> int:
+        """Return total reminders sent."""
+        return self.suggestion + self.poll + self.proposal + self.meeting + self.rate_book
 
 
 # Notification windows (with buffer for scan interval)
@@ -63,18 +80,15 @@ class Command(BaseCommand):
         if dry_run:
             self.stdout.write(self.style.WARNING("DRY RUN MODE - No notifications will be sent"))
 
-        suggestion_count = self._process_suggestion_reminders(dry_run=dry_run)
-        poll_count = self._process_poll_reminders(dry_run=dry_run)
-        proposal_count = self._process_proposal_reminders(dry_run=dry_run)
-        meeting_count = self._process_meeting_reminders(dry_run=dry_run)
-
-        self._print_summary(
-            dry_run=dry_run,
-            suggestion_count=suggestion_count,
-            poll_count=poll_count,
-            proposal_count=proposal_count,
-            meeting_count=meeting_count,
+        counts = ReminderCounts(
+            suggestion=self._process_suggestion_reminders(dry_run=dry_run),
+            poll=self._process_poll_reminders(dry_run=dry_run),
+            proposal=self._process_proposal_reminders(dry_run=dry_run),
+            meeting=self._process_meeting_reminders(dry_run=dry_run),
+            rate_book=self._process_rate_book_reminders(dry_run=dry_run),
         )
+
+        self._print_summary(dry_run=dry_run, counts=counts)
 
     def _process_suggestion_reminders(self, *, dry_run: bool) -> int:
         """Send POLL_SUGGESTION_CLOSING_SOON to eligible suggesters who haven't suggested.
@@ -277,33 +291,75 @@ class Command(BaseCommand):
 
         return sent_count
 
-    def _print_summary(
-        self,
-        *,
-        dry_run: bool,
-        suggestion_count: int,
-        poll_count: int,
-        proposal_count: int,
-        meeting_count: int,
-    ) -> None:
+    def _process_rate_book_reminders(self, *, dry_run: bool) -> int:
+        """Send RATE_BOOK_BEFORE_MEETING to members who haven't rated the book yet.
+
+        Uses the same window as meeting reminders (1 day before meeting).
+
+        Args:
+            dry_run: Whether this is a dry run.
+
+        Returns:
+            Number of notifications sent.
+        """
+        now = timezone.now()
+        window_end = now + MEETING_REMINDER_WINDOW
+
+        # Find meetings happening within window
+        meetings = Meeting.objects.filter(
+            meeting_at__lte=window_end,
+            meeting_at__gt=now,  # Not yet happened
+        ).select_related("book_club", "book")
+
+        sent_count = 0
+        for meeting in meetings:
+            book_club = meeting.book_club
+            book = meeting.book
+
+            # Get members who have already rated this book
+            members_who_rated = BookClubRating.objects.filter(
+                book_club=book_club,
+                book=book,
+            ).values_list("rated_by_user_id", flat=True)
+
+            # Get members who haven't rated
+            members_to_notify = book_club.members.exclude(id__in=members_who_rated)
+
+            for member in members_to_notify:
+                # Check if already notified
+                if SentReminderRecord.objects.has_been_sent(meeting, "rate_book_before_meeting", member):
+                    continue
+
+                if dry_run:
+                    self.stdout.write(
+                        f"Would send RATE_BOOK_BEFORE_MEETING to {member.username} for meeting {meeting.id}"
+                    )
+                    sent_count += 1
+                    continue
+
+                # Send notification
+                context = {"meeting": meeting, "book_club": book_club}
+                if notify_user(member, NotificationType.RATE_BOOK_BEFORE_MEETING, context):
+                    SentReminderRecord.objects.record_sent(meeting, "rate_book_before_meeting", member)
+                    sent_count += 1
+                    self.stdout.write(f"Sent RATE_BOOK_BEFORE_MEETING to {member.username} for meeting {meeting.id}")
+
+        return sent_count
+
+    def _print_summary(self, *, dry_run: bool, counts: ReminderCounts) -> None:
         """Print summary of processed reminders.
 
         Args:
             dry_run: Whether this is a dry run.
-            suggestion_count: Number of suggestion reminders sent.
-            poll_count: Number of poll reminders sent.
-            proposal_count: Number of proposal reminders sent.
-            meeting_count: Number of meeting reminders sent.
+            counts: Counts of reminders sent by type.
         """
-        total = suggestion_count + poll_count + proposal_count + meeting_count
-
-        if total > 0:
+        if counts.total > 0:
             action = "Would send" if dry_run else "Sent"
             self.stdout.write(
                 self.style.SUCCESS(
-                    f"\n{action} {total} reminder(s): "
-                    f"{suggestion_count} suggestion closing, {poll_count} poll closing, "
-                    f"{proposal_count} proposal closing, {meeting_count} meeting"
+                    f"\n{action} {counts.total} reminder(s): "
+                    f"{counts.suggestion} suggestion closing, {counts.poll} poll closing, "
+                    f"{counts.proposal} proposal closing, {counts.meeting} meeting, {counts.rate_book} rate book"
                 )
             )
         else:
