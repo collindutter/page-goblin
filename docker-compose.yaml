@@ -26,6 +26,8 @@ services:
     depends_on:
       - redis
     env_file: ".env"
+    environment:
+      - DEMO_REDIS_URL=redis://redis:6379/0
 
   dramatiq-worker:
     build:
