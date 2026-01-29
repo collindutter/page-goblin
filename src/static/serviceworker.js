@@ -19,7 +19,14 @@ self.addEventListener("install", (event) => {
     self.skipWaiting();
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
-            return cache.addAll(filesToCache);
+            // Cache each file individually to prevent one failure from breaking install
+            return Promise.all(
+                filesToCache.map((url) =>
+                    cache.add(url).catch((err) => {
+                        console.warn("Failed to cache:", url, err);
+                    })
+                )
+            );
         })
     );
 });

@@ -450,8 +450,8 @@ PWA_APP_START_URL = "/"
 PWA_APP_ORIENTATION = "any"
 PWA_APP_STATUS_BAR_COLOR = "default"
 PWA_APP_ICONS = [
-    {"src": "/static/images/pwa-icon-192.png", "sizes": "192x192"},
-    {"src": "/static/images/pwa-icon-512.png", "sizes": "512x512"},
+    {"src": "/static/images/pwa-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/static/images/pwa-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
 ]
 PWA_APP_ICONS_APPLE = [
     {"src": "/static/images/pwa-icon-192.png", "sizes": "192x192"},
