@@ -3695,6 +3695,67 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
 
         return poll
 
+    def duplicate_poll(
+        self,
+        source_poll: BookClubPoll,
+        owned_by_user: User,
+        poll_opens_at: timezone.datetime,
+        poll_closes_at: timezone.datetime,
+        title: str = "",
+    ) -> BookClubPoll:
+        """Duplicate an existing poll with all its configuration, books, and suggestors.
+
+        Creates a new poll with the same voting type, books, and selected suggestors
+        as the source poll, but with new times and owner.
+
+        Args:
+            source_poll: The poll to duplicate.
+            owned_by_user: The user creating the new poll.
+            poll_opens_at: When voting opens for the new poll.
+            poll_closes_at: When the new poll closes.
+            title: Optional custom title for the new poll.
+
+        Returns:
+            The created poll instance with all books and configuration copied.
+        """
+        with transaction.atomic():
+            # Create the new poll with same config as source
+            new_poll = self.create_poll(
+                book_club=source_poll.book_club,
+                owned_by_user=owned_by_user,
+                voting_type=source_poll.voting_type,
+                poll_opens_at=poll_opens_at,
+                poll_closes_at=poll_closes_at,
+                title=title,
+            )
+
+            # Copy all books and poll options
+            for option in source_poll.options.select_related("book", "added_by_user").all():
+                # Create new Book object with same data
+                book = Book.objects.create(
+                    title=option.book.title,
+                    author=option.book.author,
+                    url=option.book.url,
+                    open_library_key=option.book.open_library_key or "",
+                    cover_id=option.book.cover_id,
+                    page_count=option.book.page_count,
+                    first_publish_year=option.book.first_publish_year,
+                )
+
+                # Create poll option for new poll
+                BookClubPollOption.objects.create(
+                    poll=new_poll,
+                    book=book,
+                    option_index=option.option_index,
+                    added_by_user=option.added_by_user,
+                )
+
+            # Copy selected_suggestors if they exist
+            if source_poll.selected_suggestors.exists():
+                new_poll.selected_suggestors.set(source_poll.selected_suggestors.all())
+
+        return new_poll
+
 
 class BookClubPoll(TimestampedModel):
     """Poll for selecting books in a book club."""

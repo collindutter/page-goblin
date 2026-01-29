@@ -49,6 +49,74 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
 
 
+def _handle_poll_creation_and_redirect(
+    request: HttpRequest,
+    book_club: BookClub,
+    user: User,
+    form: PollCreateForm,
+) -> HttpResponse:
+    """Handle poll creation (or duplication) and redirect to appropriate page.
+
+    Args:
+        request: The HTTP request.
+        book_club: The book club the poll belongs to.
+        user: The user creating the poll.
+        form: The validated form.
+
+    Returns:
+        Redirect response to the appropriate page.
+    """
+    # Check if this is a duplication
+    duplicate_source_id = request.session.pop(f"duplicate_poll_source_{book_club.id}", None)
+
+    if duplicate_source_id:
+        # Duplicate the source poll using manager method
+        try:
+            source_poll = BookClubPoll.objects.get(id=duplicate_source_id, book_club=book_club)
+            poll = BookClubPoll.objects.duplicate_poll(
+                source_poll=source_poll,
+                owned_by_user=user,
+                poll_opens_at=form.cleaned_data["poll_opens_at"],
+                poll_closes_at=form.cleaned_data["poll_closes_at"],
+                title=form.cleaned_data.get("title", ""),
+            )
+            messages.success(request, "Book poll created with duplicated configuration!")
+            return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+        except BookClubPoll.DoesNotExist:
+            messages.error(request, "Source poll not found.")
+            return redirect("poll_create", book_club_id=book_club.id)
+
+    # Create poll without options (normal flow)
+    poll = BookClubPoll.objects.create_poll(
+        book_club=book_club,
+        owned_by_user=user,
+        voting_type=form.cleaned_data["voting_type"],
+        poll_opens_at=form.cleaned_data["poll_opens_at"],
+        poll_closes_at=form.cleaned_data["poll_closes_at"],
+        title=form.cleaned_data.get("title", ""),
+    )
+
+    # Redirect logic after poll creation
+    config = book_club.get_configuration()
+
+    # Check if we need to select suggesters for PICK_X type
+    if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X:
+        messages.success(request, "Book poll created! Now select members to suggest books.")
+        return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
+
+    # For ONE_PER_MEMBER, notify all eligible members that they can suggest
+    if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER:
+        _notify_one_per_member_suggesters(poll, book_club, user)
+
+    # Check if the creator can add options (is a suggester)
+    if poll.can_user_add_option(user):
+        messages.success(request, "Book poll created! Now add book options.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+    messages.success(request, "Book poll created successfully!")
+    return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+
+
 @require_http_methods(["GET", "POST"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
@@ -78,32 +146,7 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
         form = PollCreateForm(request.POST)
 
         if form.is_valid():
-            # Create poll without options
-            poll = BookClubPoll.objects.create_poll(
-                book_club=book_club,
-                owned_by_user=user,
-                voting_type=form.cleaned_data["voting_type"],
-                poll_opens_at=form.cleaned_data["poll_opens_at"],
-                poll_closes_at=form.cleaned_data["poll_closes_at"],
-                title=form.cleaned_data.get("title", ""),
-            )
-
-            # Check if we need to select suggesters for PICK_X type
-            config = book_club.get_configuration()
-            if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.PICK_X:
-                messages.success(request, "Book poll created! Now select members to suggest books.")
-                return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
-
-            # For ONE_PER_MEMBER, notify all eligible members that they can suggest
-            if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER:
-                _notify_one_per_member_suggesters(poll, book_club, user)
-
-            # Check if the creator can add options (is a suggester)
-            if poll.can_user_add_option(user):
-                messages.success(request, "Book poll created! Now add book options.")
-                return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
-            messages.success(request, "Book poll created successfully!")
-            return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+            return _handle_poll_creation_and_redirect(request, book_club, user, form)
 
         return TemplateResponse(
             request,
@@ -142,17 +185,38 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     config = book_club.get_configuration()
     eligible_members = _get_eligible_members_for_poll(book_club)
 
+    # Handle poll duplication
+    duplicate_poll_id = request.GET.get("duplicate")
+    form_initial = {
+        "title": default_title,
+        "poll_opens_at": default_open_time,
+        "poll_closes_at": default_close_time,
+    }
+
+    if duplicate_poll_id:
+        try:
+            source_poll = get_object_or_404(
+                BookClubPoll,
+                id=duplicate_poll_id,
+                book_club=book_club,
+            )
+
+            # Pre-fill form with source poll's voting type
+            form_initial["voting_type"] = source_poll.voting_type
+
+            # Store source poll ID in session for POST handler
+            request.session[f"duplicate_poll_source_{book_club.id}"] = str(source_poll.id)
+            request.session.modified = True
+
+        except (BookClubPoll.DoesNotExist, ValueError):
+            messages.error(request, "Source poll not found.")
+            return redirect("poll_create", book_club_id=book_club.id)
+
     return TemplateResponse(
         request,
         "core/poll_create.html",
         {
-            "form": PollCreateForm(
-                initial={
-                    "title": default_title,
-                    "poll_opens_at": default_open_time,
-                    "poll_closes_at": default_close_time,
-                }
-            ),
+            "form": PollCreateForm(initial=form_initial),
             "book_club": book_club,
             "config": config,
             "eligible_members": eligible_members,

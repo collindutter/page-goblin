@@ -10,11 +10,18 @@
         ">
         </c-page-header>
         {% if not poll.is_canceled and not poll.is_closed and can_manage %}
-            <a href="{% url 'poll_manage' book_club.id poll.id %}"
-               class="btn btn-ghost btn-sm"
-               title="Manage Book Poll">
-                <i class="fa-solid fa-gear fa-lg"></i>
-            </a>
+            <div class="flex gap-2">
+                <a href="{% url 'poll_create' book_club.id %}?duplicate={{ poll.id }}"
+                   class="btn btn-ghost btn-sm"
+                   title="Duplicate Book Poll">
+                    <i class="fa-regular fa-copy fa-lg"></i>
+                </a>
+                <a href="{% url 'poll_manage' book_club.id poll.id %}"
+                   class="btn btn-ghost btn-sm"
+                   title="Manage Book Poll">
+                    <i class="fa-solid fa-gear fa-lg"></i>
+                </a>
+            </div>
         {% endif %}
     </div>
     {# Poll Closed - Show Winner #}
