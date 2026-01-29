@@ -115,6 +115,7 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.MEETING_REMINDER: _meeting_reminder,
         NotificationType.NEW_CURRENT_BOOK: _new_current_book,
         NotificationType.MEMBER_ADDED: _member_added,
+        NotificationType.MEMBER_ADDED_BY_ADMIN: _member_added_by_admin,
         NotificationType.MEMBER_ADDED_ANNOUNCEMENT: _member_added_announcement,
         NotificationType.MEMBER_REMOVED: _member_removed,
         NotificationType.ROLE_PROMOTED_TO_MANAGER: _role_promoted_to_manager,
@@ -264,6 +265,16 @@ def _member_added(context: dict[str, Any]) -> NotificationMessage:
     return NotificationMessage(
         title=f"Welcome to {book_club.name}!",
         body="You've joined the book club. Check out what's happening!",
+        url=f"/book-clubs/{book_club.id}/",
+    )
+
+
+def _member_added_by_admin(context: dict[str, Any]) -> NotificationMessage:
+    """Welcome message when added by an admin."""
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Welcome to {book_club.name}!",
+        body="You've been added to this book club. Check out what's happening!",
         url=f"/book-clubs/{book_club.id}/",
     )
 

@@ -24,6 +24,7 @@ class NotificationType(str, Enum):
 
     # Membership events
     MEMBER_ADDED = "member_added"
+    MEMBER_ADDED_BY_ADMIN = "member_added_by_admin"
     MEMBER_ADDED_ANNOUNCEMENT = "member_added_announcement"
     MEMBER_REMOVED = "member_removed"
     ROLE_PROMOTED_TO_MANAGER = "role_promoted_to_manager"

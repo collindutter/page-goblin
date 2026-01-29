@@ -382,7 +382,7 @@ class BookClub(TimestampedModel):
             )
 
             # Notify the user they were added to the book club
-            notify_user(user, NotificationType.MEMBER_ADDED, {"book_club": self})
+            notify_user(user, NotificationType.MEMBER_ADDED_BY_ADMIN, {"book_club": self})
 
         # Send push notification to announce new member to other club members
         notify_book_club(
