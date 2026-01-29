@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import zoneinfo
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -40,6 +41,47 @@ def _format_time_remaining(end_time: datetime) -> str:
         parts.append(f"{minutes} minute" if minutes == 1 else f"{minutes} minutes")
 
     return " ".join(parts) if parts else "less than a minute"
+
+
+def _format_meeting_time_with_tz(meeting_at: datetime, tz_name: str) -> str:
+    """Format meeting time in the scheduler's timezone with abbreviation.
+
+    Args:
+        meeting_at: The UTC datetime of the meeting.
+        tz_name: IANA timezone name (e.g., 'America/Los_Angeles').
+
+    Returns:
+        Formatted time string like "8:00 PM PST".
+    """
+    try:
+        tz = zoneinfo.ZoneInfo(tz_name)
+    except (KeyError, ValueError):
+        tz = zoneinfo.ZoneInfo("UTC")
+
+    local_dt = meeting_at.astimezone(tz)
+    tz_abbrev = local_dt.strftime("%Z")
+    return f"{local_dt.strftime('%I:%M %p').lstrip('0')} {tz_abbrev}"
+
+
+def _format_meeting_date_with_tz(meeting_at: datetime, tz_name: str) -> str:
+    """Format meeting date and time in the scheduler's timezone with abbreviation.
+
+    Args:
+        meeting_at: The UTC datetime of the meeting.
+        tz_name: IANA timezone name (e.g., 'America/Los_Angeles').
+
+    Returns:
+        Formatted date string like "January 15 at 8:00 PM PST".
+    """
+    try:
+        tz = zoneinfo.ZoneInfo(tz_name)
+    except (KeyError, ValueError):
+        tz = zoneinfo.ZoneInfo("UTC")
+
+    local_dt = meeting_at.astimezone(tz)
+    tz_abbrev = local_dt.strftime("%Z")
+    time_str = local_dt.strftime("%I:%M %p").lstrip("0")
+    return f"{local_dt.strftime('%B %d')} at {time_str} {tz_abbrev}"
 
 
 @dataclass
@@ -179,7 +221,7 @@ def _meeting_scheduled(context: dict[str, Any]) -> NotificationMessage:
     """A meeting has been scheduled."""
     meeting: Meeting = context["meeting"]
     book_club: BookClub = context["book_club"]
-    meeting_date = meeting.meeting_at.strftime("%B %d at %I:%M %p")
+    meeting_date = _format_meeting_date_with_tz(meeting.meeting_at, meeting.timezone)
     return NotificationMessage(
         title=f"Meeting Scheduled - {book_club.name}",
         body=f"Meeting scheduled for {meeting_date}",
@@ -191,7 +233,7 @@ def _meeting_reminder(context: dict[str, Any]) -> NotificationMessage:
     """Reminder: meeting is tomorrow."""
     meeting: Meeting = context["meeting"]
     book_club: BookClub = context["book_club"]
-    meeting_time = meeting.meeting_at.strftime("%I:%M %p")
+    meeting_time = _format_meeting_time_with_tz(meeting.meeting_at, meeting.timezone)
     return NotificationMessage(
         title=f"Meeting Tomorrow - {book_club.name}",
         body=f"Reminder: Your book club meets tomorrow at {meeting_time}",
