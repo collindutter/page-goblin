@@ -3946,6 +3946,14 @@ class BookClubPoll(TimestampedModel):
         self.status = self.Status.CLOSED
         self.save(update_fields=["status"])
 
+        # Notify all book club members that results are available
+        context = {"poll": self, "book_club": self.book_club}
+        notify_book_club(
+            self.book_club,
+            NotificationType.POLL_RESULTS_AVAILABLE,
+            context,
+        )
+
         # Log activity
         action.send(
             closed_by_user,
