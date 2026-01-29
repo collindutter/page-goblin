@@ -104,7 +104,7 @@
                         <div>Created by {{ proposal.created_by.username }}</div>
                     </div>
                     <div class="justify-end card-actions">
-                        <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
+                        <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}?from=meetings"
                            class="btn btn-xs btn-primary">
                             {% if proposal.is_accepting_availability %}
                                 Mark Availability
