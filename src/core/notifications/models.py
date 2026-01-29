@@ -104,14 +104,14 @@ class SentReminderRecordManager(models.Manager["SentReminderRecord"]):
         self,
         event: models.Model,
         notification_type: str,
-        user: User,
+        user: User | None,
     ) -> bool:
         """Check if a reminder has already been sent to a user for an event.
 
         Args:
             event: The event (poll, proposal, or meeting) to check.
             notification_type: The type of reminder notification.
-            user: The user to check.
+            user: The user to check, or None for club-wide notifications.
 
         Returns:
             True if the reminder has already been sent.
@@ -128,7 +128,7 @@ class SentReminderRecordManager(models.Manager["SentReminderRecord"]):
         self,
         event: models.Model,
         notification_type: str,
-        user: User,
+        user: User | None,
     ) -> SentReminderRecord | None:
         """Record that a reminder was sent to a user for an event.
 
@@ -137,7 +137,7 @@ class SentReminderRecordManager(models.Manager["SentReminderRecord"]):
         Args:
             event: The event (poll, proposal, or meeting).
             notification_type: The type of reminder notification.
-            user: The user who was notified.
+            user: The user who was notified, or None for club-wide notifications.
 
         Returns:
             The created SentReminderRecord, or None if it already existed.
@@ -184,12 +184,14 @@ class SentReminderRecord(models.Model):
         help_text="The reminder type (e.g., poll_closing_soon, meeting_reminder)",
     )
 
-    # Who was notified
+    # Who was notified (null for club-wide notifications)
     user = models.ForeignKey(
         "core.User",
         on_delete=models.CASCADE,
         related_name="sent_reminder_records",
-        help_text="The user who received the reminder",
+        null=True,
+        blank=True,
+        help_text="The user who received the reminder, or null for club-wide notifications",
     )
 
     # When

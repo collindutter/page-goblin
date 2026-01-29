@@ -3339,7 +3339,10 @@ class BookClubPollQuerySet(models.QuerySet):
 
         Updates poll statuses from DRAFT to ACTIVE/CANCELLED and ACTIVE to CLOSED.
         Auto-cancels polls that reached their start time with no options.
+        Sends notifications for status changes (with deduplication).
         """
+        from core.notifications.models import SentReminderRecord  # noqa: PLC0415
+
         now = timezone.now()
 
         # Check DRAFT polls that should transition
@@ -3349,9 +3352,15 @@ class BookClubPollQuerySet(models.QuerySet):
                 # Auto-cancel polls with no options
                 poll.auto_cancel()
             else:
-                # Transition to ACTIVE
+                # Transition to ACTIVE and notify members
                 poll.status = BookClubPoll.Status.ACTIVE
                 poll.save(update_fields=["status"])
+
+                # Send POLL_OPEN_FOR_VOTING if not already sent
+                if not SentReminderRecord.objects.has_been_sent(poll, "poll_opened", user=None):
+                    context = {"poll": poll, "book_club": poll.book_club}
+                    notify_book_club(poll.book_club, NotificationType.POLL_OPEN_FOR_VOTING, context)
+                    SentReminderRecord.objects.record_sent(poll, "poll_opened", user=None)
 
         # Check ACTIVE polls that have no options (edge case from migration or manual status changes)
         active_polls = self.filter(status=BookClubPoll.Status.ACTIVE)
@@ -3360,10 +3369,17 @@ class BookClubPollQuerySet(models.QuerySet):
                 # Auto-cancel ACTIVE polls with no options
                 poll.auto_cancel()
 
-        # Close ACTIVE polls that reached their end time
-        self.filter(status=BookClubPoll.Status.ACTIVE, poll_closes_at__lte=now).update(
-            status=BookClubPoll.Status.CLOSED
-        )
+        # Close ACTIVE polls that reached their end time and send notifications
+        polls_to_close = self.filter(status=BookClubPoll.Status.ACTIVE, poll_closes_at__lte=now)
+        for poll in polls_to_close:
+            poll.status = BookClubPoll.Status.CLOSED
+            poll.save(update_fields=["status"])
+
+            # Send POLL_RESULTS_AVAILABLE if not already sent
+            if not SentReminderRecord.objects.has_been_sent(poll, "poll_closed", user=None):
+                context = {"poll": poll, "book_club": poll.book_club}
+                notify_book_club(poll.book_club, NotificationType.POLL_RESULTS_AVAILABLE, context)
+                SentReminderRecord.objects.record_sent(poll, "poll_closed", user=None)
 
     def active(self) -> Self:
         """Filter to active polls (currently open for voting).
