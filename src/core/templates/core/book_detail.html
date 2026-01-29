@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-    <a href="{% url 'book_club_books_list' book_club.id %}"
-       class="text-sm link link-hover">← Back to Reading History</a>
+    <a href="{{ back_url }}" class="text-sm link link-hover">← Back to {{ back_text }}</a>
     <div class="flex gap-4 justify-between items-start">
         <div>
             <h1 class="heading-page">{{ book.title }}</h1>

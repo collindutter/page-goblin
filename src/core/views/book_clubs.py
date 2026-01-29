@@ -18,6 +18,7 @@ from django.db.models import F
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -50,6 +51,7 @@ from core.models import (
     MeetingProposal,
     User,
 )
+from core.views.navigation import get_back_navigation
 from demo.guards import DemoIsolationError, check_can_add_member, check_can_join_book_club
 
 logger = logging.getLogger("django")
@@ -870,6 +872,11 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     book = get_object_or_404(Book, id=book_id)
+
+    # Resolve back navigation from session history
+    default_url = reverse("book_club_detail", kwargs={"book_club_id": book_club_id})
+    back_url, back_text = get_back_navigation(request, book_club, default_url, book_club.name)
+
     username = str(request.user)
     membership = get_object_or_404(
         BookClubMembership,
@@ -970,6 +977,8 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         request,
         "core/book_detail.html",
         {
+            "back_url": back_url,
+            "back_text": back_text,
             "book_club": book_club,
             "book": book,
             "is_admin": membership.is_admin,
