@@ -20,6 +20,7 @@ from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -27,6 +28,7 @@ from core.decorators import permission_required
 from core.forms import MeetingForm, MeetingProposalEditForm, MeetingProposalForm
 from core.models import Book, BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal, User
 from core.notifications import NotificationType, notify_book_club
+from core.views.navigation import get_back_navigation
 
 logger = logging.getLogger("django")
 
@@ -267,6 +269,12 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: UUID, propo
 
     # Handle GET request
     context = _build_proposal_context(request, book_club, proposal)
+
+    # Resolve back navigation from session history
+    default_url = reverse("book_club_detail", kwargs={"book_club_id": book_club_id})
+    back_url, back_text = get_back_navigation(request, book_club, default_url, book_club.name)
+    context["back_url"] = back_url
+    context["back_text"] = back_text
 
     return TemplateResponse(
         request,
