@@ -1,0 +1,62 @@
+{# PWA Notification Banner - shows in PWA mode when notifications not enabled #}
+<div id="pwa-notification-banner"
+     class="hidden shadow-sm alert alert-info">
+    <i class="fa-solid fa-bell fa-xl shrink-0"></i>
+    <div class="flex-1 min-w-0">
+        <div class="font-semibold">Enable Notifications</div>
+        <div class="text-sm opacity-80">Get notified about polls, meetings, and club activity</div>
+    </div>
+    <div class="flex gap-2 items-center">
+        <a href="{% url 'account_notifications' %}"
+           class="btn btn-primary btn-sm">Enable</a>
+        <button type="button"
+                class="btn btn-ghost btn-sm btn-circle"
+                onclick="showNotificationDismissModal()">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+    </div>
+</div>
+<script>
+(function() {
+    const banner = document.getElementById('pwa-notification-banner');
+    if (!banner) return;
+
+    function shouldShowBanner() {
+        // Only show in PWA/standalone mode
+        const isStandalone = window.navigator.standalone === true ||
+                            window.matchMedia('(display-mode: standalone)').matches;
+        if (!isStandalone) return false;
+
+        // Don't show if notifications already granted
+        if ('Notification' in window && Notification.permission === 'granted') return false;
+
+        // Don't show if user dismissed
+        if (localStorage.getItem('pwa_notifications_banner_dismissed')) return false;
+
+        return true;
+    }
+
+    function updateBannerVisibility() {
+        banner.classList.toggle('hidden', !shouldShowBanner());
+    }
+
+    updateBannerVisibility();
+
+    // Re-check when returning to page (in case notifications were enabled)
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            updateBannerVisibility();
+        }
+    });
+})();
+
+function showNotificationDismissModal() {
+    document.getElementById('pwa-notification-dismiss-modal')?.showModal();
+}
+
+function dismissNotificationBanner() {
+    localStorage.setItem('pwa_notifications_banner_dismissed', 'true');
+    document.getElementById('pwa-notification-banner')?.classList.add('hidden');
+    document.getElementById('pwa-notification-dismiss-modal')?.close();
+}
+</script>

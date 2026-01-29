@@ -1,0 +1,26 @@
+<dialog id="pwa-notification-dismiss-modal" class="modal">
+    <div class="modal-box">
+        <h3 class="heading-section">Skip Notifications?</h3>
+        <div class="flex flex-col gap-3 mt-4">
+            <p>Without notifications, you'll miss updates about:</p>
+            <ul class="pl-4 list-disc list-inside opacity-80">
+                <li>New polls in your book clubs</li>
+                <li>Upcoming meeting reminders</li>
+                <li>Club activity and announcements</li>
+            </ul>
+        </div>
+        <div class="mt-4 alert alert-info">
+            <i class="fa-solid fa-circle-info fa-lg"></i>
+            <span class="text-sm">You can always enable notifications later under Profile &rarr; Notifications</span>
+        </div>
+        <div class="modal-action">
+            <form method="dialog">
+                <button class="btn">Go back</button>
+            </form>
+            <button class="btn btn-ghost" onclick="dismissNotificationBanner()">Don't notify me</button>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button>close</button>
+    </form>
+</dialog>
