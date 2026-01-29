@@ -71,7 +71,7 @@
             }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
         </script>
     </head>
-    <body class="flex flex-col h-dvh bg-base-100">
+    <body class="flex flex-col min-h-dvh bg-base-100">
         <div class="flex flex-1 min-h-0{% if user.is_authenticated %} drawer lg:drawer-open{% endif %}">
             {% if user.is_authenticated %}<input id="main-drawer" type="checkbox" class="drawer-toggle" />{% endif %}
             {% if user.is_authenticated %}<c-sidebar :user="user" />{% endif %}
