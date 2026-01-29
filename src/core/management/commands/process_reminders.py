@@ -2,7 +2,7 @@
 
 This command checks for events that need reminder notifications:
 - Poll suggestion windows closing within 2 hours (notify eligible suggesters who haven't suggested)
-- Polls closing within 2 hours (notify non-voters)
+- Polls closing within 2 hours (notify eligible voters who haven't voted)
 - Meeting proposals closing within 2 hours (notify non-responders)
 - Meetings occurring within 1 day (notify all members)
 
@@ -166,6 +166,11 @@ class Command(BaseCommand):
             non_voters = poll.book_club.members.exclude(id__in=voters)
 
             for member in non_voters:
+                # Check if user is eligible to vote
+                can_vote, _ = poll.book_club.can_user_vote(member)
+                if not can_vote:
+                    continue
+
                 # Check if already notified
                 if SentReminderRecord.objects.has_been_sent(poll, "poll_closing_soon", member):
                     continue
