@@ -19,6 +19,7 @@ from django.db.models import Count, Q
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -42,6 +43,7 @@ from core.models import (
     User,
 )
 from core.notifications import NotificationType, notify_user
+from core.views.navigation import get_back_navigation
 
 logger = logging.getLogger("django")
 
@@ -1199,6 +1201,11 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     Only accessible to members of the book club.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    # Resolve back navigation from session history
+    default_url = reverse("book_club_detail", kwargs={"book_club_id": book_club_id})
+    back_url, back_text = get_back_navigation(request, book_club, default_url, book_club.name)
+
     username = str(request.user)
     membership = get_object_or_404(
         BookClubMembership,
@@ -1327,6 +1334,8 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
         request,
         "core/poll_detail.html",
         {
+            "back_url": back_url,
+            "back_text": back_text,
             "book_club": book_club,
             "poll": poll,
             "can_manage": can_manage,
