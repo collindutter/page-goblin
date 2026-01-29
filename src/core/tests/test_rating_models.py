@@ -1,12 +1,13 @@
 """Tests for rating and current book functionality."""
 
+from datetime import timedelta
 from http import HTTPStatus
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Book, BookClubConfiguration, BookClubCurrentBookHistory, BookClubRating
+from core.models import Book, BookClubConfiguration, BookClubCurrentBookHistory, BookClubRating, Meeting
 
 # ============================================================================
 # can_rate_book Tests
@@ -24,11 +25,12 @@ class TestCanRateBook:
 
         assert book_club.can_rate_book(book) is True
 
-    def test_cannot_rate_non_current_book(self, book_club, book, second_book):
-        """Test that non-current book cannot be rated."""
+    def test_cannot_rate_unrelated_book(self, book_club, book, second_book):
+        """Test that a book with no meeting and never current cannot be rated."""
         book_club.current_book = book
         book_club.save()
 
+        # second_book was never current and has no meeting
         assert book_club.can_rate_book(second_book) is False
 
     def test_cannot_rate_when_no_current_book(self, book_club, book):
@@ -36,6 +38,65 @@ class TestCanRateBook:
         book_club.current_book = None
         book_club.save()
 
+        assert book_club.can_rate_book(book) is False
+
+    def test_can_rate_book_with_upcoming_meeting(self, book_club, book, second_book, user):
+        """Test that a book with an upcoming meeting can be rated even if not current."""
+        # Set second_book as current (book is not current)
+        book_club.current_book = second_book
+        book_club.save()
+
+        # Create upcoming meeting for book (which is not current)
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() + timedelta(days=7),
+            meeting_location="Test Location",
+        )
+
+        # book should be ratable because it has an upcoming meeting
+        assert book_club.can_rate_book(book) is True
+
+    def test_cannot_rate_book_with_past_meeting_only(self, book_club, book, second_book, user):
+        """Test that a book with only a past meeting cannot be rated."""
+        # Set second_book as current (book is not current)
+        book_club.current_book = second_book
+        book_club.save()
+
+        # Create past meeting for book
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() - timedelta(days=7),
+            meeting_location="Test Location",
+        )
+
+        # book should not be ratable - only has past meeting
+        assert book_club.can_rate_book(book) is False
+
+    def test_can_rate_book_within_grace_period(self, book_club, book, second_book, user):
+        """Test that a recently-closed book can be rated within grace period."""
+        # Set book as current, then switch to second_book
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # book was just closed, should still be ratable within 1-day grace period
+        assert book_club.can_rate_book(book) is True
+
+    def test_cannot_rate_book_outside_grace_period(self, book_club, book, second_book, user):
+        """Test that a book closed outside grace period cannot be rated."""
+        # Set book as current, then switch to second_book
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # Manually set closed_at to 2 days ago (outside 1-day grace period)
+        history_entry = BookClubCurrentBookHistory.objects.get(book_club=book_club, book=book)
+        history_entry.closed_at = timezone.now() - timedelta(days=2)
+        history_entry.save()
+
+        # book should not be ratable - outside grace period
         assert book_club.can_rate_book(book) is False
 
 
@@ -213,6 +274,29 @@ class TestRateBookViewRestrictions:
 
         assert response.status_code == HTTPStatus.FOUND
         # Rating should be created
+        assert BookClubRating.objects.filter(book=book, book_club=book_club, rated_by_user=user).exists()
+
+    def test_can_rate_book_with_upcoming_meeting(self, client, user, book_club, book, second_book):
+        """Test that rating a book with an upcoming meeting succeeds."""
+        # Set second_book as current (book is not current)
+        book_club.current_book = second_book
+        book_club.save()
+
+        # Create upcoming meeting for book
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() + timedelta(days=7),
+            meeting_location="Test Location",
+        )
+
+        client.force_login(user)
+        url = reverse("rate_book", kwargs={"book_club_id": book_club.id, "book_id": book.id})
+        response = client.post(url, data={"rating": "5"})
+
+        assert response.status_code == HTTPStatus.FOUND
+        # Rating should be created even though book is not current
         assert BookClubRating.objects.filter(book=book, book_club=book_club, rated_by_user=user).exists()
 
 
