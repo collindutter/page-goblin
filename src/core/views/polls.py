@@ -96,10 +96,7 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
 
             # For ONE_PER_MEMBER, notify all eligible members that they can suggest
             if config and config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER:
-                context = {"poll": poll, "book_club": book_club}
-                for member in book_club.members.exclude(id=user.id):
-                    if poll.can_user_add_option(member):
-                        notify_user(member, NotificationType.POLL_SUGGESTOR_SELECTED, context)
+                _notify_one_per_member_suggesters(poll, book_club, user)
 
             # Check if the creator can add options (is a suggester)
             if poll.can_user_add_option(user):
@@ -161,6 +158,31 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
             "eligible_members": eligible_members,
         },
     )
+
+
+def _notify_one_per_member_suggesters(poll: BookClubPoll, book_club: BookClub, creator: User) -> None:
+    """Notify all eligible members that they can suggest books for a ONE_PER_MEMBER poll.
+
+    Also sends POLL_SUGGESTION_CLOSING_SOON if the suggestion window is within 2h15m.
+
+    Args:
+        poll: The poll to notify about.
+        book_club: The book club the poll belongs to.
+        creator: The user who created the poll (excluded from notifications).
+    """
+    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
+
+    context = {"poll": poll, "book_club": book_club}
+    time_until_open = poll.poll_opens_at - timezone.now()
+    suggestion_window_closing_soon = timedelta(0) < time_until_open <= timedelta(hours=2, minutes=15)
+
+    for member in book_club.members.exclude(id=creator.id):
+        if poll.can_user_add_option(member):
+            notify_user(member, NotificationType.POLL_SUGGESTOR_SELECTED, context)
+            # Also send reminder if suggestion window is closing soon
+            if suggestion_window_closing_soon:
+                notify_user(member, NotificationType.POLL_SUGGESTION_CLOSING_SOON, context)
+                SentReminderRecord.objects.record_sent(poll, "suggestion_closing_soon", member)
 
 
 def _get_eligible_members_for_poll(book_club: BookClub) -> list[User]:
@@ -235,6 +257,25 @@ def _process_manual_selection(
             NotificationType.POLL_SUGGESTOR_SELECTED,
             {"poll": poll, "book_club": poll.book_club},
         )
+
+    # If suggestion window is closing soon, also send the reminder
+    # This handles the case where suggestors are selected late
+    from datetime import timedelta  # noqa: PLC0415
+
+    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
+
+    time_until_open = poll.poll_opens_at - timezone.now()
+    if timedelta(0) < time_until_open <= timedelta(hours=2, minutes=15):
+        for user in selected:
+            if poll.can_user_add_option(user) and not SentReminderRecord.objects.has_been_sent(
+                poll, "suggestion_closing_soon", user
+            ):
+                notify_user(
+                    user,
+                    NotificationType.POLL_SUGGESTION_CLOSING_SOON,
+                    {"poll": poll, "book_club": poll.book_club},
+                )
+                SentReminderRecord.objects.record_sent(poll, "suggestion_closing_soon", user)
 
     return selected, None
 
