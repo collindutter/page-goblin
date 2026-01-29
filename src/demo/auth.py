@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from django.contrib.auth.backends import ModelBackend
 
-from demo.rate_limit import check_demo_rate_limit, get_client_ip
+from demo.rate_limit import get_client_ip
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -30,10 +30,12 @@ class DemoAuthBackend(ModelBackend):
     """Authentication backend that creates ephemeral demo sessions.
 
     When a user logs in with demo credentials, this backend:
-    1. Checks rate limiting (1 session per IP per minute)
-    2. Creates a unique ephemeral demo user
-    3. Clones pre-seeded demo data to that user
-    4. Returns the demo user for login
+    1. Creates a unique ephemeral demo user
+    2. Clones pre-seeded demo data to that user
+    3. Returns the demo user for login
+
+    Rate limiting is handled by DemoAccountAdapter.pre_authenticate()
+    before this backend is called.
 
     All other authentication requests are passed through to other backends.
     """
@@ -63,16 +65,12 @@ class DemoAuthBackend(ModelBackend):
         if login_value != DEMO_USERNAME or password != DEMO_PASSWORD:
             return None
 
-        # Need request for IP-based rate limiting
+        # Need request for logging
         if request is None:
             logger.warning("Demo auth attempted without request context")
             return None
 
-        # Check rate limit
         client_ip = get_client_ip(request)
-        if not check_demo_rate_limit(client_ip):
-            logger.info("Demo login rate limited for IP %s", client_ip)
-            return None
 
         from demo.services import create_demo_session  # noqa: PLC0415
 

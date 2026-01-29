@@ -289,6 +289,9 @@ ACCOUNT_DEFAULT_HTTP_PROTOCOL = "http" if DEBUG else "https"
 # Require email address and username during signup
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]
 
+# Custom adapter for demo rate limiting error messages
+ACCOUNT_ADAPTER = "demo.adapter.DemoAccountAdapter"
+
 AUTHENTICATION_BACKENDS = [
     # Demo auth backend - intercepts demo credentials and creates ephemeral sessions
     "demo.auth.DemoAuthBackend",
