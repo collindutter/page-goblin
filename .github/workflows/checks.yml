@@ -80,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        group: [1, 2, 3, 4]
+        group: [1, 2, 3, 4, 5]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -92,4 +92,4 @@ jobs:
         run: uv sync --all-groups --all-extras
 
       - name: Run tests
-        run: uv run pytest --splits 4 --group ${{ matrix.group }}
+        run: uv run pytest -n auto --splits 5 --group ${{ matrix.group }}
