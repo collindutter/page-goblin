@@ -20,6 +20,7 @@ from core.models import (
     MeetingAvailability,
     MeetingProposal,
 )
+from core.notifications import NotificationType
 from core.notifications.models import SentReminderRecord
 
 
@@ -356,9 +357,12 @@ class TestProcessRemindersCommandMeetings:
         with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
 
-        # Both members should be notified
-        assert mock_notify.call_count == expected_member_count
-        notified_users = [call[0][0] for call in mock_notify.call_args_list]
+        # Filter for MEETING_REMINDER calls only (excludes RATE_BOOK_BEFORE_MEETING)
+        meeting_reminder_calls = [
+            call for call in mock_notify.call_args_list if call[0][1] == NotificationType.MEETING_REMINDER
+        ]
+        assert len(meeting_reminder_calls) == expected_member_count
+        notified_users = [call[0][0] for call in meeting_reminder_calls]
         assert user in notified_users
         assert other_user in notified_users
 
