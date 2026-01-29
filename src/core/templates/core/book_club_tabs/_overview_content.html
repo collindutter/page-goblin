@@ -60,7 +60,7 @@
                             <h3 class="font-bold">{{ current_book.title }}</h3>
                             <div class="text-xs">Ready to rate</div>
                         </div>
-                        <a href="{% url 'book_detail' book_club.id current_book.id %}"
+                        <a href="{% url 'book_detail' book_club.id current_book.id %}?from=overview"
                            class="btn btn-sm">Rate Now</a>
                     </div>
                 {% endif %}

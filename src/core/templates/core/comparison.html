@@ -63,7 +63,7 @@
                             {% if current_book.author %}<div class="text-xs opacity-60">by {{ current_book.author }}</div>{% endif %}
                         </div>
                         <div class="flex justify-end w-1/3">
-                            <a href="{% url 'book_detail' book_club.id current_book.id %}"
+                            <a href="{% url 'book_detail' book_club.id current_book.id %}?from=compare"
                                class="btn btn-ghost btn-sm">Rate First</a>
                         </div>
                     </li>

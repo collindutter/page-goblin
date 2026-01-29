@@ -81,7 +81,7 @@ function clearRatingIfSame(evt, currentRating) {
                 {% endif %}
             </div>
             <div class="justify-end card-actions">
-                <a href="{% url 'book_detail' book_club.id current_book.id %}"
+                <a href="{% url 'book_detail' book_club.id current_book.id %}?from=current-book"
                    class="btn btn-outline btn-sm">View Book</a>
             </div>
         {% endif %}

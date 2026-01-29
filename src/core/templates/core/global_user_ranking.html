@@ -28,7 +28,7 @@
                             </td>
                             <td>
                                 {% if ranking.book.rated_in_club %}
-                                    <a href="{% url 'book_detail' ranking.book.rated_in_club.id ranking.book.id %}"
+                                    <a href="{% url 'book_detail' ranking.book.rated_in_club.id ranking.book.id %}?from=global-ranking"
                                        class="link link-hover link-primary">
                                         <div class="font-medium">{{ ranking.book.title }}</div>
                                         {% if ranking.book.author %}<div class="text-sm opacity-70">by {{ ranking.book.author }}</div>{% endif %}

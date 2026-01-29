@@ -26,7 +26,7 @@
                         <div>👤 Led by {{ meeting.in_charge_user.username }}</div>
                     </div>
                     <div class="justify-end card-actions">
-                        <a href="{% url 'book_detail' book_club.id meeting.book.id %}"
+                        <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meetings"
                            class="btn btn-sm btn-outline">
                             <i class="fa-solid fa-book fa-lg"></i>
                             View Book
