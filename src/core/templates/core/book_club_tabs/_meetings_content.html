@@ -26,6 +26,11 @@
                         <div>👤 Led by {{ meeting.in_charge_user.username }}</div>
                     </div>
                     <div class="justify-end card-actions">
+                        <a href="{% url 'book_detail' book_club.id meeting.book.id %}"
+                           class="btn btn-sm btn-outline">
+                            <i class="fa-solid fa-book fa-lg"></i>
+                            View Book
+                        </a>
                         <div class="dropdown dropdown-end">
                             <label tabindex="0" class="btn btn-sm btn-outline">
                                 <i class="fa-regular fa-calendar-plus fa-lg"></i>
