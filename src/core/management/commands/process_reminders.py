@@ -9,7 +9,7 @@ This command checks for events that need reminder notifications:
 Uses SentReminderRecord to track which users have been notified,
 preventing duplicate notifications even if end times change.
 
-This should be run periodically (every 15 minutes) via the scheduler.
+This should be run periodically (every minute) via the scheduler.
 """
 
 from __future__ import annotations
