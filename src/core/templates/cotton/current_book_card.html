@@ -54,13 +54,13 @@ function clearRatingIfSame(evt, currentRating) {
                 {% if user_rating_scale_type == "ten_point" %}
                     {# Numeric rating with submit button #}
                     <form method="post"
-                          data-signals:rating="{{ user_rating.rating|default:'' }}"
+                          data-signals:rating="{% if user_rating %}{{ user_rating.rating|default:'' }}{% endif %}"
                           data-on:submit__prevent="$rating = evt.target.querySelector('input[name=rating]').value; @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
                           class="flex gap-2 items-center">
                         {% csrf_token %}
                         {{ rate_form.rating }}
                         <button type="submit" class="btn btn-primary btn-sm">Save</button>
-                        {% if user_rating.rating %}
+                        {% if user_rating and user_rating.rating %}
                             <button type="button"
                                     class="btn btn-ghost btn-sm"
                                     data-on:click="@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
@@ -71,7 +71,7 @@ function clearRatingIfSame(evt, currentRating) {
                 {% else %}
                     {# Star rating with auto-submit on click #}
                     <form method="post"
-                          data-signals:rating="{{ user_rating.rating|default:'' }}"
+                          data-signals:rating="{% if user_rating %}{{ user_rating.rating|default:'' }}{% endif %}"
                           data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
                           data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
                           class="flex gap-2 items-center">
