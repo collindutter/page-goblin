@@ -26,8 +26,6 @@ services:
     depends_on:
       - redis
     env_file: ".env"
-    environment:
-      - RUN_MIGRATIONS=true
 
   dramatiq-worker:
     build:

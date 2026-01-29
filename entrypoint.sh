@@ -1,10 +1,8 @@
 #!/bin/bash
 set -e
 
-if [ "$RUN_MIGRATIONS" = "true" ]; then
-    echo "Migrating database..."
-    ./.venv/bin/python src/manage.py migrate --noinput
-fi
+echo "Migrating database..."
+./.venv/bin/python src/manage.py migrate --noinput
 
 # Create superuser if environment variables are set
 if [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; then
