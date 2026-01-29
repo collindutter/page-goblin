@@ -918,16 +918,16 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     # Determine if user can see ratings (must have a rating record, even if null)
     user_has_rated = user_rating is not None
 
-    # Check if this book is the current book (can be rated)
-    is_current_book = book_club.can_rate_book(book)
+    # Check if this book can be rated (current book, has meeting, or recently current)
+    is_ratable = book_club.can_rate_book(book)
 
-    # Apply spoiler protection: only hide ratings if book is current AND user hasn't rated
-    if user_has_rated or not is_current_book:
+    # Apply spoiler protection: only hide ratings if book is ratable AND user hasn't rated
+    if user_has_rated or not is_ratable:
         visible_all_ratings = all_ratings
         visible_average_rating = average_rating
         visible_ratings_count = len(ratings_with_values)
     else:
-        # Current book, user hasn't rated - hide for spoiler protection
+        # Book is open for rating, user hasn't rated - hide for spoiler protection
         visible_all_ratings = []
         visible_average_rating = None
         visible_ratings_count = 0
@@ -950,7 +950,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     config = book_club.get_configuration()
     rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
     form_class = get_rating_form_class(rating_scale_type)
-    rate_form = form_class() if is_current_book else None
+    rate_form = form_class() if is_ratable else None
 
     # Get user's ranking position for this book (if ranked)
     user_ranking = BookRanking.objects.filter(
@@ -973,7 +973,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "book_club": book_club,
             "book": book,
             "is_admin": membership.is_admin,
-            "is_current_book": is_current_book,
+            "is_ratable": is_ratable,
             "meetings": meetings,
             "all_ratings": visible_all_ratings,
             "average_rating": visible_average_rating,
@@ -1007,9 +1007,9 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
     book_club = get_object_or_404(BookClub, id=book_club_id)
     book = get_object_or_404(Book, id=book_id)
 
-    # Check if the book can be rated (must be current)
+    # Check if the book can be rated
     if not book_club.can_rate_book(book):
-        messages.error(request, f"'{book.title}' is not the current book and cannot be rated.")
+        messages.error(request, f"'{book.title}' is no longer open for ratings.")
         referer = request.META.get("HTTP_REFERER")
         if referer:
             return redirect(referer)
