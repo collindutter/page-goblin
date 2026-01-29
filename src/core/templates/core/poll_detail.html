@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
     <div class="flex justify-between items-center">
-        <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
+        <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
         {% if is_accepting_suggestions %}
             Add book suggestions
         {% elif not is_closed %}

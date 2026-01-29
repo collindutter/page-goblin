@@ -58,7 +58,7 @@
                             {% endif %}
                         </div>
                         <div class="justify-end card-actions">
-                            <a href="{% url 'poll_detail' book_club.id poll_data.poll.id %}"
+                            <a href="{% url 'poll_detail' book_club.id poll_data.poll.id %}?from=history"
                                class="btn btn-outline btn-sm">View Poll</a>
                         </div>
                     </div>

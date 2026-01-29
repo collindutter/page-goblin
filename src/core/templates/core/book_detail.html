@@ -173,7 +173,7 @@
                         {% if poll_option %}
                             <div class="flex gap-2 justify-between items-center{% if most_recent_meeting %} pt-2{% endif %}">
                                 <span class="text-sm opacity-70">{{ poll_option.poll.display_title }}</span>
-                                <a href="{% url 'poll_detail' book_club.id poll_option.poll.id %}"
+                                <a href="{% url 'poll_detail' book_club.id poll_option.poll.id %}?from=book-detail"
                                    class="btn btn-outline btn-xs">View Poll</a>
                             </div>
                         {% endif %}

@@ -13,7 +13,7 @@
                                 <h3 class="font-bold">{{ poll.title|default:"Book Poll" }}</h3>
                                 <div class="text-xs">Vote by {{ poll.poll_closes_at|date:"n/j g:iA"|lower }}</div>
                             </div>
-                            <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                            <a href="{% url 'poll_detail' book_club.id poll.id %}?from=overview"
                                class="btn btn-sm">Vote Now</a>
                         </div>
                     {% elif poll.user_can_suggest %}
@@ -23,7 +23,7 @@
                                 <h3 class="font-bold">{{ poll.title|default:"Book Poll" }}</h3>
                                 <div class="text-xs">Suggestions close {{ poll.poll_opens_at|date:"n/j g:iA"|lower }}</div>
                             </div>
-                            <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                            <a href="{% url 'poll_detail' book_club.id poll.id %}?from=overview"
                                class="btn btn-sm">Suggest Books</a>
                         </div>
                     {% endif %}
@@ -36,7 +36,7 @@
                             <h3 class="font-bold">{{ proposal.title }}</h3>
                             <div class="text-xs">Respond by {{ proposal.closes_at|date:"n/j g:iA"|lower }}</div>
                         </div>
-                        <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}"
+                        <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}?from=overview"
                            class="btn btn-sm">Respond Now</a>
                     </div>
                 {% endfor %}
@@ -48,7 +48,7 @@
                             <h3 class="font-bold">{{ most_recent_closed_poll.title|default:"Book Poll" }}</h3>
                             <div class="text-xs">Results available</div>
                         </div>
-                        <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}"
+                        <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}?from=overview"
                            class="btn btn-sm">View Results</a>
                     </div>
                 {% endif %}

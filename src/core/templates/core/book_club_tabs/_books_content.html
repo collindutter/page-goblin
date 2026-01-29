@@ -76,10 +76,10 @@
                     <div class="justify-end card-actions">
                         {% if poll.has_started %}
                             {% if poll.user_has_voted %}
-                                <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                                <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
                                    class="btn btn-primary btn-xs">View Poll</a>
                             {% else %}
-                                <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                                <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
                                    class="btn btn-primary btn-xs">View Book Poll & Vote</a>
                             {% endif %}
                         {% else %}
