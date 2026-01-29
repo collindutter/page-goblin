@@ -4711,6 +4711,11 @@ class Meeting(models.Model):
     )
     meeting_at = models.DateTimeField()
     meeting_location = models.CharField(max_length=500, blank=True, default="")
+    timezone = models.CharField(
+        max_length=50,
+        default="UTC",
+        help_text="IANA timezone of the scheduler (e.g., 'America/Los_Angeles')",
+    )
     proposal = models.OneToOneField(
         "MeetingProposal",
         on_delete=models.SET_NULL,
