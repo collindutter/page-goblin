@@ -18,6 +18,7 @@ from django.db.models import F
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -53,6 +54,22 @@ from core.models import (
 from demo.guards import DemoIsolationError, check_can_add_member, check_can_join_book_club
 
 logger = logging.getLogger("django")
+
+# Back navigation mapping for book_detail_view
+# Format: key -> (back_text_template, url_name, needs_book_club_id, url_fragment)
+# {club_name} in back_text_template is replaced with the book club name
+BOOK_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
+    "history": ("Reading History", "book_club_books_list", True, ""),
+    "meetings": ("{club_name}", "book_club_detail", True, "#meetings"),
+    "meeting-history": ("Meeting History", "meeting_list", True, ""),
+    "ranking": ("My Ranking", "user_ranking", True, ""),
+    "global-ranking": ("My Global Ranking", "global_user_ranking", False, ""),
+    "compare": ("Compare Books", "comparison", True, ""),
+    "global-compare": ("Global Ranking", "global_comparison", False, ""),
+    "overview": ("{club_name}", "book_club_detail", True, ""),
+    "my-ratings": ("My Ratings", "user_ratings", False, ""),
+    "current-book": ("{club_name}", "book_club_detail", True, ""),
+}
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -870,6 +887,17 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     book = get_object_or_404(Book, id=book_id)
+
+    # Resolve back navigation from query param
+    from_page = request.GET.get("from", "overview")
+    nav_config = BOOK_DETAIL_BACK_NAVIGATION.get(from_page, BOOK_DETAIL_BACK_NAVIGATION["overview"])
+    back_text_template, url_name, needs_book_club_id, fragment = nav_config
+    if needs_book_club_id:
+        back_url = reverse(url_name, kwargs={"book_club_id": book_club_id}) + fragment
+    else:
+        back_url = reverse(url_name) + fragment
+    back_text = back_text_template.format(club_name=book_club.name)
+
     username = str(request.user)
     membership = get_object_or_404(
         BookClubMembership,
@@ -972,6 +1000,8 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         {
             "book_club": book_club,
             "book": book,
+            "back_url": back_url,
+            "back_text": back_text,
             "is_admin": membership.is_admin,
             "is_ratable": is_ratable,
             "meetings": meetings,
