@@ -578,15 +578,33 @@ class BookClub(TimestampedModel):
         return getattr(self, "configuration", None)
 
     def can_rate_book(self, book: Book) -> bool:
-        """Check if a book can be rated (must be the current book).
+        """Check if a book can be rated.
+
+        A book can be rated if:
+        1. It is the current book, OR
+        2. It has an upcoming meeting in this book club, OR
+        3. It was current within the last day (minimal fallback buffer)
 
         Args:
             book: The book to check.
 
         Returns:
-            True if the book is the current book and can be rated.
+            True if the book can be rated.
         """
-        return self.current_book_id == book.id
+        # Current book - always ratable
+        if self.current_book_id == book.id:
+            return True
+
+        # Has upcoming meeting - ratable
+        if self.meetings.filter(book=book, meeting_at__gte=timezone.now()).exists():
+            return True
+
+        # Fallback: was current within the last day
+        grace_cutoff = timezone.now() - timedelta(days=1)
+        return self.current_book_history.filter(
+            book=book,
+            closed_at__gte=grace_cutoff,
+        ).exists()
 
     def set_current_book(
         self,
