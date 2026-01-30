@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="{{ book_club.name }}" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
+    <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="Poll" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
     {% if is_closed %}
         This book poll is closed and can no longer be modified
     {% else %}

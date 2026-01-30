@@ -6,7 +6,7 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 {% endblock %}
 {% block content %}
-    <c-page-header back_url="{% url 'meeting_proposal_detail' book_club.id proposal.id %}" back_text="{{ book_club.name }}" title="{{ proposal.title }}" subtitle="Manage your meeting proposal">
+    <c-page-header back_url="{% url 'meeting_proposal_detail' book_club.id proposal.id %}" back_text="Proposal" title="{{ proposal.title }}" subtitle="Manage your meeting proposal">
     </c-page-header>
     {# Edit Proposal Details #}
     <div class="flex flex-col gap-4">
