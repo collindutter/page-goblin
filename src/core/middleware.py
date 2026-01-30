@@ -193,7 +193,7 @@ class NavigationHistoryMiddleware:
     sync_capable = True
     SESSION_KEY = "navigation_history"
     MAX_HISTORY = 10
-    EXCLUDED_PREFIXES = ("/api/", "/static/", "/__reload__/")
+    EXCLUDED_PREFIXES = ("/api/", "/static/", "/__reload__/", "/serviceworker.js")
 
     def __init__(
         self,
