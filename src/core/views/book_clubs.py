@@ -68,7 +68,7 @@ BOOK_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
     "global-compare": ("Global Ranking", "global_comparison", False, ""),
     "overview": ("{club_name}", "book_club_detail", True, ""),
     "my-ratings": ("My Ratings", "user_ratings", False, ""),
-    "current-book": ("{club_name}", "book_club_detail", True, ""),
+    "current-book": ("{club_name}", "book_club_detail", True, "#books"),
 }
 
 if TYPE_CHECKING:
