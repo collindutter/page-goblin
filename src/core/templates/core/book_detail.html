@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" page_title="{{ book.title }}">
+    <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" page_title="{{ book.title }}" />
     <div class="flex gap-4 justify-between items-start">
         <div>
             {% if book.author %}<p class="text-sm opacity-70">by {{ book.author }}</p>{% endif %}
