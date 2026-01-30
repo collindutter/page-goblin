@@ -19,7 +19,6 @@ from django.db.models import Count, Q
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
-from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -43,6 +42,7 @@ from core.models import (
     User,
 )
 from core.notifications import NotificationType, notify_user
+from core.views.navigation import resolve_back_navigation
 
 logger = logging.getLogger("django")
 
@@ -60,35 +60,6 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from django.http import HttpRequest
-
-
-def _resolve_back_navigation(
-    request: HttpRequest,
-    book_club: BookClub,
-    book_club_id: UUID,
-    navigation_map: dict[str, tuple[str, str, bool, str]],
-    default_key: str,
-) -> tuple[str, str]:
-    """Resolve back navigation URL and text from query parameter.
-
-    Args:
-        request: The HTTP request containing the 'from' query parameter.
-        book_club: The book club for name substitution.
-        book_club_id: The book club ID for URL generation.
-        navigation_map: Mapping of source keys to (text_template, url_name, needs_id, fragment).
-        default_key: The default key to use if 'from' is missing or invalid.
-
-    Returns:
-        Tuple of (back_url, back_text).
-    """
-    from_page = request.GET.get("from", default_key)
-    nav_config = navigation_map.get(from_page, navigation_map[default_key])
-    back_text_template, url_name, needs_book_club_id, fragment = nav_config
-    if needs_book_club_id:
-        back_url = reverse(url_name, kwargs={"book_club_id": book_club_id}) + fragment
-    else:
-        back_url = reverse(url_name) + fragment
-    return back_url, back_text_template.format(club_name=book_club.name)
 
 
 def _handle_poll_creation_and_redirect(
@@ -1241,7 +1212,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     Only accessible to members of the book club.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    back_url, back_text = _resolve_back_navigation(
+    back_url, back_text = resolve_back_navigation(
         request, book_club, book_club_id, POLL_DETAIL_BACK_NAVIGATION, "books"
     )
     username = str(request.user)

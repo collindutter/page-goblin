@@ -20,7 +20,6 @@ from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
-from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -28,6 +27,7 @@ from core.decorators import permission_required
 from core.forms import MeetingForm, MeetingProposalEditForm, MeetingProposalForm
 from core.models import Book, BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal, User
 from core.notifications import NotificationType, notify_book_club
+from core.views.navigation import resolve_back_navigation
 
 logger = logging.getLogger("django")
 
@@ -45,24 +45,6 @@ if TYPE_CHECKING:
 
     from datastar_py.sse import DatastarEvent
     from django.http import HttpRequest
-
-
-def _resolve_back_navigation(
-    request: HttpRequest,
-    book_club: BookClub,
-    book_club_id: UUID,
-    navigation_map: dict[str, tuple[str, str, bool, str]],
-    default_key: str,
-) -> tuple[str, str]:
-    """Resolve back navigation URL and text from query parameter."""
-    from_page = request.GET.get("from", default_key)
-    nav_config = navigation_map.get(from_page, navigation_map[default_key])
-    back_text_template, url_name, needs_book_club_id, fragment = nav_config
-    if needs_book_club_id:
-        back_url = reverse(url_name, kwargs={"book_club_id": book_club_id}) + fragment
-    else:
-        back_url = reverse(url_name) + fragment
-    return back_url, back_text_template.format(club_name=book_club.name)
 
 
 def can_manage_meetings(request: HttpRequest, book_club: BookClub) -> bool:
@@ -276,7 +258,7 @@ def meeting_proposal_detail_view(request: HttpRequest, book_club_id: UUID, propo
     DELETE: Deletes the proposal (admin only, converted to Datastar redirect by middleware).
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    back_url, back_text = _resolve_back_navigation(
+    back_url, back_text = resolve_back_navigation(
         request, book_club, book_club_id, MEETING_PROPOSAL_DETAIL_BACK_NAVIGATION, "meetings"
     )
 

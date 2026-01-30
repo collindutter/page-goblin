@@ -18,7 +18,6 @@ from django.db.models import F
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
-from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -51,6 +50,7 @@ from core.models import (
     MeetingProposal,
     User,
 )
+from core.views.navigation import resolve_back_navigation
 from demo.guards import DemoIsolationError, check_can_add_member, check_can_join_book_club
 
 logger = logging.getLogger("django")
@@ -889,14 +889,9 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     book = get_object_or_404(Book, id=book_id)
 
     # Resolve back navigation from query param
-    from_page = request.GET.get("from", "overview")
-    nav_config = BOOK_DETAIL_BACK_NAVIGATION.get(from_page, BOOK_DETAIL_BACK_NAVIGATION["overview"])
-    back_text_template, url_name, needs_book_club_id, fragment = nav_config
-    if needs_book_club_id:
-        back_url = reverse(url_name, kwargs={"book_club_id": book_club_id}) + fragment
-    else:
-        back_url = reverse(url_name) + fragment
-    back_text = back_text_template.format(club_name=book_club.name)
+    back_url, back_text = resolve_back_navigation(
+        request, book_club, book_club_id, BOOK_DETAIL_BACK_NAVIGATION, "overview"
+    )
 
     username = str(request.user)
     membership = get_object_or_404(
