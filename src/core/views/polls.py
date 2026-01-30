@@ -93,6 +93,12 @@ def _handle_poll_creation_and_redirect(
                 poll_closes_at=form.cleaned_data["poll_closes_at"],
                 title=form.cleaned_data.get("title", ""),
             )
+
+            # Use same redirect logic as normal poll creation
+            if poll.can_user_add_option(user):
+                messages.success(request, "Book poll created with duplicated configuration!")
+                return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
             messages.success(request, "Book poll created with duplicated configuration!")
             return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
         except BookClubPoll.DoesNotExist:
