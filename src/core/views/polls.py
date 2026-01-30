@@ -1652,6 +1652,36 @@ def poll_close_early_view(request: HttpRequest, book_club_id: UUID, poll_id: UUI
 @require_POST
 @login_required
 @permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
+def poll_open_early_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> HttpResponse:
+    """Open a draft poll early (admin only).
+
+    Only accessible to admins. The poll must be DRAFT and have at least one option.
+    Once opened, the poll can accept votes immediately.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+
+    # Get the poll
+    poll = get_object_or_404(
+        BookClubPoll,
+        id=poll_id,
+        book_club=book_club,
+    )
+
+    # Open the poll early (request.user is guaranteed to be User due to @login_required)
+    try:
+        poll.open_poll_early(opened_by_user=request.user)  # type: ignore[arg-type]
+        messages.success(request, "Book poll opened successfully. Members can now vote!")
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+
+    # Redirect to poll detail page to show voting interface
+    return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
+
+@require_POST
+@login_required
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
 def edit_poll_option_view(
     request: HttpRequest,
     book_club_id: UUID,

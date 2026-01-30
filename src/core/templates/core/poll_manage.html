@@ -137,6 +137,15 @@
             </form>
         </div>
     {% endif %}
+    {# Open Poll Early - only show during suggestion phase with at least one option #}
+    {% if is_accepting_suggestions and poll.options.count > 0 %}
+        <form method="post"
+              action="{% url 'poll_open_early' book_club.id poll.id %}"
+              onsubmit="return confirm('Are you sure you want to open this book poll early? Members will be able to vote immediately.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-info">Open Book Poll Early</button>
+        </form>
+    {% endif %}
     {# End Poll Early - only show during voting phase with votes #}
     {% if is_active and poll.votes.count > 0 %}
         <form method="post"

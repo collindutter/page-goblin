@@ -90,6 +90,7 @@ from core.views.polls import (
     poll_finalize_view,
     poll_list_view,
     poll_manage_view,
+    poll_open_early_view,
     poll_select_suggesters_view,
     poll_suggester_toggle_view,
     poll_toggle_selection_mode_view,
@@ -202,6 +203,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/close-early/",
         poll_close_early_view,
         name="poll_close_early",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/open-early/",
+        poll_open_early_view,
+        name="poll_open_early",
     ),
     path(
         "book-clubs/<uuid:book_club_id>/memberships/<uuid:membership_id>/grant-admin/",

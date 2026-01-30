@@ -4060,6 +4060,50 @@ class BookClubPoll(TimestampedModel):
             action_object=self.book_club,
         )
 
+    def open_poll_early(self, opened_by_user: User) -> None:
+        """Open a draft poll early (admin action).
+
+        This method allows admins to manually open a draft poll before the scheduled
+        open time. The poll will be set to ACTIVE status and open for voting immediately.
+        Can only open DRAFT polls that have at least one option.
+
+        Args:
+            opened_by_user: The user who is opening the poll early.
+
+        Raises:
+            ValueError: If the poll is not DRAFT or has no options.
+        """
+        if self.status != self.Status.DRAFT:
+            msg = f"Cannot open poll early with status {self.status}. Poll must be DRAFT."
+            raise ValueError(msg)
+
+        if not self.options.exists():
+            msg = "Cannot open poll early. Poll must have at least one book option."
+            raise ValueError(msg)
+
+        self.status = self.Status.ACTIVE
+        self.save(update_fields=["status"])
+
+        # Notify all book club members that voting has started
+        from core.notifications.models import SentReminderRecord  # noqa: PLC0415
+
+        context = {"poll": self, "book_club": self.book_club}
+        if not SentReminderRecord.objects.has_been_sent(self, "poll_opened", user=None):
+            notify_book_club(
+                self.book_club,
+                NotificationType.POLL_OPEN_FOR_VOTING,
+                context,
+            )
+            SentReminderRecord.objects.record_sent(self, "poll_opened", user=None)
+
+        # Log activity
+        action.send(
+            opened_by_user,
+            verb="opened book poll early",
+            target=self,
+            action_object=self.book_club,
+        )
+
     def calculate_winner(self) -> BookClubPollOption | None:
         """Calculate the winning option based on voting type.
 
