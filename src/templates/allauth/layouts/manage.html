@@ -53,7 +53,9 @@
                        href="{{ usersessions_list_url_ }}">Sessions</a>
                 {% endif %}
             </div>
-            {% block content %}{% endblock %}
+            <div class="pt-4">
+                {% block content %}{% endblock %}
+            </div>
         </div>
     </div>
 {% endblock body %}
