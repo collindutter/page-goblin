@@ -81,11 +81,21 @@ def _handle_poll_creation_and_redirect(
     """
     # Check if this is a duplication
     duplicate_source_id = request.session.pop(f"duplicate_poll_source_{book_club.id}", None)
+    should_close_original = request.session.pop(f"duplicate_poll_close_original_{book_club.id}", False)
 
     if duplicate_source_id:
         # Duplicate the source poll using manager method
         try:
             source_poll = BookClubPoll.objects.get(id=duplicate_source_id, book_club=book_club)
+
+            # Cancel the original poll if requested
+            if should_close_original:
+                try:
+                    source_poll.cancel_poll(canceled_by_user=user)
+                    messages.info(request, f"Original poll '{source_poll.display_title}' has been canceled.")
+                except ValueError as e:
+                    messages.warning(request, f"Could not cancel original poll: {e}. Creating duplicate anyway.")
+
             poll = BookClubPoll.objects.duplicate_poll(
                 source_poll=source_poll,
                 owned_by_user=user,
@@ -206,6 +216,8 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
 
     # Handle poll duplication
     duplicate_poll_id = request.GET.get("duplicate")
+    close_original = request.GET.get("close_original") == "true"
+    source_poll = None
     form_initial = {
         "title": default_title,
         "poll_opens_at": default_open_time,
@@ -223,8 +235,9 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
             # Pre-fill form with source poll's voting type
             form_initial["voting_type"] = source_poll.voting_type
 
-            # Store source poll ID in session for POST handler
+            # Store source poll ID and close_original flag in session for POST handler
             request.session[f"duplicate_poll_source_{book_club.id}"] = str(source_poll.id)
+            request.session[f"duplicate_poll_close_original_{book_club.id}"] = close_original
             request.session.modified = True
 
         except (BookClubPoll.DoesNotExist, ValueError):
@@ -239,6 +252,8 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
             "book_club": book_club,
             "config": config,
             "eligible_members": eligible_members,
+            "source_poll": source_poll,
+            "close_original": close_original,
         },
     )
 

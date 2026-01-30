@@ -1,13 +1,42 @@
 {% extends "base.html" %}
 {% block content %}
-    <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="Poll" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
-    {% if is_closed %}
-        This book poll is closed and can no longer be modified
-    {% else %}
-        Manage your book poll
-    {% endif %}
-    ">
-    </c-page-header>
+    <div class="flex justify-between items-center">
+        <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="Poll" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
+        {% if is_closed %}
+            This book poll is closed and can no longer be modified
+        {% else %}
+            Manage your book poll
+        {% endif %}
+        ">
+        </c-page-header>
+        {% if not is_closed or poll.is_canceled %}
+            {% if poll.is_active %}
+                {# Show dropdown with both options for ACTIVE polls #}
+                <details class="dropdown dropdown-end">
+                    <summary class="btn btn-ghost btn-sm" title="Duplicate Book Poll">
+                        <i class="fa-regular fa-copy fa-lg"></i>
+                    </summary>
+                    <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
+                        <li>
+                            <a href="{% url 'poll_create' book_club.id %}?duplicate={{ poll.id }}"
+                               class="text-left">Duplicate</a>
+                        </li>
+                        <li>
+                            <a href="{% url 'poll_create' book_club.id %}?duplicate={{ poll.id }}&close_original=true"
+                               class="text-left">Cancel & Duplicate</a>
+                        </li>
+                    </ul>
+                </details>
+            {% else %}
+                {# Show simple icon link for non-ACTIVE polls #}
+                <a href="{% url 'poll_create' book_club.id %}?duplicate={{ poll.id }}"
+                   class="btn btn-ghost btn-sm"
+                   title="Duplicate Book Poll">
+                    <i class="fa-regular fa-copy fa-lg"></i>
+                </a>
+            {% endif %}
+        {% endif %}
+    </div>
     {# Closed Poll Alert #}
     {% if is_closed %}
         <div class="alert alert-info">
