@@ -964,6 +964,9 @@ def create_demo_session() -> User:
     """
     with transaction.atomic():
         # Generate unique username
+        fake = Faker()
+        first_name = fake.first_name()
+        last_name = fake.last_name()
         unique_id = str(uuid.uuid4())[:8]
         username = f"demo_{unique_id}"
         expires_at = timezone.now() + timedelta(hours=DEMO_SESSION_HOURS)
@@ -973,6 +976,8 @@ def create_demo_session() -> User:
             username=username,
             email=f"{username}@demo.invalid",
             password=None,
+            first_name=first_name,
+            last_name=last_name,
             is_demo=True,
             demo_expires_at=expires_at,
         )
