@@ -1,6 +1,7 @@
 // Custom Service Worker combining PWA caching and push notifications
 
-const CACHE_NAME = "page-goblin-v" + new Date().getTime();
+const CACHE_VERSION = "1.0.0";
+const CACHE_NAME = "page-goblin-v" + CACHE_VERSION;
 const OFFLINE_URL = "/offline/";
 
 // Files to cache for offline support
@@ -34,14 +35,19 @@ self.addEventListener("install", (event) => {
 // Clear old caches on activate
 self.addEventListener("activate", (event) => {
     event.waitUntil(
-        caches.keys().then((cacheNames) => {
-            return Promise.all(
-                cacheNames
-                    .filter((cacheName) => cacheName.startsWith("page-goblin-"))
-                    .filter((cacheName) => cacheName !== CACHE_NAME)
-                    .map((cacheName) => caches.delete(cacheName))
-            );
-        })
+        Promise.all([
+            // Clear old caches
+            caches.keys().then((cacheNames) => {
+                return Promise.all(
+                    cacheNames
+                        .filter((cacheName) => cacheName.startsWith("page-goblin-"))
+                        .filter((cacheName) => cacheName !== CACHE_NAME)
+                        .map((cacheName) => caches.delete(cacheName))
+                );
+            }),
+            // Take control of all clients immediately
+            self.clients.claim(),
+        ])
     );
 });
 
@@ -53,7 +59,16 @@ self.addEventListener("fetch", (event) => {
     }
 
     event.respondWith(
-        fetch(event.request)
+        // Use a timeout for navigation requests to avoid showing offline page on slow networks
+        Promise.race([
+            fetch(event.request),
+            new Promise((_, reject) => {
+                // Only timeout navigation requests after 10 seconds
+                if (event.request.mode === "navigate") {
+                    setTimeout(() => reject(new Error("Network timeout")), 10000);
+                }
+            }),
+        ])
             .then((response) => {
                 // Cache successful responses for static assets
                 if (response.ok && event.request.url.includes("/static/")) {
