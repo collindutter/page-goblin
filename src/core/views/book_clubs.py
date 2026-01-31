@@ -24,7 +24,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from core.decorators import permission_required
 from core.forms import (
     AddMemberForm,
-    BookClubCreateAdvancedForm,
+    BookClubCreateForm,
     BookClubMetadataForm,
     BookClubPictureForm,
     BookForm,
@@ -302,17 +302,15 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
 
     GET: Display the form
     POST: Create the book club, configuration, and make the user an admin member.
-          Optionally applies advanced configuration settings if provided.
     """
     if request.method == "POST":
-        form = BookClubCreateAdvancedForm(request.POST, request.FILES)
+        form = BookClubCreateForm(request.POST)
 
         if form.is_valid():
             book_club = BookClub.objects.create_with_admin(
                 name=form.cleaned_data["name"],
                 admin_user=request.user,
             )
-            _apply_advanced_config(book_club, form.cleaned_data, admin_user=request.user)  # type: ignore[arg-type]
 
             messages.success(request, f"Book club '{book_club.name}' created successfully!")
             return redirect("book_club_detail", book_club_id=book_club.id)
@@ -326,7 +324,7 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
     return TemplateResponse(
         request,
         "core/book_club_create.html",
-        {"form": BookClubCreateAdvancedForm()},
+        {"form": BookClubCreateForm()},
     )
 
 

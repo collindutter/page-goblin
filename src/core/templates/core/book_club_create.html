@@ -1,68 +1,20 @@
 {% extends "base.html" %}
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Create a Book Club" />
-    <form method="post"
-          enctype="multipart/form-data"
-          class="flex flex-col gap-4">
+    <form method="post" class="flex flex-col gap-4">
         {% csrf_token %}
-        <div data-signals="{showAdvanced: false, votingPermissionType: 'free', pollSuggesterType: 'admin_controlled', ratingScaleType: 'five_star'}"
-             class="contents">
-            {# Book Club Details #}
-            <div class="flex flex-col gap-3">
-                <h2 class="text-lg font-semibold">Book Club Details</h2>
-                {{ form.name.as_field_group }}
-                {# Advanced Toggle #}
-                <button type="button"
-                        class="self-start btn btn-ghost btn-sm"
-                        data-on:click="$showAdvanced = !$showAdvanced">
-                    <i class="fa-solid fa-chevron-down"
-                       data-class="{'fa-chevron-down': !$showAdvanced, 'fa-chevron-up': $showAdvanced}"></i>
-                    <span data-text="$showAdvanced ? 'Hide Advanced' : 'Show Advanced'">Show Advanced</span>
-                </button>
-                {# Club Picture - shown when advanced is toggled #}
-                <div data-class="{'hidden': !$showAdvanced}" class="hidden form-control">
-                    <label class="label">
-                        <span class="font-semibold label-text">{{ form.club_picture.label }}</span>
-                    </label>
-                    {{ form.club_picture }}
-                    {% if form.club_picture.errors %}
-                        <label class="label">
-                            <span class="label-text-alt text-error">{{ form.club_picture.errors.0 }}</span>
-                        </label>
-                    {% endif %}
-                    <label class="label">
-                        <span class="break-words label-text-alt">{{ form.club_picture.help_text }}</span>
-                    </label>
-                </div>
+        <div class="flex flex-col gap-3">
+            <h2 class="text-lg font-semibold">Book Club Details</h2>
+            {{ form.name.as_field_group }}
+        </div>
+        {% if form.non_field_errors %}
+            <div class="alert alert-error">
+                <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
+                <span>{{ form.non_field_errors.0 }}</span>
             </div>
-            {# Voting & Polls - Advanced Section #}
-            <div data-class="{'hidden': !$showAdvanced}"
-                 class="flex hidden flex-col gap-3">
-                <h2 class="text-lg font-semibold">Voting & Polls</h2>
-                <c-config.voting-permission-type :field="form.voting_permission_type" signal_name="votingPermissionType" />
-                <c-config.voting-permission-xy :field_x="form.voting_permission_x" :field_y="form.voting_permission_y" signal_name="votingPermissionType" />
-                <c-config.poll-suggester-type :field="form.poll_suggestor_type" signal_name="pollSuggesterType" />
-                <c-config.poll-suggester-x :field="form.poll_suggestor_x" signal_name="pollSuggesterType" show_help_text=False />
-                <c-config.bad-standing-restrictions :voting_field="form.restrict_voting_bad_standing" :suggesting_field="form.restrict_suggesting_bad_standing" />
-            </div>
-            {# Preferences - Advanced Section #}
-            <div data-class="{'hidden': !$showAdvanced}"
-                 class="flex hidden flex-col gap-3">
-                <h2 class="text-lg font-semibold">Preferences</h2>
-                <c-config.rotation-enabled :field="form.rotation_enabled" />
-                <c-config.rating-scale-type :field="form.rating_scale_type" signal_name="ratingScaleType" />
-            </div>
-            {# Form-level errors #}
-            {% if form.non_field_errors %}
-                <div class="alert alert-error">
-                    <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
-                    <span>{{ form.non_field_errors.0 }}</span>
-                </div>
-            {% endif %}
-            {# Form Actions #}
-            <div class="flex justify-end">
-                <button type="submit" class="btn btn-primary">Create Book Club</button>
-            </div>
+        {% endif %}
+        <div class="flex justify-end">
+            <button type="submit" class="btn btn-primary">Create Book Club</button>
         </div>
     </form>
 {% endblock content %}
