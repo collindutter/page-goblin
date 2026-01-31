@@ -640,8 +640,6 @@ class DemoDataGenerator:
             created_by=in_charge,
             title=f"{meeting_date.strftime('%B')} Book Discussion",
             description="When can everyone meet?",
-            date_start=date_start,
-            date_end=date_end,
             time_start=time_start,
             time_end=time_end,
             status=MeetingProposal.Status.SCHEDULED,
@@ -771,9 +769,19 @@ class DemoDataGenerator:
         Returns:
             List of datetime objects for each 15-minute slot.
         """
+        from datetime import date as dt_date  # noqa: PLC0415
+
         time_slots = []
-        current_date = proposal.date_start
-        while current_date <= proposal.date_end:
+        # Parse selected_dates to get date range
+        selected_dates = [dt_date.fromisoformat(d) for d in proposal.selected_dates]
+        if not selected_dates:
+            return time_slots
+
+        date_start = min(selected_dates)
+        date_end = max(selected_dates)
+
+        current_date = date_start
+        while current_date <= date_end:
             current_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_start))
             end_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_end))
             while current_dt < end_dt:
@@ -878,8 +886,6 @@ class DemoDataGenerator:
             title=f"{book_club.name} - Next Meeting",
             description="When can everyone meet to discuss the book?",
             selected_dates=selected_dates,
-            date_start=date_start,
-            date_end=date_end,
             time_start=time_start,
             time_end=time_end,
             status=MeetingProposal.Status.OPEN,
