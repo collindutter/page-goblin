@@ -12,22 +12,9 @@
                   data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
                   data-indicator:savingMetadata
                   data-signals="{savingMetadata: false}"
-                  class="flex flex-col gap-4">
+                  class="flex flex-col gap-3">
                 {% csrf_token %}
-                <div class="form-control">
-                    <label class="label">
-                        <span class="font-semibold label-text">{{ metadata_form.name.label }}</span>
-                    </label>
-                    {{ metadata_form.name }}
-                    {% if metadata_form.name.errors %}
-                        <label class="label">
-                            <span class="label-text-alt text-error">{{ metadata_form.name.errors.0 }}</span>
-                        </label>
-                    {% endif %}
-                    <label class="label">
-                        <span class="label-text-alt">The display name for your book club</span>
-                    </label>
-                </div>
+                {{ metadata_form.name.as_field_group }}
                 <div>
                     <button type="submit"
                             name="save_metadata"
@@ -40,7 +27,7 @@
             </form>
         </div>
         {# Book Club Picture #}
-        <div class="flex flex-col gap-4">
+        <div class="flex flex-col gap-3">
             <div>
                 <h2 class="heading-section">Book Club Picture</h2>
                 <p class="text-sm opacity-70">Upload or change your book club's profile picture.</p>
@@ -51,44 +38,29 @@
                   data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
                   data-indicator:savingPicture
                   data-signals="{savingPicture: false}"
-                  class="flex flex-col gap-4">
+                  class="flex flex-col gap-3">
                 {% csrf_token %}
-                <div class="form-control">
-                    <label class="label">
-                        <span class="font-semibold label-text">{{ picture_form.club_picture.label }}</span>
-                    </label>
-                    {% if book_club.club_picture %}
-                        <div class="flex flex-col gap-2 mb-2">
-                            <p class="text-sm opacity-70">Current Picture</p>
-                            <div class="avatar">
-                                <div class="w-24 rounded-full">
-                                    <img src="{{ book_club.club_picture.url }}"
-                                         alt="{{ book_club.name }} picture"
-                                         width="96"
-                                         height="96" />
-                                </div>
+                {% if book_club.club_picture %}
+                    <div class="flex flex-col gap-2">
+                        <p class="text-sm opacity-70">Current Picture</p>
+                        <div class="avatar">
+                            <div class="w-24 rounded-full">
+                                <img src="{{ book_club.club_picture.url }}"
+                                     alt="{{ book_club.name }} picture"
+                                     width="96"
+                                     height="96" />
                             </div>
                         </div>
-                    {% endif %}
-                    {{ picture_form.club_picture }}
-                    {% if picture_form.club_picture.errors %}
-                        <label class="label">
-                            <span class="label-text-alt text-error">{{ picture_form.club_picture.errors.0 }}</span>
-                        </label>
-                    {% endif %}
-                    <label class="label">
-                        <span class="break-words label-text-alt">{{ picture_form.club_picture.help_text }}</span>
-                    </label>
-                </div>
-                {% if book_club.club_picture %}
-                    <div class="form-control">
-                        <label class="flex gap-2 items-center cursor-pointer">
-                            {{ picture_form.remove_club_picture }}
-                            <span class="label-text">{{ picture_form.remove_club_picture.label }}</span>
-                        </label>
                     </div>
                 {% endif %}
-                <div>
+                {{ picture_form.club_picture.as_field_group }}
+                {% if book_club.club_picture %}
+                    <label class="justify-start cursor-pointer label">
+                        {{ picture_form.remove_club_picture }}
+                        <span>{{ picture_form.remove_club_picture.label }}</span>
+                    </label>
+                {% endif %}
+                <div class="flex gap-2 justify-between items-center">
                     <button type="submit"
                             name="save_picture"
                             class="btn btn-primary"
@@ -136,9 +108,7 @@
                 <label class="label">
                     <span class="font-semibold label-text">Club Name</span>
                 </label>
-                <div class="p-4 rounded-lg bg-base-200">
-                    <p class="text-base font-medium">{{ book_club.name }}</p>
-                </div>
+                <p class="text-base">{{ book_club.name }}</p>
             </div>
         </div>
         {# Book Club Picture - Read Only #}
@@ -147,20 +117,18 @@
                 <h2 class="heading-section">Book Club Picture</h2>
                 <p class="text-sm opacity-70">The book club's profile picture.</p>
             </div>
-            <div class="p-4 rounded-lg bg-base-200">
-                {% if book_club.club_picture %}
-                    <div class="avatar">
-                        <div class="w-24 rounded-full">
-                            <img src="{{ book_club.club_picture.url }}"
-                                 alt="{{ book_club.name }} picture"
-                                 width="96"
-                                 height="96" />
-                        </div>
+            {% if book_club.club_picture %}
+                <div class="avatar">
+                    <div class="w-24 rounded-full">
+                        <img src="{{ book_club.club_picture.url }}"
+                             alt="{{ book_club.name }} picture"
+                             width="96"
+                             height="96" />
                     </div>
-                {% else %}
-                    <p class="text-sm opacity-70">No picture set</p>
-                {% endif %}
-            </div>
+                </div>
+            {% else %}
+                <p class="text-base">No picture set</p>
+            {% endif %}
         </div>
         {# Danger Zone - Leave Book Club (non-admins only) #}
         <div class="flex flex-col gap-3">

@@ -18,8 +18,64 @@
               data-signals="{savingPreferences: false, ratingScaleType: '{{ preferences_form.rating_scale_type.value }}'}"
               class="flex flex-col gap-4">
             {% csrf_token %}
-            <c-config.rotation-enabled :field="preferences_form.rotation_enabled" />
-            <c-config.rating-scale-type :field="preferences_form.rating_scale_type" signal_name="ratingScaleType" show_warning=True />
+            {# Rotation Enabled Checkbox #}
+            <div class="form-control">
+                <label class="label">
+                    <span class="flex gap-2 items-center font-semibold label-text">
+                        {{ preferences_form.rotation_enabled.label }}
+                        <button type="button"
+                                class="text-base-content/60 hover:text-base-content"
+                                onclick="rotation_info_modal.showModal()">
+                            <i class="fa-solid fa-circle-question"></i>
+                        </button>
+                    </span>
+                </label>
+                <label class="flex gap-3 items-center cursor-pointer">
+                    {{ preferences_form.rotation_enabled }}
+                    <span class="label-text">Enable rotation tracking for members</span>
+                </label>
+                {% if preferences_form.rotation_enabled.help_text %}
+                    <p class="mt-1 text-sm opacity-70">{{ preferences_form.rotation_enabled.help_text }}</p>
+                {% endif %}
+                {% if preferences_form.rotation_enabled.errors %}
+                    <div class="break-words validator-hint" role="alert">{{ preferences_form.rotation_enabled.errors.0 }}</div>
+                {% endif %}
+            </div>
+            {# Rating Scale Type Radio Buttons #}
+            <div class="form-control">
+                <label class="label">
+                    <span class="font-semibold label-text">{{ preferences_form.rating_scale_type.label }}</span>
+                </label>
+                <div class="flex flex-col gap-2">
+                    {% for value, label in preferences_form.rating_scale_type.field.choices %}
+                        <label class="flex gap-3 items-start cursor-pointer">
+                            <input type="radio"
+                                   name="{{ preferences_form.rating_scale_type.name }}"
+                                   value="{{ value }}"
+                                   class="radio radio-primary"
+                                   data-attr:checked="$ratingScaleType === '{{ value }}'"
+                                   data-on:change="$ratingScaleType = '{{ value }}'"
+                                   {% if preferences_form.rating_scale_type.value == value %}checked{% endif %} />
+                            <div>
+                                <span class="font-medium">{{ label }}</span>
+                                {% if value == "five_star" %}
+                                    <p class="text-xs opacity-70">Members rate books from 0.5 to 5 stars using a visual star picker.</p>
+                                {% elif value == "ten_point" %}
+                                    <p class="text-xs opacity-70">Members rate books from 0 to 10 using a simple number input.</p>
+                                {% endif %}
+                            </div>
+                        </label>
+                    {% endfor %}
+                </div>
+                {% if preferences_form.rating_scale_type.errors %}
+                    <div class="break-words validator-hint" role="alert">{{ preferences_form.rating_scale_type.errors.0 }}</div>
+                {% endif %}
+                {# Warning alert about changing rating scale #}
+                <div class="mt-2 alert alert-warning">
+                    <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
+                    <span class="text-sm">Changing the rating scale affects new ratings only. Existing ratings will display with their original scale (e.g., "4.5/5" or "8/10").</span>
+                </div>
+            </div>
             {# Form-level errors #}
             {% if preferences_form.non_field_errors %}
                 <div class="alert alert-error">
@@ -42,8 +98,82 @@
     {% else %}
         {# Read-only display for non-admins #}
         <div class="flex flex-col gap-4">
-            <c-config.rotation-enabled :field="preferences_form.rotation_enabled" readonly="True" />
-            <c-config.rating-scale-type :field="preferences_form.rating_scale_type" readonly="True" />
+            {# Rotation Enabled - Readonly #}
+            <div class="form-control">
+                <label class="label">
+                    <span class="flex gap-2 items-center font-semibold label-text">
+                        {{ preferences_form.rotation_enabled.label }}
+                        <button type="button"
+                                class="text-base-content/60 hover:text-base-content"
+                                onclick="rotation_info_modal.showModal()">
+                            <i class="fa-solid fa-circle-question"></i>
+                        </button>
+                    </span>
+                </label>
+                <p class="text-base">
+                    {% if preferences_form.rotation_enabled.value %}
+                        Enabled
+                    {% else %}
+                        Disabled
+                    {% endif %}
+                </p>
+                {% if preferences_form.rotation_enabled.help_text %}
+                    <p class="mt-1 text-sm opacity-70">{{ preferences_form.rotation_enabled.help_text }}</p>
+                {% endif %}
+            </div>
+            {# Rating Scale Type - Readonly #}
+            <div class="form-control">
+                <label class="label">
+                    <span class="font-semibold label-text">{{ preferences_form.rating_scale_type.label }}</span>
+                </label>
+                {% for value, label in preferences_form.rating_scale_type.field.choices %}
+                    {% if preferences_form.rating_scale_type.value == value %}
+                        <div>
+                            <p class="text-base font-medium">{{ label }}</p>
+                            {% if value == "five_star" %}
+                                <p class="text-sm opacity-70">Members rate books from 0.5 to 5 stars using a visual star picker.</p>
+                            {% elif value == "ten_point" %}
+                                <p class="text-sm opacity-70">Members rate books from 0 to 10 using a simple number input.</p>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
         </div>
     {% endif %}
 </div>
+{# Rotation Info Modal #}
+<dialog id="rotation_info_modal" class="modal">
+    <div class="modal-box">
+        <h3 class="heading-card">What is Rotation?</h3>
+        <div class="flex flex-col gap-4 py-4">
+            <p class="text-sm opacity-80">
+                Rotation tracking helps book clubs where members take turns picking the next book. When enabled, the club maintains a list of members who are "in rotation" - meaning they haven't had their turn yet.
+            </p>
+            <div>
+                <h4 class="heading-label">How it works</h4>
+                <ul class="pl-4 text-sm list-disc opacity-80">
+                    <li>All members start in the rotation</li>
+                    <li>When a member's book is selected, admins remove them from the rotation</li>
+                    <li>Only members still in rotation can suggest books for polls</li>
+                    <li>Once everyone has had a turn, admins can reset the rotation</li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="heading-label">Benefits</h4>
+                <ul class="pl-4 text-sm list-disc opacity-80">
+                    <li>Ensures fair participation - everyone gets a turn</li>
+                    <li>Prevents the same members from always picking books</li>
+                </ul>
+            </div>
+        </div>
+        <div class="modal-action">
+            <form method="dialog">
+                <button class="btn">Got it</button>
+            </form>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button>close</button>
+    </form>
+</dialog>

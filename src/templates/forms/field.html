@@ -1,24 +1,58 @@
 {% load widget_tweaks form_tags %}
 {% if not field.is_hidden %}
     <div class="w-full">
-        <label class="floating-label {% if field.errors %}validator{% endif %}">
+        {% if readonly %}
+            {# Readonly display mode #}
+            <label class="label">
+                <span class="font-semibold label-text">{{ field.label }}</span>
+            </label>
+            <p class="text-base">
+                {% with widget_name=field|widget_type %}
+                    {% if widget_name == "CheckboxInput" %}
+                        {% if field.value %}
+                            Enabled
+                        {% else %}
+                            Disabled
+                        {% endif %}
+                    {% elif widget_name == "Select" or widget_name == "RadioSelect" %}
+                        {{ field.value }}
+                    {% else %}
+                        {{ field.value|default:"Not set" }}
+                    {% endif %}
+                {% endwith %}
+            </p>
+            {% if field.help_text %}<p class="mt-1 text-sm opacity-70">{{ field.help_text | safe }}</p>{% endif %}
+        {% else %}
+            {# Standard editable mode with floating labels #}
             {% with widget_name=field|widget_type %}
-                {% if widget_name == "Select" or widget_name == "SelectMultiple" %}
-                    {{ field | add_class:"select" }}
-                {% elif widget_name == "Textarea" %}
-                    {{ field | add_class:"textarea" }}
+                {% if widget_name == "FileInput" or widget_name == "ClearableFileInput" %}
+                    {# File inputs don't need labels - fieldset legend provides context #}
+                    {{ field }}
+                    {% if field.errors %}
+                        {% for error in field.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
+                    {% endif %}
+                    {% if field.help_text %}<p class="mt-1 text-sm opacity-70">{{ field.help_text | safe }}</p>{% endif %}
                 {% else %}
-                    {{ field | add_class:"input" }}
+                    {# Floating labels for text inputs, selects, textareas #}
+                    <label class="floating-label {% if field.errors %}validator{% endif %}">
+                        {% if widget_name == "Select" or widget_name == "SelectMultiple" %}
+                            {{ field | add_class:"select" }}
+                        {% elif widget_name == "Textarea" %}
+                            {{ field | add_class:"textarea" }}
+                        {% else %}
+                            {{ field | add_class:"input" }}
+                        {% endif %}
+                        <span>{{ field.label }}</span>
+                    </label>
+                    {% if field.errors %}
+                        {% for error in field.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
+                    {% else %}
+                        <div class="hidden validator-hint"></div>
+                    {% endif %}
+                    {% if field.help_text %}<p class="break-words label">{{ field.help_text | safe }}</p>{% endif %}
                 {% endif %}
             {% endwith %}
-            <span>{{ field.label }}</span>
-        </label>
-        {% if field.errors %}
-            {% for error in field.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
-        {% else %}
-            <div class="hidden validator-hint"></div>
         {% endif %}
-        {% if field.help_text %}<p class="break-words label">{{ field.help_text | safe }}</p>{% endif %}
     </div>
 {% else %}
     {{ field }}
