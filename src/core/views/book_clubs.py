@@ -1698,6 +1698,7 @@ def activity_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResp
     activities_qs = (
         Action.objects.filter(action_object_object_id=str(book_club.id))
         .select_related("actor_content_type", "target_content_type", "action_object_content_type")
+        .prefetch_related("actor", "target", "action_object")
         .order_by("-timestamp")
     )
 
