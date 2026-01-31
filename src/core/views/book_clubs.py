@@ -105,7 +105,7 @@ def _build_full_page_context(
     proposals = (
         book_club.meeting_proposals.select_related("created_by")
         .filter(status__in=[MeetingProposal.Status.OPEN, MeetingProposal.Status.DRAFT])
-        .order_by("date_start")
+        .order_by("-created_at")
     )
     context["proposals"] = proposals
 

@@ -1024,11 +1024,10 @@ class BookClub(TimestampedModel):
             MeetingProposal.objects.filter(
                 book_club=self,
                 status=MeetingProposal.Status.OPEN,
-                date_end__gte=timezone.now().date(),
             )
             .annotate(user_has_responded=Exists(user_availability_subquery))
             .filter(user_has_responded=False)
-            .order_by("date_start")[:5]
+            .order_by("-created_at")[:5]
         )
 
         # Calculate unranked books count for comparison badge
@@ -4991,8 +4990,6 @@ class MeetingProposal(TimestampedModel):
         default=list,
         help_text="List of selected dates in YYYY-MM-DD format",
     )
-    date_start = models.DateField(null=True, blank=True)
-    date_end = models.DateField(null=True, blank=True)
     time_start = models.TimeField()
     time_end = models.TimeField()
     status = models.CharField(

@@ -178,12 +178,11 @@ def index_view(request: HttpRequest) -> TemplateResponse:
         upcoming_meetings = (
             MeetingProposal.objects.filter(
                 book_club__members=request.user,
-                date_end__gte=now.date(),
             )
             .filter(Q(status="scheduled") | Q(status="open"))
             .annotate(user_has_responded=Exists(user_availability_subquery))
             .select_related("book_club", "meeting")
-            .order_by("date_start")[:action_items_limit]
+            .order_by("closes_at")[:action_items_limit]
         )
 
         # Get current books that user hasn't rated

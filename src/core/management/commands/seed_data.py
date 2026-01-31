@@ -1392,8 +1392,6 @@ class Command(BaseCommand):
             created_by=created_by,
             title=title,
             description="When can everyone meet to discuss the book?",
-            date_start=date_start,
-            date_end=date_end,
             time_start=time_start,
             time_end=time_end,
             status=MeetingProposal.Status.SCHEDULED,
@@ -1424,14 +1422,13 @@ class Command(BaseCommand):
 
         # Generate time slots using Django's timezone to match model's get_time_slots()
         time_slots = []
-        current_date = proposal.date_start
-        while current_date <= proposal.date_end:
+        for date_str in proposal.selected_dates:
+            current_date = datetime.fromisoformat(date_str).date()
             current_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_start))
             end_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_end))
             while current_dt < end_dt:
                 time_slots.append(current_dt)
                 current_dt += timedelta(minutes=15)
-            current_date += timedelta(days=1)
 
         availability_records = []
         for user in responders:
@@ -1692,8 +1689,6 @@ class Command(BaseCommand):
                 created_by=user,
                 title=f"{book_club.name} - Next Meeting",
                 description="When can everyone meet to discuss the book?",
-                date_start=date_start,
-                date_end=date_end,
                 time_start=time_start,
                 time_end=time_end,
                 status=MeetingProposal.Status.OPEN,

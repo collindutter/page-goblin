@@ -343,12 +343,12 @@ class MeetingAdmin(admin.ModelAdmin):
 class MeetingProposalAdmin(admin.ModelAdmin):
     """Admin interface for MeetingProposal model."""
 
-    list_display = ["title", "book_club", "status", "date_start", "date_end", "created_by", "created_at"]
-    list_filter = ["status", "book_club", "date_start"]
+    list_display = ["title", "book_club", "status", "closes_at", "created_by", "created_at"]
+    list_filter = ["status", "book_club", "closes_at"]
     search_fields = ["title", "description", "book_club__name"]
     autocomplete_fields = ["book_club", "created_by"]
     readonly_fields = ["created_at", "updated_at"]
-    date_hierarchy = "date_start"
+    date_hierarchy = "closes_at"
 
 
 @admin.register(models.MeetingAvailability)

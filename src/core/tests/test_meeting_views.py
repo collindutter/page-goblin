@@ -168,8 +168,7 @@ class TestMeetingProposalCreateView:
             url,
             data={
                 "title": "Test Proposal",
-                "date_start": "2025-12-20",
-                "date_end": "2025-12-25",
+                "selected_dates": ["2025-12-20", "2025-12-21", "2025-12-22"],
                 "time_start": "19:00",
                 "time_end": "21:00",
                 "closes_at": "2025-12-19 23:59",
