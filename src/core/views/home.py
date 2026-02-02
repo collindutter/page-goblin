@@ -148,6 +148,7 @@ def index_view(request: HttpRequest) -> TemplateResponse:
                 user_has_voted=Exists(user_votes_subquery),
                 has_started=Case(
                     When(poll_opens_at__lte=now, then=Value(value=True)),
+                    When(status=BookClubPoll.Status.ACTIVE, then=Value(value=True)),
                     default=Value(value=False),
                     output_field=BooleanField(),
                 ),

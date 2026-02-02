@@ -876,6 +876,7 @@ class BookClub(TimestampedModel):
                     user_has_voted=Exists(user_votes_subquery),
                     has_started=Case(
                         When(poll_opens_at__lte=now, then=Value(value=True)),
+                        When(status=BookClubPoll.Status.ACTIVE, then=Value(value=True)),
                         default=Value(value=False),
                         output_field=BooleanField(),
                     ),
@@ -3915,17 +3916,17 @@ class BookClubPoll(TimestampedModel):
         """Check if the poll voting period has started.
 
         Returns:
-            True if voting has started (poll_opens_at has passed), False otherwise.
+            True if voting has started (poll_opens_at has passed OR poll was opened early), False otherwise.
         """
-        return timezone.now() >= self.poll_opens_at
+        return timezone.now() >= self.poll_opens_at or self.status == self.Status.ACTIVE
 
     def is_accepting_suggestions(self) -> bool:
         """Check if the poll is in the suggestion phase (before voting opens).
 
         Returns:
-            True if suggestions can be added (before poll_opens_at), False otherwise.
+            True if suggestions can be added (before poll_opens_at AND poll not opened early), False otherwise.
         """
-        return timezone.now() < self.poll_opens_at
+        return timezone.now() < self.poll_opens_at and self.status != self.Status.ACTIVE
 
     def is_active(self) -> bool:
         """Check if the poll is currently active (open for voting).
