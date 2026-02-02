@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import zoneinfo
 from collections.abc import Awaitable
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, cast
 
-from asgiref.sync import iscoroutinefunction
+from asgiref.sync import iscoroutinefunction, sync_to_async
 from datastar_py.django import DatastarResponse
 from datastar_py.django import ServerSentEventGenerator as SSE
 from django.http import HttpResponse, HttpResponsePermanentRedirect, HttpResponseRedirect, StreamingHttpResponse
@@ -16,6 +17,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from django.http import HttpRequest
+
+    from core.models import User
 
 
 class TimezoneMiddleware:
@@ -177,3 +180,94 @@ class DatastarRedirectMiddleware:
             return DatastarResponse(redirect_event)
 
         return response
+
+
+class LastActiveMiddleware:
+    """Track user's last activity timestamp.
+
+    Updates the user's last_active field on authenticated requests,
+    with throttling to avoid excessive database writes. Only updates
+    if the last recorded timestamp is older than the configured threshold.
+    """
+
+    async_capable = True
+    sync_capable = True
+
+    UPDATE_THRESHOLD_MINUTES = 5
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse | Awaitable[HttpResponse]]) -> None:
+        """Initialize the middleware with the get_response callable.
+
+        Args:
+            get_response: The next middleware or view in the chain.
+        """
+        self.get_response = get_response
+        self.async_mode = iscoroutinefunction(self.get_response)
+
+    def __call__(self, request: HttpRequest) -> HttpResponse | Awaitable[HttpResponse]:
+        """Process the request and update last_active if needed.
+
+        Args:
+            request: The incoming HTTP request.
+
+        Returns:
+            The HTTP response from the next middleware or view.
+        """
+        if self.async_mode:
+            return self._async_call(request)
+
+        response = self.get_response(request)
+        self._update_last_active(request)
+        return response
+
+    async def _async_call(self, request: HttpRequest) -> HttpResponse:
+        """Handle async request processing.
+
+        Args:
+            request: The incoming HTTP request.
+
+        Returns:
+            The HTTP response from the next middleware or view.
+        """
+        response = self.get_response(request)
+        if isinstance(response, Awaitable):
+            response = await response
+        await sync_to_async(self._update_last_active)(request)
+        return response
+
+    def _should_update(self, request: HttpRequest) -> bool:
+        """Check if last_active should be updated based on throttle.
+
+        Args:
+            request: The incoming HTTP request.
+
+        Returns:
+            True if enough time has passed since the last update.
+        """
+        if not request.user.is_authenticated:
+            return False
+
+        last_updated = request.session.get("_last_active_updated")
+        if last_updated is None:
+            return True
+
+        threshold = timezone.now() - timedelta(minutes=self.UPDATE_THRESHOLD_MINUTES)
+        last_updated_dt = datetime.fromisoformat(last_updated)
+        if timezone.is_naive(last_updated_dt):
+            last_updated_dt = timezone.make_aware(last_updated_dt)
+        return last_updated_dt < threshold
+
+    def _update_last_active(self, request: HttpRequest) -> None:
+        """Update the user's last_active timestamp if needed.
+
+        Args:
+            request: The incoming HTTP request.
+        """
+        if not self._should_update(request):
+            return
+
+        now = timezone.now()
+        user = cast("User", request.user)
+        user.last_active = now
+        user.save(update_fields=["last_active"])
+        request.session["_last_active_updated"] = now.isoformat()
