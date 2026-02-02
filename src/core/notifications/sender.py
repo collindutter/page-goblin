@@ -108,7 +108,11 @@ def send_notification(
     result = False
 
     try:
-        if not PushInformation.objects.filter(user=user).exists():
+        # Count subscriptions before send to detect 410 (expired) responses.
+        # The django-webpush library silently deletes expired subscriptions on 410,
+        # so we detect this by checking if the count decreased after the send.
+        subscriptions_before = PushInformation.objects.filter(user=user).count()
+        if subscriptions_before == 0:
             status = "no_subscription"
             return False
 
@@ -121,8 +125,25 @@ def send_notification(
 
         try:
             send_user_notification(user=user, payload=payload, ttl=86400)
-            status = "success"
-            result = True
+
+            # Check if subscriptions were deleted due to 410 responses
+            subscriptions_after = PushInformation.objects.filter(user=user).count()
+            expired_count = subscriptions_before - subscriptions_after
+
+            if expired_count > 0:
+                # Some subscriptions were expired and cleaned up by the library
+                error_info = {"expired_subscriptions": str(expired_count)}
+                if subscriptions_after == 0:
+                    # All subscriptions were expired - notification didn't reach user
+                    status = "subscription_expired"
+                    result = False
+                else:
+                    # Some subscriptions expired but others succeeded
+                    status = "partial_expired"
+                    result = True
+            else:
+                status = "success"
+                result = True
         except Exception as e:
             status = "failed"
             error_info = {"error": type(e).__name__, "error_detail": str(e)[:200]}
