@@ -116,6 +116,13 @@ class User(AbstractUser):
         help_text="When this demo session expires (null for non-demo users)",
     )
 
+    # Activity tracking
+    last_active = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the user was last seen on the site",
+    )
+
     def get_profile_picture_url(self) -> str | None:
         """Get the URL for the user's profile picture.
 
