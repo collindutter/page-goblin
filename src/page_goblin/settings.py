@@ -359,6 +359,11 @@ LOGGING = {
             "level": env("DJANGO_LOG_LEVEL"),
             "propagate": False,
         },
+        "core.notifications": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
     },
 }
 

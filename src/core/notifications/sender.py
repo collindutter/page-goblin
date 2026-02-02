@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import time
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from django.conf import settings
@@ -13,9 +15,81 @@ if TYPE_CHECKING:
     from core.models import User
 
 logger = logging.getLogger(__name__)
+canonical_logger = logging.getLogger("core.notifications")
 
 
-def send_notification(user: User, title: str, body: str, url: str | None = None) -> bool:
+@dataclass
+class NotificationLogContext:
+    """Context for canonical notification log lines."""
+
+    notification_type: str
+    book_club_id: str | None = None
+    book_club_name: str | None = None
+    poll_id: str | None = None
+    meeting_id: str | None = None
+    proposal_id: str | None = None
+    source: str = "direct"
+
+
+def _format_logfmt(data: dict[str, str | float | None]) -> str:
+    """Format key=value pairs as logfmt string."""
+    parts = []
+    for key, value in data.items():
+        if value is None:
+            continue
+        if isinstance(value, str) and (" " in value or '"' in value or "=" in value):
+            # Quote strings with special characters, escape inner quotes
+            escaped = str(value).replace('"', '\\"')
+            formatted = f'"{escaped}"'
+        else:
+            formatted = value
+        parts.append(f"{key}={formatted}")
+    return " ".join(parts)
+
+
+def _emit_canonical_log(
+    *,
+    status: str,
+    duration_ms: float,
+    user: User,
+    log_context: NotificationLogContext | None,
+    error_info: dict[str, str] | None = None,
+) -> None:
+    """Emit a canonical log line for a notification send attempt."""
+    log_data: dict[str, str | float | None] = {
+        "status": status,
+        "duration_ms": round(duration_ms, 2),
+        "user_id": str(user.id),
+        "user_username": user.username,
+    }
+
+    if log_context:
+        log_data.update(
+            {
+                "notification_type": log_context.notification_type,
+                "book_club_id": log_context.book_club_id,
+                "book_club_name": log_context.book_club_name,
+                "poll_id": log_context.poll_id,
+                "meeting_id": log_context.meeting_id,
+                "proposal_id": log_context.proposal_id,
+                "source": log_context.source,
+            }
+        )
+
+    if error_info:
+        log_data.update(error_info)
+
+    canonical_logger.info("notification.sent %s", _format_logfmt(log_data))
+
+
+def send_notification(
+    user: User,
+    title: str,
+    body: str,
+    url: str | None = None,
+    *,
+    log_context: NotificationLogContext | None = None,
+) -> bool:
     """Send a push notification to a user.
 
     Args:
@@ -23,24 +97,45 @@ def send_notification(user: User, title: str, body: str, url: str | None = None)
         title: Notification title.
         body: Notification body text.
         url: Optional URL to open when notification is clicked.
+        log_context: Optional context for canonical logging.
 
     Returns:
         True if notification was sent, False if user has no push subscription or send failed.
     """
-    if not PushInformation.objects.filter(user=user).exists():
-        return False
-
-    payload: dict[str, str] = {"head": title, "body": body}
-    if url:
-        # Make URL absolute if relative
-        if url.startswith("/"):
-            url = f"{settings.SITE_URL}{url}"
-        payload["url"] = url
+    start_time = time.perf_counter()
+    status = "unknown"
+    error_info: dict[str, str] | None = None
+    result = False
 
     try:
-        send_user_notification(user=user, payload=payload, ttl=86400)
-    except Exception:
-        logger.exception("Failed to send push notification to user %s", user.id)
-        return False
-    else:
-        return True
+        if not PushInformation.objects.filter(user=user).exists():
+            status = "no_subscription"
+            return False
+
+        payload: dict[str, str] = {"head": title, "body": body}
+        if url:
+            # Make URL absolute if relative
+            if url.startswith("/"):
+                url = f"{settings.SITE_URL}{url}"
+            payload["url"] = url
+
+        try:
+            send_user_notification(user=user, payload=payload, ttl=86400)
+            status = "success"
+            result = True
+        except Exception as e:
+            status = "failed"
+            error_info = {"error": type(e).__name__, "error_detail": str(e)[:200]}
+            logger.exception("Failed to send push notification to user %s", user.id)
+            result = False
+    finally:
+        duration_ms = (time.perf_counter() - start_time) * 1000
+        _emit_canonical_log(
+            status=status,
+            duration_ms=duration_ms,
+            user=user,
+            log_context=log_context,
+            error_info=error_info,
+        )
+
+    return result

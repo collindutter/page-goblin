@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 
 from core.notifications.messages import get_message
 from core.notifications.models import ScheduledNotification
-from core.notifications.sender import send_notification
+from core.notifications.sender import NotificationLogContext, send_notification
 from core.notifications.types import NotificationType
 
 if TYPE_CHECKING:
@@ -43,10 +43,34 @@ __all__ = [
 ]
 
 
+def _build_log_context(
+    notification_type: NotificationType,
+    context: dict[str, Any],
+    source: str = "direct",
+) -> NotificationLogContext:
+    """Build a NotificationLogContext from notification context dict."""
+    book_club = context.get("book_club")
+    poll = context.get("poll")
+    meeting = context.get("meeting")
+    proposal = context.get("proposal")
+
+    return NotificationLogContext(
+        notification_type=notification_type.value,
+        book_club_id=str(book_club.id) if book_club else None,
+        book_club_name=book_club.name if book_club else None,
+        poll_id=str(poll.id) if poll else None,
+        meeting_id=str(meeting.id) if meeting else None,
+        proposal_id=str(proposal.id) if proposal else None,
+        source=source,
+    )
+
+
 def notify_user(
     user: User,
     notification_type: NotificationType,
     context: dict[str, Any],
+    *,
+    source: str = "direct",
 ) -> bool:
     """Send a notification to a single user.
 
@@ -54,6 +78,7 @@ def notify_user(
         user: The user to notify.
         notification_type: The type of notification event.
         context: Dict containing contextual data for message generation.
+        source: Origin of notification (direct, scheduled, reminder).
 
     Returns:
         True if notification was sent successfully.
@@ -66,7 +91,8 @@ def notify_user(
         )
     """
     message = get_message(notification_type, context)
-    return send_notification(user, message.title, message.body, message.url)
+    log_context = _build_log_context(notification_type, context, source)
+    return send_notification(user, message.title, message.body, message.url, log_context=log_context)
 
 
 def notify_book_club(
@@ -75,6 +101,7 @@ def notify_book_club(
     context: dict[str, Any],
     *,
     exclude_users: list[User] | None = None,
+    source: str = "direct",
 ) -> int:
     """Send a notification to all members of a book club.
 
@@ -83,6 +110,7 @@ def notify_book_club(
         notification_type: The type of notification event.
         context: Dict containing contextual data for message generation.
         exclude_users: Optional list of users to exclude (e.g., the action performer).
+        source: Origin of notification (direct, scheduled, reminder).
 
     Returns:
         Number of notifications successfully sent.
@@ -96,12 +124,13 @@ def notify_book_club(
         )
     """
     message = get_message(notification_type, context)
+    log_context = _build_log_context(notification_type, context, source)
     exclude_ids = {u.id for u in (exclude_users or [])}
 
     members = book_club.members.exclude(id__in=exclude_ids)
     sent_count = 0
     for member in members:
-        if send_notification(member, message.title, message.body, message.url):
+        if send_notification(member, message.title, message.body, message.url, log_context=log_context):
             sent_count += 1
     return sent_count
 
