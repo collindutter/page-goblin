@@ -365,6 +365,11 @@ LOGGING = {
             "level": "INFO",
             "propagate": False,
         },
+        "core.sessions": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
     },
 }
 

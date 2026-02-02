@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import zoneinfo
 from collections.abc import Awaitable
 from datetime import datetime, timedelta
@@ -19,6 +20,39 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
 
     from core.models import User
+
+session_logger = logging.getLogger("core.sessions")
+
+
+def _format_logfmt(data: dict[str, str | int | None]) -> str:
+    """Format key=value pairs as logfmt string."""
+    parts = []
+    for key, value in data.items():
+        if value is None:
+            continue
+        if isinstance(value, str) and (" " in value or '"' in value or "=" in value):
+            escaped = str(value).replace('"', '\\"')
+            formatted = f'"{escaped}"'
+        else:
+            formatted = value
+        parts.append(f"{key}={formatted}")
+    return " ".join(parts)
+
+
+def _get_client_ip(request: HttpRequest) -> str:
+    """Extract client IP from request, handling proxies.
+
+    Args:
+        request: The incoming HTTP request.
+
+    Returns:
+        The client IP address.
+    """
+    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+    if x_forwarded_for:
+        # Take the first IP in the chain (original client)
+        return x_forwarded_for.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR", "unknown")
 
 
 class TimezoneMiddleware:
@@ -271,3 +305,13 @@ class LastActiveMiddleware:
         user.last_active = now
         user.save(update_fields=["last_active"])
         request.session["_last_active_updated"] = now.isoformat()
+
+        # Emit canonical log for session activity
+        log_data: dict[str, str | int | None] = {
+            "user_id": user.id,
+            "username": user.username,
+            "ip": _get_client_ip(request),
+            "user_agent": request.META.get("HTTP_USER_AGENT"),
+            "path": request.path,
+        }
+        session_logger.info("session.active %s", _format_logfmt(log_data))
