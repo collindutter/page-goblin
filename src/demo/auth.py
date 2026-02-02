@@ -19,6 +19,23 @@ if TYPE_CHECKING:
     from core.models import User
 
 logger = logging.getLogger(__name__)
+demo_logger = logging.getLogger("demo.sessions")
+
+
+def _format_logfmt(data: dict[str, str | int | None]) -> str:
+    """Format key=value pairs as logfmt string."""
+    parts = []
+    for key, value in data.items():
+        if value is None:
+            continue
+        if isinstance(value, str) and (" " in value or '"' in value or "=" in value):
+            escaped = str(value).replace('"', '\\"')
+            formatted = f'"{escaped}"'
+        else:
+            formatted = value
+        parts.append(f"{key}={formatted}")
+    return " ".join(parts)
+
 
 # Demo credentials
 # Share as: Username: demo-541805, Password: 7f2a9c4e (add "pg" at the beginning)
@@ -80,5 +97,13 @@ class DemoAuthBackend(ModelBackend):
             logger.exception("Failed to create demo session")
             return None
         else:
-            logger.info("Created demo session for IP %s, user %s", client_ip, demo_user.username)
+            # Emit canonical log for demo session creation
+            log_data: dict[str, str | int | None] = {
+                "user_id": demo_user.id,
+                "username": demo_user.username,
+                "ip": client_ip,
+                "user_agent": request.META.get("HTTP_USER_AGENT"),
+                "expires_at": demo_user.demo_expires_at.isoformat() if demo_user.demo_expires_at else None,
+            }
+            demo_logger.info("demo.session_created %s", _format_logfmt(log_data))
             return demo_user

@@ -370,6 +370,11 @@ LOGGING = {
             "level": "INFO",
             "propagate": False,
         },
+        "demo.sessions": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
     },
 }
 
