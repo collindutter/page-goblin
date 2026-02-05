@@ -884,7 +884,7 @@ class BookClub(TimestampedModel):
             .order_by("-last_added")
         )
 
-    def get_detail_context(self, request: HttpRequest, membership: BookClubMembership) -> dict:  # noqa: PLR0915
+    def get_detail_context(self, request: HttpRequest, membership: BookClubMembership) -> dict:  # noqa: PLR0915, C901, PLR0912
         """Gather all context data needed for the book club detail page.
 
         Args:
@@ -1059,6 +1059,44 @@ class BookClub(TimestampedModel):
         if current_book and user_rating is None:
             has_unrated_current_book = True
 
+        # Get the previous book that's still rateable (open history entry)
+        previous_book = self.get_book_pending_rating_closure()
+        previous_book_user_rating = None
+        previous_book_rating_count = 0
+        has_unrated_previous_book = False
+        previous_book_meeting = None
+        if previous_book:
+            try:
+                prev_rating_obj = BookClubRating.objects.get(
+                    book_club=self,
+                    book=previous_book,
+                    rated_by_user=request.user,
+                )
+                if prev_rating_obj.rating is not None:
+                    previous_book_user_rating = prev_rating_obj
+            except BookClubRating.DoesNotExist:
+                pass
+
+            previous_book_rating_count = BookClubRating.objects.filter(
+                book_club=self,
+                book=previous_book,
+                rating__isnull=False,
+            ).count()
+
+            if previous_book_user_rating is None:
+                has_unrated_previous_book = True
+
+            # Get upcoming meeting for the previous book
+            previous_book_meeting = (
+                Meeting.objects.filter(
+                    book_club=self,
+                    book=previous_book,
+                    meeting_at__gte=timezone.now(),
+                )
+                .order_by("meeting_at")
+                .first()
+            )
+
         # Get open meeting proposals where user hasn't submitted availability
         user_availability_subquery = MeetingAvailability.objects.filter(
             proposal=OuterRef("pk"),
@@ -1118,9 +1156,14 @@ class BookClub(TimestampedModel):
             "out_of_rotation_members": out_of_rotation_members,
             "rating_scale_type": rating_scale_type,
             "has_unrated_current_book": has_unrated_current_book,
+            "previous_book": previous_book,
+            "previous_book_user_rating": previous_book_user_rating,
+            "previous_book_rating_count": previous_book_rating_count,
+            "has_unrated_previous_book": has_unrated_previous_book,
+            "previous_book_meeting": previous_book_meeting,
             "open_proposals": open_proposals,
             "unranked_books_count": unranked_books_count,
-            "book_pending_rating_closure": self.get_book_pending_rating_closure(),
+            "book_pending_rating_closure": previous_book,
         }
 
     def _get_suggester_books_mapping(self) -> dict:
