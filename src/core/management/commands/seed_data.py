@@ -1643,7 +1643,11 @@ class Command(BaseCommand):
                     role=book_club.get_role(BookClubRole.RoleType.MEMBER),
                 )
 
-            # Create two books
+            # Create three books: completed → previous (still rateable) → current
+            completed_book = Book.objects.create(
+                title=f"Completed Book ({club_name})",
+                author=self.fake.name(),
+            )
             previous_book = Book.objects.create(
                 title=f"Previous Book ({club_name})",
                 author=self.fake.name(),
@@ -1653,11 +1657,24 @@ class Command(BaseCommand):
                 author=self.fake.name(),
             )
 
-            # Set previous book as current first, then switch to new current
+            # Set books in order: completed → previous → current
+            # After this: completed has closed_at (in reading history),
+            # previous stays open (still rateable), current is active
+            book_club.set_current_book(completed_book, superuser)
             book_club.set_current_book(previous_book, superuser)
             book_club.set_current_book(current_book, superuser)
 
-            # Add ratings from other members on the previous book
+            # Add ratings from all members (including superuser) on the completed book
+            for member in [superuser, *other_members]:
+                rating_value = _round_rating_to_half_star(random.gauss(3.5, 0.75))
+                BookClubRating.objects.create(
+                    book_club=book_club,
+                    book=completed_book,
+                    rated_by_user=member,
+                    rating=rating_value,
+                )
+
+            # Add ratings from other members on the previous book (not superuser, so they get the CTA)
             for member in other_members:
                 rating_value = _round_rating_to_half_star(random.gauss(3.5, 0.75))
                 BookClubRating.objects.create(
