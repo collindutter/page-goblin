@@ -2,7 +2,7 @@
     {# Action Items #}
     <div class="flex flex-col gap-3">
         <h2 class="heading-subsection">Action Items</h2>
-        {% if active_polls or open_proposals or has_unrated_current_book or most_recent_closed_poll %}
+        {% if active_polls or open_proposals or has_unrated_current_book or has_unrated_previous_book or most_recent_closed_poll %}
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
                 {% for poll in active_polls %}
@@ -61,6 +61,18 @@
                             <div class="text-xs">Ready to rate</div>
                         </div>
                         <a href="{% url 'book_detail' book_club.id current_book.id %}?from=overview"
+                           class="btn btn-sm">Rate Now</a>
+                    </div>
+                {% endif %}
+                {# Unrated Previous Book #}
+                {% if has_unrated_previous_book %}
+                    <div class="shadow-sm alert alert-success">
+                        <i class="fa-solid fa-star fa-xl shrink-0"></i>
+                        <div class="flex-1">
+                            <h3 class="font-bold">{{ previous_book.title }}</h3>
+                            <div class="text-xs">Previous book - still open for ratings</div>
+                        </div>
+                        <a href="{% url 'book_detail' book_club.id previous_book.id %}?from=overview"
                            class="btn btn-sm">Rate Now</a>
                     </div>
                 {% endif %}

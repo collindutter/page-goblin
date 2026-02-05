@@ -15,6 +15,36 @@
         </div>
     </div>
     <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" />
+    {% if previous_book %}
+        <h2 class="heading-subsection">Previous Book</h2>
+        <div class="shadow card card-border bg-base-100">
+            <div class="card-body">
+                <div class="flex gap-4 justify-between items-start">
+                    <div>
+                        <h3 class="heading-card">{{ previous_book.title }}</h3>
+                        <p class="text-base opacity-90">by {{ previous_book.author }}</p>
+                        <p class="text-sm opacity-60">{{ previous_book_rating_count }} rating{{ previous_book_rating_count|pluralize }}</p>
+                        {% if previous_book_user_rating %}
+                            <p class="text-sm opacity-60">Your rating: {{ previous_book_user_rating.rating }}</p>
+                        {% else %}
+                            <p class="text-sm font-medium text-success">Open for rating</p>
+                        {% endif %}
+                    </div>
+                    {% if previous_book.cover_id %}<c-book-cover :book="previous_book" size="medium" />{% endif %}
+                </div>
+                {% if previous_book_meeting %}
+                    <div class="text-sm opacity-70">
+                        <i class="fa-solid fa-calendar fa-sm"></i>
+                        Meeting {{ previous_book_meeting.meeting_at|date:"M d, Y g:i A" }}
+                    </div>
+                {% endif %}
+                <div class="justify-end card-actions">
+                    <a href="{% url 'book_detail' book_club.id previous_book.id %}?from=books"
+                       class="btn btn-outline btn-sm">View Book</a>
+                </div>
+            </div>
+        </div>
+    {% endif %}
     {# Active Book Polls Section #}
     <div class="flex justify-between items-center">
         <h2 class="heading-subsection">Active Book Polls</h2>
