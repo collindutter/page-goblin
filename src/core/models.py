@@ -589,8 +589,9 @@ class BookClub(TimestampedModel):
 
         A book can be rated if:
         1. It is the current book, OR
-        2. It has an upcoming meeting in this book club, OR
-        3. It was current within the last day (minimal fallback buffer)
+        2. It is the previous book (open history entry) and its meeting hasn't passed + 1 day, OR
+        3. It has an upcoming meeting in this book club, OR
+        4. It was current within the last day (minimal fallback buffer)
 
         Args:
             book: The book to check.
@@ -602,6 +603,13 @@ class BookClub(TimestampedModel):
         if self.current_book_id == book.id:
             return True
 
+        # Previous book - has an open (unclosed) history entry
+        if self.current_book_history.filter(book=book, closed_at__isnull=True).exists():
+            # But if its meeting has already passed + 1 day, no longer rateable
+            meeting_cutoff = timezone.now() - timedelta(days=1)
+            most_recent_meeting = self.meetings.filter(book=book).order_by("-meeting_at").first()
+            return not (most_recent_meeting and most_recent_meeting.meeting_at < meeting_cutoff)
+
         # Has upcoming meeting - ratable
         if self.meetings.filter(book=book, meeting_at__gte=timezone.now()).exists():
             return True
@@ -612,6 +620,36 @@ class BookClub(TimestampedModel):
             book=book,
             closed_at__gte=grace_cutoff,
         ).exists()
+
+    def get_book_pending_rating_closure(self) -> Book | None:
+        """Get the book whose ratings will close when a new current book is set.
+
+        Returns the book with an open history entry that is NOT the current book
+        (i.e., the "previous" book that would become "two books ago"). Returns None
+        if no such book exists or if the book's meeting already passed + 1 day.
+
+        Returns:
+            The book whose ratings will close, or None.
+        """
+        if not self.current_book_id:
+            return None
+
+        entry = (
+            self.current_book_history.filter(closed_at__isnull=True)
+            .exclude(book_id=self.current_book_id)
+            .select_related("book")
+            .first()
+        )
+        if not entry:
+            return None
+
+        # If the book's meeting already passed + 1d, it's already effectively closed
+        meeting_cutoff = timezone.now() - timedelta(days=1)
+        most_recent_meeting = self.meetings.filter(book=entry.book).order_by("-meeting_at").first()
+        if most_recent_meeting and most_recent_meeting.meeting_at < meeting_cutoff:
+            return None
+
+        return entry.book
 
     def set_current_book(
         self,
@@ -645,9 +683,10 @@ class BookClub(TimestampedModel):
                 suggested_by_user = poll_option.added_by_user
 
         with transaction.atomic():
-            # Close only the previous current book's history entry (not all open entries)
+            # Close "two books ago": any open history entries that are NOT the current book.
+            # The current book's entry stays open as the "previous" book for the new current book.
             if self.current_book_id:
-                self.current_book_history.filter(book_id=self.current_book_id, closed_at__isnull=True).update(
+                self.current_book_history.filter(closed_at__isnull=True).exclude(book_id=self.current_book_id).update(
                     closed_at=timezone.now()
                 )
 
@@ -699,11 +738,8 @@ class BookClub(TimestampedModel):
         previous_book = self.current_book
 
         with transaction.atomic():
-            # Close only the current book's history entry (not all open entries)
-            if self.current_book_id:
-                self.current_book_history.filter(book_id=self.current_book_id, closed_at__isnull=True).update(
-                    closed_at=timezone.now()
-                )
+            # Close all open history entries (current + previous book)
+            self.current_book_history.filter(closed_at__isnull=True).update(closed_at=timezone.now())
 
             self.current_book = None
             self.save(update_fields=["current_book", "updated_at"])
