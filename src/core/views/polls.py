@@ -1393,6 +1393,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "suggestions_with_forms": suggestions_with_forms,
             "option_stats": option_stats,
             "rcv_rounds_data": rcv_rounds_data,
+            "book_pending_rating_closure": book_club.get_book_pending_rating_closure(),
         },
     )
 

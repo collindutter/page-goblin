@@ -69,7 +69,7 @@
                             <form method="post"
                                   action="{% url 'poll_finalize' book_club.id poll.id %}"
                                   class="inline"
-                                  onsubmit="{% if book_club.current_book %}return confirm('Setting \'{{ winner.book.title|escapejs }}\' as current will close ratings for \'{{ book_club.current_book.title|escapejs }}\'. Continue?');{% endif %}">
+                                  onsubmit="{% if book_pending_rating_closure %}return confirm('Setting \'{{ winner.book.title|escapejs }}\' as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?');{% endif %}">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-primary">Set as Current Book</button>
                             </form>

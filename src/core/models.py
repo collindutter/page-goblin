@@ -1120,6 +1120,7 @@ class BookClub(TimestampedModel):
             "has_unrated_current_book": has_unrated_current_book,
             "open_proposals": open_proposals,
             "unranked_books_count": unranked_books_count,
+            "book_pending_rating_closure": self.get_book_pending_rating_closure(),
         }
 
     def _get_suggester_books_mapping(self) -> dict:
