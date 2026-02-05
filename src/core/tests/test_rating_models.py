@@ -76,20 +76,92 @@ class TestCanRateBook:
         # book should not be ratable - only has past meeting
         assert book_club.can_rate_book(book) is False
 
-    def test_can_rate_book_within_grace_period(self, book_club, book, second_book, user):
-        """Test that a recently-closed book can be rated within grace period."""
-        # Set book as current, then switch to second_book
+    def test_can_rate_previous_book(self, book_club, book, second_book, user):
+        """Test that the previous book (open history entry) can be rated."""
         book_club.set_current_book(book, user)
         book_club.set_current_book(second_book, user)
+
+        # book is the previous book with an open history entry - should be ratable
+        assert book_club.can_rate_book(book) is True
+
+    def test_previous_book_not_rateable_after_meeting_plus_1d(self, book_club, book, second_book, user):
+        """Test that the previous book is not rateable if its meeting passed + 1 day."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # Create a meeting for book that happened 2 days ago
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() - timedelta(days=2),
+            meeting_location="Test Location",
+        )
+
+        # book's meeting is > 1 day ago, so it's no longer rateable
+        assert book_club.can_rate_book(book) is False
+
+    def test_previous_book_rateable_with_recent_meeting(self, book_club, book, second_book, user):
+        """Test that the previous book is rateable if its meeting was within 1 day."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # Create a meeting for book that happened 12 hours ago
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() - timedelta(hours=12),
+            meeting_location="Test Location",
+        )
+
+        # book's meeting is < 1 day ago, so still rateable
+        assert book_club.can_rate_book(book) is True
+
+    def test_previous_book_rateable_without_meeting(self, book_club, book, second_book, user):
+        """Test that the previous book is rateable when it has no meeting."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # book has no meeting at all - still rateable as previous book
+        assert book_club.can_rate_book(book) is True
+
+    def test_cannot_rate_two_books_ago(self, book_club, book, second_book, user):
+        """Test that a book two positions back is not rateable after grace period."""
+        third_book = Book.objects.create(title="Third Book", author="Author")
+
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+        book_club.set_current_book(third_book, user)
+
+        # Manually expire the grace period for book (two books ago)
+        history_entry = BookClubCurrentBookHistory.objects.get(book_club=book_club, book=book)
+        history_entry.closed_at = timezone.now() - timedelta(days=2)
+        history_entry.save()
+
+        # book should not be ratable - it's two books ago and outside grace period
+        assert book_club.can_rate_book(book) is False
+
+    def test_can_rate_book_within_grace_period(self, book_club, book, second_book, user):
+        """Test that a recently-closed book can be rated within grace period."""
+        third_book = Book.objects.create(title="Third Book", author="Author")
+
+        # A→B→C: A gets closed (two books ago) with recent closed_at
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+        book_club.set_current_book(third_book, user)
 
         # book was just closed, should still be ratable within 1-day grace period
         assert book_club.can_rate_book(book) is True
 
     def test_cannot_rate_book_outside_grace_period(self, book_club, book, second_book, user):
         """Test that a book closed outside grace period cannot be rated."""
-        # Set book as current, then switch to second_book
+        third_book = Book.objects.create(title="Third Book", author="Author")
+
+        # A→B→C: A gets closed (two books ago)
         book_club.set_current_book(book, user)
         book_club.set_current_book(second_book, user)
+        book_club.set_current_book(third_book, user)
 
         # Manually set closed_at to 2 days ago (outside 1-day grace period)
         history_entry = BookClubCurrentBookHistory.objects.get(book_club=book_club, book=book)
@@ -122,21 +194,41 @@ class TestSetCurrentBook:
         assert entry.book == book
         assert entry.closed_at is None
 
-    def test_closes_previous_book_history_entry(self, book_club, book, second_book, user):
-        """Test that setting a new current book closes the previous book's history entry."""
+    def test_keeps_previous_book_history_entry_open(self, book_club, book, second_book, user):
+        """Test that setting a new current book keeps the previous book's entry open."""
         book_club.set_current_book(book, user)
         first_entry = BookClubCurrentBookHistory.objects.get(book_club=book_club, book=book)
         assert first_entry.closed_at is None
 
         book_club.set_current_book(second_book, user)
 
-        # First entry should now be closed
+        # First entry should still be open (previous book stays rateable)
         first_entry.refresh_from_db()
-        assert first_entry.closed_at is not None
+        assert first_entry.closed_at is None
 
         # Second entry should be open
         second_entry = BookClubCurrentBookHistory.objects.get(book_club=book_club, book=second_book)
         assert second_entry.closed_at is None
+
+    def test_closes_two_books_ago_history_entry(self, book_club, book, second_book, user):
+        """Test that setting a third book closes the first book's entry (two books ago)."""
+        third_book = Book.objects.create(title="Third Book", author="Author")
+
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+        book_club.set_current_book(third_book, user)
+
+        # First entry (two books ago) should be closed
+        first_entry = BookClubCurrentBookHistory.objects.get(book_club=book_club, book=book)
+        assert first_entry.closed_at is not None
+
+        # Second entry (previous book) should still be open
+        second_entry = BookClubCurrentBookHistory.objects.get(book_club=book_club, book=second_book)
+        assert second_entry.closed_at is None
+
+        # Third entry (current book) should be open
+        third_entry = BookClubCurrentBookHistory.objects.get(book_club=book_club, book=third_book)
+        assert third_entry.closed_at is None
 
     def test_does_not_close_other_books_history_entries(self, book_club, book, second_book, user):
         """Test that only the previous current book's entry is closed, not other entries."""
@@ -176,8 +268,8 @@ class TestClearCurrentBook:
         assert entry.closed_at is not None
         assert book_club.current_book is None
 
-    def test_does_not_close_other_history_entries(self, book_club, book, second_book, user):
-        """Test that only the current book's entry is closed."""
+    def test_does_not_close_already_closed_history_entries(self, book_club, book, second_book, user):
+        """Test that already-closed entries are not re-closed."""
         # Create a closed history entry for another book
         old_entry = BookClubCurrentBookHistory.objects.create(
             book_club=book_club,
@@ -194,6 +286,85 @@ class TestClearCurrentBook:
         old_entry.refresh_from_db()
         assert old_entry.closed_at == original_closed_at
 
+    def test_clear_closes_both_current_and_previous(self, book_club, book, second_book, user):
+        """Test that clearing closes both current and previous book entries."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # Both entries should be open
+        book_entry = BookClubCurrentBookHistory.objects.get(book_club=book_club, book=book)
+        second_entry = BookClubCurrentBookHistory.objects.get(book_club=book_club, book=second_book)
+        assert book_entry.closed_at is None
+        assert second_entry.closed_at is None
+
+        book_club.clear_current_book(user)
+
+        # Both entries should now be closed
+        book_entry.refresh_from_db()
+        second_entry.refresh_from_db()
+        assert book_entry.closed_at is not None
+        assert second_entry.closed_at is not None
+
+
+# ============================================================================
+# get_book_pending_rating_closure Tests
+# ============================================================================
+
+
+@pytest.mark.smoke
+class TestGetBookPendingRatingClosure:
+    """Tests for BookClub.get_book_pending_rating_closure()."""
+
+    def test_returns_none_when_no_current_book(self, book_club):
+        """Test that None is returned when there's no current book."""
+        assert book_club.get_book_pending_rating_closure() is None
+
+    def test_returns_none_when_no_previous_book(self, book_club, book, user):
+        """Test that None is returned when there's only one current book (no previous)."""
+        book_club.set_current_book(book, user)
+
+        assert book_club.get_book_pending_rating_closure() is None
+
+    def test_returns_previous_book(self, book_club, book, second_book, user):
+        """Test that the previous book is returned when it exists."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        assert book_club.get_book_pending_rating_closure() == book
+
+    def test_returns_none_when_previous_book_meeting_passed(self, book_club, book, second_book, user):
+        """Test that None is returned when the previous book's meeting passed + 1 day."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # Create a meeting for book that happened 2 days ago
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() - timedelta(days=2),
+            meeting_location="Test Location",
+        )
+
+        # Meeting passed + 1d, so no book is pending closure
+        assert book_club.get_book_pending_rating_closure() is None
+
+    def test_returns_previous_book_with_upcoming_meeting(self, book_club, book, second_book, user):
+        """Test that the previous book is returned when its meeting is still upcoming."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # Create an upcoming meeting for book
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() + timedelta(days=5),
+            meeting_location="Test Location",
+        )
+
+        assert book_club.get_book_pending_rating_closure() == book
+
 
 # ============================================================================
 # get_reading_history Tests
@@ -206,13 +377,16 @@ class TestGetReadingHistory:
 
     def test_returns_only_closed_books(self, book_club, book, second_book, user):
         """Test that reading history only includes books with closed_at set."""
-        # Set first book as current, then switch to second
+        third_book = Book.objects.create(title="Third Book", author="Author")
+
+        # Set A→B→C so that A gets closed (two books ago)
         book_club.set_current_book(book, user)
         book_club.set_current_book(second_book, user)
+        book_club.set_current_book(third_book, user)
 
         history = book_club.get_reading_history()
 
-        # Only the first book (which is now closed) should appear
+        # Only book (closed two books ago) should appear; second_book is still open as previous
         assert len(history) == 1
         assert history[0]["book"] == book
 
@@ -227,14 +401,17 @@ class TestGetReadingHistory:
     def test_ordered_by_most_recent_closed(self, book_club, book, second_book, user):
         """Test that reading history is ordered by most recently closed first."""
         third_book = Book.objects.create(title="Third Book", author="Author")
+        fourth_book = Book.objects.create(title="Fourth Book", author="Author")
 
+        # A→B→C→D: A closed by C, B closed by D
         book_club.set_current_book(book, user)
         book_club.set_current_book(second_book, user)
         book_club.set_current_book(third_book, user)
+        book_club.set_current_book(fourth_book, user)
 
         history = book_club.get_reading_history()
 
-        # Most recently closed (second_book) should be first
+        # Most recently closed (second_book, closed by D) should be first
         assert len(history) == 2  # noqa: PLR2004
         assert history[0]["book"] == second_book
         assert history[1]["book"] == book
