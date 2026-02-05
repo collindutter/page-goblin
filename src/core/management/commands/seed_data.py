@@ -195,6 +195,13 @@ class Command(BaseCommand):
                     ),
                 )
 
+            # Create previous book test clubs for manual testing
+            if superuser:
+                self._create_previous_book_test_clubs(users, superuser)
+                self.stdout.write(
+                    self.style.SUCCESS("Created 2 previous-book test clubs for manual rating overlap testing"),
+                )
+
             # Create attention items for superuser (polls, proposals, unrated meetings)
             if superuser:
                 attention_items = self._create_attention_items(superuser)
@@ -1605,6 +1612,70 @@ class Command(BaseCommand):
                 members=members,
                 meeting_date=meeting_date,
             )
+
+    def _create_previous_book_test_clubs(
+        self,
+        users: list[User],
+        superuser: User,
+    ) -> None:
+        """Create two test clubs for manual testing of previous book rating overlap.
+
+        Club A: superuser admin, two open books, previous book has upcoming meeting.
+        Club B: superuser admin, two open books, previous book has no meeting.
+
+        Args:
+            users: List of users to add as members.
+            superuser: The superuser who will be admin of both clubs.
+        """
+        other_members = [u for u in users if u != superuser][:3]
+
+        for club_name, has_meeting in [
+            ("Rating Overlap - With Meeting", True),
+            ("Rating Overlap - No Meeting", False),
+        ]:
+            book_club = BookClub.objects.create_with_admin(name=club_name, admin_user=superuser)
+
+            # Add other members
+            for member in other_members:
+                BookClubMembership.objects.create(
+                    user=member,
+                    book_club=book_club,
+                    role=book_club.get_role(BookClubRole.RoleType.MEMBER),
+                )
+
+            # Create two books
+            previous_book = Book.objects.create(
+                title=f"Previous Book ({club_name})",
+                author=self.fake.name(),
+            )
+            current_book = Book.objects.create(
+                title=f"Current Book ({club_name})",
+                author=self.fake.name(),
+            )
+
+            # Set previous book as current first, then switch to new current
+            book_club.set_current_book(previous_book, superuser)
+            book_club.set_current_book(current_book, superuser)
+
+            # Add ratings from other members on the previous book
+            for member in other_members:
+                rating_value = _round_rating_to_half_star(random.gauss(3.5, 0.75))
+                BookClubRating.objects.create(
+                    book_club=book_club,
+                    book=previous_book,
+                    rated_by_user=member,
+                    rating=rating_value,
+                )
+
+            # For Club A, create an upcoming meeting for the previous book
+            if has_meeting:
+                Meeting.objects.create(
+                    book_club=book_club,
+                    book=previous_book,
+                    in_charge_user=superuser,
+                    meeting_at=_round_to_15_minutes(timezone.now() + timedelta(days=5)),
+                    meeting_location="Virtual - Zoom",
+                )
 
     def _create_attention_items(self, user: User) -> int:
         """Create items for 'What Needs Your Attention' dashboard section.
