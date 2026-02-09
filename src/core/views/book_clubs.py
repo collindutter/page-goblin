@@ -9,12 +9,14 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from uuid import UUID
 
+from datetime import timedelta
+
 from actstream import action
 from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
@@ -102,9 +104,14 @@ def _build_full_page_context(
         .order_by("meeting_at")
     )
     context["upcoming_meetings"] = upcoming_meetings
+    # Show OPEN/DRAFT proposals, plus CLOSED proposals that closed within the last week
+    one_week_ago = timezone.now() - timedelta(days=7)
     proposals = (
         book_club.meeting_proposals.select_related("created_by")
-        .filter(status__in=[MeetingProposal.Status.OPEN, MeetingProposal.Status.DRAFT])
+        .filter(
+            Q(status__in=[MeetingProposal.Status.OPEN, MeetingProposal.Status.DRAFT])
+            | Q(status=MeetingProposal.Status.CLOSED, closes_at__gte=one_week_ago)
+        )
         .order_by("-created_at")
     )
     context["proposals"] = proposals

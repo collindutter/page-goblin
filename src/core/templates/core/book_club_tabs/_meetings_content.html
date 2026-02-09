@@ -108,6 +108,8 @@
                            class="btn btn-xs btn-primary">
                             {% if proposal.is_accepting_availability %}
                                 Mark Availability
+                            {% elif proposal.status == 'closed' %}
+                                Awaiting Schedule
                             {% else %}
                                 View Details
                             {% endif %}

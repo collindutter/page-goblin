@@ -80,10 +80,16 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> Temp
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
-    # Get only completed proposals (scheduled or canceled), ordered by most recent first
+    # Get completed/closed proposals (scheduled, canceled, or closed), ordered by most recent first
     proposals = (
         book_club.meeting_proposals.select_related("created_by")
-        .filter(status__in=[MeetingProposal.Status.SCHEDULED, MeetingProposal.Status.CANCELLED])
+        .filter(
+            status__in=[
+                MeetingProposal.Status.SCHEDULED,
+                MeetingProposal.Status.CANCELLED,
+                MeetingProposal.Status.CLOSED,
+            ]
+        )
         .order_by("-created_at")
     )
 
