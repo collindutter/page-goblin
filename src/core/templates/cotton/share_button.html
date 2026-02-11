@@ -1,0 +1,52 @@
+<c-vars share_text="" share_url="" />
+<div data-signals="{copied: false}">
+    <button type="button"
+            class="btn btn-ghost btn-sm"
+            title="Share this page"
+            data-on:click="shareOrCopy(el, '{{ share_text|escapejs }}', '{{ share_url }}')"
+            data-on:copied="$copied=true"
+            data-on:reset="$copied=false"
+            data-class="{'btn-success': $copied}">
+        <i class="fa-solid fa-share-nodes fa-lg"></i>
+        <span class="hidden sm:inline" data-text="$copied ? 'Copied!' : 'Share'">Share</span>
+    </button>
+</div>
+<script>
+    function shareOrCopy(element, text, url) {
+        if (element._resetTimeout) {
+            clearTimeout(element._resetTimeout);
+        }
+
+        const isMobile = window.innerWidth <= 768;
+
+        if (navigator.share && isMobile) {
+            navigator.share({ text: text, url: url })
+                .then(() => console.log('Content shared successfully'))
+                .catch((err) => {
+                    if (err.name !== 'AbortError') {
+                        console.warn('Share failed, falling back to clipboard:', err);
+                        copyToClipboardFallback(element, text, url);
+                    }
+                });
+        } else {
+            copyToClipboardFallback(element, text, url);
+        }
+    }
+
+    function copyToClipboardFallback(element, text, url) {
+        const shareContent = text + '\n' + url;
+
+        navigator.clipboard.writeText(shareContent)
+            .then(() => {
+                element.dispatchEvent(new CustomEvent('copied'));
+                element._resetTimeout = setTimeout(() => {
+                    element.dispatchEvent(new CustomEvent('reset'));
+                    element._resetTimeout = null;
+                }, 2000);
+            })
+            .catch((err) => {
+                console.error('Failed to copy:', err);
+                alert('Failed to copy. Please copy manually:\n\n' + shareContent);
+            });
+    }
+</script>
