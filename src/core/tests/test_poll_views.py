@@ -683,7 +683,7 @@ class TestPollCreateViewEligibilityContext:
 
         assert response.status_code == HTTPStatus.OK
         content = response.content.decode()
-        assert "Only admins can add book options to this poll" in content
+        assert "Only admins and managers can add book options to this poll" in content
 
     def test_template_shows_rotation_criteria(self, client, user, book_club, book_club_config):
         """Test that rotation criteria is shown when enabled."""

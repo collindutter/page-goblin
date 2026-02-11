@@ -526,6 +526,48 @@ class TestCanUserAddOptionWithReadingRequirements:
         can_add = poll.can_user_add_option(admin_user)
         assert can_add is False
 
+    def test_admin_controlled_allows_managers(self, club_with_members, admin_user, member1):
+        """Managers can add options in ADMIN_CONTROLLED mode."""
+        config = club_with_members.get_configuration()
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
+        config.save()
+
+        # Promote member1 to manager
+        membership = club_with_members.memberships.get(user=member1)
+        membership.make_manager(changed_by_user=admin_user)
+
+        # Create poll
+        poll = BookClubPoll.objects.create_poll(
+            book_club=club_with_members,
+            owned_by_user=admin_user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=7),
+        )
+
+        # Manager can add option
+        can_add = poll.can_user_add_option(member1)
+        assert can_add is True
+
+    def test_admin_controlled_blocks_regular_members(self, club_with_members, admin_user, member1):
+        """Regular members cannot add options in ADMIN_CONTROLLED mode."""
+        config = club_with_members.get_configuration()
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
+        config.save()
+
+        # Create poll
+        poll = BookClubPoll.objects.create_poll(
+            book_club=club_with_members,
+            owned_by_user=admin_user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=7),
+        )
+
+        # Regular member cannot add option
+        can_add = poll.can_user_add_option(member1)
+        assert can_add is False
+
     def test_one_per_member_respects_reading_requirements(self, club_with_members, member1, member2, book1, admin_user):
         """ONE_PER_MEMBER mode respects reading requirements."""
         # Set current book

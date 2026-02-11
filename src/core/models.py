@@ -2609,7 +2609,7 @@ class BookClubConfiguration(TimestampedModel):
     class PollSuggesterType(models.TextChoices):
         """Poll suggester type choices."""
 
-        ADMIN_CONTROLLED = "admin_controlled", "Admin Controlled"
+        ADMIN_CONTROLLED = "admin_controlled", "Admin & Manager Controlled"
         ONE_PER_MEMBER = "one_per_member", "One Option Per Member"
         PICK_X = "pick_x", "Pick X Members"
 
@@ -2761,7 +2761,7 @@ class BookClubConfiguration(TimestampedModel):
             String describing current poll suggester configuration.
         """
         if self.poll_suggestor_type == self.PollSuggesterType.ADMIN_CONTROLLED:
-            return "Only admins can add book poll options"
+            return "Only admins and managers can add book poll options"
         if self.poll_suggestor_type == self.PollSuggesterType.ONE_PER_MEMBER:
             return "Each member can add one book poll option"
         if self.poll_suggestor_type == self.PollSuggesterType.PICK_X:
@@ -4599,9 +4599,9 @@ class BookClubPoll(TimestampedModel):
             if not membership or membership.status == BookClubMembership.Status.BAD:
                 return False
 
-        # Admin-controlled: only admins can suggest
+        # Admin-controlled: only admins and managers can suggest
         if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED:
-            return self.book_club.is_admin(user)
+            return self.book_club.is_admin_or_manager(user)
 
         # Check based on poll suggester type
         suggester_type = config.poll_suggestor_type
@@ -4645,9 +4645,9 @@ class BookClubPoll(TimestampedModel):
         if not can_suggest:
             return False
 
-        # Admin-controlled: only admins can add
+        # Admin-controlled: only admins and managers can add
         if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED:
-            return self.book_club.is_admin(user)
+            return self.book_club.is_admin_or_manager(user)
 
         # Check based on poll suggester type
         suggester_type = config.poll_suggestor_type
