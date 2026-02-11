@@ -1116,17 +1116,46 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     )
 
 
-@require_POST
+def _redirect_to_referer_or_book_club(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
+    """Redirect to referer if available, otherwise to book club detail page."""
+    referer = request.META.get("HTTP_REFERER")
+    if referer:
+        return redirect(referer)
+    return redirect("book_club_detail", book_club_id=book_club_id)
+
+
+def _handle_rating_delete(request: HttpRequest, book: Book, book_club: BookClub) -> None:
+    """Handle DELETE request to remove a rating."""
+    try:
+        rating = BookClubRating.objects.get(
+            book=book,
+            book_club=book_club,
+            rated_by_user=request.user,
+        )
+        action.send(
+            request.user,
+            verb="removed rating from",
+            target=rating.book,
+            action_object=book_club,
+        )
+        rating.delete()
+        messages.success(request, f"Removed your rating for '{book.title}'")
+    except BookClubRating.DoesNotExist:
+        messages.info(request, "You haven't rated this book yet.")
+
+
+@require_http_methods(["POST", "DELETE"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
-    """Rate the current book.
+    """Rate or remove rating for a book.
 
-    Books can only be rated while they are current. If the book is not current,
+    Books can only be rated while they are ratable. If the book is not ratable,
     returns an error.
 
-    Expects a 'rating' POST parameter with a value based on the book club's rating scale.
-    Creates or updates a BookClubRating entry.
+    POST: Expects a 'rating' POST parameter with a value based on the book club's rating scale.
+          Creates or updates a BookClubRating entry.
+    DELETE: Removes the user's rating for this book.
 
     Returns redirect to the referring page or book club detail page.
     """
@@ -1136,10 +1165,11 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
     # Check if the book can be rated
     if not book_club.can_rate_book(book):
         messages.error(request, f"'{book.title}' is no longer open for ratings.")
-        referer = request.META.get("HTTP_REFERER")
-        if referer:
-            return redirect(referer)
-        return redirect("book_club_detail", book_club_id=book_club_id)
+        return _redirect_to_referer_or_book_club(request, book_club_id)
+
+    if request.method == "DELETE":
+        _handle_rating_delete(request, book, book_club)
+        return _redirect_to_referer_or_book_club(request, book_club_id)
 
     # Get rating scale from configuration
     config = book_club.get_configuration()
@@ -1153,7 +1183,7 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
         for errors in form.errors.values():
             for error in errors:
                 messages.error(request, str(error))
-        return redirect(request.META.get("HTTP_REFERER", "book_club_detail"), book_club_id=book_club_id)
+        return _redirect_to_referer_or_book_club(request, book_club_id)
 
     rating_value = form.cleaned_data["rating"]
 
@@ -1184,11 +1214,7 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
     else:
         messages.info(request, f"Your rating for '{book.title}' is already {rating_display}")
 
-    # Redirect back to the referring page
-    referer = request.META.get("HTTP_REFERER")
-    if referer:
-        return redirect(referer)
-    return redirect("book_club_detail", book_club_id=book_club_id)
+    return _redirect_to_referer_or_book_club(request, book_club_id)
 
 
 def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
