@@ -14,16 +14,13 @@ logger = logging.getLogger(__name__)
 
 
 @dramatiq.actor(max_retries=3, min_backoff=1000, max_backoff=60000)
-def cleanup_expired_demo_sessions_task() -> dict[str, int]:
+def cleanup_expired_demo_sessions_task() -> None:
     """Clean up expired demo sessions and orphaned data.
 
     This task:
     1. Deletes expired demo users and their activity stream actions
     2. Cleans up orphaned book clubs (no members)
     3. Cleans up orphaned books (no relationships)
-
-    Returns:
-        Dict with cleanup statistics.
     """
     logger.info("=" * 50)
     logger.info("Starting demo session cleanup task")
@@ -67,12 +64,10 @@ def cleanup_expired_demo_sessions_task() -> dict[str, int]:
     book_result = orphan_books.delete()
     book_count = book_result[0]
 
-    result = {
-        "expired_users_deleted": user_count,
-        "orphan_clubs_deleted": club_count,
-        "orphan_books_deleted": book_count,
-    }
-
-    logger.info("Demo cleanup completed: %s", result)
+    logger.info(
+        "Demo cleanup completed: %d users, %d clubs, %d books deleted",
+        user_count,
+        club_count,
+        book_count,
+    )
     logger.info("=" * 50)
-    return result
