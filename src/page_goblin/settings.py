@@ -53,6 +53,9 @@ env = environ.Env(
     VAPID_PUBLIC_KEY=(str, ""),
     VAPID_PRIVATE_KEY=(str, ""),
     VAPID_ADMIN_EMAIL=(str, "admin@pagegoblin.club"),
+    POSTHOG_API_KEY=(str, ""),
+    POSTHOG_HOST=(str, "https://us.i.posthog.com"),
+    POSTHOG_DISABLED=(bool, False),
 )
 
 # Read .env file
@@ -141,6 +144,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_browser_reload.middleware.BrowserReloadMiddleware",
     "allauth.account.middleware.AccountMiddleware",
+    "posthog.integrations.django.PosthogContextMiddleware",
 ]
 
 
@@ -541,3 +545,26 @@ DRAMATIQ_RESULT_BACKEND = {
 
 APSCHEDULER_DATETIME_FORMAT = "N j, Y, f:s a"
 APSCHEDULER_RUN_NOW_TIMEOUT = 25  # Seconds
+
+# PostHog Analytics Configuration
+# https://posthog.com/docs/libraries/django
+POSTHOG_API_KEY = env("POSTHOG_API_KEY")
+POSTHOG_HOST = env("POSTHOG_HOST")
+POSTHOG_DISABLED = env("POSTHOG_DISABLED")
+
+
+def _posthog_request_filter(request: "HttpRequest") -> bool:  # noqa: F821
+    """Filter requests for PostHog tracking.
+
+    Skip tracking for health checks, admin, and static file requests.
+    """
+    from django.http import HttpRequest  # noqa: PLC0415
+
+    if not isinstance(request, HttpRequest):
+        return True
+    path = request.path
+    return not (path.startswith(("/health/", "/admin/", "/static/", "/__reload__/")))
+
+
+POSTHOG_MW_REQUEST_FILTER = _posthog_request_filter
+POSTHOG_MW_CAPTURE_EXCEPTIONS = True

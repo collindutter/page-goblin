@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
+import posthog
 from actstream.models import Action
 from django.conf import settings as django_settings
 from django.contrib import messages
@@ -342,6 +343,21 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
                 messages.warning(request, warning)
 
             request.user.save()
+
+            # Track profile update
+            with posthog.new_context():
+                posthog.identify_context(str(request.user.id))
+                posthog.capture(
+                    "profile_updated",
+                    properties={
+                        "updated_fields": [
+                            field
+                            for field in ["username", "first_name", "last_name", "goodreads_profile", "profile_picture"]
+                            if form.cleaned_data.get(field) or form.cleaned_data.get(f"remove_{field}")
+                        ],
+                    },
+                )
+
             messages.success(request, "Profile updated successfully!")
 
             # Return partial update for the profile info section
@@ -540,6 +556,17 @@ def feedback_view(request: HttpRequest) -> TemplateResponse:
 
             # Save to database first
             feedback.save()
+
+            # Track feedback submission
+            with posthog.new_context():
+                posthog.identify_context(str(request.user.id))
+                posthog.capture(
+                    "feedback_submitted",
+                    properties={
+                        "feedback_type": form.cleaned_data["feedback_type"],
+                        "has_screenshot": bool(form.cleaned_data.get("screenshot")),
+                    },
+                )
 
             # Try to send email (skip for demo users)
             is_demo = getattr(request.user, "is_demo", False)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import posthog
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
@@ -95,6 +96,20 @@ def comparison_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
                     session.completed_at = timezone.now()
                     session.save()
                     BookRanking.objects.rebuild_from_comparisons(request.user, book_club)
+
+                    # Track book comparison completed
+                    with posthog.new_context():
+                        posthog.identify_context(str(request.user.id))
+                        posthog.capture(
+                            "book_comparison_completed",
+                            properties={
+                                "book_club_id": str(book_club.id),
+                                "book_club_name": book_club.name,
+                                "book_id": str(session.book_to_rank.id),
+                                "book_title": session.book_to_rank.title,
+                            },
+                        )
+
                     messages.success(request, f"'{session.book_to_rank.title}' has been ranked!")
                     return redirect("comparison", book_club_id=book_club_id)
 

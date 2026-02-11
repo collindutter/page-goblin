@@ -6,6 +6,8 @@ import json
 import logging
 from typing import TYPE_CHECKING
 
+import posthog
+
 if TYPE_CHECKING:
     from uuid import UUID
 
@@ -224,6 +226,19 @@ def book_club_detail_view(
                 form.add_error("username", f"User '{user.username}' does not exist.")
             else:
                 book_club.add_member(user, added_by_user=request.user)  # type: ignore[arg-type]
+
+                # Track member added
+                with posthog.new_context():
+                    posthog.identify_context(str(request.user.id))
+                    posthog.capture(
+                        "member_added",
+                        properties={
+                            "book_club_id": str(book_club.id),
+                            "book_club_name": book_club.name,
+                            "added_user_id": str(user.id),
+                        },
+                    )
+
                 messages.success(request, f"{user.username} added to the book club!")
 
         # Return partial update for datastar
@@ -319,6 +334,17 @@ def book_club_create_view(request: HttpRequest) -> HttpResponse:
                 admin_user=request.user,
             )
 
+            # Track book club creation
+            with posthog.new_context():
+                posthog.identify_context(str(request.user.id))
+                posthog.capture(
+                    "book_club_created",
+                    properties={
+                        "book_club_id": str(book_club.id),
+                        "book_club_name": book_club.name,
+                    },
+                )
+
             messages.success(request, f"Book club '{book_club.name}' created successfully!")
             return redirect("book_club_detail", book_club_id=book_club.id)
 
@@ -362,6 +388,19 @@ def join_book_club_view(request: HttpRequest) -> HttpResponse:
                 user=request.user,  # type: ignore[arg-type]
                 added_by_user=request.user,  # type: ignore[arg-type]
             )
+
+            # Track book club joined
+            with posthog.new_context():
+                posthog.identify_context(str(request.user.id))
+                posthog.capture(
+                    "book_club_joined",
+                    properties={
+                        "book_club_id": str(book_club.id),
+                        "book_club_name": book_club.name,
+                        "join_method": "shortcode",
+                    },
+                )
+
             messages.success(request, f"You've joined '{book_club.name}'!")
             return redirect("book_club_detail", book_club_id=book_club.id)
         except ValueError as e:
@@ -417,6 +456,19 @@ def join_book_club_link_view(request: HttpRequest, shortcode: str) -> HttpRespon
             user=request.user,  # type: ignore[arg-type]
             added_by_user=request.user,  # type: ignore[arg-type]
         )
+
+        # Track book club joined via link
+        with posthog.new_context():
+            posthog.identify_context(str(request.user.id))
+            posthog.capture(
+                "book_club_joined",
+                properties={
+                    "book_club_id": str(book_club.id),
+                    "book_club_name": book_club.name,
+                    "join_method": "shareable_link",
+                },
+            )
+
         messages.success(request, f"You've joined '{book_club.name}'!")
         return redirect("book_club_detail", book_club_id=book_club.id)
     except ValueError as e:
@@ -659,6 +711,18 @@ def leave_book_club_view(request: HttpRequest, book_club_id: UUID) -> HttpRespon
 
     try:
         membership.leave_book_club()
+
+        # Track member leaving book club
+        with posthog.new_context():
+            posthog.identify_context(str(request.user.id))
+            posthog.capture(
+                "book_club_left",
+                properties={
+                    "book_club_id": str(book_club.id),
+                    "book_club_name": book_club.name,
+                },
+            )
+
         messages.success(request, f"You have left {book_club.name}.")
         # TODO(harlig): this should go in the activity feed  # noqa: TD003
     except PermissionError as e:
@@ -689,6 +753,7 @@ def delete_book_club_view(request: HttpRequest, book_club_id: UUID) -> HttpRespo
         form = DeleteBookClubConfirmForm(request.POST, book_club_name=book_club.name)
         if form.is_valid():
             club_name = book_club.name
+            club_id = str(book_club.id)
 
             # Log activity BEFORE deletion (since cascade will delete everything)
             action.send(
@@ -700,6 +765,17 @@ def delete_book_club_view(request: HttpRequest, book_club_id: UUID) -> HttpRespo
 
             # Delete the book club (CASCADE handles all related objects)
             book_club.delete()
+
+            # Track book club deletion
+            with posthog.new_context():
+                posthog.identify_context(str(request.user.id))
+                posthog.capture(
+                    "book_club_deleted",
+                    properties={
+                        "book_club_id": club_id,
+                        "book_club_name": club_name,
+                    },
+                )
 
             messages.success(request, f"Book club '{club_name}' has been permanently deleted.")
 
@@ -746,6 +822,26 @@ def _handle_rating_update(
         rating_scale=rating_scale,
     )
     book_title = book_club.current_book.title  # type: ignore[union-attr]
+    book_id = str(book_club.current_book.id)  # type: ignore[union-attr]
+
+    # Track book rated event
+    if created or changed:
+        with posthog.new_context():
+            posthog.identify_context(str(user.id))
+            posthog.capture(
+                "book_rated",
+                properties={
+                    "book_club_id": str(book_club.id),
+                    "book_club_name": book_club.name,
+                    "book_id": book_id,
+                    "book_title": book_title,
+                    "rating": rating_value,
+                    "max_rating": max_val,
+                    "rating_scale": rating_scale,
+                    "is_update": changed and not created,
+                },
+            )
+
     if created:
         messages.success(request, f"Rated '{book_title}' {rating_display}/{max_val}!")
     elif changed:
@@ -1567,6 +1663,19 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
                 form.add_error("username", f"User '{user.username}' does not exist.")
             else:
                 book_club.add_member(user, added_by_user=request.user)  # type: ignore[arg-type]
+
+                # Track member added
+                with posthog.new_context():
+                    posthog.identify_context(str(request.user.id))
+                    posthog.capture(
+                        "member_added",
+                        properties={
+                            "book_club_id": str(book_club.id),
+                            "book_club_name": book_club.name,
+                            "added_user_id": str(user.id),
+                        },
+                    )
+
                 messages.success(request, f"{user.username} added to the book club!")
 
         # Return partial update for datastar

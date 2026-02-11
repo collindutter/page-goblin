@@ -8,6 +8,8 @@ import logging
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+import posthog
+
 if TYPE_CHECKING:
     from uuid import UUID
 
@@ -210,6 +212,19 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> Ht
                 time_end=form.cleaned_data["time_end"],
                 closes_at=form.cleaned_data["closes_at"],
             )
+
+            # Track meeting proposal creation
+            with posthog.new_context():
+                posthog.identify_context(str(request.user.id))
+                posthog.capture(
+                    "meeting_proposal_created",
+                    properties={
+                        "book_club_id": str(book_club.id),
+                        "book_club_name": book_club.name,
+                        "proposal_id": str(proposal.id),
+                        "num_dates": len(form.cleaned_data["selected_dates"]),
+                    },
+                )
 
             # Send push notification to all members about new proposal
             notify_book_club(
@@ -724,6 +739,20 @@ def meeting_proposal_availability_update_view(
         # Bulk update/create availability records
         _bulk_update_availabilities(proposal, request.user, parsed_datetimes, next_level)
 
+        # Track availability submission
+        with posthog.new_context():
+            posthog.identify_context(str(request.user.id))
+            posthog.capture(
+                "meeting_availability_submitted",
+                properties={
+                    "book_club_id": str(book_club.id),
+                    "book_club_name": book_club.name,
+                    "proposal_id": str(proposal.id),
+                    "slots_updated": len(parsed_datetimes),
+                    "availability_level": next_level,
+                },
+            )
+
         # Prepare context and return updated view
         context = _build_proposal_context(request, book_club, proposal)
         return TemplateResponse(
@@ -798,6 +827,21 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: UUID, pro
             timezone=scheduler_timezone,
             proposal=proposal,
         )
+
+        # Track meeting scheduled
+        with posthog.new_context():
+            posthog.identify_context(str(request.user.id))
+            posthog.capture(
+                "meeting_scheduled",
+                properties={
+                    "book_club_id": str(book_club.id),
+                    "book_club_name": book_club.name,
+                    "meeting_id": str(meeting.id),
+                    "proposal_id": str(proposal.id),
+                    "book_id": str(book.id),
+                    "book_title": book.title,
+                },
+            )
 
         # Mark proposal as scheduled
         proposal.status = MeetingProposal.Status.SCHEDULED

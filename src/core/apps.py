@@ -22,3 +22,20 @@ class CoreConfig(AppConfig):
         registry.register(BookClub)
         registry.register(BookClubPoll)
         registry.register(BookClubRotation)
+
+        # Initialize PostHog analytics
+        self._initialize_posthog()
+
+    def _initialize_posthog(self) -> None:
+        """Initialize PostHog SDK with settings from Django settings."""
+        import posthog  # noqa: PLC0415
+        from django.conf import settings  # noqa: PLC0415
+
+        posthog.api_key = settings.POSTHOG_API_KEY
+        posthog.host = settings.POSTHOG_HOST
+
+        if settings.POSTHOG_DISABLED:
+            posthog.disabled = True
+
+        if settings.DEBUG:
+            posthog.debug = True

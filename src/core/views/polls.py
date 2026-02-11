@@ -8,6 +8,8 @@ import math
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+import posthog
+
 if TYPE_CHECKING:
     from uuid import UUID
 
@@ -124,6 +126,19 @@ def _handle_poll_creation_and_redirect(
         poll_closes_at=form.cleaned_data["poll_closes_at"],
         title=form.cleaned_data.get("title", ""),
     )
+
+    # Track poll creation
+    with posthog.new_context():
+        posthog.identify_context(str(user.id))
+        posthog.capture(
+            "poll_created",
+            properties={
+                "book_club_id": str(book_club.id),
+                "book_club_name": book_club.name,
+                "poll_id": str(poll.id),
+                "voting_type": poll.voting_type,
+            },
+        )
 
     # Redirect logic after poll creation
     config = book_club.get_configuration()
@@ -1524,6 +1539,22 @@ def poll_vote_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> H
         try:
             has_voted = poll.has_user_voted(user)
             BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks=option_ranks)
+
+            # Track vote submission
+            with posthog.new_context():
+                posthog.identify_context(str(user.id))
+                posthog.capture(
+                    "poll_vote_submitted",
+                    properties={
+                        "book_club_id": str(book_club.id),
+                        "book_club_name": book_club.name,
+                        "poll_id": str(poll.id),
+                        "voting_type": poll.voting_type,
+                        "is_update": has_voted,
+                        "options_ranked": len(option_ranks),
+                    },
+                )
+
             if has_voted:
                 messages.success(request, "Your vote has been updated!")
             else:
@@ -1570,6 +1601,21 @@ def poll_finalize_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) 
     try:
         winner_option, was_set = poll.set_winner_as_current_book(set_by_user=user)
         if was_set and winner_option:
+            # Track poll finalization
+            with posthog.new_context():
+                posthog.identify_context(str(user.id))
+                posthog.capture(
+                    "poll_finalized",
+                    properties={
+                        "book_club_id": str(book_club.id),
+                        "book_club_name": book_club.name,
+                        "poll_id": str(poll.id),
+                        "winning_book_id": str(winner_option.book.id),
+                        "winning_book_title": winner_option.book.title,
+                        "total_votes": poll.votes.count(),
+                    },
+                )
+
             messages.success(
                 request,
                 f"'{winner_option.book.title}' has been set as the current book for {book_club.name}!",
