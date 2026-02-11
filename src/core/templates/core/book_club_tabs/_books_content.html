@@ -105,8 +105,13 @@
                     {% endif %}
                     <div class="justify-end card-actions">
                         {% if poll.is_accepting_suggestions %}
-                            <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                               class="btn btn-primary btn-xs">Suggest Books</a>
+                            {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggesterType.PICK_X and not poll.selected_suggestors.exists and can_manage_polls %}
+                                <a href="{% url 'poll_select_suggesters' book_club.id poll.id %}"
+                                   class="btn btn-primary btn-xs">Pick Suggesters</a>
+                            {% else %}
+                                <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                                   class="btn btn-primary btn-xs">Suggest Books</a>
+                            {% endif %}
                         {% else %}
                             {% if poll.user_has_voted %}
                                 <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
