@@ -26,3 +26,10 @@ def user_memberships(request: HttpRequest) -> dict[str, Any]:
         .select_related("book_club")
         .ordered_for_display(),
     }
+
+
+def app_version(_request: HttpRequest) -> dict[str, str]:
+    """Make application version available in all templates."""
+    return {
+        "APP_VERSION": settings.APP_VERSION,
+    }

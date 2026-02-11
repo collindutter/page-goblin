@@ -162,6 +162,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "core.context_processors.theme_settings",
                 "core.context_processors.user_memberships",
+                "core.context_processors.app_version",
             ],
         },
     },
@@ -431,6 +432,23 @@ def _get_git_commit_sha() -> str:
 
 # Git commit SHA for version tracking in feedback
 GIT_COMMIT_SHA = _get_git_commit_sha()
+
+
+def _get_app_version() -> str:
+    """Get application version from pyproject.toml."""
+    import tomllib  # noqa: PLC0415
+
+    pyproject_path = BASE_DIR.parent / "pyproject.toml"
+    try:
+        with pyproject_path.open("rb") as f:
+            data = tomllib.load(f)
+            return data.get("project", {}).get("version", "unknown")
+    except (FileNotFoundError, KeyError, tomllib.TOMLDecodeError):
+        return "unknown"
+
+
+# App version for display in UI
+APP_VERSION = _get_app_version()
 
 
 # Sentry error tracking
