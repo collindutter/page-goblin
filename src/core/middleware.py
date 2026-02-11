@@ -39,22 +39,6 @@ def _format_logfmt(data: dict[str, str | int | None]) -> str:
     return " ".join(parts)
 
 
-def _get_client_ip(request: HttpRequest) -> str:
-    """Extract client IP from request, handling proxies.
-
-    Args:
-        request: The incoming HTTP request.
-
-    Returns:
-        The client IP address.
-    """
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        # Take the first IP in the chain (original client)
-        return x_forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "unknown")
-
-
 class TimezoneMiddleware:
     """Middleware to activate user's timezone from session.
 
@@ -310,7 +294,6 @@ class LastActiveMiddleware:
         log_data: dict[str, str | int | None] = {
             "user_id": user.id,
             "username": user.username,
-            "ip": _get_client_ip(request),
             "user_agent": request.META.get("HTTP_USER_AGENT"),
             "path": request.path,
         }
