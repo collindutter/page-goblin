@@ -3652,7 +3652,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
 
         A poll is visible to a user if:
         - The poll is ACTIVE (visible to all members), OR
-        - The poll is DRAFT and the user is an admin, OR
+        - The poll is DRAFT and the user is an admin or manager, OR
         - The poll is DRAFT and the user is a designated poll suggester
 
         Args:
@@ -3679,8 +3679,10 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
             if poll.status == BookClubPoll.Status.ACTIVE:
                 return poll
 
-            # DRAFT polls are visible if user is admin or a designated suggester
-            if poll.status == BookClubPoll.Status.DRAFT and (book_club.is_admin(user) or poll.is_poll_suggester(user)):
+            # DRAFT polls are visible if user is admin/manager or a designated suggester
+            if poll.status == BookClubPoll.Status.DRAFT and (
+                book_club.is_admin_or_manager(user) or poll.is_poll_suggester(user)
+            ):
                 return poll
 
         return None
@@ -3690,7 +3692,7 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
 
         A poll is visible to a user if:
         - The poll is ACTIVE (visible to all members), OR
-        - The poll is DRAFT and the user is an admin, OR
+        - The poll is DRAFT and the user is an admin or manager, OR
         - The poll is DRAFT and the user is a designated poll suggester
 
         Args:
@@ -3713,12 +3715,15 @@ class BookClubPollManager(models.Manager["BookClubPoll"]):
 
         # Filter polls based on visibility rules
         # ACTIVE polls are visible to all members
-        # DRAFT polls are visible if user is admin or a designated suggester
+        # DRAFT polls are visible if user is admin/manager or a designated suggester
         return [
             poll
             for poll in polls
             if poll.status == BookClubPoll.Status.ACTIVE
-            or (poll.status == BookClubPoll.Status.DRAFT and (book_club.is_admin(user) or poll.is_poll_suggester(user)))
+            or (
+                poll.status == BookClubPoll.Status.DRAFT
+                and (book_club.is_admin_or_manager(user) or poll.is_poll_suggester(user))
+            )
         ]
 
     def closed(self) -> BookClubPollQuerySet:
@@ -4463,18 +4468,18 @@ class BookClubPoll(TimestampedModel):
         members, all eligible members are selected.
 
         Args:
-            selected_by: The admin user performing the selection.
+            selected_by: The admin or manager user performing the selection.
 
         Returns:
             List of selected users.
 
         Raises:
             ValueError: If poll suggester type is not PICK_X.
-            PermissionError: If the user is not an admin.
+            PermissionError: If the user is not an admin or manager.
         """
-        # Verify admin permissions
-        if not self.book_club.is_admin(selected_by):
-            msg = "Only admins can select poll suggesters"
+        # Verify admin or manager permissions
+        if not self.book_club.is_admin_or_manager(selected_by):
+            msg = "Only admins or managers can select poll suggesters"
             raise PermissionError(msg)
 
         # Get configuration
