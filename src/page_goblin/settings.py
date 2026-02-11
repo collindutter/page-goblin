@@ -11,7 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 import subprocess
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import dj_database_url
 import django_stubs_ext
@@ -21,6 +21,9 @@ from django.forms.renderers import TemplatesSetting
 
 # https://github.com/typeddjango/django-stubs/tree/master/ext
 django_stubs_ext.monkeypatch()
+
+if TYPE_CHECKING:
+    from django.http import HttpRequest
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -144,7 +147,6 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_browser_reload.middleware.BrowserReloadMiddleware",
     "allauth.account.middleware.AccountMiddleware",
-    "posthog.integrations.django.PosthogContextMiddleware",
 ]
 
 
@@ -550,21 +552,22 @@ APSCHEDULER_RUN_NOW_TIMEOUT = 25  # Seconds
 # https://posthog.com/docs/libraries/django
 POSTHOG_API_KEY = env("POSTHOG_API_KEY")
 POSTHOG_HOST = env("POSTHOG_HOST")
-POSTHOG_DISABLED = env("POSTHOG_DISABLED")
+# Auto-disable PostHog when no API key is provided
+POSTHOG_DISABLED = env("POSTHOG_DISABLED") or not POSTHOG_API_KEY
 
 
-def _posthog_request_filter(request: "HttpRequest") -> bool:  # noqa: F821
+def _posthog_request_filter(request: "HttpRequest") -> bool:
     """Filter requests for PostHog tracking.
 
     Skip tracking for health checks, admin, and static file requests.
     """
-    from django.http import HttpRequest  # noqa: PLC0415
-
-    if not isinstance(request, HttpRequest):
-        return True
     path = request.path
     return not (path.startswith(("/health/", "/admin/", "/static/", "/__reload__/")))
 
 
 POSTHOG_MW_REQUEST_FILTER = _posthog_request_filter
 POSTHOG_MW_CAPTURE_EXCEPTIONS = True
+
+# Only add PostHog middleware when enabled
+if not POSTHOG_DISABLED:
+    MIDDLEWARE.append("posthog.integrations.django.PosthogContextMiddleware")

@@ -31,11 +31,14 @@ class CoreConfig(AppConfig):
         import posthog  # noqa: PLC0415
         from django.conf import settings  # noqa: PLC0415
 
-        posthog.api_key = settings.POSTHOG_API_KEY
-        posthog.host = settings.POSTHOG_HOST
-
         if settings.POSTHOG_DISABLED:
+            # Set a dummy API key so the SDK doesn't crash on initialization,
+            # but mark as disabled so it won't actually send any data
+            posthog.api_key = "disabled"
             posthog.disabled = True
+        else:
+            posthog.api_key = settings.POSTHOG_API_KEY
+            posthog.host = settings.POSTHOG_HOST
 
         if settings.DEBUG:
             posthog.debug = True
