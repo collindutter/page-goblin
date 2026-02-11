@@ -81,7 +81,7 @@
                         {% if suggester_membership and membership.is_admin %}
                             <button type="button"
                                     class="btn btn-secondary"
-                                    data-on:click="if (confirm('Promote {{ winner.added_by_user.username }} to Manager?')) { @patch('{% url 'make_manager' book_club.id suggester_membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
+                                    data-on:click="if (confirm('Promote {{ winner.added_by_user.username }} to Manager?')) { @patch('{% url 'make_manager' book_club.id suggester_membership.id %}?next={% url 'poll_detail' book_club.id poll.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
                                 Promote {{ winner.added_by_user.username }} to Manager
                             </button>
                         {% endif %}

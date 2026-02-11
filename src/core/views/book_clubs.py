@@ -554,10 +554,11 @@ def remove_admin_view(request: HttpRequest, book_club_id: UUID, membership_id: U
 @require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.manage_members", (BookClub, "id", "book_club_id"))
-def make_manager_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse:
+def make_manager_view(request: HttpRequest, book_club_id: UUID, membership_id: UUID) -> TemplateResponse | HttpResponse:
     """Handle promoting a member to manager via datastar.
 
     Uses the membership_id from the URL to set the manager role.
+    Supports optional `next` query param to redirect instead of rendering.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
@@ -576,6 +577,11 @@ def make_manager_view(request: HttpRequest, book_club_id: UUID, membership_id: U
             messages.info(request, f"{member.user.username} is already a manager.")
     except BookClubMembership.DoesNotExist:
         messages.error(request, "Member not found.")
+
+    # If next param provided, redirect there instead of rendering
+    next_url = request.GET.get("next")
+    if next_url:
+        return redirect(next_url)
 
     # Render members tab with full context
     username = str(request.user)

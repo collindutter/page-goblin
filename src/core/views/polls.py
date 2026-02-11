@@ -1657,8 +1657,8 @@ def poll_finalize_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) 
         messages.error(request, str(e))
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
-    # Redirect to book club detail page
-    return redirect("book_club_detail", book_club_id=book_club.id)
+    # Stay on the poll detail page
+    return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
 
 @require_POST
