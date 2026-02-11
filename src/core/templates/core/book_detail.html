@@ -58,7 +58,7 @@
                             </div>
                         </div>
                         <button type="button"
-                                class="self-start btn btn-ghost btn-sm"
+                                class="self-start btn btn-error btn-outline btn-sm"
                                 data-on:click="if (confirm('Remove your rating? You will no longer see what others rated.')) { @delete('{% url 'current_book_rating' book_club.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
                             <i class="fa-solid fa-trash fa-sm"></i>
                             Remove rating
