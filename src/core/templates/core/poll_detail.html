@@ -72,9 +72,18 @@
                         {% else %}
                             <form method="post"
                                   action="{% url 'poll_finalize' book_club.id poll.id %}"
-                                  class="inline"
+                                  class="flex flex-col gap-3"
                                   onsubmit="{% if book_pending_rating_closure %}return confirm('Setting \'{{ winner.book.title|escapejs }}\' as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?');{% endif %}">
                                 {% csrf_token %}
+                                {% if show_promote_suggester %}
+                                    <label class="flex gap-3 items-center cursor-pointer">
+                                        <input type="checkbox"
+                                               name="grant_manager"
+                                               value="true"
+                                               class="checkbox checkbox-primary" />
+                                        <span>Promote <strong>{{ winner.added_by_user.username }}</strong> to Manager</span>
+                                    </label>
+                                {% endif %}
                                 <button type="submit" class="btn btn-primary">Set as Current Book</button>
                             </form>
                         {% endif %}
