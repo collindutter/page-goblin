@@ -364,7 +364,7 @@ class Command(BaseCommand):
         members = available_users[:num_members]
 
         # Superuser is admin of this club
-        admin_user = superuser if superuser else members[0]
+        admin_user = superuser or members[0]
 
         # Create book club with a memorable name
         book_club = BookClub.objects.create_with_admin(

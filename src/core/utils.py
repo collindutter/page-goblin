@@ -106,7 +106,7 @@ def process_profile_image(file: UploadedFile, max_size: tuple[int, int] = (400, 
             output.seek(0)
 
             # Create new InMemoryUploadedFile
-            original_name = file.name if file.name else "image"
+            original_name = file.name or "image"
             base_name = original_name.rsplit(".", 1)[0]
             return InMemoryUploadedFile(
                 output,

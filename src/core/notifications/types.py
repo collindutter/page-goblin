@@ -1,9 +1,9 @@
 """Notification type definitions."""
 
-from enum import Enum
+from enum import StrEnum
 
 
-class NotificationType(str, Enum):
+class NotificationType(StrEnum):
     """All notification event types in the system."""
 
     # Poll events

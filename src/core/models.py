@@ -4959,7 +4959,7 @@ class Meeting(models.Model):
             title=f"{self.book_club.name}: {self.book.title}",
             start_time=self.meeting_at,
             end_time=self.meeting_at + timedelta(hours=1),
-            location=self.meeting_location if self.meeting_location else None,
+            location=self.meeting_location or None,
         )
         generator = CalendarGenerator()
         return generator.generate_ics(event)
@@ -4975,7 +4975,7 @@ class Meeting(models.Model):
             title=f"{self.book_club.name}: {self.book.title}",
             start_time=self.meeting_at,
             end_time=self.meeting_at + timedelta(hours=1),
-            location=self.meeting_location if self.meeting_location else None,
+            location=self.meeting_location or None,
         )
         generator = CalendarGenerator()
 

@@ -136,7 +136,9 @@ run = ["uv run ruff check --fix --unsafe-fixes"]
 [tasks."check:ruff"]
 run = ["uv run ruff check"]
 
-[tasks."check:djlint"]
+# NOTE: djlint has a multiprocessing bug with Python 3.14 that causes zombie processes
+# Run manually with: mise run lint:djlint
+[tasks."lint:djlint"]
 run = ["uv run djlint . --lint"]
 
 ## Type Checker
