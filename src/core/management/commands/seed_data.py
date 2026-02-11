@@ -13,8 +13,10 @@ from faker import Faker
 from core.models import (
     Book,
     BookClub,
+    BookClubConfiguration,
     BookClubMembership,
     BookClubPoll,
+    BookClubPollOption,
     BookClubPollVote,
     BookClubPollVoteOption,
     BookClubRating,
@@ -103,7 +105,7 @@ class Command(BaseCommand):
             help="Skip superuser creation",
         )
 
-    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003, ARG002, C901
+    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003, ARG002, C901, PLR0912, PLR0915
         """Execute the command."""
         self.fake = Faker()
         self.superuser: User | None = None  # Track superuser for availability
@@ -200,6 +202,16 @@ class Command(BaseCommand):
                 self._create_previous_book_test_clubs(users, superuser)
                 self.stdout.write(
                     self.style.SUCCESS("Created 2 previous-book test clubs for manual rating overlap testing"),
+                )
+
+            # Create a PICK_X club with closed poll for manager promotion testing
+            if superuser:
+                pick_x_club = self._create_pick_x_promotion_test_club(users, superuser)
+                self.stdout.write(
+                    self.style.SUCCESS(
+                        f"Created book club '{pick_x_club.name}' with PICK_X config and closed poll "
+                        f"(suggester ready to be promoted to Manager)"
+                    ),
                 )
 
             # Create attention items for superuser (polls, proposals, unrated meetings)
@@ -1693,6 +1705,103 @@ class Command(BaseCommand):
                     meeting_at=_round_to_15_minutes(timezone.now() + timedelta(days=5)),
                     meeting_location="Virtual - Zoom",
                 )
+
+    def _create_pick_x_promotion_test_club(
+        self,
+        users: list[User],
+        superuser: User,
+    ) -> BookClub:
+        """Create a PICK_X club with a closed poll for testing manager promotion.
+
+        Features:
+        - Superuser is admin
+        - Club uses PICK_X (pick 3) suggester type
+        - Closed poll where a regular member suggested the winning book
+        - Winner has NOT been set as current book yet (ready for finalization)
+
+        Args:
+            users: List of users to choose members from.
+            superuser: The superuser who will be admin.
+
+        Returns:
+            The created BookClub.
+        """
+        # Get other users (not superuser)
+        other_members = [u for u in users if u != superuser][:4]
+
+        # Create book club with superuser as admin
+        book_club = BookClub.objects.create_with_admin(
+            name="Pick 3 Promotion Test Club",
+            admin_user=superuser,
+        )
+
+        # Add other members
+        for member in other_members:
+            BookClubMembership.objects.create(
+                user=member,
+                book_club=book_club,
+                role=book_club.get_role(BookClubRole.RoleType.MEMBER),
+            )
+
+        # Configure for PICK_X with 3 suggesters
+        config, _ = BookClubConfiguration.objects.get_or_create(book_club=book_club)
+        config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        config.poll_suggestor_x = 3
+        config.save()
+
+        # Create a closed poll
+        poll_created = _round_to_15_minutes(timezone.now() - timedelta(days=14))
+        poll_opens = _round_to_15_minutes(timezone.now() - timedelta(days=7))
+        poll_closes = _round_to_15_minutes(timezone.now() - timedelta(hours=2))
+
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=superuser,
+            voting_type=BookClubPoll.VotingType.STANDARD,
+            poll_opens_at=poll_opens,
+            poll_closes_at=poll_closes,
+            title="What should we read next?",
+        )
+        poll.created_at = poll_created
+        poll.status = BookClubPoll.Status.CLOSED
+        poll.save(update_fields=["created_at", "status"])
+
+        # Add selected suggesters (the first 3 other members)
+        selected_suggesters = other_members[:3]
+        poll.selected_suggestors.set(selected_suggesters)
+
+        # Create book options - each suggester suggests one book
+        books_and_suggesters = [
+            ("The Midnight Library", "Matt Haig", selected_suggesters[0]),
+            ("Project Hail Mary", "Andy Weir", selected_suggesters[1]),
+            ("Atomic Habits", "James Clear", selected_suggesters[2]),
+        ]
+
+        for i, (title, author, suggester) in enumerate(books_and_suggesters):
+            book = Book.objects.create(title=title, author=author)
+            BookClubPollOption.objects.create(
+                poll=poll,
+                book=book,
+                option_index=i,
+                added_by_user=suggester,
+            )
+
+        # Create votes - make the first suggester's book the winner
+        # Superuser and most members vote for the first book
+        all_members = [superuser, *other_members]
+        poll_options = list(poll.options.order_by("option_index"))
+
+        for i, voter in enumerate(all_members):
+            # First 3 voters vote for option 0 (the winner), last voter votes for option 1
+            chosen_option = poll_options[0] if i < 3 else poll_options[1]  # noqa: PLR2004
+
+            vote = BookClubPollVote.objects.create(poll=poll, user=voter)
+            BookClubPollVoteOption.objects.create(vote=vote, option=chosen_option, rank=1)
+
+        # NOTE: We do NOT set the winner as current book - that's the test scenario!
+        # The admin should see the closed poll with a winner and the "promote suggester" checkbox
+
+        return book_club
 
     def _create_attention_items(self, user: User) -> int:
         """Create items for 'What Needs Your Attention' dashboard section.
