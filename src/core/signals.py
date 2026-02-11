@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
+from allauth.account.signals import user_signed_up
 from django.contrib.auth.models import Group
 from django.db.models import Q
 from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
@@ -38,6 +39,8 @@ from core.permissions import (
 
 if TYPE_CHECKING:
     from typing import Any
+
+    from django.http import HttpRequest
 
 
 @receiver(post_save, sender=BookClub)
@@ -194,6 +197,36 @@ def delete_old_profile_picture_on_update(
     # If profile picture changed and old one exists, delete it
     if old_instance.profile_picture and old_instance.profile_picture != instance.profile_picture:
         old_instance.profile_picture.delete(save=False)
+
+
+@receiver(user_signed_up)
+def track_user_signup(
+    sender: type,  # noqa: ARG001
+    request: HttpRequest,  # noqa: ARG001
+    user: User,
+    **kwargs: Any,  # noqa: ANN401, ARG001
+) -> None:
+    """Track user signup in PostHog.
+
+    Args:
+        sender: The sender class.
+        request: The HTTP request.
+        user: The newly created user.
+        **kwargs: Additional signal arguments.
+    """
+    import posthog  # noqa: PLC0415
+
+    if posthog.disabled:
+        return
+
+    with posthog.new_context():
+        posthog.identify_context(str(user.id))
+        posthog.capture(
+            "user_signed_up",
+            properties={
+                "signup_method": "email",
+            },
+        )
 
 
 @receiver(pre_delete, sender=BookClub)
