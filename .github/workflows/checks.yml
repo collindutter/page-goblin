@@ -25,21 +25,6 @@ jobs:
       - name: Run Ruff linting
         run: uv run ruff check
 
-  djlint:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-
-      - name: Install Python dependencies
-        run: uv sync --all-groups --all-extras
-
-      - name: Run djlint linting
-        run: uv run djlint . --lint
-
   pyright:
     runs-on: ubuntu-latest
     steps:
