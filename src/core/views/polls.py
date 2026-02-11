@@ -1238,25 +1238,30 @@ def _get_rcv_rounds_data(poll: BookClubPoll) -> dict | None:
     return _build_rcv_template_data(poll, rcv_result)
 
 
-def _should_show_promote_suggester(winner: BookClubPollOption | None, book_club: BookClub) -> bool:
-    """Determine if the 'promote suggester to manager' option should be shown.
+def _get_promotable_suggester_membership(
+    winner: BookClubPollOption | None, book_club: BookClub
+) -> BookClubMembership | None:
+    """Get the membership of the poll winner's suggester if they can be promoted.
 
-    Returns True only for non-admin-controlled clubs where the winner has a suggester
-    who isn't already a manager or admin.
+    Returns the membership only for non-admin-controlled clubs where the winner has a suggester
+    who isn't already a manager or admin. Returns None otherwise.
     """
     if not winner or not winner.added_by_user:
-        return False
+        return None
 
     config = book_club.get_configuration()
     if not config or config.poll_suggestor_type == BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED:
-        return False
+        return None
 
     try:
         suggester_membership = BookClubMembership.objects.get(user=winner.added_by_user, book_club=book_club)
     except BookClubMembership.DoesNotExist:
-        return False  # Suggester no longer a member
-    else:
-        return not (suggester_membership.is_admin or suggester_membership.is_manager)
+        return None  # Suggester no longer a member
+
+    if suggester_membership.is_admin or suggester_membership.is_manager:
+        return None  # Already promoted
+
+    return suggester_membership
 
 
 @require_GET
@@ -1309,8 +1314,8 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # Calculate winner if poll is closed
     winner = poll.calculate_winner() if poll.is_closed() else None
 
-    # Determine if "promote suggester to manager" option should be shown
-    show_promote_suggester = _should_show_promote_suggester(winner, book_club)
+    # Get promotable suggester membership (only admins can see the promote button)
+    suggester_membership = _get_promotable_suggester_membership(winner, book_club)
 
     # Calculate vote statistics for closed polls with a winner
     winner_votes = None
@@ -1433,7 +1438,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "option_stats": option_stats,
             "rcv_rounds_data": rcv_rounds_data,
             "book_pending_rating_closure": book_club.get_book_pending_rating_closure(),
-            "show_promote_suggester": show_promote_suggester,
+            "suggester_membership": suggester_membership,
         },
     )
 
@@ -1622,9 +1627,6 @@ def poll_finalize_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) 
         messages.error(request, "This book poll is still active and cannot be finalized yet.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
-    # Check if manager promotion was requested
-    grant_manager = request.POST.get("grant_manager") == "true"
-
     # Set winner as current book
     try:
         winner_option, was_set = poll.set_winner_as_current_book(set_by_user=user)
@@ -1644,32 +1646,10 @@ def poll_finalize_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) 
                     },
                 )
 
-            # Handle manager promotion if requested (only for non-admin-controlled clubs)
-            manager_promoted = False
-            if grant_manager and winner_option.added_by_user:
-                config = book_club.get_configuration()
-                if config and config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED:
-                    try:
-                        suggester_membership = BookClubMembership.objects.get(
-                            user=winner_option.added_by_user, book_club=book_club
-                        )
-                        # Type assertion: we know user is User since @login_required
-                        manager_promoted = suggester_membership.make_manager(changed_by_user=user)  # type: ignore[arg-type]
-                    except BookClubMembership.DoesNotExist:
-                        pass  # Suggester no longer a member
-
-            # Build success message
-            if manager_promoted:
-                messages.success(
-                    request,
-                    f"'{winner_option.book.title}' has been set as the current book for {book_club.name}! "
-                    f"{winner_option.added_by_user.username} has been promoted to Manager.",
-                )
-            else:
-                messages.success(
-                    request,
-                    f"'{winner_option.book.title}' has been set as the current book for {book_club.name}!",
-                )
+            messages.success(
+                request,
+                f"'{winner_option.book.title}' has been set as the current book for {book_club.name}!",
+            )
     except ValueError as e:
         messages.error(request, str(e))
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)

@@ -63,29 +63,27 @@
                     <span>No votes were cast in this book poll</span>
                 </div>
             {% endif %}
-            {# Admin Controls - Set Current Book #}
+            {# Admin Controls - Set Current Book and Promote Suggester #}
             {% if can_manage and winner %}
                 {% if not poll.is_canceled %}
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
                         {% if book_club.current_book and winner.book.id == book_club.current_book.id %}
                             <button type="button" class="btn btn-primary" disabled>Already Current Book</button>
                         {% else %}
                             <form method="post"
                                   action="{% url 'poll_finalize' book_club.id poll.id %}"
-                                  class="flex flex-col gap-3"
+                                  class="inline"
                                   onsubmit="{% if book_pending_rating_closure %}return confirm('Setting \'{{ winner.book.title|escapejs }}\' as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?');{% endif %}">
                                 {% csrf_token %}
-                                {% if show_promote_suggester %}
-                                    <label class="flex gap-3 items-center cursor-pointer">
-                                        <input type="checkbox"
-                                               name="grant_manager"
-                                               value="true"
-                                               class="checkbox checkbox-primary" />
-                                        <span>Promote <strong>{{ winner.added_by_user.username }}</strong> to Manager</span>
-                                    </label>
-                                {% endif %}
                                 <button type="submit" class="btn btn-primary">Set as Current Book</button>
                             </form>
+                        {% endif %}
+                        {% if suggester_membership and membership.is_admin %}
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    data-on:click="if (confirm('Promote {{ winner.added_by_user.username }} to Manager?')) { @patch('{% url 'make_manager' book_club.id suggester_membership.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
+                                Promote {{ winner.added_by_user.username }} to Manager
+                            </button>
                         {% endif %}
                     </div>
                 {% endif %}

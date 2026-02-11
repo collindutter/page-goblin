@@ -9,14 +9,10 @@ from django.utils import timezone
 from guardian.shortcuts import assign_perm
 
 from core.models import (
-    Book,
     BookClub,
     BookClubConfiguration,
     BookClubMembership,
     BookClubPoll,
-    BookClubPollOption,
-    BookClubPollVote,
-    BookClubPollVoteOption,
 )
 
 # ============================================================================
@@ -412,142 +408,6 @@ class TestPollFinalizeView:
         url = reverse("poll_finalize", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         response = client.post(url)
         assert response.status_code == HTTPStatus.NOT_FOUND
-
-
-class TestPollFinalizeManagerPromotion:
-    """Tests for manager promotion feature in poll_finalize_view."""
-
-    @pytest.fixture
-    def one_per_member_config(self, book_club_config):
-        """Configure book club for ONE_PER_MEMBER suggester type."""
-        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
-        book_club_config.save()
-        return book_club_config
-
-    @pytest.fixture
-    def closed_poll_with_suggester(self, db, book_club, user, other_user, other_membership, one_per_member_config):  # noqa: PLR0913
-        """A closed poll where other_user suggested the winning book."""
-        poll = BookClubPoll.objects.create_poll(
-            book_club=book_club,
-            owned_by_user=user,
-            voting_type=BookClubPoll.VotingType.STANDARD,
-            poll_opens_at=timezone.now() - timedelta(days=2),
-            poll_closes_at=timezone.now() - timedelta(hours=1),
-        )
-        # Force poll to CLOSED status
-        poll.status = BookClubPoll.Status.CLOSED
-        poll.save()
-        # Create a book and poll option suggested by other_user
-        suggested_book = Book.objects.create(title="Suggested Book", author="Author")
-        BookClubPollOption.objects.create(
-            poll=poll,
-            book=suggested_book,
-            option_index=0,
-            added_by_user=other_user,
-        )
-        # Add a vote so there's a winner
-        vote = BookClubPollVote.objects.create(poll=poll, user=user)
-        BookClubPollVoteOption.objects.create(vote=vote, option=poll.options.first(), rank=1)
-        return poll
-
-    def test_finalize_with_manager_promotion(  # noqa: PLR0913
-        self, client, user, other_user, book_club, closed_poll_with_suggester, one_per_member_config
-    ):
-        """Test admin can promote suggester to manager during finalization."""
-        client.force_login(user)
-        url = reverse("poll_finalize", kwargs={"book_club_id": book_club.id, "poll_id": closed_poll_with_suggester.id})
-        response = client.post(url, {"grant_manager": "true"})
-
-        assert response.status_code == HTTPStatus.FOUND
-        # Check other_user is now a manager
-        membership = BookClubMembership.objects.get(user=other_user, book_club=book_club)
-        assert membership.is_manager
-
-    def test_finalize_without_manager_promotion(  # noqa: PLR0913
-        self, client, user, other_user, book_club, closed_poll_with_suggester, one_per_member_config
-    ):
-        """Test finalization without grant_manager keeps user as regular member."""
-        client.force_login(user)
-        url = reverse("poll_finalize", kwargs={"book_club_id": book_club.id, "poll_id": closed_poll_with_suggester.id})
-        response = client.post(url)
-
-        assert response.status_code == HTTPStatus.FOUND
-        # Check other_user is still just a member
-        membership = BookClubMembership.objects.get(user=other_user, book_club=book_club)
-        assert not membership.is_manager
-
-    def test_manager_promotion_ignored_for_admin_controlled(  # noqa: PLR0913
-        self, client, user, other_user, book_club, book_club_config, other_membership
-    ):
-        """Test manager promotion is ignored for admin-controlled clubs."""
-        # Configure for ADMIN_CONTROLLED
-        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
-        book_club_config.save()
-
-        # Create a closed poll
-        poll = BookClubPoll.objects.create_poll(
-            book_club=book_club,
-            owned_by_user=user,
-            voting_type=BookClubPoll.VotingType.STANDARD,
-            poll_opens_at=timezone.now() - timedelta(days=2),
-            poll_closes_at=timezone.now() - timedelta(hours=1),
-        )
-        poll.status = BookClubPoll.Status.CLOSED
-        poll.save()
-
-        # Create a book option suggested by other_user
-        suggested_book = Book.objects.create(title="Admin Controlled Book", author="Author")
-        BookClubPollOption.objects.create(poll=poll, book=suggested_book, option_index=0, added_by_user=other_user)
-
-        # Add a vote
-        vote = BookClubPollVote.objects.create(poll=poll, user=user)
-        BookClubPollVoteOption.objects.create(vote=vote, option=poll.options.first(), rank=1)
-
-        client.force_login(user)
-        url = reverse("poll_finalize", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
-        response = client.post(url, {"grant_manager": "true"})
-
-        assert response.status_code == HTTPStatus.FOUND
-        # Check other_user was NOT promoted (ADMIN_CONTROLLED ignores promotion request)
-        membership = BookClubMembership.objects.get(user=other_user, book_club=book_club)
-        assert not membership.is_manager
-
-    def test_manager_promotion_for_pick_x(  # noqa: PLR0913
-        self, client, user, other_user, book_club, book_club_config, other_membership
-    ):
-        """Test manager promotion works for PICK_X suggester type."""
-        # Configure for PICK_X
-        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
-        book_club_config.poll_suggestor_x = 3
-        book_club_config.save()
-
-        # Create a closed poll
-        poll = BookClubPoll.objects.create_poll(
-            book_club=book_club,
-            owned_by_user=user,
-            voting_type=BookClubPoll.VotingType.STANDARD,
-            poll_opens_at=timezone.now() - timedelta(days=2),
-            poll_closes_at=timezone.now() - timedelta(hours=1),
-        )
-        poll.status = BookClubPoll.Status.CLOSED
-        poll.save()
-
-        # Create a book option suggested by other_user
-        suggested_book = Book.objects.create(title="Pick X Book", author="Author")
-        BookClubPollOption.objects.create(poll=poll, book=suggested_book, option_index=0, added_by_user=other_user)
-
-        # Add a vote
-        vote = BookClubPollVote.objects.create(poll=poll, user=user)
-        BookClubPollVoteOption.objects.create(vote=vote, option=poll.options.first(), rank=1)
-
-        client.force_login(user)
-        url = reverse("poll_finalize", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
-        response = client.post(url, {"grant_manager": "true"})
-
-        assert response.status_code == HTTPStatus.FOUND
-        # Check other_user is promoted
-        membership = BookClubMembership.objects.get(user=other_user, book_club=book_club)
-        assert membership.is_manager
 
 
 @pytest.mark.smoke
