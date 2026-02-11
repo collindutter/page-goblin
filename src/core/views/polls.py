@@ -1238,13 +1238,12 @@ def _get_rcv_rounds_data(poll: BookClubPoll) -> dict | None:
     return _build_rcv_template_data(poll, rcv_result)
 
 
-def _get_promotable_suggester_membership(
-    winner: BookClubPollOption | None, book_club: BookClub
-) -> BookClubMembership | None:
-    """Get the membership of the poll winner's suggester if they can be promoted.
+def _get_suggester_membership(winner: BookClubPollOption | None, book_club: BookClub) -> BookClubMembership | None:
+    """Get the membership of the poll winner's suggester for promotion UI.
 
-    Returns the membership only for non-admin-controlled clubs where the winner has a suggester
-    who isn't already a manager or admin. Returns None otherwise.
+    Returns the membership for non-admin-controlled clubs where the winner has a suggester
+    who is still a member. Returns None if no suggester, admin-controlled, or not a member.
+    The template should check is_manager/is_admin to determine button state.
     """
     if not winner or not winner.added_by_user:
         return None
@@ -1254,14 +1253,9 @@ def _get_promotable_suggester_membership(
         return None
 
     try:
-        suggester_membership = BookClubMembership.objects.get(user=winner.added_by_user, book_club=book_club)
+        return BookClubMembership.objects.get(user=winner.added_by_user, book_club=book_club)
     except BookClubMembership.DoesNotExist:
         return None  # Suggester no longer a member
-
-    if suggester_membership.is_admin or suggester_membership.is_manager:
-        return None  # Already promoted
-
-    return suggester_membership
 
 
 @require_GET
@@ -1314,8 +1308,8 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # Calculate winner if poll is closed
     winner = poll.calculate_winner() if poll.is_closed() else None
 
-    # Get promotable suggester membership (only admins can see the promote button)
-    suggester_membership = _get_promotable_suggester_membership(winner, book_club)
+    # Get suggester membership for promotion UI (only admins can promote)
+    suggester_membership = _get_suggester_membership(winner, book_club)
 
     # Calculate vote statistics for closed polls with a winner
     winner_votes = None
