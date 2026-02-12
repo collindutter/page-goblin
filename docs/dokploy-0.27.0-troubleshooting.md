@@ -162,43 +162,108 @@ Updated files:
 
 ---
 
+## Database Verification
+
+The server configuration in the database is **correct**:
+
+```sql
+SELECT serverId, name, ipAddress, port FROM server;
+
+       serverId        |       name       |  ipAddress   | port
+-----------------------+------------------+--------------+------
+ 5gecyObMM-N8wUx9zcBMi | Book Club Prod   | 5.78.77.216  |   22
+ e_ghonTVFf35lR-OfgCbr | Book Club Dev    | 5.78.191.224 |   22
+```
+
+This confirms the bug is in **Dokploy 0.27.0's code**, not data corruption. The SSH URL construction logic is broken:
+
+```
+Correct:  ssh://5.78.77.216:22
+Actual:   ssh:5.78.77.216:225.78.77.216
+Pattern:  ssh: + IP + : + port + IP
+```
+
+**There is no workaround** - this is a compiled code bug.
+
+---
+
+## Temporary Workaround: Manual Deploys
+
+Until Dokploy fixes this, deploy manually on your remote servers:
+
+```bash
+# SSH into remote server
+ssh root@5.78.77.216
+
+# Update services manually
+docker service update --image ghcr.io/collindutter/page-goblin:latest page-goblin-web-<id>
+docker service update --image ghcr.io/collindutter/page-goblin:latest page-goblin-worker-<id>
+docker service update --image ghcr.io/collindutter/page-goblin:latest page-goblin-scheduler-<id>
+```
+
+To find service names:
+```bash
+docker service ls | grep page-goblin
+```
+
+---
+
 ## GitHub Issue to File
 
 ### Title
-SSH URL incorrectly constructed in 0.27.0 - deployments silently fail
+[Bug] SSH URL incorrectly constructed in 0.27.0 - remote deployments silently fail
 
 ### Body
 ```markdown
 ## Description
 After upgrading to 0.27.0, all deployments to remote servers silently fail. The UI shows "deployed successfully" but no deployment actually occurs.
 
-## Root Cause
-The SSH URL is being malformed. In logs:
+## Bug Details
+The SSH URL is being malformed when connecting to remote servers. In Dokploy logs:
+
 ```
 (node:53) [DEP0170] DeprecationWarning: The URL ssh:5.78.77.216:225.78.77.216 is invalid.
 ```
 
-The port number is being concatenated with the IP address:
-- Expected: `ssh://5.78.77.216:22`
-- Actual: `ssh:5.78.77.216:225.78.77.216` (port `22` + IP `5.78.77.216` = `225.78.77.216`)
+The port number is being concatenated with the IP address instead of being used as the port:
+- **Expected:** `ssh://5.78.77.216:22`
+- **Actual:** `ssh:5.78.77.216:225.78.77.216`
+- **Pattern:** `ssh:` + IP + `:` + port + IP
 
-## Server Configuration
-- IP: 5.78.77.216
-- Port: 22
-- Configuration appears correct in Dokploy UI (Settings > Servers)
+This affects all remote servers. The bug is in the URL construction code, not the data.
 
-## Environment
-- Dokploy version: 0.27.0
-- Previous working version: 0.26.x
-- Server: Ubuntu on Hetzner
+## Database Verification
+The server table contains correct data:
+```sql
+SELECT name, ipAddress, port FROM server;
 
-## Additional Errors
+       name       |  ipAddress   | port
+------------------+--------------+------
+ Book Club Prod   | 5.78.77.216  |   22
+ Book Club Dev    | 5.78.191.224 |   22
+```
+
+## Resulting Errors
 All SSH operations fail with:
 - `SSH connection error: Error: Not connected`
 - `SSH connection error: Error: Timed out while waiting for handshake`
 - `Execution error: Error: Unable to exec`
+- `Execution error: Error: Unable to request a pseudo-terminal`
+
+## Environment
+- **Dokploy version:** 0.27.0
+- **Previous working version:** 0.26.x (confirmed working before upgrade)
+- **Server OS:** Ubuntu on Hetzner
+- **Remote server setup:** Standard setup via Dokploy UI
+
+## Reproduction Steps
+1. Upgrade to Dokploy 0.27.0
+2. Attempt to deploy any application to a remote server
+3. Observe "deployed successfully" message but no actual deployment
+4. Check `docker service logs dokploy` for the malformed SSH URL warning
 
 ## Notes
-- Downgrading to 0.26.0 is not possible due to database schema changes (new `member_user.serverIp` column)
-- The SSH URL bug appears to be a string concatenation issue in the remote server connection code
+- Downgrading to 0.26.0 is not possible due to database schema changes (new `member_user.serverIp` column added in 0.27.0)
+- The Dokploy UI shows correct server configuration (IP and port 22)
+- This appears to be a string concatenation bug in the SSH connection code
 ```
