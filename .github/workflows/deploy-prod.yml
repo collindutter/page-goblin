@@ -55,25 +55,30 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
-      - name: Trigger Dokploy deployments
+      - name: Deploy web app
         run: |
-          # Deploy web app
           curl -X POST \
             '${{ secrets.DOKPLOY_URL }}/api/trpc/application.deploy' \
             -H 'accept: application/json' \
             -H 'x-api-key: ${{ secrets.DOKPLOY_API_KEY }}' \
             -H 'Content-Type: application/json' \
             -d '{"json": {"applicationId": "${{ secrets.DOKPLOY_APP_ID }}", "description": "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"}}'
+          echo "Waiting 60s for web app deployment to settle..."
+          sleep 60
 
-          # Deploy dramatiq worker
+      - name: Deploy worker
+        run: |
           curl -X POST \
             '${{ secrets.DOKPLOY_URL }}/api/trpc/application.deploy' \
             -H 'accept: application/json' \
             -H 'x-api-key: ${{ secrets.DOKPLOY_API_KEY }}' \
             -H 'Content-Type: application/json' \
             -d '{"json": {"applicationId": "${{ secrets.DOKPLOY_WORKER_APP_ID }}", "description": "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"}}'
+          echo "Waiting 60s for worker deployment to settle..."
+          sleep 60
 
-          # Deploy scheduler
+      - name: Deploy scheduler
+        run: |
           curl -X POST \
             '${{ secrets.DOKPLOY_URL }}/api/trpc/application.deploy' \
             -H 'accept: application/json' \
