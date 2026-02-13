@@ -208,6 +208,54 @@ docker service ls | grep page-goblin
 
 ---
 
+## Update: 2026-02-13 - Issue Self-Resolved
+
+### What Happened
+After another incident where the dev server became completely unresponsive (100% CPU/disk), we force-rebooted via Hetzner console and investigated the SSH URL issue again.
+
+### Resolution
+The SSH connection issue **resolved itself** after cycling versions:
+1. Attempted downgrade to v0.26.1 → Failed (password auth issue, same as v0.26.0)
+2. Upgraded back to v0.27.0
+3. SSH connections started working again
+
+The malformed URL warning may still appear in logs but is no longer causing connection failures. Possibly:
+- Transient network issue between Dokploy and dev server
+- Some internal state cleared during the version cycling
+- Connection pooling/caching reset
+
+### Additional Finding: Stale Queued Deployments
+When upgrading back to v0.27.0, old deployments (5+ commits behind) triggered automatically. The "Clear deployment queues" action may not fully clear all pending work.
+
+### Recommended Resource Limits for CPX11 (2 vCPU, 2GB RAM)
+
+Configure these in Dokploy → Application → Resources:
+
+| Service | Memory Limit | Memory Reservation | CPU Limit | CPU Reservation |
+|---------|-------------|-------------------|-----------|-----------------|
+| Web (per replica) | 512MB (536870912) | 256MB (268435456) | 1.0 (1000000000) | 0.25 (250000000) |
+| Worker (per replica) | 256MB (268435456) | 128MB (134217728) | 0.5 (500000000) | 0.25 (250000000) |
+| Scheduler | 256MB (268435456) | 128MB (134217728) | 0.5 (500000000) | 0.1 (100000000) |
+| Redis | 64MB (67108864) | 32MB (33554432) | 0.25 (250000000) | 0.1 (100000000) |
+| PostgreSQL | 512MB (536870912) | 128MB (134217728) | 1.0 (1000000000) | 0.25 (250000000) |
+
+Values in parentheses are bytes/nanocpus for Dokploy UI.
+
+### Additional Useful Commands
+
+```bash
+# Get Dokploy container logs (swarm naming)
+docker logs $(docker ps -q -f name=dokploy.1) --tail 200
+
+# Backup Dokploy DB before risky changes
+docker exec <postgres-container> pg_dump -U dokploy dokploy > ~/dokploy_backup_$(date +%Y%m%d).sql
+
+# Check server config in DB
+docker exec <postgres-container> psql -U dokploy -d dokploy -c "SELECT * FROM server;"
+```
+
+---
+
 ## GitHub Issue to File
 
 ### Title
