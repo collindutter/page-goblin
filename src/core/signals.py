@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
-from allauth.account.signals import user_signed_up
+from allauth.account.signals import user_logged_in, user_signed_up
 from django.contrib.auth.models import Group
 from django.db.models import Q
 from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
@@ -225,6 +225,37 @@ def track_user_signup(
             "user_signed_up",
             properties={
                 "signup_method": "email",
+                "$set": {"email": user.email, "name": user.get_full_name()},
+            },
+        )
+
+
+@receiver(user_logged_in)
+def track_user_login(
+    sender: type,  # noqa: ARG001
+    request: HttpRequest,  # noqa: ARG001
+    user: User,
+    **kwargs: Any,  # noqa: ANN401, ARG001
+) -> None:
+    """Track user login in PostHog and update person properties.
+
+    Args:
+        sender: The sender class.
+        request: The HTTP request.
+        user: The user who logged in.
+        **kwargs: Additional signal arguments.
+    """
+    import posthog  # noqa: PLC0415
+
+    if posthog.disabled:
+        return
+
+    with posthog.new_context():
+        posthog.identify_context(str(user.id))
+        posthog.capture(
+            "user_logged_in",
+            properties={
+                "$set": {"email": user.email, "name": user.get_full_name()},
             },
         )
 
