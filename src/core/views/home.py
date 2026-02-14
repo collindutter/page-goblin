@@ -355,6 +355,7 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
                             for field in ["username", "first_name", "last_name", "goodreads_profile", "profile_picture"]
                             if form.cleaned_data.get(field) or form.cleaned_data.get(f"remove_{field}")
                         ],
+                        "$set": {"email": request.user.email, "name": request.user.get_full_name()},
                     },
                 )
 
