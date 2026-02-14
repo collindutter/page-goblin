@@ -8,7 +8,7 @@ WORKDIR $APP_DIR
 
 # Install system dependencies
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends sudo curl git ca-certificates procps && \
+    apt-get install -y --no-install-recommends curl git ca-certificates procps && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Common environment setup
@@ -18,9 +18,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 # Install Node.js
-RUN curl -fsSL https://deb.nodesource.com/setup_23.x -o nodesource_setup.sh
-RUN sudo -E bash nodesource_setup.sh
-RUN sudo apt-get install -y nodejs npm
+RUN curl -fsSL https://deb.nodesource.com/setup_23.x -o nodesource_setup.sh && \
+    bash nodesource_setup.sh && \
+    apt-get install -y --no-install-recommends nodejs npm && \
+    rm nodesource_setup.sh
 
 # Install UV
 ENV UV_INSTALL_DIR="/usr/local/bin/" \
@@ -40,14 +41,20 @@ RUN uv python install 3.12
 COPY package.json package-lock.json ./
 RUN npm ci
 
-RUN ls node_modules
-
 # Copy python dependencies and install them
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen
+RUN uv sync --frozen --no-dev
 
 # Copy the rest of the source code
 COPY . $APP_DIR
+
+# Compile static assets at build time
+RUN ./node_modules/.bin/tailwindcss -i src/css/input.css -o ./src/static/src/output.css --minify
+RUN ./.venv/bin/python src/manage.py compress --force
+RUN ./.venv/bin/python src/manage.py collectstatic --noinput
+
+# Remove node_modules (no longer needed at runtime)
+RUN rm -rf node_modules
 
 # Copy entrypoint script and make it executable
 COPY entrypoint.sh /entrypoint.sh
@@ -65,14 +72,11 @@ WORKDIR $APP_DIR
 RUN groupadd --system --gid 1000 appgroup \
     && useradd --system --uid 1000 --gid appgroup appuser
 
-# Install runtime dependencies including Node.js for Tailwind CSS compilation
+# Install runtime dependencies
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     ca-certificates procps curl && \
-    curl -fsSL https://deb.nodesource.com/setup_23.x | bash - && \
-    apt-get install -y --no-install-recommends nodejs && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
-
 
 # Git commit SHA for version tracking (passed at build time)
 ARG GIT_COMMIT_SHA=unknown
@@ -92,8 +96,6 @@ RUN chown -R appuser:appgroup /app/staticfiles /app/media
 
 # Switch to non-root user
 USER appuser
-
-RUN source .venv/bin/activate
 
 ENTRYPOINT ["/entrypoint.sh"]
 
