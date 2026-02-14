@@ -224,6 +224,14 @@ The malformed URL warning may still appear in logs but is no longer causing conn
 - Some internal state cleared during the version cycling
 - Connection pooling/caching reset
 
+### Issue: Traefik Missing After Reboot (521 Error)
+
+If you get a Cloudflare 521 error after a server reboot:
+
+1. Check if Traefik is running: `docker service ls | grep traefik`
+2. If missing, go to **Dokploy UI → Servers → [Your Server] → "Setup Server"**
+3. This redeploys Traefik and restores routing
+
 ### Additional Finding: Stale Queued Deployments
 When upgrading back to v0.27.0, old deployments (5+ commits behind) triggered automatically. The "Clear deployment queues" action may not fully clear all pending work.
 
