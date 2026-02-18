@@ -6,7 +6,7 @@
 {% if attrs.name %}name="{{ attrs.name }}"{% endif %}
 {% if attrs.type %}type="{{ attrs.type }}"{% endif %}
 {% if attrs.value %}value="{{ attrs.value }}"{% endif %}
-{% if "entrance" in attrs.tags %}data-attr:disabled="$submitting"{% endif %}
+{% if "login" in attrs.tags %}data-attr:disabled="$submitting"{% endif %}
 class="{% block class %}
     btn
     {% if "link" in attrs.tags %}btn-link
@@ -23,7 +23,7 @@ class="{% block class %}
     {% endif %}
     {% endif %}
 
-{% if "entrance" in attrs.tags %}<span data-show="$submitting" class="loading loading-spinner"></span>{% endif %}
+{% if "login" in attrs.tags %}<span data-show="$submitting" class="loading loading-spinner"></span>{% endif %}
 {% if not "tool" in attrs.tags %}
   {% slot %}{% endslot %}
 {% endif %}
