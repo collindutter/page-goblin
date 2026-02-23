@@ -18,8 +18,8 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
-    "@fortawesome/fontawesome-free": "^7.1.0",
-    "@tailwindcss/cli": "^4.1.18",
+    "@fortawesome/fontawesome-free": "^7.2.0",
+    "@tailwindcss/cli": "^4.2.1",
     "daisyui": "^5.5.18",
     "tailwindcss": "^4.1.16"
   },
