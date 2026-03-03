@@ -628,11 +628,16 @@ class BookClub(TimestampedModel):
         (i.e., the "previous" book that would become "two books ago"). Returns None
         if no such book exists or if the book's meeting already passed + 1 day.
 
+        Side effect: Closes any stale previous book entries whose grace period has expired.
+
         Returns:
             The book whose ratings will close, or None.
         """
         if not self.current_book_id:
             return None
+
+        # Close any stale entries first (lazy closure)
+        self.close_stale_previous_book_entries()
 
         entry = (
             self.current_book_history.filter(closed_at__isnull=True)
@@ -650,6 +655,44 @@ class BookClub(TimestampedModel):
             return None
 
         return entry.book
+
+    def close_stale_previous_book_entries(self) -> int:
+        """Close previous book entries whose grace period has expired.
+
+        This handles the "lazy closure" of previous books that should have been
+        closed when their rating window ended. A previous book is stale if its
+        most recent meeting has passed + 1 day.
+
+        Books without meetings are NOT auto-closed - they remain as "previous"
+        until a new current book is set.
+
+        Returns:
+            Number of entries closed.
+        """
+        if not self.current_book_id:
+            return 0
+
+        # Find entries that are open but NOT the current book (i.e., "previous" books)
+        stale_entries = (
+            self.current_book_history.filter(closed_at__isnull=True)
+            .exclude(book_id=self.current_book_id)
+            .select_related("book")
+        )
+
+        closed_count = 0
+        now = timezone.now()
+        meeting_cutoff = now - timedelta(days=1)
+
+        for entry in stale_entries:
+            most_recent_meeting = self.meetings.filter(book=entry.book).order_by("-meeting_at").first()
+
+            # Only close if there's a meeting that passed + 1 day
+            if most_recent_meeting and most_recent_meeting.meeting_at < meeting_cutoff:
+                entry.closed_at = now
+                entry.save(update_fields=["closed_at"])
+                closed_count += 1
+
+        return closed_count
 
     def set_current_book(
         self,
@@ -803,6 +846,9 @@ class BookClub(TimestampedModel):
                 - average_rating: Average of all ratings normalized to current scale (None if no ratings)
                 - max_rating_value: Maximum rating value based on current club scale (5 or 10)
         """
+        # Close any stale previous book entries so they appear in history
+        self.close_stale_previous_book_entries()
+
         # Get current scale from configuration
         config = self.get_configuration()
         current_scale = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR

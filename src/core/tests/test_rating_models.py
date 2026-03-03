@@ -367,6 +367,122 @@ class TestGetBookPendingRatingClosure:
 
 
 # ============================================================================
+# close_stale_previous_book_entries Tests
+# ============================================================================
+
+
+@pytest.mark.smoke
+class TestCloseStaleBookEntries:
+    """Tests for BookClub.close_stale_previous_book_entries()."""
+
+    def test_closes_entry_when_meeting_passed_plus_one_day(self, book_club, book, second_book, user):
+        """Test that entry is closed when meeting passed + 1 day."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # Create meeting that happened 2 days ago
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() - timedelta(days=2),
+            meeting_location="Test Location",
+        )
+
+        # Entry should still be open before closure
+        entry = book_club.current_book_history.get(book=book)
+        assert entry.closed_at is None
+
+        # Run closure
+        closed_count = book_club.close_stale_previous_book_entries()
+
+        # Entry should now be closed
+        entry.refresh_from_db()
+        assert closed_count == 1
+        assert entry.closed_at is not None
+
+    def test_does_not_close_entry_during_grace_period(self, book_club, book, second_book, user):
+        """Test that entry is NOT closed if meeting was < 1 day ago."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # Create meeting that happened 12 hours ago
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() - timedelta(hours=12),
+            meeting_location="Test Location",
+        )
+
+        closed_count = book_club.close_stale_previous_book_entries()
+
+        entry = book_club.current_book_history.get(book=book)
+        assert closed_count == 0
+        assert entry.closed_at is None
+
+    def test_does_not_close_entry_with_upcoming_meeting(self, book_club, book, second_book, user):
+        """Test that entry is NOT closed if meeting is upcoming."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # Create upcoming meeting
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() + timedelta(days=5),
+            meeting_location="Test Location",
+        )
+
+        closed_count = book_club.close_stale_previous_book_entries()
+
+        entry = book_club.current_book_history.get(book=book)
+        assert closed_count == 0
+        assert entry.closed_at is None
+
+    def test_does_not_close_entry_without_meeting(self, book_club, book, second_book, user):
+        """Test that entry without a meeting is NOT auto-closed."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # No meeting for book - should stay open indefinitely
+        closed_count = book_club.close_stale_previous_book_entries()
+
+        entry = book_club.current_book_history.get(book=book)
+        assert closed_count == 0
+        assert entry.closed_at is None
+
+    def test_returns_zero_when_no_current_book(self, book_club):
+        """Test that 0 is returned when there's no current book."""
+        assert book_club.close_stale_previous_book_entries() == 0
+
+    def test_book_appears_in_reading_history_after_closure(self, book_club, book, second_book, user):
+        """Test that a closed stale book appears in reading history."""
+        book_club.set_current_book(book, user)
+        book_club.set_current_book(second_book, user)
+
+        # Before closure with no meeting: book should NOT be in reading history
+        # (temporarily avoid triggering closure by checking directly)
+        history_entries = book_club.current_book_history.filter(closed_at__isnull=False)
+        assert history_entries.count() == 0
+
+        # Create meeting 2 days ago
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=timezone.now() - timedelta(days=2),
+            meeting_location="Test Location",
+        )
+
+        # get_reading_history now triggers closure automatically
+        history = book_club.get_reading_history()
+        assert len(history) == 1
+        assert history[0]["book"] == book
+
+
+# ============================================================================
 # get_reading_history Tests
 # ============================================================================
 
