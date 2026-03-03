@@ -49,9 +49,9 @@
             >
             <thead>
                 <tr>
-                    <th class="sticky top-0 left-0 bg-base-100">Time</th>
+                    <th class="sticky top-0 left-0 z-20 bg-base-100">Time</th>
                     {% for date in unique_dates %}
-                        <th class="sticky top-0 text-center whitespace-nowrap bg-base-100">
+                        <th class="sticky top-0 z-10 text-center whitespace-nowrap bg-base-100">
                             {% if is_accepting_availability %}
                                 <button type="button"
                                         data-date="{{ date|date:'Y-m-d' }}"
@@ -69,7 +69,7 @@
             <tbody>
                 {% for time in unique_times %}
                     <tr>
-                        <td class="sticky left-0 font-semibold whitespace-nowrap bg-base-100">
+                        <td class="sticky left-0 z-10 font-semibold whitespace-nowrap bg-base-100">
                             {% if is_accepting_availability %}
                                 <button type="button"
                                         data-time="{{ time|date:'H:i' }}"
