@@ -45,11 +45,11 @@ class ReminderCounts:
         return self.suggestion + self.poll + self.proposal + self.meeting + self.rate_book
 
 
-# Notification windows (with buffer for scan interval)
-SUGGESTION_REMINDER_WINDOW = timedelta(hours=2, minutes=15)
-POLL_REMINDER_WINDOW = timedelta(hours=2, minutes=15)
-PROPOSAL_REMINDER_WINDOW = timedelta(hours=2, minutes=15)
-MEETING_REMINDER_WINDOW = timedelta(days=1, minutes=15)
+# Notification windows
+SUGGESTION_REMINDER_WINDOW = timedelta(hours=2)
+POLL_REMINDER_WINDOW = timedelta(hours=2)
+PROPOSAL_REMINDER_WINDOW = timedelta(hours=2)
+MEETING_REMINDER_WINDOW = timedelta(days=1)
 
 
 class Command(BaseCommand):
