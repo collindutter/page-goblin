@@ -63,6 +63,29 @@ def _format_meeting_time_with_tz(meeting_at: datetime, tz_name: str) -> str:
     return f"{local_dt.strftime('%I:%M %p').lstrip('0')} {tz_abbrev}"
 
 
+def _get_meeting_day_label(meeting_at: datetime, tz_name: str) -> str:
+    """Determine whether the meeting is 'Today' or 'Tomorrow' relative to the meeting's timezone.
+
+    Args:
+        meeting_at: The UTC datetime of the meeting.
+        tz_name: IANA timezone name (e.g., 'America/Los_Angeles').
+
+    Returns:
+        'Today' if the meeting is on the current date, otherwise 'Tomorrow'.
+    """
+    try:
+        tz = zoneinfo.ZoneInfo(tz_name)
+    except (KeyError, ValueError):
+        tz = zoneinfo.ZoneInfo("UTC")
+
+    local_meeting = meeting_at.astimezone(tz)
+    local_now = timezone.now().astimezone(tz)
+
+    if local_meeting.date() == local_now.date():
+        return "Today"
+    return "Tomorrow"
+
+
 def _format_meeting_date_with_tz(meeting_at: datetime, tz_name: str) -> str:
     """Format meeting date and time in the scheduler's timezone with abbreviation.
 
@@ -232,26 +255,28 @@ def _meeting_scheduled(context: dict[str, Any]) -> NotificationMessage:
 
 
 def _meeting_reminder(context: dict[str, Any]) -> NotificationMessage:
-    """Reminder: meeting is tomorrow."""
+    """Reminder: meeting is today or tomorrow."""
     meeting: Meeting = context["meeting"]
     book_club: BookClub = context["book_club"]
     meeting_time = _format_meeting_time_with_tz(meeting.meeting_at, meeting.timezone)
+    day_label = _get_meeting_day_label(meeting.meeting_at, meeting.timezone)
     return NotificationMessage(
-        title=f"Meeting Tomorrow - {book_club.name}",
-        body=f"Reminder: Your book club meets tomorrow at {meeting_time}",
+        title=f"Meeting {day_label} - {book_club.name}",
+        body=f"Reminder: Your book club meets {day_label.lower()} at {meeting_time}",
         url=f"/book-clubs/{book_club.id}/meetings/",
     )
 
 
 def _rate_book_before_meeting(context: dict[str, Any]) -> NotificationMessage:
-    """Reminder: rate the book before tomorrow's meeting."""
+    """Reminder: rate the book before the upcoming meeting."""
     meeting: Meeting = context["meeting"]
     book_club: BookClub = context["book_club"]
     book: Book = meeting.book
     meeting_time = _format_meeting_time_with_tz(meeting.meeting_at, meeting.timezone)
+    day_label = _get_meeting_day_label(meeting.meeting_at, meeting.timezone)
     return NotificationMessage(
         title=f"Rate {book.title} - {book_club.name}",
-        body=f"Don't forget to rate the book before tomorrow's meeting at {meeting_time}",
+        body=f"Don't forget to rate the book before {day_label.lower()}'s meeting at {meeting_time}",
         url=f"/book-clubs/{book_club.id}/books/{book.id}/",
     )
 

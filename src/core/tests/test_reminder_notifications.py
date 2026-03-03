@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import zoneinfo
+from datetime import datetime, timedelta
 from datetime import time as dt_time
-from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -21,6 +22,7 @@ from core.models import (
     MeetingProposal,
 )
 from core.notifications import NotificationType
+from core.notifications.messages import get_message
 from core.notifications.models import SentReminderRecord
 
 
@@ -845,3 +847,75 @@ class TestTimeChangeSignalHandlers:
             poll.save(update_fields=["poll_opens_at"])
 
         mock_notify.assert_not_called()
+
+
+class TestMeetingReminderMessageContent:
+    """Tests for meeting reminder message 'today' vs 'tomorrow' wording."""
+
+    FROZEN_NOW = datetime(2025, 6, 15, 10, 0, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
+
+    @pytest.mark.django_db
+    def test_meeting_reminder_says_today_when_meeting_is_today(self, book_club, user, book):
+        """Meeting later today should produce 'Today' in title and body."""
+        meeting_at = datetime(2025, 6, 15, 19, 0, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
+        meeting = Meeting.objects.create(
+            book_club=book_club,
+            in_charge_user=user,
+            book=book,
+            meeting_at=meeting_at,
+            meeting_location="Test Location",
+            timezone="UTC",
+        )
+        with patch("core.notifications.messages.timezone.now", return_value=self.FROZEN_NOW):
+            msg = get_message(NotificationType.MEETING_REMINDER, {"meeting": meeting, "book_club": book_club})
+        assert "Today" in msg.title
+        assert "today" in msg.body
+
+    @pytest.mark.django_db
+    def test_meeting_reminder_says_tomorrow_when_meeting_is_tomorrow(self, book_club, user, book):
+        """Meeting tomorrow should produce 'Tomorrow' in title and body."""
+        meeting_at = datetime(2025, 6, 16, 19, 0, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
+        meeting = Meeting.objects.create(
+            book_club=book_club,
+            in_charge_user=user,
+            book=book,
+            meeting_at=meeting_at,
+            meeting_location="Test Location",
+            timezone="UTC",
+        )
+        with patch("core.notifications.messages.timezone.now", return_value=self.FROZEN_NOW):
+            msg = get_message(NotificationType.MEETING_REMINDER, {"meeting": meeting, "book_club": book_club})
+        assert "Tomorrow" in msg.title
+        assert "tomorrow" in msg.body
+
+    @pytest.mark.django_db
+    def test_rate_book_says_today_when_meeting_is_today(self, book_club, user, book):
+        """Rate book reminder for today's meeting should say 'today's meeting'."""
+        meeting_at = datetime(2025, 6, 15, 19, 0, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
+        meeting = Meeting.objects.create(
+            book_club=book_club,
+            in_charge_user=user,
+            book=book,
+            meeting_at=meeting_at,
+            meeting_location="Test Location",
+            timezone="UTC",
+        )
+        with patch("core.notifications.messages.timezone.now", return_value=self.FROZEN_NOW):
+            msg = get_message(NotificationType.RATE_BOOK_BEFORE_MEETING, {"meeting": meeting, "book_club": book_club})
+        assert "today's meeting" in msg.body
+
+    @pytest.mark.django_db
+    def test_rate_book_says_tomorrow_when_meeting_is_tomorrow(self, book_club, user, book):
+        """Rate book reminder for tomorrow's meeting should say 'tomorrow's meeting'."""
+        meeting_at = datetime(2025, 6, 16, 19, 0, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
+        meeting = Meeting.objects.create(
+            book_club=book_club,
+            in_charge_user=user,
+            book=book,
+            meeting_at=meeting_at,
+            meeting_location="Test Location",
+            timezone="UTC",
+        )
+        with patch("core.notifications.messages.timezone.now", return_value=self.FROZEN_NOW):
+            msg = get_message(NotificationType.RATE_BOOK_BEFORE_MEETING, {"meeting": meeting, "book_club": book_club})
+        assert "tomorrow's meeting" in msg.body
