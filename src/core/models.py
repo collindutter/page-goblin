@@ -2750,6 +2750,13 @@ class BookClubConfiguration(TimestampedModel):
         validators=[MinValueValidator(1)],
         help_text="Maximum number of dates that can be selected in meeting proposals",
     )
+    show_ratings_before_closed = models.BooleanField(
+        default=False,
+        help_text=(
+            "When enabled, members can see others' ratings immediately after rating. "
+            "When disabled, ratings are hidden until the book closes or meeting occurs."
+        ),
+    )
 
     def __str__(self) -> str:
         """Return string representation."""
@@ -2834,6 +2841,36 @@ class BookClubConfiguration(TimestampedModel):
                 f"{self.suggestor_permission_y} most recent books (including current)"
             )
         return "Unknown suggester permission type"
+
+    def are_ratings_visible_for_book(self, book: Book) -> bool:
+        """Check if ratings should be visible for a given book.
+
+        When show_ratings_before_closed is True, visibility is handled by the view
+        (ratings shown once user rates). When False, ratings are hidden until:
+        - The book has closed_at set in history, OR
+        - A meeting for the book has occurred
+
+        Args:
+            book: The book to check visibility for.
+
+        Returns:
+            True if ratings should be visible to all members.
+        """
+        if self.show_ratings_before_closed:
+            return True  # Old behavior - let view handle user-rated logic
+
+        # Check if book is closed
+        if self.book_club.current_book_history.filter(
+            book=book,
+            closed_at__isnull=False,
+        ).exists():
+            return True
+
+        # Check if meeting has occurred
+        return self.book_club.meetings.filter(
+            book=book,
+            meeting_at__lt=timezone.now(),
+        ).exists()
 
     def enable_rotation(self, enabled_by: User) -> BookClubRotation:
         """Enable the rotation feature and create the initial rotation.

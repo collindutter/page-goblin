@@ -27,12 +27,12 @@
         {% endif %}
         <div class="flex flex-col gap-3">
             <h2 class="heading-subsection">Member Ratings</h2>
-            {% if not user_has_rated and is_ratable %}
-                {# Spoiler protection: User hasn't rated yet #}
+            {% if not ratings_visible %}
+                {# Spoiler protection: Ratings hidden until book closes or meeting occurs #}
                 <div class="p-4 rounded-lg border bg-warning/10 border-warning/30">
                     <div class="flex gap-2 items-center">
                         <i class="fa-solid fa-eye-slash fa-lg text-warning"></i>
-                        <span class="text-sm">Rate this book to see what others thought</span>
+                        <span class="text-sm">Ratings are hidden until the book closes or the meeting occurs</span>
                     </div>
                 </div>
             {% elif average_rating %}
@@ -99,9 +99,9 @@
             {% endif %}
             <div>
                 <h3 class="mb-2 text-sm font-semibold opacity-80">All Ratings</h3>
-                {% if not user_has_rated and is_ratable %}
+                {% if not ratings_visible %}
                     {# Spoiler protection: Hide individual ratings #}
-                    <p class="text-sm opacity-70">Rate this book to see individual ratings</p>
+                    <p class="text-sm opacity-70">Ratings are hidden until the book closes or the meeting occurs</p>
                 {% elif all_ratings %}
                     <ul class="shadow list bg-base-100 rounded-box">
                         {% for rating in all_ratings %}

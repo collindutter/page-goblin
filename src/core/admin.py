@@ -138,8 +138,14 @@ class MembershipStatusHistoryAdmin(admin.ModelAdmin):
 class BookClubConfigurationAdmin(admin.ModelAdmin):
     """Admin interface for BookClubConfiguration model."""
 
-    list_display = ["book_club", "voting_permission_type", "poll_suggestor_type", "rotation_enabled"]
-    list_filter = ["voting_permission_type", "poll_suggestor_type", "rotation_enabled"]
+    list_display = [
+        "book_club",
+        "voting_permission_type",
+        "poll_suggestor_type",
+        "rotation_enabled",
+        "show_ratings_before_closed",
+    ]
+    list_filter = ["voting_permission_type", "poll_suggestor_type", "rotation_enabled", "show_ratings_before_closed"]
     search_fields = ["book_club__name"]
     autocomplete_fields = ["book_club"]
     readonly_fields = ["created_at", "updated_at"]
@@ -161,6 +167,12 @@ class BookClubConfigurationAdmin(admin.ModelAdmin):
             "Poll Suggesters",
             {
                 "fields": ["poll_suggestor_type", "poll_suggestor_x"],
+            },
+        ),
+        (
+            "Rating Settings",
+            {
+                "fields": ["rating_scale_type", "show_ratings_before_closed"],
             },
         ),
         (

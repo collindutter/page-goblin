@@ -1051,13 +1051,24 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     # Check if this book can be rated (current book, has meeting, or recently current)
     is_ratable = book_club.can_rate_book(book)
 
-    # Apply spoiler protection: only hide ratings if book is ratable AND user hasn't rated
-    if user_has_rated or not is_ratable:
+    # Check configuration-based visibility (book closed or meeting occurred)
+    config = book_club.get_configuration()
+    config_allows_visibility = config.are_ratings_visible_for_book(book) if config else True
+
+    # Determine if ratings are visible based on configuration and user status
+    # - If config allows (book closed or meeting occurred), show ratings
+    # - If show_ratings_before_closed is enabled AND user has rated, show ratings
+    # - Otherwise hide ratings
+    ratings_visible = config_allows_visibility or (
+        config and config.show_ratings_before_closed and (user_has_rated or not is_ratable)
+    )
+
+    if ratings_visible:
         visible_all_ratings = all_ratings
         visible_average_rating = average_rating
         visible_ratings_count = len(ratings_with_values)
     else:
-        # Book is open for rating, user hasn't rated - hide for spoiler protection
+        # Hide ratings - spoiler protection
         visible_all_ratings = []
         visible_average_rating = None
         visible_ratings_count = 0
@@ -1106,6 +1117,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "back_text": back_text,
             "is_admin": membership.is_admin,
             "is_ratable": is_ratable,
+            "ratings_visible": ratings_visible,
             "meetings": meetings,
             "all_ratings": visible_all_ratings,
             "average_rating": visible_average_rating,
@@ -1297,6 +1309,7 @@ def _create_config_forms(
         initial={
             "rotation_enabled": config.rotation_enabled,
             "rating_scale_type": str(config.rating_scale_type) if config.rating_scale_type else "",
+            "show_ratings_before_closed": config.show_ratings_before_closed,
         }
     )
     return metadata_form, voting_polls_form, preferences_form
@@ -1414,6 +1427,7 @@ def _handle_preferences_form_submission(
     if preferences_form.is_valid():
         rotation_enabled = preferences_form.cleaned_data.get("rotation_enabled", False)
         config.rating_scale_type = preferences_form.cleaned_data["rating_scale_type"]
+        config.show_ratings_before_closed = preferences_form.cleaned_data.get("show_ratings_before_closed", False)
 
         # Handle rotation enable/disable
         if rotation_enabled and not config.rotation_enabled:

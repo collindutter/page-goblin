@@ -76,6 +76,22 @@
                     <span class="text-sm">Changing the rating scale affects new ratings only. Existing ratings will display with their original scale (e.g., "4.5/5" or "8/10").</span>
                 </div>
             </div>
+            {# Show Ratings Before Closed Checkbox #}
+            <div class="form-control">
+                <label class="label">
+                    <span class="font-semibold label-text">{{ preferences_form.show_ratings_before_closed.label }}</span>
+                </label>
+                <label class="flex gap-3 items-center cursor-pointer">
+                    {{ preferences_form.show_ratings_before_closed }}
+                    <span class="label-text">Show others' ratings immediately after rating</span>
+                </label>
+                <p class="mt-1 text-sm opacity-70">
+                    When disabled, members can still submit their own rating but won't see others' ratings until the book closes or the meeting occurs.
+                </p>
+                {% if preferences_form.show_ratings_before_closed.errors %}
+                    <div class="break-words validator-hint" role="alert">{{ preferences_form.show_ratings_before_closed.errors.0 }}</div>
+                {% endif %}
+            </div>
             {# Form-level errors #}
             {% if preferences_form.non_field_errors %}
                 <div class="alert alert-error">
@@ -138,6 +154,26 @@
                         </div>
                     {% endif %}
                 {% endfor %}
+            </div>
+            {# Show Ratings Before Closed - Readonly #}
+            <div class="form-control">
+                <label class="label">
+                    <span class="font-semibold label-text">{{ preferences_form.show_ratings_before_closed.label }}</span>
+                </label>
+                <p class="text-base">
+                    {% if preferences_form.show_ratings_before_closed.value %}
+                        Enabled
+                    {% else %}
+                        Disabled
+                    {% endif %}
+                </p>
+                <p class="mt-1 text-sm opacity-70">
+                    {% if preferences_form.show_ratings_before_closed.value %}
+                        Members can see others' ratings immediately after submitting their own rating.
+                    {% else %}
+                        Members can't see others' ratings until the book closes or the meeting occurs.
+                    {% endif %}
+                </p>
             </div>
         </div>
     {% endif %}

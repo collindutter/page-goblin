@@ -1686,7 +1686,7 @@ class VotingPollsConfigForm(forms.Form):
 
 
 class PreferencesConfigForm(forms.Form):
-    """Form for configuring book club preferences (rotation and rating scale)."""
+    """Form for configuring book club preferences (rotation, rating scale, and visibility)."""
 
     rotation_enabled = forms.BooleanField(
         required=False,
@@ -1701,6 +1701,12 @@ class PreferencesConfigForm(forms.Form):
         error_messages={"required": "Rating scale type is required."},
         widget=forms.RadioSelect(),
         help_text="Choose the rating scale members will use for book ratings",
+    )
+    show_ratings_before_closed = forms.BooleanField(
+        required=False,
+        label="Show Ratings Before Book Closes",
+        widget=forms.CheckboxInput(attrs={}),
+        help_text="When enabled, members can see others' ratings immediately after submitting their own rating",
     )
 
 
