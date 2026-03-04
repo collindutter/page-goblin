@@ -62,7 +62,7 @@ def _get_user_clubs_ordered(user: User) -> list[BookClub]:
         .prefetch_related(
             Prefetch(
                 "memberships",
-                queryset=BookClubMembership.objects.filter(user=user),
+                queryset=BookClubMembership.objects.filter(user=user).select_related("role"),
             )
         )
     )
