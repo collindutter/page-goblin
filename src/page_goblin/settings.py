@@ -188,11 +188,7 @@ DATABASES = {
 if "ENGINE" in DATABASES["default"] and "postgresql" in DATABASES["default"]["ENGINE"]:
     if "OPTIONS" not in DATABASES["default"]:
         DATABASES["default"]["OPTIONS"] = {}
-    DATABASES["default"]["OPTIONS"]["pool"] = {
-        "min_size": 2,
-        "max_size": 10,
-        "timeout": 5,  # Fail fast instead of blocking 30s
-    }
+    DATABASES["default"]["OPTIONS"]["pool"] = True
 
 
 # Password validation
