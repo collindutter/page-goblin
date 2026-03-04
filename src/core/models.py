@@ -4543,6 +4543,39 @@ class BookClubPoll(TimestampedModel):
             for to_option_id, voter_ids in transfer_counts.items()
         ]
 
+    def _calculate_borda_points(
+        self,
+        votes: list[BookClubPollVote],
+        options_to_score: set[BookClubPollOption],
+    ) -> tuple[dict[BookClubPollOption, int], dict[BookClubPollOption, dict[int, int]]]:
+        """Calculate Borda-style points for tied options.
+
+        Points are calculated as: N points for 1st choice, N-1 for 2nd, etc.
+        where N is the total number of options in the poll (not just remaining ones).
+
+        Args:
+            votes: All votes in the poll.
+            options_to_score: Options to calculate points for.
+
+        Returns:
+            Tuple of (option -> total_points, option -> {rank: count}).
+        """
+        total_books = self.options.count()
+
+        points: dict[BookClubPollOption, int] = dict.fromkeys(options_to_score, 0)
+        rank_breakdown: dict[BookClubPollOption, dict[int, int]] = {opt: {} for opt in options_to_score}
+
+        for vote in votes:
+            ranked_options = vote.vote_options.filter(option__in=options_to_score).select_related("option")
+            for vote_option in ranked_options:
+                rank = vote_option.rank
+                option = vote_option.option
+                points_for_rank = total_books - rank + 1  # 1st = N, 2nd = N-1, etc.
+                points[option] += points_for_rank
+                rank_breakdown[option][rank] = rank_breakdown[option].get(rank, 0) + 1
+
+        return points, rank_breakdown
+
     def select_random_suggesters(self, selected_by: User) -> list[User]:
         """Randomly select members to suggest books for this poll (PICK_X type).
 
