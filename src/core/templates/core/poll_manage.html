@@ -14,7 +14,7 @@
             {% if poll.is_active %}
                 {# Show dropdown with both options for ACTIVE polls #}
                 <details class="dropdown dropdown-end">
-                    <summary class="btn btn-ghost btn-sm" title="Duplicate Book Poll">
+                    <summary class="btn btn-outline btn-sm" title="Duplicate Book Poll">
                         <i class="fa-regular fa-copy fa-lg"></i>
                     </summary>
                     <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
@@ -31,7 +31,7 @@
             {% else %}
                 {# Show simple icon link for non-ACTIVE polls #}
                 <a href="{% url 'poll_create' book_club.id %}?duplicate={{ poll.id }}"
-                   class="btn btn-ghost btn-sm"
+                   class="btn btn-outline btn-sm"
                    title="Duplicate Book Poll">
                     <i class="fa-regular fa-copy fa-lg"></i>
                 </a>

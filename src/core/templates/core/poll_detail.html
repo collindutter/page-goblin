@@ -14,7 +14,7 @@
             <c-share-button share_text='Poll: "{{ poll.display_title|default:"Book Poll" }}"&#10;Vote for the next book in {{ book_club.name }}!' share_url="{{ request.build_absolute_uri }}" />
             {% if not poll.is_canceled and not poll.is_closed and can_manage %}
                 <a href="{% url 'poll_manage' book_club.id poll.id %}"
-                   class="btn btn-ghost btn-sm"
+                   class="btn btn-outline btn-sm"
                    title="Manage Book Poll">
                     <i class="fa-solid fa-gear fa-lg"></i>
                     <span class="hidden sm:inline">Manage</span>

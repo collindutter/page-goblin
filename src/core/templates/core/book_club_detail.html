@@ -9,7 +9,7 @@
                 <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="{{ book_club.name }}" />
             {% endif %}
             <a href="{% url 'book_club_config' book_club.id %}"
-               class="btn btn-ghost btn-sm"
+               class="btn btn-outline btn-sm"
                title="Configuration">
                 <i class="fa-solid fa-gear fa-lg"></i>
             </a>

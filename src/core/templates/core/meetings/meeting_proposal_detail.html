@@ -8,7 +8,7 @@
             <c-share-button share_text='Meeting Proposal: "{{ proposal.title }}"&#10;Mark your availability for {{ book_club.name }}&#39;s upcoming meeting!' share_url="{{ request.build_absolute_uri }}" />
             {% if can_manage and proposal.status in 'draft,open' %}
                 <a href="{% url 'meeting_proposal_manage' book_club.id proposal.id %}"
-                   class="btn btn-ghost btn-sm"
+                   class="btn btn-outline btn-sm"
                    title="Manage Proposal">
                     <i class="fa-solid fa-gear fa-lg"></i>
                     <span class="hidden sm:inline">Manage</span>
