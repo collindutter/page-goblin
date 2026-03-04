@@ -625,6 +625,9 @@ def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_i
     if selection_mode == "manual" and len(selected_member_ids) > 0:
         books_per_member = math.ceil(num_requested / len(selected_member_ids))
 
+    # Serialize eligible members for wheel JavaScript
+    eligible_members_json = json.dumps([{"id": str(m.id), "username": m.username} for m in eligible_members])
+
     # GET request - show selection page
     return TemplateResponse(
         request,
@@ -643,6 +646,7 @@ def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_i
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
             "books_per_member": books_per_member,
+            "eligible_members_json": eligible_members_json,
         },
     )
 

@@ -130,11 +130,18 @@
                             </div>
                         </div>
                     </div>
-                    <div class="flex gap-2 justify-center">
-                        <button type="submit" class="btn btn-primary btn-lg">
-                            <i class="fa-solid fa-arrows-rotate fa-lg"></i>
-                            Select Random Members
-                        </button>
+                    <div class="flex flex-col gap-3 items-center">
+                        <div class="flex flex-wrap gap-3 justify-center">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fa-solid fa-shuffle fa-lg"></i>
+                                Select Random Members
+                            </button>
+                            <button type="button" id="open-wheel-btn" class="btn btn-secondary btn-lg">
+                                <i class="fa-solid fa-dharmachakra fa-lg"></i>
+                                Spin the Wheel
+                            </button>
+                        </div>
+                        <p class="text-sm opacity-70">Choose instant random or spin the wheel for a fun reveal!</p>
                     </div>
                 </div>
                 {# Manual Selection Interface #}
@@ -276,4 +283,295 @@
             </div>
         {% endif %}
     </div>
+    {# Wheel Selection Modal #}
+    {% if eligible_members %}
+        <div id="wheel-modal" class="flex hidden fixed inset-0 z-50 justify-center items-center bg-black/70">
+            <div class="flex flex-col gap-4 items-center p-6 mx-4 w-full max-w-lg rounded-2xl bg-base-100">
+                <h2 class="heading-section">Spin to Select!</h2>
+                {# Wheel canvas with pointer #}
+                <div class="relative">
+                    <canvas id="selection-wheel" width="360" height="360"></canvas>
+                    <div class="absolute -right-2 top-1/2 -translate-y-1/2">
+                        <i class="fa-solid fa-caret-left fa-2x text-primary"></i>
+                    </div>
+                </div>
+                {# Progress indicator #}
+                <div class="w-full">
+                    <div class="flex justify-between mb-1 text-sm">
+                        <span>Selected: <span id="wheel-count">0</span> / {{ num_to_select }}</span>
+                        <span id="wheel-remaining">{{ num_to_select }} more to go</span>
+                    </div>
+                    <progress id="wheel-progress" class="w-full progress progress-primary" value="0" max="{{ num_to_select }}"></progress>
+                </div>
+                {# Selected members badges #}
+                <div id="wheel-selected" class="flex flex-wrap gap-2 justify-center min-h-8"></div>
+                {# Buttons #}
+                <div id="wheel-spin-controls" class="flex gap-3">
+                    <button type="button" id="spin-btn" class="btn btn-primary btn-lg">
+                        <i class="fa-solid fa-play"></i>
+                        Spin!
+                    </button>
+                    <button type="button" id="close-wheel-btn" class="btn btn-ghost">Cancel</button>
+                </div>
+                {# Confirm button (hidden until complete) #}
+                <button type="button" id="wheel-confirm-btn" class="hidden w-full btn btn-success btn-lg">
+                    <i class="fa-solid fa-check fa-lg"></i>
+                    Confirm Selection
+                </button>
+            </div>
+        </div>
+    {% endif %}
 {% endblock content %}
+
+{% block extra_body %}
+    {% if eligible_members %}
+        <script>
+            (function() {
+                // Wheel state
+                const wheel = {
+                    canvas: null,
+                    ctx: null,
+                    members: {{ eligible_members_json|safe }},
+                    selectedMembers: [],
+                    currentAngle: 0,
+                    velocity: 0,
+                    isSpinning: false,
+                    maxSelections: {{ num_to_select }},
+                    colors: [
+                        '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4',
+                        '#FFEAA7', '#DDA0DD', '#98D8C8', '#F7DC6F',
+                        '#BB8FCE', '#85C1E9', '#F8B500', '#00CED1',
+                        '#FF8C94', '#91D18B', '#FFBE76', '#A29BFE'
+                    ]
+                };
+
+                // DOM elements
+                let modal, spinBtn, closeBtn, confirmBtn, spinControls;
+                let countEl, remainingEl, progressEl, selectedEl;
+
+                function init() {
+                    wheel.canvas = document.getElementById('selection-wheel');
+                    if (!wheel.canvas) return;
+
+                    wheel.ctx = wheel.canvas.getContext('2d');
+
+                    // Get DOM elements
+                    modal = document.getElementById('wheel-modal');
+                    spinBtn = document.getElementById('spin-btn');
+                    closeBtn = document.getElementById('close-wheel-btn');
+                    confirmBtn = document.getElementById('wheel-confirm-btn');
+                    spinControls = document.getElementById('wheel-spin-controls');
+                    countEl = document.getElementById('wheel-count');
+                    remainingEl = document.getElementById('wheel-remaining');
+                    progressEl = document.getElementById('wheel-progress');
+                    selectedEl = document.getElementById('wheel-selected');
+
+                    // Event listeners
+                    document.getElementById('open-wheel-btn')?.addEventListener('click', openModal);
+                    closeBtn?.addEventListener('click', closeModal);
+                    spinBtn?.addEventListener('click', spinWheel);
+                    confirmBtn?.addEventListener('click', submitSelection);
+
+                    // Close modal on backdrop click
+                    modal?.addEventListener('click', (e) => {
+                        if (e.target === modal) closeModal();
+                    });
+
+                    // Draw initial wheel
+                    drawWheel();
+                }
+
+                function openModal() {
+                    modal.classList.remove('hidden');
+                    document.body.style.overflow = 'hidden';
+                }
+
+                function closeModal() {
+                    modal.classList.add('hidden');
+                    document.body.style.overflow = '';
+                }
+
+                function drawWheel() {
+                    const { ctx, canvas, members, colors, currentAngle } = wheel;
+                    const centerX = canvas.width / 2;
+                    const centerY = canvas.height / 2;
+                    const radius = Math.min(centerX, centerY) - 10;
+
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                    if (members.length === 0) {
+                        ctx.font = '16px system-ui, sans-serif';
+                        ctx.fillStyle = '#666';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('All members selected!', centerX, centerY);
+                        return;
+                    }
+
+                    const sliceAngle = (2 * Math.PI) / members.length;
+
+                    members.forEach((member, i) => {
+                        const startAngle = currentAngle + (i * sliceAngle);
+                        const endAngle = startAngle + sliceAngle;
+
+                        // Draw slice
+                        ctx.beginPath();
+                        ctx.moveTo(centerX, centerY);
+                        ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                        ctx.closePath();
+                        ctx.fillStyle = colors[i % colors.length];
+                        ctx.fill();
+                        ctx.strokeStyle = '#fff';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+
+                        // Draw text
+                        ctx.save();
+                        ctx.translate(centerX, centerY);
+                        ctx.rotate(startAngle + sliceAngle / 2);
+                        ctx.textAlign = 'right';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillStyle = '#000';
+                        ctx.font = 'bold 14px system-ui, sans-serif';
+                        const maxLen = Math.min(member.username.length, 12);
+                        const displayName = member.username.length > 12
+                            ? member.username.slice(0, 11) + '…'
+                            : member.username;
+                        ctx.fillText(displayName, radius - 15, 0);
+                        ctx.restore();
+                    });
+
+                    // Draw center circle
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, 25, 0, 2 * Math.PI);
+                    ctx.fillStyle = '#fff';
+                    ctx.fill();
+                    ctx.strokeStyle = '#333';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                }
+
+                function spinWheel() {
+                    if (wheel.isSpinning || wheel.members.length === 0) return;
+
+                    wheel.isSpinning = true;
+                    spinBtn.disabled = true;
+                    spinBtn.innerHTML = '<span class="loading loading-spinner"></span> Spinning...';
+
+                    // Random initial velocity and target
+                    const minRotations = 3;
+                    const extraRotations = Math.random() * 2;
+                    wheel.velocity = 0.3 + Math.random() * 0.1;
+
+                    let totalRotation = 0;
+                    const targetRotation = (minRotations + extraRotations) * 2 * Math.PI;
+
+                    function animate() {
+                        totalRotation += wheel.velocity;
+                        wheel.currentAngle += wheel.velocity;
+
+                        // Easing deceleration
+                        const progress = totalRotation / targetRotation;
+                        wheel.velocity *= (1 - progress * 0.015);
+
+                        drawWheel();
+
+                        if (wheel.velocity > 0.002 && totalRotation < targetRotation) {
+                            requestAnimationFrame(animate);
+                        } else {
+                            onSpinComplete();
+                        }
+                    }
+
+                    requestAnimationFrame(animate);
+                }
+
+                function onSpinComplete() {
+                    wheel.isSpinning = false;
+
+                    // Calculate winner based on final angle
+                    // Pointer is at 0 radians (right side)
+                    const sliceAngle = (2 * Math.PI) / wheel.members.length;
+                    const normalizedAngle = ((2 * Math.PI) - (wheel.currentAngle % (2 * Math.PI))) % (2 * Math.PI);
+                    const winnerIndex = Math.floor(normalizedAngle / sliceAngle) % wheel.members.length;
+                    const winner = wheel.members[winnerIndex];
+
+                    // Add to selected
+                    wheel.selectedMembers.push(winner);
+
+                    // Remove from wheel
+                    wheel.members = wheel.members.filter(m => m.id !== winner.id);
+
+                    // Update UI
+                    updateProgress();
+
+                    // Sync to server
+                    syncSelection(winner.id);
+
+                    // Check if done
+                    if (wheel.selectedMembers.length >= wheel.maxSelections || wheel.members.length === 0) {
+                        // Selection complete
+                        spinControls.classList.add('hidden');
+                        confirmBtn.classList.remove('hidden');
+                    } else {
+                        // More to select
+                        spinBtn.disabled = false;
+                        spinBtn.innerHTML = '<i class="fa-solid fa-play"></i> Spin Again!';
+                        drawWheel();
+                    }
+                }
+
+                function updateProgress() {
+                    const count = wheel.selectedMembers.length;
+                    const remaining = wheel.maxSelections - count;
+
+                    countEl.textContent = count;
+                    remainingEl.textContent = remaining > 0 ? `${remaining} more to go` : 'Complete!';
+                    progressEl.value = count;
+
+                    // Update badges
+                    selectedEl.innerHTML = wheel.selectedMembers.map(m =>
+                        `<span class="badge badge-success badge-lg">${m.username}</span>`
+                    ).join('');
+                }
+
+                function syncSelection(memberId) {
+                    const url = '{% url "poll_suggester_toggle" book_club.id poll.id "00000000-0000-0000-0000-000000000000" %}'.replace('00000000-0000-0000-0000-000000000000', memberId);
+                    fetch(url, {
+                        method: 'PATCH',
+                        headers: {
+                            'X-CSRFToken': '{{ csrf_token }}',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ selected: true })
+                    });
+                }
+
+                function submitSelection() {
+                    // Submit the form to finalize selection
+                    const form = document.getElementById('selection-form');
+                    if (form) {
+                        // Set selection mode to manual since we used session-based selection
+                        fetch('{% url "poll_toggle_selection_mode" book_club.id poll.id %}', {
+                            method: 'PATCH',
+                            headers: {
+                                'X-CSRFToken': '{{ csrf_token }}',
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ mode: 'manual' })
+                        }).then(() => {
+                            form.submit();
+                        });
+                    }
+                }
+
+                // Initialize when DOM is ready
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', init);
+                } else {
+                    init();
+                }
+            })();
+        </script>
+    {% endif %}
+{% endblock extra_body %}
