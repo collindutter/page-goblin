@@ -54,7 +54,7 @@
                 document.cookie = `django_timezone=${timezone}; path=/; max-age=31536000; SameSite=Lax`;
             }
         </script>
-        <script src="{% static 'src/pwa-install.js' %}"></script>
+        <script defer src="{% static 'src/pwa-install.js' %}"></script>
         <script>
             // Initialize theme from localStorage to prevent FOUC
             const theme = localStorage.getItem('theme') || '{{ THEME_DEFAULT }}';
