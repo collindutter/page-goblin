@@ -130,18 +130,20 @@
                             </div>
                         </div>
                     </div>
-                    <div class="flex flex-col gap-3 items-center">
-                        <div class="flex flex-wrap gap-3 justify-center">
-                            <button type="submit" class="btn btn-primary btn-lg">
-                                <i class="fa-solid fa-shuffle fa-lg"></i>
-                                Select Random Members
-                            </button>
-                            <button type="button" id="open-wheel-btn" class="btn btn-secondary btn-lg">
-                                <i class="fa-solid fa-dharmachakra fa-lg"></i>
-                                Spin the Wheel
-                            </button>
+                    <div class="flex flex-col gap-4 items-center">
+                        <button type="button" id="open-wheel-btn" class="btn btn-primary btn-lg">
+                            <i class="fa-solid fa-dharmachakra fa-lg"></i>
+                            Spin the Wheel
+                        </button>
+                        <div class="flex gap-4 items-center w-full max-w-xs">
+                            <div class="flex-1 h-px bg-base-300"></div>
+                            <span class="text-sm opacity-50">or</span>
+                            <div class="flex-1 h-px bg-base-300"></div>
                         </div>
-                        <p class="text-sm opacity-70">Choose instant random or spin the wheel for a fun reveal!</p>
+                        <button type="submit" class="btn btn-ghost btn-sm">
+                            <i class="fa-solid fa-shuffle"></i>
+                            Skip the fun, just pick randomly
+                        </button>
                     </div>
                 </div>
                 {# Manual Selection Interface #}
