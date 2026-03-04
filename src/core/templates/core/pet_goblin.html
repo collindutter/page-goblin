@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+    <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Pet Goblin" subtitle="Your reading companion" />
+
+    <div class="flex flex-col gap-6 items-center py-8 text-center">
+        <div>
+            <img src="{% static 'images/logo-icon.png' %}"
+                 alt="Page Goblin mascot"
+                 width="200"
+                 height="200"
+                 class="w-48 h-48 md:w-56 md:h-56" />
+        </div>
+
+        <div class="flex flex-col gap-2">
+            <div class="text-6xl font-bold md:text-7xl text-primary">
+                {{ books_read_count }}
+            </div>
+            <p class="text-lg opacity-70 md:text-xl">
+                {% if books_read_count == 1 %}
+                    book read
+                {% else %}
+                    books read
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="max-w-md">
+            {% if books_read_count == 0 %}
+                <p class="text-base-content/70">
+                    Your goblin is hungry for books! Start reading and rating to feed them.
+                </p>
+            {% elif books_read_count < 5 %}
+                <p class="text-base-content/70">
+                    Your goblin is growing! Keep reading to help them thrive.
+                </p>
+            {% elif books_read_count < 20 %}
+                <p class="text-base-content/70">
+                    Your goblin is well-fed and happy! You're becoming quite the reader.
+                </p>
+            {% else %}
+                <p class="text-base-content/70">
+                    Your goblin is a mighty beast! You're a true bookworm.
+                </p>
+            {% endif %}
+        </div>
+
+        {% if books_read_count == 0 %}
+            <a href="{% url 'index' %}" class="btn btn-primary">
+                <i class="fa-solid fa-book fa-sm"></i>
+                Go to Dashboard
+            </a>
+        {% else %}
+            <a href="{% url 'user_ratings' %}" class="btn btn-outline btn-primary">
+                <i class="fa-solid fa-star fa-sm"></i>
+                View My Ratings
+            </a>
+        {% endif %}
+    </div>
+{% endblock content %}

@@ -619,3 +619,29 @@ def notification_settings_view(request: HttpRequest) -> TemplateResponse:
         "core/notification_settings.html",
         {"vapid_public_key": vapid_public_key},
     )
+
+
+@require_GET
+@login_required
+def pet_goblin_view(request: HttpRequest) -> TemplateResponse:
+    """Render the Pet Goblin page showing user's reading stats.
+
+    Displays:
+    - The goblin mascot logo
+    - Count of books the user has read across all their book clubs
+    """
+    books_read_count = (
+        BookClubRating.objects.filter(
+            rated_by_user=request.user,
+            rating__isnull=False,
+        )
+        .values("book_id")
+        .distinct()
+        .count()
+    )
+
+    return TemplateResponse(
+        request,
+        "core/pet_goblin.html",
+        {"books_read_count": books_read_count},
+    )
