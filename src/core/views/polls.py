@@ -13,7 +13,7 @@ import posthog
 if TYPE_CHECKING:
     from uuid import UUID
 
-    from core.services.rcv import RCVResult
+    from core.services.rcv import RCVBordaPoints, RCVResult
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -1125,6 +1125,32 @@ def _calculate_option_statistics(poll: BookClubPoll, winner: BookClubPollOption 
     return option_stats
 
 
+def _build_borda_points_data(
+    borda_points: RCVBordaPoints | None,
+    options_by_id: dict,
+) -> dict | None:
+    """Build template-friendly borda points data."""
+    if not borda_points:
+        return None
+
+    return {
+        "option_points": sorted(
+            [
+                {
+                    "option": options_by_id.get(opt_id),
+                    "points": pts,
+                    "rank_breakdown": borda_points.option_rank_breakdown.get(opt_id, {}),
+                }
+                for opt_id, pts in borda_points.option_points.items()
+                if opt_id in options_by_id
+            ],
+            key=lambda x: -x["points"],  # Sort by points descending
+        ),
+        "total_books": borda_points.total_books,
+        "tiebreaker_used": borda_points.tiebreaker_used,
+    }
+
+
 def _build_rcv_template_data(poll: BookClubPoll, rcv_result: RCVResult) -> dict:
     """Convert RCV round data to template-friendly format.
 
@@ -1163,10 +1189,16 @@ def _build_rcv_template_data(poll: BookClubPoll, rcv_result: RCVResult) -> dict:
                 ]
                 if len(tied_options) > 1:
                     vote_word = "vote" if min_votes == 1 else "votes"
-                    tie_break_context = (
-                        f"{len(tied_options)} books were tied with {min_votes} {vote_word} each. "
-                        "The book added to the poll earliest was eliminated."
-                    )
+                    if round_result.borda_points and round_result.borda_points.tiebreaker_used:
+                        tie_break_context = (
+                            f"{len(tied_options)} books were tied with {min_votes} {vote_word} each. "
+                            "The book with the fewest total points was eliminated."
+                        )
+                    else:
+                        tie_break_context = (
+                            f"{len(tied_options)} books were tied with {min_votes} {vote_word} each. "
+                            "Points were also tied; the book added earliest was eliminated."
+                        )
             elif round_result.winner_option_id:
                 # For winner: all remaining options were tied
                 tied_vote_count = next(iter(round_result.vote_counts.values()), 0)
@@ -1174,11 +1206,20 @@ def _build_rcv_template_data(poll: BookClubPoll, rcv_result: RCVResult) -> dict:
                     options_by_id.get(opt_id) for opt_id in round_result.vote_counts if opt_id in options_by_id
                 ]
                 if len(tied_options) > 1:
-                    tie_break_context = (
-                        f"All {len(tied_options)} remaining books were tied with {tied_vote_count} "
-                        f"vote{'s' if tied_vote_count != 1 else ''} each. "
-                        "The book added to the poll earliest was declared the winner."
-                    )
+                    if round_result.borda_points and round_result.borda_points.tiebreaker_used:
+                        tie_break_context = (
+                            f"All {len(tied_options)} remaining books were tied with {tied_vote_count} "
+                            f"vote{'s' if tied_vote_count != 1 else ''} each. "
+                            "The book with the most total points was declared the winner."
+                        )
+                    else:
+                        tie_break_context = (
+                            f"All {len(tied_options)} remaining books were tied with {tied_vote_count} "
+                            f"vote{'s' if tied_vote_count != 1 else ''} each. "
+                            "Points were also tied; the book added earliest was declared the winner."
+                        )
+
+        borda_points_data = _build_borda_points_data(round_result.borda_points, options_by_id)
 
         round_data = {
             "round_number": round_result.round_number,
@@ -1208,6 +1249,7 @@ def _build_rcv_template_data(poll: BookClubPoll, rcv_result: RCVResult) -> dict:
             "tied_options": [opt for opt in tied_options if opt],
             "majority_threshold": round_result.majority_threshold,
             "total_active_votes": round_result.total_active_votes,
+            "borda_points": borda_points_data,
         }
         rounds_data.append(round_data)
 
