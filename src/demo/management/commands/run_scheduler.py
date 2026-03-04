@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED
+from apscheduler.executors.pool import ThreadPoolExecutor as APSchedulerThreadPoolExecutor
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from django.conf import settings
@@ -102,7 +103,12 @@ class Command(BaseCommand):
 
     def handle(self, *_args: object, **_options: object) -> None:
         """Execute the scheduler."""
-        scheduler = BlockingScheduler(timezone=settings.TIME_ZONE)
+        # Limit to 3 worker threads to avoid exhausting the DB connection pool (max_size=10).
+        # APScheduler's default of 10 threads would each hold a Django connection open indefinitely.
+        scheduler = BlockingScheduler(
+            executors={"default": APSchedulerThreadPoolExecutor(max_workers=3)},
+            timezone=settings.TIME_ZONE,
+        )
         scheduler.add_jobstore(DjangoJobStore(), "default")
 
         # Add event listeners for logging
