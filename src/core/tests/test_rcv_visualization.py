@@ -15,6 +15,9 @@ UserModel = get_user_model()
 EXPECTED_TOTAL_BALLOTS_THREE = 3
 EXPECTED_TOTAL_BALLOTS_FIVE = 5
 MIN_ROUNDS_FOR_ELIMINATION = 2
+# Borda points for 4-book poll: 1st=4, 2nd=3, 3rd=2, 4th=1
+EXPECTED_BORDA_POINTS_WINNER = 10  # 4 + 3 + 3 (1st + two 2nd places)
+EXPECTED_BORDA_POINTS_SECOND = 7  # 4 + 3 (1st + one 2nd place)
 
 
 @pytest.fixture
@@ -169,8 +172,8 @@ class TestCalculateRankedChoiceRounds:
         assert result is not None
         assert result.winner_option_id is not None
 
-    def test_tie_break_uses_option_index(self, poll_with_four_options, user, other_user, other_membership):
-        """Test that tie-breaker uses option_index (earliest added to poll wins)."""
+    def test_borda_points_breaks_final_tie(self, poll_with_four_options, user, other_user, other_membership):
+        """Test that Borda points break tie when all options have equal first-choice votes."""
         _ = other_membership  # Required fixture for permissions
         poll = poll_with_four_options
         options = list(poll.options.order_by("option_index"))
@@ -178,11 +181,47 @@ class TestCalculateRankedChoiceRounds:
         # Create additional users
         users = [user, other_user, *_create_additional_users(poll, user, 2)]
 
-        # Set up votes where all 4 options have 1 first-choice vote each
-        # - options[0]: index 0 <- should win tie (earliest added)
-        # - options[1]: index 1
-        # - options[2]: index 2
-        # - options[3]: index 3
+        # Set up votes where all 4 options get 1 first-choice vote each (RCV tie)
+        # But option[1] gets more 2nd-choice votes -> higher Borda points
+        # With 4 books: 1st = 4 pts, 2nd = 3 pts, 3rd = 2 pts, 4th = 1 pt
+        poll.votes.create_vote(poll, users[0], {options[0].id: 1})  # opt0: 4pts
+        poll.votes.create_vote(poll, users[1], {options[1].id: 1, options[0].id: 2})  # opt1: 4pts, opt0: +3pts
+        poll.votes.create_vote(poll, users[2], {options[2].id: 1, options[1].id: 2})  # opt2: 4pts, opt1: +3pts
+        poll.votes.create_vote(poll, users[3], {options[3].id: 1, options[1].id: 2})  # opt3: 4pts, opt1: +3pts
+
+        # opt0: 4 + 3 = 7 points
+        # opt1: 4 + 3 + 3 = 10 points <- should win
+        # opt2: 4 points
+        # opt3: 4 points
+
+        _close_poll(poll)
+        result = poll.calculate_ranked_choice_rounds()
+
+        assert result is not None
+        # opt1 wins via Borda points (highest total points)
+        assert result.winner_option_id == options[1].id
+
+        final_round = result.rounds[-1]
+        assert final_round.is_tie_break is True
+        assert final_round.borda_points is not None
+        assert final_round.borda_points.tiebreaker_used is True
+        # Verify points are recorded correctly
+        assert final_round.borda_points.option_points[options[1].id] == EXPECTED_BORDA_POINTS_WINNER
+        assert final_round.borda_points.option_points[options[0].id] == EXPECTED_BORDA_POINTS_SECOND
+
+    def test_borda_points_tied_falls_back_to_option_index(
+        self, poll_with_four_options, user, other_user, other_membership
+    ):
+        """Test that when Borda points are also tied, option_index is used as fallback."""
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_four_options
+        options = list(poll.options.order_by("option_index"))
+
+        # Create additional users
+        users = [user, other_user, *_create_additional_users(poll, user, 2)]
+
+        # Set up votes where all 4 options have equal first-choice votes AND equal points
+        # Each option gets exactly 1 first-choice vote and no other rankings
         poll.votes.create_vote(poll, users[0], {options[0].id: 1})
         poll.votes.create_vote(poll, users[1], {options[1].id: 1})
         poll.votes.create_vote(poll, users[2], {options[2].id: 1})
@@ -192,11 +231,50 @@ class TestCalculateRankedChoiceRounds:
         result = poll.calculate_ranked_choice_rounds()
 
         assert result is not None
-        # options[0] has the lowest option_index, so should win the tie-break
+        # options[0] has the lowest option_index, so should win when points are also tied
         assert result.winner_option_id == options[0].id
-        # Should be marked as a tie-break since all have 1 vote
+
         final_round = result.rounds[-1]
         assert final_round.is_tie_break is True
+        assert final_round.borda_points is not None
+        # tiebreaker_used should be False since we fell back to option_index
+        assert final_round.borda_points.tiebreaker_used is False
+
+    def test_borda_points_breaks_elimination_tie(self, poll_with_four_options, user, other_user, other_membership):
+        """Test that Borda points break tie when deciding which option to eliminate."""
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_four_options
+        options = list(poll.options.order_by("option_index"))
+
+        # Create additional users
+        users = [user, other_user, *_create_additional_users(poll, user, 3)]
+
+        # Set up votes where options[2] and options[3] are tied for lowest first-choice votes
+        # but options[3] has fewer total points (fewer 2nd choices), so should be eliminated
+        # With 4 books: 1st = 4 pts, 2nd = 3 pts
+        poll.votes.create_vote(poll, users[0], {options[0].id: 1, options[2].id: 2})  # opt0: 4, opt2: 3
+        poll.votes.create_vote(poll, users[1], {options[0].id: 1, options[2].id: 2})  # opt0: 4, opt2: 3
+        poll.votes.create_vote(poll, users[2], {options[1].id: 1, options[2].id: 2})  # opt1: 4, opt2: 3
+        poll.votes.create_vote(poll, users[3], {options[2].id: 1})  # opt2: 4
+        poll.votes.create_vote(poll, users[4], {options[3].id: 1})  # opt3: 4
+
+        # First choice votes: opt0: 2, opt1: 1, opt2: 1, opt3: 1
+        # opt2 and opt3 are tied for elimination with 1 vote each
+        # Points: opt2: 4 + 3 + 3 + 3 = 13, opt3: 4
+        # opt3 should be eliminated (lowest points among tied)
+
+        _close_poll(poll)
+        result = poll.calculate_ranked_choice_rounds()
+
+        assert result is not None
+        # Find round where elimination tie-break occurred
+        elimination_rounds = [r for r in result.rounds if r.eliminated_option_id and r.is_tie_break]
+        assert len(elimination_rounds) >= 1
+
+        # Check first elimination tie-break - opt3 should be eliminated (lowest points)
+        first_elimination_tiebreak = elimination_rounds[0]
+        assert first_elimination_tiebreak.borda_points is not None
+        assert first_elimination_tiebreak.eliminated_option_id == options[3].id
 
 
 @pytest.mark.django_db
@@ -226,6 +304,7 @@ class TestRCVRoundDataStructure:
         assert hasattr(round_result, "winner_option_id")
         assert hasattr(round_result, "transfers")
         assert hasattr(round_result, "is_tie_break")
+        assert hasattr(round_result, "borda_points")
 
         assert isinstance(round_result.vote_counts, dict)
         assert isinstance(round_result.transfers, list)
