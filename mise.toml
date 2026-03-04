@@ -156,7 +156,8 @@ run = ["uv run pytest -n auto"]
 usage = '''
 arg "[host]" help="Target host for load testing" default="https://pagegoblin.club"
 '''
-run = ["uv run locust -f scripts/locust/locustfile.py --host ${usage_host}"]
+dir = "scripts/locust"
+run = ["uv run locust -f locustfile.py --host ${usage_host}"]
 
 # Release Management
 [tasks."bump:patch"]
