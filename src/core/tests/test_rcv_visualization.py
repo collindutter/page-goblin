@@ -246,22 +246,22 @@ class TestCalculateRankedChoiceRounds:
         poll = poll_with_four_options
         options = list(poll.options.order_by("option_index"))
 
-        # Create additional users
+        # Create additional users (5 total)
         users = [user, other_user, *_create_additional_users(poll, user, 3)]
 
         # Set up votes where options[2] and options[3] are tied for lowest first-choice votes
-        # but options[3] has fewer total points (fewer 2nd choices), so should be eliminated
+        # but options[3] has fewer total points, so should be eliminated
         # With 4 books: 1st = 4 pts, 2nd = 3 pts
-        poll.votes.create_vote(poll, users[0], {options[0].id: 1, options[2].id: 2})  # opt0: 4, opt2: 3
-        poll.votes.create_vote(poll, users[1], {options[0].id: 1, options[2].id: 2})  # opt0: 4, opt2: 3
-        poll.votes.create_vote(poll, users[2], {options[1].id: 1, options[2].id: 2})  # opt1: 4, opt2: 3
-        poll.votes.create_vote(poll, users[3], {options[2].id: 1})  # opt2: 4
-        poll.votes.create_vote(poll, users[4], {options[3].id: 1})  # opt3: 4
+        poll.votes.create_vote(poll, users[0], {options[0].id: 1})  # opt0: 4pts
+        poll.votes.create_vote(poll, users[1], {options[0].id: 1})  # opt0: 4pts
+        poll.votes.create_vote(poll, users[2], {options[1].id: 1})  # opt1: 4pts
+        poll.votes.create_vote(poll, users[3], {options[2].id: 1, options[3].id: 2})  # opt2: 4pts, opt3: 3pts
+        poll.votes.create_vote(poll, users[4], {options[3].id: 1, options[2].id: 2})  # opt3: 4pts, opt2: 3pts
 
         # First choice votes: opt0: 2, opt1: 1, opt2: 1, opt3: 1
-        # opt2 and opt3 are tied for elimination with 1 vote each
-        # Points: opt2: 4 + 3 + 3 + 3 = 13, opt3: 4
-        # opt3 should be eliminated (lowest points among tied)
+        # opt1, opt2, opt3 are tied for lowest (1 vote each) - not all options tied
+        # Borda points for tied options only: opt1: 4, opt2: 4+3=7, opt3: 4+3=7
+        # opt1 has lowest points (4), so opt1 should be eliminated
 
         _close_poll(poll)
         result = poll.calculate_ranked_choice_rounds()
@@ -271,10 +271,12 @@ class TestCalculateRankedChoiceRounds:
         elimination_rounds = [r for r in result.rounds if r.eliminated_option_id and r.is_tie_break]
         assert len(elimination_rounds) >= 1
 
-        # Check first elimination tie-break - opt3 should be eliminated (lowest points)
+        # Check first elimination tie-break
         first_elimination_tiebreak = elimination_rounds[0]
         assert first_elimination_tiebreak.borda_points is not None
-        assert first_elimination_tiebreak.eliminated_option_id == options[3].id
+        # opt1 should be eliminated (lowest points among tied options)
+        assert first_elimination_tiebreak.eliminated_option_id == options[1].id
+        assert first_elimination_tiebreak.borda_points.tiebreaker_used is True
 
 
 @pytest.mark.django_db
