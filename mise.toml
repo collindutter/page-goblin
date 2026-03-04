@@ -157,7 +157,7 @@ usage = '''
 arg "[host]" help="Target host for load testing" default="https://pagegoblin.club"
 '''
 dir = "scripts/locust"
-run = ["uv run locust -f locustfile.py --host ${usage_host}"]
+run = ["uv run locust -f locustfile.py --host ${usage_host} --processes -1"]
 
 # Release Management
 [tasks."bump:patch"]
