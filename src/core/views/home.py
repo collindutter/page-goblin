@@ -625,6 +625,11 @@ def notification_settings_view(request: HttpRequest) -> TemplateResponse:
 _GOBLIN_BEGINNER_THRESHOLD = 5
 _GOBLIN_INTERMEDIATE_THRESHOLD = 20
 
+# Goblin size scaling (in vh units)
+_GOBLIN_MIN_SIZE_VH = 15
+_GOBLIN_MAX_SIZE_VH = 70
+_GOBLIN_MAX_BOOKS_FOR_SCALING = 50  # Books needed to reach max size
+
 # Messages for different reading milestones
 _GOBLIN_MESSAGES_ZERO = (
     "Oi! Your goblin's belly rumbles for literary loot. Feed it a book!",
@@ -679,13 +684,23 @@ def _get_goblin_message(books_read_count: int) -> str:
     return random.choice(messages)  # noqa: S311
 
 
+def _get_goblin_size(books_read_count: int) -> int:
+    """Calculate goblin size in vh based on books read.
+
+    Linearly scales from min to max size based on book count.
+    """
+    scale = min(books_read_count / _GOBLIN_MAX_BOOKS_FOR_SCALING, 1.0)
+    size_range = _GOBLIN_MAX_SIZE_VH - _GOBLIN_MIN_SIZE_VH
+    return int(_GOBLIN_MIN_SIZE_VH + (scale * size_range))
+
+
 @require_GET
 @login_required
 def pet_goblin_view(request: HttpRequest) -> TemplateResponse:
     """Render the Pet Goblin page showing user's reading stats.
 
     Displays:
-    - The goblin mascot logo
+    - The goblin mascot logo (scales with books read)
     - Count of books the user has read across all their book clubs
     - A randomly selected message based on reading progress
     """
@@ -705,5 +720,6 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse:
         {
             "books_read_count": books_read_count,
             "goblin_message": _get_goblin_message(books_read_count),
+            "goblin_size_vh": _get_goblin_size(books_read_count),
         },
     )
