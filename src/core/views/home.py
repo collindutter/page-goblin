@@ -621,6 +621,64 @@ def notification_settings_view(request: HttpRequest) -> TemplateResponse:
     )
 
 
+# Pet goblin reading milestone thresholds
+_GOBLIN_BEGINNER_THRESHOLD = 5
+_GOBLIN_INTERMEDIATE_THRESHOLD = 20
+
+# Messages for different reading milestones
+_GOBLIN_MESSAGES_ZERO = (
+    "Your goblin is hungry for books! Start reading and rating to feed them.",
+    "A tiny goblin waits patiently for its first book...",
+    "Your goblin's bookshelf is empty. Time to change that!",
+    "Every great reader starts somewhere. Your goblin believes in you!",
+    "Your goblin is practicing its page-turning skills. Now it needs a book!",
+    "A wild goblin appears! It craves knowledge. Feed it books!",
+)
+_GOBLIN_MESSAGES_BEGINNER = (
+    "Your goblin is growing! Keep reading to help them thrive.",
+    "Your goblin just learned a new word. It's 'more'... as in more books!",
+    "A promising start! Your goblin can feel the literary magic building.",
+    "Your goblin is getting stronger with each page you turn.",
+    "The bookworm within your goblin is starting to emerge!",
+    "Your goblin has developed a taste for stories. Keep them coming!",
+)
+_GOBLIN_MESSAGES_INTERMEDIATE = (
+    "Your goblin is well-fed and happy! You're becoming quite the reader.",
+    "Your goblin has started recommending books to other goblins.",
+    "Impressive! Your goblin's bookshelf is looking respectable.",
+    "Your goblin has earned its reading glasses. Distinguished!",
+    "The other goblins are starting to notice your literary prowess.",
+    "Your goblin dreams in plot twists and character arcs now.",
+    "A well-read goblin is a happy goblin. Yours is thriving!",
+)
+_GOBLIN_MESSAGES_ADVANCED = (
+    "Your goblin is a mighty beast! You're a true bookworm.",
+    "Your goblin has achieved legendary reader status!",
+    "Behold! A goblin of great literary wisdom stands before you.",
+    "Your goblin could write its own book at this point.",
+    "The library whispers your goblin's name with reverence.",
+    "Your goblin has transcended. It now speaks only in book quotes.",
+    "A master reader! Your goblin wears its reading achievements with pride.",
+    "Your goblin has seen more plot twists than a mountain road.",
+)
+
+
+def _get_goblin_message(books_read_count: int) -> str:
+    """Select a random goblin message based on books read count."""
+    import random  # noqa: PLC0415
+
+    if books_read_count == 0:
+        messages = _GOBLIN_MESSAGES_ZERO
+    elif books_read_count < _GOBLIN_BEGINNER_THRESHOLD:
+        messages = _GOBLIN_MESSAGES_BEGINNER
+    elif books_read_count < _GOBLIN_INTERMEDIATE_THRESHOLD:
+        messages = _GOBLIN_MESSAGES_INTERMEDIATE
+    else:
+        messages = _GOBLIN_MESSAGES_ADVANCED
+
+    return random.choice(messages)  # noqa: S311
+
+
 @require_GET
 @login_required
 def pet_goblin_view(request: HttpRequest) -> TemplateResponse:
@@ -629,6 +687,7 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse:
     Displays:
     - The goblin mascot logo
     - Count of books the user has read across all their book clubs
+    - A randomly selected message based on reading progress
     """
     books_read_count = (
         BookClubRating.objects.filter(
@@ -643,5 +702,8 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse:
     return TemplateResponse(
         request,
         "core/pet_goblin.html",
-        {"books_read_count": books_read_count},
+        {
+            "books_read_count": books_read_count,
+            "goblin_message": _get_goblin_message(books_read_count),
+        },
     )
