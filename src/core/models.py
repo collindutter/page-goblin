@@ -23,7 +23,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from core.notifications import NotificationType, notify_book_club, notify_user
-from core.services.rcv import RCVResult, RCVRoundResult, RCVVoteTransfer
+from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -4472,7 +4472,27 @@ class BookClubPoll(TimestampedModel):
 
         # Check if all remaining options are tied
         if len(options_to_eliminate) == len(remaining_options):
-            tie_winner = min(remaining_options, key=lambda x: x.option_index)
+            # Use Borda points to break the final tie
+            points, rank_breakdown = self._calculate_borda_points(votes, remaining_options)
+            max_points = max(points.values())
+            options_with_max_points = [opt for opt, pts in points.items() if pts == max_points]
+
+            # If points break the tie, use highest points winner
+            # Otherwise fall back to option_index
+            tiebreaker_used = len(options_with_max_points) == 1
+            tie_winner = (
+                options_with_max_points[0]
+                if tiebreaker_used
+                else min(options_with_max_points, key=lambda x: x.option_index)
+            )
+
+            borda_points = RCVBordaPoints(
+                option_points={opt.id: pts for opt, pts in points.items()},
+                option_rank_breakdown={opt.id: ranks for opt, ranks in rank_breakdown.items()},
+                total_books=self.options.count(),
+                tiebreaker_used=tiebreaker_used,
+            )
+
             return RCVRoundResult(
                 round_number=round_number,
                 vote_counts={opt.id: cnt for opt, cnt in vote_counts.items()},
@@ -4482,11 +4502,36 @@ class BookClubPoll(TimestampedModel):
                 winner_option_id=tie_winner.id,
                 transfers=[],
                 is_tie_break=True,
+                borda_points=borda_points,
             )
 
-        # Eliminate option with fewest votes (tie-break by option_index)
+        # Eliminate option with fewest votes
         is_tie_break = len(options_to_eliminate) > 1
-        option_to_eliminate = min(options_to_eliminate, key=lambda x: x.option_index)
+        borda_points = None
+
+        if is_tie_break:
+            # Use Borda points to break elimination tie (lowest points eliminated)
+            points, rank_breakdown = self._calculate_borda_points(votes, set(options_to_eliminate))
+            min_points = min(points.values())
+            options_with_min_points = [opt for opt, pts in points.items() if pts == min_points]
+
+            # If points break the tie, eliminate lowest points option
+            # Otherwise fall back to option_index
+            tiebreaker_used = len(options_with_min_points) == 1
+            option_to_eliminate = (
+                options_with_min_points[0]
+                if tiebreaker_used
+                else min(options_with_min_points, key=lambda x: x.option_index)
+            )
+
+            borda_points = RCVBordaPoints(
+                option_points={opt.id: pts for opt, pts in points.items()},
+                option_rank_breakdown={opt.id: ranks for opt, ranks in rank_breakdown.items()},
+                total_books=self.options.count(),
+                tiebreaker_used=tiebreaker_used,
+            )
+        else:
+            option_to_eliminate = options_to_eliminate[0]
 
         # Calculate vote transfers
         transfers = self._calculate_vote_transfers(
@@ -4504,6 +4549,7 @@ class BookClubPoll(TimestampedModel):
             winner_option_id=None,
             transfers=transfers,
             is_tie_break=is_tie_break,
+            borda_points=borda_points,
         )
 
     def _get_top_choice(
