@@ -1,6 +1,4 @@
-{% load static %}
-{% load compress %}
-{% load pwa %}
+{% load compress pwa static %}
 <!DOCTYPE html>
 <html lang="en">
     <head>
@@ -29,7 +27,7 @@
             <meta property="og:image"
                   content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />
             <meta property="og:image:alt" content="Page Goblin logo" />
-        {% endblock %}
+        {% endblock og_image %}
         {% block extra_head %}{% endblock %}
         {% progressive_web_app_meta %}
         <script type="module"

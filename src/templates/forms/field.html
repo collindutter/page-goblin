@@ -1,4 +1,4 @@
-{% load widget_tweaks form_tags %}
+{% load form_tags widget_tweaks %}
 {% if not field.is_hidden %}
     <div class="w-full">
         {% if readonly %}
@@ -21,7 +21,7 @@
                     {% endif %}
                 {% endwith %}
             </p>
-            {% if field.help_text %}<p class="mt-1 text-sm opacity-70">{{ field.help_text | safe }}</p>{% endif %}
+            {% if field.help_text %}<p class="mt-1 text-sm opacity-70">{{ field.help_text|safe }}</p>{% endif %}
         {% else %}
             {# Standard editable mode with floating labels #}
             {% with widget_name=field|widget_type %}
@@ -31,16 +31,16 @@
                     {% if field.errors %}
                         {% for error in field.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
                     {% endif %}
-                    {% if field.help_text %}<p class="mt-1 text-sm opacity-70">{{ field.help_text | safe }}</p>{% endif %}
+                    {% if field.help_text %}<p class="mt-1 text-sm opacity-70">{{ field.help_text|safe }}</p>{% endif %}
                 {% else %}
                     {# Floating labels for text inputs, selects, textareas #}
                     <label class="floating-label {% if field.errors %}validator{% endif %}">
                         {% if widget_name == "Select" or widget_name == "SelectMultiple" %}
-                            {{ field | add_class:"select" }}
+                            {{ field|add_class:"select" }}
                         {% elif widget_name == "Textarea" %}
-                            {{ field | add_class:"textarea" }}
+                            {{ field|add_class:"textarea" }}
                         {% else %}
-                            {{ field | add_class:"input" }}
+                            {{ field|add_class:"input" }}
                         {% endif %}
                         <span>{{ field.label }}</span>
                     </label>
@@ -49,7 +49,7 @@
                     {% else %}
                         <div class="hidden validator-hint"></div>
                     {% endif %}
-                    {% if field.help_text %}<p class="break-words label">{{ field.help_text | safe }}</p>{% endif %}
+                    {% if field.help_text %}<p class="break-words label">{{ field.help_text|safe }}</p>{% endif %}
                 {% endif %}
             {% endwith %}
         {% endif %}

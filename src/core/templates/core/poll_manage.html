@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+
 {% block content %}
     <div class="flex justify-between items-center">
         <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="Poll" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="

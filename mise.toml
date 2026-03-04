@@ -116,8 +116,8 @@ depends = ["check:*"]
 [tasks."format:ruff"]
 run = ["uv run ruff format"]
 
-[tasks."format:djlint"]
-run = ["uv run djlint . --reformat"]
+[tasks."format:djade"]
+run = ["git ls-files -z -- '*.html' | xargs -0 uv run djade"]
 
 [tasks."format:rustywind"]
 run = ["npx rustywind . --write"]
@@ -136,10 +136,8 @@ run = ["uv run ruff check --fix --unsafe-fixes"]
 [tasks."check:ruff"]
 run = ["uv run ruff check"]
 
-# NOTE: djlint has a multiprocessing bug with Python 3.14 that causes zombie processes
-# Run manually with: mise run lint:djlint
-[tasks."lint:djlint"]
-run = ["uv run djlint . --lint"]
+[tasks."check:djade"]
+run = ["git ls-files -z -- '*.html' | xargs -0 uv run djade --check"]
 
 ## Type Checker
 [tasks."check:pyright"]

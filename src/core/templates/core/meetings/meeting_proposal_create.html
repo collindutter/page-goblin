@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+
 {% block extra_head %}
     {# Flatpickr for multi-date selection #}
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-{% endblock %}
+{% endblock extra_head %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="Meetings" title="Create Meeting Proposal" subtitle="Set up a when2meet-style meeting availability poll for {{ book_club.name }}" />
     <h2 class="text-xl font-bold">Meeting Proposal Details</h2>

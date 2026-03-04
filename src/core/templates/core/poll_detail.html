@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+
 {% block content %}
     <div class="flex justify-between items-center">
         <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
@@ -665,6 +666,7 @@
         {% endif %}
     {% endif %}
 {% endblock content %}
+
 {% block extra_body %}
     {% if poll.voting_type == "ranked_choice" and vote_form %}
         <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>

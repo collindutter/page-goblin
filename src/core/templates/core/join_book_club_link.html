@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 {% load static %}
 {% block head_title %}Join {{ book_club.name }} - Page Goblin{% endblock %}
+
 {% block meta_title %}Join {{ book_club.name }}{% endblock %}
+
 {% block meta_description %}You've been invited to join {{ book_club.name }} on Page Goblin{% endblock %}
+
 {% block content %}
     <div class="flex flex-col gap-4 justify-center items-center mx-auto max-w-md text-center">
         <div class="flex justify-center items-center w-24 h-24 rounded-full bg-primary/10">
@@ -30,4 +33,4 @@
             </p>
         </div>
     </div>
-{% endblock %}
+{% endblock content %}

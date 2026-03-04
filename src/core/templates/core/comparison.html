@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Compare Books" subtitle="Rank your books through head-to-head comparisons" />
     {% if comparison %}

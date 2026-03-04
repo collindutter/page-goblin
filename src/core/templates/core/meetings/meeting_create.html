@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Schedule Meeting" subtitle="Create a meeting for {{ book_club.name }} without polling members"></c-page-header>
     <form method="post" class="flex flex-col gap-4">
