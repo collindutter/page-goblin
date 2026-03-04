@@ -117,6 +117,19 @@ class TestProcessRemindersCommand:
         assert second_count == first_count
 
     @pytest.mark.django_db
+    def test_does_not_retry_when_user_has_no_subscription(self, active_poll_closing_soon, user, other_membership):
+        """Users without push subscriptions are not retried every run (no_subscription returns False)."""
+        with patch("core.management.commands.process_reminders.notify_user", return_value=False) as mock_notify:
+            call_command("process_reminders")
+            first_count = mock_notify.call_count
+
+            call_command("process_reminders")
+            second_count = mock_notify.call_count
+
+        # Second run should not retry users even though notify_user returned False
+        assert second_count == first_count
+
+    @pytest.mark.django_db
     def test_skips_poll_outside_window(self, book_club, user, book):
         """Poll closing in 5 hours is not in the 2h15m window."""
         poll = BookClubPoll.objects.create_poll(

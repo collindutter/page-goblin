@@ -147,8 +147,9 @@ class Command(BaseCommand):
 
                 # Send notification
                 context = {"poll": poll, "book_club": poll.book_club}
-                if notify_user(member, NotificationType.POLL_SUGGESTION_CLOSING_SOON, context):
-                    SentReminderRecord.objects.record_sent(poll, "suggestion_closing_soon", member)
+                result = notify_user(member, NotificationType.POLL_SUGGESTION_CLOSING_SOON, context)
+                SentReminderRecord.objects.record_sent(poll, "suggestion_closing_soon", member)
+                if result:
                     sent_count += 1
                     self.stdout.write(f"Sent POLL_SUGGESTION_CLOSING_SOON to {member.username} for poll {poll.id}")
 
@@ -196,8 +197,9 @@ class Command(BaseCommand):
 
                 # Send notification
                 context = {"poll": poll, "book_club": poll.book_club}
-                if notify_user(member, NotificationType.POLL_CLOSING_SOON, context):
-                    SentReminderRecord.objects.record_sent(poll, "poll_closing_soon", member)
+                result = notify_user(member, NotificationType.POLL_CLOSING_SOON, context)
+                SentReminderRecord.objects.record_sent(poll, "poll_closing_soon", member)
+                if result:
                     sent_count += 1
                     self.stdout.write(f"Sent POLL_CLOSING_SOON to {member.username} for poll {poll.id}")
 
@@ -242,8 +244,9 @@ class Command(BaseCommand):
 
                 # Send notification
                 context = {"proposal": proposal, "book_club": proposal.book_club}
-                if notify_user(member, NotificationType.MEETING_PROPOSAL_CLOSING_SOON, context):
-                    SentReminderRecord.objects.record_sent(proposal, "proposal_closing_soon", member)
+                result = notify_user(member, NotificationType.MEETING_PROPOSAL_CLOSING_SOON, context)
+                SentReminderRecord.objects.record_sent(proposal, "proposal_closing_soon", member)
+                if result:
                     sent_count += 1
                     self.stdout.write(
                         f"Sent MEETING_PROPOSAL_CLOSING_SOON to {member.username} for proposal {proposal.id}"
@@ -284,8 +287,9 @@ class Command(BaseCommand):
 
                 # Send notification
                 context = {"meeting": meeting, "book_club": meeting.book_club}
-                if notify_user(member, NotificationType.MEETING_REMINDER, context):
-                    SentReminderRecord.objects.record_sent(meeting, "meeting_reminder", member)
+                result = notify_user(member, NotificationType.MEETING_REMINDER, context)
+                SentReminderRecord.objects.record_sent(meeting, "meeting_reminder", member)
+                if result:
                     sent_count += 1
                     self.stdout.write(f"Sent MEETING_REMINDER to {member.username} for meeting {meeting.id}")
 
@@ -339,8 +343,9 @@ class Command(BaseCommand):
 
                 # Send notification
                 context = {"meeting": meeting, "book_club": book_club}
-                if notify_user(member, NotificationType.RATE_BOOK_BEFORE_MEETING, context):
-                    SentReminderRecord.objects.record_sent(meeting, "rate_book_before_meeting", member)
+                result = notify_user(member, NotificationType.RATE_BOOK_BEFORE_MEETING, context)
+                SentReminderRecord.objects.record_sent(meeting, "rate_book_before_meeting", member)
+                if result:
                     sent_count += 1
                     self.stdout.write(f"Sent RATE_BOOK_BEFORE_MEETING to {member.username} for meeting {meeting.id}")
 
