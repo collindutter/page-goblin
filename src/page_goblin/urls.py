@@ -1,5 +1,6 @@
 """URL configuration for project."""
 
+from debug_toolbar.toolbar import debug_toolbar_urls
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -32,3 +33,5 @@ urlpatterns = [
 # Only serve media files via Django when using local filesystem storage
 if settings.DEBUG and not getattr(settings, "USE_R2_STORAGE", False):
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+urlpatterns += debug_toolbar_urls()

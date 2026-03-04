@@ -123,12 +123,15 @@ INSTALLED_APPS = [
     # 1p
     "core",
     "demo",
+    # dev
+    "debug_toolbar",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "servestatic.middleware.ServeStaticMiddleware",
     "django_http_compression.middleware.HttpCompressionMiddleware",
+    "debug_toolbar.middleware.DebugToolbarMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "core.middleware.TimezoneMiddleware",
     "core.middleware.DatastarRedirectMiddleware",
@@ -561,3 +564,22 @@ POSTHOG_MW_CAPTURE_EXCEPTIONS = True
 # Only add PostHog middleware when enabled
 if not POSTHOG_DISABLED:
     MIDDLEWARE.append("posthog.integrations.django.PosthogContextMiddleware")
+
+INTERNAL_IPS = ["127.0.0.1"]
+
+# Per the debug toolbar docs, TimerPanel, RequestPanel, and ProfilingPanel
+# cannot be used in async contexts. TemplatesPanel is also excluded because
+# it calls __str__ on every context variable, and BookClubMembership.__str__
+# accesses self.user which triggers a synchronous DB query in async views.
+DEBUG_TOOLBAR_PANELS = [
+    "debug_toolbar.panels.history.HistoryPanel",
+    "debug_toolbar.panels.versions.VersionsPanel",
+    "debug_toolbar.panels.settings.SettingsPanel",
+    "debug_toolbar.panels.headers.HeadersPanel",
+    "debug_toolbar.panels.sql.SQLPanel",
+    "debug_toolbar.panels.staticfiles.StaticFilesPanel",
+    "debug_toolbar.panels.alerts.AlertsPanel",
+    "debug_toolbar.panels.cache.CachePanel",
+    "debug_toolbar.panels.signals.SignalsPanel",
+    "debug_toolbar.panels.redirects.RedirectsPanel",
+]
