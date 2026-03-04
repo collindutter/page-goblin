@@ -143,7 +143,7 @@ def _handle_current_book_update(
     try:
         data = json.loads(request.body)
         book_id = str(data.get("current_book", "")).strip()
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except json.JSONDecodeError, UnicodeDecodeError:
         messages.error(request, "Invalid request data.")
         context = _build_full_page_context(request, book_club, membership)
         return TemplateResponse(request, "core/book_club_detail.html", context)
@@ -898,7 +898,7 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: UUID) ->
         # Parse PATCH data from request body (request.POST is empty for PATCH requests)
         try:
             data = json.loads(request.body)
-        except (json.JSONDecodeError, UnicodeDecodeError):
+        except json.JSONDecodeError, UnicodeDecodeError:
             messages.error(request, "Invalid request data.")
             data = {}
 

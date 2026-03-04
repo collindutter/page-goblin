@@ -1,11 +1,13 @@
 """Context processors for making settings available in templates."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
-from django.http import HttpRequest
 
 from core.models import BookClubMembership
+
+if TYPE_CHECKING:
+    from django.http import HttpRequest
 
 
 def theme_settings(_request: HttpRequest) -> dict[str, str]:

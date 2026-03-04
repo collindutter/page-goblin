@@ -425,7 +425,7 @@ def _get_git_commit_sha() -> str:
             cwd=BASE_DIR.parent,
         )
         return result.stdout.strip()[:_SHORT_SHA_LENGTH]
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    except subprocess.CalledProcessError, FileNotFoundError:
         return "unknown"
 
 
@@ -442,7 +442,7 @@ def _get_app_version() -> str:
         with pyproject_path.open("rb") as f:
             data = tomllib.load(f)
             return data.get("project", {}).get("version", "unknown")
-    except (FileNotFoundError, KeyError, tomllib.TOMLDecodeError):
+    except FileNotFoundError, KeyError, tomllib.TOMLDecodeError:
         return "unknown"
 
 
@@ -549,7 +549,7 @@ POSTHOG_HOST = env("POSTHOG_HOST")
 POSTHOG_DISABLED = env("POSTHOG_DISABLED") or not POSTHOG_API_KEY
 
 
-def _posthog_request_filter(request: "HttpRequest") -> bool:
+def _posthog_request_filter(request: HttpRequest) -> bool:
     """Filter requests for PostHog tracking.
 
     Skip tracking for health checks, admin, and static file requests.

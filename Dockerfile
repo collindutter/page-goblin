@@ -35,7 +35,7 @@ ENV PATH="/root/.local/bin:$APP_DIR/.venv/bin:$PATH" \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 
-RUN uv python install 3.12
+RUN uv python install 3.14
 
 # Copy node dependencies and install them
 COPY package.json package-lock.json ./

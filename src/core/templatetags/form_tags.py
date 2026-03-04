@@ -1,7 +1,11 @@
 """Template filters for form rendering."""
 
+from typing import TYPE_CHECKING
+
 from django import template
-from django.forms import BoundField
+
+if TYPE_CHECKING:
+    from django.forms import BoundField
 
 register = template.Library()
 

@@ -39,7 +39,7 @@ class StarRatingWidget(forms.NumberInput):
         if value is not None and value != "":
             try:
                 current_value = float(value)
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 current_value = None
 
         # Generate star options (0.5, 1.0, 1.5, 2.0, ..., 5.0)

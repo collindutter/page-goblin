@@ -3,7 +3,7 @@ name = "page-goblin"
 version = "0.20.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
   "boto3>=1.35.0",
   "calendar-link>=0.2.0",
@@ -85,7 +85,7 @@ convention = "google"
 venvPath = "."
 venv = ".venv"
 include = ["src"]
-pythonVersion = "3.12"
+pythonVersion = "3.14"
 reportAttributeAccessIssue = false # incompatible with too much django magic
 
 [tool.pytest.ini_options]

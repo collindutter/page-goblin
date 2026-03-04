@@ -255,7 +255,7 @@ def poll_create_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
             request.session[f"duplicate_poll_close_original_{book_club.id}"] = close_original
             request.session.modified = True
 
-        except (BookClubPoll.DoesNotExist, ValueError):
+        except BookClubPoll.DoesNotExist, ValueError:
             messages.error(request, "Source poll not found.")
             return redirect("poll_create", book_club_id=book_club.id)
 

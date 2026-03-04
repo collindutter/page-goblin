@@ -1,7 +1,10 @@
 """Ranked Choice Voting (Instant Runoff) data structures and utilities."""
 
 from dataclasses import dataclass, field
-from uuid import UUID
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 
 @dataclass

@@ -55,7 +55,7 @@ def _format_meeting_time_with_tz(meeting_at: datetime, tz_name: str) -> str:
     """
     try:
         tz = zoneinfo.ZoneInfo(tz_name)
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         tz = zoneinfo.ZoneInfo("UTC")
 
     local_dt = meeting_at.astimezone(tz)
@@ -75,7 +75,7 @@ def _get_meeting_day_label(meeting_at: datetime, tz_name: str) -> str:
     """
     try:
         tz = zoneinfo.ZoneInfo(tz_name)
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         tz = zoneinfo.ZoneInfo("UTC")
 
     local_meeting = meeting_at.astimezone(tz)
@@ -98,7 +98,7 @@ def _format_meeting_date_with_tz(meeting_at: datetime, tz_name: str) -> str:
     """
     try:
         tz = zoneinfo.ZoneInfo(tz_name)
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         tz = zoneinfo.ZoneInfo("UTC")
 
     local_dt = meeting_at.astimezone(tz)

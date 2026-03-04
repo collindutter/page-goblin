@@ -176,7 +176,7 @@ class Command(BaseCommand):
 
         try:
             return BookClub.objects.get(id=identifier)
-        except (BookClub.DoesNotExist, ValueError, Exception):  # noqa: BLE001
+        except BookClub.DoesNotExist, ValueError, Exception:  # noqa: BLE001
             msg = f"Book club not found: {identifier}"
             raise CommandError(msg)  # noqa: B904
 

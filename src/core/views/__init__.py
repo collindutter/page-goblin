@@ -5,8 +5,14 @@ Views are organized by domain:
 - book_club.py: Book club CRUD and management views
 """
 
-from django.http import HttpRequest, HttpResponse
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from django.shortcuts import render
+
+if TYPE_CHECKING:
+    from django.http import HttpRequest, HttpResponse
 
 
 def custom_500_view(request: HttpRequest) -> HttpResponse:
