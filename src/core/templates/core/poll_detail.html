@@ -289,6 +289,20 @@
                                                         </span>
                                                     </div>
                                                     {% if round.tie_break_context %}<p class="ml-6 text-xs opacity-70">{{ round.tie_break_context }}</p>{% endif %}
+                                                    {% if round.borda_points %}
+                                                        <div class="p-2 mt-2 ml-6 rounded bg-base-100">
+                                                            <p class="mb-1 text-xs font-semibold">Points Breakdown (1st = {{ round.borda_points.total_books }} pts)</p>
+                                                            <div class="grid grid-cols-2 gap-1 text-xs">
+                                                                {% for item in round.borda_points.option_points %}
+                                                                    <span class="truncate">{{ item.option.book.title }}</span>
+                                                                    <span class="font-mono text-right">{{ item.points }} pts</span>
+                                                                {% endfor %}
+                                                            </div>
+                                                            {% if not round.borda_points.tiebreaker_used %}
+                                                                <p class="mt-1 text-xs italic opacity-70">Points tied; earliest-added book selected.</p>
+                                                            {% endif %}
+                                                        </div>
+                                                    {% endif %}
                                                 </div>
                                             </div>
                                             {# Vote Transfers #}
@@ -328,6 +342,20 @@
                                                         </span>
                                                     </div>
                                                     {% if round.tie_break_context %}<p class="ml-6 text-xs opacity-70">{{ round.tie_break_context }}</p>{% endif %}
+                                                    {% if round.borda_points %}
+                                                        <div class="p-2 mt-2 ml-6 rounded bg-base-100">
+                                                            <p class="mb-1 text-xs font-semibold">Points Breakdown (1st = {{ round.borda_points.total_books }} pts)</p>
+                                                            <div class="grid grid-cols-2 gap-1 text-xs">
+                                                                {% for item in round.borda_points.option_points %}
+                                                                    <span class="truncate">{{ item.option.book.title }}</span>
+                                                                    <span class="font-mono text-right">{{ item.points }} pts</span>
+                                                                {% endfor %}
+                                                            </div>
+                                                            {% if not round.borda_points.tiebreaker_used %}
+                                                                <p class="mt-1 text-xs italic opacity-70">Points tied; earliest-added book selected.</p>
+                                                            {% endif %}
+                                                        </div>
+                                                    {% endif %}
                                                 </div>
                                             </div>
                                         {% endif %}
