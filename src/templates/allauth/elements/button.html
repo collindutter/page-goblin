@@ -23,7 +23,7 @@ class="{% block class %}
     {% endif %}
     {% endif %}
 
-{% if "login" in attrs.tags or "signup" in attrs.tags %}<span data-show="$submitting" class="loading loading-spinner"></span>{% endif %}
+{% if "login" in attrs.tags or "signup" in attrs.tags %}<span data-show="$submitting" class="hidden loading loading-spinner"></span>{% endif %}
 {% if not "tool" in attrs.tags %}
   {% slot %}{% endslot %}
 {% endif %}
