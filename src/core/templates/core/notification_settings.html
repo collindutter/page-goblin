@@ -124,6 +124,17 @@
             return isIOS && !isStandalone;
         }
 
+        function isIOS() {
+            return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        }
+
+        function getNotificationBlockedMessage() {
+            if (isIOS()) {
+                return 'Push notifications are blocked. Please enable them in iOS Settings > Page Goblin > Notifications.';
+            }
+            return 'Push notifications are blocked. Please enable them in your browser settings.';
+        }
+
         // Initialize
         async function init() {
             // Check basic support
@@ -149,7 +160,7 @@
 
             // Check notification permission
             if (Notification.permission === 'denied') {
-                notSupportedText.textContent = 'Push notifications are blocked. Please enable them in your browser settings.';
+                notSupportedText.textContent = getNotificationBlockedMessage();
                 notSupported.classList.remove('hidden');
                 btnText.textContent = 'Blocked';
                 return;
@@ -208,7 +219,7 @@
             } catch (error) {
                 console.error('Subscribe error:', error);
                 if (error.name === 'NotAllowedError') {
-                    showStatus('Permission denied. Please allow notifications in your browser settings.', 'error');
+                    showStatus(getNotificationBlockedMessage(), 'error');
                 } else if (error.message && (error.message.includes('401') || error.message.includes('403'))) {
                     showStatus('Please log in to enable notifications.', 'error');
                 } else {
