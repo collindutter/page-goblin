@@ -9,55 +9,54 @@ Context variables:
 {% comment %}Map Django message levels to daisyUI alert classes{% endcomment %}
 {% if message.level == 40 %}
     {% comment %}ERROR{% endcomment %}
-    <div class="alert alert-error toast-alert" role="alert">
+    <div class="alert alert-error"
+         role="alert"
+         data-init__delay.5s="el.remove()">
         <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
         <span>{{ message.message }}</span>
         <button type="button"
                 class="btn btn-sm btn-circle btn-ghost"
-                onclick="this.closest('.alert').remove()">
+                data-on:click="el.closest('.alert').remove()">
             <i class="fa-solid fa-xmark fa-sm"></i>
         </button>
     </div>
 {% elif message.level == 30 %}
     {% comment %}WARNING{% endcomment %}
-    <div class="alert alert-warning toast-alert" role="alert">
+    <div class="alert alert-warning"
+         role="alert"
+         data-init__delay.5s="el.remove()">
         <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
         <span>{{ message.message }}</span>
         <button type="button"
                 class="btn btn-sm btn-circle btn-ghost"
-                onclick="this.closest('.alert').remove()">
+                data-on:click="el.closest('.alert').remove()">
             <i class="fa-solid fa-xmark fa-sm"></i>
         </button>
     </div>
 {% elif message.level == 25 %}
     {% comment %}SUCCESS{% endcomment %}
-    <div class="alert alert-success toast-alert" role="alert">
+    <div class="alert alert-success"
+         role="alert"
+         data-init__delay.5s="el.remove()">
         <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
         <span>{{ message.message }}</span>
         <button type="button"
                 class="btn btn-sm btn-circle btn-ghost"
-                onclick="this.closest('.alert').remove()">
+                data-on:click="el.closest('.alert').remove()">
             <i class="fa-solid fa-xmark fa-sm"></i>
         </button>
     </div>
 {% else %}
     {% comment %}INFO, DEBUG, or default{% endcomment %}
-    <div class="alert alert-info toast-alert" role="alert">
+    <div class="alert alert-info"
+         role="alert"
+         data-init__delay.5s="el.remove()">
         <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
         <span>{{ message.message }}</span>
         <button type="button"
                 class="btn btn-sm btn-circle btn-ghost"
-                onclick="this.closest('.alert').remove()">
+                data-on:click="el.closest('.alert').remove()">
             <i class="fa-solid fa-xmark fa-sm"></i>
         </button>
     </div>
 {% endif %}
-<script>
-    // Auto-dismiss this toast after 5 seconds
-    (function() {
-        const toast = document.currentScript.previousElementSibling;
-        if (toast && toast.classList.contains('toast-alert')) {
-            setTimeout(() => toast.remove(), 5000);
-        }
-    })();
-</script>
