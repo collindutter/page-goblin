@@ -1144,7 +1144,7 @@ def _build_borda_points_data(
                 for opt_id, pts in borda_points.option_points.items()
                 if opt_id in options_by_id
             ],
-            key=lambda x: -x["points"],  # Sort by points descending
+            key=lambda x: -x["points"],  # type: ignore[operator]  # Sort by points descending
         ),
         "total_books": borda_points.total_books,
         "tiebreaker_used": borda_points.tiebreaker_used,
