@@ -718,7 +718,11 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
 
     # Handle name update via PATCH
     if request.method == "PATCH":
-        new_name = request.POST.get("goblin_name", "").strip()
+        # Django doesn't parse PATCH body into request.POST, so parse it manually
+        from django.http import QueryDict  # noqa: PLC0415
+
+        patch_data = QueryDict(request.body)
+        new_name = patch_data.get("goblin_name", "").strip()
         if new_name:
             goblin_profile.name = new_name[:50]  # Enforce max length
             goblin_profile.save(update_fields=["name", "updated_at"])
