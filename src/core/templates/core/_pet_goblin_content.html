@@ -9,13 +9,13 @@
     </div>
 
     <div class="flex flex-col gap-1 items-center">
-        <h2 data-show="!$editing"
+        <h2 data-class="{'hidden': $editing}"
             data-on:click="$editing = true"
             class="text-2xl font-bold cursor-pointer hover:opacity-80 text-primary">
             <span data-text="$goblinName">{{ goblin_profile.name }}</span>
             <i class="ml-1 opacity-50 fa-solid fa-pen-to-square fa-xs"></i>
         </h2>
-        <div data-show="$editing" style="display: none" class="flex gap-2 items-center">
+        <div data-class="{'hidden': !$editing, 'flex': $editing}" class="hidden gap-2 items-center">
             <input type="text"
                    data-model="goblinName"
                    value="{{ goblin_profile.name }}"
