@@ -15,9 +15,10 @@
             <span data-text="$goblinName">{{ goblin_profile.name }}</span>
             <i class="ml-1 opacity-50 fa-solid fa-pen-to-square fa-xs"></i>
         </h2>
-        <div data-show="$editing" class="flex gap-2 items-center">
+        <div data-show="$editing" style="display: none" class="flex gap-2 items-center">
             <input type="text"
-                   data-bind:goblinName
+                   data-model="goblinName"
+                   value="{{ goblin_profile.name }}"
                    maxlength="50"
                    class="w-40 text-center input input-bordered input-sm"
                    data-on:keydown.enter="@patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: $goblinName}}); $editing = false"
