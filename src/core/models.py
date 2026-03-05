@@ -6430,5 +6430,23 @@ class GoblinFedBook(models.Model):
         return f"{self.user.username}'s goblin ate {self.book.title}"
 
 
+class GoblinProfile(models.Model):
+    """Stores a user's pet goblin profile, including its name."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="goblin_profile",
+    )
+    name = models.CharField(max_length=50, default="Goblin")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username}'s goblin: {self.name}"
+
+
 # Import notification models so Django can discover them
 from core.notifications.models import ScheduledNotification  # noqa: E402, F401
