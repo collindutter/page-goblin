@@ -96,6 +96,19 @@ def delete_old_job_executions(max_age: int = OLD_EXECUTIONS_MAX_AGE_SECONDS) -> 
     logger.info("Old job execution cleanup complete")
 
 
+def delete_old_dramatiq_tasks(max_age: int = OLD_EXECUTIONS_MAX_AGE_SECONDS) -> None:
+    """Delete Dramatiq task records older than max_age seconds.
+
+    Args:
+        max_age: Maximum age in seconds (default 7 days).
+    """
+    from django_dramatiq.models import Task  # noqa: PLC0415
+
+    logger.info("Deleting old Dramatiq tasks older than %d seconds", max_age)
+    Task.tasks.delete_old_tasks(max_age)
+    logger.info("Old Dramatiq task cleanup complete")
+
+
 class Command(BaseCommand):
     """Run the APScheduler for periodic task scheduling."""
 
@@ -150,6 +163,15 @@ class Command(BaseCommand):
             replace_existing=True,
         )
 
+        # Schedule cleanup of old Dramatiq task records (weekly)
+        scheduler.add_job(
+            delete_old_dramatiq_tasks,
+            trigger=IntervalTrigger(days=7),
+            id="delete_old_dramatiq_tasks",
+            name="Delete old Dramatiq task records",
+            replace_existing=True,
+        )
+
         self.stdout.write("=" * 60)
         self.stdout.write(self.style.SUCCESS("Starting APScheduler..."))
         self.stdout.write(f"Timezone: {settings.TIME_ZONE}")
@@ -160,6 +182,7 @@ class Command(BaseCommand):
         self.stdout.write(f"  - process_reminders: every {REMINDER_INTERVAL_MINUTES} minute(s)")
         self.stdout.write(f"  - process_polls: every {POLLS_INTERVAL_MINUTES} minute(s)")
         self.stdout.write("  - delete_old_job_executions: every 7 days")
+        self.stdout.write("  - delete_old_dramatiq_tasks: every 7 days")
         self.stdout.write("")
         self.stdout.write("=" * 60)
         self.stdout.write("Scheduler running. Press Ctrl+C to exit.")
