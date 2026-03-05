@@ -632,45 +632,45 @@ _GOBLIN_MIN_SIZE_VH = 15
 _GOBLIN_MAX_SIZE_VH = 70
 _GOBLIN_MAX_BOOKS_FOR_SCALING = 50  # Books needed to reach max size
 
-# Messages for different reading milestones
+# Messages for different reading milestones (use {name} as placeholder for goblin name)
 _GOBLIN_MESSAGES_ZERO = (
-    "Oi! Your goblin's belly rumbles for literary loot. Feed it a book!",
-    "A scrawny goblin paces hungrily, eyeing empty shelves. No pages to devour yet!",
-    "Your goblin sniffs the air... but there's no fresh book-smell to be found.",
-    "The hoard is empty! Your goblin schemes alone, dreaming of pages to munch.",
+    "Oi! {name}'s belly rumbles for literary loot. Feed it a book!",
+    "{name} paces hungrily, eyeing empty shelves. No pages to devour yet!",
+    "{name} sniffs the air... but there's no fresh book-smell to be found.",
+    "The hoard is empty! {name} schemes alone, dreaming of pages to munch.",
     "A goblin without books is like a dragon without gold. Tragic, really.",
-    "Your goblin sharpens its teeth in anticipation. It's ready to chomp some chapters!",
+    "{name} sharpens its teeth in anticipation. It's ready to chomp some chapters!",
 )
 _GOBLIN_MESSAGES_BEGINNER = (
-    "Your goblin licks its lips! Those first few books were delicious.",
+    "{name} licks its lips! Those first few books were delicious.",
     "Oi! A promising little hoarder you've got here. Keep the loot coming!",
-    "Your goblin burps contentedly. A few books down, many more to devour!",
-    "The other goblins are starting to notice your growing pile of literary loot.",
-    "Your goblin's appetite grows with each book it gobbles. More! MORE!",
-    "A scrappy start! Your goblin schemes for bigger and tastier reads.",
+    "{name} burps contentedly. A few books down, many more to devour!",
+    "The other goblins are starting to notice {name}'s growing pile of literary loot.",
+    "{name}'s appetite grows with each book it gobbles. More! MORE!",
+    "A scrappy start! {name} schemes for bigger and tastier reads.",
 )
 _GOBLIN_MESSAGES_INTERMEDIATE = (
-    "Your goblin lounges atop a respectable hoard of devoured books. Not bad!",
-    "Oi! Your goblin's getting plump on all that literary loot. Keep scheming!",
-    "Your goblin has started recruiting other goblins to its book-hoarding crew.",
-    "The pages... so many delicious pages! Your goblin couldn't be happier.",
-    "Your goblin wears reading glasses now. Distinguished little creature!",
-    "A well-fed goblin is a happy goblin. Yours is absolutely thriving!",
-    "Your goblin dreams of plot twists and munches on metaphors in its sleep.",
+    "{name} lounges atop a respectable hoard of devoured books. Not bad!",
+    "Oi! {name}'s getting plump on all that literary loot. Keep scheming!",
+    "{name} has started recruiting other goblins to its book-hoarding crew.",
+    "The pages... so many delicious pages! {name} couldn't be happier.",
+    "{name} wears reading glasses now. Distinguished little creature!",
+    "A well-fed goblin is a happy goblin. {name} is absolutely thriving!",
+    "{name} dreams of plot twists and munches on metaphors in its sleep.",
 )
 _GOBLIN_MESSAGES_ADVANCED = (
-    "BEHOLD! A mighty goblin atop a mountain of devoured literary loot!",
-    "Oi! Your goblin has achieved legendary book-devourer status!",
-    "Your goblin's hoard rivals the great libraries. Other goblins whisper its name.",
-    "So many books consumed! Your goblin has transcended into pure literary chaos.",
-    "Your goblin doesn't read books anymore. It ABSORBS them. Terrifying!",
-    "The library trembles when your goblin approaches. As it should.",
-    "A true goblin of culture! Your creature could write its own epic at this point.",
-    "Your goblin has seen more plot twists than a scheming goblin council. Impressive!",
+    "BEHOLD! {name} atop a mountain of devoured literary loot!",
+    "Oi! {name} has achieved legendary book-devourer status!",
+    "{name}'s hoard rivals the great libraries. Other goblins whisper its name.",
+    "So many books consumed! {name} has transcended into pure literary chaos.",
+    "{name} doesn't read books anymore. It ABSORBS them. Terrifying!",
+    "The library trembles when {name} approaches. As it should.",
+    "A true goblin of culture! {name} could write its own epic at this point.",
+    "{name} has seen more plot twists than a scheming goblin council. Impressive!",
 )
 
 
-def _get_goblin_message(books_read_count: int) -> str:
+def _get_goblin_message(books_read_count: int, goblin_name: str) -> str:
     """Select a random goblin message based on books read count."""
     import random  # noqa: PLC0415
 
@@ -683,7 +683,7 @@ def _get_goblin_message(books_read_count: int) -> str:
     else:
         messages = _GOBLIN_MESSAGES_ADVANCED
 
-    return random.choice(messages)  # noqa: S311
+    return random.choice(messages).format(name=goblin_name)  # noqa: S311
 
 
 def _get_goblin_size(books_eaten_count: int) -> int:
@@ -796,7 +796,7 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
             "books_eaten_count": books_eaten_count,
             "books_to_feed_count": books_to_feed_count,
             "next_book_to_feed": next_book_to_feed,
-            "goblin_message": _get_goblin_message(books_eaten_count),
+            "goblin_message": _get_goblin_message(books_eaten_count, goblin_profile.name),
             "goblin_size_vh": _get_goblin_size(books_eaten_count),
         },
     )
