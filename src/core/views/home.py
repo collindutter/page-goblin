@@ -725,6 +725,8 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
     # Calculate pending (rated but not fed)
     pending_book_ids = rated_book_ids - fed_book_ids
 
+    is_datastar = request.headers.get("datastar-request")
+
     if request.method == "POST" and pending_book_ids:
         # Feed one book to the goblin (oldest rated first)
         oldest_pending = (
@@ -739,9 +741,13 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
         )
         if oldest_pending:
             GoblinFedBook.objects.get_or_create(user=request.user, book_id=oldest_pending)
+            # Update counts after feeding
+            fed_book_ids.add(oldest_pending)
+            pending_book_ids.discard(oldest_pending)
 
-        # Redirect to refresh the page with updated counts
-        return redirect("pet_goblin")
+        # For non-Datastar requests, redirect to refresh the page
+        if not is_datastar:
+            return redirect("pet_goblin")
 
     books_eaten_count = len(fed_book_ids)
     books_to_feed_count = len(pending_book_ids)
@@ -762,9 +768,11 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
         if oldest_rating:
             next_book_to_feed = oldest_rating.book
 
+    template = "core/_pet_goblin_content.html" if is_datastar else "core/pet_goblin.html"
+
     return TemplateResponse(
         request,
-        "core/pet_goblin.html",
+        template,
         {
             "books_eaten_count": books_eaten_count,
             "books_to_feed_count": books_to_feed_count,

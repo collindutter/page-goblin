@@ -1,68 +1,7 @@
 {% extends "base.html" %}
-{% load static %}
 
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Pet Goblin" subtitle="Your reading companion" />
 
-    <div class="flex flex-col gap-6 items-center py-8 text-center">
-        <div>
-            <img src="{% static 'images/logo-icon.png' %}"
-                 alt="Page Goblin mascot"
-                 style="height: {{ goblin_size_vh }}vh; width: {{ goblin_size_vh }}vh;" />
-        </div>
-
-        <div class="flex flex-col gap-2">
-            <div class="text-6xl font-bold md:text-7xl text-primary">
-                {{ books_eaten_count }}
-            </div>
-            <p class="text-lg opacity-70 md:text-xl">
-                {% if books_eaten_count == 1 %}
-                    book devoured
-                {% else %}
-                    books devoured
-                {% endif %}
-            </p>
-        </div>
-
-        <div class="max-w-md">
-            <p class="text-base-content/70">{{ goblin_message }}</p>
-        </div>
-
-        {% if next_book_to_feed %}
-            <div class="flex flex-col gap-3 items-center">
-                <div class="p-4 rounded-lg bg-base-200">
-                    <p class="text-sm opacity-70">Next on the menu:</p>
-                    <p class="font-semibold">{{ next_book_to_feed.title }}</p>
-                    {% if next_book_to_feed.author %}
-                        <p class="text-sm opacity-70">by {{ next_book_to_feed.author }}</p>
-                    {% endif %}
-                </div>
-                <form method="post" action="{% url 'pet_goblin' %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-primary btn-lg">
-                        <i class="fa-solid fa-utensils fa-sm"></i>
-                        Feed to goblin
-                    </button>
-                </form>
-                {% if books_to_feed_count > 1 %}
-                    <p class="text-sm text-base-content/60">+ {{ books_to_feed_count|add:"-1" }} more book{{ books_to_feed_count|add:"-1"|pluralize }} waiting</p>
-                {% endif %}
-            </div>
-        {% elif books_eaten_count == 0 %}
-            <a href="{% url 'index' %}" class="btn btn-primary">
-                <i class="fa-solid fa-book fa-sm"></i>
-                Go to Dashboard
-            </a>
-        {% else %}
-            <a href="{% url 'user_ratings' %}" class="btn btn-outline btn-primary">
-                <i class="fa-solid fa-star fa-sm"></i>
-                View My Ratings
-            </a>
-        {% endif %}
-
-        <p class="mt-4 max-w-xs text-sm text-base-content/50">
-            <i class="fa-solid fa-circle-info fa-sm"></i>
-            Rate books in your clubs to get more loot for your goblin to devour!
-        </p>
-    </div>
+    {% include "core/_pet_goblin_content.html" %}
 {% endblock content %}
