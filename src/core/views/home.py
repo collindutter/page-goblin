@@ -718,11 +718,18 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
 
     # Handle name update via PATCH
     if request.method == "PATCH":
-        # Django doesn't parse PATCH body into request.POST, so parse it manually
-        from django.http import QueryDict  # noqa: PLC0415
+        # Try parsing as JSON first (Datastar default), fall back to form-urlencoded
+        import json  # noqa: PLC0415
 
-        patch_data = QueryDict(request.body)
-        new_name = patch_data.get("goblin_name", "").strip()
+        try:
+            patch_data = json.loads(request.body)
+            new_name = patch_data.get("goblin_name", "").strip()
+        except json.JSONDecodeError, UnicodeDecodeError:
+            from django.http import QueryDict  # noqa: PLC0415
+
+            patch_data = QueryDict(request.body)
+            new_name = patch_data.get("goblin_name", "").strip()
+
         if new_name:
             goblin_profile.name = new_name[:50]  # Enforce max length
             goblin_profile.save(update_fields=["name", "updated_at"])
