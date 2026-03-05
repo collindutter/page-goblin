@@ -746,12 +746,29 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
     books_eaten_count = len(fed_book_ids)
     books_to_feed_count = len(pending_book_ids)
 
+    # Get the next book to feed (oldest rated first)
+    next_book_to_feed = None
+    if pending_book_ids:
+        oldest_rating = (
+            BookClubRating.objects.filter(
+                rated_by_user=request.user,
+                rating__isnull=False,
+                book_id__in=pending_book_ids,
+            )
+            .select_related("book")
+            .order_by("created_at")
+            .first()
+        )
+        if oldest_rating:
+            next_book_to_feed = oldest_rating.book
+
     return TemplateResponse(
         request,
         "core/pet_goblin.html",
         {
             "books_eaten_count": books_eaten_count,
             "books_to_feed_count": books_to_feed_count,
+            "next_book_to_feed": next_book_to_feed,
             "goblin_message": _get_goblin_message(books_eaten_count),
             "goblin_size_vh": _get_goblin_size(books_eaten_count),
         },

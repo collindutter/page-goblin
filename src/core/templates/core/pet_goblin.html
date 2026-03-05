@@ -28,15 +28,26 @@
             <p class="text-base-content/70">{{ goblin_message }}</p>
         </div>
 
-        {% if books_to_feed_count > 0 %}
-            <form method="post" action="{% url 'pet_goblin' %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-primary btn-lg">
-                    <i class="fa-solid fa-utensils fa-sm"></i>
-                    Feed a book to goblin
-                </button>
-            </form>
-            <p class="text-sm text-base-content/60">{{ books_to_feed_count }} book{{ books_to_feed_count|pluralize }} waiting to be devoured</p>
+        {% if next_book_to_feed %}
+            <div class="flex flex-col gap-3 items-center">
+                <div class="p-4 rounded-lg bg-base-200">
+                    <p class="text-sm opacity-70">Next on the menu:</p>
+                    <p class="font-semibold">{{ next_book_to_feed.title }}</p>
+                    {% if next_book_to_feed.author %}
+                        <p class="text-sm opacity-70">by {{ next_book_to_feed.author }}</p>
+                    {% endif %}
+                </div>
+                <form method="post" action="{% url 'pet_goblin' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="fa-solid fa-utensils fa-sm"></i>
+                        Feed to goblin
+                    </button>
+                </form>
+                {% if books_to_feed_count > 1 %}
+                    <p class="text-sm text-base-content/60">+ {{ books_to_feed_count|add:"-1" }} more book{{ books_to_feed_count|add:"-1"|pluralize }} waiting</p>
+                {% endif %}
+            </div>
         {% elif books_eaten_count == 0 %}
             <a href="{% url 'index' %}" class="btn btn-primary">
                 <i class="fa-solid fa-book fa-sm"></i>
