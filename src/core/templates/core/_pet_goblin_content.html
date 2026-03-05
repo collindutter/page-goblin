@@ -22,7 +22,7 @@
                    maxlength="50"
                    class="w-40 text-center input input-bordered input-sm"
                    data-on:keydown.enter="$goblinname = el.value; @patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: el.value}}); $editing = false"
-                   data-on:keydown.escape="$editing = false" />
+                   data-on:keydown.escape="el.value = $goblinname; $editing = false" />
             <button type="button"
                     class="btn btn-primary btn-sm"
                     data-on:click="const v = document.getElementById('goblin-name-input').value; $goblinname = v; @patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: v}}); $editing = false">
@@ -30,7 +30,7 @@
             </button>
             <button type="button"
                     class="btn btn-ghost btn-sm"
-                    data-on:click="$editing = false">
+                    data-on:click="document.getElementById('goblin-name-input').value = $goblinname; $editing = false">
                 <i class="fa-solid fa-xmark fa-sm"></i>
             </button>
         </div>
