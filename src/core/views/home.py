@@ -26,6 +26,7 @@ from core.models import (
     BookClubPollVote,
     BookClubRating,
     GlobalBookRanking,
+    GoblinFedBook,
     MeetingAvailability,
     MeetingProposal,
     User,
@@ -684,42 +685,64 @@ def _get_goblin_message(books_read_count: int) -> str:
     return random.choice(messages)  # noqa: S311
 
 
-def _get_goblin_size(books_read_count: int) -> int:
-    """Calculate goblin size in vh based on books read.
+def _get_goblin_size(books_eaten_count: int) -> int:
+    """Calculate goblin size in vh based on books eaten.
 
     Linearly scales from min to max size based on book count.
     """
-    scale = min(books_read_count / _GOBLIN_MAX_BOOKS_FOR_SCALING, 1.0)
+    scale = min(books_eaten_count / _GOBLIN_MAX_BOOKS_FOR_SCALING, 1.0)
     size_range = _GOBLIN_MAX_SIZE_VH - _GOBLIN_MIN_SIZE_VH
     return int(_GOBLIN_MIN_SIZE_VH + (scale * size_range))
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 @login_required
-def pet_goblin_view(request: HttpRequest) -> TemplateResponse:
-    """Render the Pet Goblin page showing user's reading stats.
+def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
+    """Render the Pet Goblin page and handle feeding.
+
+    GET: Display goblin with books eaten count and pending books to feed.
+    POST: Feed all pending books to the goblin.
 
     Displays:
-    - The goblin mascot logo (scales with books read)
-    - Count of books the user has read across all their book clubs
-    - A randomly selected message based on reading progress
+    - The goblin mascot logo (scales with books eaten)
+    - Count of books the goblin has eaten
+    - Books available to feed (rated but not yet fed)
+    - A randomly selected message based on eating progress
     """
-    books_read_count = (
+    # Get all unique book IDs the user has rated
+    rated_book_ids = set(
         BookClubRating.objects.filter(
             rated_by_user=request.user,
             rating__isnull=False,
         )
-        .values("book_id")
+        .values_list("book_id", flat=True)
         .distinct()
-        .count()
     )
+
+    # Get book IDs already fed to goblin
+    fed_book_ids = set(GoblinFedBook.objects.filter(user=request.user).values_list("book_id", flat=True))
+
+    # Calculate pending (rated but not fed)
+    pending_book_ids = rated_book_ids - fed_book_ids
+
+    if request.method == "POST":
+        # Feed all pending books to the goblin
+        books_to_create = [GoblinFedBook(user=request.user, book_id=book_id) for book_id in pending_book_ids]
+        GoblinFedBook.objects.bulk_create(books_to_create, ignore_conflicts=True)
+
+        # Redirect to refresh the page with updated counts
+        return redirect("pet_goblin")
+
+    books_eaten_count = len(fed_book_ids)
+    books_to_feed_count = len(pending_book_ids)
 
     return TemplateResponse(
         request,
         "core/pet_goblin.html",
         {
-            "books_read_count": books_read_count,
-            "goblin_message": _get_goblin_message(books_read_count),
-            "goblin_size_vh": _get_goblin_size(books_read_count),
+            "books_eaten_count": books_eaten_count,
+            "books_to_feed_count": books_to_feed_count,
+            "goblin_message": _get_goblin_message(books_eaten_count),
+            "goblin_size_vh": _get_goblin_size(books_eaten_count),
         },
     )

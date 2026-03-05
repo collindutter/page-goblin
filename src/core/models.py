@@ -6394,5 +6394,41 @@ class GlobalComparisonSession(models.Model):
         return state.get("low", 0) + 1
 
 
+class GoblinFedBook(models.Model):
+    """Tracks books that have been fed to a user's pet goblin.
+
+    When a user rates a book, it becomes available to "feed" to their goblin.
+    Feeding the goblin moves the book from available to eaten, growing the goblin.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="goblin_fed_books",
+    )
+    book = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="goblin_fed_by",
+    )
+    fed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["user", "book"],
+                name="unique_goblin_user_book",
+            ),
+        ]
+        ordering: ClassVar = ["-fed_at"]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username}'s goblin ate {self.book.title}"
+
+
 # Import notification models so Django can discover them
 from core.notifications.models import ScheduledNotification  # noqa: E402, F401

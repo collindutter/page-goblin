@@ -13,13 +13,13 @@
 
         <div class="flex flex-col gap-2">
             <div class="text-6xl font-bold md:text-7xl text-primary">
-                {{ books_read_count }}
+                {{ books_eaten_count }}
             </div>
             <p class="text-lg opacity-70 md:text-xl">
-                {% if books_read_count == 1 %}
-                    book read
+                {% if books_eaten_count == 1 %}
+                    book devoured
                 {% else %}
-                    books read
+                    books devoured
                 {% endif %}
             </p>
         </div>
@@ -28,7 +28,15 @@
             <p class="text-base-content/70">{{ goblin_message }}</p>
         </div>
 
-        {% if books_read_count == 0 %}
+        {% if books_to_feed_count > 0 %}
+            <form method="post" action="{% url 'pet_goblin' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary btn-lg">
+                    <i class="fa-solid fa-utensils fa-sm"></i>
+                    Feed {{ books_to_feed_count }} book{{ books_to_feed_count|pluralize }} to goblin
+                </button>
+            </form>
+        {% elif books_eaten_count == 0 %}
             <a href="{% url 'index' %}" class="btn btn-primary">
                 <i class="fa-solid fa-book fa-sm"></i>
                 Go to Dashboard
@@ -39,5 +47,10 @@
                 View My Ratings
             </a>
         {% endif %}
+
+        <p class="mt-4 max-w-xs text-sm text-base-content/50">
+            <i class="fa-solid fa-circle-info fa-sm"></i>
+            Rate books in your clubs to get more loot for your goblin to devour!
+        </p>
     </div>
 {% endblock content %}
