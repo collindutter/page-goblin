@@ -27,6 +27,7 @@ from core.models import (
     BookClubRating,
     GlobalBookRanking,
     GoblinFedBook,
+    GoblinProfile,
     MeetingAvailability,
     MeetingProposal,
     User,
@@ -695,13 +696,14 @@ def _get_goblin_size(books_eaten_count: int) -> int:
     return int(_GOBLIN_MIN_SIZE_VH + (scale * size_range))
 
 
-@require_http_methods(["GET", "POST"])
+@require_http_methods(["GET", "POST", "PATCH"])
 @login_required
 def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
-    """Render the Pet Goblin page and handle feeding.
+    """Render the Pet Goblin page and handle feeding/naming.
 
     GET: Display goblin with books eaten count and pending books to feed.
-    POST: Feed all pending books to the goblin.
+    POST: Feed a book to the goblin.
+    PATCH: Update the goblin's name.
 
     Displays:
     - The goblin mascot logo (scales with books eaten)
@@ -709,6 +711,20 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
     - Books available to feed (rated but not yet fed)
     - A randomly selected message based on eating progress
     """
+    is_datastar = request.headers.get("datastar-request")
+
+    # Get or create the goblin profile
+    goblin_profile, _ = GoblinProfile.objects.get_or_create(user=request.user)
+
+    # Handle name update via PATCH
+    if request.method == "PATCH":
+        new_name = request.POST.get("goblin_name", "").strip()
+        if new_name:
+            goblin_profile.name = new_name[:50]  # Enforce max length
+            goblin_profile.save(update_fields=["name", "updated_at"])
+        if not is_datastar:
+            return redirect("pet_goblin")
+
     # Get all unique book IDs the user has rated
     rated_book_ids = set(
         BookClubRating.objects.filter(
@@ -724,8 +740,6 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
 
     # Calculate pending (rated but not fed)
     pending_book_ids = rated_book_ids - fed_book_ids
-
-    is_datastar = request.headers.get("datastar-request")
 
     if request.method == "POST" and pending_book_ids:
         # Feed one book to the goblin (oldest rated first)
@@ -774,6 +788,7 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
         request,
         template,
         {
+            "goblin_profile": goblin_profile,
             "books_eaten_count": books_eaten_count,
             "books_to_feed_count": books_to_feed_count,
             "next_book_to_feed": next_book_to_feed,
