@@ -8,9 +8,9 @@
                 <thead>
                     <tr>
                         <th>Book</th>
-                        <th>Book Club</th>
-                        <th>Rated on</th>
                         <th>Rating</th>
+                        <th>Date</th>
+                        <th>Club</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -24,13 +24,6 @@
                                 </a>
                             </td>
                             <td>
-                                <a href="{% url 'book_club_detail' rating.book_club.id %}"
-                                   class="link link-hover link-primary">{{ rating.book_club.name }}</a>
-                            </td>
-                            <td>
-                                <div>{{ rating.created_at|date:"M d, Y" }}</div>
-                            </td>
-                            <td>
                                 {% if rating.rating %}
                                     <span class="font-semibold text-primary">
                                         <i class="mr-1 fa-solid fa-star fa-sm"></i>
@@ -39,6 +32,13 @@
                                 {% else %}
                                     <span class="text-sm opacity-60">Not rated</span>
                                 {% endif %}
+                            </td>
+                            <td>
+                                <div>{{ rating.created_at|date:"M d, Y" }}</div>
+                            </td>
+                            <td>
+                                <a href="{% url 'book_club_detail' rating.book_club.id %}"
+                                   class="link link-hover link-primary">{{ rating.book_club.name }}</a>
                             </td>
                         </tr>
                     {% endfor %}
