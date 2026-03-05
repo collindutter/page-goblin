@@ -725,10 +725,20 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
     # Calculate pending (rated but not fed)
     pending_book_ids = rated_book_ids - fed_book_ids
 
-    if request.method == "POST":
-        # Feed all pending books to the goblin
-        books_to_create = [GoblinFedBook(user=request.user, book_id=book_id) for book_id in pending_book_ids]
-        GoblinFedBook.objects.bulk_create(books_to_create, ignore_conflicts=True)
+    if request.method == "POST" and pending_book_ids:
+        # Feed one book to the goblin (oldest rated first)
+        oldest_pending = (
+            BookClubRating.objects.filter(
+                rated_by_user=request.user,
+                rating__isnull=False,
+                book_id__in=pending_book_ids,
+            )
+            .order_by("created_at")
+            .values_list("book_id", flat=True)
+            .first()
+        )
+        if oldest_pending:
+            GoblinFedBook.objects.get_or_create(user=request.user, book_id=oldest_pending)
 
         # Redirect to refresh the page with updated counts
         return redirect("pet_goblin")

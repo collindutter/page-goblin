@@ -33,9 +33,10 @@
                 {% csrf_token %}
                 <button type="submit" class="btn btn-primary btn-lg">
                     <i class="fa-solid fa-utensils fa-sm"></i>
-                    Feed {{ books_to_feed_count }} book{{ books_to_feed_count|pluralize }} to goblin
+                    Feed a book to goblin
                 </button>
             </form>
+            <p class="text-sm text-base-content/60">{{ books_to_feed_count }} book{{ books_to_feed_count|pluralize }} waiting to be devoured</p>
         {% elif books_eaten_count == 0 %}
             <a href="{% url 'index' %}" class="btn btn-primary">
                 <i class="fa-solid fa-book fa-sm"></i>
