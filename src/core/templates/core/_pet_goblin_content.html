@@ -17,11 +17,12 @@
         </h2>
         <div data-show="$editing" style="display: none" class="flex gap-2 items-center">
             <input type="text"
-                   data-model="goblinname"
+                   data-bind-value="$goblinname"
+                   data-on-input="$goblinname = evt.target.value"
                    maxlength="50"
                    class="w-40 text-center input input-bordered input-sm"
-                   data-on:keydown.enter="@patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: $goblinname}}); $editing = false"
-                   data-on:keydown.escape="$goblinname = '{{ goblin_profile.name|escapejs }}'; $editing = false" />
+                   data-on-keydown.enter="@patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: $goblinname}}); $editing = false"
+                   data-on-keydown.escape="$goblinname = '{{ goblin_profile.name|escapejs }}'; $editing = false" />
             <button type="button"
                     class="btn btn-primary btn-sm"
                     data-on:click="@patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: $goblinname}}); $editing = false">
