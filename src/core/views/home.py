@@ -721,7 +721,8 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
         import json  # noqa: PLC0415
 
         patch_data = json.loads(request.body)
-        new_name = patch_data.get("goblin_name", "").strip()
+        # Datastar sends all signals, so we read "goblinname" (the signal name)
+        new_name = patch_data.get("goblinname", "").strip()
         if new_name:
             goblin_profile.name = new_name[:50]  # Enforce max length
             goblin_profile.save(update_fields=["name", "updated_at"])
