@@ -1,7 +1,7 @@
 {% load static %}
 <div id="goblin-content"
      class="flex flex-col gap-6 items-center py-8 text-center"
-     data-signals="{editing: false, goblinName: '{{ goblin_profile.name|escapejs }}'}">
+     data-signals="{editing: false, goblinname: '{{ goblin_profile.name|escapejs }}'}">
     <div>
         <img src="{% static 'images/logo-icon.png' %}"
              alt="Page Goblin mascot"
@@ -12,25 +12,24 @@
         <h2 data-show="!$editing"
             data-on:click="$editing = true"
             class="text-2xl font-bold cursor-pointer hover:opacity-80 text-primary">
-            <span data-text="$goblinName">{{ goblin_profile.name }}</span>
+            <span data-text="$goblinname">{{ goblin_profile.name }}</span>
             <i class="ml-1 opacity-50 fa-solid fa-pen-to-square fa-xs"></i>
         </h2>
         <div data-show="$editing" style="display: none" class="flex gap-2 items-center">
             <input type="text"
-                   data-model="goblinName"
-                   value="{{ goblin_profile.name }}"
+                   data-model-goblinname
                    maxlength="50"
                    class="w-40 text-center input input-bordered input-sm"
-                   data-on:keydown.enter="@patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: $goblinName}}); $editing = false"
-                   data-on:keydown.escape="$goblinName = '{{ goblin_profile.name|escapejs }}'; $editing = false" />
+                   data-on:keydown.enter="@patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: $goblinname}}); $editing = false"
+                   data-on:keydown.escape="$goblinname = '{{ goblin_profile.name|escapejs }}'; $editing = false" />
             <button type="button"
                     class="btn btn-primary btn-sm"
-                    data-on:click="@patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: $goblinName}}); $editing = false">
+                    data-on:click="@patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: $goblinname}}); $editing = false">
                 <i class="fa-solid fa-check fa-sm"></i>
             </button>
             <button type="button"
                     class="btn btn-ghost btn-sm"
-                    data-on:click="$goblinName = '{{ goblin_profile.name|escapejs }}'; $editing = false">
+                    data-on:click="$goblinname = '{{ goblin_profile.name|escapejs }}'; $editing = false">
                 <i class="fa-solid fa-xmark fa-sm"></i>
             </button>
         </div>
