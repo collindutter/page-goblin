@@ -51,7 +51,15 @@ class BookClubAdmin(admin.ModelAdmin):
 class UserAdmin(admin.ModelAdmin):
     """Admin interface for User model."""
 
-    list_display = ["username", "email", "first_name", "last_name", "date_joined", "has_push_subscription"]
+    list_display = [
+        "username",
+        "email",
+        "first_name",
+        "last_name",
+        "date_joined",
+        "last_active",
+        "has_push_subscription",
+    ]
     search_fields = ["username", "email", "first_name", "last_name"]
     actions = ["send_push_notification"]
 
