@@ -74,9 +74,12 @@
                             <form method="post"
                                   action="{% url 'poll_finalize' book_club.id poll.id %}"
                                   class="inline"
-                                  onsubmit="{% if book_pending_rating_closure %}return confirm('Setting \'{{ winner.book.title|escapejs }}\' as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?');{% endif %}">
+                                  onsubmit="{% if book_pending_rating_closure %}if (!confirm('Setting \'{{ winner.book.title|escapejs }}\' as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?')) return false;{% endif %}this.querySelector('button').disabled = true; this.querySelector('.loading').classList.remove('hidden');">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-primary">Set as Current Book</button>
+                                <button type="submit" class="btn btn-primary">
+                                    <span class="hidden loading loading-spinner"></span>
+                                    Set as Current Book
+                                </button>
                             </form>
                         {% endif %}
                         {% if suggester_membership and membership.is_admin %}
