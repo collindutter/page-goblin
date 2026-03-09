@@ -2144,14 +2144,14 @@ django = [
 
 [[package]]
 name = "servestatic"
-version = "3.1.0"
+version = "4.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "asgiref" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ab/68/8d3f4b0d29ba4ebfb4a346f095ce06f092c045a286e98cbe4e6fb9e21d33/servestatic-3.1.0.tar.gz", hash = "sha256:3d0c191e0c570b56a387c7ed400ca535b4a37f73cd9a68a50be4d1abd735a000", size = 24376, upload-time = "2025-06-11T00:32:20.164Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3b/e2/161d810da87b9b16ee49cabba3da6fa8578351a26ced838bd3956a0f7aae/servestatic-4.1.0.tar.gz", hash = "sha256:40e6162a5bf38f0dd0ff259c1bb60c5249f9828d8d4713e382004726850fa111", size = 31073, upload-time = "2026-03-07T09:04:44.005Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c8/e5/cdbe73e08e68497dc3a5441e2abff9d1a40da7bc6598f0b21e84915c5f08/servestatic-3.1.0-py3-none-any.whl", hash = "sha256:9ca4257a155d053047c60c196fc230ee2193a80b810761022e53584c3309eea9", size = 28425, upload-time = "2025-06-11T00:32:18.419Z" },
+    { url = "https://files.pythonhosted.org/packages/96/df/82d9a9fcb607f8e9e81e481f6164e653a30a0b23340f48c34f41fb71db7d/servestatic-4.1.0-py3-none-any.whl", hash = "sha256:4936d59a91c918ffe96481a9beb2c6338f07c236bb27f4a35d244ac0c64a7b57", size = 37629, upload-time = "2026-03-07T09:04:42.62Z" },
 ]
 
 [[package]]
