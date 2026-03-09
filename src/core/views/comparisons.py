@@ -56,8 +56,18 @@ def comparison_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     ranked_book_ids = {r.book_id for r in rankings}
     unranked_book_ids = rated_book_ids - ranked_book_ids
 
-    # Get unranked books as objects
+    # Fetch rating dates for sorting (most recently rated first)
+    rating_dates = dict(
+        BookClubRating.objects.filter(
+            book_club=book_club,
+            rated_by_user=request.user,
+            book_id__in=unranked_book_ids,
+        ).values_list("book_id", "created_at")
+    )
+
+    # Get unranked books sorted by rating date (most recent first)
     unranked_books = list(Book.objects.filter(id__in=unranked_book_ids))
+    unranked_books.sort(key=lambda b: rating_dates.get(b.id, timezone.now()), reverse=True)
 
     # Check if current book exists and if user has rated it
     current_book = book_club.current_book

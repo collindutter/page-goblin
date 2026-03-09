@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Max, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
@@ -56,8 +56,20 @@ def global_comparison_view(request: HttpRequest) -> HttpResponse:
     ranked_book_ids = {r.book_id for r in rankings}
     unranked_book_ids = rated_book_ids - ranked_book_ids
 
-    # Get unranked books as objects
+    # Fetch most recent rating date per book for sorting (most recently rated first)
+    rating_dates = dict(
+        BookClubRating.objects.filter(
+            rated_by_user=request.user,
+            book_id__in=unranked_book_ids,
+        )
+        .values("book_id")
+        .annotate(latest=Max("created_at"))
+        .values_list("book_id", "latest")
+    )
+
+    # Get unranked books sorted by rating date (most recent first)
     unranked_books = list(Book.objects.filter(id__in=unranked_book_ids))
+    unranked_books.sort(key=lambda b: rating_dates.get(b.id, timezone.now()), reverse=True)
     # Attach club info to each book for template access
     for book in unranked_books:
         book.rated_in_club = book_club_map.get(book.id)
