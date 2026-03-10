@@ -331,6 +331,8 @@ class AddMemberForm(forms.Form):
         """
         super().__init__(*args, **kwargs)
         self.book_club = book_club
+        # Prevent auto-focus when navigating to #members fragment
+        self.fields["username"].widget.attrs["tabindex"] = "-1"
 
     def clean_username(self) -> User:
         """Validate that the username exists and return the User object.
