@@ -47,17 +47,6 @@
                     <div class="stat-value text-primary">{{ books_eaten_count }}</div>
                     <div class="stat-desc">book{{ books_eaten_count|pluralize }} devoured</div>
                 </div>
-                {% if goblin_level.next_threshold %}
-                    <progress class="mt-2 w-full progress progress-primary"
-                              value="{{ books_eaten_count }}"
-                              max="{{ goblin_level.next_threshold }}"></progress>
-                    <p class="text-xs opacity-60">{{ goblin_level.next_threshold }} books to reach next level</p>
-                {% else %}
-                    <div class="flex gap-1 items-center mt-2 text-sm text-success">
-                        <i class="fa-solid fa-trophy fa-sm"></i>
-                        Max level reached!
-                    </div>
-                {% endif %}
             </div>
         </div>
         {# Link to edit profile if viewing own page #}
