@@ -52,7 +52,16 @@
                 <a href="{% url 'global_activity_list' %}"
                    class="text-sm link link-primary">See all</a>
             </div>
-            <c-activity-feed :activities="recent_activities" :show_empty="False" :show_club_name="True" />
+            {# Mobile: show top 2 #}
+            <div class="md:hidden">
+                {% with mobile_activities=recent_activities|slice:":2" %}
+                    <c-activity-feed :activities="mobile_activities" :show_empty="False" :show_club_name="True" />
+                {% endwith %}
+            </div>
+            {# Desktop: show all #}
+            <div class="hidden md:block">
+                <c-activity-feed :activities="recent_activities" :show_empty="False" :show_club_name="True" />
+            </div>
         </div>
     {% endif %}
 {% endblock content %}
