@@ -1741,11 +1741,11 @@ def book_club_members_view(request: HttpRequest, book_club_id: UUID) -> HttpResp
 @login_required
 @permission_required("core.set_current_book", (BookClub, "id", "book_club_id"))
 def book_add_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
-    """Handle adding a book directly to the club library."""
+    """Handle adding a book directly to the club library and setting it as current."""
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
     if request.method == "POST":
-        form = BookForm(request.POST)
+        form = BookForm(request.POST, book_club=book_club)
         if form.is_valid():
             book = Book.objects.create(
                 title=form.cleaned_data["title"],
@@ -1756,17 +1756,16 @@ def book_add_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
                 page_count=form.cleaned_data.get("page_count"),
                 first_publish_year=form.cleaned_data.get("first_publish_year"),
             )
-            # Create history entry to associate book with club
-            BookClubCurrentBookHistory.objects.create(
-                book_club=book_club,
+            # Set the book as the current book (creates history entry automatically)
+            book_club.set_current_book(
                 book=book,
                 set_by_user=request.user,
-                set_from_poll=None,  # Manually added, not from a poll
+                poll=None,
             )
-            messages.success(request, f"'{book.title}' has been added to the club library.")
+            messages.success(request, f"'{book.title}' has been added and set as the current book.")
             return redirect("book_club_detail", book_club_id=book_club.id)
     else:
-        form = BookForm()
+        form = BookForm(book_club=book_club)
 
     return TemplateResponse(
         request,
@@ -1774,6 +1773,7 @@ def book_add_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
         {
             "book_club": book_club,
             "form": form,
+            "book_pending_rating_closure": book_club.get_book_pending_rating_closure(),
         },
     )
 

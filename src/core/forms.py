@@ -757,7 +757,44 @@ class PollOptionEditForm(forms.Form):
 
 
 class BookForm(forms.Form):
-    """Form for adding a book directly to the club library."""
+    """Form for adding a book directly to the club library.
+
+    Validates that the book title doesn't already exist in the club's library.
+    """
+
+    def __init__(self, *args: object, book_club: BookClub | None = None, **kwargs: object) -> None:
+        """Initialize form with optional book club for duplicate checking.
+
+        Args:
+            book_club: The book club to check for duplicate books.
+            *args: Variable length argument list.
+            **kwargs: Arbitrary keyword arguments.
+        """
+        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        self.book_club = book_club
+
+    def clean_title(self) -> str:
+        """Validate title and check for duplicates within the book club.
+
+        Returns:
+            The cleaned title.
+
+        Raises:
+            ValidationError: If a book with this title already exists in the club.
+        """
+        title = self.cleaned_data["title"].strip()
+
+        if self.book_club:
+            existing_books = self.book_club.get_all_books().filter(title__iexact=title)
+            if existing_books.exists():
+                existing = existing_books.first()
+                msg = (
+                    f"A book titled '{existing.title}' already exists in this club. "
+                    "If you want to set it as the current book, use the Admin tab."
+                )
+                raise ValidationError(msg)
+
+        return title
 
     title = forms.CharField(
         max_length=500,
