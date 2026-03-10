@@ -405,6 +405,14 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
     )
 
 
+# Navigation map for public profile back button
+# Format: key -> (back_text_template, url_name, needs_book_club_id, url_fragment)
+_PUBLIC_PROFILE_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
+    "members": ("{club_name}", "book_club_detail", True, "#members"),
+    "stats": ("{club_name} Stats", "book_club_stats", True, ""),
+}
+
+
 @require_GET
 def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse:
     """Display a public user profile page.
@@ -421,6 +429,8 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     """
     from django.shortcuts import get_object_or_404  # noqa: PLC0415
 
+    from core.views.navigation import resolve_profile_back_navigation  # noqa: PLC0415
+
     profile_user = get_object_or_404(User, username__iexact=username)
     books_eaten_count = GoblinFedBook.objects.filter(user=profile_user).count()
     goblin_level = _get_goblin_level(books_eaten_count)
@@ -430,24 +440,12 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     except GoblinProfile.DoesNotExist:
         goblin_name = "Goblin"
 
-    # Resolve back navigation from query params
-    from_page = request.GET.get("from")
-    club_id = request.GET.get("club_id")
-
-    back_url = reverse("index")
-    back_text = "Dashboard"
-
-    if from_page and club_id:
-        try:
-            book_club = BookClub.objects.get(id=club_id)
-            if from_page == "members":
-                back_url = reverse("book_club_detail", kwargs={"book_club_id": club_id}) + "#members"
-                back_text = book_club.name
-            elif from_page == "stats":
-                back_url = reverse("book_club_stats", kwargs={"book_club_id": club_id})
-                back_text = f"{book_club.name} Stats"
-        except BookClub.DoesNotExist, ValueError:
-            pass  # Keep defaults
+    back_url, back_text = resolve_profile_back_navigation(
+        request,
+        _PUBLIC_PROFILE_BACK_NAVIGATION,
+        default_url=reverse("index"),
+        default_text="Dashboard",
+    )
 
     return TemplateResponse(
         request,
