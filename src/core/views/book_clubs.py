@@ -1757,6 +1757,8 @@ def book_add_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
                 first_publish_year=form.cleaned_data.get("first_publish_year"),
             )
             # Set the book as the current book (creates history entry automatically)
+            if not isinstance(request.user, User):
+                return redirect("login")
             book_club.set_current_book(
                 book=book,
                 set_by_user=request.user,

@@ -787,9 +787,8 @@ class BookForm(forms.Form):
         if self.book_club:
             existing_books = self.book_club.get_all_books().filter(title__iexact=title)
             if existing_books.exists():
-                existing = existing_books.first()
                 msg = (
-                    f"A book titled '{existing.title}' already exists in this club. "
+                    f"A book titled '{title}' already exists in this club. "
                     "If you want to set it as the current book, use the Admin tab."
                 )
                 raise ValidationError(msg)
