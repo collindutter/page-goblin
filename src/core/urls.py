@@ -66,6 +66,7 @@ from core.views.home import (
     notification_settings_view,
     pet_goblin_view,
     profile_view,
+    public_profile_view,
     user_ratings_view,
 )
 from core.views.meetings import (
@@ -111,6 +112,7 @@ urlpatterns = [
     path("my-ratings/", user_ratings_view, name="user_ratings"),
     path("pet-goblin/", pet_goblin_view, name="pet_goblin"),
     path("activities/", global_activity_list_view, name="global_activity_list"),
+    path("u/<str:username>/", public_profile_view, name="public_profile"),
     path("feedback/", feedback_view, name="feedback"),
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),
     path("book-clubs/join/", join_book_club_view, name="book_club_join"),

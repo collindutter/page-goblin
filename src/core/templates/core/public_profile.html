@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load static %}
+{% block head_title %}{{ profile_user.username }} - Page Goblin{% endblock %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 items-center text-center">
+        {# Profile Picture #}
+        <div class="avatar {% if not profile_user.profile_picture %}avatar-placeholder{% endif %}">
+            <div class="{% if not profile_user.profile_picture %}bg-neutral text-neutral-content {% endif %}w-32 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
+                {% if profile_user.profile_picture %}
+                    <img src="{{ profile_user.profile_picture.url }}"
+                         alt="{{ profile_user.username }}'s profile picture"
+                         width="128"
+                         height="128" />
+                {% else %}
+                    <span class="text-4xl">{{ profile_user.username.0|upper }}</span>
+                {% endif %}
+            </div>
+        </div>
+        {# Username #}
+        <div class="flex flex-col gap-1">
+            <h1 class="heading-page">{{ profile_user.username }}</h1>
+            {% if profile_user.goodreads_url %}
+                <a href="{{ profile_user.goodreads_url }}"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="inline-flex gap-1 justify-center items-center text-sm link link-hover">
+                    Goodreads
+                    <i class="fa-solid fa-arrow-up-right-from-square fa-xs"></i>
+                </a>
+            {% endif %}
+        </div>
+        {# Pet Goblin Stats Card #}
+        <div class="w-full max-w-sm card bg-base-200">
+            <div class="items-center text-center card-body">
+                <div class="flex gap-3 items-center">
+                    <img src="{% static 'images/logo-icon.png' %}"
+                         alt="Pet Goblin"
+                         class="w-16 h-16" />
+                    <div class="flex flex-col items-start text-left">
+                        <span class="text-sm opacity-70">{{ goblin_name }}</span>
+                        <span class="text-2xl font-bold text-primary">Level {{ goblin_level.number }}</span>
+                        <span class="badge badge-primary badge-sm">{{ goblin_level.name }}</span>
+                    </div>
+                </div>
+                <div class="mt-2 divider"></div>
+                <div class="p-0 stat">
+                    <div class="stat-value text-primary">{{ books_eaten_count }}</div>
+                    <div class="stat-desc">book{{ books_eaten_count|pluralize }} devoured</div>
+                </div>
+                {% if goblin_level.next_threshold %}
+                    <progress class="mt-2 w-full progress progress-primary"
+                              value="{{ books_eaten_count }}"
+                              max="{{ goblin_level.next_threshold }}"></progress>
+                    <p class="text-xs opacity-60">{{ goblin_level.next_threshold }} books to reach next level</p>
+                {% else %}
+                    <div class="flex gap-1 items-center mt-2 text-sm text-success">
+                        <i class="fa-solid fa-trophy fa-sm"></i>
+                        Max level reached!
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        {# Link to edit profile if viewing own page #}
+        {% if user.is_authenticated and user.id == profile_user.id %}
+            <a href="{% url 'account_profile' %}" class="btn btn-outline btn-sm">
+                <i class="fa-solid fa-pen-to-square fa-sm"></i>
+                Edit Profile
+            </a>
+        {% endif %}
+    </div>
+{% endblock content %}

@@ -405,6 +405,43 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
 
 
 @require_GET
+def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse:
+    """Display a public user profile page.
+
+    Shows the user's profile picture, username, and pet goblin level.
+    This page is publicly accessible (no login required).
+
+    Args:
+        request: The HTTP request.
+        username: The username to look up (case-insensitive).
+
+    Returns:
+        TemplateResponse with profile data, or 404 if user not found.
+    """
+    from django.shortcuts import get_object_or_404  # noqa: PLC0415
+
+    profile_user = get_object_or_404(User, username__iexact=username)
+    books_eaten_count = GoblinFedBook.objects.filter(user=profile_user).count()
+    goblin_level = _get_goblin_level(books_eaten_count)
+
+    try:
+        goblin_name = profile_user.goblin_profile.name
+    except GoblinProfile.DoesNotExist:
+        goblin_name = "Goblin"
+
+    return TemplateResponse(
+        request,
+        "core/public_profile.html",
+        {
+            "profile_user": profile_user,
+            "books_eaten_count": books_eaten_count,
+            "goblin_level": goblin_level,
+            "goblin_name": goblin_name,
+        },
+    )
+
+
+@require_GET
 @login_required
 def user_ratings_view(request: HttpRequest) -> TemplateResponse:
     """Render the user's ratings page showing all books they've rated across all clubs.
@@ -684,6 +721,21 @@ def _get_goblin_message(books_read_count: int, goblin_name: str) -> str:
         messages = _GOBLIN_MESSAGES_ADVANCED
 
     return random.choice(messages).format(name=goblin_name)  # noqa: S311
+
+
+def _get_goblin_level(books_eaten_count: int) -> dict[str, str | int | None]:
+    """Get goblin level info based on books eaten.
+
+    Returns:
+        Dict with 'number' (0-3), 'name' (display name), and 'next_threshold'.
+    """
+    if books_eaten_count == 0:
+        return {"number": 0, "name": "Hungry", "next_threshold": _GOBLIN_BEGINNER_THRESHOLD}
+    if books_eaten_count < _GOBLIN_BEGINNER_THRESHOLD:
+        return {"number": 1, "name": "Beginner", "next_threshold": _GOBLIN_BEGINNER_THRESHOLD}
+    if books_eaten_count < _GOBLIN_INTERMEDIATE_THRESHOLD:
+        return {"number": 2, "name": "Intermediate", "next_threshold": _GOBLIN_INTERMEDIATE_THRESHOLD}
+    return {"number": 3, "name": "Advanced", "next_threshold": None}
 
 
 def _get_goblin_size(books_eaten_count: int) -> int:
