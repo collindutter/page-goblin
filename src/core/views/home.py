@@ -15,6 +15,7 @@ from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, 
 from django.db.models.functions import Lower
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -429,6 +430,25 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     except GoblinProfile.DoesNotExist:
         goblin_name = "Goblin"
 
+    # Resolve back navigation from query params
+    from_page = request.GET.get("from")
+    club_id = request.GET.get("club_id")
+
+    back_url = reverse("index")
+    back_text = "Dashboard"
+
+    if from_page and club_id:
+        try:
+            book_club = BookClub.objects.get(id=club_id)
+            if from_page == "members":
+                back_url = reverse("book_club_detail", kwargs={"book_club_id": club_id}) + "#members"
+                back_text = book_club.name
+            elif from_page == "stats":
+                back_url = reverse("book_club_stats", kwargs={"book_club_id": club_id})
+                back_text = f"{book_club.name} Stats"
+        except BookClub.DoesNotExist, ValueError:
+            pass  # Keep defaults
+
     return TemplateResponse(
         request,
         "core/public_profile.html",
@@ -437,6 +457,8 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
             "books_eaten_count": books_eaten_count,
             "goblin_level": goblin_level,
             "goblin_name": goblin_name,
+            "back_url": back_url,
+            "back_text": back_text,
         },
     )
 

@@ -3,6 +3,8 @@
 {% block head_title %}{{ profile_user.username }} - Page Goblin{% endblock %}
 
 {% block content %}
+    <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ profile_user.username }}" />
+
     <div class="flex flex-col gap-6 items-center text-center">
         {# Profile Picture #}
         <div class="avatar {% if not profile_user.profile_picture %}avatar-placeholder{% endif %}">
@@ -17,19 +19,16 @@
                 {% endif %}
             </div>
         </div>
-        {# Username #}
-        <div class="flex flex-col gap-1">
-            <h1 class="heading-page">{{ profile_user.username }}</h1>
-            {% if profile_user.goodreads_url %}
-                <a href="{{ profile_user.goodreads_url }}"
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   class="inline-flex gap-1 justify-center items-center text-sm link link-hover">
-                    Goodreads
-                    <i class="fa-solid fa-arrow-up-right-from-square fa-xs"></i>
-                </a>
-            {% endif %}
-        </div>
+        {# Goodreads Link #}
+        {% if profile_user.goodreads_url %}
+            <a href="{{ profile_user.goodreads_url }}"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="inline-flex gap-1 justify-center items-center text-sm link link-hover">
+                Goodreads
+                <i class="fa-solid fa-arrow-up-right-from-square fa-xs"></i>
+            </a>
+        {% endif %}
         {# Pet Goblin Stats Card #}
         <div class="w-full max-w-sm card bg-base-200">
             <div class="items-center text-center card-body">

@@ -1,7 +1,7 @@
-<c-vars size="md" show_avatar=True show_full_name=False />
+<c-vars size="md" show_avatar=True show_full_name=False from_page="" club_id="" />
 <div class="flex gap-2 items-center">
     {% if show_avatar %}
-        <a href="{% url 'public_profile' user.username %}" class="avatar {% if not user.profile_picture %}avatar-placeholder{% endif %}">
+        <a href="{% url 'public_profile' user.username %}{% if from_page and club_id %}?from={{ from_page }}&club_id={{ club_id }}{% endif %}" class="avatar {% if not user.profile_picture %}avatar-placeholder{% endif %}">
             <div class="{% if not user.profile_picture %}bg-neutral text-neutral-content {% endif %}rounded-full {% if size == 'sm' %}w-8{% elif size == 'lg' %}w-12{% else %}w-10{% endif %}">
                 {% if user.profile_picture %}
                     <img src="{{ user.profile_picture.url }}"
@@ -18,7 +18,7 @@
     {% endif %}
     <div class="flex flex-col {% if size == 'sm' %}gap-0{% else %}gap-1{% endif %}">
         <div class="flex flex-wrap gap-2 items-center">
-            <a href="{% url 'public_profile' user.username %}" class="{% if size == 'sm' %}text-sm{% elif size == 'lg' %}text-lg{% else %}text-base{% endif %} font-medium hover:underline">
+            <a href="{% url 'public_profile' user.username %}{% if from_page and club_id %}?from={{ from_page }}&club_id={{ club_id }}{% endif %}" class="{% if size == 'sm' %}text-sm{% elif size == 'lg' %}text-lg{% else %}text-base{% endif %} font-medium hover:underline">
                 {% if show_full_name %}
                     {{ user.get_full_name|default:user.username }}
                 {% else %}

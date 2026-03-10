@@ -33,7 +33,7 @@
                     {% for stat in club_stats.average_rating_per_user %}
                         <li class="list-row">
                             <div class="list-col-grow">
-                                <c-member-badge :user="stat.user" size="sm" />
+                                <c-member-badge :user="stat.user" size="sm" from_page="stats" :club_id="book_club.id" />
                             </div>
                             <div class="flex gap-4 items-center">
                                 <div class="text-right">
@@ -60,7 +60,7 @@
                     {% for stat in club_stats.average_rating_per_suggester %}
                         <li class="list-row">
                             <div class="list-col-grow">
-                                <c-member-badge :user="stat.user" size="sm" />
+                                <c-member-badge :user="stat.user" size="sm" from_page="stats" :club_id="book_club.id" />
                             </div>
                             <div class="flex gap-4 items-center">
                                 <div class="text-right">
@@ -87,7 +87,7 @@
                     {% for stat in club_stats.participation_per_suggester %}
                         <li class="list-row">
                             <div class="list-col-grow">
-                                <c-member-badge :user="stat.user" size="sm" />
+                                <c-member-badge :user="stat.user" size="sm" from_page="stats" :club_id="book_club.id" />
                             </div>
                             <div class="flex gap-4 items-center">
                                 <div class="text-right">

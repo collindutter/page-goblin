@@ -18,7 +18,7 @@
             <li class="list-row">
                 {# Column 1: User Info #}
                 <div class="list-col-grow">
-                    <c-member-badge :user="member.user" :is_admin="member.is_admin" :is_manager="member.is_manager" size="md" show_full_name />
+                    <c-member-badge :user="member.user" :is_admin="member.is_admin" :is_manager="member.is_manager" size="md" show_full_name from_page="members" :club_id="book_club.id" />
                     <div class="flex flex-wrap gap-2 mt-1">
                         {% if can_manage_members %}
                             {% if member.status == status_choices.GOOD %}
