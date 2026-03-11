@@ -32,6 +32,7 @@ from core.forms import (
     BookClubMetadataForm,
     BookClubPictureForm,
     BookForm,
+    CurrentBookProgressForm,
     DeleteBookClubConfirmForm,
     JoinBookClubForm,
     PreferencesConfigForm,
@@ -932,6 +933,53 @@ def update_current_book_status_view(request: HttpRequest, book_club_id: UUID) ->
                 )
 
     # Return updated overview content
+    context = _build_full_page_context(request, book_club, membership)
+    return TemplateResponse(request, "core/book_club_detail.html", context)
+
+
+@require_http_methods(["PATCH"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def current_book_progress_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
+    """Update reading progress for the current book.
+
+    PATCH: Updates progress with 'progress' (integer 0-100) field.
+
+    Returns overview content template for Datastar merging.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    username = str(request.user)
+    membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
+
+    if not book_club.current_book:
+        messages.error(request, "No current book is set for this book club.")
+    else:
+        try:
+            data = json.loads(request.body)
+        except json.JSONDecodeError, UnicodeDecodeError:
+            messages.error(request, "Invalid request data.")
+            data = {}
+
+        form = CurrentBookProgressForm(data)
+        if not form.is_valid():
+            for errors in form.errors.values():
+                for error in errors:
+                    messages.error(request, str(error))
+        else:
+            progress_value = form.cleaned_data.get("progress")
+            if progress_value is not None:
+                _rating, created, changed = BookClubRating.objects.create_or_update_progress(
+                    book=book_club.current_book,
+                    book_club=book_club,
+                    user=request.user,  # type: ignore[arg-type]
+                    progress_value=progress_value,
+                )
+                book_title = book_club.current_book.title
+                if created or changed:
+                    messages.success(request, f"Updated reading progress for '{book_title}' to {progress_value}%!")
+                else:
+                    messages.info(request, f"Your reading progress for '{book_title}' is already {progress_value}%")
+
     context = _build_full_page_context(request, book_club, membership)
     return TemplateResponse(request, "core/book_club_detail.html", context)
 

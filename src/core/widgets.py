@@ -86,6 +86,30 @@ class StarRatingWidget(forms.NumberInput):
         return None
 
 
+class ProgressSliderWidget(forms.NumberInput):
+    """Widget that renders a DaisyUI range slider for reading progress (0-100%)."""
+
+    template_name = "widgets/progress_slider.html"
+    input_type = "range"
+
+    def __init__(self, attrs: dict | None = None) -> None:
+        """Initialize the widget with default attributes.
+
+        Args:
+            attrs: Additional HTML attributes to merge with defaults
+        """
+        default_attrs = {
+            "min": "0",
+            "max": "100",
+            "step": "1",
+            "class": "range range-primary w-full",
+            "data-model": "progress",
+        }
+        if attrs:
+            default_attrs.update(attrs)
+        super().__init__(attrs=default_attrs)
+
+
 class VotingTypeSelectWidget(forms.Select):
     """Widget that renders a select with an info icon that opens a modal.
 

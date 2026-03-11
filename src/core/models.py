@@ -16,7 +16,7 @@ from actstream import action
 from calendar_link import CalendarEvent, CalendarGenerator
 from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import BooleanField, Case, Count, Exists, F, OuterRef, Q, Value, When
 from django.db.models.functions import Lower
@@ -940,7 +940,7 @@ class BookClub(TimestampedModel):
         Returns:
             Dictionary containing all template context variables
         """
-        from core.forms import get_current_book_status_form_class  # noqa: PLC0415
+        from core.forms import CurrentBookProgressForm, get_current_book_status_form_class  # noqa: PLC0415
 
         book_club_with_config = BookClub.objects.with_configuration().with_current_book().get(id=self.id)
         members_data = self.get_members_data()
@@ -1004,6 +1004,7 @@ class BookClub(TimestampedModel):
         # Get meeting and rating for current book (sync operations)
         current_book_meeting = None
         user_rating = None
+        user_progress = None
         current_book_rating_count = 0
         if current_book:
             # Get the meeting for the current book (using sync query)
@@ -1040,6 +1041,7 @@ class BookClub(TimestampedModel):
                 # Only set user_rating if there's an actual rating value
                 if rating_obj.rating is not None:
                     user_rating = rating_obj
+                user_progress = rating_obj.reading_progress
             except BookClubRating.DoesNotExist:
                 user_rating = None
 
@@ -1064,6 +1066,7 @@ class BookClub(TimestampedModel):
         form_class = get_current_book_status_form_class(user_rating_scale_type)
         initial_rating = user_rating.rating if user_rating else None
         rate_form = form_class(initial={"rating": initial_rating})
+        progress_form = CurrentBookProgressForm(initial={"progress": user_progress})
 
         # Get reading history with ratings
         reading_history = self.get_reading_history()
@@ -1194,6 +1197,8 @@ class BookClub(TimestampedModel):
             "user_rating_scale_type": user_rating_scale_type,
             "current_book_rating_count": current_book_rating_count,
             "rate_form": rate_form,
+            "user_progress": user_progress,
+            "progress_form": progress_form,
             "reading_history": reading_history,
             "available_books": available_books,
             "recent_activities": recent_activities,
@@ -5558,7 +5563,10 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
 
         if existing:
             # Check if rating actually changed (convert to float and round to handle Decimal vs float)
-            same_rating = round(float(existing.rating), 1) == round(float(rating_value), 1)
+            # existing.rating may be None if a progress-only record exists
+            same_rating = existing.rating is not None and round(float(existing.rating), 1) == round(
+                float(rating_value), 1
+            )
             if same_rating and existing.rating_scale == rating_scale:
                 return (existing, False, False)
 
@@ -5585,6 +5593,56 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         action.send(
             user,
             verb="rated",
+            target=book,
+            action_object=book_club,
+        )
+        return (rating, True, True)
+
+    def create_or_update_progress(
+        self,
+        book: Book,
+        book_club: BookClub,
+        user: User,
+        progress_value: int,
+    ) -> tuple[BookClubRating, bool, bool]:
+        """Create or update reading progress for a book.
+
+        Args:
+            book: The book being read.
+            book_club: The book club context.
+            user: The user updating their progress.
+            progress_value: Reading progress percentage (0-100).
+
+        Returns:
+            Tuple of (rating, created, changed) where:
+            - created is True if a new record was created
+            - changed is True if the progress value was modified (False if unchanged)
+        """
+        existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
+
+        if existing:
+            if existing.reading_progress == progress_value:
+                return (existing, False, False)
+
+            existing.reading_progress = progress_value
+            existing.save()
+            action.send(
+                user,
+                verb="updated progress for",
+                target=book,
+                action_object=book_club,
+            )
+            return (existing, False, True)
+
+        rating = self.create(
+            book_club=book_club,
+            book=book,
+            rated_by_user=user,
+            reading_progress=progress_value,
+        )
+        action.send(
+            user,
+            verb="updated progress for",
             target=book,
             action_object=book_club,
         )
@@ -5637,6 +5695,12 @@ class BookClubRating(models.Model):
         help_text="The scale used for this rating",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    reading_progress = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(100)],
+        help_text="User's reading progress as a percentage (0-100)",
+    )
 
     objects = BookClubRatingManager()
 

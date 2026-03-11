@@ -1444,6 +1444,22 @@ class TenPointCurrentBookStatusForm(forms.Form):
     )
 
 
+class CurrentBookProgressForm(forms.Form):
+    """Form for updating reading progress for the current book (0-100%)."""
+
+    progress = forms.IntegerField(
+        min_value=0,
+        max_value=100,
+        required=False,
+        error_messages={
+            "min_value": "Progress must be at least 0.",
+            "max_value": "Progress cannot exceed 100.",
+            "invalid": "Please enter a valid progress value.",
+        },
+        widget=widgets.ProgressSliderWidget(),
+    )
+
+
 def get_rating_form_class(rating_scale_type: str) -> type[forms.Form]:
     """Return appropriate rating form class based on scale type.
 

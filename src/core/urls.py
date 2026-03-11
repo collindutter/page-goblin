@@ -29,6 +29,7 @@ from core.views.book_clubs import (
     book_club_members_view,
     book_club_stats_view,
     book_detail_view,
+    current_book_progress_view,
     delete_book_club_view,
     demote_to_member_view,
     grant_admin_view,
@@ -130,6 +131,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/current-book-rating/",
         update_current_book_status_view,
         name="current_book_rating",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/current-book-progress/",
+        current_book_progress_view,
+        name="current_book_progress",
     ),
     path(
         "book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/rate/",

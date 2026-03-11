@@ -13,7 +13,7 @@ Props:
 Example usage:
     <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" />
 {% endcomment %}
-<c-vars can_set_current_book=False user_rating_scale_type="five_star" current_book_rating_count=0 />
+<c-vars can_set_current_book=False user_rating_scale_type="five_star" current_book_rating_count=0 user_progress=None progress_form=None />
 <script>
 function clearRatingIfSame(evt, currentRating) {
     // Parse as floats for comparison (evt.target.value is string, currentRating is number)
@@ -80,6 +80,24 @@ function clearRatingIfSame(evt, currentRating) {
                     </form>
                 {% endif %}
             </div>
+            {# Progress Section #}
+            {% if progress_form %}
+                <div class="card-actions" id="reading-progress">
+                    <form method="post"
+                          data-signals:progress="{{ user_progress|default:'' }}"
+                          data-on:input="evt.target.type === 'range' && ($progress = parseInt(evt.target.value))"
+                          data-on:change="evt.target.type === 'range' && @patch('{% url 'current_book_progress' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
+                          class="flex flex-col gap-1 w-full">
+                        {% csrf_token %}
+                        {{ progress_form.progress }}
+                        <div class="flex justify-between text-xs opacity-60">
+                            <span>0%</span>
+                            <span data-text="$progress === '' ? 'Not started' : $progress == 0 ? 'Not started' : $progress == 100 ? 'Finished' : $progress + '%'">{% if user_progress == 100 %}Finished{% elif user_progress %}{{ user_progress }}%{% else %}Not started{% endif %}</span>
+                            <span>100%</span>
+                        </div>
+                    </form>
+                </div>
+            {% endif %}
             <div class="justify-end card-actions">
                 <a href="{% url 'book_detail' book_club.id current_book.id %}?from=current-book"
                    class="btn btn-outline btn-sm">View Book</a>

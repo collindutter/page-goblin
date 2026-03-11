@@ -1,0 +1,4 @@
+<input type="{{ widget.type }}"
+       name="{{ widget.name }}"
+       value="{{ widget.value|default:'0' }}"
+       {% for attr, value in widget.attrs.items %}{{ attr }}="{{ value }}" {% endfor %}>
