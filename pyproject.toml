@@ -35,7 +35,7 @@ dependencies = [
   "httpx>=0.28.0",
   "redis>=7.1.0",
   "django-pwa>=1.1.0",
-  "django-webpush>=0.3.4",
+  "django-webpush@https://github.com/safwanrahman/django-webpush.git",
   "dramatiq>=1.17.0",
   "django-dramatiq>=0.14.0",
   "apscheduler>=3.10.0",
