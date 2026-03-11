@@ -94,6 +94,7 @@ INSTALLED_APPS = [
     "django_dramatiq",
     "django_apscheduler",
     "django_http_compression",
+    "servestatic",
     "daphne",
     "django_browser_reload",
     "compressor",
