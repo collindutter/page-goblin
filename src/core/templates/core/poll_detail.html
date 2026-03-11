@@ -253,7 +253,7 @@
                                     <div data-show="$currentRound === {{ round.round_number }}"
                                          class="flex flex-col gap-3">
                                         {# Round Header #}
-                                        <h4 class="font-semibold text-center">
+                                        <h4 class="text-center heading-label">
                                             Round {{ round.round_number }}
                                             {% if round.winner_option %}<span class="badge badge-success">Winner Found!</span>{% endif %}
                                             {% if round.is_tie_break and not round.winner_option %}

@@ -12,7 +12,7 @@
     </c-page-header>
     {# Edit Proposal Details #}
     <div class="flex flex-col gap-4">
-        <h2 class="text-2xl font-bold">Edit Proposal Details</h2>
+        <h2 class="heading-section">Edit Proposal Details</h2>
         <form method="post"
               id="edit-proposal-form"
               data-on:submit="@post('{% url 'meeting_proposal_manage' book_club.id proposal.id %}', {contentType: 'form'})">

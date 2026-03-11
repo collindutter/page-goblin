@@ -34,7 +34,7 @@
         <div class="alert alert-success">
             <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
             <div class="flex-1">
-                <h3 class="font-bold">Meeting Scheduled!</h3>
+                <h3 class="heading-label">Meeting Scheduled!</h3>
                 <div class="text-sm">
                     <p>
                         <strong>Date & Time:</strong> {{ proposal.meeting.meeting_at|date:"l, F j, Y" }} at {{ proposal.meeting.meeting_at|date:"g:i A" }}
@@ -56,7 +56,7 @@
         {# Finalize Meeting Form - show for both OPEN and CLOSED proposals #}
         {% if can_manage and proposal.status in 'open,closed' %}
             <div class="flex flex-col gap-4">
-                <h3 class="text-lg font-semibold">Finalize Meeting</h3>
+                <h3 class="heading-item">Finalize Meeting</h3>
                 <form method="post"
                       action="{% url 'meeting_proposal_finalize' book_club.id proposal.id %}"
                       class="flex flex-col gap-4">

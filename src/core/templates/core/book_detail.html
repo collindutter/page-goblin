@@ -68,7 +68,7 @@
                 {% else %}
                     {# State: No rating yet - show rating form #}
                     <div class="p-4 rounded-lg border bg-base-200 border-base-300">
-                        <h3 class="mb-2 text-sm font-semibold">Rate this book</h3>
+                        <h3 class="mb-2 text-sm heading-label">Rate this book</h3>
                         <form method="post"
                               action="{% url 'rate_book' book_club.id book.id %}"
                               class="flex flex-col gap-2">
@@ -99,7 +99,7 @@
                 {% endif %}
             {% endif %}
             <div>
-                <h3 class="mb-2 text-sm font-semibold opacity-80">All Ratings</h3>
+                <h3 class="mb-2 text-sm opacity-80 heading-label">All Ratings</h3>
                 {% if not ratings_visible %}
                     {# Spoiler protection: Hide individual ratings #}
                     <p class="text-sm opacity-70">Ratings are hidden until the book closes or the meeting occurs</p>
@@ -130,7 +130,7 @@
             {# User's pairwise ranking position #}
             {% if user_ranking %}
                 <div class="flex flex-col gap-2">
-                    <h3 class="text-sm font-semibold opacity-80">Your Ranking</h3>
+                    <h3 class="text-sm opacity-80 heading-label">Your Ranking</h3>
                     <div class="p-4 rounded-lg bg-base-200">
                         <div class="flex gap-2 items-center">
                             <span class="text-3xl font-bold text-primary">#{{ user_ranking.position }}</span>
