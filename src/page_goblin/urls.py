@@ -16,10 +16,10 @@ urlpatterns = [
         "ht/",
         HealthCheckView.as_view(
             checks=[
-                "health_check.checks.Cache",
-                "health_check.checks.Database",
-                "health_check.checks.Mail",
-                "health_check.checks.Storage",
+                "health_check.Cache",
+                "health_check.Database",
+                "health_check.Mail",
+                "health_check.Storage",
             ]
         ),
     ),
