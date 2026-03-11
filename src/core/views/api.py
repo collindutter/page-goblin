@@ -11,6 +11,7 @@ from asgiref.sync import sync_to_async
 from datastar_py.django import ServerSentEventGenerator as SSE
 from datastar_py.django import datastar_response, read_signals
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
 
@@ -41,6 +42,7 @@ OPEN_LIBRARY_FIELDS = "key,title,author_name,first_publish_year,cover_i,number_o
 OPEN_LIBRARY_TIMEOUT = 5.0  # seconds
 MAX_SEARCH_RESULTS = 8
 MIN_QUERY_LENGTH = 2
+SEARCH_CACHE_TIMEOUT = 60 * 60  # 1 hour
 
 
 def _build_cover_url(cover_id: int | None) -> str:
@@ -80,6 +82,11 @@ def _transform_search_result(doc: dict[str, Any]) -> dict[str, Any]:
 
 async def _search_open_library(query: str) -> list[dict[str, Any]]:
     """Search Open Library and return transformed results."""
+    cache_key = f"book_search:{query.casefold()}"
+    cached_results = await cache.aget(cache_key)
+    if cached_results is not None:
+        return cached_results  # type: ignore[return-value]
+
     async with httpx.AsyncClient(timeout=OPEN_LIBRARY_TIMEOUT) as client:
         response = await client.get(
             OPEN_LIBRARY_SEARCH_URL,
@@ -96,7 +103,9 @@ async def _search_open_library(query: str) -> list[dict[str, Any]]:
         data = response.json()
 
     docs = data.get("docs", [])
-    return [_transform_search_result(doc) for doc in docs]
+    results = [_transform_search_result(doc) for doc in docs]
+    await cache.aset(cache_key, results, SEARCH_CACHE_TIMEOUT)
+    return results
 
 
 def _render_search_results(

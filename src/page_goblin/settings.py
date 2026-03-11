@@ -53,6 +53,7 @@ env = environ.Env(
     SITE_URL=(str, "http://localhost:8000"),
     DEMO_REDIS_URL=(str, "redis://localhost:6379/0"),
     DRAMATIQ_REDIS_URL=(str, "redis://localhost:6379/1"),
+    CACHE_REDIS_URL=(str, "redis://localhost:6379/2"),
     VAPID_PUBLIC_KEY=(str, ""),
     VAPID_PRIVATE_KEY=(str, ""),
     VAPID_ADMIN_EMAIL=(str, "admin@pagegoblin.club"),
@@ -85,6 +86,14 @@ CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
 # Demo session settings
 DEMO_REDIS_URL = env("DEMO_REDIS_URL")
+
+# Cache configuration
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("CACHE_REDIS_URL"),
+    }
+}
 
 
 # Application definition

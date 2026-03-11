@@ -28,6 +28,7 @@ services:
     env_file: ".env"
     environment:
       - DEMO_REDIS_URL=redis://redis:6379/0
+      - CACHE_REDIS_URL=redis://redis:6379/2
 
   dramatiq-worker:
     build:
