@@ -914,6 +914,18 @@ class MeetingForm(forms.Form):
         return meeting_at
 
 
+class MeetingEditForm(MeetingForm):
+    """Form for editing an existing meeting.
+
+    Relaxes the future-time validation to allow editing imminent meetings
+    (e.g., changing location for a meeting happening soon).
+    """
+
+    def clean_meeting_at(self) -> datetime:
+        """Allow any valid datetime when editing."""
+        return self.cleaned_data["meeting_at"]
+
+
 class VoteForm(forms.Form):
     """Form for voting on a poll.
 
