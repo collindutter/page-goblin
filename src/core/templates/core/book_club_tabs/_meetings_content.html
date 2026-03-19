@@ -65,6 +65,13 @@
                                 {% endwith %}
                             </ul>
                         </div>
+                        {% if can_manage_meetings %}
+                            <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
+                               class="btn btn-sm btn-outline"
+                               title="Manage Meeting">
+                                <i class="fa-solid fa-gear fa-lg"></i>
+                            </a>
+                        {% endif %}
                     </div>
                 </div>
             </div>
