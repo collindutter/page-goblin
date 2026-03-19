@@ -134,6 +134,7 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.POLL_RESULTS_AVAILABLE: _poll_results_available,
         NotificationType.MEETING_PROPOSAL_OPEN: _meeting_proposal_open,
         NotificationType.MEETING_PROPOSAL_CLOSING_SOON: _meeting_proposal_closing_soon,
+        NotificationType.MEETING_PROPOSAL_CLOSED: _meeting_proposal_closed,
         NotificationType.MEETING_SCHEDULED: _meeting_scheduled,
         NotificationType.MEETING_REMINDER: _meeting_reminder,
         NotificationType.RATE_BOOK_BEFORE_MEETING: _rate_book_before_meeting,
@@ -240,6 +241,17 @@ def _meeting_proposal_closing_soon(context: dict[str, Any]) -> NotificationMessa
     return NotificationMessage(
         title=f"Respond Soon - {book_club.name}",
         body=f'"{proposal.title}" closes in {time_remaining}. Share your availability!',
+        url=f"/book-clubs/{book_club.id}/meetings/proposals/{proposal.id}/",
+    )
+
+
+def _meeting_proposal_closed(context: dict[str, Any]) -> NotificationMessage:
+    """Meeting proposal availability has closed."""
+    proposal: MeetingProposal = context["proposal"]
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"Availability Closed - {book_club.name}",
+        body=f'"{proposal.title}" availability has closed. Check back for the scheduled meeting!',
         url=f"/book-clubs/{book_club.id}/meetings/proposals/{proposal.id}/",
     )
 

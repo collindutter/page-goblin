@@ -16,6 +16,7 @@ class NotificationType(StrEnum):
     # Meeting events
     MEETING_PROPOSAL_OPEN = "meeting_proposal_open"
     MEETING_PROPOSAL_CLOSING_SOON = "meeting_proposal_closing_soon"
+    MEETING_PROPOSAL_CLOSED = "meeting_proposal_closed"
     MEETING_SCHEDULED = "meeting_scheduled"
     MEETING_REMINDER = "meeting_reminder"
     RATE_BOOK_BEFORE_MEETING = "rate_book_before_meeting"

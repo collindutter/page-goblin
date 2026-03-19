@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 CLEANUP_INTERVAL_MINUTES = 30
 REMINDER_INTERVAL_MINUTES = 1
 POLLS_INTERVAL_MINUTES = 1
+PROPOSALS_INTERVAL_MINUTES = 1
 OLD_EXECUTIONS_MAX_AGE_SECONDS = 604_800  # 7 days
 
 
@@ -83,6 +84,18 @@ def trigger_polls_task() -> None:
 
     logger.info("Scheduler triggering process_polls_task")
     process_polls_task.send()
+
+
+def trigger_proposals_task() -> None:
+    """Wrapper function to trigger the meeting proposal status transitions task.
+
+    This wrapper exists because APScheduler needs to pickle job functions,
+    and dramatiq's .send() method cannot be pickled directly.
+    """
+    from core.tasks.proposals import process_proposals_task  # noqa: PLC0415
+
+    logger.info("Scheduler triggering process_proposals_task")
+    process_proposals_task.send()
 
 
 def delete_old_job_executions(max_age: int = OLD_EXECUTIONS_MAX_AGE_SECONDS) -> None:
@@ -154,6 +167,15 @@ class Command(BaseCommand):
             replace_existing=True,
         )
 
+        # Schedule proposal status transitions every minute
+        scheduler.add_job(
+            trigger_proposals_task,
+            trigger=IntervalTrigger(minutes=PROPOSALS_INTERVAL_MINUTES),
+            id="process_proposals",
+            name="Process proposal status transitions",
+            replace_existing=True,
+        )
+
         # Schedule cleanup of old job execution records (weekly)
         scheduler.add_job(
             delete_old_job_executions,
@@ -181,6 +203,7 @@ class Command(BaseCommand):
         self.stdout.write(f"  - cleanup_demo_sessions: every {CLEANUP_INTERVAL_MINUTES} minute(s)")
         self.stdout.write(f"  - process_reminders: every {REMINDER_INTERVAL_MINUTES} minute(s)")
         self.stdout.write(f"  - process_polls: every {POLLS_INTERVAL_MINUTES} minute(s)")
+        self.stdout.write(f"  - process_proposals: every {PROPOSALS_INTERVAL_MINUTES} minute(s)")
         self.stdout.write("  - delete_old_job_executions: every 7 days")
         self.stdout.write("  - delete_old_dramatiq_tasks: every 7 days")
         self.stdout.write("")
