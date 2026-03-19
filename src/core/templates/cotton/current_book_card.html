@@ -90,10 +90,15 @@ function clearRatingIfSame(evt, currentRating) {
                           class="flex flex-col gap-1 w-full">
                         {% csrf_token %}
                         {{ progress_form.progress }}
-                        <div class="flex justify-between text-xs opacity-60">
+                        <div class="relative text-xs opacity-60">
                             <span>0%</span>
-                            <span data-text="$progress === '' ? 'Not started' : $progress == 0 ? 'Not started' : $progress == 100 ? 'Finished' : $progress + '%'">{% if user_progress == 100 %}Finished{% elif user_progress %}{{ user_progress }}%{% else %}Not started{% endif %}</span>
-                            <span>100%</span>
+                            <span class="absolute right-0">100%</span>
+                            <span class="absolute -translate-x-1/2"
+                                  style="left: {{ user_progress|default:0 }}%"
+                                  data-style:left="($progress === '' ? 0 : $progress) + '%'"
+                                  data-text="$progress === '' ? 'Not started' : $progress == 0 ? 'Not started' : $progress == 100 ? 'Finished' : $progress + '%'">
+                                {% if user_progress == 100 %}Finished{% elif user_progress %}{{ user_progress }}%{% else %}Not started{% endif %}
+                            </span>
                         </div>
                     </form>
                 </div>
