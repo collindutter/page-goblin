@@ -5626,12 +5626,6 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
 
             existing.reading_progress = progress_value
             existing.save()
-            action.send(
-                user,
-                verb="updated progress for",
-                target=book,
-                action_object=book_club,
-            )
             return (existing, False, True)
 
         rating = self.create(
@@ -5639,12 +5633,6 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             book=book,
             rated_by_user=user,
             reading_progress=progress_value,
-        )
-        action.send(
-            user,
-            verb="updated progress for",
-            target=book,
-            action_object=book_club,
         )
         return (rating, True, True)
 
