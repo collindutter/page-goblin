@@ -19,6 +19,8 @@ class NotificationType(StrEnum):
     MEETING_SCHEDULED = "meeting_scheduled"
     MEETING_REMINDER = "meeting_reminder"
     RATE_BOOK_BEFORE_MEETING = "rate_book_before_meeting"
+    MEETING_EDITED = "meeting_edited"
+    MEETING_DELETED = "meeting_deleted"
 
     # Book club events
     NEW_CURRENT_BOOK = "new_current_book"
