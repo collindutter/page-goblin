@@ -84,7 +84,7 @@ function clearRatingIfSame(evt, currentRating) {
             {% if progress_form %}
                 <div class="card-actions" id="reading-progress">
                     <form method="post"
-                          data-signals:progress="{{ user_progress|default:'' }}"
+                          data-signals:progress="{{ user_progress|default:0 }}"
                           data-on:input="evt.target.type === 'range' && ($progress = parseInt(evt.target.value))"
                           data-on:change="evt.target.type === 'range' && @patch('{% url 'current_book_progress' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
                           class="flex flex-col gap-1 w-full">
@@ -95,8 +95,8 @@ function clearRatingIfSame(evt, currentRating) {
                             <span class="absolute right-0">100%</span>
                             <span class="absolute -translate-x-1/2"
                                   style="left: {% if user_progress is None or user_progress == 0 or user_progress == 100 %}50{% elif user_progress < 20 %}20{% elif user_progress > 80 %}80{% else %}{{ user_progress }}{% endif %}%"
-                                  data-style:left="(($progress === '' || $progress == 0 || $progress == 100) ? 50 : $progress < 20 ? 20 : $progress > 80 ? 80 : $progress) + '%'"
-                                  data-text="$progress === '' ? 'Not started' : $progress == 0 ? 'Not started' : $progress == 100 ? 'Finished' : $progress + '%'">
+                                  data-style:left="($progress == 0 || $progress == 100 ? 50 : $progress < 20 ? 20 : $progress > 80 ? 80 : $progress) + '%'"
+                                  data-text="$progress == 0 ? 'Not started' : $progress == 100 ? 'Finished' : $progress + '%'">
                                 {% if user_progress == 100 %}Finished{% elif user_progress %}{{ user_progress }}%{% else %}Not started{% endif %}
                             </span>
                         </div>
