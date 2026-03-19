@@ -26,7 +26,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import permission_required
-from core.forms import MeetingForm, MeetingProposalEditForm, MeetingProposalForm
+from core.forms import MeetingEditForm, MeetingForm, MeetingProposalEditForm, MeetingProposalForm
 from core.models import Book, BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal, User
 from core.notifications import NotificationType, notify_book_club
 from core.views.navigation import resolve_back_navigation
@@ -176,6 +176,83 @@ def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
         {
             "book_club": book_club,
             "form": form,
+        },
+    )
+
+
+@require_http_methods(["GET", "POST", "DELETE"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
+    """View, edit, or delete a meeting.
+
+    GET: Shows meeting details with edit form (for managers).
+    POST: Updates the meeting (managers only).
+    DELETE: Deletes the meeting (managers only).
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+    can_manage = membership.is_admin or membership.is_manager
+
+    if request.method == "DELETE":
+        if not can_manage:
+            return HttpResponse("Forbidden", status=403)
+
+        # Capture meeting info before deletion for notification
+        book_title = meeting.book.title
+        meeting_date = meeting.meeting_at.strftime("%B %d, %Y at %I:%M %p")
+
+        meeting.delete()
+
+        notify_book_club(
+            book_club,
+            NotificationType.MEETING_DELETED,
+            {"book_club": book_club, "book_title": book_title, "meeting_date": meeting_date},
+            exclude_users=[membership.user],
+        )
+
+        messages.success(request, f"Meeting for {book_title} has been cancelled.")
+        return redirect("book_club_detail", book_club_id=book_club.id)
+
+    if request.method == "POST":
+        if not can_manage:
+            return HttpResponseForbidden("You don't have permission to edit meetings.")
+
+        form = MeetingEditForm(book_club, request.POST)
+        if form.is_valid():
+            meeting.book = form.cleaned_data["book"]
+            meeting.meeting_at = form.cleaned_data["meeting_at"]
+            meeting.meeting_location = form.cleaned_data["meeting_location"]
+            meeting.save(update_fields=["book", "meeting_at", "meeting_location"])
+
+            notify_book_club(
+                book_club,
+                NotificationType.MEETING_EDITED,
+                {"meeting": meeting, "book_club": book_club},
+                exclude_users=[membership.user],
+            )
+
+            messages.success(request, "Meeting updated successfully.")
+            return redirect("meeting_detail", book_club_id=book_club.id, meeting_id=meeting.id)
+    else:
+        form = MeetingEditForm(
+            book_club,
+            initial={
+                "book": meeting.book,
+                "meeting_at": meeting.meeting_at,
+                "meeting_location": meeting.meeting_location,
+            },
+        )
+
+    return TemplateResponse(
+        request,
+        "core/meetings/meeting_detail.html",
+        {
+            "book_club": book_club,
+            "meeting": meeting,
+            "form": form,
+            "can_manage": can_manage,
         },
     )
 
