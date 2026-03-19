@@ -137,6 +137,8 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.MEETING_SCHEDULED: _meeting_scheduled,
         NotificationType.MEETING_REMINDER: _meeting_reminder,
         NotificationType.RATE_BOOK_BEFORE_MEETING: _rate_book_before_meeting,
+        NotificationType.MEETING_EDITED: _meeting_edited,
+        NotificationType.MEETING_DELETED: _meeting_deleted,
         NotificationType.NEW_CURRENT_BOOK: _new_current_book,
         NotificationType.MEMBER_ADDED: _member_added,
         NotificationType.MEMBER_ADDED_BY_ADMIN: _member_added_by_admin,
@@ -278,6 +280,30 @@ def _rate_book_before_meeting(context: dict[str, Any]) -> NotificationMessage:
         title=f"Rate {book.title} - {book_club.name}",
         body=f"Don't forget to rate the book before {day_label.lower()}'s meeting at {meeting_time}",
         url=f"/book-clubs/{book_club.id}/books/{book.id}/",
+    )
+
+
+def _meeting_edited(context: dict[str, Any]) -> NotificationMessage:
+    """A meeting has been updated."""
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    meeting_date = _format_meeting_date_with_tz(meeting.meeting_at, meeting.timezone)
+    return NotificationMessage(
+        title=f"Meeting Updated - {book_club.name}",
+        body=f"The meeting on {meeting_date} has been updated. Check the details!",
+        url=f"/book-clubs/{book_club.id}/#meetings",
+    )
+
+
+def _meeting_deleted(context: dict[str, Any]) -> NotificationMessage:
+    """A meeting has been cancelled."""
+    book_club: BookClub = context["book_club"]
+    book_title: str = context["book_title"]
+    meeting_date: str = context["meeting_date"]
+    return NotificationMessage(
+        title=f"Meeting Cancelled - {book_club.name}",
+        body=f"The meeting for {book_title} scheduled for {meeting_date} has been cancelled.",
+        url=f"/book-clubs/{book_club.id}/",
     )
 
 
