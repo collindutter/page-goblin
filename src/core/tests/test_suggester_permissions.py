@@ -501,8 +501,8 @@ class TestEligibleMembersForPoll:
 class TestCanUserAddOptionWithReadingRequirements:
     """Test can_user_add_option with reading requirements."""
 
-    def test_admin_controlled_respects_reading_requirements(self, club_with_members, admin_user, book1):
-        """Admins must meet reading requirements in ADMIN_CONTROLLED mode."""
+    def test_admin_controlled_bypasses_reading_requirements(self, club_with_members, admin_user, book1):
+        """Admins can add options even without meeting reading requirements (to add on behalf of members)."""
         # Set current book
         club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
@@ -522,9 +522,9 @@ class TestCanUserAddOptionWithReadingRequirements:
             poll_closes_at=timezone.now() + timedelta(days=7),
         )
 
-        # Admin cannot add option because they haven't rated the current book
+        # Admin can always add options regardless of reading requirements
         can_add = poll.can_user_add_option(admin_user)
-        assert can_add is False
+        assert can_add is True
 
     def test_admin_controlled_allows_managers(self, club_with_members, admin_user, member1):
         """Managers can add options in ADMIN_CONTROLLED mode."""
