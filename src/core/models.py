@@ -4807,6 +4807,10 @@ class BookClubPoll(TimestampedModel):
             if not membership or membership.status == BookClubMembership.Status.BAD:
                 return False
 
+        # Admins and managers can always add options during suggestion phase (to add on behalf of members)
+        if self.book_club.is_admin_or_manager(user):
+            return True
+
         # Check reading requirements for all suggester types
         can_suggest, _ = self.book_club.can_user_suggest(user)
         if not can_suggest:
