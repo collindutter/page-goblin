@@ -60,6 +60,7 @@ test = [
   "pytest-asyncio>=0.24.0",
   "pytest-xdist>=3.8.0",
   "pytest-split>=0.10.0",
+  "pytest-env>=1.6.0",
 ]
 
 [tool.ruff]
@@ -95,6 +96,7 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = ["--reuse-db", "--nomigrations", "--strict-markers", "-v"]
+env = ["POSTHOG_DISABLED=true"]
 filterwarnings = [
   "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:sentry_sdk",
   "ignore:'maxsplit' is passed as positional argument:DeprecationWarning:widget_tweaks",
