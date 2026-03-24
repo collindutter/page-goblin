@@ -19,7 +19,7 @@ def user(db):
     return User.objects.create_user(
         username="testuser",
         email="testuser@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
     )
 
 

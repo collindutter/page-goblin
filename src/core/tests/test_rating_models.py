@@ -528,7 +528,7 @@ class TestGetReadingHistory:
         history = book_club.get_reading_history()
 
         # Most recently closed (second_book, closed by D) should be first
-        assert len(history) == 2  # noqa: PLR2004
+        assert len(history) == 2
         assert history[0]["book"] == second_book
         assert history[1]["book"] == book
 
@@ -607,7 +607,7 @@ class TestRatingScalePreservation:
     original scale the rating was made on.
     """
 
-    def test_user_rating_scale_type_uses_rating_scale_when_user_has_rating(  # noqa: PLR0913
+    def test_user_rating_scale_type_uses_rating_scale_when_user_has_rating(
         self, rf, user, book_club, book, book_club_config, membership
     ):
         """Test that user_rating_scale_type uses the rating's scale, not club config."""
@@ -634,9 +634,9 @@ class TestRatingScalePreservation:
         # user_rating_scale_type should be five_star (from the rating), not ten_point (from config)
         assert context["user_rating_scale_type"] == BookClubConfiguration.RatingScaleType.FIVE_STAR
         # The rating value should be preserved (not normalized)
-        assert context["rate_form"].initial["rating"] == 4.5  # noqa: PLR2004
+        assert context["rate_form"].initial["rating"] == 4.5
 
-    def test_user_rating_scale_type_uses_config_when_no_rating(  # noqa: PLR0913
+    def test_user_rating_scale_type_uses_config_when_no_rating(
         self, rf, user, book_club, book, book_club_config, membership
     ):
         """Test that user_rating_scale_type uses club config when user has no rating."""
@@ -656,7 +656,7 @@ class TestRatingScalePreservation:
         assert context["user_rating_scale_type"] == BookClubConfiguration.RatingScaleType.TEN_POINT
         assert context["rate_form"].initial["rating"] is None
 
-    def test_user_rating_scale_type_preserves_ten_point_rating_when_club_changes_to_five_star(  # noqa: PLR0913
+    def test_user_rating_scale_type_preserves_ten_point_rating_when_club_changes_to_five_star(
         self, rf, user, book_club, book, book_club_config, membership
     ):
         """Test that a /10 rating is preserved when club changes to /5 scale."""
@@ -683,9 +683,9 @@ class TestRatingScalePreservation:
         # user_rating_scale_type should be ten_point (from the rating)
         assert context["user_rating_scale_type"] == BookClubConfiguration.RatingScaleType.TEN_POINT
         # The rating value should be preserved (not normalized to 4.25)
-        assert context["rate_form"].initial["rating"] == 8.5  # noqa: PLR2004
+        assert context["rate_form"].initial["rating"] == 8.5
 
-    def test_user_rating_scale_type_matches_config_when_scales_are_same(  # noqa: PLR0913
+    def test_user_rating_scale_type_matches_config_when_scales_are_same(
         self, rf, user, book_club, book, book_club_config, membership
     ):
         """Test that user_rating_scale_type matches when rating and config scales are same."""
@@ -707,4 +707,4 @@ class TestRatingScalePreservation:
         context = book_club.get_detail_context(request, membership)
 
         assert context["user_rating_scale_type"] == BookClubConfiguration.RatingScaleType.FIVE_STAR
-        assert context["rate_form"].initial["rating"] == 4.0  # noqa: PLR2004
+        assert context["rate_form"].initial["rating"] == 4.0

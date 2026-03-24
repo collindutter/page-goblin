@@ -30,7 +30,7 @@ def manager_user(db):
     return User.objects.create_user(
         username="manageruser",
         email="manager@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
         first_name="Manager",
         last_name="User",
     )
@@ -50,7 +50,7 @@ def superuser_manager(db):
     return User.objects.create_superuser(
         username="superuser_manager",
         email="superuser_manager@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
         first_name="Super",
         last_name="Manager",
     )
@@ -70,7 +70,7 @@ def superuser_member(db):
     return User.objects.create_superuser(
         username="superuser_member",
         email="superuser_member@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
         first_name="Super",
         last_name="Member",
     )
@@ -90,7 +90,7 @@ def third_user(db):
     return User.objects.create_user(
         username="thirduser",
         email="third@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
         first_name="Third",
         last_name="User",
     )
@@ -205,7 +205,7 @@ class TestManagerPermissions:
         response = client.post(url, data={"username": third_user.username})
         assert response.status_code == HTTPStatus.FORBIDDEN
 
-    def test_manager_cannot_remove_member(  # noqa: PLR0913
+    def test_manager_cannot_remove_member(
         self, client, manager_user, other_user, book_club, manager_membership, other_membership
     ):
         """Test that a manager cannot remove members."""
@@ -280,7 +280,7 @@ class TestAdminPermissions:
         # Verify member was added
         assert BookClubMembership.objects.filter(user=third_user, book_club=book_club).exists()
 
-    def test_admin_can_remove_member(self, client, user, other_user, book_club, membership, other_membership):  # noqa: PLR0913
+    def test_admin_can_remove_member(self, client, user, other_user, book_club, membership, other_membership):
         """Test that an admin can remove members."""
         client.force_login(user)
         url = reverse("remove_member", kwargs={"book_club_id": book_club.id, "membership_id": other_membership.id})
@@ -324,7 +324,7 @@ class TestSuperuserBypassPrevention:
         # Should be forbidden even though user is superuser
         assert response.status_code == HTTPStatus.FORBIDDEN
 
-    def test_superuser_manager_cannot_remove_member(  # noqa: PLR0913
+    def test_superuser_manager_cannot_remove_member(
         self, client, superuser_manager, other_user, book_club, superuser_manager_membership, other_membership
     ):
         """Test that a superuser with manager role cannot remove members."""

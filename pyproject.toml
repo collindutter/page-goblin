@@ -77,7 +77,7 @@ ignore = [
 ]
 [tool.ruff.lint.per-file-ignores]
 "src/**/migrations/*" = ["ALL"]
-"src/**/tests/*" = ["ANN001", "ANN201", "S101", "ARG001", "ARG002"]
+"src/**/tests/*" = ["ANN001", "ANN201", "S101", "S106", "ARG001", "ARG002", "PLR2004", "PLR0913"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

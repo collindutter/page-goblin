@@ -68,7 +68,7 @@ def _create_test_user(username: str, poll: BookClubPoll, admin_user: User) -> Us
     new_user = UserModel.objects.create_user(
         username=username,
         email=f"{username}@test.com",
-        password="pass",  # noqa: S106
+        password="pass",
     )
     poll.book_club.add_member(new_user, added_by_user=admin_user)
     return new_user

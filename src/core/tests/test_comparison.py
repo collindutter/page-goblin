@@ -102,10 +102,10 @@ class TestBookRankingManager:
 
         rankings = BookRanking.objects.get_user_ranking(user, book_club)
 
-        assert len(rankings) == 2  # noqa: PLR2004
+        assert len(rankings) == 2
         assert rankings[0].position == 1
         assert rankings[0].book == second_book
-        assert rankings[1].position == 2  # noqa: PLR2004
+        assert rankings[1].position == 2
         assert rankings[1].book == book
 
     def test_rebuild_from_comparisons_single_comparison(self, book_club, user, book, second_book):
@@ -114,7 +114,7 @@ class TestBookRankingManager:
 
         rankings = BookRanking.objects.rebuild_from_comparisons(user, book_club)
 
-        assert len(rankings) == 2  # noqa: PLR2004
+        assert len(rankings) == 2
         assert rankings[0].book == book  # Winner should be first
         assert rankings[1].book == second_book
 
@@ -131,7 +131,7 @@ class TestBookRankingManager:
 
         rankings = BookRanking.objects.rebuild_from_comparisons(user, book_club)
 
-        assert len(rankings) == 3  # noqa: PLR2004
+        assert len(rankings) == 3
         assert rankings[0].book == book_a
         assert rankings[1].book == book_b
         assert rankings[2].book == book_c
@@ -146,7 +146,7 @@ class TestBookRankingManager:
 
         rankings = BookRanking.objects.rebuild_from_comparisons(user, book_club)
 
-        assert len(rankings) == 2  # noqa: PLR2004
+        assert len(rankings) == 2
         assert rankings[0].book == second_book  # New winner should be first
 
 
@@ -158,14 +158,14 @@ class TestBookRankingDerivedScore:
         """Test that a single book gets score of 10."""
         ranking = BookRanking.objects.create(user=user, book_club=book_club, book=book, position=1)
 
-        assert ranking.derived_score == 10.0  # noqa: PLR2004
+        assert ranking.derived_score == 10.0
 
     def test_first_of_two_gets_max_score(self, book_club, user, book, second_book):
         """Test that first of two books gets score of 10."""
         ranking1 = BookRanking.objects.create(user=user, book_club=book_club, book=book, position=1)
         BookRanking.objects.create(user=user, book_club=book_club, book=second_book, position=2)
 
-        assert ranking1.derived_score == 10.0  # noqa: PLR2004
+        assert ranking1.derived_score == 10.0
 
     def test_last_of_two_gets_min_score(self, book_club, user, book, second_book):
         """Test that last of two books gets score of 0."""
@@ -185,7 +185,7 @@ class TestBookRankingDerivedScore:
         BookRanking.objects.create(user=user, book_club=book_club, book=book_c, position=3)
 
         # Middle of 3 = (3-2)/(3-1) * 10 = 0.5 * 10 = 5.0
-        assert ranking_b.derived_score == 5.0  # noqa: PLR2004
+        assert ranking_b.derived_score == 5.0
 
 
 # ============================================================================
@@ -295,7 +295,7 @@ class TestComparisonSession:
 
         position = session.get_final_position()
 
-        assert position == 3  # noqa: PLR2004 - low + 1 = 2 + 1 = 3
+        assert position == 3
 
 
 # ============================================================================
@@ -368,9 +368,7 @@ class TestComparisonView:
         assert book in response.context["unranked_books"]
         assert response.context["current_book_rated"] is True
 
-    def test_shows_active_comparison(  # noqa: PLR0913
-        self, client, user, book_club, membership, book, second_book
-    ):
+    def test_shows_active_comparison(self, client, user, book_club, membership, book, second_book):
         """Test that view shows active comparison when session exists."""
         # Create rankings and session
         BookRanking.objects.create(user=user, book_club=book_club, book=book, position=1)
@@ -391,9 +389,7 @@ class TestComparisonView:
         assert response.context["comparison"]["book_a"] == second_book
         assert response.context["comparison"]["book_b"] == book
 
-    def test_post_records_comparison(  # noqa: PLR0913
-        self, client, user, book_club, membership, book, second_book
-    ):
+    def test_post_records_comparison(self, client, user, book_club, membership, book, second_book):
         """Test that POST records comparison and updates session."""
         # Create ranking and session
         BookRanking.objects.create(user=user, book_club=book_club, book=book, position=1)
@@ -445,9 +441,7 @@ class TestStartComparisonSessionView:
         ranking = BookRanking.objects.get(user=user, book_club=book_club, book=book)
         assert ranking.position == 1
 
-    def test_creates_session_for_subsequent_books(  # noqa: PLR0913
-        self, client, user, book_club, membership, book, second_book
-    ):
+    def test_creates_session_for_subsequent_books(self, client, user, book_club, membership, book, second_book):
         """Test that session is created for books after the first."""
         # First book already ranked
         BookRanking.objects.create(user=user, book_club=book_club, book=book, position=1)
@@ -500,9 +494,7 @@ class TestUserRankingView:
         assert response.status_code == HTTPStatus.OK
         assert "rankings" in response.context
 
-    def test_shows_user_rankings(  # noqa: PLR0913
-        self, client, user, book_club, membership, book, second_book
-    ):
+    def test_shows_user_rankings(self, client, user, book_club, membership, book, second_book):
         """Test that view shows user's rankings."""
         BookRanking.objects.create(user=user, book_club=book_club, book=book, position=1)
         BookRanking.objects.create(user=user, book_club=book_club, book=second_book, position=2)
@@ -514,7 +506,7 @@ class TestUserRankingView:
 
         assert response.status_code == HTTPStatus.OK
         rankings = response.context["rankings"]
-        assert len(rankings) == 2  # noqa: PLR2004
+        assert len(rankings) == 2
         assert rankings[0].book == book
         assert rankings[1].book == second_book
 

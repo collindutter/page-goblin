@@ -32,7 +32,7 @@ def user(db):
     return User.objects.create_user(
         username="testuser",
         email="test@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
         first_name="Test",
         last_name="User",
     )
@@ -44,7 +44,7 @@ def other_user(db):
     return User.objects.create_user(
         username="otheruser",
         email="other@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
         first_name="Other",
         last_name="User",
     )

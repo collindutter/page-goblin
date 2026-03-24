@@ -25,7 +25,7 @@ def admin_user(db):
     return User.objects.create_user(
         username="admin",
         email="admin@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
     )
 
 
@@ -35,7 +35,7 @@ def member1(db):
     return User.objects.create_user(
         username="member1",
         email="member1@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
     )
 
 
@@ -45,7 +45,7 @@ def member2(db):
     return User.objects.create_user(
         username="member2",
         email="member2@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
     )
 
 
@@ -55,7 +55,7 @@ def member3(db):
     return User.objects.create_user(
         username="member3",
         email="member3@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
     )
 
 
@@ -111,7 +111,7 @@ class TestCanUserSuggestFreePermission:
         non_member = User.objects.create_user(
             username="nonmember",
             email="nonmember@example.com",
-            password="testpass123",  # noqa: S106
+            password="testpass123",
         )
 
         can_suggest, reason = club_with_members.can_user_suggest(non_member)
@@ -196,7 +196,7 @@ class TestCanUserSuggestReadXOfY:
         assert can_suggest is True
         assert reason == ""
 
-    def test_member_meets_xy_requirement(self, club_with_members, member1, book1, book2, book3, admin_user):  # noqa: PLR0913
+    def test_member_meets_xy_requirement(self, club_with_members, member1, book1, book2, book3, admin_user):
         """Members who meet X of Y requirement can suggest."""
         # Set book1 as current, then close it to add to history
         club_with_members.set_current_book(book=book1, set_by_user=admin_user)
@@ -223,7 +223,7 @@ class TestCanUserSuggestReadXOfY:
         assert can_suggest is True
         assert reason == ""
 
-    def test_member_doesnt_meet_xy_requirement(self, club_with_members, member1, book1, book2, book3, admin_user):  # noqa: PLR0913
+    def test_member_doesnt_meet_xy_requirement(self, club_with_members, member1, book1, book2, book3, admin_user):
         """Members who don't meet X of Y requirement cannot suggest."""
         # Set book1 as current, then close it to add to history
         club_with_members.set_current_book(book=book1, set_by_user=admin_user)
@@ -306,7 +306,7 @@ class TestCanUserSuggestCurrentAndXOfY:
         assert "must rate" in reason.lower()
         assert "Book 2" in reason
 
-    def test_current_book_rated_but_xy_not_met_rejects_suggestion(  # noqa: PLR0913
+    def test_current_book_rated_but_xy_not_met_rejects_suggestion(
         self, club_with_members, member1, book1, book2, book3, admin_user
     ):
         """Members cannot suggest if X of Y not met, even if current book rated."""
@@ -333,7 +333,7 @@ class TestCanUserSuggestCurrentAndXOfY:
         assert "at least 2" in reason.lower()
         assert "you've rated 1" in reason.lower()
 
-    def test_both_requirements_met_allows_suggestion(self, club_with_members, member1, book1, book2, book3, admin_user):  # noqa: PLR0913
+    def test_both_requirements_met_allows_suggestion(self, club_with_members, member1, book1, book2, book3, admin_user):
         """Members can suggest when both current book and X of Y requirements met."""
         # Set book1 as past book, member1 rated it
         club_with_members.set_current_book(book=book1, set_by_user=admin_user)
@@ -411,7 +411,7 @@ class TestEligibleMembersForPoll:
         assert member2.id in eligible_ids
         assert member3.id in eligible_ids
 
-    def test_read_last_book_filters_members(self, club_with_members, member1, member2, member3, book1, admin_user):  # noqa: PLR0913
+    def test_read_last_book_filters_members(self, club_with_members, member1, member2, member3, book1, admin_user):
         """Only members who rated current book are eligible."""
         # Set current book
         club_with_members.set_current_book(book=book1, set_by_user=admin_user)
@@ -431,7 +431,7 @@ class TestEligibleMembersForPoll:
         assert member2.id in eligible_ids
         assert member3.id not in eligible_ids
 
-    def test_rotation_and_reading_requirements_combined(  # noqa: PLR0913
+    def test_rotation_and_reading_requirements_combined(
         self, club_with_members, admin_user, member1, member2, member3, book1
     ):
         """Rotation + reading requirements work with AND logic."""
@@ -462,7 +462,7 @@ class TestEligibleMembersForPoll:
         assert member2.id not in eligible_ids  # In rotation but hasn't rated
         assert member3.id not in eligible_ids  # Rated book but not in rotation
 
-    def test_bad_standing_and_reading_requirements_combined(  # noqa: PLR0913
+    def test_bad_standing_and_reading_requirements_combined(
         self, club_with_members, member1, member2, member3, book1, admin_user
     ):
         """Bad standing + reading requirements both apply."""
@@ -680,7 +680,7 @@ class TestIsUserEligibleForRotation:
         non_member = User.objects.create_user(
             username="nonmember",
             email="nonmember@example.com",
-            password="testpass123",  # noqa: S106
+            password="testpass123",
         )
 
         config = club_with_members.get_configuration()
@@ -774,7 +774,7 @@ class TestCanUserAddOptionWithRotation:
         assert poll.can_user_add_option(member2) is True
         assert poll.can_user_add_option(member3) is True
 
-    def test_one_per_member_rotation_and_reading_requirements_combined(  # noqa: PLR0913
+    def test_one_per_member_rotation_and_reading_requirements_combined(
         self, club_with_members, admin_user, member1, member2, member3, book1
     ):
         """Rotation AND reading requirements work together for ONE_PER_MEMBER."""

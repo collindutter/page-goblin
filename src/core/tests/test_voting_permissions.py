@@ -19,7 +19,7 @@ def admin_user(db):
     return User.objects.create_user(
         username="admin",
         email="admin@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
     )
 
 
@@ -29,7 +29,7 @@ def member1(db):
     return User.objects.create_user(
         username="member1",
         email="member1@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
     )
 
 
@@ -39,7 +39,7 @@ def member2(db):
     return User.objects.create_user(
         username="member2",
         email="member2@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
     )
 
 
@@ -49,7 +49,7 @@ def member3(db):
     return User.objects.create_user(
         username="member3",
         email="member3@example.com",
-        password="testpass123",  # noqa: S106
+        password="testpass123",
     )
 
 
@@ -123,7 +123,7 @@ class TestCanUserVoteCurrentAndXOfY:
         assert "must rate" in reason.lower()
         assert "Book 2" in reason
 
-    def test_current_book_rated_but_xy_not_met_rejects_vote(  # noqa: PLR0913
+    def test_current_book_rated_but_xy_not_met_rejects_vote(
         self, club_with_members, member1, book1, book2, book3, admin_user
     ):
         """Members cannot vote if X of Y not met, even if current book rated."""
@@ -150,7 +150,7 @@ class TestCanUserVoteCurrentAndXOfY:
         assert "at least 2" in reason.lower()
         assert "you've rated 1" in reason.lower()
 
-    def test_both_requirements_met_allows_vote(self, club_with_members, member1, book1, book2, book3, admin_user):  # noqa: PLR0913
+    def test_both_requirements_met_allows_vote(self, club_with_members, member1, book1, book2, book3, admin_user):
         """Members can vote when both current book and X of Y requirements met."""
         # Set book1 as past book, member1 rated it
         club_with_members.set_current_book(book=book1, set_by_user=admin_user)
