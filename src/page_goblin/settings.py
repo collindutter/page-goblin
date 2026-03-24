@@ -58,7 +58,7 @@ env = environ.Env(
     VAPID_PRIVATE_KEY=(str, ""),
     VAPID_ADMIN_EMAIL=(str, "admin@pagegoblin.club"),
     POSTHOG_API_KEY=(str, ""),
-    POSTHOG_HOST=(str, "https://us.i.posthog.com"),
+    POSTHOG_HOST=(str, "https://t.pagegoblin.club"),
     POSTHOG_DISABLED=(bool, False),
 )
 
@@ -176,6 +176,7 @@ TEMPLATES = [
                 "core.context_processors.theme_settings",
                 "core.context_processors.user_memberships",
                 "core.context_processors.app_version",
+                "core.context_processors.posthog_settings",
             ],
         },
     },

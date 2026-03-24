@@ -35,3 +35,12 @@ def app_version(_request: HttpRequest) -> dict[str, str]:
     return {
         "APP_VERSION": settings.APP_VERSION,
     }
+
+
+def posthog_settings(_request: HttpRequest) -> dict[str, Any]:
+    """Make PostHog settings available in all templates."""
+    return {
+        "POSTHOG_API_KEY": settings.POSTHOG_API_KEY,
+        "POSTHOG_HOST": settings.POSTHOG_HOST,
+        "POSTHOG_DISABLED": settings.POSTHOG_DISABLED,
+    }
