@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timedelta
+from datetime import time as dt_time
 from typing import TYPE_CHECKING
 
 import posthog
@@ -326,8 +327,6 @@ def meeting_proposal_create_view(request: HttpRequest, book_club_id: UUID) -> Ht
     default_dates = [(today_date + timedelta(days=i)).isoformat() for i in range(6)]
 
     # Default closes_at: today at 7pm (matches form's default time_start)
-    from datetime import time as dt_time  # noqa: PLC0415
-
     default_time_start = dt_time(19, 0)  # 7pm
     default_closes_at = datetime.combine(today_date, default_time_start).strftime("%Y-%m-%dT%H:%M")
 

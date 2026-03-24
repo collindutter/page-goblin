@@ -9,7 +9,9 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -428,8 +430,6 @@ _SHORT_SHA_LENGTH = 12
 
 def _get_git_commit_sha() -> str:
     """Get git commit SHA from env var or by running git command."""
-    import os  # noqa: PLC0415
-
     sha = os.environ.get("GIT_COMMIT_SHA", "")
     if sha:
         return sha[:_SHORT_SHA_LENGTH]
@@ -453,8 +453,6 @@ GIT_COMMIT_SHA = _get_git_commit_sha()
 
 def _get_app_version() -> str:
     """Get application version from pyproject.toml."""
-    import tomllib  # noqa: PLC0415
-
     pyproject_path = BASE_DIR.parent / "pyproject.toml"
     try:
         with pyproject_path.open("rb") as f:

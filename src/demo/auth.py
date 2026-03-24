@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from django.contrib.auth.backends import ModelBackend
 
 from demo.rate_limit import get_client_ip
+from demo.services import create_demo_session
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -88,8 +89,6 @@ class DemoAuthBackend(ModelBackend):
             return None
 
         client_ip = get_client_ip(request)
-
-        from demo.services import create_demo_session  # noqa: PLC0415
 
         try:
             demo_user = create_demo_session()

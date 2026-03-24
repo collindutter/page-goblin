@@ -10,17 +10,21 @@ book clubs are deleted or when images are replaced.
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
+import posthog
 from allauth.account.signals import user_logged_in, user_signed_up
 from django.contrib.auth.models import Group
 from django.db.models import Q
 from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 from django.dispatch import receiver
+from django.utils import timezone
 from guardian.shortcuts import assign_perm
 
 from core.models import (
     BookClub,
+    BookClubConfiguration,
     BookClubMembership,
     BookClubPoll,
     BookClubRating,
@@ -32,6 +36,8 @@ from core.models import (
     MeetingProposal,
     User,
 )
+from core.notifications import NotificationType, notify_user
+from core.notifications.models import SentReminderRecord
 from core.permissions import (
     assign_role_to_membership,
     revoke_all_permissions,
@@ -214,8 +220,6 @@ def track_user_signup(
         user: The newly created user.
         **kwargs: Additional signal arguments.
     """
-    import posthog  # noqa: PLC0415
-
     if posthog.disabled:
         return
 
@@ -245,8 +249,6 @@ def track_user_login(
         user: The user who logged in.
         **kwargs: Additional signal arguments.
     """
-    import posthog  # noqa: PLC0415
-
     if posthog.disabled:
         return
 
@@ -382,10 +384,6 @@ def _send_immediate_suggestion_reminder(poll: BookClubPoll) -> None:
     Args:
         poll: The poll to send reminders for.
     """
-    from core.models import BookClubConfiguration  # noqa: PLC0415
-    from core.notifications import NotificationType, notify_user  # noqa: PLC0415
-    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
-
     config = poll.book_club.get_configuration()
 
     # Skip ADMIN_CONTROLLED polls - no reminders for regular members
@@ -415,9 +413,6 @@ def _send_immediate_poll_reminder(poll: BookClubPoll) -> None:
     Args:
         poll: The poll to send reminders for.
     """
-    from core.notifications import NotificationType, notify_user  # noqa: PLC0415
-    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
-
     # Get non-voters who haven't been notified
     voters = poll.votes.values_list("user_id", flat=True)
     non_voters = poll.book_club.members.exclude(id__in=voters)
@@ -435,9 +430,6 @@ def _send_immediate_proposal_reminder(proposal: MeetingProposal) -> None:
     Args:
         proposal: The proposal to send reminders for.
     """
-    from core.notifications import NotificationType, notify_user  # noqa: PLC0415
-    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
-
     # Get non-responders who haven't been notified
     responders = proposal.availabilities.values_list("user_id", flat=True).distinct()
     non_responders = proposal.book_club.members.exclude(id__in=responders)
@@ -455,9 +447,6 @@ def _send_immediate_meeting_reminder(meeting: Meeting) -> None:
     Args:
         meeting: The meeting to send reminders for.
     """
-    from core.notifications import NotificationType, notify_user  # noqa: PLC0415
-    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
-
     for member in meeting.book_club.members.all():
         if not SentReminderRecord.objects.has_been_sent(meeting, "meeting_reminder", member):
             context = {"meeting": meeting, "book_club": meeting.book_club}
@@ -482,10 +471,6 @@ def handle_poll_time_change(
         instance: The poll instance being saved.
         **kwargs: Additional signal arguments.
     """
-    from datetime import timedelta  # noqa: PLC0415
-
-    from django.utils import timezone  # noqa: PLC0415
-
     if not instance.pk:
         return  # New instance
 
@@ -522,10 +507,6 @@ def handle_proposal_time_change(
         instance: The proposal instance being saved.
         **kwargs: Additional signal arguments.
     """
-    from datetime import timedelta  # noqa: PLC0415
-
-    from django.utils import timezone  # noqa: PLC0415
-
     if not instance.pk:
         return  # New instance
 
@@ -559,10 +540,6 @@ def handle_meeting_time_change(
         instance: The meeting instance being saved.
         **kwargs: Additional signal arguments.
     """
-    from datetime import timedelta  # noqa: PLC0415
-
-    from django.utils import timezone  # noqa: PLC0415
-
     if not instance.pk:
         return  # New instance
 

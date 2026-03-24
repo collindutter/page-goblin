@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import random
 import uuid
+from datetime import date as dt_date
 from datetime import datetime, timedelta
+from datetime import time as dt_time
 from typing import TYPE_CHECKING
 
 from actstream import action
 from actstream.models import Action
+from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.utils import timezone
 from faker import Faker
@@ -769,8 +772,6 @@ class DemoDataGenerator:
         Returns:
             List of datetime objects for each 15-minute slot.
         """
-        from datetime import date as dt_date  # noqa: PLC0415
-
         time_slots = []
         # Parse selected_dates to get date range
         selected_dates = [dt_date.fromisoformat(d) for d in proposal.selected_dates]
@@ -864,8 +865,6 @@ class DemoDataGenerator:
         poll.save(update_fields=["status", "poll_opens_at"])
 
         # Create open meeting proposal with valid future dates and 15-minute aligned times
-        from datetime import time as dt_time  # noqa: PLC0415
-
         date_start = (now + timedelta(days=5)).date()
         date_end = (now + timedelta(days=12)).date()
         # Generate selected_dates list (YYYY-MM-DD format) - required for time slot generation
@@ -933,8 +932,6 @@ class DemoDataGenerator:
             return
 
         # Find the most recent action for this target
-        from django.contrib.contenttypes.models import ContentType  # noqa: PLC0415
-
         ct = ContentType.objects.get_for_model(target)
         actions = Action.objects.filter(
             target_content_type=ct,

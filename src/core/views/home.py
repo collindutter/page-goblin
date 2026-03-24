@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 from typing import TYPE_CHECKING
 
 import posthog
@@ -13,7 +14,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Value, When
 from django.db.models.functions import Lower
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
@@ -35,6 +36,7 @@ from core.models import (
     UserFeedback,
 )
 from core.utils import process_profile_image, send_feedback_email
+from core.views.navigation import resolve_profile_back_navigation
 
 if TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponseRedirect
@@ -292,8 +294,6 @@ def _handle_profile_picture_update(request: HttpRequest, form: UserProfileForm) 
     if getattr(request.user, "is_demo", False):
         return "Photo uploads are disabled in demo mode."
 
-    from core.utils import process_profile_image  # noqa: PLC0415
-
     # Delete old picture if it exists
     if request.user.profile_picture:
         request.user.profile_picture.delete(save=False)
@@ -427,10 +427,6 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     Returns:
         TemplateResponse with profile data, or 404 if user not found.
     """
-    from django.shortcuts import get_object_or_404  # noqa: PLC0415
-
-    from core.views.navigation import resolve_profile_back_navigation  # noqa: PLC0415
-
     profile_user = get_object_or_404(User, username__iexact=username)
     books_eaten_count = GoblinFedBook.objects.filter(user=profile_user).count()
     goblin_level = _get_goblin_level(books_eaten_count)
@@ -729,8 +725,6 @@ _GOBLIN_MESSAGES_ADVANCED = (
 
 def _get_goblin_message(books_read_count: int, goblin_name: str) -> str:
     """Select a random goblin message based on books read count."""
-    import random  # noqa: PLC0415
-
     if books_read_count == 0:
         messages = _GOBLIN_MESSAGES_ZERO
     elif books_read_count < _GOBLIN_BEGINNER_THRESHOLD:
@@ -790,8 +784,6 @@ def pet_goblin_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedi
 
     # Handle name update via PATCH
     if request.method == "PATCH":
-        import json  # noqa: PLC0415
-
         patch_data = json.loads(request.body)
         # Datastar sends all signals, so we read "goblinname" (the signal name)
         new_name = patch_data.get("goblinname", "").strip()

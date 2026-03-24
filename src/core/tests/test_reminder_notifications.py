@@ -672,7 +672,7 @@ class TestTimeChangeSignalHandlers:
         BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
 
         # Change time to within 1 hour (triggers signal handler)
-        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             poll.poll_closes_at = timezone.now() + timedelta(minutes=30)
             poll.save(update_fields=["poll_closes_at"])
 
@@ -700,7 +700,7 @@ class TestTimeChangeSignalHandlers:
         SentReminderRecord.objects.all().delete()
 
         # Extend time to 5 hours from now
-        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             poll.poll_closes_at = timezone.now() + timedelta(hours=5)
             poll.save(update_fields=["poll_closes_at"])
 
@@ -722,7 +722,7 @@ class TestTimeChangeSignalHandlers:
         poll.save(update_fields=["status"])
         BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
 
-        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             poll.poll_closes_at = timezone.now() + timedelta(minutes=30)
             poll.save(update_fields=["poll_closes_at"])
 
@@ -749,7 +749,7 @@ class TestTimeChangeSignalHandlers:
         proposal.save(update_fields=["status"])
 
         # Change time to within 1 hour
-        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             proposal.closes_at = timezone.now() + timedelta(minutes=30)
             proposal.save(update_fields=["closes_at"])
 
@@ -771,7 +771,7 @@ class TestTimeChangeSignalHandlers:
         )
 
         # Change time to within 2 hours
-        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             meeting.meeting_at = timezone.now() + timedelta(hours=1)
             meeting.save(update_fields=["meeting_at"])
 
@@ -798,7 +798,7 @@ class TestTimeChangeSignalHandlers:
         SentReminderRecord.objects.record_sent(poll, "poll_closing_soon", other_user)
 
         # Change time to within 1 hour
-        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             poll.poll_closes_at = timezone.now() + timedelta(minutes=30)
             poll.save(update_fields=["poll_closes_at"])
 
@@ -829,7 +829,7 @@ class TestTimeChangeSignalHandlers:
         # Keep as DRAFT
 
         # Change poll_opens_at to within 1 hour
-        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             poll.poll_opens_at = timezone.now() + timedelta(minutes=30)
             poll.save(update_fields=["poll_opens_at"])
 
@@ -855,7 +855,7 @@ class TestTimeChangeSignalHandlers:
             title="Admin Controlled Poll",
         )
 
-        with patch("core.notifications.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             poll.poll_opens_at = timezone.now() + timedelta(minutes=30)
             poll.save(update_fields=["poll_opens_at"])
 

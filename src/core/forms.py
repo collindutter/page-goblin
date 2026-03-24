@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid as uuid_lib
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from django import forms
@@ -11,8 +12,6 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
     from django.core.files.uploadedfile import UploadedFile
 
 from core import widgets
@@ -24,9 +23,7 @@ from core.models import (
     BookClubPollOption,
     User,
 )
-
-if TYPE_CHECKING:
-    from datetime import datetime
+from core.utils import validate_image_file
 
 
 class BookClubCreateForm(forms.Form):
@@ -182,8 +179,6 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
         Raises:
             ValidationError: If validation fails.
         """
-        from core.utils import validate_image_file  # noqa: PLC0415
-
         file = self.cleaned_data.get("club_picture")
         if file:
             validate_image_file(file)
@@ -294,8 +289,6 @@ class BookClubPictureForm(forms.Form):
         Raises:
             ValidationError: If validation fails.
         """
-        from core.utils import validate_image_file  # noqa: PLC0415
-
         file = self.cleaned_data.get("club_picture")
         if file:
             validate_image_file(file)
@@ -1107,8 +1100,6 @@ class MultiDateField(forms.Field):
         if isinstance(value, list):
             return value
 
-        from datetime import datetime  # noqa: PLC0415
-
         dates = [d.strip() for d in value.split(",") if d.strip()]
         validated_dates = []
         try:
@@ -1263,8 +1254,6 @@ class MeetingProposalForm(forms.Form):
         Raises:
             ValidationError: If any date is in the past.
         """
-        from datetime import datetime  # noqa: PLC0415
-
         selected_dates = self.cleaned_data["selected_dates"]
         today = timezone.now().date()
 
@@ -1570,8 +1559,6 @@ class UserProfileForm(forms.Form):
         Raises:
             ValidationError: If validation fails.
         """
-        from core.utils import validate_image_file  # noqa: PLC0415
-
         file = self.cleaned_data.get("profile_picture")
         if file:
             validate_image_file(file)
@@ -1888,7 +1875,5 @@ class UserFeedbackForm(forms.Form):
         """
         screenshot = self.cleaned_data.get("screenshot")
         if screenshot:
-            from core.utils import validate_image_file  # noqa: PLC0415
-
             validate_image_file(screenshot)
         return screenshot

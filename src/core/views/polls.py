@@ -44,6 +44,7 @@ from core.models import (
     User,
 )
 from core.notifications import NotificationType, notify_user
+from core.notifications.models import SentReminderRecord
 from core.views.navigation import resolve_back_navigation
 
 logger = logging.getLogger("django")
@@ -283,8 +284,6 @@ def _notify_one_per_member_suggesters(poll: BookClubPoll, book_club: BookClub, c
         book_club: The book club the poll belongs to.
         creator: The user who created the poll (excluded from notifications).
     """
-    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
-
     context = {"poll": poll, "book_club": book_club}
     time_until_open = poll.poll_opens_at - timezone.now()
     suggestion_window_closing_soon = timedelta(0) < time_until_open <= timedelta(hours=2, minutes=15)
@@ -373,10 +372,6 @@ def _process_manual_selection(
 
     # If suggestion window is closing soon, also send the reminder
     # This handles the case where suggestors are selected late
-    from datetime import timedelta  # noqa: PLC0415
-
-    from core.notifications.models import SentReminderRecord  # noqa: PLC0415
-
     time_until_open = poll.poll_opens_at - timezone.now()
     if timedelta(0) < time_until_open <= timedelta(hours=2, minutes=15):
         for user in selected:

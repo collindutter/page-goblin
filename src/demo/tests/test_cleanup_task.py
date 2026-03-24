@@ -1,5 +1,7 @@
 """Tests for demo cleanup Dramatiq task."""
 
+from datetime import timedelta
+
 import pytest
 from django.utils import timezone
 
@@ -85,8 +87,6 @@ class TestCleanupExpiredDemoSessionsTask:
 
     def test_handles_multiple_expired_users(self, db):
         """Test cleanup with multiple expired demo users."""
-        from datetime import timedelta  # noqa: PLC0415
-
         # Create multiple expired demo users
         for i in range(MULTIPLE_USERS_COUNT):
             User.objects.create_user(

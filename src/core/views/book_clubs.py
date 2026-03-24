@@ -55,6 +55,7 @@ from core.models import (
     MeetingProposal,
     User,
 )
+from core.utils import process_profile_image
 from core.views.navigation import resolve_back_navigation
 from demo.guards import DemoIsolationError, check_can_add_member, check_can_join_book_club
 
@@ -1293,8 +1294,6 @@ def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -
     Returns:
         Redirect response if successful, None if validation failed.
     """
-    from core.utils import process_profile_image  # noqa: PLC0415
-
     form = BookClubPictureForm(request.POST, request.FILES)
     if form.is_valid():
         # Handle picture removal

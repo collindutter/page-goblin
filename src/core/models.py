@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self
 from uuid import UUID
 
 from actstream import action
+from actstream.models import Action
 from calendar_link import CalendarEvent, CalendarGenerator
 from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import ValidationError
@@ -23,6 +24,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from core.notifications import NotificationType, notify_book_club, notify_user
+from core.notifications.models import SentReminderRecord
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 
 if TYPE_CHECKING:
@@ -1084,8 +1086,6 @@ class BookClub(TimestampedModel):
         available_books = self.get_available_books_for_override() if can_set_current_book else []
 
         # Get recent activities for this book club
-        from actstream.models import Action  # noqa: PLC0415
-
         recent_activities = (
             Action.objects.filter(action_object_object_id=str(self.id))
             .select_related("actor_content_type", "target_content_type", "action_object_content_type")
@@ -1226,8 +1226,6 @@ class BookClub(TimestampedModel):
         Returns:
             Dictionary mapping user ID to set of book IDs they suggested.
         """
-        from django.db.models import Q  # noqa: PLC0415
-
         suggester_books: dict = {}
 
         # Get suggesters from polls
@@ -1276,8 +1274,6 @@ class BookClub(TimestampedModel):
         current_scale: str,
     ) -> list[dict]:
         """Calculate average rating per user, normalized to current scale."""
-        from collections import defaultdict  # noqa: PLC0415
-
         user_ratings: dict[UUID, list[float]] = defaultdict(list)
         for rating in all_ratings:
             normalized = rating.normalize_rating(current_scale)
@@ -1306,8 +1302,6 @@ class BookClub(TimestampedModel):
         total_members: int,
     ) -> tuple[list[dict], list[dict]]:
         """Calculate suggester rating and participation stats."""
-        from collections import defaultdict  # noqa: PLC0415
-
         suggester_books = self._get_suggester_books_mapping()
         suggester_ids = list(suggester_books.keys())
         suggesters_by_id = {u.id: u for u in User.objects.filter(id__in=suggester_ids)}
@@ -3538,8 +3532,6 @@ class BookClubPollQuerySet(models.QuerySet):
         Auto-cancels polls that reached their start time with no options.
         Sends notifications for status changes (with deduplication).
         """
-        from core.notifications.models import SentReminderRecord  # noqa: PLC0415
-
         now = timezone.now()
 
         # Check DRAFT polls that should transition
@@ -3631,8 +3623,6 @@ class BookClubPollQuerySet(models.QuerySet):
         Returns:
             Filtered queryset of polls closed within the time window.
         """
-        from datetime import timedelta  # noqa: PLC0415
-
         cutoff_time = timezone.now() - timedelta(hours=hours)
         return self.filter(
             status__in=[BookClubPoll.Status.CLOSED, BookClubPoll.Status.CANCELLED],
@@ -4266,8 +4256,6 @@ class BookClubPoll(TimestampedModel):
         self.save(update_fields=["status"])
 
         # Notify all book club members that voting has started
-        from core.notifications.models import SentReminderRecord  # noqa: PLC0415
-
         context = {"poll": self, "book_club": self.book_club}
         if not SentReminderRecord.objects.has_been_sent(self, "poll_opened", user=None):
             notify_book_club(
@@ -5294,8 +5282,6 @@ class MeetingProposal(TimestampedModel):
             Formatted date string (e.g., "Dec 20, Dec 22, Dec 24" or
             "Dec 20, Dec 22 (+2 more)")
         """
-        from datetime import datetime  # noqa: PLC0415
-
         if not self.selected_dates:
             return ""
 
@@ -5350,8 +5336,6 @@ class MeetingProposal(TimestampedModel):
         Returns:
             List of datetime objects representing each 15-minute slot.
         """
-        from datetime import datetime, timedelta  # noqa: PLC0415
-
         slots = []
         for date_str in self.selected_dates:
             current_date = datetime.fromisoformat(date_str).date()
