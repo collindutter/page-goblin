@@ -7,6 +7,8 @@ import pytest
 from asgiref.sync import sync_to_async
 from django.urls import reverse
 
+from core.models import MeetingRSVP
+
 # ============================================================================
 # Meeting Views
 # ============================================================================
@@ -353,3 +355,53 @@ class TestMeetingProposalUpdatesStream:
         response = await async_client.get(url)
         assert response.status_code == HTTPStatus.OK
         assert "text/event-stream" in response["Content-Type"]
+
+
+# ============================================================================
+# Meeting RSVP Views
+# ============================================================================
+
+
+@pytest.mark.smoke
+class TestMeetingRSVPView:
+    """Tests for meeting_rsvp_view."""
+
+    def test_unauthenticated(self, client, book_club, upcoming_meeting):
+        """Test RSVP view redirects unauthenticated users to login."""
+        url = reverse("meeting_rsvp", kwargs={"book_club_id": book_club.id, "meeting_id": upcoming_meeting.id})
+        response = client.post(url)
+        assert response.status_code == HTTPStatus.FOUND
+        assert "/accounts/login/" in response.url
+
+    def test_post_adds_rsvp(self, client, user, book_club, upcoming_meeting):
+        """Test POST creates an RSVP for the current user."""
+        client.force_login(user)
+        url = reverse("meeting_rsvp", kwargs={"book_club_id": book_club.id, "meeting_id": upcoming_meeting.id})
+        response = client.post(url)
+        assert response.status_code == HTTPStatus.OK
+        assert MeetingRSVP.objects.filter(meeting=upcoming_meeting, user=user).exists()
+
+    def test_delete_removes_rsvp(self, client, user, book_club, upcoming_meeting):
+        """Test DELETE removes an existing RSVP."""
+        client.force_login(user)
+        MeetingRSVP.objects.create(meeting=upcoming_meeting, user=user)
+        url = reverse("meeting_rsvp", kwargs={"book_club_id": book_club.id, "meeting_id": upcoming_meeting.id})
+        response = client.delete(url)
+        assert response.status_code == HTTPStatus.OK
+        assert not MeetingRSVP.objects.filter(meeting=upcoming_meeting, user=user).exists()
+
+    def test_duplicate_post_is_idempotent(self, client, user, book_club, upcoming_meeting):
+        """Test POST when already RSVP'd doesn't create duplicate."""
+        client.force_login(user)
+        MeetingRSVP.objects.create(meeting=upcoming_meeting, user=user)
+        url = reverse("meeting_rsvp", kwargs={"book_club_id": book_club.id, "meeting_id": upcoming_meeting.id})
+        response = client.post(url)
+        assert response.status_code == HTTPStatus.OK
+        assert MeetingRSVP.objects.filter(meeting=upcoming_meeting, user=user).count() == 1
+
+    def test_non_member_gets_404(self, client, other_user, book_club, upcoming_meeting):
+        """Test non-member gets 404 Not Found."""
+        client.force_login(other_user)
+        url = reverse("meeting_rsvp", kwargs={"book_club_id": book_club.id, "meeting_id": upcoming_meeting.id})
+        response = client.post(url)
+        assert response.status_code == HTTPStatus.NOT_FOUND
