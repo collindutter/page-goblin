@@ -5146,6 +5146,33 @@ class Meeting(models.Model):
         }
 
 
+class MeetingRSVP(models.Model):
+    """Tracks user RSVPs for meetings."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    meeting = models.ForeignKey(
+        Meeting,
+        on_delete=models.CASCADE,
+        related_name="rsvps",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="meeting_rsvps",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        unique_together: ClassVar = [["meeting", "user"]]
+        ordering: ClassVar = ["created_at"]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username} RSVP for {self.meeting}"
+
+
 class MeetingProposalQuerySet(models.QuerySet):
     """Custom QuerySet for MeetingProposal."""
 
