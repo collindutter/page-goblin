@@ -28,7 +28,16 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from core.decorators import permission_required
 from core.forms import MeetingEditForm, MeetingForm, MeetingProposalEditForm, MeetingProposalForm
-from core.models import Book, BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal, User
+from core.models import (
+    Book,
+    BookClub,
+    BookClubMembership,
+    Meeting,
+    MeetingAvailability,
+    MeetingProposal,
+    MeetingRSVP,
+    User,
+)
 from core.notifications import NotificationType, notify_book_club
 from core.views.navigation import resolve_back_navigation
 
@@ -246,6 +255,9 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
             },
         )
 
+    rsvps = meeting.rsvps.select_related("user").all()
+    has_rsvped = rsvps.filter(user=request.user).exists()
+
     return TemplateResponse(
         request,
         "core/meetings/meeting_detail.html",
@@ -254,6 +266,53 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
             "meeting": meeting,
             "form": form,
             "can_manage": can_manage,
+            "rsvps": rsvps,
+            "has_rsvped": has_rsvped,
+        },
+    )
+
+
+@require_http_methods(["POST", "DELETE"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_rsvp_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
+    """Toggle RSVP for a meeting.
+
+    POST: Add RSVP for the current user.
+    DELETE: Remove RSVP for the current user.
+    Returns full meeting detail page for Datastar merging.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    if request.method == "POST":
+        MeetingRSVP.objects.get_or_create(meeting=meeting, user=request.user)
+    elif request.method == "DELETE":
+        MeetingRSVP.objects.filter(meeting=meeting, user=request.user).delete()
+
+    can_manage = membership.is_admin or membership.is_manager
+    form = MeetingEditForm(
+        book_club,
+        initial={
+            "book": meeting.book,
+            "meeting_at": meeting.meeting_at,
+            "meeting_location": meeting.meeting_location,
+        },
+    )
+    rsvps = meeting.rsvps.select_related("user").all()
+    has_rsvped = rsvps.filter(user=request.user).exists()
+
+    return TemplateResponse(
+        request,
+        "core/meetings/meeting_detail.html",
+        {
+            "book_club": book_club,
+            "meeting": meeting,
+            "form": form,
+            "can_manage": can_manage,
+            "rsvps": rsvps,
+            "has_rsvped": has_rsvped,
         },
     )
 

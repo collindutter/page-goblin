@@ -33,6 +33,41 @@
         </div>
     </div>
 
+    {# RSVP Section #}
+    <div class="shadow card card-border bg-base-100">
+        <div class="card-body">
+            <div class="flex justify-between items-center">
+                <h2 class="card-title">
+                    <i class="fa-solid fa-users fa-sm"></i>
+                    RSVPs ({{ rsvps|length }})
+                </h2>
+                {% if has_rsvped %}
+                    <button type="button"
+                            class="btn btn-outline btn-sm"
+                            data-on:click="@delete('{% url 'meeting_rsvp' book_club.id meeting.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                        <i class="fa-solid fa-circle-check fa-sm"></i>
+                        Going
+                    </button>
+                {% else %}
+                    <button type="button"
+                            class="btn btn-primary btn-sm"
+                            data-on:click="@post('{% url 'meeting_rsvp' book_club.id meeting.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                        RSVP
+                    </button>
+                {% endif %}
+            </div>
+            {% if rsvps %}
+                <div class="flex flex-col gap-2">
+                    {% for rsvp in rsvps %}
+                        <c-member-badge :user="rsvp.user" size="sm" from_page="meeting" :club_id="book_club.id" />
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-sm opacity-60">No RSVPs yet. Be the first!</p>
+            {% endif %}
+        </div>
+    </div>
+
     {% if can_manage %}
         {# Edit Form Section #}
         <div class="flex flex-col gap-3">

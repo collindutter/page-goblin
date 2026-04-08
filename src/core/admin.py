@@ -359,6 +359,15 @@ class MeetingAdmin(admin.ModelAdmin):
     date_hierarchy = "meeting_at"
 
 
+@admin.register(models.MeetingRSVP)
+class MeetingRSVPAdmin(admin.ModelAdmin):
+    """Admin interface for MeetingRSVP model."""
+
+    list_display = ["meeting", "user", "created_at"]
+    list_filter = ["meeting__book_club"]
+    search_fields = ["user__username"]
+
+
 @admin.register(models.MeetingProposal)
 class MeetingProposalAdmin(admin.ModelAdmin):
     """Admin interface for MeetingProposal model."""
