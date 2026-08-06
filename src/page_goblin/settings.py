@@ -77,11 +77,17 @@ SECRET_KEY = env("SECRET_KEY")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env("DEBUG")
 
-# When accessing via HTTPS (e.g., Tailscale Funnel) while DEBUG=True,
-# cookies need to be marked as Secure for browsers to send them.
-if env("USE_HTTPS_COOKIES"):
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+# Production always runs behind HTTPS, so cookies are marked Secure there.
+# USE_HTTPS_COOKIES opts local development in as well, which is needed when
+# accessing over HTTPS (e.g. Tailscale Funnel) while DEBUG=True.
+USE_SECURE_COOKIES = not DEBUG or env("USE_HTTPS_COOKIES")
+SESSION_COOKIE_SECURE = USE_SECURE_COOKIES
+CSRF_COOKIE_SECURE = USE_SECURE_COOKIES
+
+# Keep users signed in for a year, refreshed on activity by LastActiveMiddleware.
+# Django's two-week default logs out anyone who steps away, and the app is
+# installed as a PWA where re-authenticating also drops push notifications.
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 365
 
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
@@ -309,6 +315,11 @@ ACCOUNT_DEFAULT_HTTP_PROTOCOL = "http" if DEBUG else "https"
 
 # Require email address and username during signup
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]
+
+# Always issue a persistent session cookie and drop the "Remember Me" checkbox.
+# Leaving it unchecked calls set_expiry(0), which yields a cookie with no Expires
+# that iOS discards every time it kills the backgrounded PWA.
+ACCOUNT_SESSION_REMEMBER = True
 
 # Custom adapter for demo rate limiting error messages
 ACCOUNT_ADAPTER = "demo.adapter.DemoAccountAdapter"
