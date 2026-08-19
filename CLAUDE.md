@@ -257,6 +257,22 @@ src/
 ```
 
 
+## Documentation
+
+Operational docs live in `docs/`:
+
+| Doc | When to read it |
+|-----|-----------------|
+| `deploy-troubleshooting.md` | **A deploy failed.** Start here - triage runbook, decision table, and incident log |
+| `dokploy-0.27.0-troubleshooting.md` | Historical Dokploy 0.27.0 SSH bug write-up |
+| `postgres-port-conflict-troubleshooting.md` | Postgres port conflicts |
+| `database_model.md` | Data model overview |
+| `load-testing.md` | Load testing setup |
+| `post-migration.md` / `squash-migrations.md` | Migration workflows |
+
+Note that a green "Deploy to Production" Action does **not** mean the release reached prod -
+it only proves the image built and pushed. See Step 0 of the deploy runbook.
+
 ## Notes
 
 - ALWAYS check with me before adding a noqa to suppress a linting error
