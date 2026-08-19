@@ -1,11 +1,16 @@
 """Smoke tests for meeting views."""
 
+import datetime
 import json
+import zoneinfo
 from http import HTTPStatus
+from unittest.mock import patch
 
 import pytest
 from asgiref.sync import sync_to_async
 from django.urls import reverse
+
+from core.models import Meeting
 
 # ============================================================================
 # Meeting Views
@@ -102,6 +107,56 @@ class TestMeetingIcsDownloadView:
         url = reverse("meeting_ics_download", kwargs={"book_club_id": book_club.id, "meeting_id": upcoming_meeting.id})
         response = client.get(url)
         assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+@pytest.mark.smoke
+class TestMeetingDeleteNotification:
+    """Tests for the cancellation notification sent by meeting_detail_view DELETE."""
+
+    # 2026-01-15 04:30 UTC is 2026-01-14 08:30 PM PST - a different date *and* time,
+    # so a UTC-formatted message cannot accidentally match the expected local string.
+    MEETING_AT_UTC = datetime.datetime(2026, 1, 15, 4, 30, tzinfo=datetime.UTC)
+    MEETING_TZ = "America/Los_Angeles"
+
+    def _delete_meeting(self, client, user, book_club, book) -> list[str]:
+        """Create a meeting in Pacific time, DELETE it, and return the notification bodies."""
+        meeting = Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=self.MEETING_AT_UTC,
+            meeting_location="Test Location",
+            timezone=self.MEETING_TZ,
+        )
+        client.force_login(user)
+        url = reverse("meeting_detail", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
+
+        with patch("core.notifications.send_notification", return_value=True) as mock_send:
+            response = client.delete(url)
+
+        assert response.status_code == HTTPStatus.FOUND
+        return [call.args[2] for call in mock_send.call_args_list]
+
+    def test_uses_meeting_local_time(self, client, user, other_user, book_club, book, other_membership):
+        """Cancellation notification renders the meeting time in the meeting's timezone."""
+        bodies = self._delete_meeting(client, user, book_club, book)
+
+        assert bodies, "expected at least one member to be notified"
+        local = self.MEETING_AT_UTC.astimezone(zoneinfo.ZoneInfo(self.MEETING_TZ))
+        expected = f"{local.strftime('%B %d')} at {local.strftime('%I:%M %p').lstrip('0')} PST"
+        for body in bodies:
+            assert expected in body
+
+    def test_does_not_use_utc(self, client, user, other_user, book_club, book, other_membership):
+        """Cancellation notification does not leak the UTC date or time (issue #460)."""
+        bodies = self._delete_meeting(client, user, book_club, book)
+
+        assert bodies, "expected at least one member to be notified"
+        utc_date = self.MEETING_AT_UTC.strftime("%B %d")
+        utc_time = self.MEETING_AT_UTC.strftime("%I:%M %p").lstrip("0")
+        for body in bodies:
+            assert utc_date not in body
+            assert utc_time not in body
 
 
 # ============================================================================

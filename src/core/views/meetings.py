@@ -200,16 +200,23 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
         if not can_manage:
             return HttpResponse("Forbidden", status=403)
 
-        # Capture meeting info before deletion for notification
+        # Capture meeting info before deletion for notification. The message is formatted in the
+        # meeting's own timezone by the notification layer, so pass the raw values through.
         book_title = meeting.book.title
-        meeting_date = meeting.meeting_at.strftime("%B %d, %Y at %I:%M %p")
+        meeting_at = meeting.meeting_at
+        meeting_timezone = meeting.timezone
 
         meeting.delete()
 
         notify_book_club(
             book_club,
             NotificationType.MEETING_DELETED,
-            {"book_club": book_club, "book_title": book_title, "meeting_date": meeting_date},
+            {
+                "book_club": book_club,
+                "book_title": book_title,
+                "meeting_at": meeting_at,
+                "meeting_timezone": meeting_timezone,
+            },
             exclude_users=[membership.user],
         )
 

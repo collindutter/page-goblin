@@ -322,7 +322,7 @@ def _meeting_deleted(context: dict[str, Any]) -> NotificationMessage:
     """A meeting has been cancelled."""
     book_club: BookClub = context["book_club"]
     book_title: str = context["book_title"]
-    meeting_date: str = context["meeting_date"]
+    meeting_date = _format_meeting_date_with_tz(context["meeting_at"], context["meeting_timezone"])
     return NotificationMessage(
         title=f"Meeting Cancelled - {book_club.name}",
         body=f"The meeting for {book_title} scheduled for {meeting_date} has been cancelled.",
