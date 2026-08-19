@@ -3,6 +3,7 @@
 from http import HTTPStatus
 
 import pytest
+from django.db.models import Q
 from django.urls import reverse
 from guardian.shortcuts import assign_perm
 
@@ -146,6 +147,76 @@ class TestGlobalBookRankingManager:
 
         assert len(rankings) == 2
         assert rankings[0].book == second_book  # New winner should be first
+
+
+@pytest.mark.smoke
+class TestGlobalBookRankingManagerRemoveBook:
+    """Tests for GlobalBookRankingManager.remove_book."""
+
+    def test_removes_comparisons_and_ranking_row(self, user, book, second_book):
+        """Test that removal deletes the book's comparisons and ranking entry."""
+        GlobalBookComparison.objects.record_comparison(user=user, winner=book, loser=second_book)
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        GlobalBookRanking.objects.create(user=user, book=second_book, position=2)
+
+        GlobalBookRanking.objects.remove_book(user, book)
+
+        assert not GlobalBookRanking.objects.filter(user=user, book=book).exists()
+        assert not GlobalBookComparison.objects.filter(Q(winner=book) | Q(loser=book), user=user).exists()
+
+    def test_recompacts_remaining_positions_preserving_order(self, user):
+        """Test removing a mid-list book from a ranking of 4 re-compacts without reshuffling.
+
+        With four rows, a naive single-pass position decrement can transiently
+        collide with the unique (user, position) constraint; this exercises that path.
+        """
+        book_a = Book.objects.create(title="Book A")
+        book_b = Book.objects.create(title="Book B")
+        book_c = Book.objects.create(title="Book C")
+        book_d = Book.objects.create(title="Book D")
+
+        GlobalBookRanking.objects.create(user=user, book=book_a, position=1)
+        GlobalBookRanking.objects.create(user=user, book=book_b, position=2)
+        GlobalBookRanking.objects.create(user=user, book=book_c, position=3)
+        GlobalBookRanking.objects.create(user=user, book=book_d, position=4)
+
+        result = GlobalBookRanking.objects.remove_book(user, book_b)
+
+        assert result.cancelled_session_book_title is None
+        rankings = GlobalBookRanking.objects.get_user_ranking(user)
+        assert [r.book for r in rankings] == [book_a, book_c, book_d]
+        assert [r.position for r in rankings] == [1, 2, 3]
+
+    def test_removing_last_book_leaves_empty_ranking(self, user, book):
+        """Test that removing the only ranked book leaves no stranded rows."""
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+
+        result = GlobalBookRanking.objects.remove_book(user, book)
+
+        assert result.cancelled_session_book_title is None
+        assert GlobalBookRanking.objects.filter(user=user).count() == 0
+
+    def test_removal_cancels_active_session_for_different_book(self, user):
+        """Test that removal cancels an in-progress session ranking a different book."""
+        book_a = Book.objects.create(title="Book A")
+        book_b = Book.objects.create(title="Book B")
+        book_c = Book.objects.create(title="Book C")
+        book_d = Book.objects.create(title="Book D")
+
+        GlobalBookRanking.objects.create(user=user, book=book_a, position=1)
+        GlobalBookRanking.objects.create(user=user, book=book_b, position=2)
+        GlobalBookRanking.objects.create(user=user, book=book_c, position=3)
+
+        session = GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=book_d,
+            search_state={"low": 0, "high": 2},
+        )
+
+        result = GlobalBookRanking.objects.remove_book(user, book_b)
+
+        assert result.cancelled_session_book_title == "Book D"
+        assert not GlobalComparisonSession.objects.filter(id=session.id).exists()
 
 
 @pytest.mark.smoke
@@ -485,6 +556,123 @@ class TestGlobalUserRankingView:
 
         assert response.status_code == HTTPStatus.OK
         assert len(response.context["rankings"]) == 0
+
+
+@pytest.mark.smoke
+class TestGlobalRankingEntryView:
+    """Tests for global_ranking_entry_view."""
+
+    def test_unauthenticated_redirects(self, client, book):
+        """Test that unauthenticated users are redirected."""
+        url = reverse("global_ranking_entry", kwargs={"book_id": book.id})
+        response = client.delete(url)
+
+        assert response.status_code == HTTPStatus.FOUND
+        assert "login" in response.url
+
+    def test_removes_ranking_and_redirects_to_compare(self, client, user, book_club, book):
+        """Test that removal deletes the ranking and redirects to the global compare page."""
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=4.0)
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+
+        client.force_login(user)
+        url = reverse("global_ranking_entry", kwargs={"book_id": book.id})
+        response = client.delete(url)
+
+        assert response.status_code == HTTPStatus.FOUND
+        assert response.url == reverse("global_comparison")
+        assert not GlobalBookRanking.objects.filter(user=user, book=book).exists()
+
+    def test_removed_book_reappears_in_unranked_books(self, client, user, book_club, book):
+        """Test that the removed book shows back up in the global compare page's unranked_books."""
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=4.0)
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+
+        client.force_login(user)
+        delete_url = reverse("global_ranking_entry", kwargs={"book_id": book.id})
+        client.delete(delete_url)
+
+        response = client.get(reverse("global_comparison"))
+
+        assert response.status_code == HTTPStatus.OK
+        assert book in response.context["unranked_books"]
+
+    def test_round_trip_remove_then_rerank_lands_at_different_position(
+        self, client, user, book_club, book, second_book
+    ):
+        """Test that a removed book can be re-ranked globally and land somewhere new."""
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=3.0)
+        BookClubRating.objects.create(book_club=book_club, book=second_book, rated_by_user=user, rating=5.0)
+        GlobalBookRanking.objects.create(user=user, book=second_book, position=1)
+        GlobalBookRanking.objects.create(user=user, book=book, position=2)
+
+        client.force_login(user)
+        delete_url = reverse("global_ranking_entry", kwargs={"book_id": book.id})
+        client.delete(delete_url)
+
+        # Re-rank, this time preferring `book` over `second_book`.
+        start_url = reverse("start_global_comparison", kwargs={"book_id": book.id})
+        client.post(start_url)
+
+        response = client.post(reverse("global_comparison"), {"winner": str(book.id), "loser": str(second_book.id)})
+        assert response.status_code == HTTPStatus.FOUND
+
+        ranking = GlobalBookRanking.objects.get(user=user, book=book)
+        assert ranking.position == 1  # Originally position 2
+
+    def test_removal_cancels_session_and_compare_page_still_loads(self, client, user, book_club, second_book):
+        """Regression: removal cancels a different book's session without breaking the compare page."""
+        book_a = Book.objects.create(title="Book A")
+        book_b = Book.objects.create(title="Book B")
+        book_c = Book.objects.create(title="Book C")
+
+        GlobalBookRanking.objects.create(user=user, book=book_a, position=1)
+        GlobalBookRanking.objects.create(user=user, book=book_b, position=2)
+        GlobalBookRanking.objects.create(user=user, book=book_c, position=3)
+
+        BookClubRating.objects.create(book_club=book_club, book=second_book, rated_by_user=user, rating=4.0)
+        GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=second_book,
+            search_state={"low": 0, "high": 2},
+        )
+
+        client.force_login(user)
+        delete_url = reverse("global_ranking_entry", kwargs={"book_id": book_b.id})
+        response = client.delete(delete_url, follow=True)
+
+        assert response.status_code == HTTPStatus.OK
+        assert not GlobalComparisonSession.objects.filter(user=user, book_to_rank=second_book).exists()
+        info_messages = [str(m) for m in response.context["messages"]]
+        assert any("cancelled" in m for m in info_messages)
+
+        # A subsequent GET should not IndexError against the now-shrunk ranking list.
+        get_response = client.get(reverse("global_comparison"))
+        assert get_response.status_code == HTTPStatus.OK
+
+    def test_not_ranked_shows_info_message(self, client, user, book):
+        """Test that removing an unranked book shows an info message instead of 404."""
+        client.force_login(user)
+        url = reverse("global_ranking_entry", kwargs={"book_id": book.id})
+        response = client.delete(url, follow=True)
+
+        assert response.status_code == HTTPStatus.OK
+        messages = list(response.context["messages"])
+        assert len(messages) == 1
+        assert "is not in your global ranking" in str(messages[0])
+
+    def test_other_user_cannot_remove_ranking(self, client, user, other_user, book):
+        """Test that a user cannot remove another user's global ranking entry."""
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+
+        client.force_login(other_user)
+        url = reverse("global_ranking_entry", kwargs={"book_id": book.id})
+        response = client.delete(url, follow=True)
+
+        assert response.status_code == HTTPStatus.OK
+        assert GlobalBookRanking.objects.filter(user=user, book=book).exists()
+        messages = list(response.context["messages"])
+        assert "is not in your global ranking" in str(messages[0])
 
 
 # ============================================================================
