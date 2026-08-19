@@ -16,6 +16,7 @@ from django.utils import timezone
 from core.models import Book, BookClubRating, BookComparison, BookRanking, ComparisonSession
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from uuid import UUID
 
 # ============================================================================
@@ -114,6 +115,61 @@ def _place_book_via_binary_search(book_club, user, book, preferred_over) -> None
     session.completed_at = timezone.now()
     session.save()
     BookRanking.objects.rebuild_from_comparisons(user, book_club)
+
+
+def _rerank_via_comparison_flow(book_club, user, book, preferred_over) -> None:
+    """Insert `book` via the production comparison-completion path (issue #466).
+
+    Identical to `_place_book_via_binary_search` except completion calls
+    `insert_at_position` with the session's searched position instead of
+    `rebuild_from_comparisons`, mirroring what `comparison_view` now does.
+    """
+    ranking_count = BookRanking.objects.filter(user=user, book_club=book_club).count()
+    if ranking_count == 0:
+        BookRanking.objects.create(user=user, book_club=book_club, book=book, position=1)
+        return
+
+    session = ComparisonSession.objects.create(
+        user=user,
+        book_club=book_club,
+        book_to_rank=book,
+        search_state={"low": 0, "high": ranking_count - 1},
+    )
+    more_needed = True
+    while more_needed:
+        other = session.get_next_comparison_book()
+        assert other is not None
+
+        prefers_new = preferred_over(other)
+        winner, loser = (book, other) if prefers_new else (other, book)
+        BookComparison.objects.record_comparison(user=user, book_club=book_club, winner=winner, loser=loser)
+        more_needed = session.record_result(preferred_new_book=prefers_new)
+
+    session.completed_at = timezone.now()
+    session.save()
+    BookRanking.objects.insert_at_position(user, book_club, book, session.get_final_position())
+
+
+def _make_preference_fn(
+    rng: random.Random,
+    true_rank: dict[UUID, int],
+    subject_rank: int,
+    misclick_probability: float,
+) -> Callable[[Book], bool]:
+    """Build a `preferred_over` callback for a fixed subject rank, with misclick noise.
+
+    Returns a callback that prefers the subject over `other` when the
+    subject's true rank beats `other`'s, occasionally flipped to simulate a
+    misclick -- matching the noise model in `_simulate_binary_search_comparisons`.
+    """
+
+    def prefers(other: Book) -> bool:
+        prefers_subject = true_rank[other.id] > subject_rank
+        if rng.random() < misclick_probability:
+            prefers_subject = not prefers_subject
+        return prefers_subject
+
+    return prefers
 
 
 # ============================================================================
@@ -486,6 +542,189 @@ class TestBookRankingManagerRemoveBooks:
         assert result.cancelled_session_book_title is None
         assert BookRanking.objects.filter(user=user, book_club=book_club, book=book).exists()
         assert ComparisonSession.objects.filter(id=session.id).exists()
+
+
+@pytest.mark.smoke
+class TestBookRankingManagerInsertAtPosition:
+    """Tests for BookRankingManager.insert_at_position (issue #466)."""
+
+    def _make_ranking(self, book_club, user, count) -> list[Book]:
+        books = [Book.objects.create(title=f"Insert Test Book {i}") for i in range(count)]
+        for position, b in enumerate(books, start=1):
+            BookRanking.objects.create(user=user, book_club=book_club, book=b, position=position)
+        return books
+
+    def test_insert_at_top(self, book_club, user):
+        """Inserting at position 1 pushes every existing book down by one."""
+        books = self._make_ranking(book_club, user, 5)
+        new_book = Book.objects.create(title="New Top Book")
+
+        created = BookRanking.objects.insert_at_position(user, book_club, new_book, 1)
+
+        assert created.position == 1
+        rankings = BookRanking.objects.get_user_ranking(user, book_club)
+        assert [r.position for r in rankings] == [1, 2, 3, 4, 5, 6]
+        assert [r.book for r in rankings] == [new_book, *books]
+
+    def test_insert_in_middle(self, book_club, user):
+        """Inserting in the middle of 5+ books shifts only later rows, preserving order.
+
+        With five existing rows, a naive single-pass shift can transiently
+        collide with the unique (book_club, user, position) constraint;
+        this exercises that path.
+        """
+        books = self._make_ranking(book_club, user, 5)
+        new_book = Book.objects.create(title="New Middle Book")
+
+        created = BookRanking.objects.insert_at_position(user, book_club, new_book, 3)
+
+        assert created.position == 3
+        rankings = BookRanking.objects.get_user_ranking(user, book_club)
+        assert [r.position for r in rankings] == [1, 2, 3, 4, 5, 6]
+        expected = [books[0], books[1], new_book, books[2], books[3], books[4]]
+        assert [r.book for r in rankings] == expected
+
+    def test_insert_at_end(self, book_club, user):
+        """Inserting one past the current last position appends without shifting anything."""
+        books = self._make_ranking(book_club, user, 5)
+        new_book = Book.objects.create(title="New Last Book")
+
+        created = BookRanking.objects.insert_at_position(user, book_club, new_book, 6)
+
+        assert created.position == 6
+        rankings = BookRanking.objects.get_user_ranking(user, book_club)
+        assert [r.position for r in rankings] == [1, 2, 3, 4, 5, 6]
+        assert [r.book for r in rankings] == [*books, new_book]
+
+    def test_clamps_zero_and_negative_positions_to_start(self, book_club, user):
+        """Position 0 or negative clamps to 1, producing a valid contiguous ranking."""
+        books = self._make_ranking(book_club, user, 3)
+
+        zero_book = Book.objects.create(title="Zero Position Book")
+        created_zero = BookRanking.objects.insert_at_position(user, book_club, zero_book, 0)
+        assert created_zero.position == 1
+
+        negative_book = Book.objects.create(title="Negative Position Book")
+        created_negative = BookRanking.objects.insert_at_position(user, book_club, negative_book, -5)
+        assert created_negative.position == 1
+
+        rankings = BookRanking.objects.get_user_ranking(user, book_club)
+        assert [r.position for r in rankings] == list(range(1, len(books) + 3))
+        assert rankings[0].book == negative_book  # Most recently inserted at the clamped top
+        assert rankings[1].book == zero_book
+
+    def test_clamps_far_beyond_end_to_last_position(self, book_club, user):
+        """A position far beyond the end clamps to n+1, producing a valid contiguous ranking."""
+        books = self._make_ranking(book_club, user, 3)
+        far_book = Book.objects.create(title="Far Beyond End Book")
+
+        created = BookRanking.objects.insert_at_position(user, book_club, far_book, 1000)
+
+        assert created.position == 4
+        rankings = BookRanking.objects.get_user_ranking(user, book_club)
+        assert [r.position for r in rankings] == [1, 2, 3, 4]
+        assert [r.book for r in rankings] == [*books, far_book]
+
+    def test_insert_into_empty_ranking(self, book_club, user, book):
+        """Inserting into an empty ranking clamps to position 1."""
+        created = BookRanking.objects.insert_at_position(user, book_club, book, 5)
+
+        assert created.position == 1
+        assert BookRanking.objects.get_user_ranking(user, book_club) == [created]
+
+
+@pytest.mark.smoke
+class TestComparisonCompletionPreservesUntouchedOrder:
+    """Regression coverage for #466.
+
+    Completing a ranking via `ComparisonSession` used to discard the searched
+    position and call `rebuild_from_comparisons`, which re-derives the whole
+    ranking from the comparison graph and could silently move books the user
+    never touched (measured at ~12.5% of re-ranks). The completion path now
+    inserts the ranked book directly at `get_final_position()` via
+    `insert_at_position`, which cannot touch any row outside the shift range.
+    """
+
+    @pytest.mark.parametrize("book_count", [10, 20, 26])
+    @pytest.mark.parametrize("misclick_probability", [0.0, 0.05, 0.1, 0.2])
+    def test_remove_and_rerank_never_reorders_other_books(self, book_club, user, book_count, misclick_probability):
+        """Removing a book and re-ranking it through binary search leaves all others in place."""
+        rng = random.Random(round(466_000 + book_count * 100 + misclick_probability * 1000))
+
+        for trial in range(3):
+            books = [
+                Book.objects.create(title=f"Regression n={book_count} p={misclick_probability} t={trial} b={i}")
+                for i in range(book_count)
+            ]
+
+            # Build the initial ranking through the real binary-search flow so
+            # comparison history is realistic (dense, occasionally contradictory),
+            # matching how a live ranking actually accumulates comparisons.
+            target_order = books.copy()
+            rng.shuffle(target_order)
+            true_rank = {b.id: i for i, b in enumerate(target_order)}
+
+            for b in target_order:
+                _place_book_via_binary_search(
+                    book_club,
+                    user,
+                    b,
+                    preferred_over=_make_preference_fn(rng, true_rank, true_rank[b.id], misclick_probability),
+                )
+
+            before = BookRanking.objects.get_user_ranking(user, book_club)
+            target = rng.choice(books)
+            expected_others = [r.book for r in before if r.book_id != target.id]
+
+            BookRanking.objects.remove_book(user, book_club, target)
+
+            _rerank_via_comparison_flow(
+                book_club,
+                user,
+                target,
+                preferred_over=_make_preference_fn(rng, true_rank, true_rank[target.id], misclick_probability),
+            )
+
+            after = BookRanking.objects.get_user_ranking(user, book_club)
+            after_others = [r.book for r in after if r.book_id != target.id]
+
+            assert after_others == expected_others, (
+                f"n={book_count} p={misclick_probability} trial={trial}: "
+                "relative order of untouched books changed after re-ranking"
+            )
+
+            BookRanking.objects.filter(user=user, book_club=book_club).delete()
+            BookComparison.objects.filter(user=user, book_club=book_club).delete()
+            ComparisonSession.objects.filter(user=user, book_club=book_club).delete()
+
+
+@pytest.mark.smoke
+class TestComparisonCompletionPlacement:
+    """Placement correctness for the insert_at_position completion path."""
+
+    def test_book_preferred_over_everything_lands_first(self, book_club, user):
+        """A book that beats every existing book in comparisons lands at position 1."""
+        books = [Book.objects.create(title=f"Placement Existing {i}") for i in range(5)]
+        for position, b in enumerate(books, start=1):
+            BookRanking.objects.create(user=user, book_club=book_club, book=b, position=position)
+
+        new_book = Book.objects.create(title="Always Wins")
+        _rerank_via_comparison_flow(book_club, user, new_book, preferred_over=lambda _other: True)
+
+        ranking = BookRanking.objects.get(user=user, book_club=book_club, book=new_book)
+        assert ranking.position == 1
+
+    def test_book_that_loses_to_everything_lands_last(self, book_club, user):
+        """A book that loses every comparison lands at the last position."""
+        books = [Book.objects.create(title=f"Placement Existing {i}") for i in range(5)]
+        for position, b in enumerate(books, start=1):
+            BookRanking.objects.create(user=user, book_club=book_club, book=b, position=position)
+
+        new_book = Book.objects.create(title="Always Loses")
+        _rerank_via_comparison_flow(book_club, user, new_book, preferred_over=lambda _other: False)
+
+        ranking = BookRanking.objects.get(user=user, book_club=book_club, book=new_book)
+        assert ranking.position == len(books) + 1
 
 
 @pytest.mark.smoke
