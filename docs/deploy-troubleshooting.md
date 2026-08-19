@@ -147,7 +147,7 @@ docker service update --with-registry-auth \
 | Thing | Where | Notes |
 |---|---|---|
 | Prod server | `5.78.77.216` | Dokploy serverId `5gecyObMM-N8wUx9zcBMi` |
-| Dev server | `5.78.191.224` | Dokploy serverId `e_ghonTVFf35lR-OfgCbr` |
+| ~~Dev server~~ | `5.78.191.224` | **Decommissioned 2026-08-19**; `deploy-dev.yml` removed in the same change (recoverable from git history if dev is rebuilt) |
 | Dokploy host | `dokploy.tail377a07.ts.net` / `100.114.107.61` | public `46.62.201.115` |
 
 - **The Dokploy host is only reachable over Tailscale** — that is why `deploy-prod.yml`
