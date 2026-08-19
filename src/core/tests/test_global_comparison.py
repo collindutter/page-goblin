@@ -124,36 +124,34 @@ def _place_book_via_binary_search(user, book, preferred_over) -> None:
     GlobalBookRanking.objects.rebuild_from_comparisons(user)
 
 
-def _rerank_via_comparison_flow(user, book, preferred_over) -> None:
-    """Insert `book` via the production global comparison-completion path (issue #466).
+def _rerank_via_view_flow(client, book, preferred_over) -> None:
+    """Insert `book` by driving the real `global_comparison_view` via the test client (issue #466).
 
-    Identical to `_place_book_via_binary_search` except completion calls
-    `insert_at_position` with the session's searched position instead of
-    `rebuild_from_comparisons`, mirroring what `global_comparison_view` now does.
+    Starts a session and then POSTs winner/loser to the global comparison
+    view, reading the *next* pair to submit from the view's own rendered
+    context (`comparison["book_a"]` / `comparison["book_b"]`) exactly as the
+    browser does -- so this exercises whichever ranking-insertion method
+    `global_comparison_view` actually calls on completion, instead of
+    reimplementing that logic in the test. The caller must already be logged
+    in via `client.force_login`.
     """
-    ranking_count = GlobalBookRanking.objects.filter(user=user).count()
-    if ranking_count == 0:
-        GlobalBookRanking.objects.create(user=user, book=book, position=1)
-        return
+    start_url = reverse("start_global_comparison", kwargs={"book_id": book.id})
+    client.post(start_url)
 
-    session = GlobalComparisonSession.objects.create(
-        user=user,
-        book_to_rank=book,
-        search_state={"low": 0, "high": ranking_count - 1},
-    )
-    more_needed = True
-    while more_needed:
-        other = session.get_next_comparison_book()
-        assert other is not None
+    comparison_url = reverse("global_comparison")
+    response = client.get(comparison_url)
+    comparison = response.context["comparison"]
+
+    while comparison is not None:
+        book_a = comparison["book_a"]  # The book being ranked
+        other = comparison["book_b"]
 
         prefers_new = preferred_over(other)
-        winner, loser = (book, other) if prefers_new else (other, book)
-        GlobalBookComparison.objects.record_comparison(user=user, winner=winner, loser=loser)
-        more_needed = session.record_result(preferred_new_book=prefers_new)
-
-    session.completed_at = timezone.now()
-    session.save()
-    GlobalBookRanking.objects.insert_at_position(user, book, session.get_final_position())
+        winner, loser = (book_a, other) if prefers_new else (other, book_a)
+        response = client.post(comparison_url, {"winner": str(winner.id), "loser": str(loser.id)})
+        if response.status_code == HTTPStatus.FOUND:
+            return
+        comparison = response.context["comparison"]
 
 
 def _make_preference_fn(
@@ -638,9 +636,10 @@ class TestGlobalComparisonCompletionPreservesUntouchedOrder:
 
     @pytest.mark.parametrize("book_count", [10, 20, 26])
     @pytest.mark.parametrize("misclick_probability", [0.0, 0.05, 0.1, 0.2])
-    def test_remove_and_rerank_never_reorders_other_books(self, user, book_count, misclick_probability):
-        """Removing a book and re-ranking it through binary search leaves all others in place."""
+    def test_remove_and_rerank_never_reorders_other_books(self, client, user, book_count, misclick_probability):
+        """Removing a book and re-ranking it through the real view leaves all others in place."""
         rng = random.Random(round(466_000 + book_count * 100 + misclick_probability * 1000))
+        client.force_login(user)
 
         for trial in range(3):
             books = [
@@ -648,9 +647,11 @@ class TestGlobalComparisonCompletionPreservesUntouchedOrder:
                 for i in range(book_count)
             ]
 
-            # Build the initial ranking through the real binary-search flow so
+            # Build the initial ranking through the binary-search flow so
             # comparison history is realistic (dense, occasionally contradictory),
-            # matching how a live ranking actually accumulates comparisons.
+            # matching how a live ranking actually accumulates comparisons. This
+            # setup step is not what's under test, so it uses the model-level
+            # helper rather than the view, for speed.
             target_order = books.copy()
             rng.shuffle(target_order)
             true_rank = {b.id: i for i, b in enumerate(target_order)}
@@ -668,8 +669,10 @@ class TestGlobalComparisonCompletionPreservesUntouchedOrder:
 
             GlobalBookRanking.objects.remove_book(user, target)
 
-            _rerank_via_comparison_flow(
-                user,
+            # This is the step under test: re-rank `target` by driving the real
+            # global_comparison_view via the test client, exactly as a browser would.
+            _rerank_via_view_flow(
+                client,
                 target,
                 preferred_over=_make_preference_fn(rng, true_rank, true_rank[target.id], misclick_probability),
             )
@@ -689,28 +692,30 @@ class TestGlobalComparisonCompletionPreservesUntouchedOrder:
 
 @pytest.mark.smoke
 class TestGlobalComparisonCompletionPlacement:
-    """Placement correctness for the insert_at_position completion path."""
+    """Placement correctness for the insert_at_position completion path, driven via the real view."""
 
-    def test_book_preferred_over_everything_lands_first(self, user):
+    def test_book_preferred_over_everything_lands_first(self, client, user):
         """A book that beats every existing book in comparisons lands at position 1."""
         books = [Book.objects.create(title=f"Global Placement Existing {i}") for i in range(5)]
         for position, b in enumerate(books, start=1):
             GlobalBookRanking.objects.create(user=user, book=b, position=position)
 
         new_book = Book.objects.create(title="Always Wins")
-        _rerank_via_comparison_flow(user, new_book, preferred_over=lambda _other: True)
+        client.force_login(user)
+        _rerank_via_view_flow(client, new_book, preferred_over=lambda _other: True)
 
         ranking = GlobalBookRanking.objects.get(user=user, book=new_book)
         assert ranking.position == 1
 
-    def test_book_that_loses_to_everything_lands_last(self, user):
+    def test_book_that_loses_to_everything_lands_last(self, client, user):
         """A book that loses every comparison lands at the last position."""
         books = [Book.objects.create(title=f"Global Placement Existing {i}") for i in range(5)]
         for position, b in enumerate(books, start=1):
             GlobalBookRanking.objects.create(user=user, book=b, position=position)
 
         new_book = Book.objects.create(title="Always Loses")
-        _rerank_via_comparison_flow(user, new_book, preferred_over=lambda _other: False)
+        client.force_login(user)
+        _rerank_via_view_flow(client, new_book, preferred_over=lambda _other: False)
 
         ranking = GlobalBookRanking.objects.get(user=user, book=new_book)
         assert ranking.position == len(books) + 1
