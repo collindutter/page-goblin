@@ -43,6 +43,26 @@ def _format_time_remaining(end_time: datetime) -> str:
     return " ".join(parts) if parts else "less than a minute"
 
 
+# ``ruff format`` rewrites a parenthesized multi-exception ``except`` clause into the
+# Python 2 ``except A, B:`` form, which is a SyntaxError. Naming the tuple avoids it.
+_TIMEZONE_LOOKUP_ERRORS = (KeyError, ValueError)
+
+
+def _resolve_timezone(tz_name: str) -> zoneinfo.ZoneInfo:
+    """Resolve an IANA timezone name, falling back to UTC when it is unknown or invalid.
+
+    Args:
+        tz_name: IANA timezone name (e.g., 'America/Los_Angeles').
+
+    Returns:
+        The matching ZoneInfo, or UTC if tz_name cannot be resolved.
+    """
+    try:
+        return zoneinfo.ZoneInfo(tz_name)
+    except _TIMEZONE_LOOKUP_ERRORS:
+        return zoneinfo.ZoneInfo("UTC")
+
+
 def _format_meeting_time_with_tz(meeting_at: datetime, tz_name: str) -> str:
     """Format meeting time in the scheduler's timezone with abbreviation.
 
@@ -53,10 +73,7 @@ def _format_meeting_time_with_tz(meeting_at: datetime, tz_name: str) -> str:
     Returns:
         Formatted time string like "8:00 PM PST".
     """
-    try:
-        tz = zoneinfo.ZoneInfo(tz_name)
-    except KeyError, ValueError:
-        tz = zoneinfo.ZoneInfo("UTC")
+    tz = _resolve_timezone(tz_name)
 
     local_dt = meeting_at.astimezone(tz)
     tz_abbrev = local_dt.strftime("%Z")
@@ -73,10 +90,7 @@ def _get_meeting_day_label(meeting_at: datetime, tz_name: str) -> str:
     Returns:
         'Today' if the meeting is on the current date, otherwise 'Tomorrow'.
     """
-    try:
-        tz = zoneinfo.ZoneInfo(tz_name)
-    except KeyError, ValueError:
-        tz = zoneinfo.ZoneInfo("UTC")
+    tz = _resolve_timezone(tz_name)
 
     local_meeting = meeting_at.astimezone(tz)
     local_now = timezone.now().astimezone(tz)
@@ -96,10 +110,7 @@ def _format_meeting_date_with_tz(meeting_at: datetime, tz_name: str) -> str:
     Returns:
         Formatted date string like "January 15 at 8:00 PM PST".
     """
-    try:
-        tz = zoneinfo.ZoneInfo(tz_name)
-    except KeyError, ValueError:
-        tz = zoneinfo.ZoneInfo("UTC")
+    tz = _resolve_timezone(tz_name)
 
     local_dt = meeting_at.astimezone(tz)
     tz_abbrev = local_dt.strftime("%Z")
