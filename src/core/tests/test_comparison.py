@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import random
 import time
 from http import HTTPStatus
 from typing import TYPE_CHECKING
@@ -20,39 +21,6 @@ if TYPE_CHECKING:
 # ============================================================================
 # Topological Sort Test Helpers
 # ============================================================================
-
-
-class _DeterministicRandom:
-    """A small seeded PRNG for reproducible test fixtures.
-
-    Not `random.Random`: ruff's bandit rules (correctly) flag the stdlib
-    `random` module as unsuitable wherever unpredictability matters, and
-    while that's irrelevant here (there's nothing security-sensitive about
-    shuffling test fixtures), a purpose-built generator sidesteps the
-    warning without needing a lint suppression.
-    """
-
-    def __init__(self, seed: int) -> None:
-        self._state = seed & 0xFFFFFFFF
-
-    def _next(self) -> int:
-        # Numerical Recipes LCG constants.
-        self._state = (1_664_525 * self._state + 1_013_904_223) & 0xFFFFFFFF
-        return self._state
-
-    def random(self) -> float:
-        """Return a pseudo-random float in [0, 1)."""
-        return self._next() / 2**32
-
-    def randint(self, low: int, high: int) -> int:
-        """Return a pseudo-random int in [low, high], inclusive."""
-        return low + self._next() % (high - low + 1)
-
-    def shuffle(self, items: list) -> None:
-        """Shuffle `items` in place (Fisher-Yates)."""
-        for i in range(len(items) - 1, 0, -1):
-            j = self._next() % (i + 1)
-            items[i], items[j] = items[j], items[i]
 
 
 def _reference_topological_sort(books: set[UUID], wins: dict[UUID, set[UUID]]) -> list[UUID]:
@@ -76,7 +44,7 @@ def _reference_topological_sort(books: set[UUID], wins: dict[UUID, set[UUID]]) -
 
 
 def _simulate_binary_search_comparisons(
-    rng: _DeterministicRandom,
+    rng: random.Random,
     book_count: int,
     misclick_probability: float,
 ) -> list[tuple[int, int]]:
@@ -303,7 +271,7 @@ class TestTopologicalSortEquivalence:
     @pytest.mark.parametrize("misclick_probability", [0.0, 0.1])
     def test_matches_reference_exponential_implementation(self, book_club, user, misclick_probability):
         """Randomized win graphs (some with contradictions) rank identically to the old algorithm."""
-        rng = _DeterministicRandom(20260818)
+        rng = random.Random(20260818)
 
         for trial in range(15):
             book_count = rng.randint(5, 12)
@@ -363,7 +331,7 @@ class TestTopologicalSortPerformance:
         (30 books already didn't finish in 30s), so this test genuinely
         locks in the fix rather than just asserting a generous bound.
         """
-        rng = _DeterministicRandom(20260818)
+        rng = random.Random(20260818)
         books = [Book.objects.create(title=f"Perf Book {i}") for i in range(50)]
         target_order = books.copy()
         rng.shuffle(target_order)
