@@ -1,6 +1,7 @@
-# PostgreSQL Port Conflict - Troubleshooting Log
+# 2026-02-18 — Postgres container stuck: "port is already allocated"
 
-**Date:** 2026-02-18
+**Class:** database / host resource exhaustion
+**Triage runbooks:** [`../deploy-troubleshooting.md`](../deploy-troubleshooting.md), [`../prod-database-access.md`](../prod-database-access.md)
 **Issue:** PostgreSQL container fails to start with "port is already allocated" error
 
 ## Symptoms
@@ -152,4 +153,4 @@ sudo systemctl restart docker
 2. **Set appropriate resource limits** in Dokploy to prevent memory exhaustion
 3. **Monitor container health** to catch issues before they cascade
 
-See [dokploy-0.27.0-troubleshooting.md](dokploy-0.27.0-troubleshooting.md) for recommended resource limits on CPX11 servers.
+See [the Dokploy 0.27.0 incident](2026-02-11-dokploy-0.27.0-deploy-bug.md) for recommended resource limits on CPX11 servers.

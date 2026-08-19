@@ -232,18 +232,10 @@ reachable — `nc -z -w 5 5.78.77.216 6379` from a laptop must FAIL.
 
 ## Incident log
 
-### 2026-08-18 — TablePlus cannot reach prod Postgres
+Each incident is written up in its own file under [`incidents/`](incidents/README.md).
+Newest first. Add a line here when you add a file there.
 
-**Symptom:** `connection to server at "5.78.77.216", port 5432 failed: Operation timed out`.
-
-**Cause:** working as designed. Hetzner Cloud Firewall permits 80/443 from anywhere and 22
-from the Dokploy host only; 5432 was never open and should not be. Verified on the host
-that `book-club-database-bwsnxr` (`postgres:15`) was listening on `0.0.0.0:5432` via
-docker-proxy the entire time, with no host firewall in play.
-
-**Resolution:** two-hop `ProxyJump` tunnel to `127.0.0.1:15432`, no firewall change.
-
-**Related:** the 2026-08-18 entry in `deploy-troubleshooting.md`. Same firewall, same
-DROP-not-REJECT signature, same two-vantage-point port scan as the diagnostic. Note that
-the port-22 fix from that incident was scoped to the Dokploy host — so **22 timing out
-from your laptop is now the expected state**, not a regression.
+| Date | Incident | What it was |
+|---|---|---|
+| 2026-08-18 | [TablePlus cannot reach prod Postgres](incidents/2026-08-18-prod-postgres-unreachable-from-tableplus.md) | Working as designed — 5432 was never open at the Hetzner firewall. Resolved with a two-hop `ProxyJump` tunnel, no firewall change |
+| 2026-02-18 | [Postgres "port is already allocated"](incidents/2026-02-18-postgres-port-already-allocated.md) | Orphaned `docker-proxy` processes holding 5432 after OOM kills; no swap configured |

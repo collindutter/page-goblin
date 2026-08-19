@@ -1,7 +1,8 @@
 # Deploy Troubleshooting Runbook
 
 **Start here when a deploy fails.** This is the general triage path; incident-specific
-logs live in the sibling docs (e.g. `dokploy-0.27.0-troubleshooting.md`).
+write-ups live in [`incidents/`](incidents/README.md), indexed from the incident log at
+the bottom of this page.
 
 ---
 
@@ -21,7 +22,7 @@ Always confirm what is actually live before believing a release shipped:
 docker service ls | grep page-goblin        # shows the running image tag
 ```
 
-An outage went unnoticed for ~2 weeks because of this. See the 2026-08-18 incident below.
+An outage went unnoticed for ~2 weeks because of this. See the [2026-08-18 incident](incidents/2026-08-18-prod-port-22-firewalled.md).
 
 ---
 
@@ -38,7 +39,7 @@ curl -sS --resolve pagegoblin.club:443:5.78.77.216 \
 
 | What you see | What it means |
 |---|---|
-| Both return the expected commit | **The deploy shipped.** The CI probe is what is broken - go to the 2026-08-19 incident |
+| Both return the expected commit | **The deploy shipped.** The CI probe is what is broken - go to the [2026-08-19 incident](incidents/2026-08-19-verify-prod-false-failure.md) |
 | Origin has it, edge does not | Cloudflare is blocking or masking the request; the container is fine |
 | Neither has it, both return an older commit | A real failed deploy - continue to Step 1 |
 | Neither responds at all | Site outage - continue to Step 1 |
@@ -148,7 +149,8 @@ closed` and can run for months without a restart, leaking state. Restart before 
 docker service update --force dokploy
 ```
 
-This is effectively what resolved the February 2026 incident (which was reached the long
+This is effectively what resolved the [February 2026 incident](incidents/2026-02-11-dokploy-0.27.0-deploy-bug.md)
+(which was reached the long
 way, via a failed version downgrade).
 
 ---
@@ -204,100 +206,15 @@ back in.
 
 ## Incident log
 
-### 2026-08-18 — Port 22 firewalled, deploys silently dead ~2 weeks
+Each incident is written up in its own file under [`incidents/`](incidents/README.md).
+Newest first. Add a line here when you add a file there.
 
-**Symptom:** `v0.33.3` tagged and built on 2026-08-05, GitHub Action green, prod still
-serving `0.33.2`. Dokploy UI showed `SSH connection error: Timed out while waiting for
-handshake` for all three apps. Site fully healthy throughout.
-
-**Cause:** inbound traffic to prod was filtered to web ports only. 80/443 open; 22, 2377
-and ICMP all dropped. Dokploy manages exclusively over SSH, so every deployment failed
-while the running containers kept serving traffic normally.
-
-**Why it hid for two weeks:** the Action reports success on a fire-and-forget curl (Step 0),
-so nothing surfaced the failure. It was noticed only when someone checked the running version.
-
-**What made it findable:** the two-vantage-point port scan. `443` open + `22`/`2377`/ICMP
-dropped from *both* a laptop and the Dokploy host meant a firewall, not sshd, and not a
-per-IP ban. Timeouts rather than refusals meant DROP, which is Hetzner Cloud Firewall's
-default.
-
-**Time sunk on wrong paths:** connection exhaustion / `MaxStartups`, and disk/memory
-exhaustion. Both followed from reading the `ssh2` error as "TCP connected, handshake
-failed". Neither survived the port scan.
-
----
-
-### 2026-08-19 — `verify-prod` red on a deploy that actually succeeded
-
-**Symptom:** `v0.33.4` deployed cleanly, but the brand-new "Verify deployed version" step
-printed `live='unreachable'` 30 times and failed the run. Prod was serving the expected
-`49a81bb36170` the whole time — checking by hand took ten seconds and would have ended the
-investigation immediately. **Do that first.**
-
-**Cause: the check, not the deploy.** The step was written as
-
-```bash
-payload=$(curl -sS --max-time 10 "$SITE/ht/version/" || echo '')
-live=$(printf '%s' "$payload" | sed -n 's/.*"commit": *"\([^"]*\)".*/\1/p')
-echo "attempt $attempt/30: live='${live:-unreachable}'"
-```
-
-which throws away the HTTP status and the body and collapses **every** distinct failure
-into the single word `unreachable`: DNS failure, TCP timeout, a 403 challenge page, a
-bare redirect, a 502, and "endpoint returned valid JSON we failed to parse" all print
-identically. `-sS` does send curl's own errors to stderr, and the run log had **none** —
-so curl exited 0 and got an HTTP response that simply contained no `"commit"`.
-
-**What narrowed it:** the timestamps. `Expecting commit` at `01:19:07.052` and `attempt
-1/30` at `01:19:07.108` — 56 ms, and a steady 10.04 s cadence for all 30 attempts against
-a 10 s `sleep`. So each curl took ~40 ms and returned *something*. Not a timeout (that
-would have been 20 s cadence), not a blackholed route, not slow DNS. The only variable
-between CI's failing request and an identical one from a laptop that returned HTTP 200 is
-the source IP and the tailnet the deploy job is joined to — both of which sit in front of
-Cloudflare. A datacenter-IP bot rule at the edge fits every observation.
-
-**Wrong turn:** `git grep` turns up `except ValueError, TypeError:` in seven files, which
-reads as a Python 2 syntax error that would crash the container on boot. It is not.
-**PEP 758 made unparenthesized `except` tuples legal in Python 3.14**, which this project
-moved to in `f8c5afff`. A stray system `python3.11` will flag those files while the app's
-own 3.14 parses them fine. Check with `uv run python`, not whatever `python3` resolves to.
-
-**Fix (`53888393`):**
-- Verification moved into its own `verify-prod` job with **no Tailscale**. The deploy job
-  joins the tailnet to reach the Dokploy API, and `tailscale up` rewrites the runner's DNS
-  and routes; a probe of the *public* internet has no business inheriting that.
-- Every attempt now logs `http=`, a slice of the body, and curl's stderr.
-- Each attempt probes the public URL **and** the origin via `--resolve`. If only the origin
-  answers, the job passes with a `::warning::` saying the edge is blocking CI. A deploy that
-  landed should not be reported as a deploy that failed.
-
-**Confirmed** by `probe-prod.yml` (run 32214487007, from Azure `mexicocentral`, egress
-`158.23.19.40`):
-
-```
---- edge, no tailscale
-exit=0 http=403 ip=172.67.166.149 total=0.110232s size=5268
-body:   <!DOCTYPE html>...<title>Just a moment...</title>
-  cf-mitigated: challenge
---- origin, no tailscale
-exit=0 http=200  body: {"version": "0.33.4", "commit": "49a81bb36170"}
-```
-
-A Cloudflare **managed challenge**: HTTP 403 and a 5268-byte interstitial that the old
-`sed` happily searched for `"commit"`, found nothing in, and reported as `unreachable`.
-Tailscale was a red herring — the on-tailnet probe returned byte-identical results, so
-splitting the job out was hygiene, not the fix.
-
-**`cf-mitigated: challenge` is the header to grep for.** Any Cloudflare-fronted endpoint
-polled from CI can hit this; runner egress IPs are datacenter IPs and score badly.
-
-**Optionally** exempt `/ht/version/` at the edge, but do not count on it: if the challenge
-comes from **Bot Fight Mode** (free plan) it cannot be scoped to a path — WAF skip rules,
-configuration rules and page rules all fail to exempt it, and the only lever is turning
-BFM off zone-wide. Verifying against the origin sidesteps the whole question and is more
-correct anyway: the assertion you actually want is "the container is serving the new
-build", not "Cloudflare is in a good mood".
+| Date | Incident | What it was |
+|---|---|---|
+| 2026-08-19 | [`verify-prod` red on a deploy that actually succeeded](incidents/2026-08-19-verify-prod-false-failure.md) | The *check* was broken, not the deploy. Cloudflare managed challenge (`cf-mitigated: challenge`) on CI's datacenter egress IP, swallowed by a `curl \| sed` that collapsed every failure to `unreachable` |
+| 2026-08-18 | [Port 22 firewalled, deploys silently dead ~2 weeks](incidents/2026-08-18-prod-port-22-firewalled.md) | Hetzner Cloud Firewall filtered prod to 80/443. Dokploy manages over SSH, so every deploy failed while the site stayed healthy |
+| 2026-02-18 | [Postgres "port is already allocated"](incidents/2026-02-18-postgres-port-already-allocated.md) | Orphaned `docker-proxy` processes holding 5432 after OOM kills; no swap configured |
+| 2026-02-11 | [Dokploy 0.27.0 deployments silently no-op](incidents/2026-02-11-dokploy-0.27.0-deploy-bug.md) | Malformed SSH URL in Dokploy's own DB; UI reported success and did nothing |
 
 ---
 
