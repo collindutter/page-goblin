@@ -105,7 +105,9 @@ def comparison_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
                 if not more_needed:
                     session.completed_at = timezone.now()
                     session.save()
-                    BookRanking.objects.rebuild_from_comparisons(request.user, book_club)
+                    BookRanking.objects.insert_at_position(
+                        request.user, book_club, session.book_to_rank, session.get_final_position()
+                    )
 
                     # Track book comparison completed
                     with posthog.new_context():

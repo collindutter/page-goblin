@@ -6123,10 +6123,62 @@ class BookRankingManager(models.Manager["BookRanking"]):
 
         return RemoveRankingResult(cancelled_session_book_title=cancelled_session_book_title)
 
+    def insert_at_position(self, user: User, book_club: BookClub, book: Book, position: int) -> BookRanking:
+        """Insert a book into a user's ranking at a specific position, shifting later rows down.
+
+        Used by the comparison-completion flow (see `ComparisonSession.get_final_position`)
+        to place the newly-ranked book exactly where the binary search determined it
+        belongs, instead of discarding every position and re-deriving the whole list
+        from the comparison graph via `rebuild_from_comparisons`.
+
+        `position` is clamped into the valid `1..n+1` range, where `n` is the user's
+        current ranking count, so an out-of-range value can never corrupt the list.
+
+        The shift is done as a two-phase position update -- first moving every
+        affected row into a non-colliding range, then setting its final value --
+        because a single-pass update cannot guarantee the database applies row
+        updates in list order, which can transiently violate the unique
+        (book_club, user, position) constraint.
+
+        Args:
+            user: The ranking owner.
+            book_club: The book club the ranking belongs to.
+            book: The book to insert.
+            position: The desired 1-indexed position for the book.
+
+        Returns:
+            The created BookRanking row.
+        """
+        with transaction.atomic():
+            count = self.filter(user=user, book_club=book_club).count()
+            target = max(1, min(position, count + 1))
+
+            affected = list(self.filter(user=user, book_club=book_club, position__gte=target).order_by("position"))
+
+            # Phase 1: shift into a non-colliding range so phase 2 can never collide
+            # with a not-yet-updated row's current position.
+            position_shift = 100_000
+            for ranking in affected:
+                ranking.position += position_shift
+            self.bulk_update(affected, ["position"])
+
+            # Phase 2: assign the final values, each one position higher than before.
+            for ranking in affected:
+                ranking.position -= position_shift - 1
+            self.bulk_update(affected, ["position"])
+
+            return self.create(user=user, book_club=book_club, book=book, position=target)
+
     def rebuild_from_comparisons(self, user: User, book_club: BookClub) -> list[BookRanking]:
         """Rebuild rankings from comparison data using topological sort.
 
         This recomputes positions based on all recorded comparisons.
+
+        No longer on the ranking hot path -- comparison-session completion now
+        inserts the newly-ranked book directly at its searched position via
+        `insert_at_position`. Retained as an on-demand repair/backfill tool for
+        reconstructing a ranking from comparison history if positions are ever
+        corrupted.
         """
         comparisons = BookComparison.objects.for_user_in_club(user, book_club)
 
@@ -6555,10 +6607,61 @@ class GlobalBookRankingManager(models.Manager["GlobalBookRanking"]):
 
         return RemoveRankingResult(cancelled_session_book_title=cancelled_session_book_title)
 
+    def insert_at_position(self, user: User, book: Book, position: int) -> GlobalBookRanking:
+        """Insert a book into a user's global ranking at a specific position, shifting later rows down.
+
+        Used by the comparison-completion flow (see `GlobalComparisonSession.get_final_position`)
+        to place the newly-ranked book exactly where the binary search determined it
+        belongs, instead of discarding every position and re-deriving the whole list
+        from the comparison graph via `rebuild_from_comparisons`.
+
+        `position` is clamped into the valid `1..n+1` range, where `n` is the user's
+        current ranking count, so an out-of-range value can never corrupt the list.
+
+        The shift is done as a two-phase position update -- first moving every
+        affected row into a non-colliding range, then setting its final value --
+        because a single-pass update cannot guarantee the database applies row
+        updates in list order, which can transiently violate the unique
+        (user, position) constraint.
+
+        Args:
+            user: The ranking owner.
+            book: The book to insert.
+            position: The desired 1-indexed position for the book.
+
+        Returns:
+            The created GlobalBookRanking row.
+        """
+        with transaction.atomic():
+            count = self.filter(user=user).count()
+            target = max(1, min(position, count + 1))
+
+            affected = list(self.filter(user=user, position__gte=target).order_by("position"))
+
+            # Phase 1: shift into a non-colliding range so phase 2 can never collide
+            # with a not-yet-updated row's current position.
+            position_shift = 100_000
+            for ranking in affected:
+                ranking.position += position_shift
+            self.bulk_update(affected, ["position"])
+
+            # Phase 2: assign the final values, each one position higher than before.
+            for ranking in affected:
+                ranking.position -= position_shift - 1
+            self.bulk_update(affected, ["position"])
+
+            return self.create(user=user, book=book, position=target)
+
     def rebuild_from_comparisons(self, user: User) -> list[GlobalBookRanking]:
         """Rebuild rankings from comparison data using topological sort.
 
         This recomputes positions based on all recorded global comparisons.
+
+        No longer on the ranking hot path -- comparison-session completion now
+        inserts the newly-ranked book directly at its searched position via
+        `insert_at_position`. Retained as an on-demand repair/backfill tool for
+        reconstructing a ranking from comparison history if positions are ever
+        corrupted.
         """
         comparisons = GlobalBookComparison.objects.for_user(user)
 

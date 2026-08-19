@@ -113,7 +113,9 @@ def global_comparison_view(request: HttpRequest) -> HttpResponse:
                 if not more_needed:
                     session.completed_at = timezone.now()
                     session.save()
-                    GlobalBookRanking.objects.rebuild_from_comparisons(request.user)
+                    GlobalBookRanking.objects.insert_at_position(
+                        request.user, session.book_to_rank, session.get_final_position()
+                    )
                     messages.success(request, f"'{session.book_to_rank.title}' has been ranked!")
                     return redirect("global_comparison")
 
