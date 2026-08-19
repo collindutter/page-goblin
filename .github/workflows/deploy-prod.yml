@@ -146,28 +146,64 @@ jobs:
             exit 1
           fi
 
+  verify-prod:
+    needs: [deploy-prod]
+    runs-on: ubuntu-latest
+    # Deliberately NOT on Tailscale: the deploy job joins the tailnet to reach the
+    # Dokploy API, and that changes the runner's DNS and routing. Verifying from a
+    # clean runner keeps the probe honest.
+    env:
+      SITE_HOST: pagegoblin.club
+      # Prod origin, so we can bypass Cloudflare and ask the container directly.
+      ORIGIN_IP: 5.78.77.216
+      EXPECTED_SHA: ${{ github.sha }}
+
+    steps:
       - name: Verify deployed version
-        env:
-          SITE: https://pagegoblin.club
-          EXPECTED_SHA: ${{ github.sha }}
         run: |
           set -uo pipefail
           expected="${EXPECTED_SHA:0:12}"
-          echo "Expecting commit $expected at $SITE"
+          url="https://$SITE_HOST/ht/version/"
+          echo "Expecting commit $expected at $url"
+
+          # Probes $url and sets LIVE to the reported commit (empty if we did not get one).
+          # Always logs the status code and a slice of the body: a probe that hides its
+          # response turns every future failure into a guessing game.
+          probe() {
+            label=$1
+            shift
+            body=$(mktemp)
+            err=$(mktemp)
+            status=$(curl -sSL --max-time 10 -o "$body" -w '%{http_code}' "$@" "$url" 2>"$err")
+            LIVE=$(sed -n 's/.*"commit":[[:space:]]*"\([^"]*\)".*/\1/p' "$body")
+            echo "  $label http=${status:-none} commit=${LIVE:-none} body=$(head -c 120 "$body" | tr -d '\n') $(head -c 160 "$err" | tr -d '\n')"
+          }
 
           for attempt in $(seq 1 30); do
-            payload=$(curl -sS --max-time 10 "$SITE/ht/version/" || echo '')
-            live=$(printf '%s' "$payload" | sed -n 's/.*"commit":[[:space:]]*"\([^"]*\)".*/\1/p')
-            if [ "$live" = "$expected" ]; then
-              echo "Verified: $payload"
-              echo "**Live version:** \`$payload\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "attempt $attempt/30:"
+
+            probe "edge  "
+            edge=$LIVE
+
+            probe "origin" --resolve "$SITE_HOST:443:$ORIGIN_IP"
+            origin=$LIVE
+
+            if [ "$edge" = "$expected" ]; then
+              echo "Verified $expected through Cloudflare"
+              echo "**Live version:** \`$expected\`" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            echo "attempt $attempt/30: live='${live:-unreachable}' expected='$expected'"
+
+            if [ "$origin" = "$expected" ]; then
+              echo "::warning::Origin is serving $expected but Cloudflare returned '${edge:-nothing}'. The deploy landed; the edge is blocking or masking CI's request - see docs/deploy-troubleshooting.md"
+              echo "**Live version:** \`$expected\` (verified against origin; Cloudflare did not answer CI)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+
             sleep 10
           done
 
-          echo "::error::Production is not serving $expected after 5 minutes. The Dokploy API accepted the deploy but it never reached the server - see docs/deploy-troubleshooting.md"
+          echo "::error::Production is not serving $expected after 5 minutes, at the edge or the origin. The Dokploy API accepted the deploy but it never reached the server - see docs/deploy-troubleshooting.md"
           exit 1
 
       - name: Summary
