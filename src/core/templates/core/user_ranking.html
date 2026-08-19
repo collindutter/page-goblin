@@ -10,6 +10,7 @@
                         <th class="w-16">Rank</th>
                         <th>Book</th>
                         <th class="w-24 text-right">Score</th>
+                        <th class="w-16"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -35,6 +36,15 @@
                             </td>
                             <td class="text-right">
                                 <span class="font-semibold text-primary">{{ ranking.derived_score|floatformat:1 }}/10</span>
+                            </td>
+                            <td class="text-right">
+                                <button type="button"
+                                        class="btn btn-ghost btn-sm"
+                                        title="Remove ranking"
+                                        aria-label="Remove ranking"
+                                        data-on:click="if (confirm('Remove \'{{ ranking.book.title|escapejs }}\' from your ranking? You\'ll be able to rank it again from the compare page.')) { @delete('{% url 'ranking_entry' book_club.id ranking.book.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }) }">
+                                    <i class="fa-solid fa-trash fa-sm"></i>
+                                </button>
                             </td>
                         </tr>
                     {% endfor %}
