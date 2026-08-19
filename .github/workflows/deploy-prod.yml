@@ -56,35 +56,119 @@ jobs:
           tags: tag:ci
 
       - name: Deploy web app
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          APP_ID: ${{ secrets.DOKPLOY_APP_ID }}
+          DESCRIPTION: "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"
         run: |
-          curl -X POST \
-            '${{ secrets.DOKPLOY_URL }}/api/trpc/application.deploy' \
+          set -euo pipefail
+          body=$(mktemp)
+          status=$(curl -sS -o "$body" -w '%{http_code}' -X POST \
+            "$DOKPLOY_URL/api/trpc/application.deploy" \
             -H 'accept: application/json' \
-            -H 'x-api-key: ${{ secrets.DOKPLOY_API_KEY }}' \
+            -H "x-api-key: $DOKPLOY_API_KEY" \
             -H 'Content-Type: application/json' \
-            -d '{"json": {"applicationId": "${{ secrets.DOKPLOY_APP_ID }}", "description": "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"}}'
-          echo "Waiting 60s for web app deployment to settle..."
+            -d "{\"json\": {\"applicationId\": \"$APP_ID\", \"description\": \"$DESCRIPTION\"}}")
+
+          echo "HTTP $status"
+          cat "$body"; echo
+
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Dokploy returned HTTP $status for web app"
+            exit 1
+          fi
+          # tRPC can report failures in the body with a 200 status
+          if grep -q '"error"' "$body"; then
+            echo "::error::Dokploy reported an error deploying web app"
+            exit 1
+          fi
+          echo "Waiting 60s for deployment to settle..."
           sleep 60
 
       - name: Deploy worker
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          APP_ID: ${{ secrets.DOKPLOY_WORKER_APP_ID }}
+          DESCRIPTION: "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"
         run: |
-          curl -X POST \
-            '${{ secrets.DOKPLOY_URL }}/api/trpc/application.deploy' \
+          set -euo pipefail
+          body=$(mktemp)
+          status=$(curl -sS -o "$body" -w '%{http_code}' -X POST \
+            "$DOKPLOY_URL/api/trpc/application.deploy" \
             -H 'accept: application/json' \
-            -H 'x-api-key: ${{ secrets.DOKPLOY_API_KEY }}' \
+            -H "x-api-key: $DOKPLOY_API_KEY" \
             -H 'Content-Type: application/json' \
-            -d '{"json": {"applicationId": "${{ secrets.DOKPLOY_WORKER_APP_ID }}", "description": "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"}}'
-          echo "Waiting 60s for worker deployment to settle..."
+            -d "{\"json\": {\"applicationId\": \"$APP_ID\", \"description\": \"$DESCRIPTION\"}}")
+
+          echo "HTTP $status"
+          cat "$body"; echo
+
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Dokploy returned HTTP $status for worker"
+            exit 1
+          fi
+          # tRPC can report failures in the body with a 200 status
+          if grep -q '"error"' "$body"; then
+            echo "::error::Dokploy reported an error deploying worker"
+            exit 1
+          fi
+          echo "Waiting 60s for deployment to settle..."
           sleep 60
 
       - name: Deploy scheduler
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          APP_ID: ${{ secrets.DOKPLOY_SCHEDULER_APP_ID }}
+          DESCRIPTION: "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"
         run: |
-          curl -X POST \
-            '${{ secrets.DOKPLOY_URL }}/api/trpc/application.deploy' \
+          set -euo pipefail
+          body=$(mktemp)
+          status=$(curl -sS -o "$body" -w '%{http_code}' -X POST \
+            "$DOKPLOY_URL/api/trpc/application.deploy" \
             -H 'accept: application/json' \
-            -H 'x-api-key: ${{ secrets.DOKPLOY_API_KEY }}' \
+            -H "x-api-key: $DOKPLOY_API_KEY" \
             -H 'Content-Type: application/json' \
-            -d '{"json": {"applicationId": "${{ secrets.DOKPLOY_SCHEDULER_APP_ID }}", "description": "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"}}'
+            -d "{\"json\": {\"applicationId\": \"$APP_ID\", \"description\": \"$DESCRIPTION\"}}")
+
+          echo "HTTP $status"
+          cat "$body"; echo
+
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Dokploy returned HTTP $status for scheduler"
+            exit 1
+          fi
+          # tRPC can report failures in the body with a 200 status
+          if grep -q '"error"' "$body"; then
+            echo "::error::Dokploy reported an error deploying scheduler"
+            exit 1
+          fi
+
+      - name: Verify deployed version
+        env:
+          SITE: https://pagegoblin.club
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -uo pipefail
+          expected="${EXPECTED_SHA:0:12}"
+          echo "Expecting commit $expected at $SITE"
+
+          for attempt in $(seq 1 30); do
+            payload=$(curl -sS --max-time 10 "$SITE/ht/version/" || echo '')
+            live=$(printf '%s' "$payload" | sed -n 's/.*"commit":[[:space:]]*"\([^"]*\)".*/\1/p')
+            if [ "$live" = "$expected" ]; then
+              echo "Verified: $payload"
+              echo "**Live version:** \`$payload\`" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "attempt $attempt/30: live='${live:-unreachable}' expected='$expected'"
+            sleep 10
+          done
+
+          echo "::error::Production is not serving $expected after 5 minutes. The Dokploy API accepted the deploy but it never reached the server - see docs/deploy-troubleshooting.md"
+          exit 1
 
       - name: Summary
         run: |

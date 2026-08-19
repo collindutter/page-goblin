@@ -10,8 +10,10 @@ import httpx
 from asgiref.sync import sync_to_async
 from datastar_py.django import ServerSentEventGenerator as SSE
 from datastar_py.django import datastar_response, read_signals
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
+from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
 
@@ -187,3 +189,17 @@ async def book_search_view(request: HttpRequest) -> AsyncGenerator[DatastarEvent
         html = await sync_to_async(_render_search_results)([], query, field_ids)
         yield SSE.patch_elements(html)
         yield SSE.patch_signals({"isSearching": False})
+
+
+@require_GET
+def version_view(_request: HttpRequest) -> JsonResponse:
+    """Report the running build so a deploy can be verified from outside.
+
+    Deliberately unauthenticated and free of database or cache access: CI polls
+    this after deploying to confirm the new image is actually serving traffic.
+    A deploy that silently never happened is otherwise invisible.
+
+    Returns:
+        The application version and the git SHA baked in at image build time.
+    """
+    return JsonResponse({"version": settings.APP_VERSION, "commit": settings.GIT_COMMIT_SHA})
