@@ -265,6 +265,7 @@ Operational docs live in `docs/`:
 |-----|-----------------|
 | `deploy-troubleshooting.md` | **A deploy failed.** Start here - triage runbook, decision table, and incident log |
 | `dokploy-0.27.0-troubleshooting.md` | Historical Dokploy 0.27.0 SSH bug write-up |
+| `prod-database-access.md` | **Cannot reach prod Postgres / prod SSH times out.** Access chain, SSH tunnel for TablePlus, why 5432 stays closed |
 | `postgres-port-conflict-troubleshooting.md` | Postgres port conflicts |
 | `database_model.md` | Data model overview |
 | `load-testing.md` | Load testing setup |
