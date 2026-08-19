@@ -16,22 +16,20 @@ from typing import TYPE_CHECKING
 import posthog
 from allauth.account.signals import user_logged_in, user_signed_up
 from django.contrib.auth.models import Group
-from django.db.models import Q
 from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 from guardian.shortcuts import assign_perm
 
 from core.models import (
+    Book,
     BookClub,
     BookClubConfiguration,
     BookClubMembership,
     BookClubPoll,
     BookClubRating,
     BookClubRole,
-    GlobalBookComparison,
     GlobalBookRanking,
-    GlobalComparisonSession,
     Meeting,
     MeetingProposal,
     User,
@@ -334,7 +332,7 @@ def cleanup_global_rankings_on_club_delete(
     if not users_books_in_club:
         return  # No ratings to clean up
 
-    users_to_rebuild = []
+    users_by_id = User.objects.in_bulk(users_books_in_club.keys())
 
     for user_id, club_books in users_books_in_club.items():
         # Find books rated in OTHER clubs
@@ -348,25 +346,11 @@ def cleanup_global_rankings_on_club_delete(
         )
 
         # Orphaned = books only rated in this club
-        orphaned_books = club_books - other_club_books
+        orphaned_book_ids = club_books - other_club_books
 
-        if orphaned_books:
-            # Delete comparisons where orphaned book is winner or loser
-            GlobalBookComparison.objects.filter(user_id=user_id).filter(
-                Q(winner_id__in=orphaned_books) | Q(loser_id__in=orphaned_books)
-            ).delete()
-
-            # Delete rankings for orphaned books
-            GlobalBookRanking.objects.filter(user_id=user_id, book_id__in=orphaned_books).delete()
-
-            # Delete active sessions for orphaned books
-            GlobalComparisonSession.objects.filter(user_id=user_id, book_to_rank_id__in=orphaned_books).delete()
-
-            users_to_rebuild.append(user_id)
-
-    # Rebuild rankings for affected users
-    for user in User.objects.filter(id__in=users_to_rebuild):
-        GlobalBookRanking.objects.rebuild_from_comparisons(user)
+        if orphaned_book_ids:
+            orphaned_books = Book.objects.filter(id__in=orphaned_book_ids)
+            GlobalBookRanking.objects.remove_books(users_by_id[user_id], orphaned_books)
 
 
 # =============================================================================
