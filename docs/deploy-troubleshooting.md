@@ -46,6 +46,17 @@ curl -sS --resolve pagegoblin.club:443:5.78.77.216 \
 The origin cert is publicly valid, so `--resolve` needs no `-k`. If you find yourself
 reaching for `-k`, Traefik is serving the wrong cert and that is its own problem.
 
+Your laptop is not a runner. To see what *CI* sees — different egress IP, different bot
+score — run the probe workflow, which deploys nothing and takes ~20s:
+
+```bash
+gh workflow run probe-prod.yml && sleep 30 && gh run view --log --workflow=probe-prod.yml
+```
+
+It hits edge and origin, with and without Tailscale, and prints status, timing, curl
+stderr and the Cloudflare headers. **`cf-mitigated: challenge` means the edge blocked
+CI, not that the deploy failed.**
+
 ---
 
 ## Step 1: Port scan from two vantage points (2 minutes)
@@ -261,9 +272,32 @@ own 3.14 parses them fine. Check with `uv run python`, not whatever `python3` re
   answers, the job passes with a `::warning::` saying the edge is blocking CI. A deploy that
   landed should not be reported as a deploy that failed.
 
-**Still open:** whether the edge response was a 403 challenge, a redirect, or something
-else. The next deploy's log now says so outright. If it is a bot rule, add a Cloudflare WAF
-skip for `/ht/version/` rather than fighting it from CI.
+**Confirmed** by `probe-prod.yml` (run 32214487007, from Azure `mexicocentral`, egress
+`158.23.19.40`):
+
+```
+--- edge, no tailscale
+exit=0 http=403 ip=172.67.166.149 total=0.110232s size=5268
+body:   <!DOCTYPE html>...<title>Just a moment...</title>
+  cf-mitigated: challenge
+--- origin, no tailscale
+exit=0 http=200  body: {"version": "0.33.4", "commit": "49a81bb36170"}
+```
+
+A Cloudflare **managed challenge**: HTTP 403 and a 5268-byte interstitial that the old
+`sed` happily searched for `"commit"`, found nothing in, and reported as `unreachable`.
+Tailscale was a red herring — the on-tailnet probe returned byte-identical results, so
+splitting the job out was hygiene, not the fix.
+
+**`cf-mitigated: challenge` is the header to grep for.** Any Cloudflare-fronted endpoint
+polled from CI can hit this; runner egress IPs are datacenter IPs and score badly.
+
+**Optionally** exempt `/ht/version/` at the edge, but do not count on it: if the challenge
+comes from **Bot Fight Mode** (free plan) it cannot be scoped to a path — WAF skip rules,
+configuration rules and page rules all fail to exempt it, and the only lever is turning
+BFM off zone-wide. Verifying against the origin sidesteps the whole question and is more
+correct anyway: the assertion you actually want is "the container is serving the new
+build", not "Cloudflare is in a good mood".
 
 ---
 
@@ -275,8 +309,9 @@ skip for `/ht/version/` rather than fighting it from CI.
       Done in `d1de60d0`, made trustworthy in `53888393` (2026-08-19 incident).
 - [ ] Ask Collin to enable Tailscale SSH on the Dokploy node.
 - [ ] Consider alerting on "prod version != latest tag".
-- [ ] Add a Cloudflare WAF skip rule for `/ht/version/` so CI is not at the mercy of
-      datacenter-IP bot scoring.
+- [ ] Optional: exempt `/ht/version/` from the Cloudflare challenge. Only worth doing if
+      the challenge is a WAF/managed rule; Bot Fight Mode cannot be scoped to a path.
+      `verify-prod` no longer needs it either way.
 - [ ] Reboot the Dokploy host into a current kernel (see below).
 
 ---
