@@ -9,7 +9,7 @@ import urllib.parse
 import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, ClassVar, Self
+from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Self
 from uuid import UUID
 
 from actstream import action
@@ -5752,6 +5752,20 @@ class BookClubRating(models.Model):
                 raise ValidationError({"rating": msg})
 
 
+class RemoveRankingResult(NamedTuple):
+    """Result of removing a book from a user's ranking.
+
+    Shared between the per-club and global ranking managers.
+
+    Attributes:
+        cancelled_session_book_title: Title of the book whose in-progress comparison
+            session was cancelled as a side effect of the removal, or None if no
+            session was active.
+    """
+
+    cancelled_session_book_title: str | None
+
+
 class BookComparisonManager(models.Manager["BookComparison"]):
     """Custom manager for BookComparison."""
 
@@ -5868,6 +5882,71 @@ class BookRankingManager(models.Manager["BookRanking"]):
     def get_user_ranking(self, user: User, book_club: BookClub) -> list[BookRanking]:
         """Get user's complete ranking for a book club, ordered by position."""
         return list(self.filter(user=user, book_club=book_club).select_related("book").order_by("position"))
+
+    def remove_book(self, user: User, book_club: BookClub, book: Book) -> RemoveRankingResult:
+        """Remove a book from a user's ranking and re-compact remaining positions.
+
+        Deletes the book's comparison rows and ranking entry, cancels any
+        in-progress comparison session for a *different* book (its binary search
+        bounds are indices into the ranking list, which removal shrinks out from
+        under it), and re-compacts the remaining rankings to a contiguous
+        1..n-1 sequence, preserving their relative order.
+
+        The re-compaction is done as a two-phase position update -- first shifting
+        every surviving row into a non-colliding range, then setting the final
+        1..n-1 values -- because a single-pass update cannot guarantee the database
+        applies row updates in list order, which can transiently violate the
+        unique (book_club, user, position) constraint.
+
+        Args:
+            user: The ranking owner.
+            book_club: The book club the ranking belongs to.
+            book: The book to remove from the ranking.
+
+        Returns:
+            A RemoveRankingResult noting whether an in-progress session for a
+            different book was cancelled as a side effect.
+        """
+        with transaction.atomic():
+            BookComparison.objects.filter(
+                Q(winner=book) | Q(loser=book),
+                user=user,
+                book_club=book_club,
+            ).delete()
+
+            cancelled_session_book_title: str | None = None
+            session = ComparisonSession.objects.filter(
+                user=user,
+                book_club=book_club,
+                completed_at__isnull=True,
+            ).first()
+            if session is not None:
+                cancelled_session_book_title = session.book_to_rank.title
+                BookComparison.objects.filter(
+                    Q(winner=session.book_to_rank) | Q(loser=session.book_to_rank),
+                    user=user,
+                    book_club=book_club,
+                    compared_at__gte=session.created_at,
+                ).delete()
+                session.delete()
+
+            self.filter(user=user, book_club=book_club, book=book).delete()
+
+            remaining = list(self.filter(user=user, book_club=book_club).order_by("position"))
+
+            # Phase 1: shift into a non-colliding range so phase 2 can never collide
+            # with a not-yet-updated row's current position.
+            position_shift = 100_000
+            for ranking in remaining:
+                ranking.position += position_shift
+            self.bulk_update(remaining, ["position"])
+
+            # Phase 2: assign the final contiguous 1..n-1 positions, in order.
+            for new_position, ranking in enumerate(remaining, start=1):
+                ranking.position = new_position
+            self.bulk_update(remaining, ["position"])
+
+        return RemoveRankingResult(cancelled_session_book_title=cancelled_session_book_title)
 
     def rebuild_from_comparisons(self, user: User, book_club: BookClub) -> list[BookRanking]:
         """Rebuild rankings from comparison data using topological sort.
@@ -6210,6 +6289,67 @@ class GlobalBookRankingManager(models.Manager["GlobalBookRanking"]):
     def get_user_ranking(self, user: User) -> list[GlobalBookRanking]:
         """Get user's complete global ranking, ordered by position."""
         return list(self.filter(user=user).select_related("book").order_by("position"))
+
+    def remove_book(self, user: User, book: Book) -> RemoveRankingResult:
+        """Remove a book from a user's global ranking and re-compact remaining positions.
+
+        Deletes the book's comparison rows and ranking entry, cancels any
+        in-progress global comparison session for a *different* book (its binary
+        search bounds are indices into the ranking list, which removal shrinks out
+        from under it), and re-compacts the remaining rankings to a contiguous
+        1..n-1 sequence, preserving their relative order.
+
+        The re-compaction is done as a two-phase position update -- first shifting
+        every surviving row into a non-colliding range, then setting the final
+        1..n-1 values -- because a single-pass update cannot guarantee the database
+        applies row updates in list order, which can transiently violate the
+        unique (user, position) constraint.
+
+        Args:
+            user: The ranking owner.
+            book: The book to remove from the ranking.
+
+        Returns:
+            A RemoveRankingResult noting whether an in-progress session for a
+            different book was cancelled as a side effect.
+        """
+        with transaction.atomic():
+            GlobalBookComparison.objects.filter(
+                Q(winner=book) | Q(loser=book),
+                user=user,
+            ).delete()
+
+            cancelled_session_book_title: str | None = None
+            session = GlobalComparisonSession.objects.filter(
+                user=user,
+                completed_at__isnull=True,
+            ).first()
+            if session is not None:
+                cancelled_session_book_title = session.book_to_rank.title
+                GlobalBookComparison.objects.filter(
+                    Q(winner=session.book_to_rank) | Q(loser=session.book_to_rank),
+                    user=user,
+                    compared_at__gte=session.created_at,
+                ).delete()
+                session.delete()
+
+            self.filter(user=user, book=book).delete()
+
+            remaining = list(self.filter(user=user).order_by("position"))
+
+            # Phase 1: shift into a non-colliding range so phase 2 can never collide
+            # with a not-yet-updated row's current position.
+            position_shift = 100_000
+            for ranking in remaining:
+                ranking.position += position_shift
+            self.bulk_update(remaining, ["position"])
+
+            # Phase 2: assign the final contiguous 1..n-1 positions, in order.
+            for new_position, ranking in enumerate(remaining, start=1):
+                ranking.position = new_position
+            self.bulk_update(remaining, ["position"])
+
+        return RemoveRankingResult(cancelled_session_book_title=cancelled_session_book_title)
 
     def rebuild_from_comparisons(self, user: User) -> list[GlobalBookRanking]:
         """Rebuild rankings from comparison data using topological sort.
