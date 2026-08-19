@@ -273,6 +273,59 @@ Operational docs live in `docs/`:
 Note that a green "Deploy to Production" Action does **not** mean the release reached prod -
 it only proves the image built and pushed. See Step 0 of the deploy runbook.
 
+## Project Tooling
+
+Two pieces of tooling live in `.claude/` and are checked in. Both encode lessons that
+were expensive to learn the first time, so prefer them over improvising.
+
+| Tool | Kind | Use it when |
+|------|------|-------------|
+| `triage-prod` | Skill (`.claude/skills/triage-prod/`) | Prod is unreachable, a deploy looks failed, `verify-prod` is red, SSH or Postgres times out, the site returns a Cloudflare error, or the live version does not match the release tag |
+| `test-red-team` | Subagent (`.claude/agents/test-red-team.md`) | Any test suite needs to be proven real - especially subagent-authored tests, and any test claiming to cover a bug fix |
+
+### `triage-prod`
+
+**Run `.claude/skills/triage-prod/check.sh` before forming a theory about a prod problem.**
+Not after the first hypothesis - before. Three incidents were solved by that check, and
+each one first burned time on a plausible-sounding cause (sshd connection exhaustion,
+`MaxStartups`, disk exhaustion) that the check falsified in under a minute.
+
+It is read-only and safe to run mid-incident. It walks DNS, TCP to the origin, the
+Cloudflare edge, the origin directly, then a second vantage point on the Dokploy host,
+and ends with a verdict naming the past incident that matches the signature.
+
+The skill's `SKILL.md` carries the decision table and the ground rules. The two worth
+knowing without opening it:
+
+- **The healthy state is not "everything open".** From a laptop, 22, 5432 and 6379 are all
+  supposed to be closed. SSH timing out from your machine is correct behaviour, not a
+  second problem to chase.
+- **Timeout means a firewall; refusal means a service.** Dokploy's `ssh2` error and
+  TablePlus's "is the server running?" both conflate these and point at the wrong one.
+
+### `test-red-team`
+
+**Delegate to this agent instead of eyeballing a test suite** whenever tests need to be
+trusted rather than merely green. It mutates the production code the tests claim to cover
+- one change at a time, reverting between each - and reports which mutations survived. A
+surviving mutation is a behaviour no test asserts.
+
+This exists because 40 tests once shipped here that reimplemented production logic inside
+the test module and asserted against their own copy. They passed with the bug
+reintroduced. That catch should not depend on someone reading the diff carefully.
+
+It refuses to start on a dirty tree, never commits or stashes, and never edits test files.
+
+Two traps it documents, because they will eat a test run in a fresh worktree:
+
+- Run `uv sync --all-groups --all-extras` first. A bare `uv run pytest` builds a `.venv`
+  without the dev group, so `pytest-django` is missing and every test dies with
+  `Requested setting INSTALLED_APPS, but settings are not configured` - which reads like a
+  settings bug and is not one. Copying `.env` in does not fix it. `mise` also needs
+  `mise trust` in a new worktree before the pre-commit hooks will run.
+- Do not read pytest output with `tail`. The Sentry SDK prints logging tracebacks after
+  the summary line. Grep for `passed|failed` instead.
+
 ## Notes
 
 - ALWAYS check with me before adding a noqa to suppress a linting error

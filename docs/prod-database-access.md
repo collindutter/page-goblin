@@ -16,6 +16,10 @@ Scan the same ports from **two vantage points**. This single test separates "fir
 from "service down" from "per-IP ban", and it is the test that has resolved every
 incident in this class so far.
 
+`.claude/skills/triage-prod/check.sh` runs both scans plus the HTTP layers and prints a
+verdict — use it unless you want the raw commands, which are kept below because they are
+worth being able to type from memory.
+
 ```bash
 # From your laptop
 for p in 22 443 5432; do

@@ -4,6 +4,18 @@
 write-ups live in [`incidents/`](incidents/README.md), indexed from the incident log at
 the bottom of this page.
 
+**Run the layered check first — it takes ~30s and does Steps 0.5 through 2 for you:**
+
+```bash
+.claude/skills/triage-prod/check.sh
+```
+
+It is read-only and safe mid-incident. It walks DNS → TCP → Cloudflare edge → origin →
+the Dokploy vantage point, prints PASS/FAIL per layer, and ends with a verdict naming the
+incident below that matches the signature. Read the rest of this page for the *why* and
+for the fixes; the check tells you which branch you are on. (Claude Code users: this is
+the `triage-prod` skill.)
+
 ---
 
 ## Step 0: Do not trust the GitHub Action
