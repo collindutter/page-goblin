@@ -1,0 +1,79 @@
+name: Probe Prod Version
+
+# Diagnostic only - deploys nothing, changes nothing. Answers "what does a GitHub
+# runner actually see when it asks prod for its version?", which is the question the
+# 2026-08-19 incident could not answer because the verify step discarded the response.
+#
+# Runs the same probe four ways: through Cloudflare and straight at the origin, each
+# with and without the tailnet the deploy job joins. That isolates both variables in
+# a single run. See docs/deploy-troubleshooting.md.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      SITE_HOST: pagegoblin.club
+      ORIGIN_IP: 5.78.77.216
+
+    steps:
+      - name: Probe without Tailscale
+        run: |
+          set -uo pipefail
+          curl -sS -o /dev/null https://example.com || true
+          probe() {
+            label=$1
+            shift
+            hdr=$(mktemp); body=$(mktemp); err=$(mktemp)
+            echo "--- $label"
+            curl -sS -L --max-time 10 -D "$hdr" -o "$body" \
+              -w 'exit=%{exitcode} http=%{http_code} ip=%{remote_ip} total=%{time_total}s size=%{size_download}\n' \
+              "$@" "https://$SITE_HOST/ht/version/" 2>"$err"
+            echo "stderr: $(cat "$err")"
+            echo "body:   $(head -c 300 "$body")"
+            echo "headers:"
+            grep -iE '^(HTTP/|(cf-ray|cf-mitigated|cf-cache-status|server|location|content-type):)' "$hdr" | sed 's/^/  /'
+            echo
+          }
+          echo "runner egress IP: $(curl -sS --max-time 10 https://api.ipify.org || echo unknown)"
+          echo "resolves to: $(getent ahosts "$SITE_HOST" 2>/dev/null | awk "{print \$1}" | sort -u | tr "\n" " " || echo n/a)"
+          echo
+          probe "edge, no tailscale"
+          probe "origin, no tailscale" --resolve "$SITE_HOST:443:$ORIGIN_IP"
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Probe with Tailscale
+        run: |
+          set -uo pipefail
+          echo "--- tailscale dns/routes"
+          tailscale status --json | head -c 400; echo
+          cat /etc/resolv.conf | sed 's/^/  /'
+          ip route | sed 's/^/  /'
+          echo
+          probe() {
+            label=$1
+            shift
+            hdr=$(mktemp); body=$(mktemp); err=$(mktemp)
+            echo "--- $label"
+            curl -sS -L --max-time 10 -D "$hdr" -o "$body" \
+              -w 'exit=%{exitcode} http=%{http_code} ip=%{remote_ip} total=%{time_total}s size=%{size_download}\n' \
+              "$@" "https://$SITE_HOST/ht/version/" 2>"$err"
+            echo "stderr: $(cat "$err")"
+            echo "body:   $(head -c 300 "$body")"
+            echo "headers:"
+            grep -iE '^(HTTP/|(cf-ray|cf-mitigated|cf-cache-status|server|location|content-type):)' "$hdr" | sed 's/^/  /'
+            echo
+          }
+          echo "runner egress IP: $(curl -sS --max-time 10 https://api.ipify.org || echo unknown)"
+          echo "resolves to: $(getent ahosts "$SITE_HOST" 2>/dev/null | awk "{print \$1}" | sort -u | tr "\n" " " || echo n/a)"
+          echo
+          probe "edge, on tailscale"
+          probe "origin, on tailscale" --resolve "$SITE_HOST:443:$ORIGIN_IP"
