@@ -28,7 +28,7 @@ from core.notifications.models import SentReminderRecord
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Iterator
 
     from django.http import HttpRequest
 
@@ -5878,6 +5878,152 @@ class BookComparison(models.Model):
         return f"{self.user.username}: {self.winner.title} > {self.loser.title}"
 
 
+class _TarjanState:
+    """Mutable state threaded through one run of the iterative Tarjan SCC search."""
+
+    def __init__(self) -> None:
+        self.index_of: dict[UUID, int] = {}
+        self.lowlink: dict[UUID, int] = {}
+        self.on_stack: set[UUID] = set()
+        self.node_stack: list[UUID] = []
+        self.components: list[list[UUID]] = []
+        self.next_index = 0
+
+
+def _tarjan_push(node: UUID, state: _TarjanState) -> None:
+    """Push a newly discovered node onto the Tarjan search state."""
+    state.index_of[node] = state.next_index
+    state.lowlink[node] = state.next_index
+    state.next_index += 1
+    state.node_stack.append(node)
+    state.on_stack.add(node)
+
+
+def _tarjan_advance(
+    node: UUID,
+    successors: Iterator[UUID],
+    state: _TarjanState,
+) -> UUID | None:
+    """Consume `successors` up to (and including) the next unvisited node, if any.
+
+    Args:
+        node: The node whose outgoing edges are being walked.
+        successors: The (stateful, partially-consumed) iterator of `node`'s successors.
+        state: The shared Tarjan search state, updated in place.
+
+    Returns:
+        A newly discovered successor to descend into, or None once every
+        remaining successor has already been indexed (i.e. `node` is finished).
+    """
+    for successor in successors:
+        if successor not in state.index_of:
+            _tarjan_push(successor, state)
+            return successor
+        if successor in state.on_stack:
+            state.lowlink[node] = min(state.lowlink[node], state.index_of[successor])
+    return None
+
+
+def _tarjan_pop_component(root: UUID, state: _TarjanState) -> list[UUID]:
+    """Pop `root`'s finished strongly connected component off the node stack."""
+    component: list[UUID] = []
+    while True:
+        member = state.node_stack.pop()
+        state.on_stack.discard(member)
+        component.append(member)
+        if member == root:
+            return component
+
+
+def _tarjan_visit(start: UUID, edges: dict[UUID, set[UUID]], state: _TarjanState) -> None:
+    """Run one iterative Tarjan DFS from `start`, appending finished SCCs to `state`.
+
+    Iterative so a long chain of one-way comparisons -- exactly what
+    binary-search ranking insertion produces -- can't overflow Python's
+    recursion limit the way a textbook recursive DFS would.
+    """
+    call_stack: list[tuple[UUID, Iterator[UUID]]] = [(start, iter(edges.get(start, ())))]
+    _tarjan_push(start, state)
+
+    while call_stack:
+        node, successors = call_stack[-1]
+        child = _tarjan_advance(node, successors, state)
+        if child is not None:
+            call_stack.append((child, iter(edges.get(child, ()))))
+            continue
+
+        call_stack.pop()
+        if call_stack:
+            parent = call_stack[-1][0]
+            state.lowlink[parent] = min(state.lowlink[parent], state.lowlink[node])
+        if state.lowlink[node] == state.index_of[node]:
+            state.components.append(_tarjan_pop_component(node, state))
+
+
+def _strongly_connected_components(nodes: set[UUID], edges: dict[UUID, set[UUID]]) -> list[list[UUID]]:
+    """Compute strongly connected components of a directed graph via iterative Tarjan.
+
+    Args:
+        nodes: Every node in the graph, including nodes with no outgoing edges.
+        edges: Adjacency list mapping a node to the set of nodes it points to.
+
+    Returns:
+        Components in an order where each component appears only after every
+        other component it has an edge into -- i.e. reverse topological order
+        of the condensation DAG. That's the order a bottom-up DP over the
+        condensation needs to process them in.
+    """
+    state = _TarjanState()
+    for start in nodes:
+        if start not in state.index_of:
+            _tarjan_visit(start, edges, state)
+    return state.components
+
+
+def _score_transitive_wins(books: set[UUID], wins: dict[UUID, set[UUID]]) -> dict[UUID, int]:
+    """Score each book by how many books it beat, directly or transitively.
+
+    This mirrors what a naive recursive "count books beaten directly or
+    indirectly" walk computes, but runs in O(V+E) instead of being
+    exponential in the presence of reconverging paths (a book that can be
+    reached from the root via several different chains of wins used to be
+    re-counted once per chain).
+
+    The graph is condensed into strongly connected components first so that
+    cycles -- which arise from contradictory comparisons, e.g. A>B, B>C, C>A
+    -- terminate instead of being walked forever. An edge that stays inside a
+    single component contributes exactly 1, mirroring how the naive walk
+    stopped (with a score contribution of 0) the moment it revisited a node
+    already on its current path; an edge crossing to a different component
+    contributes 1 plus that component's already-memoised score.
+
+    Args:
+        books: All book ids to score.
+        wins: Adjacency list mapping a book id to the set of book ids it beat.
+
+    Returns:
+        A mapping of book id to its dominance score.
+    """
+    components = _strongly_connected_components(books, wins)
+    component_of: dict[UUID, int] = {}
+    for component_id, component in enumerate(components):
+        for book in component:
+            component_of[book] = component_id
+
+    # `components` is ordered so that every component a book can reach is
+    # scored before the book itself, so `scores[beaten]` below is always
+    # already populated by the time it's read.
+    scores: dict[UUID, int] = {}
+    for component_id, component in enumerate(components):
+        for book in component:
+            score = 0
+            for beaten in wins.get(book, ()):
+                score += 1 if component_of[beaten] == component_id else 1 + scores[beaten]
+            scores[book] = score
+
+    return scores
+
+
 class BookRankingManager(models.Manager["BookRanking"]):
     """Custom manager for BookRanking."""
 
@@ -5996,8 +6142,13 @@ class BookRankingManager(models.Manager["BookRanking"]):
         if not all_books:
             return []
 
+        # Existing positions are used to break ties deterministically (see
+        # _topological_sort) so contradictory comparison data settles into a
+        # stable order across rebuilds instead of jittering.
+        positions = dict(self.filter(user=user, book_club=book_club).values_list("book_id", "position"))
+
         # Topological sort to determine ranking
-        sorted_books = self._topological_sort(all_books, wins)
+        sorted_books = self._topological_sort(all_books, wins, positions)
 
         # Update rankings in database
         with transaction.atomic():
@@ -6019,34 +6170,32 @@ class BookRankingManager(models.Manager["BookRanking"]):
         self,
         books: set[UUID],
         wins: dict[UUID, set[UUID]],
+        positions: dict[UUID, int],
     ) -> list[UUID]:
-        """Sort books by win relationships using modified topological sort."""
+        """Sort books by win relationships using modified topological sort.
+
+        Args:
+            books: All book ids appearing in `wins`.
+            wins: Adjacency list mapping a book id to the set of book ids it beat.
+            positions: The user's current ranking position for each book id,
+                used as a stable tie-break for books with equal scores so
+                that contradictory comparison data (a cycle) settles into a
+                stable order across rebuilds instead of jittering. Books with
+                no existing position sort after those that have one.
+
+        Returns:
+            Book ids sorted by dominance score (books that beat more books,
+            directly or transitively, rank higher), descending.
+        """
         # Calculate "dominance score" - books that beat more books rank higher
-        scores: dict[UUID, int] = {}
-        for book in books:
-            scores[book] = self._count_transitive_wins(book, wins, set())
+        scores = _score_transitive_wins(books, wins)
 
-        # Sort by score descending
-        return sorted(books, key=lambda b: scores[b], reverse=True)
-
-    def _count_transitive_wins(
-        self,
-        book: UUID,
-        wins: dict[UUID, set[UUID]],
-        visited: set[UUID],
-    ) -> int:
-        """Count transitive wins (books beaten directly + indirectly)."""
-        if book in visited:
-            return 0
-        visited.add(book)
-
-        direct_wins = wins.get(book, set())
-        count = len(direct_wins)
-
-        for beaten in direct_wins:
-            count += self._count_transitive_wins(beaten, wins, visited.copy())
-
-        return count
+        # Sort by score descending; ties broken by current position (books without
+        # an existing position sort last), then by book id for full determinism.
+        return sorted(
+            books,
+            key=lambda b: (-scores[b], b not in positions, positions.get(b, 0), str(b)),
+        )
 
 
 class BookRanking(models.Model):
@@ -6425,8 +6574,13 @@ class GlobalBookRankingManager(models.Manager["GlobalBookRanking"]):
         if not all_books:
             return []
 
+        # Existing positions are used to break ties deterministically (see
+        # _topological_sort) so contradictory comparison data settles into a
+        # stable order across rebuilds instead of jittering.
+        positions = dict(self.filter(user=user).values_list("book_id", "position"))
+
         # Topological sort to determine ranking
-        sorted_books = self._topological_sort(all_books, wins)
+        sorted_books = self._topological_sort(all_books, wins, positions)
 
         # Update rankings in database
         with transaction.atomic():
@@ -6447,34 +6601,32 @@ class GlobalBookRankingManager(models.Manager["GlobalBookRanking"]):
         self,
         books: set[UUID],
         wins: dict[UUID, set[UUID]],
+        positions: dict[UUID, int],
     ) -> list[UUID]:
-        """Sort books by win relationships using modified topological sort."""
+        """Sort books by win relationships using modified topological sort.
+
+        Args:
+            books: All book ids appearing in `wins`.
+            wins: Adjacency list mapping a book id to the set of book ids it beat.
+            positions: The user's current ranking position for each book id,
+                used as a stable tie-break for books with equal scores so
+                that contradictory comparison data (a cycle) settles into a
+                stable order across rebuilds instead of jittering. Books with
+                no existing position sort after those that have one.
+
+        Returns:
+            Book ids sorted by dominance score (books that beat more books,
+            directly or transitively, rank higher), descending.
+        """
         # Calculate "dominance score" - books that beat more books rank higher
-        scores: dict[UUID, int] = {}
-        for book in books:
-            scores[book] = self._count_transitive_wins(book, wins, set())
+        scores = _score_transitive_wins(books, wins)
 
-        # Sort by score descending
-        return sorted(books, key=lambda b: scores[b], reverse=True)
-
-    def _count_transitive_wins(
-        self,
-        book: UUID,
-        wins: dict[UUID, set[UUID]],
-        visited: set[UUID],
-    ) -> int:
-        """Count transitive wins (books beaten directly + indirectly)."""
-        if book in visited:
-            return 0
-        visited.add(book)
-
-        direct_wins = wins.get(book, set())
-        count = len(direct_wins)
-
-        for beaten in direct_wins:
-            count += self._count_transitive_wins(beaten, wins, visited.copy())
-
-        return count
+        # Sort by score descending; ties broken by current position (books without
+        # an existing position sort last), then by book id for full determinism.
+        return sorted(
+            books,
+            key=lambda b: (-scores[b], b not in positions, positions.get(b, 0), str(b)),
+        )
 
 
 class GlobalBookRanking(models.Model):
