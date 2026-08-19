@@ -204,6 +204,48 @@ def start_comparison_session_view(
     return redirect("comparison", book_club_id=book_club_id)
 
 
+@require_http_methods(["DELETE"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def ranking_entry_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
+    """Remove a book from the current user's ranking.
+
+    The book's rated status is untouched, so it reappears in the "Books to
+    Rank" list on the compare page and can be ranked again from scratch.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    book = get_object_or_404(Book, id=book_id)
+
+    if not BookRanking.objects.filter(user=request.user, book_club=book_club, book=book).exists():
+        messages.info(request, f"'{book.title}' is not in your ranking.")
+        return redirect("comparison", book_club_id=book_club_id)
+
+    result = BookRanking.objects.remove_book(request.user, book_club, book)
+
+    # Track ranking removal
+    with posthog.new_context():
+        posthog.identify_context(str(request.user.id))
+        posthog.capture(
+            "book_ranking_removed",
+            properties={
+                "book_club_id": str(book_club.id),
+                "book_club_name": book_club.name,
+                "book_id": str(book.id),
+                "book_title": book.title,
+            },
+        )
+
+    messages.success(request, f"'{book.title}' removed from your ranking. Rank it again below.")
+    if result.cancelled_session_book_title:
+        messages.info(
+            request,
+            f"Your in-progress ranking of '{result.cancelled_session_book_title}' was cancelled and will need to "
+            "be restarted.",
+        )
+
+    return redirect("comparison", book_club_id=book_club_id)
+
+
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))

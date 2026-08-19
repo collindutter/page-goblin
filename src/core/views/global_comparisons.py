@@ -197,6 +197,33 @@ def start_global_comparison_session_view(
     return redirect("global_comparison")
 
 
+@require_http_methods(["DELETE"])
+@login_required
+def global_ranking_entry_view(request: HttpRequest, book_id: UUID) -> HttpResponse:
+    """Remove a book from the current user's global ranking.
+
+    The book's rated status is untouched, so it reappears in the "Books to
+    Rank" list on the global compare page and can be ranked again from scratch.
+    """
+    book = get_object_or_404(Book, id=book_id)
+
+    if not GlobalBookRanking.objects.filter(user=request.user, book=book).exists():
+        messages.info(request, f"'{book.title}' is not in your global ranking.")
+        return redirect("global_comparison")
+
+    result = GlobalBookRanking.objects.remove_book(request.user, book)
+
+    messages.success(request, f"'{book.title}' removed from your global ranking. Rank it again below.")
+    if result.cancelled_session_book_title:
+        messages.info(
+            request,
+            f"Your in-progress ranking of '{result.cancelled_session_book_title}' was cancelled and will need to "
+            "be restarted.",
+        )
+
+    return redirect("global_comparison")
+
+
 @require_GET
 @login_required
 def global_user_ranking_view(request: HttpRequest) -> HttpResponse:

@@ -49,12 +49,14 @@ from core.views.book_clubs import (
 from core.views.comparisons import (
     cancel_comparison_session_view,
     comparison_view,
+    ranking_entry_view,
     start_comparison_session_view,
     user_ranking_view,
 )
 from core.views.global_comparisons import (
     cancel_global_comparison_session_view,
     global_comparison_view,
+    global_ranking_entry_view,
     global_user_ranking_view,
     start_global_comparison_session_view,
 )
@@ -334,6 +336,11 @@ urlpatterns = [
         user_ranking_view,
         name="user_ranking",
     ),
+    path(
+        "book-clubs/<uuid:book_club_id>/my-ranking/<uuid:book_id>/",
+        ranking_entry_view,
+        name="ranking_entry",
+    ),
     # Global ranking (cross-club personal rankings)
     path(
         "global-ranking/",
@@ -354,5 +361,10 @@ urlpatterns = [
         "global-ranking/ranking/",
         global_user_ranking_view,
         name="global_user_ranking",
+    ),
+    path(
+        "global-ranking/<uuid:book_id>/",
+        global_ranking_entry_view,
+        name="global_ranking_entry",
     ),
 ]
