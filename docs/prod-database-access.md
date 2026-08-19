@@ -81,12 +81,18 @@ tailscale status | grep dokploy
 
 ---
 
-## Getting the prod SSH key onto your laptop (one time)
+## Getting the prod SSH key onto your laptop
+
+**Assume you do not have this key.** It is deliberately *not* kept on any laptop — it is
+the root key for Prod, Dev, and Side Projects simultaneously, so it is fetched when needed
+and deleted afterwards. Every other section of this runbook depends on this one, so start
+here.
 
 The Dokploy host's *own* `~/.ssh/` does **not** contain a key that works on prod, and
 neither does `/etc/dokploy/ssh/auto_generated-dokploy-local` (that one is for the Dokploy
 host itself). Both fail with `Permission denied (publickey,password)`. The real key lives
-in a database row.
+in a row of Dokploy's own Postgres database, and the command below is the only way to get
+it back.
 
 ```bash
 PGC=$(ssh root@dokploy.tail377a07.ts.net 'docker ps --format "{{.Names}}" | grep dokploy-postgres')
@@ -97,6 +103,17 @@ ssh root@dokploy.tail377a07.ts.net \
   > ~/.ssh/dokploy_prod
 chmod 600 ~/.ssh/dokploy_prod
 ssh-keygen -y -f ~/.ssh/dokploy_prod   # sanity check: prints an ssh-rsa public key
+```
+
+Verified working verbatim on 2026-08-18. It shells out through Tailscale to the Dokploy
+host, so `tailscale status | grep dokploy` must show the node first. `$PGC` expands
+locally, which is intended — the container name carries a random Swarm suffix and changes
+on every redeploy, so never hardcode it.
+
+**Shred it when you are done:**
+
+```bash
+rm -f ~/.ssh/dokploy_prod
 ```
 
 Note the table is `"ssh-key"` — hyphenated and therefore **must be double-quoted** in SQL.
@@ -116,6 +133,8 @@ select "appName", "databaseName", "databaseUser", "externalPort" from postgres;
 TablePlus's built-in "Over SSH" does a **single** hop, and your laptop cannot SSH to prod
 directly (port 22 is scoped to the Dokploy host). So open a two-hop tunnel yourself with
 `ProxyJump` and point TablePlus at localhost.
+
+Fetch the key first if you don't have it — see *Getting the prod SSH key* above.
 
 ```bash
 ssh -f -N -M -S /tmp/pgtun.sock \
@@ -147,6 +166,9 @@ Tunnel management:
 ssh -S /tmp/pgtun.sock -O check root@5.78.77.216    # is it alive?
 ssh -S /tmp/pgtun.sock -O exit  root@5.78.77.216    # close it
 ```
+
+Closing the tunnel prints `Exit request sent.` and exits **1** — that is success, not a
+failure. Confirm with `nc -z -w 3 127.0.0.1 15432` returning FAIL. Then delete the key.
 
 The `-M -S` control socket is what makes the backgrounded tunnel closable later; without
 it you are hunting PIDs.
@@ -201,6 +223,7 @@ reachable — `nc -z -w 5 5.78.77.216 6379` from a laptop must FAIL.
 | `ssh root@5.78.77.216` from the laptop | Port 22 is firewalled to the Dokploy host. Times out identically to 5432 and looks like a *second* problem |
 | `ssh root@dokploy... 'ssh root@5.78.77.216'` | The Dokploy host's root has no key for prod. `Permission denied (publickey,password)` |
 | `/etc/dokploy/ssh/auto_generated-dokploy-local` | That key is for the Dokploy host itself, not managed servers. Same `Permission denied` |
+| Looking for the prod key on your laptop | It is intentionally not persisted there. Re-fetch it from the Dokploy DB — that section is the prerequisite for everything else here |
 | `docker ps \| grep -i postgres` on prod | Returns nothing — the container is `book-club-database-bwsnxr`. Grep the **image**, or use `ss -tlnp \| grep 5432` |
 | `select ... from ssh_key` | Table is `"ssh-key"`, hyphenated, needs double quotes |
 | Adding a Hetzner rule for 5432 | Exposes the prod DB (and, by the same reasoning next time, passwordless Redis) to the internet |
