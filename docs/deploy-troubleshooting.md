@@ -25,6 +25,29 @@ An outage went unnoticed for ~2 weeks because of this. See the 2026-08-18 incide
 
 ---
 
+## Step 0.5: Decide whether the deploy failed or the *check* failed
+
+`verify-prod` failing is not proof that the release did not ship. Confirm from your own
+machine before touching anything:
+
+```bash
+curl -sS https://pagegoblin.club/ht/version/; echo          # through Cloudflare
+curl -sS --resolve pagegoblin.club:443:5.78.77.216 \
+  https://pagegoblin.club/ht/version/; echo                 # straight at the origin
+```
+
+| What you see | What it means |
+|---|---|
+| Both return the expected commit | **The deploy shipped.** The CI probe is what is broken - go to the 2026-08-19 incident |
+| Origin has it, edge does not | Cloudflare is blocking or masking the request; the container is fine |
+| Neither has it, both return an older commit | A real failed deploy - continue to Step 1 |
+| Neither responds at all | Site outage - continue to Step 1 |
+
+The origin cert is publicly valid, so `--resolve` needs no `-k`. If you find yourself
+reaching for `-k`, Traefik is serving the wrong cert and that is its own problem.
+
+---
+
 ## Step 1: Port scan from two vantage points (2 minutes)
 
 **Do this before forming any theory.** It is fast, it is read-only, and it distinguishes
@@ -194,13 +217,66 @@ failed". Neither survived the port scan.
 
 ---
 
+### 2026-08-19 — `verify-prod` red on a deploy that actually succeeded
+
+**Symptom:** `v0.33.4` deployed cleanly, but the brand-new "Verify deployed version" step
+printed `live='unreachable'` 30 times and failed the run. Prod was serving the expected
+`49a81bb36170` the whole time — checking by hand took ten seconds and would have ended the
+investigation immediately. **Do that first.**
+
+**Cause: the check, not the deploy.** The step was written as
+
+```bash
+payload=$(curl -sS --max-time 10 "$SITE/ht/version/" || echo '')
+live=$(printf '%s' "$payload" | sed -n 's/.*"commit": *"\([^"]*\)".*/\1/p')
+echo "attempt $attempt/30: live='${live:-unreachable}'"
+```
+
+which throws away the HTTP status and the body and collapses **every** distinct failure
+into the single word `unreachable`: DNS failure, TCP timeout, a 403 challenge page, a
+bare redirect, a 502, and "endpoint returned valid JSON we failed to parse" all print
+identically. `-sS` does send curl's own errors to stderr, and the run log had **none** —
+so curl exited 0 and got an HTTP response that simply contained no `"commit"`.
+
+**What narrowed it:** the timestamps. `Expecting commit` at `01:19:07.052` and `attempt
+1/30` at `01:19:07.108` — 56 ms, and a steady 10.04 s cadence for all 30 attempts against
+a 10 s `sleep`. So each curl took ~40 ms and returned *something*. Not a timeout (that
+would have been 20 s cadence), not a blackholed route, not slow DNS. The only variable
+between CI's failing request and an identical one from a laptop that returned HTTP 200 is
+the source IP and the tailnet the deploy job is joined to — both of which sit in front of
+Cloudflare. A datacenter-IP bot rule at the edge fits every observation.
+
+**Wrong turn:** `git grep` turns up `except ValueError, TypeError:` in seven files, which
+reads as a Python 2 syntax error that would crash the container on boot. It is not.
+**PEP 758 made unparenthesized `except` tuples legal in Python 3.14**, which this project
+moved to in `f8c5afff`. A stray system `python3.11` will flag those files while the app's
+own 3.14 parses them fine. Check with `uv run python`, not whatever `python3` resolves to.
+
+**Fix (`53888393`):**
+- Verification moved into its own `verify-prod` job with **no Tailscale**. The deploy job
+  joins the tailnet to reach the Dokploy API, and `tailscale up` rewrites the runner's DNS
+  and routes; a probe of the *public* internet has no business inheriting that.
+- Every attempt now logs `http=`, a slice of the body, and curl's stderr.
+- Each attempt probes the public URL **and** the origin via `--resolve`. If only the origin
+  answers, the job passes with a `::warning::` saying the edge is blocking CI. A deploy that
+  landed should not be reported as a deploy that failed.
+
+**Still open:** whether the edge response was a 403 challenge, a redirect, or something
+else. The next deploy's log now says so outright. If it is a bot rule, add a Cloudflare WAF
+skip for `/ht/version/` rather than fighting it from CI.
+
+---
+
 ## Follow-ups worth doing
 
 - [ ] Make `deploy-prod.yml` fail loudly: capture the Dokploy API response, fail on
       non-2xx, and poll deployment status instead of `sleep 60`.
-- [ ] Add a post-deploy smoke check asserting the live version matches the tag.
+- [x] Add a post-deploy smoke check asserting the live version matches the tag.
+      Done in `d1de60d0`, made trustworthy in `53888393` (2026-08-19 incident).
 - [ ] Ask Collin to enable Tailscale SSH on the Dokploy node.
 - [ ] Consider alerting on "prod version != latest tag".
+- [ ] Add a Cloudflare WAF skip rule for `/ht/version/` so CI is not at the mercy of
+      datacenter-IP bot scoring.
 - [ ] Reboot the Dokploy host into a current kernel (see below).
 
 ---
