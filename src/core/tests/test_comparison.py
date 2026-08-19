@@ -1,12 +1,152 @@
 """Tests for pairwise comparison ranking functionality."""
 
+from __future__ import annotations
+
+import itertools
+import time
 from http import HTTPStatus
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import Book, BookClubRating, BookComparison, BookRanking, ComparisonSession
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+# ============================================================================
+# Topological Sort Test Helpers
+# ============================================================================
+
+
+class _DeterministicRandom:
+    """A small seeded PRNG for reproducible test fixtures.
+
+    Not `random.Random`: ruff's bandit rules (correctly) flag the stdlib
+    `random` module as unsuitable wherever unpredictability matters, and
+    while that's irrelevant here (there's nothing security-sensitive about
+    shuffling test fixtures), a purpose-built generator sidesteps the
+    warning without needing a lint suppression.
+    """
+
+    def __init__(self, seed: int) -> None:
+        self._state = seed & 0xFFFFFFFF
+
+    def _next(self) -> int:
+        # Numerical Recipes LCG constants.
+        self._state = (1_664_525 * self._state + 1_013_904_223) & 0xFFFFFFFF
+        return self._state
+
+    def random(self) -> float:
+        """Return a pseudo-random float in [0, 1)."""
+        return self._next() / 2**32
+
+    def randint(self, low: int, high: int) -> int:
+        """Return a pseudo-random int in [low, high], inclusive."""
+        return low + self._next() % (high - low + 1)
+
+    def shuffle(self, items: list) -> None:
+        """Shuffle `items` in place (Fisher-Yates)."""
+        for i in range(len(items) - 1, 0, -1):
+            j = self._next() % (i + 1)
+            items[i], items[j] = items[j], items[i]
+
+
+def _reference_topological_sort(books: set[UUID], wins: dict[UUID, set[UUID]]) -> list[UUID]:
+    """Reference port of the pre-fix, exponential-time topological sort.
+
+    This is deliberately the *old*, broken algorithm (copying `visited` on
+    every recursive branch) -- not a second implementation of the fix -- so
+    the new O(V+E) `_topological_sort` can be checked against it for
+    equivalence. Only safe to run against small graphs.
+    """
+
+    def count_transitive_wins(book: UUID, visited: frozenset[UUID]) -> int:
+        if book in visited:
+            return 0
+        visited = visited | {book}
+        direct_wins = wins.get(book, set())
+        return len(direct_wins) + sum(count_transitive_wins(beaten, visited) for beaten in direct_wins)
+
+    scores = {book: count_transitive_wins(book, frozenset()) for book in books}
+    return sorted(books, key=lambda b: scores[b], reverse=True)
+
+
+def _simulate_binary_search_comparisons(
+    rng: _DeterministicRandom,
+    book_count: int,
+    misclick_probability: float,
+) -> list[tuple[int, int]]:
+    """Simulate the comparisons a user would record ranking `book_count` books one at a time.
+
+    Mirrors the production binary-search insertion flow (`ComparisonSession`)
+    without touching the database. `true_rank` is the user's "real"
+    preference; each new book is binary-searched into the provisional
+    ranking against that preference, occasionally "misclicking" (recording
+    the wrong winner) to produce contradictory data -- and therefore cycles
+    -- in the win graph.
+
+    Returns:
+        (winner_index, loser_index) pairs, indices into `range(book_count)`.
+    """
+    order = list(range(book_count))
+    rng.shuffle(order)
+    true_rank = {book: rank for rank, book in enumerate(order)}
+
+    comparisons: list[tuple[int, int]] = []
+    ranking = [order[0]]
+    for book in order[1:]:
+        low, high = 0, len(ranking) - 1
+        while low <= high:
+            mid = (low + high) // 2
+            other = ranking[mid]
+            prefers_book = true_rank[book] < true_rank[other]
+            if rng.random() < misclick_probability:
+                prefers_book = not prefers_book
+            winner, loser = (book, other) if prefers_book else (other, book)
+            comparisons.append((winner, loser))
+            if prefers_book:
+                high = mid - 1
+            else:
+                low = mid + 1
+        ranking.insert(low, book)
+    return comparisons
+
+
+def _place_book_via_binary_search(book_club, user, book, preferred_over) -> None:
+    """Insert `book` into the user's ranking via the same flow `comparison_view` uses.
+
+    `preferred_over(other_book)` decides whether `book` should beat
+    `other_book` for each binary-search comparison.
+    """
+    ranking_count = BookRanking.objects.filter(user=user, book_club=book_club).count()
+    if ranking_count == 0:
+        BookRanking.objects.create(user=user, book_club=book_club, book=book, position=1)
+        return
+
+    session = ComparisonSession.objects.create(
+        user=user,
+        book_club=book_club,
+        book_to_rank=book,
+        search_state={"low": 0, "high": ranking_count - 1},
+    )
+    more_needed = True
+    while more_needed:
+        other = session.get_next_comparison_book()
+        assert other is not None
+
+        prefers_new = preferred_over(other)
+        winner, loser = (book, other) if prefers_new else (other, book)
+        BookComparison.objects.record_comparison(user=user, book_club=book_club, winner=winner, loser=loser)
+        more_needed = session.record_result(preferred_new_book=prefers_new)
+
+    session.completed_at = timezone.now()
+    session.save()
+    BookRanking.objects.rebuild_from_comparisons(user, book_club)
+
 
 # ============================================================================
 # BookComparison Model Tests
@@ -149,6 +289,114 @@ class TestBookRankingManager:
 
         assert len(rankings) == 2
         assert rankings[0].book == second_book  # New winner should be first
+
+
+# ============================================================================
+# Topological Sort / Scoring Tests (regression coverage for #465)
+# ============================================================================
+
+
+@pytest.mark.smoke
+class TestTopologicalSortEquivalence:
+    """The O(V+E) rewrite must not reshuffle rankings the old exponential algorithm produced."""
+
+    @pytest.mark.parametrize("misclick_probability", [0.0, 0.1])
+    def test_matches_reference_exponential_implementation(self, book_club, user, misclick_probability):
+        """Randomized win graphs (some with contradictions) rank identically to the old algorithm."""
+        rng = _DeterministicRandom(20260818)
+
+        for trial in range(15):
+            book_count = rng.randint(5, 12)
+            books = [Book.objects.create(title=f"Trial {trial} Book {i}") for i in range(book_count)]
+            index_comparisons = _simulate_binary_search_comparisons(rng, book_count, misclick_probability)
+
+            wins: dict[UUID, set[UUID]] = {}
+            all_book_ids: set[UUID] = set()
+            for winner_index, loser_index in index_comparisons:
+                winner, loser = books[winner_index], books[loser_index]
+                BookComparison.objects.record_comparison(user=user, book_club=book_club, winner=winner, loser=loser)
+                wins.setdefault(winner.id, set()).add(loser.id)
+                all_book_ids.update((winner.id, loser.id))
+
+            expected_order = _reference_topological_sort(all_book_ids, wins)
+
+            rankings = BookRanking.objects.rebuild_from_comparisons(user, book_club)
+            actual_order = [ranking.book_id for ranking in rankings]
+
+            assert actual_order == expected_order, f"trial {trial} (n={book_count}) diverged from the reference order"
+
+            BookRanking.objects.filter(user=user, book_club=book_club).delete()
+            BookComparison.objects.filter(user=user, book_club=book_club).delete()
+
+
+@pytest.mark.smoke
+class TestTopologicalSortCycleHandling:
+    """Contradictory comparisons (A>B, B>C, C>A) must terminate and settle deterministically."""
+
+    def test_cycle_terminates_deterministically_and_is_stable(self, book_club, user):
+        """A three-way cycle produces the same order on every rebuild."""
+        book_a = Book.objects.create(title="Cycle Book A")
+        book_b = Book.objects.create(title="Cycle Book B")
+        book_c = Book.objects.create(title="Cycle Book C")
+
+        BookComparison.objects.record_comparison(user=user, book_club=book_club, winner=book_a, loser=book_b)
+        BookComparison.objects.record_comparison(user=user, book_club=book_club, winner=book_b, loser=book_c)
+        BookComparison.objects.record_comparison(user=user, book_club=book_club, winner=book_c, loser=book_a)
+
+        first = [r.book_id for r in BookRanking.objects.rebuild_from_comparisons(user, book_club)]
+        second = [r.book_id for r in BookRanking.objects.rebuild_from_comparisons(user, book_club)]
+        third = [r.book_id for r in BookRanking.objects.rebuild_from_comparisons(user, book_club)]
+
+        assert set(first) == {book_a.id, book_b.id, book_c.id}
+        assert second == first
+        assert third == first
+
+
+@pytest.mark.smoke
+class TestTopologicalSortPerformance:
+    """Guards against a regression back to exponential-time scoring."""
+
+    def test_rebuild_from_comparisons_50_books_is_fast(self, book_club, user):
+        """A single rebuild over a realistically-built 50-book ranking finishes well under a second.
+
+        The old exponential implementation could not finish 50 books at all
+        (30 books already didn't finish in 30s), so this test genuinely
+        locks in the fix rather than just asserting a generous bound.
+        """
+        rng = _DeterministicRandom(20260818)
+        books = [Book.objects.create(title=f"Perf Book {i}") for i in range(50)]
+        target_order = books.copy()
+        rng.shuffle(target_order)
+        preferred_rank = {b.id: i for i, b in enumerate(target_order)}
+
+        for book in books:
+            _place_book_via_binary_search(
+                book_club,
+                user,
+                book,
+                preferred_over=lambda other, current=book: preferred_rank[current.id] < preferred_rank[other.id],
+            )
+
+        start = time.perf_counter()
+        BookRanking.objects.rebuild_from_comparisons(user, book_club)
+        elapsed = time.perf_counter() - start
+
+        assert elapsed < 1.0, f"rebuild_from_comparisons took {elapsed:.3f}s for 50 books (expected well under 1s)"
+
+
+@pytest.mark.smoke
+class TestTopologicalSortLongChain:
+    """Guards against recursion-depth blowups on the long chains binary-search insertion produces."""
+
+    def test_long_chain_does_not_raise_recursion_error(self, book_club, user):
+        """A 520-book straight chain rebuilds without a RecursionError, in chain order."""
+        books = [Book.objects.create(title=f"Chain Book {i}") for i in range(520)]
+        for winner, loser in itertools.pairwise(books):
+            BookComparison.objects.record_comparison(user=user, book_club=book_club, winner=winner, loser=loser)
+
+        rankings = BookRanking.objects.rebuild_from_comparisons(user, book_club)
+
+        assert [r.book_id for r in rankings] == [b.id for b in books]
 
 
 @pytest.mark.smoke
