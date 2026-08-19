@@ -220,6 +220,52 @@ class TestGlobalBookRankingManagerRemoveBook:
 
 
 @pytest.mark.smoke
+class TestGlobalBookRankingManagerRemoveBooks:
+    """Tests for GlobalBookRankingManager.remove_books."""
+
+    def test_multi_book_removal_recompacts_positions(self, user):
+        """Removing two mid-list books from five re-compacts survivors without colliding.
+
+        With five rows, removing two in bulk and re-compacting in a naive
+        single pass could transiently collide with the unique (user, position)
+        constraint; this exercises that path.
+        """
+        book_a = Book.objects.create(title="Book A")
+        book_b = Book.objects.create(title="Book B")
+        book_c = Book.objects.create(title="Book C")
+        book_d = Book.objects.create(title="Book D")
+        book_e = Book.objects.create(title="Book E")
+
+        GlobalBookRanking.objects.create(user=user, book=book_a, position=1)
+        GlobalBookRanking.objects.create(user=user, book=book_b, position=2)
+        GlobalBookRanking.objects.create(user=user, book=book_c, position=3)
+        GlobalBookRanking.objects.create(user=user, book=book_d, position=4)
+        GlobalBookRanking.objects.create(user=user, book=book_e, position=5)
+
+        result = GlobalBookRanking.objects.remove_books(user, [book_b, book_d])
+
+        assert result.cancelled_session_book_title is None
+        rankings = GlobalBookRanking.objects.get_user_ranking(user)
+        assert [r.book for r in rankings] == [book_a, book_c, book_e]
+        assert [r.position for r in rankings] == [1, 2, 3]
+
+    def test_empty_books_is_safe_noop(self, user, book, second_book):
+        """Test that removing an empty set of books touches neither rankings nor sessions."""
+        GlobalBookRanking.objects.create(user=user, book=book, position=1)
+        session = GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=second_book,
+            search_state={"low": 0, "high": 0},
+        )
+
+        result = GlobalBookRanking.objects.remove_books(user, [])
+
+        assert result.cancelled_session_book_title is None
+        assert GlobalBookRanking.objects.filter(user=user, book=book).exists()
+        assert GlobalComparisonSession.objects.filter(id=session.id).exists()
+
+
+@pytest.mark.smoke
 class TestGlobalBookRankingDerivedScore:
     """Tests for GlobalBookRanking.derived_score property."""
 
@@ -760,3 +806,115 @@ class TestGlobalRankingCleanupOnClubDelete:
 
         assert not GlobalBookRanking.objects.filter(user=user).exists()
         assert not GlobalBookRanking.objects.filter(user=other_user).exists()
+
+    def test_club_delete_recompacts_positions_when_all_comparisons_removed(self, user, book_club):
+        """Regression: surviving rankings get contiguous positions, not stale ones.
+
+        Previously, rebuild_from_comparisons returned early whenever no
+        comparisons survived the club deletion, leaving surviving ranking rows
+        stranded at their old, now non-contiguous, positions.
+        """
+        other_club = BookClub.objects.create(name="Other Club")
+
+        orphan_a = Book.objects.create(title="Orphan A")
+        orphan_b = Book.objects.create(title="Orphan B")
+        survivor_x = Book.objects.create(title="Survivor X")
+        survivor_y = Book.objects.create(title="Survivor Y")
+
+        # orphan_a/orphan_b are rated only in book_club; the survivors are also
+        # rated in other_club, so they are not orphaned.
+        BookClubRating.objects.create(book_club=book_club, book=orphan_a, rated_by_user=user, rating=9)
+        BookClubRating.objects.create(book_club=book_club, book=orphan_b, rated_by_user=user, rating=8)
+        BookClubRating.objects.create(book_club=book_club, book=survivor_x, rated_by_user=user, rating=7)
+        BookClubRating.objects.create(book_club=book_club, book=survivor_y, rated_by_user=user, rating=6)
+        BookClubRating.objects.create(book_club=other_club, book=survivor_x, rated_by_user=user, rating=7)
+        BookClubRating.objects.create(book_club=other_club, book=survivor_y, rated_by_user=user, rating=6)
+
+        # Every comparison involves an orphaned book, so all of them disappear.
+        GlobalBookComparison.objects.record_comparison(user, orphan_a, survivor_x)
+        GlobalBookComparison.objects.record_comparison(user, orphan_b, survivor_y)
+
+        GlobalBookRanking.objects.create(user=user, book=orphan_a, position=1)
+        GlobalBookRanking.objects.create(user=user, book=survivor_x, position=2)
+        GlobalBookRanking.objects.create(user=user, book=orphan_b, position=3)
+        GlobalBookRanking.objects.create(user=user, book=survivor_y, position=4)
+
+        book_club.delete()
+
+        assert GlobalBookComparison.objects.for_user(user).count() == 0
+        rankings = GlobalBookRanking.objects.get_user_ranking(user)
+        assert [r.book for r in rankings] == [survivor_x, survivor_y]
+        assert [r.position for r in rankings] == [1, 2]
+
+    def test_club_delete_keeps_book_whose_only_comparisons_were_against_orphaned_books(self, user, book_club):
+        """Regression: a surviving book stays ranked even if all its comparisons were with orphaned books.
+
+        Previously, rebuild_from_comparisons rebuilt the ranking purely from
+        surviving comparisons, so a book with no surviving comparisons vanished
+        from the ranking entirely -- even though it was still legitimately
+        rated in another club.
+        """
+        other_club = BookClub.objects.create(name="Other Club")
+
+        book_a = Book.objects.create(title="Book A")
+        book_b = Book.objects.create(title="Book B")
+        book_c = Book.objects.create(title="Book C")
+
+        # A and B are orphaned; C is also rated in other_club, so it survives.
+        BookClubRating.objects.create(book_club=book_club, book=book_a, rated_by_user=user, rating=9)
+        BookClubRating.objects.create(book_club=book_club, book=book_b, rated_by_user=user, rating=8)
+        BookClubRating.objects.create(book_club=book_club, book=book_c, rated_by_user=user, rating=7)
+        BookClubRating.objects.create(book_club=other_club, book=book_c, rated_by_user=user, rating=7)
+
+        # C's only comparisons are against the orphaned books.
+        GlobalBookComparison.objects.record_comparison(user, book_a, book_c)
+        GlobalBookComparison.objects.record_comparison(user, book_b, book_c)
+
+        GlobalBookRanking.objects.create(user=user, book=book_a, position=1)
+        GlobalBookRanking.objects.create(user=user, book=book_b, position=2)
+        GlobalBookRanking.objects.create(user=user, book=book_c, position=3)
+
+        book_club.delete()
+
+        rankings = list(GlobalBookRanking.objects.filter(user=user))
+        assert len(rankings) == 1
+        assert rankings[0].book == book_c
+        assert rankings[0].position == 1
+
+    def test_club_delete_cancels_session_for_non_orphaned_book_and_compare_page_still_loads(
+        self, client, user, book_club
+    ):
+        """Regression: a session for a surviving book is cancelled, not left with stale search bounds.
+
+        Previously, only sessions for orphaned books were cancelled. A session
+        in progress for a book that survives the deletion kept binary-search
+        bounds indexing into the now-shorter ranking list, which raised
+        IndexError on the next load of the global compare page.
+        """
+        other_club = BookClub.objects.create(name="Other Club")
+
+        orphan = Book.objects.create(title="Orphan Book")
+        survivor = Book.objects.create(title="Survivor Book")
+        book_being_ranked = Book.objects.create(title="Book Being Ranked")
+
+        BookClubRating.objects.create(book_club=book_club, book=orphan, rated_by_user=user, rating=9)
+        BookClubRating.objects.create(book_club=book_club, book=survivor, rated_by_user=user, rating=8)
+        BookClubRating.objects.create(book_club=other_club, book=survivor, rated_by_user=user, rating=8)
+
+        GlobalBookRanking.objects.create(user=user, book=orphan, position=1)
+        GlobalBookRanking.objects.create(user=user, book=survivor, position=2)
+
+        session = GlobalComparisonSession.objects.create(
+            user=user,
+            book_to_rank=book_being_ranked,
+            search_state={"low": 0, "high": 1},
+        )
+
+        client.force_login(user)
+        book_club.delete()
+
+        assert not GlobalComparisonSession.objects.filter(id=session.id).exists()
+
+        response = client.get(reverse("global_comparison"))
+
+        assert response.status_code == HTTPStatus.OK

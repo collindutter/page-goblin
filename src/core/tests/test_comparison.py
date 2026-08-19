@@ -226,6 +226,53 @@ class TestBookRankingManagerRemoveBook:
 
 
 @pytest.mark.smoke
+class TestBookRankingManagerRemoveBooks:
+    """Tests for BookRankingManager.remove_books."""
+
+    def test_multi_book_removal_recompacts_positions(self, book_club, user):
+        """Removing two mid-list books from five re-compacts survivors without colliding.
+
+        With five rows, removing two in bulk and re-compacting in a naive
+        single pass could transiently collide with the unique
+        (book_club, user, position) constraint; this exercises that path.
+        """
+        book_a = Book.objects.create(title="Book A")
+        book_b = Book.objects.create(title="Book B")
+        book_c = Book.objects.create(title="Book C")
+        book_d = Book.objects.create(title="Book D")
+        book_e = Book.objects.create(title="Book E")
+
+        BookRanking.objects.create(user=user, book_club=book_club, book=book_a, position=1)
+        BookRanking.objects.create(user=user, book_club=book_club, book=book_b, position=2)
+        BookRanking.objects.create(user=user, book_club=book_club, book=book_c, position=3)
+        BookRanking.objects.create(user=user, book_club=book_club, book=book_d, position=4)
+        BookRanking.objects.create(user=user, book_club=book_club, book=book_e, position=5)
+
+        result = BookRanking.objects.remove_books(user, book_club, [book_b, book_d])
+
+        assert result.cancelled_session_book_title is None
+        rankings = BookRanking.objects.get_user_ranking(user, book_club)
+        assert [r.book for r in rankings] == [book_a, book_c, book_e]
+        assert [r.position for r in rankings] == [1, 2, 3]
+
+    def test_empty_books_is_safe_noop(self, book_club, user, book, second_book):
+        """Test that removing an empty set of books touches neither rankings nor sessions."""
+        BookRanking.objects.create(user=user, book_club=book_club, book=book, position=1)
+        session = ComparisonSession.objects.create(
+            user=user,
+            book_club=book_club,
+            book_to_rank=second_book,
+            search_state={"low": 0, "high": 0},
+        )
+
+        result = BookRanking.objects.remove_books(user, book_club, [])
+
+        assert result.cancelled_session_book_title is None
+        assert BookRanking.objects.filter(user=user, book_club=book_club, book=book).exists()
+        assert ComparisonSession.objects.filter(id=session.id).exists()
+
+
+@pytest.mark.smoke
 class TestBookRankingDerivedScore:
     """Tests for BookRanking.derived_score property."""
 
