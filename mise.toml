@@ -163,7 +163,7 @@ run = ["uv run locust -f locustfile.py --host ${usage_host} --processes -1"]
 [tasks."bump:patch"]
 run = ["""
   uv version --bump patch
-  VERSION=$(uv version | awk '{print $2}')
+  VERSION=$(uv version --short --no-color)
   git add pyproject.toml uv.lock
   git commit -m "chore: bump version to ${VERSION}"
   git tag "v${VERSION}"
@@ -172,7 +172,7 @@ run = ["""
 [tasks."bump:minor"]
 run = ["""
   uv version --bump minor
-  VERSION=$(uv version | awk '{print $2}')
+  VERSION=$(uv version --short --no-color)
   git add pyproject.toml uv.lock
   git commit -m "chore: bump version to ${VERSION}"
   git tag "v${VERSION}"
@@ -181,7 +181,7 @@ run = ["""
 [tasks."bump:major"]
 run = ["""
   uv version --bump major
-  VERSION=$(uv version | awk '{print $2}')
+  VERSION=$(uv version --short --no-color)
   git add pyproject.toml uv.lock
   git commit -m "chore: bump version to ${VERSION}"
   git tag "v${VERSION}"
