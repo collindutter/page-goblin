@@ -266,6 +266,7 @@ Operational docs live in `docs/`:
 | `deploy-troubleshooting.md` | **A deploy failed.** Start here - triage runbook, decision table, and incident log |
 | `prod-database-access.md` | **Cannot reach prod Postgres / prod SSH times out.** Access chain, SSH tunnel for TablePlus, why 5432 stays closed |
 | `incidents/` | **Historical write-ups, one file per incident.** Read `incidents/README.md` for the index. History, not triage - start from a runbook above when something is broken now |
+| `datastar-stale-form-state.md` | **A form field still shows or still submits a value the user already cleared.** Datastar patches the DOM instead of reloading, so file inputs keep their selection and silently re-upload on a later save. Includes the audit of every file input in the project |
 | `database_model.md` | Data model overview |
 | `load-testing.md` | Load testing setup |
 | `post-migration.md` / `squash-migrations.md` | Migration workflows |

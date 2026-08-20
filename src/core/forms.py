@@ -1883,7 +1883,19 @@ class UserFeedbackForm(forms.Form):
         label="Screenshot (optional)",
         help_text="Max 10MB, PNG/JPEG only.",
         error_messages={"invalid_image": "Please upload a valid image file."},
-        widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg"}),
+        widget=forms.FileInput(
+            attrs={
+                "accept": "image/png,image/jpeg",
+                # The view returns a fresh empty form so another piece of feedback can be
+                # submitted, but Datastar patches that in rather than reloading, and a
+                # <input type="file"> keeps its selection across a patch. Without this,
+                # the next submission silently re-attaches the previous screenshot. Same
+                # defect as issue #209; see docs/datastar-stale-form-state.md.
+                "data-on:datastar-fetch": (
+                    "evt.detail.type === 'finished' && evt.detail.el === el.closest('form') && (el.value = '')"
+                ),
+            }
+        ),
     )
 
     def clean_screenshot(self) -> UploadedFile | None:
