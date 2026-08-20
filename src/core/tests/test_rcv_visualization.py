@@ -20,6 +20,13 @@ EXPECTED_BORDA_POINTS_WINNER = 10  # 4 + 3 + 3 (1st + two 2nd places)
 EXPECTED_BORDA_POINTS_SECOND = 7  # 4 + 3 (1st + one 2nd place)
 EXPECTED_MULTI_ROUND_COUNT = 2
 EXPECTED_STANDARD_LEADER_VOTES = 2
+EXPECTED_THREE_ROUND_COUNT = 3
+EXPECTED_THREE_ROUND_TOTAL_BALLOTS = 9
+EXPECTED_THREE_ROUND_EXHAUSTED_BALLOTS = 2
+EXPECTED_THREE_ROUND_FINAL_VOTES = 7
+EXPECTED_THREE_ROUND_FINAL_PERCENTAGE = 100.0
+EXPECTED_CENTER_SQUEEZE_ROUND1_B_VOTES = 3
+EXPECTED_CENTER_SQUEEZE_FINAL_B_VOTES = 5
 
 
 @pytest.fixture
@@ -117,6 +124,36 @@ def _create_test_user(username: str, poll: BookClubPoll, admin_user: User) -> Us
 def _create_additional_users(poll: BookClubPoll, admin_user: User, count: int) -> list[User]:
     """Create multiple test users and add them to the poll's book club."""
     return [_create_test_user(f"user{i}", poll, admin_user) for i in range(3, 3 + count)]
+
+
+def _cast_three_round_exhaustion_votes(
+    poll: BookClubPoll,
+    option_a: BookClubPollOption,
+    option_b: BookClubPollOption,
+    option_c: BookClubPollOption,
+    user: User,
+    other_user: User,
+) -> None:
+    """Cast 9 ballots producing a deterministic, non-tied 3-round RCV outcome.
+
+    Round 1: A=4, B=3, C=2 first-choice votes (no majority) -> C is eliminated. C's 2
+    voters ranked only C, so they're exhausted rather than transferring.
+    Round 2: only A and B remain. A=4, B=3 (the 2 exhausted ballots don't count) - still
+    no majority of the 9 total ballots -> B is eliminated. B's 3 voters ranked A second,
+    so they transfer to A.
+    Round 3: only A remains, so it's declared the winner automatically. Its active-vote
+    count (7) is every ballot that ever ranked A at all: the 4 direct A voters plus the 3
+    transferred former-B voters. The 2 C-only voters never ranked A, so they stay
+    exhausted - giving a final round whose active-vote total (7) differs from both the
+    total ballots (9) and from round 1's tallies.
+    """
+    users = [user, other_user, *_create_additional_users(poll, user, 7)]
+    for voter in users[0:4]:
+        poll.votes.create_vote(poll, voter, {option_a.id: 1})
+    for voter in users[4:7]:
+        poll.votes.create_vote(poll, voter, {option_b.id: 1, option_a.id: 2})
+    for voter in users[7:9]:
+        poll.votes.create_vote(poll, voter, {option_c.id: 1})
 
 
 @pytest.mark.django_db
@@ -432,7 +469,14 @@ class TestPollDetailViewRCVData:
         assert response.context.get("rcv_rounds_data") is None
 
     def test_no_rcv_data_for_active_poll(self, client, user, book_club):
-        """Test that active polls don't get rcv_rounds_data."""
+        """Test that active polls don't get rcv_rounds_data.
+
+        This poll gets a real vote cast on it while still open, so
+        `calculate_ranked_choice_rounds()` would return real data if it were called -
+        without a vote, that call would return None anyway on account of having no votes,
+        and this test wouldn't be exercising the `is_closed()` guard in
+        `_get_rcv_result_and_rounds_data` at all.
+        """
         poll = BookClubPoll.objects.create_poll(
             book_club=book_club,
             owned_by_user=user,
@@ -441,8 +485,11 @@ class TestPollDetailViewRCVData:
             poll_closes_at=timezone.now() + timedelta(days=1),
             title="Active RCV Poll",
         )
+        poll.status = BookClubPoll.Status.ACTIVE
+        poll.save()
         book = Book.objects.create(title="Test Book", author="Test Author")
-        BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
+        option = BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
+        poll.votes.create_vote(poll, user, {option.id: 1})
 
         client.force_login(user)
         url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
@@ -506,6 +553,159 @@ class TestOptionStatsRCVOrdering:
         assert option_stats[0]["is_winner"] is True
         assert option_stats[1]["option"].id == option_a.id
         assert option_stats[1]["is_winner"] is False
+
+    def test_multi_round_finishing_order_sorts_earliest_eliminated_last(
+        self, client, user, other_user, book_club, poll_with_three_options, other_membership
+    ):
+        """The earliest-eliminated option must sort last, not by option_index or elimination order.
+
+        `_calculate_rcv_finishing_order` places the winner first, then everyone else in
+        REVERSE elimination order. Deleting the `reversed()` call there would put the
+        round-1-eliminated option ahead of the round-2-eliminated one. This scenario
+        eliminates a different option in each of two rounds before the third option wins
+        outright, so forward vs. reverse elimination order produce different, non-tied
+        row orders - unlike a 2-option poll, where winner + one loser can't distinguish
+        the two.
+        """
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_three_options
+        option_a, option_b, option_c = list(poll.options.order_by("option_index"))
+        _cast_three_round_exhaustion_votes(poll, option_a, option_b, option_c, user, other_user)
+
+        _close_poll(poll)
+
+        rcv_result = poll.calculate_ranked_choice_rounds()
+        assert rcv_result is not None
+        assert rcv_result.winner_option_id == option_a.id
+        assert len(rcv_result.rounds) == EXPECTED_THREE_ROUND_COUNT
+        assert rcv_result.rounds[0].eliminated_option_id == option_c.id
+        assert rcv_result.rounds[1].eliminated_option_id == option_b.id
+
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        option_stats = response.context["option_stats"]
+        assert option_stats[0]["option"].id == option_a.id
+        assert option_stats[0]["is_winner"] is True
+        # option_b was eliminated in round 2 (last eliminated) - finishes 2nd.
+        assert option_stats[1]["option"].id == option_b.id
+        # option_c was eliminated in round 1 (eliminated earliest) - finishes last.
+        assert option_stats[2]["option"].id == option_c.id
+
+    def test_final_votes_reflect_final_round_not_first_round(
+        self, client, user, other_user, book_club, poll_with_three_options, other_membership
+    ):
+        """final_votes must come from the final round's tally, not round 1's.
+
+        Center-squeeze scenario (same ballots as
+        TestWinnerRationale.test_multi_round_win_names_the_deciding_round): option_b
+        trails in round 1 with 3 votes but picks up option_c's transferred votes and wins
+        round 2 outright with 5. Reading `rounds[0]` instead of `rounds[-1]` would report
+        the wrong, round-1 number here.
+        """
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_three_options
+        option_a, option_b, option_c = list(poll.options.order_by("option_index"))
+
+        users = [user, other_user, *_create_additional_users(poll, user, 7)]
+        for voter in users[0:4]:
+            poll.votes.create_vote(poll, voter, {option_a.id: 1, option_c.id: 2})
+        for voter in users[4:7]:
+            poll.votes.create_vote(poll, voter, {option_b.id: 1, option_a.id: 2})
+        for voter in users[7:9]:
+            poll.votes.create_vote(poll, voter, {option_c.id: 1, option_b.id: 2})
+
+        _close_poll(poll)
+
+        rcv_result = poll.calculate_ranked_choice_rounds()
+        assert rcv_result is not None
+        assert rcv_result.winner_option_id == option_b.id
+        assert len(rcv_result.rounds) == EXPECTED_MULTI_ROUND_COUNT
+        round1 = rcv_result.rounds[0]
+        final_round = rcv_result.rounds[-1]
+        assert round1.vote_counts[option_b.id] == EXPECTED_CENTER_SQUEEZE_ROUND1_B_VOTES
+        assert final_round.vote_counts[option_b.id] == EXPECTED_CENTER_SQUEEZE_FINAL_B_VOTES
+        # Round 1 and the final round must actually disagree, or this test proves nothing.
+        assert round1.vote_counts[option_b.id] != final_round.vote_counts[option_b.id]
+
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        option_stats = response.context["option_stats"]
+        stats_by_id = {s["option"].id: s for s in option_stats}
+        assert stats_by_id[option_b.id]["final_votes"] == EXPECTED_CENTER_SQUEEZE_FINAL_B_VOTES
+
+    def test_final_percentage_denominator_excludes_exhausted_ballots(
+        self, client, user, other_user, book_club, poll_with_three_options, other_membership
+    ):
+        """final_percentage must divide by the final round's active votes, not total votes cast.
+
+        2 of the 9 ballots in this scenario only rank the option eliminated in round 1
+        and have no next choice, so they're exhausted by the final round:
+        final_round_total_active_votes (7) differs from total_votes (9). Dividing by
+        total_votes instead would silently produce a different, wrong percentage.
+        """
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_three_options
+        option_a, option_b, option_c = list(poll.options.order_by("option_index"))
+        _cast_three_round_exhaustion_votes(poll, option_a, option_b, option_c, user, other_user)
+
+        _close_poll(poll)
+
+        rcv_result = poll.calculate_ranked_choice_rounds()
+        assert rcv_result is not None
+        assert rcv_result.total_ballots == EXPECTED_THREE_ROUND_TOTAL_BALLOTS
+        assert rcv_result.exhausted_ballots == EXPECTED_THREE_ROUND_EXHAUSTED_BALLOTS
+        final_round = rcv_result.rounds[-1]
+        assert final_round.total_active_votes == EXPECTED_THREE_ROUND_FINAL_VOTES
+        # Confirm the two possible denominators actually differ, or this test proves nothing.
+        assert final_round.total_active_votes != rcv_result.total_ballots
+
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        option_stats = response.context["option_stats"]
+        stats_by_id = {s["option"].id: s for s in option_stats}
+        winner_stats = stats_by_id[option_a.id]
+        assert winner_stats["final_votes"] == EXPECTED_THREE_ROUND_FINAL_VOTES
+        assert winner_stats["final_percentage"] == EXPECTED_THREE_ROUND_FINAL_PERCENTAGE
+
+    def test_eliminated_rcv_option_has_none_not_zero_final_stats(
+        self, client, user, other_user, book_club, poll_with_three_options, other_membership
+    ):
+        """An option eliminated before the final round gets None, not 0, for final stats.
+
+        None renders as an em-dash in the template; 0 is a legitimate (falsy) vote count
+        for an option that IS in the final round. Asserting `is None` here (rather than a
+        falsy check) is what catches a mutation that defaults these fields to 0 instead of
+        None - 0 would pass a falsy assertion just as well as None does.
+        """
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_three_options
+        option_a, option_b, option_c = list(poll.options.order_by("option_index"))
+        _cast_three_round_exhaustion_votes(poll, option_a, option_b, option_c, user, other_user)
+
+        _close_poll(poll)
+
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        option_stats = response.context["option_stats"]
+        stats_by_id = {s["option"].id: s for s in option_stats}
+        # option_b (eliminated round 2) and option_c (eliminated round 1) never appear in
+        # the final round's vote_counts, so both must be None, not 0.
+        assert stats_by_id[option_b.id]["final_votes"] is None
+        assert stats_by_id[option_b.id]["final_percentage"] is None
+        assert stats_by_id[option_c.id]["final_votes"] is None
+        assert stats_by_id[option_c.id]["final_percentage"] is None
 
 
 @pytest.mark.django_db
@@ -626,7 +826,15 @@ class TestOptionStatsStandardPoll:
     """Tests that single-choice (standard) polls are unaffected by the RCV table changes."""
 
     def test_standard_poll_option_stats_unaffected(self, client, user, other_user, book_club):
-        """Standard polls keep their existing sort order and get no RCV-only fields."""
+        """Standard polls keep their existing sort order and get no RCV-only fields.
+
+        The higher-vote option here (option_y, 2 votes) deliberately has the HIGHER
+        option_index. If vote-count order and option_index order instead coincided (as
+        they used to, with the leader at the lower index), a mutation that collapses the
+        sort to plain option_index order would produce an identical-looking result and
+        this test wouldn't catch it. With them disagreeing, a broken sort puts option_x
+        (1 vote, lower index) first instead of option_y.
+        """
         poll = BookClubPoll.objects.create_poll(
             book_club=book_club,
             owned_by_user=user,
@@ -644,9 +852,9 @@ class TestOptionStatsStandardPoll:
 
         third_user = _create_test_user("third", poll, user)
 
-        poll.votes.create_vote(poll, user, {option_x.id: 1})
-        poll.votes.create_vote(poll, other_user, {option_x.id: 1})
-        poll.votes.create_vote(poll, third_user, {option_y.id: 1})
+        poll.votes.create_vote(poll, user, {option_y.id: 1})
+        poll.votes.create_vote(poll, other_user, {option_y.id: 1})
+        poll.votes.create_vote(poll, third_user, {option_x.id: 1})
 
         _close_poll(poll)
 
@@ -659,11 +867,11 @@ class TestOptionStatsStandardPoll:
         assert response.context.get("winner_rationale") is None
 
         option_stats = response.context["option_stats"]
-        assert option_stats[0]["option"].id == option_x.id
+        assert option_stats[0]["option"].id == option_y.id
         assert option_stats[0]["first_choice_votes"] == EXPECTED_STANDARD_LEADER_VOTES
         assert option_stats[0]["final_votes"] is None
         assert option_stats[0]["final_percentage"] is None
-        assert option_stats[1]["option"].id == option_y.id
+        assert option_stats[1]["option"].id == option_x.id
 
         content = response.content.decode()
         assert "Round 1" not in content
