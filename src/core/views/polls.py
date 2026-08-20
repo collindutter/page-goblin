@@ -1083,17 +1083,71 @@ def add_poll_option_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID
     return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
 
-def _calculate_option_statistics(poll: BookClubPoll, winner: BookClubPollOption | None, total_votes: int) -> list[dict]:
-    """Calculate comprehensive vote statistics for all poll options.
+def _calculate_rcv_finishing_order(rcv_result: RCVResult) -> dict[UUID, int]:
+    """Derive each option's RCV finishing position from the round-by-round result.
+
+    The winner finishes 1st. Everyone else finishes in REVERSE elimination order: the
+    last option eliminated finished 2nd, the second-to-last finished 3rd, and so on. An
+    option that never appears in any round (shouldn't normally happen, since every poll
+    option is a candidate from round 1) is left out here; callers should place it last.
 
     Args:
-        poll: The poll to calculate statistics for
-        winner: The winning option (if any)
-        total_votes: Total number of votes cast
+        rcv_result: The poll's RCV round-by-round result.
 
     Returns:
-        List of dictionaries containing option statistics, sorted by first choice votes
+        Dict mapping option id to 0-based finishing position (0 = winner).
     """
+    finishing_order: dict[UUID, int] = {}
+    position = 0
+    if rcv_result.winner_option_id:
+        finishing_order[rcv_result.winner_option_id] = position
+        position += 1
+    for round_result in reversed(rcv_result.rounds):
+        if round_result.eliminated_option_id and round_result.eliminated_option_id not in finishing_order:
+            finishing_order[round_result.eliminated_option_id] = position
+            position += 1
+    return finishing_order
+
+
+def _calculate_option_statistics(
+    poll: BookClubPoll,
+    winner: BookClubPollOption | None,
+    total_votes: int,
+    rcv_result: RCVResult | None = None,
+) -> list[dict]:
+    """Calculate comprehensive vote statistics for all poll options.
+
+    For ranked-choice polls, options are ordered by RCV finishing order (winner first,
+    then reverse elimination order) rather than first-choice votes, since first-choice
+    votes do not determine an RCV winner and can tie across the top options. Each option
+    also gets its final-round vote count/percentage (None for options eliminated before
+    the deciding round).
+
+    For standard (single-choice) polls, behavior is unchanged: sorted by first-choice
+    votes descending, then by option_index.
+
+    Args:
+        poll: The poll to calculate statistics for.
+        winner: The winning option (if any).
+        total_votes: Total number of votes cast.
+        rcv_result: The poll's RCV round-by-round result. Required to compute
+            RCV-specific ordering and final-round figures; ignored for standard polls.
+
+    Returns:
+        List of dictionaries containing option statistics, ordered as described above.
+    """
+    is_ranked_choice = poll.voting_type == BookClubPoll.VotingType.RANKED_CHOICE and rcv_result is not None
+
+    finishing_order: dict[UUID, int] = {}
+    final_round_votes: dict[UUID, int] = {}
+    final_round_total_active_votes = 0
+    if is_ranked_choice and rcv_result:
+        finishing_order = _calculate_rcv_finishing_order(rcv_result)
+        if rcv_result.rounds:
+            final_round = rcv_result.rounds[-1]
+            final_round_votes = dict(final_round.vote_counts)
+            final_round_total_active_votes = final_round.total_active_votes
+
     option_stats = []
 
     for option in poll.options.all():
@@ -1107,6 +1161,14 @@ def _calculate_option_statistics(poll: BookClubPoll, winner: BookClubPollOption 
         # Total mentions (any rank)
         total_mentions = sum(len(voters) for voters in vote_breakdown.values())
 
+        final_votes = None
+        final_percentage = None
+        if is_ranked_choice and option.id in final_round_votes:
+            final_votes = final_round_votes[option.id]
+            final_percentage = (
+                (final_votes / final_round_total_active_votes * 100) if final_round_total_active_votes > 0 else 0
+            )
+
         option_stats.append(
             {
                 "option": option,
@@ -1115,11 +1177,23 @@ def _calculate_option_statistics(poll: BookClubPoll, winner: BookClubPollOption 
                 "total_mentions": total_mentions,
                 "vote_breakdown": vote_breakdown,
                 "is_winner": winner and option.id == winner.id,
+                "final_votes": final_votes,
+                "final_percentage": final_percentage,
             }
         )
 
-    # Sort by first choice votes descending, then by option_index
-    option_stats.sort(key=lambda x: (-x["first_choice_votes"], x["option"].option_index))
+    if is_ranked_choice:
+        # Sort by RCV finishing order. Any option missing from the RCV data (shouldn't
+        # normally happen) sorts last, ordered by option_index.
+        option_stats.sort(
+            key=lambda x: (
+                finishing_order.get(x["option"].id, len(finishing_order)),
+                x["option"].option_index,
+            )
+        )
+    else:
+        # Sort by first choice votes descending, then by option_index
+        option_stats.sort(key=lambda x: (-x["first_choice_votes"], x["option"].option_index))
 
     return option_stats
 
@@ -1269,14 +1343,91 @@ def _extract_voter_ids(rcv_result: RCVResult) -> set:
     return voter_ids
 
 
-def _get_rcv_rounds_data(poll: BookClubPoll) -> dict | None:
-    """Get RCV round-by-round data for closed ranked-choice polls."""
+def _get_rcv_result_and_rounds_data(poll: BookClubPoll) -> tuple[RCVResult | None, dict | None]:
+    """Calculate RCV results for closed ranked-choice polls, once, for reuse.
+
+    Both the winner and the option statistics table need the same RCV result (the
+    winner and the table's sort order/final-round figures must agree with each other
+    and with the round-by-round visualization), so this is computed here a single time
+    instead of once per consumer.
+
+    Args:
+        poll: The poll to calculate RCV results for.
+
+    Returns:
+        A tuple of (raw RCVResult, template-friendly rounds data). Both are None unless
+        the poll is closed, ranked-choice, and has votes.
+    """
     if not poll.is_closed() or poll.voting_type != BookClubPoll.VotingType.RANKED_CHOICE:
-        return None
+        return None, None
     rcv_result = poll.calculate_ranked_choice_rounds()
     if not rcv_result:
+        return None, None
+    return rcv_result, _build_rcv_template_data(poll, rcv_result)
+
+
+def _determine_winner(poll: BookClubPoll, rcv_result: RCVResult | None) -> BookClubPollOption | None:
+    """Determine a closed poll's winning option.
+
+    For ranked-choice polls, the winner is derived from the given RCV result rather than
+    a separate call to `poll.calculate_winner()`, so it always agrees with the option
+    statistics table and round-by-round breakdown, which are built from that same result.
+
+    Args:
+        poll: The closed poll to determine a winner for.
+        rcv_result: The poll's RCV round-by-round result (ranked-choice polls only; unused
+            for standard polls).
+
+    Returns:
+        The winning option, or None if there were no votes.
+    """
+    if poll.voting_type != BookClubPoll.VotingType.RANKED_CHOICE:
+        return poll.calculate_winner()
+    if not rcv_result or not rcv_result.winner_option_id:
         return None
-    return _build_rcv_template_data(poll, rcv_result)
+    return next((option for option in poll.options.all() if option.id == rcv_result.winner_option_id), None)
+
+
+def _build_winner_rationale(rcv_rounds_data: dict | None, winner: BookClubPollOption | None) -> dict | None:
+    """Build a short explanation of how the ranked-choice winner won, for the winner card.
+
+    Omitted entirely for a straight first-round majority win (a single round, no
+    tie-break) - that outcome doesn't need explaining. Otherwise describes which round
+    decided it, and appends the existing tie-break explanation when that round was a
+    tie-break.
+
+    Args:
+        rcv_rounds_data: Template-friendly RCV round data, or None for non-RCV/open polls.
+        winner: The poll's winning option, or None.
+
+    Returns:
+        A dict with round_number, total_rounds, is_tie_break, and tie_break_context, or
+        None if no rationale is warranted.
+    """
+    if not rcv_rounds_data or not winner:
+        return None
+
+    deciding_round = next(
+        (
+            round_data
+            for round_data in rcv_rounds_data["rounds"]
+            if round_data["winner_option"] and round_data["winner_option"].id == winner.id
+        ),
+        None,
+    )
+    if not deciding_round:
+        return None
+
+    total_rounds = rcv_rounds_data["total_rounds"]
+    if total_rounds == 1 and not deciding_round["is_tie_break"]:
+        return None
+
+    return {
+        "round_number": deciding_round["round_number"],
+        "total_rounds": total_rounds,
+        "is_tie_break": deciding_round["is_tie_break"],
+        "tie_break_context": deciding_round["tie_break_context"],
+    }
 
 
 def _get_suggester_membership(winner: BookClubPollOption | None, book_club: BookClub) -> BookClubMembership | None:
@@ -1346,8 +1497,15 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # Get ranked options if user has voted
     user_ranked_options = user_vote.get_ranked_options() if user_vote else []
 
-    # Calculate winner if poll is closed
-    winner = poll.calculate_winner() if poll.is_closed() else None
+    # Calculate RCV round-by-round data once (ranked-choice, closed polls only) and reuse
+    # it below for both the winner and the option statistics table, instead of running
+    # the RCV algorithm twice.
+    rcv_result, rcv_rounds_data = _get_rcv_result_and_rounds_data(poll)
+
+    # Calculate winner if poll is closed. For ranked-choice polls, derive the winner from
+    # that same RCV result so the trophy, the table's sort order, and the round-by-round
+    # breakdown always agree with each other.
+    winner = _determine_winner(poll, rcv_result) if poll.is_closed() else None
 
     # Get suggester membership for promotion UI (only admins can promote)
     suggester_membership = _get_suggester_membership(winner, book_club)
@@ -1379,10 +1537,10 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
         if total_votes is None:
             total_votes = poll.votes.count()
 
-        option_stats = _calculate_option_statistics(poll, winner, total_votes)
+        option_stats = _calculate_option_statistics(poll, winner, total_votes, rcv_result)
 
-    # Calculate RCV round-by-round data for visualization (ranked-choice polls only)
-    rcv_rounds_data = _get_rcv_rounds_data(poll)
+    # Explain HOW the ranked-choice winner won, for display on the winner card.
+    winner_rationale = _build_winner_rationale(rcv_rounds_data, winner)
 
     # Check voting eligibility
     # Type assertion: we know user is User since @login_required
@@ -1472,6 +1630,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "suggestions_with_forms": suggestions_with_forms,
             "option_stats": option_stats,
             "rcv_rounds_data": rcv_rounds_data,
+            "winner_rationale": winner_rationale,
             "book_pending_rating_closure": book_club.get_book_pending_rating_closure(),
             "suggester_membership": suggester_membership,
         },

@@ -47,6 +47,14 @@
                         {% if winner.added_by_user %}
                             <p class="text-sm opacity-70">Suggested by {{ winner.added_by_user.username }}</p>
                         {% endif %}
+                        {% if winner_rationale %}
+                            <p class="mt-1 text-sm opacity-70">
+                                Won in round {{ winner_rationale.round_number }} of {{ winner_rationale.total_rounds }}
+                                {% if winner_rationale.is_tie_break and winner_rationale.tie_break_context %}
+                                    &middot; {{ winner_rationale.tie_break_context }}
+                                {% endif %}
+                            </p>
+                        {% endif %}
                     </div>
                     {# External Link #}
                     {% if winner.book.url %}
@@ -115,7 +123,12 @@
                             <tr>
                                 <th>Book</th>
                                 <th class="text-center">Suggested By</th>
-                                <th class="text-center">1st Choice Votes</th>
+                                {% if poll.voting_type == "ranked_choice" %}
+                                    <th class="text-center">Round 1</th>
+                                    <th class="text-center">Final</th>
+                                {% else %}
+                                    <th class="text-center">Votes</th>
+                                {% endif %}
                                 <th class="text-center">%</th>
                                 {% if poll.voting_type == "ranked_choice" %}<th class="text-center">Total Mentions</th>{% endif %}
                                 <th></th>
@@ -145,10 +158,27 @@
                                     <td class="text-center">
                                         <span class="font-semibold">{{ stat.first_choice_votes }}</span>
                                     </td>
+                                    {% if poll.voting_type == "ranked_choice" %}
+                                        <td class="text-center">
+                                            {% if stat.final_votes is not None %}
+                                                <span class="{% if stat.is_winner %}font-semibold text-success{% endif %}">{{ stat.final_votes }}</span>
+                                            {% else %}
+                                                <span class="opacity-50">&mdash;</span>
+                                            {% endif %}
+                                        </td>
+                                    {% endif %}
                                     <td class="text-center">
-                                        <span class="{% if stat.is_winner %}font-semibold text-success{% endif %}">
-                                            {{ stat.first_choice_percentage|floatformat:1 }}%
-                                        </span>
+                                        {% if poll.voting_type == "ranked_choice" %}
+                                            {% if stat.final_percentage is not None %}
+                                                <span class="{% if stat.is_winner %}font-semibold text-success{% endif %}">{{ stat.final_percentage|floatformat:1 }}%</span>
+                                            {% else %}
+                                                <span class="opacity-50">&mdash;</span>
+                                            {% endif %}
+                                        {% else %}
+                                            <span class="{% if stat.is_winner %}font-semibold text-success{% endif %}">
+                                                {{ stat.first_choice_percentage|floatformat:1 }}%
+                                            </span>
+                                        {% endif %}
                                     </td>
                                     {% if poll.voting_type == "ranked_choice" %}<td class="text-center">{{ stat.total_mentions }}</td>{% endif %}
                                     <td class="text-center">
@@ -164,7 +194,7 @@
                                 {# Voter details row (collapsed by default) #}
                                 {% if stat.vote_breakdown %}
                                     <tr id="voters-{{ stat.option.id }}" class="hidden">
-                                        <td colspan="{% if poll.voting_type == 'ranked_choice' %}6{% else %}5{% endif %}"
+                                        <td colspan="{% if poll.voting_type == 'ranked_choice' %}7{% else %}5{% endif %}"
                                             class="bg-base-200">
                                             <div class="flex flex-col gap-2 py-2">
                                                 {% for rank, voters in stat.vote_breakdown.items %}
@@ -213,7 +243,7 @@
                 {# Interactive RCV Visualization #}
                 {% if rcv_rounds_data and rcv_rounds_data.total_rounds >= 1 %}
                     <div class="flex flex-col gap-3"
-                         data-signals="{rcvExpanded: false, currentRound: 0}">
+                         data-signals="{rcvExpanded: true, currentRound: {{ rcv_rounds_data.total_rounds }}}">
                         {# Expandable Header #}
                         <button type="button"
                                 class="flex gap-2 justify-between items-center p-4 w-full rounded-lg transition-colors bg-base-200 hover:bg-base-300"

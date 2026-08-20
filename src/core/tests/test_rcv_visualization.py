@@ -18,6 +18,8 @@ MIN_ROUNDS_FOR_ELIMINATION = 2
 # Borda points for 4-book poll: 1st=4, 2nd=3, 3rd=2, 4th=1
 EXPECTED_BORDA_POINTS_WINNER = 10  # 4 + 3 + 3 (1st + two 2nd places)
 EXPECTED_BORDA_POINTS_SECOND = 7  # 4 + 3 (1st + one 2nd place)
+EXPECTED_MULTI_ROUND_COUNT = 2
+EXPECTED_STANDARD_LEADER_VOTES = 2
 
 
 @pytest.fixture
@@ -47,6 +49,44 @@ def books_for_poll():
 def poll_with_four_options(active_rcv_poll, books_for_poll, user):
     """An active poll with 4 book options (can be closed after adding votes)."""
     for i, book in enumerate(books_for_poll):
+        BookClubPollOption.objects.create(
+            poll=active_rcv_poll,
+            book=book,
+            option_index=i + 1,
+            added_by_user=user,
+        )
+    return active_rcv_poll
+
+
+@pytest.fixture
+def two_books_for_poll():
+    """Create 2 books for poll options (for clean, deterministic tie-break scenarios)."""
+    return [Book.objects.create(title=f"Tie Book {i}", author=f"Author {i}") for i in range(1, 3)]
+
+
+@pytest.fixture
+def poll_with_two_options(active_rcv_poll, two_books_for_poll, user):
+    """An active poll with 2 book options, for tie-break-only scenarios."""
+    for i, book in enumerate(two_books_for_poll):
+        BookClubPollOption.objects.create(
+            poll=active_rcv_poll,
+            book=book,
+            option_index=i + 1,
+            added_by_user=user,
+        )
+    return active_rcv_poll
+
+
+@pytest.fixture
+def three_books_for_poll():
+    """Create 3 books for poll options (for deterministic multi-round scenarios)."""
+    return [Book.objects.create(title=f"Three-Way Book {i}", author=f"Author {i}") for i in range(1, 4)]
+
+
+@pytest.fixture
+def poll_with_three_options(active_rcv_poll, three_books_for_poll, user):
+    """An active poll with 3 book options, for deterministic multi-round scenarios."""
+    for i, book in enumerate(three_books_for_poll):
         BookClubPollOption.objects.create(
             poll=active_rcv_poll,
             book=book,
@@ -410,3 +450,221 @@ class TestPollDetailViewRCVData:
 
         assert response.status_code == HTTPStatus.OK
         assert response.context.get("rcv_rounds_data") is None
+
+
+@pytest.mark.django_db
+class TestOptionStatsRCVOrdering:
+    """Regression tests for issue #463: option_stats must sort by RCV finishing order.
+
+    Sorting by first-choice votes is wrong for RCV, because first-choice votes don't
+    determine the winner - the winner can lose on first choices and still win the runoff,
+    and a tie on first-choice votes says nothing about who the tie-break actually picked.
+    """
+
+    def test_winner_is_first_despite_tied_first_choice_votes(
+        self, client, user, other_user, book_club, poll_with_two_options, other_membership
+    ):
+        """A first-choice tie must not put the non-winner on top of the results table.
+
+        The old sort was `(-first_choice_votes, option_index)`, so a tie on first-choice
+        votes fell back to option_index - independent of who the RCV algorithm (with its
+        Borda tiebreak) actually declared the winner. These ballots tie the two options
+        2-2 on first choice, but Borda points make the HIGHER-option_index book the
+        winner; the old sort would have put the lower-index loser in row 1 instead.
+        """
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_two_options
+        option_a, option_b = list(poll.options.order_by("option_index"))
+
+        third_user = _create_test_user("third", poll, user)
+        fourth_user = _create_test_user("fourth", poll, user)
+
+        # First-choice votes: option_a=2 (user, other_user), option_b=2 (third, fourth) -
+        # a straight tie, so round 1 goes to the "all remaining tied" Borda tiebreak.
+        poll.votes.create_vote(poll, user, {option_a.id: 1, option_b.id: 2})
+        poll.votes.create_vote(poll, other_user, {option_a.id: 1, option_b.id: 2})
+        poll.votes.create_vote(poll, third_user, {option_b.id: 1, option_a.id: 2})
+        poll.votes.create_vote(poll, fourth_user, {option_b.id: 1})
+
+        # With 2 options in the poll, Borda points are 2 for a 1st choice and 1 for a 2nd
+        # choice. That gives option_a 5 total points and option_b 6, so option_b wins the
+        # tie despite the tied first-choice counts.
+        _close_poll(poll)
+
+        rcv_result = poll.calculate_ranked_choice_rounds()
+        assert rcv_result is not None
+        assert rcv_result.winner_option_id == option_b.id
+        assert rcv_result.rounds[0].is_tie_break is True
+
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        option_stats = response.context["option_stats"]
+        assert option_stats[0]["option"].id == option_b.id
+        assert option_stats[0]["is_winner"] is True
+        assert option_stats[1]["option"].id == option_a.id
+        assert option_stats[1]["is_winner"] is False
+
+
+@pytest.mark.django_db
+class TestWinnerRationale:
+    """Tests for the winner_rationale context built for the poll detail winner card."""
+
+    def test_outright_first_round_win_has_no_rationale(
+        self, client, user, other_user, book_club, poll_with_four_options, other_membership
+    ):
+        """A plain 1-round majority win needs no explanation, so rationale is omitted."""
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_four_options
+        options = list(poll.options.order_by("option_index"))
+        third_user = _create_test_user("third", poll, user)
+
+        # user and other_user vote for option 1 (majority), third_user votes elsewhere.
+        poll.votes.create_vote(poll, user, {options[0].id: 1, options[1].id: 2})
+        poll.votes.create_vote(poll, other_user, {options[0].id: 1, options[2].id: 2})
+        poll.votes.create_vote(poll, third_user, {options[1].id: 1, options[0].id: 2})
+
+        _close_poll(poll)
+
+        rcv_result = poll.calculate_ranked_choice_rounds()
+        assert rcv_result is not None
+        assert len(rcv_result.rounds) == 1
+        assert rcv_result.rounds[0].is_tie_break is False
+
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        assert response.context["winner_rationale"] is None
+
+    def test_multi_round_win_names_the_deciding_round(
+        self, client, user, other_user, book_club, poll_with_three_options, other_membership
+    ):
+        """A win that takes multiple rounds should say which round decided it.
+
+        Center-squeeze scenario: option A leads on first choices but never gets a
+        majority; C is eliminated and its votes transfer to B, who then wins the
+        majority in round 2 - a genuine comeback the round-1 leader "lost".
+        """
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_three_options
+        option_a, option_b, option_c = list(poll.options.order_by("option_index"))
+
+        users = [user, other_user, *_create_additional_users(poll, user, 7)]
+
+        # option_a: 4 first-choice votes, 2nd choice -> option_c
+        for voter in users[0:4]:
+            poll.votes.create_vote(poll, voter, {option_a.id: 1, option_c.id: 2})
+        # option_b: 3 first-choice votes, 2nd choice -> option_a
+        for voter in users[4:7]:
+            poll.votes.create_vote(poll, voter, {option_b.id: 1, option_a.id: 2})
+        # option_c: 2 first-choice votes, 2nd choice -> option_b
+        for voter in users[7:9]:
+            poll.votes.create_vote(poll, voter, {option_c.id: 1, option_b.id: 2})
+
+        _close_poll(poll)
+
+        rcv_result = poll.calculate_ranked_choice_rounds()
+        assert rcv_result is not None
+        assert rcv_result.winner_option_id == option_b.id
+        assert len(rcv_result.rounds) == EXPECTED_MULTI_ROUND_COUNT
+        assert rcv_result.rounds[-1].is_tie_break is False
+
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        rationale = response.context["winner_rationale"]
+        assert rationale is not None
+        assert rationale["round_number"] == EXPECTED_MULTI_ROUND_COUNT
+        assert rationale["total_rounds"] == EXPECTED_MULTI_ROUND_COUNT
+        assert rationale["is_tie_break"] is False
+
+    def test_tie_broken_win_includes_tie_break_context(
+        self, client, user, other_user, book_club, poll_with_two_options, other_membership
+    ):
+        """A win decided by tie-break must surface the existing tie_break_context sentence."""
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_two_options
+        option_a, option_b = list(poll.options.order_by("option_index"))
+
+        third_user = _create_test_user("third", poll, user)
+        fourth_user = _create_test_user("fourth", poll, user)
+
+        poll.votes.create_vote(poll, user, {option_a.id: 1, option_b.id: 2})
+        poll.votes.create_vote(poll, other_user, {option_a.id: 1, option_b.id: 2})
+        poll.votes.create_vote(poll, third_user, {option_b.id: 1, option_a.id: 2})
+        poll.votes.create_vote(poll, fourth_user, {option_b.id: 1})
+
+        _close_poll(poll)
+
+        rcv_result = poll.calculate_ranked_choice_rounds()
+        assert rcv_result is not None
+        assert rcv_result.winner_option_id == option_b.id
+        assert len(rcv_result.rounds) == 1
+        assert rcv_result.rounds[0].is_tie_break is True
+
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        rationale = response.context["winner_rationale"]
+        assert rationale is not None
+        assert rationale["round_number"] == 1
+        assert rationale["total_rounds"] == 1
+        assert rationale["is_tie_break"] is True
+        assert rationale["tie_break_context"]
+
+
+@pytest.mark.django_db
+class TestOptionStatsStandardPoll:
+    """Tests that single-choice (standard) polls are unaffected by the RCV table changes."""
+
+    def test_standard_poll_option_stats_unaffected(self, client, user, other_user, book_club):
+        """Standard polls keep their existing sort order and get no RCV-only fields."""
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.STANDARD,
+            poll_opens_at=timezone.now() - timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=1),
+            title="Standard Poll",
+        )
+        poll.status = BookClubPoll.Status.ACTIVE
+        poll.save()
+        book_x = Book.objects.create(title="Book X", author="Author X")
+        book_y = Book.objects.create(title="Book Y", author="Author Y")
+        option_x = BookClubPollOption.objects.create(poll=poll, book=book_x, option_index=1, added_by_user=user)
+        option_y = BookClubPollOption.objects.create(poll=poll, book=book_y, option_index=2, added_by_user=user)
+
+        third_user = _create_test_user("third", poll, user)
+
+        poll.votes.create_vote(poll, user, {option_x.id: 1})
+        poll.votes.create_vote(poll, other_user, {option_x.id: 1})
+        poll.votes.create_vote(poll, third_user, {option_y.id: 1})
+
+        _close_poll(poll)
+
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        assert response.context.get("rcv_rounds_data") is None
+        assert response.context.get("winner_rationale") is None
+
+        option_stats = response.context["option_stats"]
+        assert option_stats[0]["option"].id == option_x.id
+        assert option_stats[0]["first_choice_votes"] == EXPECTED_STANDARD_LEADER_VOTES
+        assert option_stats[0]["final_votes"] is None
+        assert option_stats[0]["final_percentage"] is None
+        assert option_stats[1]["option"].id == option_y.id
+
+        content = response.content.decode()
+        assert "Round 1" not in content
+        assert ">Final<" not in content
