@@ -271,7 +271,18 @@ class BookClubPictureForm(forms.Form):
             "invalid_image": "Please upload a valid image file.",
         },
         widget=forms.FileInput(
-            attrs={"accept": "image/png,image/jpeg", "class": "file-input file-input-bordered w-full"}
+            attrs={
+                "accept": "image/png,image/jpeg",
+                "class": "file-input file-input-bordered w-full",
+                # Datastar's @post({contentType: 'form'}) patches the DOM instead of
+                # reloading the page, so this <input type="file"> survives a submit and
+                # keeps its selected file. Without this, a later, unrelated submit of the
+                # same form would silently re-send (and re-upload) a stale selection. See
+                # issue #209.
+                "data-on:datastar-fetch": (
+                    "evt.detail.type === 'finished' && evt.detail.el === el.closest('form') && (el.value = '')"
+                ),
+            }
         ),
     )
     remove_club_picture = forms.BooleanField(
@@ -1541,7 +1552,18 @@ class UserProfileForm(forms.Form):
             "invalid_image": "Please upload a valid image file.",
         },
         widget=forms.FileInput(
-            attrs={"accept": "image/png,image/jpeg", "class": "file-input file-input-bordered w-full"}
+            attrs={
+                "accept": "image/png,image/jpeg",
+                "class": "file-input file-input-bordered w-full",
+                # Datastar's @post({contentType: 'form'}) patches the DOM instead of
+                # reloading the page, so this <input type="file"> survives a submit and
+                # keeps its selected file. Without this, a later, unrelated submit of the
+                # same form would silently re-send (and re-upload) a stale selection. See
+                # issue #209.
+                "data-on:datastar-fetch": (
+                    "evt.detail.type === 'finished' && evt.detail.el === el.closest('form') && (el.value = '')"
+                ),
+            }
         ),
     )
     remove_profile_picture = forms.BooleanField(
