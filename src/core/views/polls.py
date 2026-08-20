@@ -1370,8 +1370,10 @@ def _determine_winner(poll: BookClubPoll, rcv_result: RCVResult | None) -> BookC
     """Determine a closed poll's winning option.
 
     For ranked-choice polls, the winner is derived from the given RCV result rather than
-    a separate call to `poll.calculate_winner()`, so it always agrees with the option
-    statistics table and round-by-round breakdown, which are built from that same result.
+    a separate call to `poll.calculate_winner()`. `poll.calculate_winner()` would return
+    the same option (it delegates to the same round-by-round algorithm), but reusing the
+    already-computed result avoids running that calculation a second time for the same
+    poll, since the option statistics table and round-by-round breakdown already need it.
 
     Args:
         poll: The closed poll to determine a winner for.

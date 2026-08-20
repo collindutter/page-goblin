@@ -668,3 +668,82 @@ class TestOptionStatsStandardPoll:
         content = response.content.decode()
         assert "Round 1" not in content
         assert ">Final<" not in content
+
+
+@pytest.mark.django_db
+class TestCalculateWinnerAgreesWithRounds:
+    """`calculate_winner()` must agree with `calculate_ranked_choice_rounds()`.
+
+    They used to be two independent instant-runoff implementations with different
+    tie-break rules: `calculate_winner()` broke ties by earliest-added option, while
+    `calculate_ranked_choice_rounds()` (what the poll detail page actually shows) breaks
+    them with Borda points. That let `set_winner_as_current_book()` set a different book
+    as the club's current book than the poll detail page had just declared the winner
+    with a trophy. `calculate_winner()` now delegates to the rounds algorithm, so they
+    can no longer disagree.
+    """
+
+    def test_winner_matches_rounds_result_on_tied_first_choice_votes(
+        self, user, other_user, poll_with_two_options, other_membership
+    ):
+        """Ballots tied 2-2 on first choice, where Borda points pick the higher-index book.
+
+        Same ballot construction as
+        TestOptionStatsRCVOrdering.test_winner_is_first_despite_tied_first_choice_votes:
+        the old earliest-added tie-break would have picked option_a here, but Borda
+        points (and the poll detail page) pick option_b.
+        """
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_two_options
+        option_a, option_b = list(poll.options.order_by("option_index"))
+
+        third_user = _create_test_user("third", poll, user)
+        fourth_user = _create_test_user("fourth", poll, user)
+
+        poll.votes.create_vote(poll, user, {option_a.id: 1, option_b.id: 2})
+        poll.votes.create_vote(poll, other_user, {option_a.id: 1, option_b.id: 2})
+        poll.votes.create_vote(poll, third_user, {option_b.id: 1, option_a.id: 2})
+        poll.votes.create_vote(poll, fourth_user, {option_b.id: 1})
+
+        _close_poll(poll)
+
+        rcv_result = poll.calculate_ranked_choice_rounds()
+        assert rcv_result is not None
+        assert rcv_result.winner_option_id == option_b.id
+
+        winner = poll.calculate_winner()
+        assert winner is not None
+        assert winner.id == rcv_result.winner_option_id
+
+    def test_set_winner_as_current_book_matches_poll_detail_winner(
+        self, client, user, other_user, book_club, poll_with_two_options, other_membership
+    ):
+        """The book set as current must be the same one the poll detail page shows as winner."""
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_two_options
+        option_a, option_b = list(poll.options.order_by("option_index"))
+
+        third_user = _create_test_user("third", poll, user)
+        fourth_user = _create_test_user("fourth", poll, user)
+
+        poll.votes.create_vote(poll, user, {option_a.id: 1, option_b.id: 2})
+        poll.votes.create_vote(poll, other_user, {option_a.id: 1, option_b.id: 2})
+        poll.votes.create_vote(poll, third_user, {option_b.id: 1, option_a.id: 2})
+        poll.votes.create_vote(poll, fourth_user, {option_b.id: 1})
+
+        _close_poll(poll)
+
+        # `user` is the book club admin (see the `book_club` fixture).
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+        assert response.status_code == HTTPStatus.OK
+        displayed_winner = response.context["winner"]
+        assert displayed_winner.id == option_b.id
+
+        winner_option, was_set = poll.set_winner_as_current_book(set_by_user=user)
+        assert was_set is True
+        assert winner_option.id == displayed_winner.id
+
+        book_club.refresh_from_db()
+        assert book_club.current_book_id == displayed_winner.book_id

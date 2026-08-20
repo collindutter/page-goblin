@@ -4279,7 +4279,9 @@ class BookClubPoll(TimestampedModel):
         """Calculate the winning option based on voting type.
 
         For standard voting, returns the option with the most votes.
-        For ranked-choice voting, uses instant-runoff voting algorithm.
+        For ranked-choice voting, delegates to `calculate_ranked_choice_rounds()` so
+        this always agrees with the round-by-round breakdown shown on the poll detail
+        page, including how it breaks ties (Borda points, not earliest-added option).
 
         Returns:
             The winning option, or None if there are no votes or no options.
@@ -4289,7 +4291,11 @@ class BookClubPoll(TimestampedModel):
 
         if self.voting_type == self.VotingType.STANDARD:
             return self._calculate_standard_winner()
-        return self._calculate_ranked_choice_winner()
+
+        rcv_result = self.calculate_ranked_choice_rounds()
+        if not rcv_result or not rcv_result.winner_option_id:
+            return None
+        return next((option for option in self.options.all() if option.id == rcv_result.winner_option_id), None)
 
     def _calculate_standard_winner(self) -> BookClubPollOption | None:
         """Calculate winner for standard voting (most votes wins).
@@ -4303,56 +4309,6 @@ class BookClubPoll(TimestampedModel):
             .order_by("-vote_count")
             .first()
         )
-
-    def _calculate_ranked_choice_winner(self) -> BookClubPollOption | None:
-        """Calculate winner using instant-runoff voting algorithm.
-
-        Returns:
-            The winning option after instant-runoff calculation, or None if no votes.
-        """
-        # Get all votes with their ranked options
-        votes = list(self.votes.prefetch_related("vote_options__option").all())
-        if not votes:
-            return None
-
-        # Get all options as candidates
-        remaining_options = set(self.options.all())
-        total_votes = len(votes)
-        majority_threshold = total_votes / 2
-
-        while len(remaining_options) > 1:
-            # Count first-choice votes for each remaining option
-            vote_counts: dict[BookClubPollOption, int] = dict.fromkeys(remaining_options, 0)
-
-            for vote in votes:
-                # Get the highest-ranked option that's still in the race
-                ranked_options = vote.vote_options.filter(option__in=remaining_options).order_by("rank")
-                if ranked_options.exists():
-                    top_choice = ranked_options.first()
-                    if top_choice and top_choice.option:
-                        vote_counts[top_choice.option] = vote_counts.get(top_choice.option, 0) + 1
-
-            # Check if any option has a majority
-            for option, count in vote_counts.items():
-                if count > majority_threshold:
-                    return option
-
-            # No majority - eliminate option with fewest votes
-            if vote_counts:
-                min_votes = min(vote_counts.values())
-                # Find all options with minimum votes (handle ties)
-                options_to_eliminate = [opt for opt, count in vote_counts.items() if count == min_votes]
-
-                # If all remaining options have the same votes, return the first one (by option_index)
-                if len(options_to_eliminate) == len(remaining_options):
-                    return min(remaining_options, key=lambda x: x.option_index)
-
-                # Eliminate the option with the lowest index among tied options
-                option_to_eliminate = min(options_to_eliminate, key=lambda x: x.option_index)
-                remaining_options.remove(option_to_eliminate)
-
-        # Return the last remaining option
-        return remaining_options.pop() if remaining_options else None
 
     def calculate_ranked_choice_rounds(self) -> RCVResult | None:
         """Calculate RCV winner with detailed round-by-round data for visualization.
