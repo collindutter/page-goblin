@@ -1086,10 +1086,11 @@ def add_poll_option_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID
 def _calculate_rcv_finishing_order(rcv_result: RCVResult) -> dict[UUID, int]:
     """Derive each option's RCV finishing position from the round-by-round result.
 
-    The winner finishes 1st. Everyone else finishes in REVERSE elimination order: the
-    last option eliminated finished 2nd, the second-to-last finished 3rd, and so on. An
-    option that never appears in any round (shouldn't normally happen, since every poll
-    option is a candidate from round 1) is left out here; callers should place it last.
+    The winner finishes 1st. Any other option still standing in the deciding round
+    finishes next, ordered by its vote count there - these are the runners-up, and they
+    are never eliminated, so they must be placed explicitly rather than falling through
+    to the eliminated ordering below. Everyone else finishes in REVERSE elimination
+    order: the last option eliminated placed highest among them.
 
     Args:
         rcv_result: The poll's RCV round-by-round result.
@@ -1102,6 +1103,19 @@ def _calculate_rcv_finishing_order(rcv_result: RCVResult) -> dict[UUID, int]:
     if rcv_result.winner_option_id:
         finishing_order[rcv_result.winner_option_id] = position
         position += 1
+
+    # Runners-up: still in contention when the poll was decided, so they out-place
+    # everyone who was eliminated along the way.
+    if rcv_result.rounds:
+        final_round = rcv_result.rounds[-1]
+        runners_up = sorted(
+            (option_id for option_id in final_round.vote_counts if option_id not in finishing_order),
+            key=lambda option_id: -final_round.vote_counts[option_id],
+        )
+        for option_id in runners_up:
+            finishing_order[option_id] = position
+            position += 1
+
     for round_result in reversed(rcv_result.rounds):
         if round_result.eliminated_option_id and round_result.eliminated_option_id not in finishing_order:
             finishing_order[round_result.eliminated_option_id] = position
@@ -1158,9 +1172,6 @@ def _calculate_option_statistics(
         # Get vote breakdown by rank
         vote_breakdown = option.get_vote_breakdown()
 
-        # Total mentions (any rank)
-        total_mentions = sum(len(voters) for voters in vote_breakdown.values())
-
         final_votes = None
         final_percentage = None
         if is_ranked_choice and option.id in final_round_votes:
@@ -1174,7 +1185,6 @@ def _calculate_option_statistics(
                 "option": option,
                 "first_choice_votes": first_choice_count,
                 "first_choice_percentage": first_choice_percentage,
-                "total_mentions": total_mentions,
                 "vote_breakdown": vote_breakdown,
                 "is_winner": winner and option.id == winner.id,
                 "final_votes": final_votes,

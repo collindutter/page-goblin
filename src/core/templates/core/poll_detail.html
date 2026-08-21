@@ -124,13 +124,11 @@
                                 <th>Book</th>
                                 <th class="text-center">Suggested By</th>
                                 {% if poll.voting_type == "ranked_choice" %}
-                                    <th class="text-center">Round 1</th>
                                     <th class="text-center">Final</th>
                                 {% else %}
                                     <th class="text-center">Votes</th>
                                 {% endif %}
                                 <th class="text-center">%</th>
-                                {% if poll.voting_type == "ranked_choice" %}<th class="text-center">Total Mentions</th>{% endif %}
                                 <th></th>
                             </tr>
                         </thead>
@@ -155,9 +153,11 @@
                                             <span class="opacity-50">-</span>
                                         {% endif %}
                                     </td>
-                                    <td class="text-center">
-                                        <span class="font-semibold">{{ stat.first_choice_votes }}</span>
-                                    </td>
+                                    {% if poll.voting_type != "ranked_choice" %}
+                                        <td class="text-center">
+                                            <span class="font-semibold">{{ stat.first_choice_votes }}</span>
+                                        </td>
+                                    {% endif %}
                                     {% if poll.voting_type == "ranked_choice" %}
                                         <td class="text-center">
                                             {% if stat.final_votes is not None %}
@@ -180,7 +180,6 @@
                                             </span>
                                         {% endif %}
                                     </td>
-                                    {% if poll.voting_type == "ranked_choice" %}<td class="text-center">{{ stat.total_mentions }}</td>{% endif %}
                                     <td class="text-center">
                                         {% if stat.vote_breakdown %}
                                             <button type="button"
@@ -194,7 +193,7 @@
                                 {# Voter details row (collapsed by default) #}
                                 {% if stat.vote_breakdown %}
                                     <tr id="voters-{{ stat.option.id }}" class="hidden">
-                                        <td colspan="{% if poll.voting_type == 'ranked_choice' %}7{% else %}5{% endif %}"
+                                        <td colspan="5"
                                             class="bg-base-200">
                                             <div class="flex flex-col gap-2 py-2">
                                                 {% for rank, voters in stat.vote_breakdown.items %}

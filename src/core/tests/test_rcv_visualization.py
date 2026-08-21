@@ -594,6 +594,54 @@ class TestOptionStatsRCVOrdering:
         # option_c was eliminated in round 1 (eliminated earliest) - finishes last.
         assert option_stats[2]["option"].id == option_c.id
 
+    def test_runner_up_outranks_an_earlier_eliminated_option(
+        self, client, user, other_user, book_club, poll_with_three_options, other_membership
+    ):
+        """An option still standing when the poll was decided must outrank eliminated ones.
+
+        The runner-up is never eliminated and never wins, so it has no elimination round
+        to sort by. Placing only the winner and the eliminated options leaves it to fall
+        into the "unknown, sort last" bucket - which put a book that survived to the
+        final round BELOW one knocked out in round 1.
+
+        Center-squeeze ballots: option_c is eliminated in round 1, option_b wins round 2,
+        and option_a survives to the end without winning. Correct order is b, a, c.
+        """
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_three_options
+        option_a, option_b, option_c = list(poll.options.order_by("option_index"))
+
+        users = [user, other_user, *_create_additional_users(poll, user, 7)]
+        for voter in users[0:4]:
+            poll.votes.create_vote(poll, voter, {option_a.id: 1, option_c.id: 2})
+        for voter in users[4:7]:
+            poll.votes.create_vote(poll, voter, {option_b.id: 1, option_a.id: 2})
+        for voter in users[7:9]:
+            poll.votes.create_vote(poll, voter, {option_c.id: 1, option_b.id: 2})
+
+        _close_poll(poll)
+
+        rcv_result = poll.calculate_ranked_choice_rounds()
+        assert rcv_result is not None
+        assert rcv_result.winner_option_id == option_b.id
+        assert rcv_result.rounds[0].eliminated_option_id == option_c.id
+        # option_a is the runner-up: in the deciding round, but never eliminated.
+        assert option_a.id in rcv_result.rounds[-1].vote_counts
+        assert option_a.id != rcv_result.winner_option_id
+
+        client.force_login(user)
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        option_stats = response.context["option_stats"]
+        assert option_stats[0]["option"].id == option_b.id
+        assert option_stats[1]["option"].id == option_a.id
+        assert option_stats[2]["option"].id == option_c.id
+        # The runner-up shows a real tally; the eliminated option shows none.
+        assert option_stats[1]["final_votes"] is not None
+        assert option_stats[2]["final_votes"] is None
+
     def test_final_votes_reflect_final_round_not_first_round(
         self, client, user, other_user, book_club, poll_with_three_options, other_membership
     ):
