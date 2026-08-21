@@ -186,3 +186,29 @@ run = ["""
   git commit -m "chore: bump version to ${VERSION}"
   git tag "v${VERSION}"
 """]
+
+# Copy the main checkout's .env and dev database into the current worktree, so the app
+# can be run here to eyeball a branch. Tests do NOT need this - a bare worktree already
+# has full isolation (own test DB, LocMem cache, no Redis).
+#
+# The copy is a throwaway: DATABASE_URL defaults to this worktree's own src/db.sqlite3,
+# so migrations run here never touch the main checkout's data.
+[tasks."wt:hydrate"]
+run = ["""
+  set -e
+  ROOT=$(git rev-parse --show-toplevel)
+  MAIN=$(git rev-parse --path-format=absolute --git-common-dir | sed 's|/\\.git$||')
+  if [ "$ROOT" = "$MAIN" ]; then
+    echo "Already in the main checkout - nothing to hydrate."
+    exit 0
+  fi
+  [ -f "$MAIN/.env" ] && cp "$MAIN/.env" "$ROOT/.env" && echo "copied .env"
+  if [ -f "$MAIN/src/db.sqlite3" ]; then
+    cp "$MAIN/src/db.sqlite3" "$ROOT/src/db.sqlite3"
+    echo "copied db.sqlite3 ($(du -h "$ROOT/src/db.sqlite3" | cut -f1))"
+  else
+    echo "no db.sqlite3 in main checkout; run 'mise run migrate' here"
+  fi
+  mkdir -p "$ROOT/media" "$ROOT/staticfiles"
+  echo "Hydrated. Stop any other running stack first - ports 8000/6379 are singletons."
+"""]

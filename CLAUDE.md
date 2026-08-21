@@ -257,6 +257,87 @@ src/
 ```
 
 
+## Running Multiple Sessions in Parallel
+
+Several Claude Code sessions can work on different tickets at once on one machine. Each
+gets its own git worktree under `.claude/worktrees/` (background jobs enter one
+automatically). New worktrees branch from `origin/main`, not from local `HEAD`, so
+sessions never inherit each other's in-progress work.
+
+### Testing is already isolated - do not build anything for it
+
+A bare worktree needs **no** `.env`, **no** `db.sqlite3`, and **no** Redis to run the
+full test suite:
+
+- `DEBUG` defaults to `True` (`settings.py:36`), so `CACHES` falls back to `LocMemCache`
+  and never touches Redis.
+- `DATABASE_URL` defaults to that worktree's own `src/db.sqlite3` (`settings.py:41`), and
+  pytest creates its own `test_*` database anyway.
+
+The only setup is the two traps already documented under *Project Tooling*:
+`uv sync --all-groups --all-extras` (a bare `uv run pytest` builds a `.venv` without the
+dev group and every test dies with a misleading settings error) and `mise trust`.
+
+### Running the app is a singleton
+
+Ports `8000` and `6379` are hardcoded in `docker-compose.yaml`, so **only one stack can
+run at a time**, from any one worktree. To run the app in a worktree:
+
+```bash
+mise run wt:hydrate    # copies .env + db.sqlite3 from the main checkout
+mise run up            # stop any other running stack first
+```
+
+The copied database is a throwaway - `DATABASE_URL` resolves to the worktree's own file,
+so migrations run there never touch the main checkout's data.
+
+### Never check out a session's branch in the main checkout
+
+To review a session's work, run the app **in that session's worktree**. Do not
+`git checkout` its branch in the main checkout.
+
+Git refuses to check out one branch in two worktrees, so doing this forces you into a
+second branch name pointing at the same commit - and that detour is how the main
+checkout's working tree ends up not matching its own `HEAD`. When that happens, compose
+bind-mounts `./src` straight into the container, so the app silently serves stale code
+while `git status` and `git log` both look correct. This has already cost an hour of
+debugging a "regression" that was actually pre-fix code being served.
+
+**Symptom to recognise:** the page renders UI that does not exist in the current source.
+Check a string you know changed (a table header, a label) directly in the working-tree
+file rather than trusting the branch name.
+
+### Hazards that are actually shared between worktrees
+
+- **The git stash stack.** It is global. Never use bare `git stash` / `git stash pop` -
+  you may pop another session's work. Prefer a temporary WIP commit.
+- **Migration numbers.** Two sessions running `makemigrations` simultaneously both
+  produce `0123_*` and collide on merge. Only one session should generate migrations at
+  a time; the second rebases and regenerates.
+- **`main` itself.** Sessions land serially - always rebase onto `origin/main` and
+  fast-forward. Never force-push.
+
+### Landing protocol
+
+When a session's work is green (`uv run pytest src/core/tests/` passing and
+`mise run check` clean), it finishes the job itself rather than leaving branches around:
+
+```bash
+git fetch origin
+git rebase origin/main          # rebase, never merge
+# re-run tests: a clean rebase can still break behaviour
+git push origin HEAD:main       # fast-forward only; never force
+gh issue close <n> --comment "..."   # see Issue Tracking for tone
+git push origin --delete <branch>    # if it was pushed
+```
+
+Then remove the worktree and its branch.
+
+**Stop and report instead of pushing** if the rebase conflicts in anything non-trivial,
+if tests fail after rebasing, or if the change alters behaviour that other closed tickets
+depend on. Landing is the default for green work; ambiguity is not something to resolve
+by guessing.
+
 ## Documentation
 
 Operational docs live in `docs/`:
