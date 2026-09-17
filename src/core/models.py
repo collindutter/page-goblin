@@ -1409,6 +1409,114 @@ class BookClub(TimestampedModel):
             "total_members": total_members,
         }
 
+    def get_user_ranking_by_suggester(self, user: User) -> dict:
+        """Build the viewer's personal ranking of completed books, grouped by suggester.
+
+        Groups every completed book by who suggested it, then within each group
+        orders books by the viewer's own rating (descending), tie-broken by the
+        viewer's pairwise ranking position. Suggesters are ordered by the
+        viewer's average rating of their picks, descending.
+
+        Args:
+            user: The viewer whose ratings and rankings should be used.
+
+        Returns:
+            Dictionary containing:
+                - rating_max: The club's current rating scale maximum (5 or 10).
+                - suggesters: List of dicts, each with "user", "average_rating",
+                    "books_rated", and "books" (a list of dicts with "book",
+                    "rating", "position"), ordered by average_rating descending.
+        """
+        completed_book_ids = set(
+            self.current_book_history.filter(closed_at__isnull=False).values_list("book_id", flat=True).distinct()
+        )
+
+        config = self.get_configuration()
+        current_scale = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
+        rating_max = 5 if current_scale == BookClubConfiguration.RatingScaleType.FIVE_STAR else 10
+
+        if not completed_book_ids:
+            return {"rating_max": rating_max, "suggesters": []}
+
+        suggester_books = self._get_suggester_books_mapping()
+
+        all_suggested_ids: set[UUID] = set()
+        suggester_completed_books: dict[UUID, set[UUID]] = {}
+        for suggester_id, book_ids in suggester_books.items():
+            completed_ids = book_ids & completed_book_ids
+            if completed_ids:
+                suggester_completed_books[suggester_id] = completed_ids
+                all_suggested_ids |= completed_ids
+
+        if not all_suggested_ids:
+            return {"rating_max": rating_max, "suggesters": []}
+
+        books_by_id = Book.objects.in_bulk(all_suggested_ids)
+        users_by_id = User.objects.in_bulk(suggester_completed_books.keys())
+
+        ratings_by_book_id = {
+            rating.book_id: rating.normalize_rating(current_scale)
+            for rating in BookClubRating.objects.filter(
+                book_club=self, rated_by_user=user, book_id__in=all_suggested_ids
+            )
+        }
+        positions_by_book_id = dict(
+            BookRanking.objects.filter(user=user, book_club=self, book_id__in=all_suggested_ids).values_list(
+                "book_id", "position"
+            )
+        )
+
+        suggesters = []
+        for suggester_id, book_ids in suggester_completed_books.items():
+            suggester_user = users_by_id.get(suggester_id)
+            if suggester_user is None:
+                continue
+
+            books = []
+            for book_id in book_ids:
+                book = books_by_id.get(book_id)
+                if book is None:
+                    continue
+                books.append(
+                    {
+                        "book": book,
+                        "rating": ratings_by_book_id.get(book_id),
+                        "position": positions_by_book_id.get(book_id),
+                    }
+                )
+
+            books.sort(
+                key=lambda entry: (
+                    entry["rating"] is None,
+                    -(entry["rating"] or 0),
+                    entry["position"] is None,
+                    entry["position"] or 0,
+                    entry["book"].title,
+                )
+            )
+
+            rated_values = [entry["rating"] for entry in books if entry["rating"] is not None]
+            average_rating = sum(rated_values) / len(rated_values) if rated_values else None
+
+            suggesters.append(
+                {
+                    "user": suggester_user,
+                    "average_rating": average_rating,
+                    "books_rated": len(rated_values),
+                    "books": books,
+                }
+            )
+
+        suggesters.sort(
+            key=lambda entry: (
+                entry["average_rating"] is None,
+                -(entry["average_rating"] or 0),
+                entry["user"].username,
+            )
+        )
+
+        return {"rating_max": rating_max, "suggesters": suggesters}
+
     def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912, PLR0915
         """Check if a user is eligible to vote based on voting permission configuration.
 
