@@ -29,10 +29,10 @@
             </h2>
             <p class="text-sm opacity-70">How you rated each member's picks, best first. Expand a member to see their books</p>
             {% if user_ranking_by_suggester.suggesters %}
-                <div class="shadow join join-vertical bg-base-100 rounded-box">
+                <div class="overflow-hidden shadow bg-base-100 rounded-box">
                     {% for suggester in user_ranking_by_suggester.suggesters %}
-                        <details class="border-b last:border-b-0 collapse collapse-arrow join-item border-base-200">
-                            <summary class="flex gap-4 justify-between items-center collapse-title">
+                        <details class="overflow-hidden w-full min-w-0 rounded-none border-b last:border-b-0 collapse collapse-arrow border-base-200">
+                            <summary class="flex gap-4 justify-between items-center min-w-0 collapse-title">
                                 <c-member-badge :user="suggester.user" size="sm" from_page="stats" :club_id="book_club.id" />
                                 <div class="text-right">
                                     {% if suggester.average_rating is not None %}
@@ -43,7 +43,7 @@
                                     {% endif %}
                                 </div>
                             </summary>
-                            <div class="collapse-content">
+                            <div class="min-w-0 collapse-content">
                                 <ul class="list">
                                     {% for entry in suggester.books %}
                                         <li class="list-row">
@@ -62,9 +62,9 @@
                                                     <span class="opacity-50">&mdash;</span>
                                                 {% endif %}
                                             </div>
-                                            <div class="list-col-grow">
+                                            <div class="min-w-0 list-col-grow">
                                                 <a href="{% url 'book_detail' book_club.id entry.book.id %}?from=stats" class="link link-hover link-primary">
-                                                    <div class="font-medium">{{ entry.book.title }}</div>
+                                                    <div class="font-medium break-words">{{ entry.book.title }}</div>
                                                     {% if entry.book.author %}<div class="text-sm opacity-70">by {{ entry.book.author }}</div>{% endif %}
                                                 </a>
                                             </div>
