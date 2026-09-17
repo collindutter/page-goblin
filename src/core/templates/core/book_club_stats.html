@@ -27,23 +27,23 @@
                 <i class="fa-solid fa-ranking-star fa-sm text-primary"></i>
                 Your Ranking by Suggester
             </h2>
-            <p class="text-sm opacity-70">How you rated each member's picks, best first</p>
+            <p class="text-sm opacity-70">How you rated each member's picks, best first. Expand a member to see their books</p>
             {% if user_ranking_by_suggester.suggesters %}
-                <div class="flex flex-col gap-3">
+                <div class="shadow join join-vertical bg-base-100 rounded-box">
                     {% for suggester in user_ranking_by_suggester.suggesters %}
-                        <div class="card card-border bg-base-100">
-                            <div class="flex gap-4 justify-between items-center p-4 pb-0">
+                        <details class="border-b last:border-b-0 collapse collapse-arrow join-item border-base-200">
+                            <summary class="flex gap-4 justify-between items-center collapse-title">
                                 <c-member-badge :user="suggester.user" size="sm" from_page="stats" :club_id="book_club.id" />
                                 <div class="text-right">
                                     {% if suggester.average_rating is not None %}
                                         <div class="font-medium">{{ suggester.average_rating|floatformat:1 }}/{{ user_ranking_by_suggester.rating_max }} avg</div>
                                         <div class="text-xs opacity-70">{{ suggester.books_rated }} rated of {{ suggester.books|length }}</div>
                                     {% else %}
-                                        <div class="text-xs opacity-70">Nothing rated yet</div>
+                                        <div class="text-xs opacity-70">{{ suggester.books|length }} book{{ suggester.books|length|pluralize }}, none rated</div>
                                     {% endif %}
                                 </div>
-                            </div>
-                            <div class="card-body">
+                            </summary>
+                            <div class="collapse-content">
                                 <ul class="list">
                                     {% for entry in suggester.books %}
                                         <li class="list-row">
@@ -84,7 +84,7 @@
                                     {% endfor %}
                                 </ul>
                             </div>
-                        </div>
+                        </details>
                     {% endfor %}
                 </div>
             {% else %}
