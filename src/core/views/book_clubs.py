@@ -75,6 +75,7 @@ BOOK_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
     "overview": ("{club_name}", "book_club_detail", True, ""),
     "my-ratings": ("My Ratings", "user_ratings", False, ""),
     "current-book": ("{club_name}", "book_club_detail", True, "#books"),
+    "stats": ("Club Stats", "book_club_stats", True, ""),
 }
 
 if TYPE_CHECKING:
@@ -265,10 +266,12 @@ def book_club_stats_view(request: HttpRequest, book_club_id: UUID) -> TemplateRe
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     club_stats = book_club.get_club_stats()
+    user_ranking_by_suggester = book_club.get_user_ranking_by_suggester(request.user)  # type: ignore[arg-type]
 
     context = {
         "book_club": book_club,
         "club_stats": club_stats,
+        "user_ranking_by_suggester": user_ranking_by_suggester,
     }
     return TemplateResponse(request, "core/book_club_stats.html", context)
 

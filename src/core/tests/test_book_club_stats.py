@@ -1,6 +1,9 @@
-"""Tests for BookClub.get_user_ranking_by_suggester."""
+"""Tests for BookClub.get_user_ranking_by_suggester and the club stats view."""
+
+from http import HTTPStatus
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from core.models import (
@@ -225,3 +228,39 @@ class TestGetUserRankingBySuggester:
 
         assert [entry["user"] for entry in result["suggesters"]] == [other_user, user]
         assert result["suggesters"][1]["average_rating"] is None
+
+
+@pytest.mark.smoke
+class TestBookClubStatsView:
+    """Tests for book_club_stats_view."""
+
+    def test_member_get_shows_ranking_by_suggester(
+        self, client, user, other_user, other_membership, book, book_club, book_club_config
+    ):
+        """Member GET renders the viewer's ranking by suggester section."""
+        _mark_completed(book_club, book, user, suggested_by_user=other_user)
+        BookClubRating.objects.create_or_update_rating(
+            book=book,
+            book_club=book_club,
+            user=user,
+            rating_value=4.0,
+            rating_scale=BookClubRating.RatingScale.FIVE_STAR,
+        )
+
+        client.force_login(user)
+        url = reverse("book_club_stats", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.OK
+        assert response.context["user_ranking_by_suggester"]["suggesters"]
+        content = response.content.decode()
+        assert other_user.username in content
+        assert book.title in content
+
+    def test_non_member_get_returns_404(self, client, other_user, book_club):
+        """Non-member GET is rejected with a 404."""
+        client.force_login(other_user)
+        url = reverse("book_club_stats", kwargs={"book_club_id": book_club.id})
+        response = client.get(url)
+
+        assert response.status_code == HTTPStatus.NOT_FOUND

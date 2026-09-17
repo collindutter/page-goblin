@@ -21,6 +21,76 @@
                 <div class="stat-value">{{ club_stats.total_members }}</div>
             </div>
         </div>
+        {# Your Ranking by Suggester #}
+        <div class="flex flex-col gap-2">
+            <h2 class="heading-item">
+                <i class="fa-solid fa-ranking-star fa-sm text-primary"></i>
+                Your Ranking by Suggester
+            </h2>
+            <p class="text-sm opacity-70">How you rated each member's picks, best first</p>
+            {% if user_ranking_by_suggester.suggesters %}
+                <div class="flex flex-col gap-3">
+                    {% for suggester in user_ranking_by_suggester.suggesters %}
+                        <div class="card card-border bg-base-100">
+                            <div class="flex gap-4 justify-between items-center p-4 pb-0">
+                                <c-member-badge :user="suggester.user" size="sm" from_page="stats" :club_id="book_club.id" />
+                                <div class="text-right">
+                                    {% if suggester.average_rating is not None %}
+                                        <div class="font-medium">{{ suggester.average_rating|floatformat:1 }}/{{ user_ranking_by_suggester.rating_max }} avg</div>
+                                        <div class="text-xs opacity-70">{{ suggester.books_rated }} rated of {{ suggester.books|length }}</div>
+                                    {% else %}
+                                        <div class="text-xs opacity-70">Nothing rated yet</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <ul class="list">
+                                    {% for entry in suggester.books %}
+                                        <li class="list-row">
+                                            <div>
+                                                {% if entry.rating is not None %}
+                                                    {% if forloop.counter == 1 %}
+                                                        <i class="fa-solid fa-trophy text-warning"></i>
+                                                    {% elif forloop.counter == 2 %}
+                                                        <i class="text-gray-400 fa-solid fa-medal"></i>
+                                                    {% elif forloop.counter == 3 %}
+                                                        <i class="text-amber-600 fa-solid fa-award"></i>
+                                                    {% else %}
+                                                        #{{ forloop.counter }}
+                                                    {% endif %}
+                                                {% else %}
+                                                    <span class="opacity-50">&mdash;</span>
+                                                {% endif %}
+                                            </div>
+                                            <div class="list-col-grow">
+                                                <a href="{% url 'book_detail' book_club.id entry.book.id %}?from=stats" class="link link-hover link-primary">
+                                                    <div class="font-medium">{{ entry.book.title }}</div>
+                                                    {% if entry.book.author %}<div class="text-sm opacity-70">by {{ entry.book.author }}</div>{% endif %}
+                                                </a>
+                                            </div>
+                                            <div class="text-right">
+                                                {% if entry.rating is not None %}
+                                                    <div class="font-medium">{{ entry.rating|floatformat:1 }}/{{ user_ranking_by_suggester.rating_max }}</div>
+                                                    {% if entry.position is not None %}
+                                                        <div class="text-xs opacity-70">#{{ entry.position }} in your ranking</div>
+                                                    {% else %}
+                                                        <a href="{% url 'comparison' book_club.id %}" class="text-xs link link-hover">Not ranked yet</a>
+                                                    {% endif %}
+                                                {% else %}
+                                                    <div class="text-xs opacity-70">Not rated</div>
+                                                {% endif %}
+                                            </div>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-sm opacity-70">No completed books with known suggesters yet</p>
+            {% endif %}
+        </div>
         {# Section 1: Average Rating Per User #}
         <div class="flex flex-col gap-2">
             <h2 class="heading-item">
