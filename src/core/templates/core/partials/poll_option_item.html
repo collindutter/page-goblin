@@ -1,9 +1,11 @@
-{# Toast container for Datastar to merge messages #}
+{# Full pages already provide the toast target outside their native list. #}
+{% if not embedded %}
 <div id="toast-container" class="pg-toast pg-toast-bottom pg-toast-center">
     {% for message in messages %}
         {% include "core/_toast.html" %}
     {% endfor %}
 </div>
+{% endif %}
 <li class="pg-list-row" id="option-{{ option.id }}">
     <div class="pg-list-col-grow">
         <div class="flex-1">
@@ -14,7 +16,7 @@
                 <h3 class="break-words heading-item">{{ option.book.title }}</h3>
                 {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
                 {% if show_suggester and option.added_by_user %}
-                    <p class="text-xs opacity-60">Suggested by {{ option.added_by_user.username }}</p>
+                    <p class="text-xs pg-muted-copy">Suggested by {{ option.added_by_user.username }}</p>
                 {% endif %}
                 {% if option.book.url %}
                     <a href="{{ option.book.url }}"

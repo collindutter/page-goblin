@@ -20,6 +20,7 @@
             </label>
             <button type="button"
                     class="pg-btn pg-btn-primary"
+                    aria-label="Search for a book"
                     data-on:click="$isSearching = true; $showResults = true; @get('{{ search_url }}?title_input_id={{ title_input_id }}&author_input_id={{ author_input_id }}&open_library_key_input_id={{ open_library_key_input_id }}&cover_id_input_id={{ cover_id_input_id }}&page_count_input_id={{ page_count_input_id }}&first_publish_year_input_id={{ first_publish_year_input_id }}')">
                 <i class="fa-solid fa-magnifying-glass"
                    data-class="{'hidden': $isSearching}"></i>

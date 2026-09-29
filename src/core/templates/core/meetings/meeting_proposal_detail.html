@@ -63,10 +63,10 @@
                       class="flex flex-col gap-4">
                     {% csrf_token %}
                     <div class="pg-form-control">
-                        <label class="pg-label">
+                        <label class="pg-label" for="finalize-book">
                             <span class="pg-label-text">Book</span>
                         </label>
-                        <select name="book_id" class="w-full pg-select pg-select-bordered" required>
+                        <select id="finalize-book" name="book_id" class="w-full pg-select pg-select-bordered" required>
                             {% if book_club.current_book %}
                                 <option value="{{ book_club.current_book.id }}" selected>{{ book_club.current_book.title }}</option>
                             {% else %}
@@ -80,10 +80,10 @@
                         </select>
                     </div>
                     <div class="pg-form-control">
-                        <label class="pg-label">
+                        <label class="pg-label" for="finalize-datetime">
                             <span class="pg-label-text">Select Date/Time</span>
                         </label>
-                        <select name="selected_datetime"
+                        <select id="finalize-datetime" name="selected_datetime"
                                 class="w-full pg-select pg-select-bordered"
                                 required>
                             <option value="">Choose a time...</option>
@@ -93,10 +93,11 @@
                         </select>
                     </div>
                     <div class="pg-form-control">
-                        <label class="pg-label">
+                        <label class="pg-label" for="finalize-location">
                             <span class="pg-label-text">Meeting Location (Optional)</span>
                         </label>
                         <input type="text"
+                               id="finalize-location"
                                name="meeting_location"
                                class="w-full pg-input pg-input-bordered"
                                placeholder="e.g., Central Library, Room 204" />

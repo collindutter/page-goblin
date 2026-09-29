@@ -10,7 +10,7 @@
             <form method="post"
                   id="metadata-form"
                   data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
-                  data-indicator:savingMetadata
+                  data-indicator:saving-metadata
                   data-signals="{savingMetadata: false}"
                   class="flex flex-col gap-3">
                 {% csrf_token %}
@@ -36,7 +36,7 @@
                   enctype="multipart/form-data"
                   id="picture-form"
                   data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
-                  data-indicator:savingPicture
+                  data-indicator:saving-picture
                   data-signals="{savingPicture: false}"
                   class="flex flex-col gap-3">
                 {% csrf_token %}

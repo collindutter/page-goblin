@@ -148,3 +148,60 @@ def test_form_error_remains_visible_and_labeled():
     assert "This field is required." in html
     assert any(element.get("role") == "alert" for _, element in elements.tags)
     assert any(element.get("name") == "title" for element in elements.select("input"))
+
+
+def test_availability_controls_keep_native_names_selection_and_finalize_labels(client, user, meeting_proposal):
+    """The real proposal response names each slot and associates the native finalize controls."""
+    client.force_login(user)
+    response = client.get(reverse("meeting_proposal_detail", args=[meeting_proposal.book_club_id, meeting_proposal.id]))
+    assert response.status_code == HTTPStatus.OK
+    elements = Elements(response.content.decode())
+    cells = [button for button in elements.select("button") if button.get("data-datetime")]
+    assert cells
+    assert all(button.get("aria-label") and "Available:" in str(button["aria-label"]) for button in cells)
+    assert all(button.get("aria-pressed") == "false" for button in cells)
+    assert all("evt.detail === 0" in str(button.get("data-on:click")) for button in cells)
+    assert all("evt.repeat" in str(button.get("data-on:keydown")) for button in cells)
+    controls = {element.get("name"): element for tag, element in elements.tags if tag in {"input", "select"}}
+    labels = {element.get("for") for element in elements.select("label")}
+    for name in ["book_id", "selected_datetime", "meeting_location"]:
+        assert controls[name].get("id") in labels
+        assert controls[name].get("id")
+
+
+@pytest.mark.parametrize("status", ["closed", "cancelled", "scheduled"])
+def test_noninteractive_availability_has_no_activation_handlers(client, user, meeting_proposal, status):
+    """Closing a proposal must not expose a keyboard or pointer save path."""
+    meeting_proposal.status = status
+    meeting_proposal.save(update_fields=["status"])
+    client.force_login(user)
+    response = client.get(reverse("meeting_proposal_detail", args=[meeting_proposal.book_club_id, meeting_proposal.id]))
+    assert response.status_code == HTTPStatus.OK
+    assert not [
+        button for button in Elements(response.content.decode()).select("button") if button.get("data-datetime")
+    ]
+
+
+def test_settings_indicators_use_html_safe_signal_casing(client, user, book_club):
+    """HTML lowercases attribute names; kebab case must produce the existing camel-case signals."""
+    client.force_login(user)
+    response = client.get(reverse("book_club_config", args=[book_club.id]))
+    assert response.status_code == HTTPStatus.OK
+    elements = Elements(response.content.decode())
+    metadata = next(form for form in elements.select("form") if form.get("id") == "metadata-form")
+    picture = next(form for form in elements.select("form") if form.get("id") == "picture-form")
+    assert "data-indicator:saving-metadata" in metadata
+    assert "data-indicator:saving-picture" in picture
+    assert "savingMetadata" in str(metadata.get("data-signals"))
+    assert "savingPicture" in str(picture.get("data-signals"))
+
+
+def test_poll_option_embed_keeps_toast_patch_outside_native_list(book_club, user, poll, poll_option):
+    """Full-page lists contain only items; standalone patches still carry the existing toast ID."""
+    context = {"option": poll_option, "poll": poll, "book_club": book_club, "user": user}
+    embedded = render_to_string("core/partials/poll_option_item.html", {**context, "embedded": True})
+    patch = render_to_string("core/partials/poll_option_item.html", context)
+    assert not any(element.get("id") == "toast-container" for _, element in Elements(embedded).tags)
+    assert any(element.get("id") == "toast-container" for _, element in Elements(patch).tags)
+    assert any(element.get("id") == f"option-{poll_option.id}" for _, element in Elements(embedded).tags)
+    assert any(element.get("id") == f"option-{poll_option.id}" for _, element in Elements(patch).tags)

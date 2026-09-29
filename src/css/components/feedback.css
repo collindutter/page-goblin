@@ -2,6 +2,9 @@
   .pg-alert { display: flex; align-items: flex-start; gap: .7rem; padding: .85rem 1rem; border: 1px solid var(--pg-line); border-left: 3px solid var(--pg-primary); border-radius: var(--radius-field); background: var(--pg-surface-muted); color: var(--pg-ink); }
   /* FontAwesome's inline sizing collapses the line box of standalone flex icons. */
   .pg-alert > i::before { display: block; line-height: 1; }
+  .pg-install-banner { flex-wrap: wrap; }
+  .pg-install-copy { flex: 1 1 calc(100% - 3rem); }
+  .pg-install-banner > :last-child { margin-left: auto; }
   .pg-alert-info { border-left-color: var(--pg-info); background: color-mix(in srgb, var(--pg-info) 12%, var(--pg-surface)); }
   .pg-alert-success { border-left-color: var(--pg-success); background: color-mix(in srgb, var(--pg-success) 12%, var(--pg-surface)); }
   .pg-alert-warning { border-left-color: var(--pg-warning); background: color-mix(in srgb, var(--pg-warning) 12%, var(--pg-surface)); }

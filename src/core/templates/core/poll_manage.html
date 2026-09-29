@@ -115,7 +115,7 @@
         <ul class="shadow pg-list bg-base-100 rounded-box"
             data-signals="{editStates: {}}">
             {% for option, option_form in options_with_forms %}
-                {% include "core/partials/poll_option_item.html" with show_delete=False show_suggester=True %}
+                {% include "core/partials/poll_option_item.html" with show_delete=False show_suggester=True embedded=True %}
             {% endfor %}
         </ul>
     {% else %}

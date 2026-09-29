@@ -26,6 +26,8 @@
   }
   /* WebKit's native menu ignores min-height; selected text can also overflow its fitted box. */
   .pg-select { height: 2.75rem; overflow: hidden; }
+  /* WebKit's secure-text repaint can render missing masking glyphs after a server validation response. */
+  .pg-input[type="password"] { font-family: system-ui, sans-serif; }
   .pg-input::placeholder, .pg-textarea::placeholder { color: var(--pg-muted); opacity: .85; }
   .pg-input:hover, .pg-select:hover, .pg-textarea:hover, .pg-file-input:hover { border-color: var(--pg-primary); }
   .pg-input:focus, .pg-select:focus, .pg-textarea:focus, .pg-file-input:focus { outline: 2px solid var(--pg-focus); outline-offset: 2px; }
