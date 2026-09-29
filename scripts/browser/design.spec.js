@@ -161,6 +161,19 @@ test.describe('reading room', () => {
     expect(pollsHeading.y - (bookCard.y + bookCard.height)).toBeLessThanOrEqual(34);
   });
 
+  test('book search action aligns with its input rather than the label', async ({ page }) => {
+    await page.locator('.pg-club-card').filter({ hasText: 'Admin' }).first().locator('.pg-club-card-link').click();
+    await page.getByRole('radio', { name: 'Books', exact: true }).check();
+    await page.getByRole('link', { name: 'Add Book', exact: true }).click();
+    const search = page.getByRole('textbox', { name: 'Search for a book' });
+    const input = await search.boundingBox();
+    const button = await search.locator('..').locator('..').locator('button').boundingBox();
+    expect(input.height).toBeGreaterThanOrEqual(43);
+    expect(input.height).toBeLessThanOrEqual(45);
+    expect(Math.abs(button.height - input.height)).toBeLessThan(2);
+    expect(Math.abs((button.y + button.height) - (input.y + input.height))).toBeLessThan(2);
+  });
+
   test('profile labels wrap above controls and help aligns with their edge', async ({ page }) => {
     await page.goto('/accounts/profile/');
     const field = page.locator('.pg-profile-form .pg-form-field').filter({ has: page.getByRole('textbox', { name: 'Goodreads profile' }) });
