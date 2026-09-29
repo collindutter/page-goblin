@@ -10,7 +10,7 @@ This is a Book Club Management System built with Django 5.2.7 and Python 3.12+. 
 
 - **Backend**: Django 5.2.7 with async view support, Uvicorn ASGI server
 - **Database**: SQLite (development), models use UUID primary keys
-- **Frontend**: Tailwind CSS v4 (standalone CLI), Django templates
+- **Frontend**: Tailwind CSS v4 utilities, owned layered CSS, Django Cotton components
 - **Package Management**: UV (Python), mise (task runner)
 - **Code Quality**: Ruff (with ALL rules enabled), Pyright, django-stubs, djlint
 - **Testing**: pytest with pytest-django
@@ -98,14 +98,14 @@ The base pattern is “things that involve one model instance go on the model cl
 
     <div class="flex flex-col gap-3">
         <h2 class="heading-subsection">Sub Section</h2>
-        <div class="card">
+        <div class="pg-card">
             <h3 class="heading-card">Card Title</h3>
         </div>
     </div>
 {% endblock %}
 ```
 
-**Note:** Continue using DaisyUI's `card-title` class inside card body components for proper integration.
+Use `pg-card-title` inside `pg-card-body` components.
 
 ### Client-Side Interactivity
 
@@ -135,7 +135,7 @@ def resource_view(request, resource_id):
 ```html
 <!-- Template with Datastar -->
 <button
-    class="btn btn-error"
+    class="pg-btn pg-btn-error"
     data-on:click="if (confirm('Delete this?')) {
         @delete('{% url 'resource' id %}', {
             headers: {'X-CSRFToken': '{{ csrf_token }}'}
@@ -157,19 +157,23 @@ path("resources/<id>/delete/", delete_resource_view)
 - Collection operations (GET list, POST create): `resources/`
 - Special actions (if needed): `resources/<id>/archive/`
 
-### Styling with DaisyUI
+### Styling
 
-**Always prefer DaisyUI semantic classes over custom Tailwind classes.**
+Use owned `pg-*` components for controls and Tailwind utilities for layout. Do not add a UI framework.
 
-- **Documentation**: https://daisyui.com/
-- Use DaisyUI components (btn, card, badge, alert, etc.) instead of building with raw Tailwind utilities
-- Only fall back to custom Tailwind when DaisyUI doesn't provide the needed component or styling
+- Tokens and themes: `src/css/tokens.css`
+- Base styles: `src/css/base.css`
+- Components: `src/css/components/`, imported by `src/css/input.css`
+- Reusable markup: `src/core/templates/cotton/`
+- Architecture and conventions: `docs/frontend.md`
+
+Keep component CSS in `@layer components` so utilities can override it. Prefer native HTML controls, dialogs and disclosures; use Datastar when server-driven interaction needs it.
 
 ### Notification Badges
 
 **Use the `<c-notification-indicator>` component for displaying count badges on containers.**
 
-This component wraps content with a DaisyUI indicator and displays a badge showing a count (capped at "5+").
+This component displays a count badge, capped at "5+", on a shared surface.
 
 **Usage:**
 ```html
@@ -178,7 +182,7 @@ This component wraps content with a DaisyUI indicator and displays a badge showi
         <p class="font-medium">Title</p>
         <p class="text-sm opacity-70">Description</p>
     </div>
-    <a href="..." class="btn btn-primary btn-sm">Action</a>
+    <a href="..." class="pg-btn pg-btn-primary pg-btn-sm">Action</a>
 </c-notification-indicator>
 ```
 
@@ -208,13 +212,13 @@ This component wraps content with a DaisyUI indicator and displays a badge showi
 **Example usage:**
 ```html
 <!-- Button with icon -->
-<button class="btn btn-primary">
+<button class="pg-btn pg-btn-primary">
     <i class="fa-solid fa-plus fa-sm"></i>
     Add Item
 </button>
 
 <!-- Alert with icon -->
-<div class="alert alert-info">
+<div class="pg-alert pg-alert-info">
     <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
     <span>Information message</span>
 </div>
@@ -232,7 +236,8 @@ This component wraps content with a DaisyUI indicator and displays a badge showi
 
 ### Static Files
 
-- Tailwind source: `src/static/src/input.css`
+- CSS entry point: `src/css/input.css`
+- Generated CSS: `src/static/src/output.css`, do not edit by hand.
 
 ### Code Quality Standards
 
@@ -253,7 +258,8 @@ src/
 ├── page_goblin/       # Django project config
 ├── core/              # Main app (models, views, templates)
 ├── templates/         # Project-level templates (base.html)
-└── static/src/        # Tailwind source files
+├── css/               # Tokens, base styles and component modules
+└── static/src/        # Compiled CSS and browser scripts
 ```
 
 

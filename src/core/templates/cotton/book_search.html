@@ -7,10 +7,10 @@
          class="flex flex-col gap-2">
         {# Search input #}
         <div class="flex gap-2">
-            <label class="flex-1 floating-label">
+            <label class="flex-1 pg-floating-label">
                 <span>Search for a book</span>
                 <input type="text"
-                       class="w-full input input-bordered"
+                       class="w-full pg-input pg-input-bordered"
                        placeholder="Search by title or author..."
                        data-bind="bookQuery"
                        data-on:focus="$bookQuery.length >= 2 && ($showResults = true)"
@@ -19,11 +19,11 @@
                        autocomplete="off" />
             </label>
             <button type="button"
-                    class="btn btn-primary"
+                    class="pg-btn pg-btn-primary"
                     data-on:click="$isSearching = true; $showResults = true; @get('{{ search_url }}?title_input_id={{ title_input_id }}&author_input_id={{ author_input_id }}&open_library_key_input_id={{ open_library_key_input_id }}&cover_id_input_id={{ cover_id_input_id }}&page_count_input_id={{ page_count_input_id }}&first_publish_year_input_id={{ first_publish_year_input_id }}')">
                 <i class="fa-solid fa-magnifying-glass"
                    data-class="{'hidden': $isSearching}"></i>
-                <span class="hidden loading loading-spinner loading-sm"
+                <span class="hidden pg-loading pg-loading-spinner pg-loading-sm"
                       data-class="{'hidden': !$isSearching}"></span>
             </button>
         </div>
@@ -40,7 +40,7 @@
         {# Quick manual entry link when not searching #}
         <div data-show="!$showResults && $bookQuery.length < 2" class="text-sm">
             <button type="button"
-                    class="link link-primary"
+                    class="pg-link pg-link-primary"
                     data-on:click="$manualMode = true; $bookTitle = $bookQuery">Or enter book details manually</button>
         </div>
     </div>
@@ -93,16 +93,16 @@
                    data-text="$selectedBook?.author ? 'by ' + $selectedBook.author : ''"></p>
                 <div class="flex flex-wrap gap-2 mt-2">
                     <span data-show="$selectedBook?.first_publish_year"
-                          class="badge badge-ghost badge-sm"
+                          class="pg-badge pg-badge-ghost pg-badge-sm"
                           data-text="$selectedBook?.first_publish_year || ''"></span>
                     <span data-show="$selectedBook?.page_count"
-                          class="badge badge-ghost badge-sm"
+                          class="pg-badge pg-badge-ghost pg-badge-sm"
                           data-text="($selectedBook?.page_count || '') + ' pages'"></span>
                 </div>
             </div>
             {# Clear button #}
             <button type="button"
-                    class="btn btn-ghost btn-sm btn-circle"
+                    class="pg-btn pg-btn-ghost pg-btn-sm pg-btn-circle"
                     data-on:click="$selectedBook = false; document.getElementById('{{ url_input_id }}').value = ''"
                     title="Clear selection">
                 <i class="fa-solid fa-xmark"></i>
@@ -110,12 +110,12 @@
         </div>
         {# URL field - pre-filled with Open Library URL, user can edit #}
         <div class="pt-3 mt-3 border-t border-base-300">
-            <label class="floating-label">
+            <label class="pg-floating-label">
                 <span>Book URL (optional)</span>
                 <input type="url"
                        id="{{ url_input_id }}"
                        name="url"
-                       class="w-full input input-bordered input-sm"
+                       class="w-full pg-input pg-input-bordered pg-input-sm"
                        data-attr:value="$selectedBook?.url || ''"
                        placeholder="Link to Open Library, Goodreads, etc." />
             </label>
@@ -126,7 +126,7 @@
         <div class="flex justify-between items-center">
             <span class="text-sm font-medium">Manual Entry</span>
             <button type="button"
-                    class="btn btn-ghost btn-xs"
+                    class="pg-btn pg-btn-ghost pg-btn-xs"
                     data-on:click="$manualMode = false">
                 <i class="fa-solid fa-arrow-left fa-sm"></i>
                 Back to search

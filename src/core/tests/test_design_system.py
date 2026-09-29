@@ -1,0 +1,123 @@
+"""Rendered contracts for the owned UI components."""
+
+from html.parser import HTMLParser
+from http import HTTPStatus
+
+import pytest
+from django import forms
+from django.template.loader import render_to_string
+from django.urls import reverse
+
+from core.widgets import ProgressSliderWidget, StarRatingWidget
+
+
+class Elements(HTMLParser):
+    """Collect attributes from rendered HTML, including boolean attributes."""
+
+    def __init__(self, html: str) -> None:
+        """Parse a rendered response or widget."""
+        super().__init__()
+        self.tags: list[tuple[str, dict[str, str | None]]] = []
+        self.feed(html)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Record an element."""
+        self.tags.append((tag, dict(attrs)))
+
+    def select(self, tag: str) -> list[dict[str, str | None]]:
+        """Return attributes for one element type."""
+        return [attrs for name, attrs in self.tags if name == tag]
+
+
+@pytest.mark.parametrize(
+    "route",
+    ["index", "account_login", "account_signup"],
+)
+def test_public_pages_load_owned_styles(client, db, route):
+    """Public entrances use the compiled stylesheet and allow zoom."""
+    response = client.get(reverse(route))
+    assert response.status_code == HTTPStatus.OK
+    elements = Elements(response.content.decode())
+    styles = [element.get("href", "") for element in elements.select("link")]
+    assert any("src/output.css" in str(style) for style in styles)
+    assert not any("global.css" in str(style) or "daisyui" in str(style) for style in styles)
+    viewport = next(element["content"] for element in elements.select("meta") if element.get("name") == "viewport")
+    assert "user-scalable=no" not in str(viewport)
+    assert "maximum-scale=1" not in str(viewport)
+    assert elements.select("main")
+    assert len(elements.select("h1")) == 1
+
+
+@pytest.mark.parametrize(
+    "route",
+    ["index", "user_ratings", "global_activity_list", "book_club_create", "account_profile", "feedback"],
+)
+def test_authenticated_pages_keep_navigation(client, user, route):
+    """Shared navigation and main landmark survive every page layout."""
+    client.force_login(user)
+    response = client.get(reverse(route))
+    assert response.status_code == HTTPStatus.OK
+    elements = Elements(response.content.decode())
+    assert len(elements.select("main")) == 1
+    assert any(nav.get("aria-label") == "Main navigation" for nav in elements.select("nav"))
+    hrefs = {element.get("href") for element in elements.select("a")}
+    assert {reverse("index"), reverse("user_ratings"), reverse("global_activity_list")} <= hrefs
+    assert reverse("account_logout") in {form.get("action") for form in elements.select("form")}
+    legacy = {"btn", "card", "alert", "badge", "input", "label", "menu", "drawer", "dropdown", "toggle"}
+    for _, element in elements.tags:
+        assert not legacy.intersection(str(element.get("class", "")).split())
+
+
+def test_club_tabs_preserve_names_and_panels(client, user, book_club):
+    """The CSS-driven tab inputs retain accessible labels and adjacent panels."""
+    client.force_login(user)
+    response = client.get(reverse("book_club_detail", args=[book_club.id]))
+    assert response.status_code == HTTPStatus.OK
+    elements = Elements(response.content.decode())
+    tabs = [element for element in elements.select("input") if "pg-tab" in str(element.get("class", "")).split()]
+    assert [tab.get("aria-label") for tab in tabs] == ["Overview", "Books", "Meetings", "Members", "Admin"]
+    assert all(tab.get("type") == "radio" and tab.get("name") == "book_club_tabs" for tab in tabs)
+    panels = [
+        element for element in elements.select("div") if "pg-tab-content" in str(element.get("class", "")).split()
+    ]
+    assert len(panels) == len(tabs)
+
+
+@pytest.mark.parametrize("rating", [None, 0.5, 3.5, 5])
+def test_half_star_widget_renders_submittable_choices(rating):
+    """Every half-star remains a labeled radio; only the saved value is checked."""
+    widget = StarRatingWidget()
+    elements = Elements(widget.render("rating", rating))
+    inputs = elements.select("input")
+    assert len(inputs) == 10
+    assert [float(str(item["value"])) for item in inputs] == [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]
+    assert all(item.get("type") == "radio" and item.get("name") == "rating" for item in inputs)
+    assert all(item.get("aria-label") for item in inputs)
+    assert all("pg-mask" in str(item.get("class", "")).split() for item in inputs)
+    assert all("pg-mask-half-1" in str(item["class"]).split() for item in inputs[::2])
+    assert all("pg-mask-half-2" in str(item["class"]).split() for item in inputs[1::2])
+    assert [item["value"] for item in inputs if "checked" in item] == ([] if rating is None else [str(float(rating))])
+    assert widget.value_from_datadict({"rating": "3.5"}, {}, "rating") == "3.5"
+
+
+def test_progress_widget_preserves_range_and_label():
+    """The styled slider still submits progress on the existing scale."""
+    elements = Elements(ProgressSliderWidget().render("reading_progress", 42))
+    slider = next(item for item in elements.select("input") if item.get("type") == "range")
+    assert slider["name"] == "reading_progress"
+    assert slider["value"] == "42"
+    assert (slider["min"], slider["max"], slider["step"]) == ("0", "100", "1")
+    assert "pg-range" in str(slider.get("class", "")).split()
+
+
+def test_form_error_remains_visible_and_labeled():
+    """Rendering a real invalid Django field preserves its label and error."""
+    form = forms.Form(data={})
+    form.fields["title"] = forms.CharField(label="Book title", required=True)
+    assert not form.is_valid()
+    html = render_to_string("forms/field.html", {"field": form["title"]})
+    elements = Elements(html)
+    assert "Book title" in html
+    assert "This field is required." in html
+    assert any(element.get("role") == "alert" for _, element in elements.tags)
+    assert any(element.get("name") == "title" for element in elements.select("input"))

@@ -18,9 +18,9 @@
                 <div>
                     <button type="submit"
                             name="save_metadata"
-                            class="btn btn-primary"
+                            class="pg-btn pg-btn-primary"
                             data-attr:disabled="$savingMetadata">
-                        <span data-show="$savingMetadata" class="loading loading-spinner"></span>
+                        <span data-show="$savingMetadata" class="pg-loading pg-loading-spinner"></span>
                         Save Book Club Settings
                     </button>
                 </div>
@@ -43,7 +43,7 @@
                 {% if book_club.club_picture %}
                     <div class="flex flex-col gap-2">
                         <p class="text-sm opacity-70">Current Picture</p>
-                        <div class="avatar">
+                        <div class="pg-avatar">
                             <div class="w-24 rounded-full">
                                 <img src="{{ book_club.club_picture.url }}"
                                      alt="{{ book_club.name }} picture"
@@ -55,7 +55,7 @@
                 {% endif %}
                 {{ picture_form.club_picture.as_field_group }}
                 {% if book_club.club_picture %}
-                    <label class="justify-start cursor-pointer label">
+                    <label class="justify-start cursor-pointer pg-label">
                         {{ picture_form.remove_club_picture }}
                         <span>{{ picture_form.remove_club_picture.label }}</span>
                     </label>
@@ -63,9 +63,9 @@
                 <div class="flex gap-2 justify-between items-center">
                     <button type="submit"
                             name="save_picture"
-                            class="btn btn-primary"
+                            class="pg-btn pg-btn-primary"
                             data-attr:disabled="$savingPicture">
-                        <span data-show="$savingPicture" class="loading loading-spinner"></span>
+                        <span data-show="$savingPicture" class="pg-loading pg-loading-spinner"></span>
                         Save Book Club Picture
                     </button>
                 </div>
@@ -77,7 +77,7 @@
                 <h2 class="heading-section text-error">Danger Zone</h2>
                 <p class="text-sm opacity-70">Irreversible and destructive actions for this book club.</p>
             </div>
-            <div class="alert alert-error">
+            <div class="pg-alert pg-alert-error">
                 <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                 <div class="flex flex-col gap-2 w-full">
                     <div>
@@ -88,7 +88,7 @@
                     </div>
                     <div class="flex justify-end">
                         <a href="{% url 'delete_book_club' book_club.id %}"
-                           class="btn btn-outline btn-sm">
+                           class="pg-btn pg-btn-outline pg-btn-sm">
                             <i class="fa-solid fa-trash fa-sm"></i>
                             Delete Book Club
                         </a>
@@ -104,9 +104,9 @@
                 <h2 class="heading-section">Book Club Settings</h2>
                 <p class="text-sm opacity-70">General settings for this book club.</p>
             </div>
-            <div class="form-control">
-                <label class="label">
-                    <span class="font-semibold label-text">Club Name</span>
+            <div class="pg-form-control">
+                <label class="pg-label">
+                    <span class="font-semibold pg-label-text">Club Name</span>
                 </label>
                 <p class="text-base">{{ book_club.name }}</p>
             </div>
@@ -118,7 +118,7 @@
                 <p class="text-sm opacity-70">The book club's profile picture.</p>
             </div>
             {% if book_club.club_picture %}
-                <div class="avatar">
+                <div class="pg-avatar">
                     <div class="w-24 rounded-full">
                         <img src="{{ book_club.club_picture.url }}"
                              alt="{{ book_club.name }} picture"
@@ -136,7 +136,7 @@
                 <h2 class="heading-section text-error">Danger Zone</h2>
                 <p class="text-sm opacity-70">Irreversible actions for this book club.</p>
             </div>
-            <div class="alert alert-error">
+            <div class="pg-alert pg-alert-error">
                 <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                 <div class="flex flex-col gap-2 w-full">
                     <div>
@@ -147,7 +147,7 @@
                     </div>
                     <div class="flex justify-end">
                         <button type="button"
-                                class="btn btn-outline btn-sm"
+                                class="pg-btn pg-btn-outline pg-btn-sm"
                                 data-on:click="if (confirm('Are you sure you want to leave {{ book_club.name|escapejs }}? This action cannot be undone.')) { @delete('{% url 'leave_book_club' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
                             <i class="fa-solid fa-right-from-bracket fa-sm"></i>
                             Leave Book Club

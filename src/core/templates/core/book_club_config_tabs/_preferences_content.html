@@ -19,9 +19,9 @@
               class="flex flex-col gap-4">
             {% csrf_token %}
             {# Rotation Enabled Checkbox #}
-            <div class="form-control">
-                <label class="label">
-                    <span class="flex flex-wrap gap-2 items-center font-semibold whitespace-normal label-text">
+            <div class="pg-form-control">
+                <label class="pg-label">
+                    <span class="flex flex-wrap gap-2 items-center font-semibold whitespace-normal pg-label-text">
                         {{ preferences_form.rotation_enabled.label }}
                         <button type="button"
                                 class="text-base-content/60 hover:text-base-content"
@@ -32,19 +32,19 @@
                 </label>
                 <label class="flex gap-3 items-center cursor-pointer">
                     {{ preferences_form.rotation_enabled }}
-                    <span class="label-text">Enable rotation tracking for members</span>
+                    <span class="pg-label-text">Enable rotation tracking for members</span>
                 </label>
                 {% if preferences_form.rotation_enabled.help_text %}
                     <p class="mt-1 text-sm opacity-70">{{ preferences_form.rotation_enabled.help_text }}</p>
                 {% endif %}
                 {% if preferences_form.rotation_enabled.errors %}
-                    <div class="break-words validator-hint" role="alert">{{ preferences_form.rotation_enabled.errors.0 }}</div>
+                    <div class="break-words pg-validator-hint" role="alert">{{ preferences_form.rotation_enabled.errors.0 }}</div>
                 {% endif %}
             </div>
             {# Rating Scale Type Radio Buttons #}
-            <div class="form-control">
-                <label class="label">
-                    <span class="font-semibold label-text">{{ preferences_form.rating_scale_type.label }}</span>
+            <div class="pg-form-control">
+                <label class="pg-label">
+                    <span class="font-semibold pg-label-text">{{ preferences_form.rating_scale_type.label }}</span>
                 </label>
                 <div class="flex flex-col gap-2">
                     {% for value, label in preferences_form.rating_scale_type.field.choices %}
@@ -52,7 +52,7 @@
                             <input type="radio"
                                    name="{{ preferences_form.rating_scale_type.name }}"
                                    value="{{ value }}"
-                                   class="radio radio-primary"
+                                   class="pg-radio pg-radio-primary"
                                    data-attr:checked="$ratingScaleType === '{{ value }}'"
                                    data-on:change="$ratingScaleType = '{{ value }}'"
                                    {% if preferences_form.rating_scale_type.value == value %}checked{% endif %} />
@@ -68,45 +68,45 @@
                     {% endfor %}
                 </div>
                 {% if preferences_form.rating_scale_type.errors %}
-                    <div class="break-words validator-hint" role="alert">{{ preferences_form.rating_scale_type.errors.0 }}</div>
+                    <div class="break-words pg-validator-hint" role="alert">{{ preferences_form.rating_scale_type.errors.0 }}</div>
                 {% endif %}
                 {# Warning alert about changing rating scale #}
-                <div class="mt-2 alert alert-warning">
+                <div class="mt-2 pg-alert pg-alert-warning">
                     <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                     <span class="text-sm">Changing the rating scale affects new ratings only. Existing ratings will display with their original scale (e.g., "4.5/5" or "8/10").</span>
                 </div>
             </div>
             {# Show Ratings Before Closed Checkbox #}
-            <div class="form-control">
-                <label class="label">
-                    <span class="font-semibold label-text">{{ preferences_form.show_ratings_before_closed.label }}</span>
+            <div class="pg-form-control">
+                <label class="pg-label">
+                    <span class="font-semibold pg-label-text">{{ preferences_form.show_ratings_before_closed.label }}</span>
                 </label>
                 <label class="flex gap-3 items-center cursor-pointer">
                     {{ preferences_form.show_ratings_before_closed }}
-                    <span class="label-text">Show others' ratings immediately after rating</span>
+                    <span class="pg-label-text">Show others' ratings immediately after rating</span>
                 </label>
                 <p class="mt-1 text-sm opacity-70">
                     When disabled, members can still submit their own rating but won't see others' ratings until the book closes or the meeting occurs.
                 </p>
                 {% if preferences_form.show_ratings_before_closed.errors %}
-                    <div class="break-words validator-hint" role="alert">{{ preferences_form.show_ratings_before_closed.errors.0 }}</div>
+                    <div class="break-words pg-validator-hint" role="alert">{{ preferences_form.show_ratings_before_closed.errors.0 }}</div>
                 {% endif %}
             </div>
             {# Form-level errors #}
             {% if preferences_form.non_field_errors %}
-                <div class="alert alert-error">
+                <div class="pg-alert pg-alert-error">
                     <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
                     <span>{{ preferences_form.non_field_errors.0 }}</span>
                 </div>
             {% endif %}
             <div class="flex justify-between">
                 <a href="{% url 'book_club_detail' book_club.id %}"
-                   class="btn btn-ghost">Cancel</a>
+                   class="pg-btn pg-btn-ghost">Cancel</a>
                 <button type="submit"
                         name="save_preferences"
-                        class="btn btn-primary"
+                        class="pg-btn pg-btn-primary"
                         data-attr:disabled="$savingPreferences">
-                    <span data-show="$savingPreferences" class="loading loading-spinner"></span>
+                    <span data-show="$savingPreferences" class="pg-loading pg-loading-spinner"></span>
                     Save Preferences
                 </button>
             </div>
@@ -115,9 +115,9 @@
         {# Read-only display for non-admins #}
         <div class="flex flex-col gap-4">
             {# Rotation Enabled - Readonly #}
-            <div class="form-control">
-                <label class="label">
-                    <span class="flex flex-wrap gap-2 items-center font-semibold whitespace-normal label-text">
+            <div class="pg-form-control">
+                <label class="pg-label">
+                    <span class="flex flex-wrap gap-2 items-center font-semibold whitespace-normal pg-label-text">
                         {{ preferences_form.rotation_enabled.label }}
                         <button type="button"
                                 class="text-base-content/60 hover:text-base-content"
@@ -138,9 +138,9 @@
                 {% endif %}
             </div>
             {# Rating Scale Type - Readonly #}
-            <div class="form-control">
-                <label class="label">
-                    <span class="font-semibold label-text">{{ preferences_form.rating_scale_type.label }}</span>
+            <div class="pg-form-control">
+                <label class="pg-label">
+                    <span class="font-semibold pg-label-text">{{ preferences_form.rating_scale_type.label }}</span>
                 </label>
                 {% for value, label in preferences_form.rating_scale_type.field.choices %}
                     {% if preferences_form.rating_scale_type.value == value %}
@@ -156,9 +156,9 @@
                 {% endfor %}
             </div>
             {# Show Ratings Before Closed - Readonly #}
-            <div class="form-control">
-                <label class="label">
-                    <span class="font-semibold label-text">{{ preferences_form.show_ratings_before_closed.label }}</span>
+            <div class="pg-form-control">
+                <label class="pg-label">
+                    <span class="font-semibold pg-label-text">{{ preferences_form.show_ratings_before_closed.label }}</span>
                 </label>
                 <p class="text-base">
                     {% if preferences_form.show_ratings_before_closed.value %}
@@ -179,8 +179,8 @@
     {% endif %}
 </div>
 {# Rotation Info Modal #}
-<dialog id="rotation_info_modal" class="modal">
-    <div class="modal-box">
+<dialog id="rotation_info_modal" class="pg-modal">
+    <div class="pg-modal-box">
         <h3 class="heading-card">What is Rotation?</h3>
         <div class="flex flex-col gap-4 py-4">
             <p class="text-sm opacity-80">
@@ -203,13 +203,13 @@
                 </ul>
             </div>
         </div>
-        <div class="modal-action">
+        <div class="pg-modal-action">
             <form method="dialog">
-                <button class="btn">Got it</button>
+                <button class="pg-btn">Got it</button>
             </form>
         </div>
     </div>
-    <form method="dialog" class="modal-backdrop">
+    <form method="dialog" class="pg-modal-backdrop">
         <button>close</button>
     </form>
 </dialog>

@@ -9,7 +9,7 @@
     {% endif %}
     " />
     {# Eligibility Criteria Info #}
-    <div class="alert alert-info">
+    <div class="pg-alert pg-alert-info">
         <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
         <div>
             <span class="font-semibold">Eligibility Criteria</span>
@@ -36,7 +36,7 @@
             </div>
         </div>
         {% if excluded_members %}
-            <div class="p-4 rounded-lg alert alert-warning">
+            <div class="p-4 rounded-lg pg-alert pg-alert-warning">
                 <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                 <div>
                     <div class="font-semibold">Members Excluded from Selection</div>
@@ -44,7 +44,7 @@
                         The following member{{ excluded_members|length|pluralize }} {{ excluded_members|length|pluralize:"is,are" }} in bad standing and cannot be selected:
                     </p>
                     <div class="flex flex-wrap gap-2">
-                        {% for member in excluded_members %}<span class="badge badge-error badge-sm">{{ member.username }}</span>{% endfor %}
+                        {% for member in excluded_members %}<span class="pg-badge pg-badge-error pg-badge-sm">{{ member.username }}</span>{% endfor %}
                     </div>
                 </div>
             </div>
@@ -54,7 +54,7 @@
                 {% csrf_token %}
                 {# Display form errors #}
                 {% if form.errors %}
-                    <div class="alert alert-error">
+                    <div class="pg-alert pg-alert-error">
                         <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
                         <div>
                             {% for field, errors in form.errors.items %}
@@ -67,23 +67,23 @@
                 <div class="mb-6">
                     <h3 class="heading-item">Selection Method</h3>
                     <div class="flex gap-4">
-                        <label class="gap-2 cursor-pointer label">
+                        <label class="gap-2 cursor-pointer pg-label">
                             <input type="radio"
                                    name="selection_mode"
                                    value="random"
-                                   class="radio radio-primary"
+                                   class="pg-radio pg-radio-primary"
                                    {% if selection_mode == "random" %}checked{% endif %}
                                    data-on:change="$mode='random'; @patch('{% url 'poll_toggle_selection_mode' book_club.id poll.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
-                            <span class="label-text">Random Selection</span>
+                            <span class="pg-label-text">Random Selection</span>
                         </label>
-                        <label class="gap-2 cursor-pointer label">
+                        <label class="gap-2 cursor-pointer pg-label">
                             <input type="radio"
                                    name="selection_mode"
                                    value="manual"
-                                   class="radio radio-primary"
+                                   class="pg-radio pg-radio-primary"
                                    {% if selection_mode == "manual" %}checked{% endif %}
                                    data-on:change="$mode='manual'; @patch('{% url 'poll_toggle_selection_mode' book_club.id poll.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
-                            <span class="label-text">Manual Selection</span>
+                            <span class="pg-label-text">Manual Selection</span>
                         </label>
                     </div>
                 </div>
@@ -100,7 +100,7 @@
                         {% endfor %}
                     </div>
                     {% if has_shortage %}
-                        <div class="alert alert-warning">
+                        <div class="pg-alert pg-alert-warning">
                             <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                             <div>
                                 <div class="font-semibold">Not enough members for goal of {{ num_requested }} options</div>
@@ -110,7 +110,7 @@
                             </div>
                         </div>
                     {% endif %}
-                    <div class="alert alert-info">
+                    <div class="pg-alert pg-alert-info">
                         <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
                         <div>
                             <div class="font-semibold">
@@ -131,7 +131,7 @@
                         </div>
                     </div>
                     <div class="flex flex-col gap-4 items-center">
-                        <button type="button" id="open-wheel-btn" class="btn btn-primary btn-lg">
+                        <button type="button" id="open-wheel-btn" class="pg-btn pg-btn-primary pg-btn-lg">
                             <i class="fa-solid fa-dharmachakra fa-lg"></i>
                             Spin the Wheel
                         </button>
@@ -140,7 +140,7 @@
                             <span class="text-sm opacity-50">or</span>
                             <div class="flex-1 h-px bg-base-300"></div>
                         </div>
-                        <button type="submit" class="btn btn-outline btn-sm">
+                        <button type="submit" class="pg-btn pg-btn-outline pg-btn-sm">
                             <i class="fa-solid fa-shuffle"></i>
                             Skip the fun, just pick randomly
                         </button>
@@ -189,7 +189,7 @@
                                                 {% endif %}
                                             </div>
                                             <button type="button"
-                                                    class="btn btn-ghost btn-xs"
+                                                    class="pg-btn pg-btn-ghost pg-btn-xs"
                                                     data-on:click="$selected=true; @patch('{% url 'poll_suggester_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                 Select →
                                             </button>
@@ -217,7 +217,7 @@
                                                     {% endif %}
                                                 </div>
                                                 <button type="button"
-                                                        class="btn btn-ghost btn-xs"
+                                                        class="pg-btn pg-btn-ghost pg-btn-xs"
                                                         data-on:click="$selected=false; @patch('{% url 'poll_suggester_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                     ← Remove
                                                 </button>
@@ -229,7 +229,7 @@
                         </div>
                     </div>
                     {% if has_shortage %}
-                        <div class="mt-6 alert alert-warning">
+                        <div class="mt-6 pg-alert pg-alert-warning">
                             <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                             <div>
                                 <div class="font-semibold">Not enough members for goal of {{ num_requested }} options</div>
@@ -239,7 +239,7 @@
                             </div>
                         </div>
                     {% endif %}
-                    <div class="alert alert-info">
+                    <div class="pg-alert pg-alert-info">
                         <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
                         <div>
                             <div class="font-semibold">Manual Member Selection</div>
@@ -251,7 +251,7 @@
                     </div>
                     <div class="flex gap-2 justify-center">
                         <button type="submit"
-                                class="btn btn-primary btn-lg"
+                                class="pg-btn pg-btn-primary pg-btn-lg"
                                 {% if selected_member_ids|length == 0 %}disabled{% endif %}>
                             <i class="fa-solid fa-check fa-lg"></i>
                             Confirm Selection
@@ -260,7 +260,7 @@
                 </div>
             </form>
         {% else %}
-            <div class="alert alert-warning">
+            <div class="pg-alert pg-alert-warning">
                 <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                 <div>
                     <div class="font-semibold">No Eligible Members Available</div>
@@ -272,12 +272,12 @@
             </div>
             <div class="flex gap-2 justify-between">
                 <a href="{% url 'book_club_detail' book_club.id %}#books"
-                   class="btn btn-ghost">
+                   class="pg-btn pg-btn-ghost">
                     <i class="fa-solid fa-arrow-left fa-sm"></i>
                     Back to Book Club
                 </a>
                 <button type="button"
-                        class="btn btn-error"
+                        class="pg-btn pg-btn-error"
                         data-on:click="if (confirm('Cancel this book poll? No members are available to suggest books.')) { @post('{% url 'poll_cancel' book_club.id poll.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }) }">
                     <i class="fa-solid fa-ban fa-sm"></i>
                     Cancel Poll
@@ -303,20 +303,20 @@
                         <span>Selected: <span id="wheel-count">0</span> / {{ num_to_select }}</span>
                         <span id="wheel-remaining">{{ num_to_select }} more to go</span>
                     </div>
-                    <progress id="wheel-progress" class="w-full progress progress-primary" value="0" max="{{ num_to_select }}"></progress>
+                    <progress id="wheel-progress" class="w-full pg-progress pg-progress-primary" value="0" max="{{ num_to_select }}"></progress>
                 </div>
                 {# Selected members badges #}
                 <div id="wheel-selected" class="flex flex-wrap gap-2 justify-center min-h-8"></div>
                 {# Buttons #}
                 <div id="wheel-spin-controls" class="flex gap-3">
-                    <button type="button" id="spin-btn" class="btn btn-primary btn-lg">
+                    <button type="button" id="spin-btn" class="pg-btn pg-btn-primary pg-btn-lg">
                         <i class="fa-solid fa-play"></i>
                         Spin!
                     </button>
-                    <button type="button" id="close-wheel-btn" class="btn btn-ghost">Cancel</button>
+                    <button type="button" id="close-wheel-btn" class="pg-btn pg-btn-ghost">Cancel</button>
                 </div>
                 {# Confirm button (hidden until complete) #}
-                <button type="button" id="wheel-confirm-btn" class="hidden w-full btn btn-success btn-lg">
+                <button type="button" id="wheel-confirm-btn" class="hidden w-full pg-btn pg-btn-success pg-btn-lg">
                     <i class="fa-solid fa-check fa-lg"></i>
                     Confirm Selection
                 </button>
@@ -487,7 +487,7 @@
 
                     wheel.isSpinning = true;
                     spinBtn.disabled = true;
-                    spinBtn.innerHTML = '<span class="loading loading-spinner"></span> Spinning...';
+                    spinBtn.innerHTML = '<span class="pg-loading pg-loading-spinner"></span> Spinning...';
 
                     // Physics-based spin with initial velocity
                     // Random velocity between 0.4 and 0.6 radians per frame
@@ -558,7 +558,7 @@
 
                     // Update badges
                     selectedEl.innerHTML = wheel.selectedMembers.map(m =>
-                        `<span class="badge badge-success badge-lg">${m.username}</span>`
+                        `<span class="pg-badge pg-badge-success pg-badge-lg">${m.username}</span>`
                     ).join('');
                 }
 

@@ -1,21 +1,22 @@
 {% extends "base.html" %}
 
 {% block content %}
+    <div class="pg-form-intro"><span class="pg-eyebrow">Start a circle</span></div>
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Create a Book Club" />
-    <form method="post" class="flex flex-col gap-4">
+    <form method="post" class="flex flex-col gap-4 pg-editorial-form">
         {% csrf_token %}
         <div class="flex flex-col gap-3">
             <h2 class="heading-item">Book Club Details</h2>
             {{ form.name.as_field_group }}
         </div>
         {% if form.non_field_errors %}
-            <div class="alert alert-error">
+            <div class="pg-alert pg-alert-error">
                 <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
                 <span>{{ form.non_field_errors.0 }}</span>
             </div>
         {% endif %}
         <div class="flex justify-end">
-            <button type="submit" class="btn btn-primary">Create Book Club</button>
+            <button type="submit" class="pg-btn pg-btn-primary">Create Book Club</button>
         </div>
     </form>
 {% endblock content %}

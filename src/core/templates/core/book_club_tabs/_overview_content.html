@@ -1,86 +1,86 @@
-<div class="flex flex-col gap-3">
+<div class="flex flex-col gap-3 pg-overview-screen">
     {# Action Items #}
     <div class="flex flex-col gap-3">
-        <h2 class="heading-subsection">Action Items</h2>
+        <div class="pg-screen-section-heading"><span class="pg-eyebrow">The reading room</span><h2 class="heading-subsection">On your agenda</h2></div>
         {% if active_polls or open_proposals or has_unrated_current_book or has_unrated_previous_book or most_recent_closed_poll %}
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
                 {% for poll in active_polls %}
                     {% if poll.is_accepting_suggestions %}
                         {% if poll.user_can_suggest %}
-                            <div class="shadow-sm alert alert-warning">
+                            <div class="shadow-sm pg-alert pg-alert-warning">
                                 <i class="fa-solid fa-file-lines fa-xl shrink-0"></i>
                                 <div class="flex-1">
                                     <h3 class="heading-label">{{ poll.title|default:"Book Poll" }}</h3>
                                     <div class="text-xs">Suggestions close {{ poll.poll_opens_at|date:"n/j g:iA"|lower }}</div>
                                 </div>
                                 <a href="{% url 'poll_detail' book_club.id poll.id %}?from=overview"
-                                   class="btn btn-sm">Suggest Books</a>
+                                   class="pg-btn pg-btn-sm">Suggest Books</a>
                             </div>
                         {% endif %}
                     {% elif not poll.user_has_voted %}
-                        <div class="shadow-sm alert alert-warning">
+                        <div class="shadow-sm pg-alert pg-alert-warning">
                             <i class="fa-solid fa-file-lines fa-xl shrink-0"></i>
                             <div class="flex-1">
                                 <h3 class="heading-label">{{ poll.title|default:"Book Poll" }}</h3>
                                 <div class="text-xs">Vote by {{ poll.poll_closes_at|date:"n/j g:iA"|lower }}</div>
                             </div>
                             <a href="{% url 'poll_detail' book_club.id poll.id %}?from=overview"
-                               class="btn btn-sm">Vote Now</a>
+                               class="pg-btn pg-btn-sm">Vote Now</a>
                         </div>
                     {% endif %}
                 {% endfor %}
                 {# Open Meeting Proposals - Need Availability #}
                 {% for proposal in open_proposals %}
-                    <div class="shadow-sm alert alert-info">
+                    <div class="shadow-sm pg-alert pg-alert-info">
                         <i class="fa-solid fa-calendar-days fa-xl shrink-0"></i>
                         <div class="flex-1">
                             <h3 class="font-bold">{{ proposal.title }}</h3>
                             <div class="text-xs">Respond by {{ proposal.closes_at|date:"n/j g:iA"|lower }}</div>
                         </div>
                         <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}?from=overview"
-                           class="btn btn-sm">Respond Now</a>
+                           class="pg-btn pg-btn-sm">Respond Now</a>
                     </div>
                 {% endfor %}
                 {# Recently Closed Poll - View Results #}
                 {% if most_recent_closed_poll %}
-                    <div class="shadow-sm alert alert-info">
+                    <div class="shadow-sm pg-alert pg-alert-info">
                         <i class="fa-solid fa-square-poll-vertical fa-xl shrink-0"></i>
                         <div class="flex-1">
                             <h3 class="font-bold">{{ most_recent_closed_poll.title|default:"Book Poll" }}</h3>
                             <div class="text-xs">Results available</div>
                         </div>
                         <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}?from=overview"
-                           class="btn btn-sm">View Results</a>
+                           class="pg-btn pg-btn-sm">View Results</a>
                     </div>
                 {% endif %}
                 {# Unrated Current Book #}
                 {% if has_unrated_current_book %}
-                    <div class="shadow-sm alert alert-success">
+                    <div class="shadow-sm pg-alert pg-alert-success">
                         <i class="fa-solid fa-star fa-xl shrink-0"></i>
                         <div class="flex-1">
                             <h3 class="font-bold">{{ current_book.title }}</h3>
                             <div class="text-xs">Ready to rate</div>
                         </div>
                         <a href="{% url 'book_detail' book_club.id current_book.id %}?from=overview"
-                           class="btn btn-sm">Rate Now</a>
+                           class="pg-btn pg-btn-sm">Rate Now</a>
                     </div>
                 {% endif %}
                 {# Unrated Previous Book #}
                 {% if has_unrated_previous_book %}
-                    <div class="shadow-sm alert alert-success">
+                    <div class="shadow-sm pg-alert pg-alert-success">
                         <i class="fa-solid fa-star fa-xl shrink-0"></i>
                         <div class="flex-1">
                             <h3 class="font-bold">{{ previous_book.title }}</h3>
                             <div class="text-xs">Previous book - still open for ratings</div>
                         </div>
                         <a href="{% url 'book_detail' book_club.id previous_book.id %}?from=overview"
-                           class="btn btn-sm">Rate Now</a>
+                           class="pg-btn pg-btn-sm">Rate Now</a>
                     </div>
                 {% endif %}
             </div>
         {% else %}
-            <div class="shadow-sm bg-base-100 alert">
+            <div class="shadow-sm bg-base-100 pg-alert">
                 <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
                 <span>No action items - you're all caught up!</span>
             </div>
@@ -88,14 +88,14 @@
     </div>
     {# Personal Ranking #}
     <div class="flex flex-col gap-3">
-        <h2 class="heading-subsection">Personal Ranking</h2>
+        <div class="pg-screen-section-heading"><span class="pg-eyebrow">Your shelf</span><h2 class="heading-subsection">Personal ranking</h2></div>
         <c-notification-indicator :count="unranked_books_count">
         <div>
             <p class="font-medium">Compare Your Books</p>
             <p class="text-sm opacity-70">Build a personal ranking through quick A vs B comparisons</p>
         </div>
         <a href="{% url 'comparison' book_club.id %}"
-           class="btn btn-primary btn-sm">
+           class="pg-btn pg-btn-primary pg-btn-sm">
             <i class="fa-solid fa-scale-balanced fa-sm"></i>
             Compare
         </a>
@@ -103,7 +103,7 @@
     </div>
     {# Club Statistics #}
     <div class="flex flex-col gap-3">
-        <h2 class="heading-subsection">Club Statistics</h2>
+        <div class="pg-screen-section-heading"><span class="pg-eyebrow">The club in numbers</span><h2 class="heading-subsection">Club statistics</h2></div>
         <div class="p-4 w-full rounded-lg bg-base-200">
             <div class="flex flex-wrap gap-4 justify-between items-center">
                 <div>
@@ -111,7 +111,7 @@
                     <p class="text-sm opacity-70">View rating averages and participation rates</p>
                 </div>
                 <a href="{% url 'book_club_stats' book_club.id %}"
-                   class="btn btn-primary btn-sm">
+                   class="pg-btn pg-btn-primary pg-btn-sm">
                     <i class="fa-solid fa-chart-bar fa-sm"></i>
                     View Stats
                 </a>
@@ -120,9 +120,9 @@
     </div>
     {# Recent Activity #}
     <div class="flex justify-between items-center">
-        <h2 class="heading-subsection">Recent Activity</h2>
+        <h2 class="heading-subsection">Recent activity</h2>
         <a href="{% url 'activity_list' book_club.id %}"
-           class="text-sm link link-primary">See all</a>
+           class="text-sm pg-link pg-link-primary">See all</a>
     </div>
     <c-activity-feed :activities="recent_activities" :show_club_name="False" />
 </div>

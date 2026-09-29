@@ -368,20 +368,19 @@ GUARDIAN_RENDER_404 = True
 # Form rendering
 
 
-class DaisyUiFormRenderer(TemplatesSetting):
-    """Custom form renderer for DaisyUI styling."""
+class ComponentFormRenderer(TemplatesSetting):
+    """Render forms with the project's component templates."""
 
     form_template_name = "forms/form.html"
     field_template_name = "forms/field.html"
 
 
-FORM_RENDERER = "page_goblin.settings.DaisyUiFormRenderer"
+FORM_RENDERER = "page_goblin.settings.ComponentFormRenderer"
 
 # Theme Configuration
-# DaisyUI theme names used throughout the application
-# These must match the themes defined in src/css/input.css
-THEME_DEFAULT = "emerald"
-THEME_DARK = "dim"
+# These must match the palettes defined in src/css/tokens.css.
+THEME_DEFAULT = "paper"
+THEME_DARK = "ink"
 
 # https://docs.djangoproject.com/en/5.1/topics/logging/#id4
 LOGGING = {

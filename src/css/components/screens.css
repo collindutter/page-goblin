@@ -1,0 +1,140 @@
+@layer components {
+  .pg-screen-section-heading {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid var(--color-base-300);
+  }
+
+  .pg-screen-heading {
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-base-300);
+  }
+
+  .pg-club-tabs {
+    margin-top: 1rem;
+  }
+
+  .pg-club-tabs > .pg-tab-content {
+    padding-block: 1.5rem;
+  }
+
+  .pg-overview-screen {
+    gap: 2.25rem;
+  }
+
+  .pg-overview-screen > section,
+  .pg-overview-screen > div {
+    min-width: 0;
+  }
+
+  .pg-overview-screen .pg-alert {
+    border-left: 3px solid currentColor;
+    align-items: center;
+  }
+
+  .pg-library-screen { gap: 1.25rem; }
+  .pg-library-screen > .pg-screen-section-heading { margin-top: .75rem; }
+  .pg-library-screen > .pg-card { box-shadow: none; }
+
+  .pg-history-entry { box-shadow: none; border-left: 3px solid var(--color-primary); }
+  .pg-history-entry .pg-card-body { gap: .8rem; }
+  .pg-history-entry .pg-card-actions { margin-top: .5rem; }
+  .pg-history-entry .heading-section, .pg-history-entry .heading-card,
+  .pg-history-entry .pg-card-title { font-family: var(--font-serif, "Fraunces", Georgia, serif); }
+  .pg-history-winner {
+    border: 1px solid var(--color-base-300);
+    background: var(--color-base-200);
+    border-radius: 10px;
+  }
+
+  .pg-book-masthead {
+    position: relative;
+    align-items: center;
+    min-height: 11rem;
+    padding: clamp(1.2rem, 3vw, 2.5rem);
+    background: var(--color-base-200);
+    border-top: 1px solid var(--color-base-300);
+    border-bottom: 1px solid var(--color-base-300);
+  }
+
+  .pg-book-masthead-copy { display: flex; flex-direction: column; gap: .65rem; }
+  .pg-book-byline { font-family: var(--font-serif, "Fraunces", Georgia, serif); font-size: clamp(1.15rem, 2vw, 1.5rem); }
+  .pg-book-screen { max-width: 56rem; gap: 2rem; }
+  .pg-rating-ledger { box-shadow: none; border-block: 1px solid var(--color-base-300); }
+
+  .pg-poll-intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .5rem 1.5rem;
+    padding-block: .7rem 1rem;
+    color: var(--color-base-content);
+    border-bottom: 1px solid var(--color-base-300);
+  }
+  .pg-poll-intro p { opacity: .7; font-size: .9rem; }
+  .pg-poll-winner {
+    background: var(--color-base-200);
+    border: 1px solid var(--color-base-300);
+    border-top: 4px solid var(--color-primary);
+    border-radius: 10px;
+  }
+  .pg-poll-winner .heading-section { margin-block: .5rem; }
+
+  .pg-meeting-feature {
+    border-top: 4px solid var(--color-primary);
+    box-shadow: none;
+  }
+  .pg-meeting-feature .pg-card-body { gap: 1rem; }
+  .pg-meeting-feature .pg-card-title { font-family: var(--font-serif, "Fraunces", Georgia, serif); font-size: clamp(1.6rem, 3vw, 2.5rem); }
+  .pg-meeting-meta { border-top: 1px solid var(--color-base-300); padding-top: 1rem; gap: .7rem; }
+  .pg-meeting-meta i { width: 1.5rem; color: var(--color-primary); }
+
+  .pg-comparison-screen { padding-block: 1rem; }
+  .pg-comparison-choice {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: .75rem;
+    min-height: 12rem;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1px solid var(--color-base-300);
+    border-top: 3px solid var(--color-primary);
+    border-radius: 10px;
+    background: var(--color-base-100);
+    transition: background-color .2s, transform .2s;
+    cursor: pointer;
+  }
+  .pg-comparison-choice:hover { background: var(--color-base-200); transform: translateY(-2px); }
+  .pg-comparison-choice:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
+  .pg-comparison-choice .heading-card { font-family: var(--font-serif, "Fraunces", Georgia, serif); font-size: 1.5rem; }
+
+  .pg-form-intro { border-bottom: 1px solid var(--color-base-300); padding-bottom: .8rem; }
+  .pg-editorial-form, .pg-profile-form {
+    width: 100%;
+    max-width: 48rem;
+    padding: clamp(1rem, 3vw, 2rem);
+    background: var(--color-base-100);
+    border: 1px solid var(--color-base-300);
+    border-radius: 10px;
+  }
+  .pg-profile-form .pg-fieldset + .pg-fieldset { border-top: 1px solid var(--color-base-300); margin-top: 1rem; padding-top: 1rem; }
+  .pg-auth-screen { padding-block: clamp(2rem, 8vh, 5rem); }
+  .pg-auth-panel { box-shadow: none; border-top: 4px solid var(--color-primary); }
+  .pg-auth-panel .pg-card-body { padding: clamp(1.5rem, 4vw, 2.5rem); }
+
+  @media (max-width: 640px) {
+    .pg-book-masthead { align-items: flex-start; }
+    .pg-book-masthead .pg-badge { white-space: nowrap; }
+    .pg-overview-screen .pg-alert { flex-wrap: wrap; }
+    .pg-overview-screen .pg-alert .pg-btn { margin-left: auto; }
+    .pg-comparison-choice { min-height: 9rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pg-comparison-choice { transition: none; }
+    .pg-comparison-choice:hover { transform: none; }
+  }
+}

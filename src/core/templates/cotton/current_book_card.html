@@ -25,8 +25,8 @@ function clearRatingIfSame(evt, currentRating) {
     return false; // Let change event handle
 }
 </script>
-<div class="shadow card card-border bg-base-100">
-    <div class="card-body">
+<section class="pg-card pg-card-border bg-base-100 pg-current-book-card" aria-label="Current book">
+    <div class="pg-card-body">
         <div class="flex gap-4 justify-between items-start">
             <div>
                 {% if current_book %}
@@ -50,7 +50,7 @@ function clearRatingIfSame(evt, currentRating) {
         </div>
         {% if current_book %}
             {# Rating Section #}
-            <div class="card-actions" id="reading-status">
+            <div class="pg-card-actions" id="reading-status">
                 {% if user_rating_scale_type == "ten_point" %}
                     {# Numeric rating with submit button #}
                     <form method="post"
@@ -59,10 +59,10 @@ function clearRatingIfSame(evt, currentRating) {
                           class="flex gap-2 items-center">
                         {% csrf_token %}
                         {{ rate_form.rating }}
-                        <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                        <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">Save</button>
                         {% if user_rating and user_rating.rating %}
                             <button type="button"
-                                    class="btn btn-ghost btn-sm"
+                                    class="pg-btn pg-btn-ghost pg-btn-sm"
                                     data-on:click="@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                 Clear
                             </button>
@@ -82,7 +82,7 @@ function clearRatingIfSame(evt, currentRating) {
             </div>
             {# Progress Section #}
             {% if progress_form %}
-                <div class="card-actions" id="reading-progress">
+                <div class="pg-card-actions" id="reading-progress">
                     <form method="post"
                           data-signals:progress="{{ user_progress|default:0 }}"
                           data-on:input="evt.target.type === 'range' && ($progress = parseInt(evt.target.value))"
@@ -103,10 +103,10 @@ function clearRatingIfSame(evt, currentRating) {
                     </form>
                 </div>
             {% endif %}
-            <div class="justify-end card-actions">
+            <div class="justify-end pg-card-actions">
                 <a href="{% url 'book_detail' book_club.id current_book.id %}?from=current-book"
-                   class="btn btn-outline btn-sm">View Book</a>
+                   class="pg-btn pg-btn-outline pg-btn-sm">View Book</a>
             </div>
         {% endif %}
     </div>
-</div>
+</section>

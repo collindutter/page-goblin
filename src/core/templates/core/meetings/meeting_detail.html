@@ -4,22 +4,23 @@
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Meeting Details" subtitle="{{ meeting.book.title }} on {{ meeting.meeting_at|date:'M d, Y' }}"></c-page-header>
 
     {# Meeting Info Card #}
-    <div class="shadow card card-border bg-base-100">
-        <div class="card-body">
-            <h2 class="card-title">{{ meeting.book.title }}</h2>
+    <div class="pg-meeting-feature pg-card pg-card-border bg-base-100">
+        <div class="pg-card-body">
+            <span class="pg-eyebrow">On the calendar</span>
+            <h2 class="pg-card-title">{{ meeting.book.title }}</h2>
             {% if meeting.book.author %}<p class="text-sm opacity-70">by {{ meeting.book.author }}</p>{% endif %}
-            <div class="flex flex-col gap-1 text-sm opacity-70">
+            <div class="flex flex-col gap-1 text-sm opacity-70 pg-meeting-meta">
                 <div><i class="fa-regular fa-calendar fa-sm"></i> {{ meeting.meeting_at|date:"l, F d, Y - g:i A" }}</div>
                 {% if meeting.meeting_location %}<div><i class="fa-solid fa-location-dot fa-sm"></i> {{ meeting.meeting_location }}</div>{% endif %}
                 <div><i class="fa-solid fa-user fa-sm"></i> Led by {{ meeting.in_charge_user.username }}</div>
             </div>
-            <div class="justify-end card-actions">
-                <div class="dropdown dropdown-end">
-                    <label tabindex="0" class="btn btn-sm btn-outline">
+            <div class="justify-end pg-card-actions">
+                <div class="pg-dropdown pg-dropdown-end">
+                    <label tabindex="0" class="pg-btn pg-btn-sm pg-btn-outline">
                         <i class="fa-regular fa-calendar-plus fa-lg"></i>
                         Add to Calendar
                     </label>
-                    <ul tabindex="0" class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box">
+                    <ul tabindex="0" class="p-2 w-52 shadow pg-dropdown-content pg-menu bg-base-100 rounded-box">
                         {% with calendar_links=meeting.generate_calendar_links %}
                             <li><a href="{{ calendar_links.google }}" target="_blank" rel="noopener noreferrer">Google Calendar</a></li>
                             <li><a href="{{ calendar_links.outlook }}" target="_blank" rel="noopener noreferrer">Outlook</a></li>
@@ -43,7 +44,7 @@
                 {{ form.meeting_at.as_field_group }}
                 {{ form.meeting_location.as_field_group }}
                 <div class="flex justify-end">
-                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                    <button type="submit" class="pg-btn pg-btn-primary">Save Changes</button>
                 </div>
             </form>
         </div>
@@ -51,7 +52,7 @@
         {# Danger Zone #}
         <div class="flex flex-col gap-3">
             <h2 class="heading-section text-error">Danger Zone</h2>
-            <div class="alert alert-error">
+            <div class="pg-alert pg-alert-error">
                 <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                 <div class="flex flex-col gap-2 w-full">
                     <div>
@@ -63,7 +64,7 @@
                     </div>
                     <div class="flex justify-end">
                         <button type="button"
-                                class="btn btn-outline btn-sm"
+                                class="pg-btn pg-btn-outline pg-btn-sm"
                                 data-on:click="if (confirm('Are you sure you want to cancel this meeting? All members will be notified.')) { @delete('{% url 'meeting_detail' book_club.id meeting.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
                             <i class="fa-solid fa-trash fa-sm"></i>
                             Cancel Meeting

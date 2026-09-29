@@ -76,7 +76,7 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
             "invalid_image": "Please upload a valid image file.",
         },
         widget=forms.FileInput(
-            attrs={"accept": "image/png,image/jpeg", "class": "file-input file-input-bordered w-full"}
+            attrs={"accept": "image/png,image/jpeg", "class": "pg-file-input pg-file-input-bordered w-full"}
         ),
     )
 
@@ -97,7 +97,9 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
             "min_value": "Must be at least 1.",
             "invalid": "Please enter a valid number.",
         },
-        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1", "class": "input input-bordered w-24"}),
+        widget=forms.NumberInput(
+            attrs={"placeholder": "e.g., 2", "min": "1", "class": "pg-input pg-input-bordered w-24"}
+        ),
         help_text="Number of books that must be read",
     )
     voting_permission_y = forms.IntegerField(
@@ -112,7 +114,7 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
-                "class": "input input-bordered w-24",
+                "class": "pg-input pg-input-bordered w-24",
             }
         ),
         help_text="Total number of recent books to consider",
@@ -137,7 +139,7 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
-                "class": "input input-bordered w-24",
+                "class": "pg-input pg-input-bordered w-24",
             }
         ),
     )
@@ -238,7 +240,7 @@ class BookClubMetadataForm(forms.Form):
             "required": "Book club name is required.",
             "max_length": "Book club name cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(attrs={"class": "input input-bordered w-full"}),
+        widget=forms.TextInput(attrs={"class": "pg-input pg-input-bordered w-full"}),
     )
 
     def clean_name(self) -> str:
@@ -273,7 +275,7 @@ class BookClubPictureForm(forms.Form):
         widget=forms.FileInput(
             attrs={
                 "accept": "image/png,image/jpeg",
-                "class": "file-input file-input-bordered w-full",
+                "class": "pg-file-input pg-file-input-bordered w-full",
                 # Datastar's @post({contentType: 'form'}) patches the DOM instead of
                 # reloading the page, so this <input type="file"> survives a submit and
                 # keeps its selected file. Without this, a later, unrelated submit of the
@@ -287,7 +289,7 @@ class BookClubPictureForm(forms.Form):
     )
     remove_club_picture = forms.BooleanField(
         required=False,
-        widget=forms.CheckboxInput(attrs={"class": "checkbox checkbox-primary"}),
+        widget=forms.CheckboxInput(attrs={"class": "pg-checkbox pg-checkbox-primary"}),
         label="Remove current club picture",
     )
 
@@ -384,7 +386,7 @@ class JoinBookClubForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 "placeholder": "ABC123",
-                "class": "input input-sm input-bordered w-full font-mono uppercase",
+                "class": "pg-input pg-input-sm pg-input-bordered w-full font-mono uppercase",
                 "maxlength": "6",
                 "pattern": "[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}",
             }
@@ -713,7 +715,7 @@ class PollOptionForm(forms.Form):
         widget=forms.URLInput(attrs={"placeholder": "Book URL (optional)"}),
         help_text=(
             "<a data-attr:href=\"'https://www.goodreads.com/search?q=' + encodeURIComponent($bookTitle || '')\" "
-            'target="_blank" rel="noopener noreferrer" class="link link-primary" '
+            'target="_blank" rel="noopener noreferrer" class="pg-link pg-link-primary" '
             "data-text=\"$bookTitle ? `Search for \\'${$bookTitle}\\' on Goodreads` : 'Search on Goodreads'\"></a>"
         ),
     )
@@ -738,7 +740,9 @@ class PollOptionEditForm(forms.Form):
             "required": "Book title is required.",
             "max_length": "Title cannot exceed 500 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Book title", "class": "input input-sm input-bordered w-full"}),
+        widget=forms.TextInput(
+            attrs={"placeholder": "Book title", "class": "pg-input pg-input-sm pg-input-bordered w-full"}
+        ),
     )
     author = forms.CharField(
         max_length=255,
@@ -747,7 +751,9 @@ class PollOptionEditForm(forms.Form):
             "required": "Author name is required.",
             "max_length": "Author name cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Author name", "class": "input input-sm input-bordered w-full"}),
+        widget=forms.TextInput(
+            attrs={"placeholder": "Author name", "class": "pg-input pg-input-sm pg-input-bordered w-full"}
+        ),
     )
     url = forms.URLField(
         max_length=500,
@@ -757,7 +763,7 @@ class PollOptionEditForm(forms.Form):
             "max_length": "URL cannot exceed 500 characters.",
         },
         widget=forms.URLInput(
-            attrs={"placeholder": "Book URL (optional)", "class": "input input-sm input-bordered w-full"}
+            attrs={"placeholder": "Book URL (optional)", "class": "pg-input pg-input-sm pg-input-bordered w-full"}
         ),
     )
 
@@ -811,7 +817,7 @@ class BookForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 "placeholder": "Book title",
-                "class": "input input-bordered w-full",
+                "class": "pg-input pg-input-bordered w-full",
                 "data-bind:book-title": "",
             },
         ),
@@ -826,7 +832,7 @@ class BookForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 "placeholder": "Author name",
-                "class": "input input-bordered w-full",
+                "class": "pg-input pg-input-bordered w-full",
             },
         ),
     )
@@ -840,12 +846,12 @@ class BookForm(forms.Form):
         widget=forms.URLInput(
             attrs={
                 "placeholder": "Book URL (optional)",
-                "class": "input input-bordered w-full",
+                "class": "pg-input pg-input-bordered w-full",
             },
         ),
         help_text=(
             "<a data-attr:href=\"'https://www.goodreads.com/search?q=' + encodeURIComponent($bookTitle || '')\" "
-            'target="_blank" rel="noopener noreferrer" class="link link-primary" '
+            'target="_blank" rel="noopener noreferrer" class="pg-link pg-link-primary" '
             "data-text=\"$bookTitle ? `Search for \\'${$bookTitle}\\' on Goodreads` : 'Search on Goodreads'\"></a>"
         ),
     )
@@ -868,7 +874,7 @@ class MeetingForm(forms.Form):
         },
         widget=forms.Select(
             attrs={
-                "class": "select select-bordered w-full",
+                "class": "pg-select pg-select-bordered w-full",
             }
         ),
         empty_label="Select a book",
@@ -882,7 +888,7 @@ class MeetingForm(forms.Form):
         widget=forms.DateTimeInput(
             attrs={
                 "type": "datetime-local",
-                "class": "input input-bordered w-full",
+                "class": "pg-input pg-input-bordered w-full",
             }
         ),
     )
@@ -892,7 +898,7 @@ class MeetingForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 "placeholder": "Meeting location (optional)",
-                "class": "input input-bordered w-full",
+                "class": "pg-input pg-input-bordered w-full",
             }
         ),
     )
@@ -1080,7 +1086,7 @@ class MultiDatePickerWidget(forms.TextInput):
             attrs: Optional dictionary of HTML attributes.
         """
         default_attrs = {
-            "class": "input input-bordered w-full",
+            "class": "pg-input pg-input-bordered w-full",
             "placeholder": "Select dates...",
         }
         if attrs:
@@ -1515,7 +1521,7 @@ class UserProfileForm(forms.Form):
             "required": "Username is required.",
             "max_length": "Username cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Username", "class": "input input-bordered w-full"}),
+        widget=forms.TextInput(attrs={"placeholder": "Username", "class": "pg-input pg-input-bordered w-full"}),
     )
     first_name = forms.CharField(
         max_length=150,
@@ -1523,7 +1529,7 @@ class UserProfileForm(forms.Form):
         error_messages={
             "max_length": "First name cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "First name", "class": "input input-bordered w-full"}),
+        widget=forms.TextInput(attrs={"placeholder": "First name", "class": "pg-input pg-input-bordered w-full"}),
     )
     last_name = forms.CharField(
         max_length=150,
@@ -1531,7 +1537,7 @@ class UserProfileForm(forms.Form):
         error_messages={
             "max_length": "Last name cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Last name", "class": "input input-bordered w-full"}),
+        widget=forms.TextInput(attrs={"placeholder": "Last name", "class": "pg-input pg-input-bordered w-full"}),
     )
     goodreads_profile = forms.URLField(
         max_length=500,
@@ -1542,7 +1548,10 @@ class UserProfileForm(forms.Form):
             "invalid": "Please enter a valid URL.",
         },
         widget=forms.URLInput(
-            attrs={"placeholder": "https://www.goodreads.com/user/show/123456", "class": "input input-bordered w-full"}
+            attrs={
+                "placeholder": "https://www.goodreads.com/user/show/123456",
+                "class": "pg-input pg-input-bordered w-full",
+            }
         ),
     )
     profile_picture = forms.ImageField(
@@ -1554,7 +1563,7 @@ class UserProfileForm(forms.Form):
         widget=forms.FileInput(
             attrs={
                 "accept": "image/png,image/jpeg",
-                "class": "file-input file-input-bordered w-full",
+                "class": "pg-file-input pg-file-input-bordered w-full",
                 # Datastar's @post({contentType: 'form'}) patches the DOM instead of
                 # reloading the page, so this <input type="file"> survives a submit and
                 # keeps its selected file. Without this, a later, unrelated submit of the
@@ -1568,7 +1577,7 @@ class UserProfileForm(forms.Form):
     )
     remove_profile_picture = forms.BooleanField(
         required=False,
-        widget=forms.CheckboxInput(attrs={"class": "checkbox checkbox-primary"}),
+        widget=forms.CheckboxInput(attrs={"class": "pg-checkbox pg-checkbox-primary"}),
         label="Remove current profile picture",
     )
 
@@ -1611,7 +1620,9 @@ class VotingPollsConfigForm(forms.Form):
             "min_value": "Must be at least 1.",
             "invalid": "Please enter a valid number.",
         },
-        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1", "class": "input input-bordered w-24"}),
+        widget=forms.NumberInput(
+            attrs={"placeholder": "e.g., 2", "min": "1", "class": "pg-input pg-input-bordered w-24"}
+        ),
         help_text="Number of books that must be read",
     )
     voting_permission_y = forms.IntegerField(
@@ -1626,7 +1637,7 @@ class VotingPollsConfigForm(forms.Form):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
-                "class": "input input-bordered w-24",
+                "class": "pg-input pg-input-bordered w-24",
             }
         ),
         help_text="Total number of recent books to consider",
@@ -1651,7 +1662,7 @@ class VotingPollsConfigForm(forms.Form):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
-                "class": "input input-bordered w-24",
+                "class": "pg-input pg-input-bordered w-24",
             }
         ),
     )
@@ -1683,7 +1694,9 @@ class VotingPollsConfigForm(forms.Form):
             "min_value": "Must be at least 1.",
             "invalid": "Please enter a valid number.",
         },
-        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1", "class": "input input-bordered w-24"}),
+        widget=forms.NumberInput(
+            attrs={"placeholder": "e.g., 2", "min": "1", "class": "pg-input pg-input-bordered w-24"}
+        ),
         help_text="Number of books that must be read",
     )
     suggestor_permission_y = forms.IntegerField(
@@ -1698,7 +1711,7 @@ class VotingPollsConfigForm(forms.Form):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
-                "class": "input input-bordered w-24",
+                "class": "pg-input pg-input-bordered w-24",
             }
         ),
         help_text="Total number of recent books to consider",

@@ -7,7 +7,7 @@
 
     <div class="flex flex-col gap-6 items-center text-center">
         {# Profile Picture #}
-        <div class="avatar {% if not profile_user.profile_picture %}avatar-placeholder{% endif %}">
+        <div class="pg-avatar {% if not profile_user.profile_picture %}pg-avatar-placeholder{% endif %}">
             <div class="{% if not profile_user.profile_picture %}bg-neutral text-neutral-content {% endif %}w-32 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
                 {% if profile_user.profile_picture %}
                     <img src="{{ profile_user.profile_picture.url }}"
@@ -24,28 +24,28 @@
             <a href="{{ profile_user.goodreads_url }}"
                target="_blank"
                rel="noopener noreferrer"
-               class="inline-flex gap-1 justify-center items-center text-sm link link-hover">
+               class="inline-flex gap-1 justify-center items-center text-sm pg-link pg-link-hover">
                 Goodreads
                 <i class="fa-solid fa-arrow-up-right-from-square fa-xs"></i>
             </a>
         {% endif %}
         {# Pet Goblin Stats Card #}
         {% if user.is_authenticated and user.id == profile_user.id %}
-            <a href="{% url 'pet_goblin' %}" class="w-full max-w-sm transition-shadow hover:shadow-lg card bg-base-200">
+            <a href="{% url 'pet_goblin' %}" class="w-full max-w-sm transition-shadow hover:shadow-lg pg-card bg-base-200">
         {% else %}
-            <div class="w-full max-w-sm card bg-base-200">
+            <div class="w-full max-w-sm pg-card bg-base-200">
         {% endif %}
-            <div class="items-center text-center card-body">
+            <div class="items-center text-center pg-card-body">
                 <div class="flex gap-3 items-center">
                     <img src="{% static 'images/logo-icon.png' %}"
                          alt="Pet Goblin"
                          class="w-16 h-16" />
                     <span class="text-2xl font-bold">{{ goblin_name }}</span>
                 </div>
-                <div class="mt-2 divider"></div>
-                <div class="p-0 stat">
-                    <div class="stat-value text-primary">{{ books_eaten_count }}</div>
-                    <div class="stat-desc">book{{ books_eaten_count|pluralize }} devoured</div>
+                <div class="mt-2 pg-divider"></div>
+                <div class="p-0 pg-stat">
+                    <div class="pg-stat-value text-primary">{{ books_eaten_count }}</div>
+                    <div class="pg-stat-desc">book{{ books_eaten_count|pluralize }} devoured</div>
                 </div>
             </div>
         {% if user.is_authenticated and user.id == profile_user.id %}
@@ -55,7 +55,7 @@
         {% endif %}
         {# Link to edit profile if viewing own page #}
         {% if user.is_authenticated and user.id == profile_user.id %}
-            <a href="{% url 'account_profile' %}" class="btn btn-outline btn-sm">
+            <a href="{% url 'account_profile' %}" class="pg-btn pg-btn-outline pg-btn-sm">
                 <i class="fa-solid fa-pen-to-square fa-sm"></i>
                 Edit Profile
             </a>

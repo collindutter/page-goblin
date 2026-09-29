@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 
 {% block content %}
+    <div class="pg-form-intro"><span class="pg-eyebrow">For the next chapter</span></div>
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Add & Set as Current Book" subtitle="Add a book and set it as {{ book_club.name }}'s current read"></c-page-header>
-    <div class="alert alert-info">
+    <div class="pg-alert pg-alert-info">
         <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
         <span>This will add the book to your club's library and immediately set it as the current book.</span>
     </div>
     <form method="post"
-          class="flex flex-col gap-3"
+          class="flex flex-col gap-3 pg-editorial-form"
           {% if book_pending_rating_closure %}onsubmit="if (!confirm('This will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?')) return false;"{% endif %}>
         {% csrf_token %}
         <c-book-search title_input_id="id_title" author_input_id="id_author" url_input_id="id_url" open_library_key_input_id="id_open_library_key" cover_id_input_id="id_cover_id" page_count_input_id="id_page_count" first_publish_year_input_id="id_first_publish_year">
@@ -20,7 +21,7 @@
         {{ form.first_publish_year }}
         </c-book-search>
         <div class="flex justify-end">
-            <button type="submit" class="btn btn-primary">Add & Set as Current</button>
+            <button type="submit" class="pg-btn pg-btn-primary">Add & Set as Current</button>
         </div>
     </form>
 {% endblock content %}

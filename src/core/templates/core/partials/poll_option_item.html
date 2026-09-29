@@ -1,11 +1,11 @@
 {# Toast container for Datastar to merge messages #}
-<div id="toast-container" class="toast toast-bottom toast-center">
+<div id="toast-container" class="pg-toast pg-toast-bottom pg-toast-center">
     {% for message in messages %}
         {% include "core/_toast.html" %}
     {% endfor %}
 </div>
-<li class="list-row" id="option-{{ option.id }}">
-    <div class="list-col-grow">
+<li class="pg-list-row" id="option-{{ option.id }}">
+    <div class="pg-list-col-grow">
         <div class="flex-1">
             {# Display mode - default view #}
             <div id="option-display-{{ option.id }}"
@@ -20,7 +20,7 @@
                     <a href="{{ option.book.url }}"
                        target="_blank"
                        rel="noopener noreferrer"
-                       class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
+                       class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
                 {% endif %}
             </div>
             {# Edit mode - hidden by default, use data-class instead of data-show to prevent FOUC #}
@@ -36,9 +36,9 @@
                     {{ option_form.url.as_field_group }}
                     <div class="flex justify-between">
                         <button type="button"
-                                class="btn btn-xs btn-ghost"
+                                class="pg-btn pg-btn-xs pg-btn-ghost"
                                 data-on:click="$editStates['{{ option.id }}'] = false">Cancel</button>
-                        <button type="submit" class="btn btn-xs btn-primary">Save</button>
+                        <button type="submit" class="pg-btn pg-btn-xs pg-btn-primary">Save</button>
                     </div>
                 </form>
             </div>
@@ -48,7 +48,7 @@
     <div class="flex gap-2">
         {% if not is_closed %}
             <button type="button"
-                    class="btn btn-xs btn-outline"
+                    class="pg-btn pg-btn-xs pg-btn-outline"
                     data-class="{'hidden': $editStates['{{ option.id }}']}"
                     data-on:click="$editStates['{{ option.id }}'] = true">Edit</button>
         {% endif %}
@@ -59,7 +59,7 @@
                   class="inline">
                 {% csrf_token %}
                 <button type="submit"
-                        class="btn btn-xs btn-error btn-outline"
+                        class="pg-btn pg-btn-xs pg-btn-error pg-btn-outline"
                         data-class="{'hidden': $editStates['{{ option.id }}']}">Delete</button>
             </form>
         {% endif %}

@@ -1,52 +1,33 @@
 {% comment %}
-Activity feed Cotton component for displaying recent book club activities.
-
-Props:
-- activities: QuerySet of Action objects from actstream (required)
-- show_empty: Whether to show empty state when no activities (default: True)
-- show_club_name: Whether to show book club name for each activity (default: False)
-
-Example usage:
-    <c-activity-feed :activities="recent_activity|slice:':5'" />
-    <c-activity-feed :activities="club_activities" />
-    <c-activity-feed :activities="global_activities" :show_club_name="True" />
-
-Note: To limit the number of items displayed, slice the queryset before passing it in.
+Activity feed Cotton component. Pass activities, show_empty (default True), and show_club_name (default False).
 {% endcomment %}
 <c-vars show_empty=True show_club_name=False />
 {% load humanize %}
-<ul class="list">
+<ul class="pg-activity-feed">
     {% for activity in activities %}
-        <li class="gap-1 list-row">
-            <div class="text-sm">
-                <span class="font-semibold">{{ activity.actor.username }}</span>
-                <span class="opacity-70">{{ activity.verb }}</span>
-                {% if activity.target %}
-                    {% if activity.verb == "set current book" or activity.verb == "cleared current book" or activity.verb == "rated" or activity.verb == "updated rating" or activity.verb == "didn't read" %}
-                        <span class="font-medium">{{ activity.target }}</span>
-                    {% elif activity.verb == "added member" or activity.verb == "promoted to admin" %}
-                        <span class="font-medium">{{ activity.target.username }}</span>
-                    {% elif activity.verb == "created book poll" %}
-                        <span class="font-medium">{{ activity.target }}</span>
-                    {% else %}
-                        <span class="font-medium">{{ activity.target }}</span>
+        <li class="pg-activity-item">
+            <span class="pg-activity-mark" aria-hidden="true"><i class="fa-solid fa-book-open"></i></span>
+            <div>
+                <p class="pg-activity-description">
+                    <strong>{{ activity.actor.username }}</strong>
+                    <span>{{ activity.verb }}</span>
+                    {% if activity.target %}
+                        {% if activity.verb == "added member" or activity.verb == "promoted to admin" %}
+                            <strong>{{ activity.target.username }}</strong>
+                        {% else %}
+                            <strong>{{ activity.target }}</strong>
+                        {% endif %}
                     {% endif %}
-                {% endif %}
-            </div>
-            <div class="text-xs opacity-50 list-col-wrap">
-                {{ activity.timestamp|naturaltime }}
-                {% if show_club_name and activity.action_object %}
-                    <span class="opacity-70">•
-                        <a href="{% url 'book_club_detail' activity.action_object.id %}"
-                           class="hover:underline">{{ activity.action_object.name }}</a></span>
-                {% endif %}
+                </p>
+                <p class="pg-activity-time">
+                    {{ activity.timestamp|naturaltime }}
+                    {% if show_club_name and activity.action_object %}
+                        <span aria-hidden="true"> · </span><a href="{% url 'book_club_detail' activity.action_object.id %}">{{ activity.action_object.name }}</a>
+                    {% endif %}
+                </p>
             </div>
         </li>
     {% empty %}
-        {% if show_empty %}
-            <li class="py-8 text-center opacity-50">
-                <p>No recent activity</p>
-            </li>
-        {% endif %}
+        {% if show_empty %}<li class="pg-activity-empty">No recent activity</li>{% endif %}
     {% endfor %}
 </ul>

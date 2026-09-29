@@ -9,17 +9,17 @@
             {% endif %}
         </h2>
         {% if proposal.status == 'scheduled' %}
-            <span class="badge badge-info">Scheduled</span>
+            <span class="pg-badge pg-badge-info">Scheduled</span>
         {% elif proposal.status == 'open' %}
             {% if is_accepting_availability %}
-                <span class="badge badge-success">Open</span>
+                <span class="pg-badge pg-badge-success">Open</span>
             {% else %}
-                <span class="badge badge-warning">Closed</span>
+                <span class="pg-badge pg-badge-warning">Closed</span>
             {% endif %}
         {% elif proposal.status == 'closed' %}
-            <span class="badge badge-warning">Closed</span>
+            <span class="pg-badge pg-badge-warning">Closed</span>
         {% elif proposal.status == 'cancelled' %}
-            <span class="badge badge-error">Canceled</span>
+            <span class="pg-badge pg-badge-error">Canceled</span>
         {% endif %}
     </div>
     {% if is_accepting_availability %}
@@ -44,7 +44,7 @@
     <div id="availability-grid"
          class="overflow-x-auto overflow-y-auto flex-1 min-h-0 {% if not is_accepting_availability %}opacity-50{% endif %}">
         <div class="inline-block min-w-full select-none">
-            <table class="table w-full border-collapse table-compact" {% if is_accepting_availability %} data-signals="{dragging: false, datetimes: []}" data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []" data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
+            <table class="w-full border-collapse pg-table pg-table-compact" {% if is_accepting_availability %} data-signals="{dragging: false, datetimes: []}" data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []" data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
             {% endif %}
             >
             <thead>
