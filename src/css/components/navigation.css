@@ -12,6 +12,22 @@
   .pg-tab-content { display: none; flex: 0 0 100%; width: 100%; min-width: 0; padding: 1.5rem 0; border-top: 1px solid var(--pg-line); order: 10; }
   .pg-tab:checked + .pg-tab-content, .pg-tab-active + .pg-tab-content { display: block; }
   .pg-tabs-lift .pg-tab:checked { background: var(--pg-surface); border-radius: var(--radius-field) var(--radius-field) 0 0; }
+  .pg-account-tabs { gap: .35rem; }
+  .pg-account-tabs > .pg-tab { min-width: 0; white-space: normal; text-align: center; }
+  @media (max-width: 640px) {
+    .pg-club-tabs, .pg-account-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; border-bottom: 0; }
+    .pg-club-tabs > .pg-tab, .pg-account-tabs > .pg-tab {
+      min-width: 0; margin: 0; padding: .65rem .5rem; font-size: .875rem;
+      border: 1px solid var(--pg-line); border-radius: var(--radius-field); background: var(--pg-surface);
+    }
+    .pg-club-tabs > .pg-tab:checked, .pg-account-tabs > .pg-tab-active {
+      color: var(--pg-on-primary); background: var(--pg-primary); border-color: var(--pg-primary);
+    }
+    /* Five admin tabs form an overview row followed by two paired task rows. */
+    .pg-club-tabs:has(> .pg-tab[value="admin"]) > .pg-tab:first-child { grid-column: 1 / -1; }
+    .pg-club-tabs > .pg-tab-content { grid-column: 1 / -1; }
+    .pg-account-tabs > .pg-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
   .pg-dropdown { position: relative; display: inline-block; }
   .pg-dropdown summary { cursor: pointer; }
   .pg-dropdown > .pg-dropdown-content {
@@ -33,6 +49,8 @@
   .pg-menu li > :is(a, button, form > button):hover { background: var(--pg-surface-muted); }
   .pg-menu-title { padding: .5rem .7rem; color: var(--pg-muted); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 }
-@media (max-width: 380px) {
-  .pg-tab { padding-inline: .5rem; font-size: .78rem; }
+@layer components {
+  @media (max-width: 380px) {
+    .pg-tab { padding-inline: .5rem; font-size: .78rem; }
+  }
 }

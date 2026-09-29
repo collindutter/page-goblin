@@ -3,7 +3,7 @@
 {% block body %}
     <div class="container py-8 px-4 mx-auto">
         <div class="mx-auto max-w-4xl">
-            <div role="tablist" class="overflow-x-auto flex-nowrap pg-tabs pg-tabs-lift">
+            <div role="tablist" class="pg-tabs pg-tabs-lift pg-account-tabs">
                 {% url 'account_profile' as profile_url_ %}
                 {% if profile_url_ %}
                     <a role="tab"
