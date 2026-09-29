@@ -4,7 +4,7 @@
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Compare Books" subtitle="Rank your books through head-to-head comparisons" />
     {% if comparison %}
         {# Book being ranked header #}
-        <div class="alert alert-info">
+        <div class="pg-alert pg-alert-info">
             <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
             <div>
                 <div class="font-bold">Ranking: {{ book_to_rank.title }}</div>
@@ -12,8 +12,8 @@
             </div>
         </div>
         {# Active comparison prompt #}
-        <div class="flex flex-col gap-4">
-            <h2 class="text-center heading-subsection">Which did you prefer?</h2>
+        <div class="flex flex-col gap-4 pg-comparison-screen">
+            <div class="pg-screen-section-heading"><span class="pg-eyebrow">A choice between stories</span><h2 class="heading-subsection">Which did you prefer?</h2></div>
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {# Book A #}
                 <form method="post">
@@ -21,7 +21,7 @@
                     <input type="hidden" name="winner" value="{{ comparison.book_a.id }}">
                     <input type="hidden" name="loser" value="{{ comparison.book_b.id }}">
                     <button type="submit"
-                            class="p-6 w-full h-full text-left rounded-xl border-2 transition-all hover:shadow-lg card bg-base-100 border-base-300 hover:border-primary">
+                            class="w-full h-full text-left pg-comparison-choice pg-card">
                         <h3 class="heading-card">{{ comparison.book_a.title }}</h3>
                         {% if comparison.book_a.author %}<p class="opacity-70">by {{ comparison.book_a.author }}</p>{% endif %}
                     </button>
@@ -32,7 +32,7 @@
                     <input type="hidden" name="winner" value="{{ comparison.book_b.id }}">
                     <input type="hidden" name="loser" value="{{ comparison.book_a.id }}">
                     <button type="submit"
-                            class="p-6 w-full h-full text-left rounded-xl border-2 transition-all hover:shadow-lg card bg-base-100 border-base-300 hover:border-primary">
+                            class="w-full h-full text-left pg-comparison-choice pg-card">
                         <h3 class="heading-card">{{ comparison.book_b.title }}</h3>
                         {% if comparison.book_b.author %}<p class="opacity-70">by {{ comparison.book_b.author }}</p>{% endif %}
                     </button>
@@ -44,7 +44,7 @@
         <form method="post" action="{% url 'cancel_comparison' book_club.id %}">
             {% csrf_token %}
             <button type="submit"
-                    class="btn btn-error btn-sm"
+                    class="pg-btn pg-btn-error pg-btn-sm"
                     onclick="return confirm('Cancel ranking session for \'{{ book_to_rank.title|escapejs }}\'? All comparisons made in this session will be discarded.')">
                 <i class="fa-solid fa-xmark fa-sm"></i>
                 Cancel & Start Over
@@ -55,22 +55,22 @@
         <div class="flex flex-col gap-4">
             <h2 class="heading-subsection">Books to Rank</h2>
             <p class="text-sm opacity-70">Select a book to add to your ranking through quick comparisons.</p>
-            <ul class="shadow list bg-base-100 rounded-box">
+            <ul class="shadow pg-list bg-base-100 rounded-box">
                 {# Show current book first if not rated yet #}
                 {% if current_book and not current_book_rated and not current_book_ranked %}
-                    <li class="flex gap-2 items-center opacity-60 list-row">
+                    <li class="flex gap-2 items-center opacity-60 pg-list-row">
                         <div class="w-2/3">
                             <div class="font-medium">{{ current_book.title }}</div>
                             {% if current_book.author %}<div class="text-xs opacity-60">by {{ current_book.author }}</div>{% endif %}
                         </div>
                         <div class="flex justify-end w-1/3">
                             <a href="{% url 'book_detail' book_club.id current_book.id %}?from=compare"
-                               class="btn btn-ghost btn-sm">Rate First</a>
+                               class="pg-btn pg-btn-ghost pg-btn-sm">Rate First</a>
                         </div>
                     </li>
                 {% endif %}
                 {% for book in unranked_books %}
-                    <li class="flex gap-2 items-center list-row">
+                    <li class="flex gap-2 items-center pg-list-row">
                         <div class="w-2/3">
                             <div class="font-medium">{{ book.title }}</div>
                             {% if book.author %}<div class="text-xs opacity-60">by {{ book.author }}</div>{% endif %}
@@ -79,7 +79,7 @@
                             <form method="post"
                                   action="{% url 'start_comparison' book_club.id book.id %}">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-primary btn-sm">
+                                <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">
                                     {% if rankings %}
                                         Rank This
                                     {% else %}
@@ -106,7 +106,7 @@
             <div class="flex justify-between items-center">
                 <h2 class="heading-subsection">Your Ranking</h2>
                 <a href="{% url 'user_ranking' book_club.id %}"
-                   class="text-sm link link-primary">View Full Ranking</a>
+                   class="text-sm pg-link pg-link-primary">View Full Ranking</a>
             </div>
             <ol class="list-decimal list-inside">
                 {% for ranking in rankings|slice:":5" %}

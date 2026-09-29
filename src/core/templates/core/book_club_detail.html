@@ -1,59 +1,65 @@
 {% extends "base.html" %}
 {% load static %}
 {% block content %}
-    <div class="flex flex-col gap-2">
-        <div class="flex justify-between items-center">
+    <div class="flex flex-col gap-2 pg-club-screen">
+        <div class="flex justify-between items-center pg-screen-heading">
             {% if book_club.club_picture %}
                 <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="{{ book_club.name }}" avatar_url="{{ book_club.club_picture.url }}" />
             {% else %}
                 <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="{{ book_club.name }}" />
             {% endif %}
             <a href="{% url 'book_club_config' book_club.id %}"
-               class="btn btn-outline btn-sm"
+               class="pg-btn pg-btn-outline pg-btn-sm"
                title="Configuration">
                 <i class="fa-solid fa-gear fa-lg"></i>
             </a>
         </div>
         {# Tab Navigation with Hash Fragments #}
         <div data-signals="{activeTab: window.location.hash.slice(1) || 'overview'}"
-             data-on:hashchange="$activeTab = window.location.hash.slice(1) || 'overview'">
-            <div class="tabs tabs-border">
+             data-on:hashchange__window="$activeTab = window.location.hash.slice(1) || 'overview'">
+            <div class="pg-tabs pg-tabs-border pg-club-tabs">
                 <input type="radio"
                        name="book_club_tabs"
-                       class="tab"
+                       class="pg-tab"
                        aria-label="Overview"
-                       data-attr:checked="$activeTab === 'overview'"
+                       checked
+                       value="overview"
+                       data-bind="activeTab"
                        data-on:change="window.location.hash = 'overview'" />
-                <div class="tab-content">{% include "core/book_club_tabs/_overview_content.html" %}</div>
+                <div class="pg-tab-content">{% include "core/book_club_tabs/_overview_content.html" %}</div>
                 <input type="radio"
                        name="book_club_tabs"
-                       class="tab"
+                       class="pg-tab"
                        aria-label="Books"
-                       data-attr:checked="$activeTab === 'books'"
+                       value="books"
+                       data-bind="activeTab"
                        data-on:change="window.location.hash = 'books'" />
-                <div class="tab-content">{% include "core/book_club_tabs/_books_content.html" %}</div>
+                <div class="pg-tab-content">{% include "core/book_club_tabs/_books_content.html" %}</div>
                 <input type="radio"
                        name="book_club_tabs"
-                       class="tab"
+                       class="pg-tab"
                        aria-label="Meetings"
-                       data-attr:checked="$activeTab === 'meetings'"
+                       value="meetings"
+                       data-bind="activeTab"
                        data-on:change="window.location.hash = 'meetings'" />
-                <div class="tab-content">{% include "core/book_club_tabs/_meetings_content.html" %}</div>
+                <div class="pg-tab-content">{% include "core/book_club_tabs/_meetings_content.html" %}</div>
                 <input type="radio"
                        name="book_club_tabs"
-                       class="tab"
+                       class="pg-tab"
                        aria-label="Members"
-                       data-attr:checked="$activeTab === 'members'"
+                       value="members"
+                       data-bind="activeTab"
                        data-on:change="window.location.hash = 'members'" />
-                <div class="tab-content">{% include "core/book_club_tabs/_members_content.html" %}</div>
+                <div class="pg-tab-content">{% include "core/book_club_tabs/_members_content.html" %}</div>
                 {% if is_admin %}
                     <input type="radio"
                            name="book_club_tabs"
-                           class="tab"
+                           class="pg-tab"
                            aria-label="Admin"
-                           data-attr:checked="$activeTab === 'admin'"
+                           value="admin"
+                           data-bind="activeTab"
                            data-on:change="window.location.hash = 'admin'" />
-                    <div class="tab-content">{% include "core/book_club_tabs/_admin_content.html" %}</div>
+                    <div class="pg-tab-content">{% include "core/book_club_tabs/_admin_content.html" %}</div>
                 {% endif %}
             </div>
         </div>

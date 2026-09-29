@@ -1,0 +1,72 @@
+@layer components {
+  .pg-form-control, .pg-fieldset { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
+  .pg-fieldset { padding: 0; border: 0; }
+  /* Labels follow inputs in the existing Django/Allauth markup; keep them visible above the field. */
+  .pg-floating-label { position: relative; display: block; padding-top: .5rem; }
+  .pg-floating-label > :is(.pg-input, .pg-select, .pg-textarea) { display: block; width: 100%; }
+  .pg-floating-label > span {
+    position: absolute; z-index: 1; top: 0; left: .7rem; padding: 0 .3rem;
+    background: var(--pg-surface); color: var(--pg-muted);
+    font-size: .75rem; font-weight: 600; line-height: 1.2;
+  }
+  .pg-floating-label:focus-within > span { color: var(--pg-primary); }
+  .pg-validator > :is(.pg-input, .pg-select, .pg-textarea),
+  .pg-floating-label:has(:user-invalid) > :is(.pg-input, .pg-select, .pg-textarea) { border-color: var(--pg-error); }
+  .pg-validator > span, .pg-floating-label:has(:user-invalid) > span { color: var(--pg-error); }
+  .pg-fieldset-legend, .pg-label, .pg-label-text { color: var(--pg-ink); font-size: .875rem; font-weight: 600; }
+  .pg-label { display: inline-flex; align-items: center; gap: .5rem; }
+  .pg-label-text-alt { font-size: .75rem; color: var(--pg-muted); }
+  .pg-input, .pg-select, .pg-textarea, .pg-file-input {
+    width: 100%; min-height: 2.75rem; padding: .6rem .8rem;
+    border: 1px solid var(--pg-line); border-radius: var(--radius-field);
+    background: var(--pg-surface); color: var(--pg-ink);
+    font: inherit; font-size: .875rem;
+  }
+  .pg-input::placeholder, .pg-textarea::placeholder { color: var(--pg-muted); opacity: .85; }
+  .pg-input:hover, .pg-select:hover, .pg-textarea:hover, .pg-file-input:hover { border-color: var(--pg-primary); }
+  .pg-input:focus, .pg-select:focus, .pg-textarea:focus, .pg-file-input:focus { outline: 2px solid var(--pg-focus); outline-offset: 2px; }
+  .pg-input:disabled, .pg-select:disabled, .pg-textarea:disabled, .pg-file-input:disabled { opacity: .55; }
+  .pg-input-sm { min-height: 2.75rem; padding: .4rem .65rem; }
+  .pg-input-bordered, .pg-select-bordered, .pg-file-input-bordered { border-color: var(--pg-line); }
+  .pg-textarea { min-height: 6rem; resize: vertical; }
+  .pg-file-input { padding: .25rem .5rem; }
+  .pg-file-input::file-selector-button { min-height: 2.2rem; padding: .3rem .7rem; margin-right: .8rem; border: 0; border-radius: var(--radius-field); background: var(--pg-surface-muted); color: var(--pg-ink); font-weight: 600; cursor: pointer; }
+  .pg-checkbox, .pg-radio, .pg-toggle { appearance: none; flex: none; width: 1.3rem; height: 1.3rem; margin: 0; vertical-align: middle; border: 2px solid var(--pg-muted); background: var(--pg-surface); cursor: pointer; }
+  .pg-checkbox { border-radius: .25rem; }
+  .pg-radio { border-radius: 50%; }
+  .pg-checkbox:checked { border-color: var(--pg-primary); background: var(--pg-primary); box-shadow: inset 0 0 0 3px var(--pg-surface); }
+  .pg-radio:checked { border-color: var(--pg-primary); box-shadow: inset 0 0 0 4px var(--pg-surface); background: var(--pg-primary); }
+  .pg-checkbox-primary:checked, .pg-radio-primary:checked { border-color: var(--pg-primary); background-color: var(--pg-primary); }
+  .pg-toggle { width: 2.7rem; height: 1.55rem; border-radius: 2rem; position: relative; transition: background-color .15s; }
+  .pg-toggle::before { content: ""; position: absolute; top: .16rem; left: .17rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--pg-muted); transition: transform .15s; }
+  .pg-toggle:checked { background: var(--pg-primary); border-color: var(--pg-primary); }
+  .pg-toggle:checked::before { background: var(--pg-on-primary); transform: translateX(1.05rem); }
+  .pg-checkbox:disabled, .pg-radio:disabled, .pg-toggle:disabled { opacity: .5; cursor: not-allowed; }
+  .pg-range { appearance: none; width: 100%; height: 2.75rem; background: transparent; cursor: pointer; accent-color: var(--pg-primary); }
+  .pg-range-primary { accent-color: var(--pg-primary); }
+  .pg-range::-webkit-slider-runnable-track { height: .4rem; border-radius: 1rem; background: var(--pg-surface-raised); }
+  .pg-range::-moz-range-track { height: .4rem; border-radius: 1rem; background: var(--pg-surface-raised); }
+  .pg-range::-webkit-slider-thumb { appearance: none; width: 1.5rem; height: 1.5rem; margin-top: -.56rem; border: 3px solid var(--pg-surface); border-radius: 50%; background: var(--pg-primary); box-shadow: 0 0 0 1px var(--pg-primary); }
+  .pg-range::-moz-range-thumb { width: 1.2rem; height: 1.2rem; border: 3px solid var(--pg-surface); border-radius: 50%; background: var(--pg-primary); box-shadow: 0 0 0 1px var(--pg-primary); }
+  .pg-validator-hint { color: var(--pg-error); font-size: .8rem; }
+
+  /* Ten radios share a name. :has(~ :checked) colors every preceding half of the chosen star. */
+  .pg-rating { display: inline-flex; align-items: center; width: max-content; max-width: 100%; }
+  .pg-rating:focus-within { outline: 2px solid var(--pg-focus); outline-offset: 3px; border-radius: var(--radius-field); }
+  .pg-rating-half { gap: 0; }
+  .pg-rating-lg { font-size: 1.25rem; }
+  .pg-mask { mask-repeat: no-repeat; }
+  .pg-rating input.pg-mask-star-2 {
+    appearance: none; display: inline-block; flex: none; width: 1.3rem; height: 2.75rem;
+    margin: 0; padding: 0; cursor: pointer;
+    border: 0; border-radius: 0;
+    background-color: var(--pg-line);
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,3 63,35 98,37 71,59 80,95 50,76 20,95 29,59 2,37 37,35' fill='black'/%3E%3C/svg%3E");
+    mask-size: 200% 100%; mask-repeat: no-repeat;
+  }
+  .pg-rating .pg-mask-half-1 { mask-position: left center; }
+  .pg-rating .pg-mask-half-2 { mask-position: right center; }
+  .pg-rating input.pg-mask-star-2:is(:checked, :has(~ input:checked)) { background-color: var(--pg-secondary); }
+  .pg-rating:hover input.pg-mask-star-2:is(:hover, :has(~ input:hover)) { background-color: var(--pg-accent); }
+  .pg-rating input.pg-mask-star-2:disabled { cursor: not-allowed; opacity: .55; }
+}

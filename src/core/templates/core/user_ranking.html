@@ -4,7 +4,7 @@
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="My Book Ranking" subtitle="Your personal ranking based on pairwise comparisons" />
     {% if rankings %}
         <div class="overflow-x-auto">
-            <table class="table table-zebra">
+            <table class="pg-table pg-table-zebra">
                 <thead>
                     <tr>
                         <th class="w-16">Rank</th>
@@ -29,7 +29,7 @@
                             </td>
                             <td>
                                 <a href="{% url 'book_detail' book_club.id ranking.book.id %}?from=ranking"
-                                   class="link link-hover link-primary">
+                                   class="pg-link pg-link-hover pg-link-primary">
                                     <div class="font-medium">{{ ranking.book.title }}</div>
                                     {% if ranking.book.author %}<div class="text-sm opacity-70">by {{ ranking.book.author }}</div>{% endif %}
                                 </a>
@@ -39,7 +39,7 @@
                             </td>
                             <td class="text-right">
                                 <button type="button"
-                                        class="btn btn-ghost btn-sm"
+                                        class="pg-btn pg-btn-ghost pg-btn-sm"
                                         title="Remove ranking"
                                         aria-label="Remove ranking"
                                         data-on:click="if (confirm('Remove \'{{ ranking.book.title|escapejs }}\' from your ranking? You\'ll be able to rank it again from the compare page.')) { @delete('{% url 'ranking_entry' book_club.id ranking.book.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }) }">
@@ -52,7 +52,7 @@
             </table>
         </div>
         <div class="flex gap-2 justify-center">
-            <a href="{% url 'comparison' book_club.id %}" class="btn btn-primary">
+            <a href="{% url 'comparison' book_club.id %}" class="pg-btn pg-btn-primary">
                 <i class="fa-solid fa-plus fa-sm"></i>
                 Add More Books
             </a>
@@ -62,7 +62,7 @@
             <h3 class="opacity-70 heading-item">No Rankings Yet</h3>
             <p class="mt-2 text-sm opacity-50">Start comparing books to build your personal ranking.</p>
             <div class="mt-4">
-                <a href="{% url 'comparison' book_club.id %}" class="btn btn-primary">Start Ranking</a>
+                <a href="{% url 'comparison' book_club.id %}" class="pg-btn pg-btn-primary">Start Ranking</a>
             </div>
         </div>
     {% endif %}

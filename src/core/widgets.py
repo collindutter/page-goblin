@@ -13,10 +13,7 @@ if TYPE_CHECKING:
 
 
 class StarRatingWidget(forms.NumberInput):
-    """Widget that renders a daisyUI star rating component with half-star support.
-
-    Renders 10 radio inputs for 5 stars with half-star precision (0.5-5.0).
-    """
+    """Render ten radio inputs for ratings from 0.5 to 5 stars."""
 
     template_name = "widgets/star_rating.html"
     input_type = "radio"
@@ -48,7 +45,7 @@ class StarRatingWidget(forms.NumberInput):
             star_value = i * 0.5
             is_checked = current_value == star_value if current_value is not None else False
             # Alternate between mask-half-1 and mask-half-2
-            mask_class = "mask-half-1" if i % 2 == 1 else "mask-half-2"
+            mask_class = "pg-mask-half-1" if i % 2 == 1 else "pg-mask-half-2"
             # Generate aria-label
             aria_label = f"{star_value} star" if star_value == 1.0 else f"{star_value} stars"
 
@@ -87,7 +84,7 @@ class StarRatingWidget(forms.NumberInput):
 
 
 class ProgressSliderWidget(forms.NumberInput):
-    """Widget that renders a DaisyUI range slider for reading progress (0-100%)."""
+    """Render a reading-progress slider from 0 to 100 percent."""
 
     template_name = "widgets/progress_slider.html"
     input_type = "range"
@@ -102,7 +99,7 @@ class ProgressSliderWidget(forms.NumberInput):
             "min": "0",
             "max": "100",
             "step": "1",
-            "class": "range range-primary w-full",
+            "class": "pg-range pg-range-primary w-full",
             "data-model": "progress",
         }
         if attrs:
@@ -135,7 +132,7 @@ class NumericRatingWidget(forms.NumberInput):
             "min": "0",
             "max": "10",
             "step": "0.1",
-            "class": "input input-bordered w-24",
+            "class": "pg-input pg-input-bordered w-24",
             "placeholder": "0-10",
             "data-model": "rating",  # Bind to Datastar signal for form submission
         }

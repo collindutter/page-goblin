@@ -8,7 +8,7 @@
             <c-share-button share_text="Meeting Proposal: '{{ proposal.title|safe }}' - Mark your availability for {{ book_club.name|safe }}'s upcoming meeting!" share_url="{{ request.build_absolute_uri }}" />
             {% if can_manage and proposal.status in 'draft,open' %}
                 <a href="{% url 'meeting_proposal_manage' book_club.id proposal.id %}"
-                   class="btn btn-outline btn-sm"
+                   class="pg-btn pg-btn-outline pg-btn-sm"
                    title="Manage Proposal">
                     <i class="fa-solid fa-gear fa-lg"></i>
                     <span class="hidden sm:inline">Manage</span>
@@ -16,6 +16,7 @@
             {% endif %}
         </div>
     </div>
+    <div class="pg-form-intro"><span class="pg-eyebrow">Find a time to gather</span></div>
     {# Response Deadline #}
     {% if proposal.status == 'open' %}
         <div class="flex gap-2 items-center text-sm opacity-70">
@@ -25,13 +26,13 @@
     {% endif %}
     {# Closed Alert - proposal closed but not yet scheduled #}
     {% if is_closed %}
-        <div class="alert alert-info">
+        <div class="pg-alert pg-alert-info">
             <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
             <span>Responses closed on {{ proposal.closes_at|date:"M d, Y g:i A" }}. Waiting for admin to schedule the meeting.</span>
         </div>
     {% endif %}
     {% if proposal.status == 'scheduled' and proposal.meeting %}
-        <div class="alert alert-success">
+        <div class="pg-alert pg-alert-success">
             <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
             <div class="flex-1">
                 <h3 class="heading-label">Meeting Scheduled!</h3>
@@ -61,11 +62,11 @@
                       action="{% url 'meeting_proposal_finalize' book_club.id proposal.id %}"
                       class="flex flex-col gap-4">
                     {% csrf_token %}
-                    <div class="form-control">
-                        <label class="label">
-                            <span class="label-text">Book</span>
+                    <div class="pg-form-control">
+                        <label class="pg-label">
+                            <span class="pg-label-text">Book</span>
                         </label>
-                        <select name="book_id" class="w-full select select-bordered" required>
+                        <select name="book_id" class="w-full pg-select pg-select-bordered" required>
                             {% if book_club.current_book %}
                                 <option value="{{ book_club.current_book.id }}" selected>{{ book_club.current_book.title }}</option>
                             {% else %}
@@ -78,13 +79,13 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="form-control">
-                        <label class="label">
-                            <span class="label-text">Select Date/Time</span>
-                            {% comment %} <span class="label-text-alt">Numbers show how many members are available</span> {% endcomment %}
+                    <div class="pg-form-control">
+                        <label class="pg-label">
+                            <span class="pg-label-text">Select Date/Time</span>
+                            {% comment %} <span class="pg-label-text-alt">Numbers show how many members are available</span> {% endcomment %}
                         </label>
                         <select name="selected_datetime"
-                                class="w-full select select-bordered"
+                                class="w-full pg-select pg-select-bordered"
                                 required>
                             <option value="">Choose a time...</option>
                             {% for time in best_times %}
@@ -92,16 +93,16 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="form-control">
-                        <label class="label">
-                            <span class="label-text">Meeting Location (Optional)</span>
+                    <div class="pg-form-control">
+                        <label class="pg-label">
+                            <span class="pg-label-text">Meeting Location (Optional)</span>
                         </label>
                         <input type="text"
                                name="meeting_location"
-                               class="w-full input input-bordered"
+                               class="w-full pg-input pg-input-bordered"
                                placeholder="e.g., Central Library, Room 204" />
                     </div>
-                    <button type="submit" class="w-full btn btn-primary">Schedule Meeting</button>
+                    <button type="submit" class="w-full pg-btn pg-btn-primary">Schedule Meeting</button>
                 </form>
             </div>
         {% endif %}

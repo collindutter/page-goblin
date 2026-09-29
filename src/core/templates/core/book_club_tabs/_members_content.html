@@ -8,33 +8,33 @@
               data-on:submit="@post('{% url 'book_club_detail' book_club.id %}', {contentType: 'form'})">
             {% csrf_token %}
             {{ add_member_form }}
-            <button type="submit" class="btn btn-primary">Add Member</button>
+            <button type="submit" class="pg-btn pg-btn-primary">Add Member</button>
         </form>
     {% endif %}
     {# Section 2: Members List (all users see this) #}
     <h2 class="heading-subsection">Members ({{ members|length }})</h2>
-    <ul class="shadow list bg-base-100 rounded-box">
+    <ul class="shadow pg-list bg-base-100 rounded-box">
         {% for member in members %}
-            <li class="list-row">
+            <li class="pg-list-row">
                 {# Column 1: User Info #}
-                <div class="list-col-grow">
+                <div class="pg-list-col-grow">
                     <c-member-badge :user="member.user" :is_admin="member.is_admin" :is_manager="member.is_manager" size="md" show_full_name from_page="members" :club_id="book_club.id" />
                     <div class="flex flex-wrap gap-2 mt-1">
                         {% if can_manage_members %}
                             {% if member.status == status_choices.GOOD %}
-                                <span class="whitespace-nowrap badge badge-success badge-sm">{{ member.get_status_display }}</span>
+                                <span class="whitespace-nowrap pg-badge pg-badge-success pg-badge-sm">{{ member.get_status_display }}</span>
                             {% elif member.status == status_choices.BAD %}
-                                <span class="whitespace-nowrap badge badge-error badge-sm">{{ member.get_status_display }}</span>
+                                <span class="whitespace-nowrap pg-badge pg-badge-error pg-badge-sm">{{ member.get_status_display }}</span>
                             {% elif member.status != status_choices.NEUTRAL %}
-                                <span class="whitespace-nowrap badge badge-ghost badge-sm">{{ member.get_status_display }}</span>
+                                <span class="whitespace-nowrap pg-badge pg-badge-ghost pg-badge-sm">{{ member.get_status_display }}</span>
                             {% endif %}
                         {% endif %}
                         {# Rotation Status Badge (if rotation is enabled and active) #}
                         {% if configuration.rotation_enabled and active_rotation %}
                             {% if member.is_in_rotation %}
-                                <span class="whitespace-nowrap badge badge-success badge-sm">In Rotation</span>
+                                <span class="whitespace-nowrap pg-badge pg-badge-success pg-badge-sm">In Rotation</span>
                             {% else %}
-                                <span class="whitespace-nowrap badge badge-ghost badge-sm">Out of Rotation</span>
+                                <span class="whitespace-nowrap pg-badge pg-badge-ghost pg-badge-sm">Out of Rotation</span>
                             {% endif %}
                         {% endif %}
                     </div>
@@ -42,26 +42,26 @@
                 {# Column 2: Actions #}
                 <div>
                     {% if can_manage_members and member.user.username != user.username %}
-                        <details class="dropdown dropdown-end">
-                            <summary class="btn btn-outline btn-sm btn-square"
-                                     data-on:click="document.querySelectorAll('details.dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
+                        <details class="pg-dropdown pg-dropdown-end">
+                            <summary class="pg-btn pg-btn-outline pg-btn-sm pg-btn-square"
+                                     data-on:click="document.querySelectorAll('details.pg-dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
                                 <i class="fa-solid fa-ellipsis fa-lg"></i>
                             </summary>
-                            <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
+                            <ul class="p-2 w-52 shadow pg-dropdown-content pg-menu bg-base-100 rounded-box z-1">
                                 {# Role actions - different options based on current role #}
                                 {% if member.is_admin %}
                                     {# Admin: can demote to Manager or Member #}
                                     <li>
                                         <button type="button"
                                                 class="text-left"
-                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'make_manager' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'make_manager' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                             Demote to Manager
                                         </button>
                                     </li>
                                     <li>
                                         <button type="button"
                                                 class="text-left"
-                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'demote_to_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'demote_to_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                             Demote to Member
                                         </button>
                                     </li>
@@ -70,14 +70,14 @@
                                     <li>
                                         <button type="button"
                                                 class="text-left"
-                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                             Make Admin
                                         </button>
                                     </li>
                                     <li>
                                         <button type="button"
                                                 class="text-left"
-                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'demote_to_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'demote_to_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                             Demote to Member
                                         </button>
                                     </li>
@@ -86,14 +86,14 @@
                                     <li>
                                         <button type="button"
                                                 class="text-left"
-                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'make_manager' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'make_manager' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                             Make Manager
                                         </button>
                                     </li>
                                     <li>
                                         <button type="button"
                                                 class="text-left"
-                                                data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'grant_admin' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                             Make Admin
                                         </button>
                                     </li>
@@ -104,7 +104,7 @@
                                         <li>
                                             <button type="button"
                                                     class="text-left"
-                                                    data-on:click="$in_rotation=false; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'rotation_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    data-on:click="$in_rotation=false; el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'rotation_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                 Remove from Rotation
                                             </button>
                                         </li>
@@ -112,7 +112,7 @@
                                         <li>
                                             <button type="button"
                                                     class="text-left"
-                                                    data-on:click="$in_rotation=true; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'rotation_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    data-on:click="$in_rotation=true; el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'rotation_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                 Add to Rotation
                                             </button>
                                         </li>
@@ -122,7 +122,7 @@
                                 {% if member.status == status_choices.GOOD %}
                                     <li>
                                         <form method="post"
-                                              data-on:submit="el.closest('.dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                              data-on:submit="el.closest('.pg-dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
                                             {% csrf_token %}
                                             <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
                                             <button type="submit" class="w-full text-left text-error">Mark as Bad</button>
@@ -131,7 +131,7 @@
                                 {% elif member.status == status_choices.BAD %}
                                     <li>
                                         <form method="post"
-                                              data-on:submit="el.closest('.dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                              data-on:submit="el.closest('.pg-dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
                                             {% csrf_token %}
                                             <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
                                             <button type="submit" class="w-full text-left text-success">Mark as Good</button>
@@ -142,7 +142,7 @@
                                 <li>
                                     <button type="button"
                                             class="w-full text-left text-error"
-                                            data-on:click="el.closest('.dropdown').removeAttribute('open'); if (confirm('Are you sure you want to remove {{ member.user.username|escapejs }} from {{ book_club.name|escapejs }}? This action cannot be undone.')) { @delete('{% url 'remove_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
+                                            data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); if (confirm('Are you sure you want to remove {{ member.user.username|escapejs }} from {{ book_club.name|escapejs }}? This action cannot be undone.')) { @delete('{% url 'remove_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
                                         Remove from Book Club
                                     </button>
                                 </li>
@@ -150,24 +150,24 @@
                         </details>
                     {% elif member.user.username == user.username and can_manage_members %}
                         {# Admin viewing their own row - show self-management options #}
-                        <details class="dropdown dropdown-end">
-                            <summary class="btn btn-outline btn-sm btn-square"
-                                     data-on:click="document.querySelectorAll('details.dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
+                        <details class="pg-dropdown pg-dropdown-end">
+                            <summary class="pg-btn pg-btn-outline pg-btn-sm pg-btn-square"
+                                     data-on:click="document.querySelectorAll('details.pg-dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
                                 <i class="fa-solid fa-ellipsis fa-lg"></i>
                             </summary>
-                            <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
+                            <ul class="p-2 w-52 shadow pg-dropdown-content pg-menu bg-base-100 rounded-box z-1">
                                 {# Self role demotion options #}
                                 <li>
                                     <button type="button"
                                             class="text-left"
-                                            data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'make_manager' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                            data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'make_manager' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                         Demote to Manager
                                     </button>
                                 </li>
                                 <li>
                                     <button type="button"
                                             class="text-left"
-                                            data-on:click="el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'demote_to_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                            data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'demote_to_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                         Demote to Member
                                     </button>
                                 </li>
@@ -177,7 +177,7 @@
                                         <li>
                                             <button type="button"
                                                     class="text-left"
-                                                    data-on:click="$in_rotation=false; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'rotation_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    data-on:click="$in_rotation=false; el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'rotation_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                 Remove from Rotation
                                             </button>
                                         </li>
@@ -185,7 +185,7 @@
                                         <li>
                                             <button type="button"
                                                     class="text-left"
-                                                    data-on:click="$in_rotation=true; el.closest('.dropdown').removeAttribute('open'); @patch('{% url 'rotation_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                                    data-on:click="$in_rotation=true; el.closest('.pg-dropdown').removeAttribute('open'); @patch('{% url 'rotation_membership_update' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                                 Add to Rotation
                                             </button>
                                         </li>
@@ -195,7 +195,7 @@
                                 {% if member.status == status_choices.GOOD %}
                                     <li>
                                         <form method="post"
-                                              data-on:submit="el.closest('.dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                              data-on:submit="el.closest('.pg-dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
                                             {% csrf_token %}
                                             <input type="hidden" name="status" value="{{ status_choices.BAD.value }}">
                                             <button type="submit" class="w-full text-left text-error">Mark as Bad</button>
@@ -204,7 +204,7 @@
                                 {% elif member.status == status_choices.BAD %}
                                     <li>
                                         <form method="post"
-                                              data-on:submit="el.closest('.dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
+                                              data-on:submit="el.closest('.pg-dropdown').removeAttribute('open'); @post('{% url 'update_member_status' book_club.id member.id %}', {contentType: 'form'})">
                                             {% csrf_token %}
                                             <input type="hidden" name="status" value="{{ status_choices.GOOD.value }}">
                                             <button type="submit" class="w-full text-left text-success">Mark as Good</button>

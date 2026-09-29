@@ -1,0 +1,32 @@
+@layer components {
+  .pg-card { display: flex; flex-direction: column; min-width: 0; border-radius: var(--radius-box); background: var(--pg-surface); color: var(--pg-ink); }
+  .pg-card-border { border: 1px solid var(--pg-line); }
+  .pg-card-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: .85rem; min-width: 0; padding: clamp(1rem, 3vw, 1.5rem); }
+  .pg-card-title { font-family: var(--font-serif); font-size: 1.35rem; font-weight: 600; letter-spacing: -.03em; }
+  .pg-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  .pg-divider { display: flex; align-items: center; gap: 1rem; margin-block: 1.25rem; color: var(--pg-muted); font-size: .8rem; }
+  .pg-divider::before, .pg-divider::after { content: ""; flex: 1; height: 1px; background: var(--pg-line); }
+  .pg-list { display: flex; flex-direction: column; padding: 0; margin: 0; list-style: none; }
+  .pg-list-row { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; min-width: 0; padding: .9rem 0; border-bottom: 1px solid var(--pg-line); }
+  .pg-list-row:last-child { border-bottom: 0; }
+  .pg-list-col-grow { flex: 1 1 auto; min-width: 0; }
+  .pg-list-col-wrap { flex-basis: 100%; }
+  .pg-table { width: 100%; border-collapse: collapse; text-align: left; }
+  .pg-table th, .pg-table td { padding: .7rem .8rem; border-bottom: 1px solid var(--pg-line); }
+  .pg-table th { font-size: .75rem; color: var(--pg-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .pg-table-zebra tbody tr:nth-child(even) { background: var(--pg-surface-muted); }
+  .pg-table-compact th, .pg-table-compact td { padding: .4rem .55rem; }
+  .pg-stats { display: flex; flex-wrap: wrap; border: 1px solid var(--pg-line); border-radius: var(--radius-box); overflow: hidden; }
+  .pg-stat { flex: 1 1 9rem; padding: 1.2rem; border-right: 1px solid var(--pg-line); }
+  .pg-stat:last-child { border: 0; }
+  .pg-stat-title, .pg-stat-desc { color: var(--pg-muted); font-size: .8rem; }
+  .pg-stat-value { font: 600 2rem/1.2 var(--font-serif); letter-spacing: -.04em; }
+  .pg-hero { display: grid; place-items: center; }
+  .pg-hero-content { max-width: 70rem; padding: 2rem; }
+  .pg-avatar { display: inline-flex; flex: none; overflow: hidden; border-radius: 50%; vertical-align: middle; }
+  .pg-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .pg-avatar-placeholder { background: var(--pg-surface-muted); color: var(--pg-ink); }
+}
+@media (max-width: 640px) {
+  .pg-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}

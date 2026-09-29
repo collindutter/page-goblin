@@ -4,7 +4,7 @@
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="My Ratings" subtitle="All books you've rated across all your book clubs" />
     {% if ratings %}
         <div class="overflow-x-auto">
-            <table class="table table-zebra">
+            <table class="pg-table pg-table-zebra">
                 <thead>
                     <tr>
                         <th>Book</th>
@@ -18,7 +18,7 @@
                         <tr>
                             <td>
                                 <a href="{% url 'book_detail' rating.book_club.id rating.book.id %}?from=my-ratings"
-                                   class="link link-hover link-primary">
+                                   class="pg-link pg-link-hover pg-link-primary">
                                     <div class="font-medium">{{ rating.book.title }}</div>
                                     {% if rating.book.author %}<div class="text-sm opacity-70">by {{ rating.book.author }}</div>{% endif %}
                                 </a>
@@ -38,7 +38,7 @@
                             </td>
                             <td>
                                 <a href="{% url 'book_club_detail' rating.book_club.id %}"
-                                   class="link link-hover link-primary">{{ rating.book_club.name }}</a>
+                                   class="pg-link pg-link-hover pg-link-primary">{{ rating.book_club.name }}</a>
                             </td>
                         </tr>
                     {% endfor %}
@@ -52,7 +52,7 @@
                 You haven't rated any books yet. You can rate books while they're the current book in your club!
             </p>
             <div class="mt-4">
-                <a href="{% url 'index' %}" class="btn btn-primary">Go to Dashboard</a>
+                <a href="{% url 'index' %}" class="pg-btn pg-btn-primary">Go to Dashboard</a>
             </div>
         </div>
     {% endif %}

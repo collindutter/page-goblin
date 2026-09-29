@@ -1,25 +1,26 @@
 {% extends "base.html" %}
 
 {% block content %}
+    <div class="pg-form-intro"><span class="pg-eyebrow">Gather around the book</span></div>
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Meeting History" subtitle="Past meetings for {{ book_club.name }}" />
     {% if meetings %}
         <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-2">
                 {% for meeting in meetings %}
-                    <div class="shadow card card-border bg-base-100">
-                        <div class="card-body">
+                    <div class="pg-history-entry pg-card pg-card-border bg-base-100">
+                        <div class="pg-card-body">
                             <div>
                                 <div class="font-semibold">{{ meeting.book.title }}</div>
                                 {% if meeting.book.author %}<div class="text-sm opacity-70">by {{ meeting.book.author }}</div>{% endif %}
                             </div>
                             <div class="flex flex-col gap-1 text-sm opacity-70">
-                                <div>📅 {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
-                                {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
-                                <div>👤 {{ meeting.in_charge_user.username }}</div>
+                                <div><i class="fa-regular fa-calendar fa-sm text-primary" aria-hidden="true"></i> {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
+                                {% if meeting.meeting_location %}<div><i class="fa-solid fa-location-dot fa-sm text-primary" aria-hidden="true"></i> {{ meeting.meeting_location }}</div>{% endif %}
+                                <div><i class="fa-regular fa-user fa-sm text-primary" aria-hidden="true"></i> {{ meeting.in_charge_user.username }}</div>
                             </div>
-                            <div class="justify-end card-actions">
+                            <div class="justify-end pg-card-actions">
                                 <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meeting-history"
-                                   class="btn btn-outline btn-sm">View Book</a>
+                                   class="pg-btn pg-btn-outline pg-btn-sm">View Book</a>
                             </div>
                         </div>
                     </div>
@@ -27,8 +28,8 @@
             </div>
         </div>
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
+        <div class="pg-history-entry pg-card pg-card-border bg-base-100">
+            <div class="pg-card-body">
                 <h3 class="heading-card">No meeting history yet</h3>
                 <p>No meetings have been held yet</p>
             </div>

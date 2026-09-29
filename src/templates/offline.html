@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en" data-theme="emerald">
+<html lang="en" data-theme="paper">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport"
@@ -22,11 +22,7 @@
                          width="80"
                          height="80"
                          class="w-auto h-16 sm:h-20 shrink-0" />
-                    <img src="{% static 'images/wordmark.png' %}"
-                         alt="PageGoblin.club"
-                         width="200"
-                         height="64"
-                         class="w-auto min-w-0 h-16 sm:h-20" />
+                    <c-wordmark />
                 </div>
                 <i class="text-base-content/50 fa-solid fa-wifi-slash fa-4x"></i>
                 <h1 class="heading-page">You're Offline</h1>
@@ -34,7 +30,7 @@
                     It looks like you've lost your internet connection.
                     Please check your connection and try again.
                 </p>
-                <button class="btn btn-primary" onclick="window.location.reload()">
+                <button class="pg-btn pg-btn-primary" onclick="window.location.reload()">
                     <i class="fa-solid fa-rotate-right"></i>
                     Try Again
                 </button>

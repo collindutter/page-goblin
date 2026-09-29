@@ -2,7 +2,7 @@
 {% load allauth i18n static %}
 {% block body %}
     <div class="flex justify-center items-center px-4 h-full">
-        <div class="flex flex-col gap-4 w-full max-w-md">
+        <div class="flex flex-col gap-4 w-full max-w-md pg-auth-screen">
             <a href="{% url 'index' %}"
                class="flex gap-2 justify-center items-center max-w-full">
                 <img src="{% static 'images/logo-icon.png' %}"
@@ -12,8 +12,8 @@
                      class="w-auto h-16 sm:h-20 shrink-0" />
                 <c-wordmark :class="'w-auto min-w-0 h-16 sm:h-20'" />
             </a>
-            <div class="shadow card card-border bg-base-100">
-                <div id="content" class="card-body">
+            <div class="pg-auth-panel pg-card pg-card-border bg-base-100">
+                <div id="content" class="pg-card-body">
                     {% block content %}{% endblock %}
                 </div>
             </div>

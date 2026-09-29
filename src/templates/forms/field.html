@@ -3,8 +3,8 @@
     <div class="w-full">
         {% if readonly %}
             {# Readonly display mode #}
-            <label class="label">
-                <span class="font-semibold label-text">{{ field.label }}</span>
+            <label class="pg-label">
+                <span class="font-semibold pg-label-text">{{ field.label }}</span>
             </label>
             <p class="text-base">
                 {% with widget_name=field|widget_type %}
@@ -29,27 +29,27 @@
                     {# File inputs don't need labels - fieldset legend provides context #}
                     {{ field }}
                     {% if field.errors %}
-                        {% for error in field.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
+                        {% for error in field.errors %}<div class="break-words pg-validator-hint" role="alert">{{ error }}</div>{% endfor %}
                     {% endif %}
                     {% if field.help_text %}<p class="mt-1 text-sm opacity-70">{{ field.help_text|safe }}</p>{% endif %}
                 {% else %}
                     {# Floating labels for text inputs, selects, textareas #}
-                    <label class="floating-label {% if field.errors %}validator{% endif %}">
+                    <label class="pg-floating-label {% if field.errors %}pg-validator{% endif %}">
                         {% if widget_name == "Select" or widget_name == "SelectMultiple" %}
-                            {{ field|add_class:"select" }}
+                            {{ field|add_class:"pg-select" }}
                         {% elif widget_name == "Textarea" %}
-                            {{ field|add_class:"textarea" }}
+                            {{ field|add_class:"pg-textarea" }}
                         {% else %}
-                            {{ field|add_class:"input" }}
+                            {{ field|add_class:"pg-input" }}
                         {% endif %}
                         <span>{{ field.label }}</span>
                     </label>
                     {% if field.errors %}
-                        {% for error in field.errors %}<div class="break-words validator-hint" role="alert">{{ error }}</div>{% endfor %}
+                        {% for error in field.errors %}<div class="break-words pg-validator-hint" role="alert">{{ error }}</div>{% endfor %}
                     {% else %}
-                        <div class="hidden validator-hint"></div>
+                        <div class="hidden pg-validator-hint"></div>
                     {% endif %}
-                    {% if field.help_text %}<p class="break-words label">{{ field.help_text|safe }}</p>{% endif %}
+                    {% if field.help_text %}<p class="break-words pg-label">{{ field.help_text|safe }}</p>{% endif %}
                 {% endif %}
             {% endwith %}
         {% endif %}

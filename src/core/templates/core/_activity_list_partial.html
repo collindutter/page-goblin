@@ -1,8 +1,8 @@
 {% load humanize %}
 {% include "core/_pagination.html" %}
-<ul id="activity-list" class="list" data-merge-mode="morph">
+<ul id="activity-list" class="pg-list" data-merge-mode="morph">
     {% for activity in activities %}
-        <li class="gap-1 list-row">
+        <li class="gap-1 pg-list-row">
             <div class="text-sm">
                 <span class="font-semibold">{{ activity.actor.username }}</span>
                 <span class="opacity-70">{{ activity.verb }}</span>
@@ -18,7 +18,7 @@
                     {% endif %}
                 {% endif %}
             </div>
-            <div class="text-xs opacity-50 list-col-wrap">{{ activity.timestamp|naturaltime }}</div>
+            <div class="text-xs opacity-50 pg-list-col-wrap">{{ activity.timestamp|naturaltime }}</div>
         </li>
     {% empty %}
         <li class="py-8 text-center opacity-50">

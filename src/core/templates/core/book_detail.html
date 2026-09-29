@@ -2,32 +2,33 @@
 
 {% block content %}
     <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ book.title }}" />
-    <div class="flex gap-4 justify-between items-start">
-        <div>
-            {% if book.author %}<p class="text-sm opacity-70">by {{ book.author }}</p>{% endif %}
+    <div class="flex gap-4 justify-between items-start pg-book-masthead">
+        <div class="pg-book-masthead-copy">
+            <span class="pg-eyebrow">From the club library</span>
+            {% if book.author %}<p class="pg-book-byline">by {{ book.author }}</p>{% endif %}
             <div class="flex gap-1 mt-2">
                 {% if book.first_publish_year %}
-                    <span class="badge badge-ghost badge-sm">{{ book.first_publish_year }}</span>
+                    <span class="pg-badge pg-badge-ghost pg-badge-sm">{{ book.first_publish_year }}</span>
                 {% endif %}
-                {% if book.page_count %}<span class="badge badge-ghost badge-sm">{{ book.page_count }} pages</span>{% endif %}
+                {% if book.page_count %}<span class="pg-badge pg-badge-ghost pg-badge-sm">{{ book.page_count }} pages</span>{% endif %}
             </div>
         </div>
         {% if book.cover_id %}<c-book-cover :book="book" size="large" />{% endif %}
     </div>
-    <div class="flex flex-col gap-3" data-signals="{showDetails: false}">
+    <div class="flex flex-col gap-3 pg-book-screen" data-signals="{showDetails: false}">
         {% if book.url %}
             <div>
                 <a href="{{ book.url }}"
                    target="_blank"
                    rel="noopener noreferrer"
-                   class="gap-2 btn btn-outline btn-sm">
+                   class="gap-2 pg-btn pg-btn-outline pg-btn-sm">
                     View on {{ book.url_site_name }}
                     <i class="fa-solid fa-arrow-up-right-from-square fa-sm"></i>
                 </a>
             </div>
         {% endif %}
         <div class="flex flex-col gap-3">
-            <h2 class="heading-subsection">Member Ratings</h2>
+            <div class="pg-screen-section-heading"><span class="pg-eyebrow">Reading notes</span><h2 class="heading-subsection">Member ratings</h2></div>
             {% if not ratings_visible %}
                 {# Spoiler protection: Ratings hidden until book closes or meeting occurs #}
                 <div class="p-4 rounded-lg border bg-warning/10 border-warning/30">
@@ -59,7 +60,7 @@
                             </div>
                         </div>
                         <button type="button"
-                                class="self-start btn btn-error btn-outline btn-sm"
+                                class="self-start pg-btn pg-btn-error pg-btn-outline pg-btn-sm"
                                 data-on:click="if (confirm('Remove your rating? You will no longer see what others rated.')) { @delete('{% url 'rate_book' book_club.id book.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
                             <i class="fa-solid fa-trash fa-sm"></i>
                             Remove rating
@@ -75,7 +76,7 @@
                             {% csrf_token %}
                             <div class="flex gap-2 items-center">
                                 {{ rate_form.rating }}
-                                <button type="submit" class="btn btn-primary btn-sm">Submit Rating</button>
+                                <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">Submit Rating</button>
                             </div>
                         </form>
                     </div>
@@ -104,9 +105,9 @@
                     {# Spoiler protection: Hide individual ratings #}
                     <p class="text-sm opacity-70">Ratings are hidden until the book closes or the meeting occurs</p>
                 {% elif all_ratings %}
-                    <ul class="shadow list bg-base-100 rounded-box">
+                    <ul class="pg-rating-ledger pg-list bg-base-100 rounded-box">
                         {% for rating in all_ratings %}
-                            <li class="list-row">
+                            <li class="pg-list-row">
                                 <div>
                                     <div class="font-medium {% if not rating.rating %}opacity-60{% endif %}">{{ rating.rated_by_user.username }}</div>
                                     {% if rating.rated_by_user.first_name or rating.rated_by_user.last_name %}
@@ -120,7 +121,7 @@
                                         <span class="text-sm opacity-60">{{ rating.rating_display }}</span>
                                     {% endif %}
                                     {% if rating.reading_progress is not None %}
-                                        <span class="badge badge-ghost badge-sm">{% if rating.reading_progress == 0 %}Not started{% elif rating.reading_progress == 100 %}Finished{% else %}{{ rating.reading_progress }}%{% endif %}</span>
+                                        <span class="pg-badge pg-badge-ghost pg-badge-sm">{% if rating.reading_progress == 0 %}Not started{% elif rating.reading_progress == 100 %}Finished{% else %}{{ rating.reading_progress }}%{% endif %}</span>
                                     {% endif %}
                                 </div>
                             </li>
@@ -140,14 +141,14 @@
                             <span class="opacity-70">in your personal ranking</span>
                         </div>
                         <a href="{% url 'user_ranking' book_club.id %}"
-                           class="mt-2 text-sm link link-primary">View Full Ranking</a>
+                           class="mt-2 text-sm pg-link pg-link-primary">View Full Ranking</a>
                     </div>
                 </div>
             {% endif %}
             {% with poll_option=poll_options.first %}
                 {% if poll_option or most_recent_meeting or book_history_entries %}
                     <button type="button"
-                            class="self-start btn btn-ghost btn-sm"
+                            class="self-start pg-btn pg-btn-ghost pg-btn-sm"
                             data-on:click="$showDetails = !$showDetails">
                         <i class="fa-solid fa-chevron-down"
                            data-class="{'fa-chevron-down': !$showDetails, 'fa-chevron-up': $showDetails}"></i>
@@ -177,7 +178,7 @@
                             <div class="flex gap-2 justify-between items-center{% if most_recent_meeting %} pt-2{% endif %}">
                                 <span class="text-sm opacity-70">{{ poll_option.poll.display_title }}</span>
                                 <a href="{% url 'poll_detail' book_club.id poll_option.poll.id %}?from=book-detail"
-                                   class="btn btn-outline btn-xs">View Poll</a>
+                                   class="pg-btn pg-btn-outline pg-btn-xs">View Poll</a>
                             </div>
                         {% endif %}
                     </div>

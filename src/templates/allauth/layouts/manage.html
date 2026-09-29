@@ -3,53 +3,53 @@
 {% block body %}
     <div class="container py-8 px-4 mx-auto">
         <div class="mx-auto max-w-4xl">
-            <div role="tablist" class="overflow-x-auto flex-nowrap tabs tabs-lift">
+            <div role="tablist" class="overflow-x-auto flex-nowrap pg-tabs pg-tabs-lift">
                 {% url 'account_profile' as profile_url_ %}
                 {% if profile_url_ %}
                     <a role="tab"
-                       class="tab whitespace-nowrap {% if request.path == profile_url_ %}tab-active{% endif %}"
+                       class="pg-tab whitespace-nowrap {% if request.path == profile_url_ %}pg-tab-active{% endif %}"
                        href="{{ profile_url_ }}">Profile</a>
                 {% endif %}
                 {% url 'account_notifications' as notifications_url_ %}
                 {% if notifications_url_ %}
                     <a role="tab"
-                       class="tab whitespace-nowrap {% if request.path == notifications_url_ %}tab-active{% endif %}"
+                       class="pg-tab whitespace-nowrap {% if request.path == notifications_url_ %}pg-tab-active{% endif %}"
                        href="{{ notifications_url_ }}">Notifications</a>
                 {% endif %}
                 {% url 'account_email' as email_url_ %}
                 {% if email_url_ %}
                     <a role="tab"
-                       class="tab whitespace-nowrap {% if request.path == email_url_ %}tab-active{% endif %}"
+                       class="pg-tab whitespace-nowrap {% if request.path == email_url_ %}pg-tab-active{% endif %}"
                        href="{{ email_url_ }}">Change Email</a>
                 {% endif %}
                 {% url 'account_change_password' as change_password_url_ %}
                 {% if change_password_url_ %}
                     <a role="tab"
-                       class="tab whitespace-nowrap {% if request.path == change_password_url_ %}tab-active{% endif %}"
+                       class="pg-tab whitespace-nowrap {% if request.path == change_password_url_ %}pg-tab-active{% endif %}"
                        href="{{ change_password_url_ }}">Change Password</a>
                 {% endif %}
                 {% url 'account_change_phone' as phone_url_ %}
                 {% if phone_url_ %}
                     <a role="tab"
-                       class="tab whitespace-nowrap {% if request.path == phone_url_ %}tab-active{% endif %}"
+                       class="pg-tab whitespace-nowrap {% if request.path == phone_url_ %}pg-tab-active{% endif %}"
                        href="{{ phone_url_ }}">Change Phone</a>
                 {% endif %}
                 {% url 'socialaccount_connections' as connections_url_ %}
                 {% if connections_url_ %}
                     <a role="tab"
-                       class="tab whitespace-nowrap {% if request.path == connections_url_ %}tab-active{% endif %}"
+                       class="pg-tab whitespace-nowrap {% if request.path == connections_url_ %}pg-tab-active{% endif %}"
                        href="{{ connections_url_ }}">Third-Party Accounts</a>
                 {% endif %}
                 {% url 'mfa_index' as mfa_index_url_ %}
                 {% if mfa_index_url_ %}
                     <a role="tab"
-                       class="tab whitespace-nowrap {% if request.path == mfa_index_url_ %}tab-active{% endif %}"
+                       class="pg-tab whitespace-nowrap {% if request.path == mfa_index_url_ %}pg-tab-active{% endif %}"
                        href="{{ mfa_index_url_ }}">Two-Factor Authentication</a>
                 {% endif %}
                 {% url 'usersessions_list' as usersessions_list_url_ %}
                 {% if usersessions_list_url_ %}
                     <a role="tab"
-                       class="tab whitespace-nowrap {% if request.path == usersessions_list_url_ %}tab-active{% endif %}"
+                       class="pg-tab whitespace-nowrap {% if request.path == usersessions_list_url_ %}pg-tab-active{% endif %}"
                        href="{{ usersessions_list_url_ }}">Sessions</a>
                 {% endif %}
             </div>

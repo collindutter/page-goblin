@@ -13,11 +13,11 @@
         {% if not is_closed or poll.is_canceled %}
             {% if poll.is_active %}
                 {# Show dropdown with both options for ACTIVE polls #}
-                <details class="dropdown dropdown-end">
-                    <summary class="btn btn-outline btn-sm" title="Duplicate Book Poll">
+                <details class="pg-dropdown pg-dropdown-end">
+                    <summary class="pg-btn pg-btn-outline pg-btn-sm" title="Duplicate Book Poll">
                         <i class="fa-regular fa-copy fa-lg"></i>
                     </summary>
-                    <ul class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box z-1">
+                    <ul class="p-2 w-52 shadow pg-dropdown-content pg-menu bg-base-100 rounded-box z-1">
                         <li>
                             <a href="{% url 'poll_create' book_club.id %}?duplicate={{ poll.id }}"
                                class="text-left">Duplicate</a>
@@ -31,7 +31,7 @@
             {% else %}
                 {# Show simple icon link for non-ACTIVE polls #}
                 <a href="{% url 'poll_create' book_club.id %}?duplicate={{ poll.id }}"
-                   class="btn btn-outline btn-sm"
+                   class="pg-btn pg-btn-outline pg-btn-sm"
                    title="Duplicate Book Poll">
                     <i class="fa-regular fa-copy fa-lg"></i>
                 </a>
@@ -40,14 +40,14 @@
     </div>
     {# Closed Poll Alert #}
     {% if is_closed %}
-        <div class="alert alert-info">
+        <div class="pg-alert pg-alert-info">
             <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
             <span>This book poll closed on {{ poll.poll_closes_at|date:"M d, Y g:i A" }}. Book poll options and settings can no longer be modified.</span>
         </div>
     {% endif %}
     {# No Members Selected Alert - show for PICK_X polls with no selections during suggestion phase (managers/admins only) #}
     {% if can_manage and config and config.poll_suggestor_type == config.PollSuggesterType.PICK_X and not selected_suggesters and is_accepting_suggestions %}
-        <div class="alert alert-warning">
+        <div class="pg-alert pg-alert-warning">
             <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
             <div>
                 <div class="font-semibold">No Members Selected</div>
@@ -56,12 +56,12 @@
                 </div>
             </div>
             <a href="{% url 'poll_select_suggesters' book_club.id poll.id %}"
-               class="btn btn-warning btn-sm">Select Members</a>
+               class="pg-btn pg-btn-warning pg-btn-sm">Select Members</a>
         </div>
     {% endif %}
     {# Selected Suggesters Info - show for PICK_X polls #}
     {% if config and config.poll_suggestor_type == config.PollSuggesterType.PICK_X and selected_suggesters %}
-        <div class="alert alert-success">
+        <div class="pg-alert pg-alert-success">
             <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
             <div>
                 <div class="font-semibold">
@@ -73,7 +73,7 @@
                     {% endif %}
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    {% for suggester in selected_suggesters %}<span class="badge badge-lg">{{ suggester.username }}</span>{% endfor %}
+                    {% for suggester in selected_suggesters %}<span class="pg-badge pg-badge-lg">{{ suggester.username }}</span>{% endfor %}
                 </div>
                 {% if suggestions_per_member > 1 %}
                     <div class="text-sm opacity-70">Each member can suggest up to {{ suggestions_per_member }} books.</div>
@@ -103,7 +103,7 @@
                     {{ option_form.first_publish_year }}
                     </c-book-search>
                     <div class="mt-4">
-                        <button type="submit" class="btn btn-primary">Add Book</button>
+                        <button type="submit" class="pg-btn pg-btn-primary">Add Book</button>
                     </div>
                 </form>
             </div>
@@ -112,7 +112,7 @@
     <h2 class="heading-section">Book Options</h2>
     {# Current Options #}
     {% if options_with_forms %}
-        <ul class="shadow list bg-base-100 rounded-box"
+        <ul class="shadow pg-list bg-base-100 rounded-box"
             data-signals="{editStates: {}}">
             {% for option, option_form in options_with_forms %}
                 {% include "core/partials/poll_option_item.html" with show_delete=False show_suggester=True %}
@@ -133,7 +133,7 @@
                 {% csrf_token %}
                 {{ closing_time_form }}
                 <div class="mt-4">
-                    <button type="submit" class="btn btn-primary">Update Times</button>
+                    <button type="submit" class="pg-btn pg-btn-primary">Update Times</button>
                 </div>
             </form>
         </div>
@@ -144,7 +144,7 @@
               action="{% url 'poll_open_early' book_club.id poll.id %}"
               onsubmit="return confirm('Are you sure you want to open this book poll early? Members will be able to vote immediately.');">
             {% csrf_token %}
-            <button type="submit" class="btn btn-info">Open Book Poll Early</button>
+            <button type="submit" class="pg-btn pg-btn-info">Open Book Poll Early</button>
         </form>
     {% endif %}
     {# End Poll Early - only show during voting phase with votes #}
@@ -153,14 +153,14 @@
               action="{% url 'poll_close_early' book_club.id poll.id %}"
               onsubmit="return confirm('Are you sure you want to end this book poll early? The winner will be calculated from current votes.');">
             {% csrf_token %}
-            <button type="submit" class="btn btn-warning">End Book Poll Early</button>
+            <button type="submit" class="pg-btn pg-btn-warning">End Book Poll Early</button>
         </form>
     {% endif %}
     {# Cancel Poll - show at bottom for non-closed polls #}
     {% if not is_closed %}
         <div class="flex flex-col gap-3">
             <h2 class="heading-section text-error">Danger Zone</h2>
-            <div class="alert alert-error">
+            <div class="pg-alert pg-alert-error">
                 <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                 <div class="flex flex-col gap-2 w-full">
                     <div>
@@ -175,7 +175,7 @@
                               action="{% url 'poll_cancel' book_club.id poll.id %}"
                               onsubmit="return confirm('Are you sure you want to cancel this book poll? This cannot be undone.');">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-outline btn-sm">
+                            <button type="submit" class="pg-btn pg-btn-outline pg-btn-sm">
                                 <i class="fa-solid fa-trash fa-sm"></i>
                                 Cancel Book Poll
                             </button>

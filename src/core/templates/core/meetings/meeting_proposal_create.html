@@ -12,7 +12,7 @@
     <h2 class="heading-subsection">Meeting Proposal Details</h2>
     <form method="post"
           action="{% url 'meeting_proposal_create' book_club.id %}"
-          class="flex flex-col gap-4">
+          class="flex flex-col gap-4 pg-editorial-form">
         {% csrf_token %}
         {# Basic Information #}
         <h3 class="heading-item">Basic Information</h3>
@@ -32,14 +32,14 @@
         {{ form.closes_at.as_field_group }}
         {# Non-field errors #}
         {% if form.non_field_errors %}
-            <div class="alert alert-error">
+            <div class="pg-alert pg-alert-error">
                 <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
                 <span>{{ form.non_field_errors.0 }}</span>
             </div>
         {% endif %}
         {# Ready Section #}
         <div class="flex justify-end">
-            <button type="submit" class="btn btn-primary">Create Meeting Proposal</button>
+            <button type="submit" class="pg-btn pg-btn-primary">Create Meeting Proposal</button>
         </div>
     </form>
     <script>

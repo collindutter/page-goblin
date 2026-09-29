@@ -1,198 +1,53 @@
 {% load static %}
-<aside class="z-50 drawer-side">
-    <label for="main-drawer"
-           aria-label="close sidebar"
-           class="lg:hidden drawer-overlay"></label>
-    <nav class="flex flex-col gap-3 p-4 w-80 min-h-full menu bg-base-200"
-         aria-label="Main navigation">
-        <a href="{% url 'index' %}"
-           class="hidden gap-2 justify-center items-center max-w-full lg:flex">
-            <img src="{% static 'images/logo-icon.png' %}"
-                 alt=""
-                 width="48"
-                 height="48"
-                 class="w-auto h-12 shrink-0" />
-            <c-wordmark :class="'w-auto min-w-0 h-12'" />
-        </a>
-        {% if user.is_authenticated %}
-            <ul class="flex-1">
-                <li>
-                    <a href="/" class="text-base">
-                        <i class="fa-solid fa-house fa-lg"></i>
-                        Dashboard
-                    </a>
-                </li>
-                <li>
-                    <a href="{% url 'user_ratings' %}" class="text-base">
-                        <i class="fa-solid fa-star fa-lg"></i>
-                        My Ratings
-                    </a>
-                </li>
-                <li>
-                    <a href="{% url 'global_activity_list' %}" class="text-base">
-                        <i class="fa-solid fa-bolt fa-lg"></i>
-                        Activity
-                    </a>
-                </li>
-                <li>
-                    <a href="{% url 'pet_goblin' %}" class="text-base">
-                        <i class="fa-solid fa-hat-wizard fa-lg"></i>
-                        Pet Goblin
-                    </a>
-                </li>
-                <div class="my-2 divider"></div>
-                <li class="menu-title">Your Book Clubs</li>
-                {% for membership in ordered_memberships %}
-                    <li>
-                        <a href="{% url 'book_club_detail' membership.book_club.id %}"
-                           class="text-base">
-                            <span class="block truncate">{{ membership.book_club.name }}</span>
-                        </a>
-                    </li>
-                {% empty %}
-                    <li>
-                        <span class="text-base italic text-base-content/60">No book clubs yet</span>
-                    </li>
-                {% endfor %}
-            </ul>
-            <div class="divider"></div>
-            <label class="flex gap-2 justify-center items-center cursor-pointer"
-                   data-signals="{isDark: (localStorage.getItem('theme') || '{{ THEME_DEFAULT }}') === '{{ THEME_DARK }}'}"
-                   data-effect="updateTheme($isDark)">
-                <i class="fa-solid fa-sun fa-lg"></i>
-                <input type="checkbox" class="toggle" data-bind="isDark" />
-                <i class="fa-solid fa-moon fa-lg"></i>
-            </label>
-            <a href="{% url 'feedback' %}"
-               class="flex gap-2 items-center p-2 text-base rounded-lg cursor-pointer hover:bg-base-300">
-                <i class="fa-solid fa-comment fa-lg"></i>
-                <span>Feedback</span>
-            </a>
-            <button type="button"
-                    id="pwa-install-link"
-                    class="hidden gap-2 items-center p-2 text-base rounded-lg cursor-pointer hover:bg-base-300"
-                    onclick="handlePWAInstall()">
-                <i class="fa-solid fa-mobile-screen fa-lg"></i>
-                <span>Install App</span>
-            </button>
-            <div class="dropdown dropdown-top dropdown-end">
-                <div tabindex="0"
-                     role="button"
-                     class="flex gap-2 items-center p-2 rounded-lg cursor-pointer hover:bg-base-300">
-                    <div class="w-10 rounded-full ring ring-offset-2 bg-primary text-primary-content ring-primary ring-offset-base-200">
-                        {% if user.get_profile_picture_url %}
-                            <img src="{{ user.get_profile_picture_url }}"
-                                 alt="{{ user.username }}"
-                                 width="40"
-                                 height="40"
-                                 class="object-cover w-10 h-10 rounded-full">
-                        {% else %}
-                            <div class="flex justify-center items-center h-10">
-                                <span class="text-base font-semibold">{{ user.username.0|upper }}</span>
-                            </div>
-                        {% endif %}
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <p class="font-semibold truncate">{{ user.username }}</p>
-                    </div>
-                    <i class="fa-solid fa-chevron-up fa-sm"></i>
-                </div>
-                <ul tabindex="0"
-                    class="p-2 w-64 shadow menu dropdown-content z-[1] bg-base-100 rounded-box">
-                    <li>
-                        <a href="{% url 'public_profile' user.username %}" class="text-base">
-                            <i class="fa-solid fa-user fa-lg"></i>
-                            Profile
-                        </a>
-                    </li>
-                    <li>
-                        <form method="post" action="{% url 'account_logout' %}" class="block">
-                            {% csrf_token %}
-                            <button type="submit"
-                                    class="flex gap-2 items-center w-full text-base text-left">
-                                <i class="fa-solid fa-right-from-bracket fa-lg"></i>
-                                Sign Out
-                            </button>
-                        </form>
-                    </li>
-                </ul>
-            </div>
-            <div class="py-2 text-xs text-center text-base-content/50">
-                <span>v{{ APP_VERSION }}</span>
-            </div>
-        {% endif %}
-    </nav>
+<aside class="pg-sidebar" aria-label="Sidebar">
+    <c-sidebar-content :user="user" />
 </aside>
+<dialog id="mobile-navigation" class="pg-mobile-dialog" aria-label="Navigation" aria-modal="true">
+    <div class="pg-mobile-dialog-inner">
+        <div class="pg-mobile-dialog-top">
+            <span class="pg-eyebrow">The reading room</span>
+            <button type="button" class="pg-mobile-close" aria-label="Close navigation" data-on:click="closeMobileNavigation()">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <c-sidebar-content :user="user" />
+    </div>
+</dialog>
 <script>
-// Theme update function
-function updateTheme(isDark) {
-    const theme = isDark ? '{{ THEME_DARK }}' : '{{ THEME_DEFAULT }}';
-    localStorage.setItem('theme', theme);
-    document.documentElement.setAttribute('data-theme', theme);
-}
-
-// Auto-close drawer on mobile when clicking navigation links
-document.addEventListener('DOMContentLoaded', function() {
-    const drawerCheckbox = document.getElementById('main-drawer');
-    const sidebarNav = document.querySelector('.drawer-side nav');
-
-    if (drawerCheckbox && sidebarNav) {
-        // Add click listener to all navigation links
-        sidebarNav.addEventListener('click', function(e) {
-            const link = e.target.closest('a');
-            // Only close on mobile (width < 1024px = below lg breakpoint)
-            if (link && window.innerWidth < 1024) {
-                drawerCheckbox.checked = false;
-            }
-        });
+(function () {
+    const dialog = document.getElementById('mobile-navigation');
+    let opener;
+    window.openMobileNavigation = function (button) {
+        opener = button;
+        dialog.showModal(); // Native dialog traps focus and closes on Escape.
+        dialog.querySelector('.pg-mobile-close').focus();
+    };
+    window.closeMobileNavigation = function () { dialog.close(); };
+    dialog.addEventListener('close', () => { opener?.focus(); });
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+        if (event.target.closest('a') && window.innerWidth < 1024) dialog.close();
+    });
+    window.addEventListener('resize', () => {
+        if (window.innerWidth >= 1024 && dialog.open) dialog.close();
+    });
+    // Install action is available only on mobile outside standalone mode.
+    const installButtons = document.querySelectorAll('[data-pwa-install-link]');
+    function updateInstallButtons() {
+        const mobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
+        const standalone = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+        installButtons.forEach(button => { button.hidden = !mobile || standalone; });
     }
-
-    // Show PWA install link only on mobile and not in standalone mode
-    const installLink = document.getElementById('pwa-install-link');
-    if (installLink) {
-        function shouldShowInstallLink() {
-            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-                             window.innerWidth <= 768;
-            const isStandalone = window.navigator.standalone === true ||
-                                window.matchMedia('(display-mode: standalone)').matches;
-            return isMobile && !isStandalone;
-        }
-
-        function updateInstallLinkVisibility() {
-            const show = shouldShowInstallLink();
-            installLink.classList.toggle('hidden', !show);
-            installLink.classList.toggle('flex', show);
-        }
-
-        updateInstallLinkVisibility();
-
-        // Update on resize (in case viewport changes)
-        window.addEventListener('resize', updateInstallLinkVisibility);
-
-        // Hide if app gets installed
-        window.addEventListener('pwa-installed', () => {
-            installLink.classList.add('hidden');
-            installLink.classList.remove('flex');
-        });
-    }
-});
-
-// Handle PWA install from sidebar
+    updateInstallButtons();
+    window.addEventListener('resize', updateInstallButtons);
+    window.addEventListener('pwa-installed', updateInstallButtons);
+})();
 function handlePWAInstall() {
-    // Check if we have a deferred prompt (Android/Chrome)
     if (window.PWAInstall && window.PWAInstall.hasDeferredPrompt()) {
         window.PWAInstall.triggerInstall();
         return;
     }
-
-    // For iOS, show instructions modal
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    if (isIOS) {
-        document.getElementById('pwa-ios-modal')?.showModal();
-        return;
-    }
-
-    // For other browsers, show generic instructions modal
-    document.getElementById('pwa-generic-modal')?.showModal();
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    document.getElementById(ios ? 'pwa-ios-modal' : 'pwa-generic-modal')?.showModal();
 }
 </script>

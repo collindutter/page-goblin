@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 
 {% block content %}
+    <div class="pg-form-intro"><span class="pg-eyebrow">Gather around the book</span></div>
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Proposal History" subtitle="Past meeting proposals for {{ book_club.name }}" />
     {% if proposals %}
         {% for proposal in proposals %}
-            <div class="shadow card card-border bg-base-100">
-                <div class="card-body">
+            <div class="pg-history-entry pg-card pg-card-border bg-base-100">
+                <div class="pg-card-body">
                     <div class="flex justify-between items-start">
                         <div class="flex-1">
-                            <h2 class="card-title">{{ proposal.title }}</h2>
+                            <h2 class="pg-card-title">{{ proposal.title }}</h2>
                             {% if proposal.description %}<p class="text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
                             <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
                                 <div>
@@ -26,16 +27,16 @@
                             </div>
                         </div>
                     </div>
-                    <div class="justify-end card-actions">
+                    <div class="justify-end pg-card-actions">
                         <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}?from=history"
-                           class="btn btn-outline btn-sm">View Proposal</a>
+                           class="pg-btn pg-btn-outline pg-btn-sm">View Proposal</a>
                     </div>
                 </div>
             </div>
         {% endfor %}
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
+        <div class="pg-history-entry pg-card pg-card-border bg-base-100">
+            <div class="pg-card-body">
                 <h3 class="heading-card">No proposal history yet</h3>
                 <p>No meeting proposals have been completed yet</p>
             </div>

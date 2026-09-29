@@ -8,16 +8,16 @@
                 Get notified when new polls are created, meetings are scheduled, or other important updates happen in your book clubs.
             </p>
         </div>
-        <div class="card bg-base-200">
-            <div class="card-body">
-                <h3 class="card-title">
+        <div class="pg-card bg-base-200">
+            <div class="pg-card-body">
+                <h3 class="pg-card-title">
                     <i class="fa-solid fa-bell"></i>
                     Browser Notifications
                 </h3>
                 <p class="text-sm text-base-content/70">
                     Subscribe to receive push notifications in this browser. You'll need to allow notifications when prompted.
                 </p>
-                <div id="push-ios-notice" class="hidden mt-4 alert alert-warning">
+                <div id="push-ios-notice" class="hidden mt-4 pg-alert pg-alert-warning">
                     <i class="fa-solid fa-mobile-screen fa-lg"></i>
                     <div>
                         <p class="font-medium">Install App First</p>
@@ -27,23 +27,23 @@
                         </p>
                     </div>
                 </div>
-                <div id="push-not-supported" class="hidden mt-4 alert alert-error">
+                <div id="push-not-supported" class="hidden mt-4 pg-alert pg-alert-error">
                     <i class="fa-solid fa-triangle-exclamation fa-lg"></i>
                     <span id="push-not-supported-text">Push notifications are not supported in this browser.</span>
                 </div>
-                <div id="push-status" class="hidden mt-4 alert">
+                <div id="push-status" class="hidden mt-4 pg-alert">
                     <i id="push-status-icon" class="fa-lg"></i>
                     <span id="push-status-text"></span>
                 </div>
-                <div class="mt-4 card-actions">
-                    <button id="push-btn" class="btn btn-primary" disabled>
-                        <span id="push-spinner" class="hidden loading loading-spinner loading-sm"></span>
+                <div class="mt-4 pg-card-actions">
+                    <button id="push-btn" class="pg-btn pg-btn-primary" disabled>
+                        <span id="push-spinner" class="hidden pg-loading pg-loading-spinner pg-loading-sm"></span>
                         <span id="push-btn-text">Checking...</span>
                     </button>
                 </div>
             </div>
         </div>
-        <div class="alert alert-info">
+        <div class="pg-alert pg-alert-info">
             <i class="fa-solid fa-circle-info fa-lg"></i>
             <div>
                 <p class="font-medium">How it works</p>
@@ -105,16 +105,16 @@
         }
 
         function showStatus(message, type) {
-            statusDiv.classList.remove('hidden', 'alert-success', 'alert-error', 'alert-warning');
-            statusDiv.classList.add('alert-' + type);
+            statusDiv.classList.remove('hidden', 'pg-alert-success', 'pg-alert-error', 'pg-alert-warning');
+            statusDiv.classList.add('pg-alert-' + type);
             statusIcon.className = 'fa-lg fa-solid' + (type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-xmark' : 'fa-triangle-exclamation');
             statusText.textContent = message;
         }
 
         function updateButton() {
             btnText.textContent = isSubscribed ? 'Unsubscribe' : 'Subscribe to Notifications';
-            btn.classList.toggle('btn-primary', !isSubscribed);
-            btn.classList.toggle('btn-outline', isSubscribed);
+            btn.classList.toggle('pg-btn-primary', !isSubscribed);
+            btn.classList.toggle('pg-btn-outline', isSubscribed);
         }
 
         // Check if iOS Safari (not installed as PWA)

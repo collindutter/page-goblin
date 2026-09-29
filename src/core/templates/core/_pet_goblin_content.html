@@ -20,16 +20,16 @@
                    id="goblin-name-input"
                    value="{{ goblin_profile.name }}"
                    maxlength="50"
-                   class="w-40 text-center input input-bordered input-sm"
+                   class="w-40 text-center pg-input pg-input-bordered pg-input-sm"
                    data-on:keydown.enter="$goblinname = el.value; @patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: el.value}}); $editing = false"
                    data-on:keydown.escape="el.value = $goblinname; $editing = false" />
             <button type="button"
-                    class="btn btn-primary btn-sm"
+                    class="pg-btn pg-btn-primary pg-btn-sm"
                     data-on:click="const v = document.getElementById('goblin-name-input').value; $goblinname = v; @patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: v}}); $editing = false">
                 <i class="fa-solid fa-check fa-sm"></i>
             </button>
             <button type="button"
-                    class="btn btn-ghost btn-sm"
+                    class="pg-btn pg-btn-ghost pg-btn-sm"
                     data-on:click="document.getElementById('goblin-name-input').value = $goblinname; $editing = false">
                 <i class="fa-solid fa-xmark fa-sm"></i>
             </button>
@@ -63,7 +63,7 @@
                 {% endif %}
             </div>
             <button type="button"
-                    class="btn btn-primary btn-lg"
+                    class="pg-btn pg-btn-primary pg-btn-lg"
                     data-on:click="@post('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                 <i class="fa-solid fa-utensils fa-sm"></i>
                 Feed to goblin
@@ -73,12 +73,12 @@
             {% endif %}
         </div>
     {% elif books_eaten_count == 0 %}
-        <a href="{% url 'index' %}" class="btn btn-primary">
+        <a href="{% url 'index' %}" class="pg-btn pg-btn-primary">
             <i class="fa-solid fa-book fa-sm"></i>
             Go to Dashboard
         </a>
     {% else %}
-        <a href="{% url 'user_ratings' %}" class="btn btn-outline btn-primary">
+        <a href="{% url 'user_ratings' %}" class="pg-btn pg-btn-outline pg-btn-primary">
             <i class="fa-solid fa-star fa-sm"></i>
             View My Ratings
         </a>

@@ -1,21 +1,13 @@
 <c-vars avatar_url="" actions_slot="" subtitle="" />
-<header class="flex flex-col gap-3 justify-between items-start md:flex-row md:items-center">
-    <div>
-        <a href="{{ back_url }}" class="text-sm link link-hover">← Back to {{ back_text }}</a>
-        {% if avatar_url %}
-            <div class="flex gap-2 items-center">
-                <div class="avatar">
-                    <div class="w-12 rounded-full">
-                        <img src="{{ avatar_url }}" alt="{{ title }}" width="48" height="48" />
-                    </div>
-                </div>
-                <h1 class="heading-page">{{ title }}</h1>
-            </div>
-        {% else %}
+<header class="pg-page-header">
+    <div class="pg-page-header-copy">
+        <a href="{{ back_url }}" class="pg-back-link"><i class="fa-solid fa-arrow-left fa-sm" aria-hidden="true"></i> Back to {{ back_text }}</a>
+        <div class="pg-page-title-row">
+            {% if avatar_url %}<img src="{{ avatar_url }}" alt="" width="48" height="48" class="pg-page-avatar" />{% endif %}
             <h1 class="heading-page">{{ title }}</h1>
-        {% endif %}
-        {% if subtitle|default:"" %}<p class="text-sm opacity-70">{{ subtitle }}</p>{% endif %}
-        {% if slot|default:"" %}<div class="flex flex-wrap gap-1.5 md:gap-2">{{ slot }}</div>{% endif %}
+        </div>
+        {% if subtitle|default:"" %}<p class="pg-page-subtitle">{{ subtitle }}</p>{% endif %}
+        {% if slot|default:"" %}<div class="pg-page-meta">{{ slot }}</div>{% endif %}
     </div>
-    {% if actions_slot %}<div class="flex gap-2">{{ actions_slot }}</div>{% endif %}
+    {% if actions_slot %}<div class="pg-page-actions">{{ actions_slot }}</div>{% endif %}
 </header>

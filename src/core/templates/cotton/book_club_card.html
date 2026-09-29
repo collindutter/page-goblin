@@ -1,48 +1,23 @@
-<div class="w-full h-full indicator">
-    {% if book_club.action_items.polls or book_club.action_items.proposals or book_club.action_items.unrated_books %}
-        <span class="right-4 indicator-item badge badge-primary badge-sm">
-            {% if book_club.total_actions > 5 %}
-                5+
+<c-notification-indicator :count="book_club.total_actions" variant="bare" label="club actions waiting">
+    <article class="pg-club-card">
+        <div class="pg-club-card-heading">
+            {% if book_club.club_picture %}
+                <img src="{{ book_club.club_picture.url }}" alt="" width="48" height="48" class="pg-club-picture" />
             {% else %}
-                {{ book_club.total_actions }}
+                <span class="pg-club-picture pg-club-initial" aria-hidden="true">{{ book_club.name.0|upper }}</span>
             {% endif %}
-        </span>
-    {% endif %}
-    <div class="w-full h-full shadow card card-border bg-base-100">
-        <div class="flex flex-col card-body">
-            <div class="flex flex-col gap-2">
-                <div class="flex gap-2 justify-between items-start">
-                    <div class="flex gap-2 items-center min-w-0">
-                        {% if book_club.club_picture %}
-                            <div class="avatar">
-                                <div class="w-12 rounded-full">
-                                    <img src="{{ book_club.club_picture.url }}"
-                                         alt="{{ book_club.name }}"
-                                         width="48"
-                                         height="48" />
-                                </div>
-                            </div>
-                        {% endif %}
-                        <h3 class="min-w-0 text-xl card-title">
-                            <span class="block truncate">{{ book_club.name }}</span>
-                        </h3>
-                    </div>
-                    {% if is_admin %}<div class="badge badge-outline badge-sm">Admin</div>{% endif %}
-                </div>
-                {% if book_club.current_book %}
-                    <div class="text-base-content/70">
-                        <p class="text-sm">Currently reading:</p>
-                        <p class="font-semibold">{{ book_club.current_book.title }}</p>
-                        <p class="text-sm">by {{ book_club.current_book.author }}</p>
-                    </div>
-                {% else %}
-                    <p class="text-sm text-base-content/70">No book selected yet</p>
-                {% endif %}
-            </div>
-            <div class="justify-end mt-auto card-actions">
-                <a href="{% url 'book_club_detail' book_club.id %}"
-                   class="btn btn-primary btn-sm">View Club</a>
-            </div>
+            {% if is_admin %}<span class="pg-badge pg-badge-outline pg-badge-sm">Admin</span>{% endif %}
         </div>
-    </div>
-</div>
+        <div class="pg-club-card-text">
+            <h3 class="heading-card">{{ book_club.name }}</h3>
+            {% if book_club.current_book %}
+                <p class="pg-club-overline">Currently reading</p>
+                <p class="pg-club-book">{{ book_club.current_book.title }}</p>
+                <p class="pg-club-author">by {{ book_club.current_book.author }}</p>
+            {% else %}
+                <p class="pg-club-empty">No book selected yet; the next chapter is yours to choose.</p>
+            {% endif %}
+        </div>
+        <a href="{% url 'book_club_detail' book_club.id %}" class="pg-club-card-link">View club <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+    </article>
+</c-notification-indicator>
