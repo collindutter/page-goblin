@@ -76,7 +76,7 @@
         {% endif %}
     </head>
     <body class="pg-site-body">
-        <a href="#main-content" class="pg-skip-link">Skip to content</a>
+        <a href="#main-content" class="pg-skip-link" data-on:click__prevent="document.getElementById('main-content').focus(); document.getElementById('main-content').scrollIntoView()">Skip to content</a>
         <div class="pg-site-layout{% if user.is_authenticated %} pg-site-layout-auth{% endif %}">
             {% if user.is_authenticated %}<c-sidebar :user="user" />{% endif %}
             <div class="pg-site-content">

@@ -49,10 +49,62 @@ test.describe('reading room', () => {
       await tab.check();
       await expect(tab).toBeChecked();
       await expect(page.locator('.pg-tab-content:visible')).toHaveCount(1);
+      if (name === 'Books') await expect(page.getByRole('heading', { name: 'Current book', exact: true })).toBeVisible();
       await expectNoOverflow(page);
     }
     await page.goBack();
     await expect(page.getByRole('radio', { name: 'Members', exact: true })).toBeChecked();
+  });
+
+  test('skip navigation preserves the selected club and settings tab', async ({ page }) => {
+    await page.locator('.pg-club-card').filter({ hasText: 'Admin' }).first().locator('.pg-club-card-link').click();
+    const club = page.url();
+    for (const [url, name] of [[club + '#books', 'Books'], [club + 'config/#preferences', 'Preferences']]) {
+      await page.goto(url);
+      const tab = page.getByRole('radio', { name, exact: true });
+      await expect(tab).toBeChecked();
+      const skip = page.getByRole('link', { name: 'Skip to content' });
+      await skip.focus();
+      await skip.press('Enter');
+      await expect(page.locator('main')).toBeFocused();
+      await expect(tab).toBeChecked();
+      await expect(page.locator('.pg-tab-content:visible')).toHaveCount(1);
+    }
+  });
+
+  test('member avatars are square and form errors stay visible', async ({ page }) => {
+    await page.locator('.pg-club-card-link').first().click();
+    await page.getByRole('radio', { name: 'Members', exact: true }).check();
+    const avatars = page.locator('.pg-tab-content:visible .pg-avatar > div');
+    expect(await avatars.count()).toBeGreaterThan(0);
+    for (const avatar of await avatars.all()) {
+      const box = await avatar.boundingBox();
+      expect(Math.abs(box.width - box.height)).toBeLessThan(1);
+    }
+    await page.goto('/book-clubs/create/');
+    await page.locator('form').filter({ has: page.getByRole('button', { name: 'Create Book Club', exact: true }) })
+      .evaluate(form => { form.noValidate = true; });
+    await page.getByRole('button', { name: 'Create Book Club', exact: true }).click();
+    await expect(page.locator('.pg-validator-hint').filter({ hasText: 'Book club name is required.' })).toBeVisible();
+    await expectNoOverflow(page);
+  });
+
+  test('calendar menu stays closed until focused and closes on blur', async ({ page }) => {
+    await page.locator('.pg-club-card').filter({ hasText: 'Admin' }).first().locator('.pg-club-card-link').click();
+    await page.goto(page.url() + 'meetings/create/');
+    await page.locator('select[name="book"]').selectOption({ index: 1 });
+    const date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16);
+    await page.locator('input[name="meeting_at"]').fill(date);
+    await page.locator('input[name="meeting_location"]').fill('The reading room');
+    await page.getByRole('button', { name: 'Schedule Meeting', exact: true }).click();
+    await page.getByRole('radio', { name: 'Meetings', exact: true }).check();
+    const calendar = page.getByRole('link', { name: 'Google Calendar', exact: true, includeHidden: true });
+    await expect(calendar).toHaveCount(1);
+    await expect(calendar).not.toBeVisible();
+    await page.locator('summary').filter({ hasText: 'Add to Calendar' }).click();
+    await expect(calendar).toBeVisible();
+    await page.locator('main').focus();
+    await expect(calendar).not.toBeVisible();
   });
 
   test('theme survives navigation and migrates saved preferences', async ({ page }) => {
