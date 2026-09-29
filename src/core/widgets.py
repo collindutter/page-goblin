@@ -100,6 +100,7 @@ class ProgressSliderWidget(forms.NumberInput):
             "max": "100",
             "step": "1",
             "class": "pg-range pg-range-primary w-full",
+            "aria-label": "Reading progress",
             "data-model": "progress",
         }
         if attrs:

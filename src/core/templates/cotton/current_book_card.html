@@ -32,7 +32,7 @@ function clearRatingIfSame(evt, currentRating) {
                 {% if current_book %}
                     <h3 class="heading-card">{{ current_book.title }}</h3>
                     <p class="text-base opacity-90">by {{ current_book.author }}</p>
-                    <p class="text-sm opacity-60">{{ current_book_rating_count }} rating{{ current_book_rating_count|pluralize }}</p>
+                    <p class="text-sm text-muted">{{ current_book_rating_count }} rating{{ current_book_rating_count|pluralize }}</p>
                 {% else %}
                     <h3 class="heading-card">No book selected yet</h3>
                     <p>
@@ -90,7 +90,7 @@ function clearRatingIfSame(evt, currentRating) {
                           class="flex flex-col gap-1 w-full">
                         {% csrf_token %}
                         {{ progress_form.progress }}
-                        <div class="relative text-xs opacity-60">
+                        <div class="relative text-xs text-muted">
                             <span>0%</span>
                             <span class="absolute right-0">100%</span>
                             <span class="absolute -translate-x-1/2"

@@ -19,6 +19,7 @@
     background: var(--pg-page);
     color: var(--pg-ink);
     font-family: var(--font-sans);
+    overflow-wrap: anywhere;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   :focus-visible { outline: 2px solid var(--pg-focus); outline-offset: 3px; }

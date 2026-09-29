@@ -1,4 +1,12 @@
 const { test, expect } = require('@playwright/test');
+const AxeBuilder = require('@axe-core/playwright').default;
+
+async function expectAccessible(page) {
+  await page.waitForFunction(() => document.getAnimations().every(animation =>
+    animation.playState !== 'running' || animation.effect.getComputedTiming().iterations === Infinity));
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(result.violations.map(issue => ({ id: issue.id, targets: issue.nodes.map(node => node.target) }))).toEqual([]);
+}
 
 async function expectNoOverflow(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -17,6 +25,14 @@ test('public entrance is responsive and has a working sign-in link', async ({ pa
   await expect(page.getByRole('textbox', { name: 'Username', exact: true })).toBeVisible();
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
   await expectNoOverflow(page);
+});
+
+test('landing contrast holds in both themes', async ({ page }) => {
+  await page.goto('/');
+  for (const ink of [false, true]) {
+    await page.evaluate(ink => window.updateTheme(ink), ink);
+    await expectAccessible(page);
+  }
 });
 
 test.describe('reading room', () => {
@@ -105,6 +121,45 @@ test.describe('reading room', () => {
     await expect(calendar).toBeVisible();
     await page.locator('main').focus();
     await expect(calendar).not.toBeVisible();
+  });
+
+  test('reading-room contrast and control labels hold in both themes', async ({ page }) => {
+    test.setTimeout(60000);
+    const club = await page.locator('.pg-club-card').filter({ hasText: 'The Seasoned Readers' })
+      .locator('.pg-club-card-link').getAttribute('href');
+    for (const ink of [false, true]) {
+      await page.evaluate(ink => window.updateTheme(ink), ink);
+      for (const path of ['/', club + '#books', club + '#members', club + 'config/#preferences', '/accounts/profile/']) {
+        await page.goto(path);
+        await expectAccessible(page);
+      }
+    }
+  });
+
+  test('ranking actions align with their book', async ({ page }) => {
+    const club = await page.locator('.pg-club-card').filter({ hasText: 'The Seasoned Readers' })
+      .locator('.pg-club-card-link').getAttribute('href');
+    for (const path of ['/global-ranking/', club + 'compare/']) {
+      await page.goto(path);
+      const button = page.getByRole('button', { name: /^(Start Ranking|Rank This|Mark as Read)$/ }).first();
+      const row = page.locator('li.pg-list-row').filter({ has: button });
+      const text = await row.locator('div').first().boundingBox();
+      const action = await button.boundingBox();
+      expect(Math.abs((text.y + text.height / 2) - (action.y + action.height / 2))).toBeLessThan(2);
+    }
+  });
+
+  test('long usernames wrap without page overflow', async ({ page }, testInfo) => {
+    const username = 'W'.repeat(40) + testInfo.project.name + Date.now().toString(36);
+    await page.goto('/accounts/profile/');
+    await page.getByRole('textbox', { name: 'Username', exact: true }).fill(username);
+    await Promise.all([
+      page.waitForResponse(response => response.url().endsWith('/accounts/profile/') && response.request().method() === 'POST'),
+      page.getByRole('button', { name: 'Save Changes', exact: true }).click(),
+    ]);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(username);
+    await expectNoOverflow(page);
   });
 
   test('theme survives navigation and migrates saved preferences', async ({ page }) => {

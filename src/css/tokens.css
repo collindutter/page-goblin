@@ -4,6 +4,7 @@
   --color-base-200: var(--pg-surface-muted);
   --color-base-300: var(--pg-surface-raised);
   --color-base-content: var(--pg-ink);
+  --color-muted: var(--pg-muted);
   --color-primary: var(--pg-primary);
   --color-primary-content: var(--pg-on-primary);
   --color-secondary: var(--pg-secondary);

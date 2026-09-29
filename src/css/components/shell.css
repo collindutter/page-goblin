@@ -17,7 +17,7 @@
   .pg-sidebar-brand, .pg-landing-brand { display: flex; align-items: center; gap: .5rem; text-decoration: none; }
   .pg-sidebar-brand img { width: 40px; height: 40px; object-fit: contain; }
   .pg-sidebar .pg-wordmark { font-size: 1.48rem; }
-  .pg-sidebar-intro { padding-inline: .65rem; color: color-mix(in srgb, var(--color-base-content) 65%, transparent); font-family: 'Fraunces', Georgia, serif; font-size: .94rem; line-height: 1.35; }
+  .pg-sidebar-intro { padding-inline: .65rem; color: var(--pg-muted); font-family: 'Fraunces', Georgia, serif; font-size: .94rem; line-height: 1.35; }
   .pg-sidebar-navigation { display: flex; flex-direction: column; gap: 1.6rem; flex: 1; }
   .pg-sidebar-group { display: flex; flex-direction: column; gap: .2rem; }
   .pg-sidebar-heading { color: var(--color-accent); padding: 0 .7rem .6rem; font-size: .67rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
@@ -40,7 +40,7 @@
   .pg-account-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .pg-signout { min-height: 44px; display: flex; align-items: center; gap: .8rem; padding: .55rem .7rem; color: var(--color-base-content); font-size: .85rem; }
   .pg-signout:hover { color: var(--color-accent); }
-  .pg-version { display: block; padding: .7rem; opacity: .55; font-size: .7rem; }
+  .pg-version { display: block; padding: .7rem; color: var(--pg-muted); font-size: .7rem; }
   .pg-mobile-header { position: sticky; top: 0; z-index: 40; min-height: 64px; display: flex; align-items: center; justify-content: space-between; padding: .5rem 1rem; background: var(--color-base-200); border-bottom: 1px solid var(--color-base-300); }
   .pg-mobile-menu-button, .pg-mobile-close, .pg-mobile-header-end { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
   .pg-mobile-menu-button { color: var(--color-primary); }
@@ -62,7 +62,8 @@
   .pg-page-subtitle { margin-top: .55rem; opacity: .7; }
   .pg-page-meta, .pg-page-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
   .pg-dashboard-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 1.2rem; padding-bottom: 2rem; border-bottom: 1px solid var(--color-base-300); }
-  .pg-dashboard-heading h1 { margin: .45rem 0 .55rem; }
+  .pg-dashboard-heading > div { min-width: 0; max-width: 100%; }
+  .pg-dashboard-heading h1 { margin: .45rem 0 .55rem; overflow-wrap: anywhere; }
   .pg-dashboard-heading p:last-child { opacity: .7; }
   .pg-dashboard-section { min-width: 0; }
   .pg-section-heading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1.15rem; }
@@ -76,7 +77,7 @@
   .pg-club-card-text h3 { line-height: 1.15; overflow-wrap: anywhere; margin-bottom: .85rem; }
   .pg-club-overline { margin-bottom: .25rem; color: var(--color-accent); font-size: .66rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
   .pg-club-book { font-family: 'Fraunces', Georgia, serif; font-size: 1.1rem; line-height: 1.2; }
-  .pg-club-author, .pg-club-empty { font-size: .82rem; opacity: .65; }
+  .pg-club-author, .pg-club-empty { font-size: .82rem; color: var(--pg-muted); }
   .pg-club-card-link { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 44px; margin-top: auto; padding-top: .8rem; border-top: 1px solid var(--color-base-300); color: var(--color-primary); font-size: .83rem; font-weight: 700; text-decoration: none; }
   .pg-club-card-link:hover { color: var(--color-accent); }
   .pg-action-card { border-style: dashed; }
@@ -112,7 +113,7 @@
   .pg-activity-item { display: flex; align-items: start; gap: .85rem; padding: .9rem 0; border-bottom: 1px solid var(--color-base-300); }
   .pg-activity-mark { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--color-base-200); color: var(--color-accent); font-size: .7rem; }
   .pg-activity-description { font-size: .87rem; line-height: 1.45; }
-  .pg-activity-time { margin-top: .25rem; opacity: .66; font-size: .75rem; }
+  .pg-activity-time { margin-top: .25rem; color: var(--pg-muted); font-size: .75rem; }
   .pg-activity-time a { text-decoration: underline; text-underline-offset: 2px; }
   .pg-activity-empty { padding: 2rem; text-align: center; opacity: .65; }
   .pg-landing { width: min(100%, 1440px); margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 5rem); }
@@ -127,13 +128,13 @@
   .pg-landing-lede { max-width: 530px; font-size: clamp(1rem, 1.4vw, 1.2rem); line-height: 1.7; opacity: .8; }
   .pg-landing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem; margin-top: 2rem; }
   .pg-landing-footnote { margin-top: 2.5rem; padding-top: .9rem; border-top: 1px solid var(--color-base-300); color: var(--color-accent); font-family: 'Fraunces', Georgia, serif; font-size: .85rem; font-style: italic; }
-  .pg-landing-art { position: relative; min-height: 445px; overflow: hidden; border: 1px solid var(--color-base-300); background: var(--color-primary); color: #fffdf7; }
+  .pg-landing-art { position: relative; min-height: 445px; overflow: hidden; border: 1px solid var(--color-base-300); background: #173b30; color: #fffdf7; }
   .pg-art-topline { position: absolute; top: 1.2rem; left: 1.4rem; right: 1.4rem; display: flex; justify-content: space-between; gap: .8rem; padding-bottom: .85rem; border-bottom: 1px solid #fff6; font-size: .55rem; letter-spacing: .18em; }
   .pg-art-book { position: absolute; bottom: 5rem; width: 27%; height: 57%; display: flex; flex-direction: column; justify-content: space-between; padding: 1rem .7rem; font: 600 clamp(1.1rem, 2vw, 2rem)/1.08 'Fraunces', Georgia, serif; letter-spacing: -.04em; box-shadow: 5px 10px 14px #0c1c1a70, inset 6px 0 #0002; transform: rotate(-10deg); }
   .pg-art-book small { font: 600 .58rem 'DM Sans', sans-serif; letter-spacing: .12em; }
   .pg-art-book-one { left: 11%; background: #a34f31; }
   .pg-art-book-two { left: 37%; bottom: 5.8rem; height: 66%; background: #f6f3eb; color: #173b30; transform: rotate(5deg); }
-  .pg-art-book-three { left: 62%; bottom: 4.8rem; height: 61%; background: #718365; transform: rotate(13deg); }
+  .pg-art-book-three { left: 62%; bottom: 4.8rem; height: 61%; background: #627456; transform: rotate(13deg); }
   .pg-art-caption { position: absolute; left: 1.4rem; bottom: 1.1rem; right: 1.4rem; display: flex; justify-content: space-between; align-items: end; font: italic .85rem 'Fraunces', Georgia, serif; text-align: right; }
   .pg-art-star { font: normal 2rem 'Fraunces', Georgia, serif; }
   .pg-landing-chapters { display: grid; gap: 2rem; padding: 2.5rem 0 3.5rem; border-top: 1px solid var(--color-base-300); }
