@@ -249,7 +249,7 @@ test.describe('reading room', () => {
     expect(Math.max(...starts) - Math.min(...starts)).toBeLessThan(2);
   });
 
-  test('ratings table retains native columns and scrolls locally on mobile', async ({ page }, testInfo) => {
+  test('ratings table retains native columns and labels stacked mobile rows', async ({ page }, testInfo) => {
     await page.goto('/my-ratings/');
     const table = page.locator('table.pg-table');
     const ratingHeading = table.getByRole('columnheader', { name: 'Rating', exact: true });
@@ -268,10 +268,15 @@ test.describe('reading room', () => {
         pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
-    expect(geometry.display).toBe('table');
-    expect(geometry.width).toBeGreaterThanOrEqual(574);
-    expect(geometry.headingLines).toBe(1);
-    if (testInfo.project.name === 'mobile') expect(geometry.localOverflow).toBeGreaterThan(100);
+    if (testInfo.project.name === 'mobile') {
+      expect(geometry.display).toBe('block');
+      expect(geometry.localOverflow).toBeLessThanOrEqual(0);
+      await expect(table.locator('tbody tr').first().locator('.pg-ratings-label')).toHaveText(['Book', 'Rating', 'Date', 'Club']);
+    } else {
+      expect(geometry.display).toBe('table');
+      expect(geometry.width).toBeGreaterThanOrEqual(574);
+      expect(geometry.headingLines).toBe(1);
+    }
     expect(geometry.pageOverflow).toBeLessThanOrEqual(0);
   });
 
