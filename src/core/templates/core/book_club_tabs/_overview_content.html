@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-3 pg-overview-screen">
+<div class="flex flex-col pg-overview-screen">
     {# Action Items #}
     <div class="flex flex-col gap-3">
         <div class="pg-screen-section-heading"><span class="pg-eyebrow">The reading room</span><h2 class="heading-subsection">On your agenda</h2></div>
@@ -104,8 +104,8 @@
     {# Club Statistics #}
     <div class="flex flex-col gap-3">
         <div class="pg-screen-section-heading"><span class="pg-eyebrow">The club in numbers</span><h2 class="heading-subsection">Club statistics</h2></div>
-        <div class="p-4 w-full rounded-lg bg-base-200">
-            <div class="flex flex-wrap gap-4 justify-between items-center">
+        <div class="pg-notification-panel">
+            <div class="pg-notification-content">
                 <div>
                     <p class="font-medium">Member & Suggester Stats</p>
                     <p class="text-sm opacity-70">View rating averages and participation rates</p>
@@ -119,10 +119,12 @@
         </div>
     </div>
     {# Recent Activity #}
-    <div class="flex justify-between items-center">
-        <h2 class="heading-subsection">Recent activity</h2>
-        <a href="{% url 'activity_list' book_club.id %}"
-           class="text-sm pg-link pg-link-primary">See all</a>
+    <div class="flex flex-col gap-3">
+        <div class="pg-section-row">
+            <h2 class="heading-subsection">Recent activity</h2>
+            <a href="{% url 'activity_list' book_club.id %}"
+               class="text-sm pg-link pg-link-primary">See all</a>
+        </div>
+        <c-activity-feed :activities="recent_activities" :show_club_name="False" />
     </div>
-    <c-activity-feed :activities="recent_activities" :show_club_name="False" />
 </div>

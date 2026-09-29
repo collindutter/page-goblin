@@ -1,13 +1,13 @@
 @layer components {
   .pg-card { display: flex; flex-direction: column; min-width: 0; border-radius: var(--radius-box); background: var(--pg-surface); color: var(--pg-ink); }
   .pg-card-border { border: 1px solid var(--pg-line); }
-  .pg-card-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: .85rem; min-width: 0; padding: clamp(1rem, 3vw, 1.5rem); }
+  .pg-card-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 1rem; min-width: 0; padding: var(--pg-panel-inset); }
   .pg-card-title { font-family: var(--font-serif); font-size: 1.35rem; font-weight: 600; letter-spacing: -.03em; }
   .pg-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
   .pg-divider { display: flex; align-items: center; gap: 1rem; margin-block: 1.25rem; color: var(--pg-muted); font-size: .8rem; }
   .pg-divider::before, .pg-divider::after { content: ""; flex: 1; height: 1px; background: var(--pg-line); }
   .pg-list { display: flex; flex-direction: column; padding: 0; margin: 0; list-style: none; }
-  .pg-list-row { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; min-width: 0; padding: .9rem 0; border-bottom: 1px solid var(--pg-line); }
+  .pg-list-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; min-width: 0; padding: 1rem 0; border-bottom: 1px solid var(--pg-line); }
   .pg-list-row:last-child { border-bottom: 0; }
   .pg-list-col-grow { flex: 1 1 auto; min-width: 0; }
   .pg-list-col-wrap { flex-basis: 100%; }
