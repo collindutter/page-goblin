@@ -275,6 +275,46 @@ test.describe('reading room', () => {
     expect(geometry.pageOverflow).toBeLessThanOrEqual(0);
   });
 
+  test('alert icons occupy a full line box inside the padded surface', async ({ page }) => {
+    const club = await page.locator('.pg-club-card').filter({ hasText: 'The Seasoned Readers' })
+      .locator('.pg-club-card-link').getAttribute('href');
+    for (const ink of [false, true]) {
+      await page.evaluate(ink => window.updateTheme(ink), ink);
+      for (const path of [club + '#members', club + 'config/#general', club + 'config/#preferences', club]) {
+        await page.goto(path);
+        await page.evaluate(() => document.fonts.ready);
+        const icons = await page.locator('.pg-alert > i:visible').evaluateAll(nodes => nodes.map(icon => {
+          const surface = icon.parentElement;
+          const box = icon.getBoundingClientRect();
+          const parent = surface.getBoundingClientRect();
+          const style = getComputedStyle(surface);
+          return {
+            font: getComputedStyle(icon).fontFamily,
+            height: box.height,
+            size: parseFloat(getComputedStyle(icon).fontSize),
+            inset: box.top - parent.top - parseFloat(style.borderTopWidth),
+            padding: parseFloat(style.paddingTop),
+          };
+        }));
+        if (path.endsWith('#members')) {
+          const banner = await page.locator('.pg-join-code-banner').evaluate(node => {
+            const text = node.querySelector('.pg-join-code-copy').getBoundingClientRect();
+            const action = node.querySelector('.pg-join-code-menu').getBoundingClientRect();
+            return { wrapped: action.top >= text.bottom, textX: text.x, actionX: action.x };
+          });
+          if (banner.wrapped) expect(Math.abs(banner.actionX - banner.textX)).toBeLessThan(2);
+        }
+        expect(icons.length).toBeGreaterThan(1);
+        for (const icon of icons) {
+          expect(icon.font).toContain('Font Awesome');
+          expect(icon.height).toBeGreaterThanOrEqual(icon.size - 1);
+          expect(icon.inset).toBeGreaterThanOrEqual(icon.padding - 1);
+        }
+        await expectNoOverflow(page);
+      }
+    }
+  });
+
   test('ranking actions align with their book', async ({ page }) => {
     const club = await page.locator('.pg-club-card').filter({ hasText: 'The Seasoned Readers' })
       .locator('.pg-club-card-link').getAttribute('href');
