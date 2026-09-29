@@ -232,6 +232,31 @@ test.describe('reading room', () => {
     expect(Math.max(...starts) - Math.min(...starts)).toBeLessThan(2);
   });
 
+  test('ratings table retains native columns and scrolls locally on mobile', async ({ page }, testInfo) => {
+    await page.goto('/my-ratings/');
+    const table = page.locator('table.pg-table');
+    const ratingHeading = table.getByRole('columnheader', { name: 'Rating', exact: true });
+    await expect(ratingHeading).toBeVisible();
+    const geometry = await ratingHeading.evaluate(heading => {
+      const table = heading.closest('table');
+      const wrapper = table.parentElement;
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+      return {
+        display: getComputedStyle(table).display,
+        width: table.getBoundingClientRect().width,
+        headingLines: range.getClientRects().length,
+        localOverflow: wrapper.scrollWidth - wrapper.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    expect(geometry.display).toBe('table');
+    expect(geometry.width).toBeGreaterThanOrEqual(574);
+    expect(geometry.headingLines).toBe(1);
+    if (testInfo.project.name === 'mobile') expect(geometry.localOverflow).toBeGreaterThan(100);
+    expect(geometry.pageOverflow).toBeLessThanOrEqual(0);
+  });
+
   test('ranking actions align with their book', async ({ page }) => {
     const club = await page.locator('.pg-club-card').filter({ hasText: 'The Seasoned Readers' })
       .locator('.pg-club-card-link').getAttribute('href');
