@@ -6,10 +6,12 @@
             {% else %}
                 <span class="pg-club-picture pg-club-initial" aria-hidden="true">{{ book_club.name.0|upper }}</span>
             {% endif %}
-            {% if is_admin %}<span class="pg-badge pg-badge-outline pg-badge-sm">Admin</span>{% endif %}
+            <div class="pg-club-card-title">
+                <h3 class="heading-card">{{ book_club.name }}</h3>
+                {% if is_admin %}<span class="pg-badge pg-badge-outline pg-badge-sm">Admin</span>{% endif %}
+            </div>
         </div>
         <div class="pg-club-card-text">
-            <h3 class="heading-card">{{ book_club.name }}</h3>
             {% if book_club.current_book %}
                 <p class="pg-club-overline">Currently reading</p>
                 <p class="pg-club-book">{{ book_club.current_book.title }}</p>

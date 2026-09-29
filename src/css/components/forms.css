@@ -1,5 +1,6 @@
 @layer components {
   .pg-form-control, .pg-form-field, .pg-fieldset { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+  .pg-content-wrap > form { width: 100%; max-width: 44rem; }
   .pg-fieldset { gap: 1rem; padding: 0; border: 0; }
   .pg-fieldset-legend { padding-bottom: .75rem; }
   .pg-field-help { color: var(--pg-muted); font-size: .8rem; }
@@ -18,11 +19,13 @@
   .pg-label { display: inline-flex; align-items: center; gap: .5rem; }
   .pg-label-text-alt { font-size: .75rem; color: var(--pg-muted); }
   .pg-input, .pg-select, .pg-textarea, .pg-file-input {
-    width: 100%; min-height: 2.75rem; padding: .6rem .8rem;
+    width: 100%; min-width: 0; max-width: 100%; min-height: 2.75rem; padding: .6rem .8rem;
     border: 1px solid var(--pg-line); border-radius: var(--radius-field);
     background: var(--pg-surface); color: var(--pg-ink);
-    font: inherit; font-size: .875rem;
+    font: inherit; font-size: 1rem; line-height: 1.25;
   }
+  /* WebKit's native menu ignores min-height; selected text can also overflow its fitted box. */
+  .pg-select { height: 2.75rem; overflow: hidden; }
   .pg-input::placeholder, .pg-textarea::placeholder { color: var(--pg-muted); opacity: .85; }
   .pg-input:hover, .pg-select:hover, .pg-textarea:hover, .pg-file-input:hover { border-color: var(--pg-primary); }
   .pg-input:focus, .pg-select:focus, .pg-textarea:focus, .pg-file-input:focus { outline: 2px solid var(--pg-focus); outline-offset: 2px; }

@@ -2,32 +2,34 @@
 
 {% block content %}
     <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ book.title }}" />
-    <div class="flex gap-4 justify-between items-start pg-book-masthead">
-        <div class="pg-book-masthead-copy">
-            <span class="pg-eyebrow">From the club library</span>
-            {% if book.author %}<p class="pg-book-byline">by {{ book.author }}</p>{% endif %}
-            <div class="flex gap-1 mt-2">
-                {% if book.first_publish_year %}
-                    <span class="pg-badge pg-badge-ghost pg-badge-sm">{{ book.first_publish_year }}</span>
-                {% endif %}
-                {% if book.page_count %}<span class="pg-badge pg-badge-ghost pg-badge-sm">{{ book.page_count }} pages</span>{% endif %}
+    <div class="grid gap-6 pg-book-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-signals="{showDetails: false}">
+        <div class="flex flex-col gap-4 pg-book-info">
+            <div class="flex gap-4 justify-between items-start pg-book-masthead">
+                <div class="pg-book-masthead-copy">
+                    <span class="pg-eyebrow">From the club library</span>
+                    {% if book.author %}<p class="pg-book-byline">by {{ book.author }}</p>{% endif %}
+                    <div class="flex gap-1 mt-2">
+                        {% if book.first_publish_year %}
+                            <span class="pg-badge pg-badge-ghost pg-badge-sm">{{ book.first_publish_year }}</span>
+                        {% endif %}
+                        {% if book.page_count %}<span class="pg-badge pg-badge-ghost pg-badge-sm">{{ book.page_count }} pages</span>{% endif %}
+                    </div>
+                </div>
+                {% if book.cover_id %}<c-book-cover :book="book" size="large" />{% endif %}
             </div>
+            {% if book.url %}
+                <div>
+                    <a href="{{ book.url }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="gap-2 pg-btn pg-btn-outline pg-btn-sm">
+                        View on {{ book.url_site_name }}
+                        <i class="fa-solid fa-arrow-up-right-from-square fa-sm"></i>
+                    </a>
+                </div>
+            {% endif %}
         </div>
-        {% if book.cover_id %}<c-book-cover :book="book" size="large" />{% endif %}
-    </div>
-    <div class="flex flex-col pg-book-screen" data-signals="{showDetails: false}">
-        {% if book.url %}
-            <div>
-                <a href="{{ book.url }}"
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   class="gap-2 pg-btn pg-btn-outline pg-btn-sm">
-                    View on {{ book.url_site_name }}
-                    <i class="fa-solid fa-arrow-up-right-from-square fa-sm"></i>
-                </a>
-            </div>
-        {% endif %}
-        <div class="flex flex-col gap-3">
+        <div class="flex flex-col gap-3 pg-book-ratings">
             <div class="pg-screen-section-heading"><span class="pg-eyebrow">Reading notes</span><h2 class="heading-subsection">Member ratings</h2></div>
             {% if not ratings_visible %}
                 {# Spoiler protection: Ratings hidden until book closes or meeting occurs #}
@@ -74,9 +76,9 @@
                               action="{% url 'rate_book' book_club.id book.id %}"
                               class="flex flex-col gap-2">
                             {% csrf_token %}
-                            <div class="flex gap-2 items-center">
+                            <div class="flex flex-wrap gap-2 items-center">
                                 {{ rate_form.rating }}
-                                <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">Submit Rating</button>
+                                <button type="submit" class="shrink-0 pg-btn pg-btn-primary pg-btn-sm">Submit Rating</button>
                             </div>
                         </form>
                     </div>
