@@ -132,6 +132,7 @@ def test_progress_widget_preserves_range_and_label():
     slider = next(item for item in elements.select("input") if item.get("type") == "range")
     assert slider["name"] == "reading_progress"
     assert slider["value"] == "42"
+    assert slider["aria-label"] == "Reading progress"
     assert (slider["min"], slider["max"], slider["step"]) == ("0", "100", "1")
     assert "pg-range" in str(slider.get("class", "")).split()
 

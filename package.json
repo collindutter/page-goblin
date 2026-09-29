@@ -24,6 +24,7 @@
     "tailwindcss": "^4.1.16"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.63.0",
     "rustywind": "^0.24.3"
   }
