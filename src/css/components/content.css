@@ -11,7 +11,7 @@
   .pg-list-row:last-child { border-bottom: 0; }
   .pg-list-col-grow { flex: 1 1 auto; min-width: 0; }
   .pg-list-col-wrap { flex-basis: 100%; }
-  .pg-table { width: 100%; border-collapse: collapse; text-align: left; }
+  .pg-table { width: 100%; min-width: 36rem; border-collapse: collapse; text-align: left; overflow-wrap: normal; }
   .pg-table th, .pg-table td { padding: .7rem .8rem; border-bottom: 1px solid var(--pg-line); }
   .pg-table th { font-size: .75rem; color: var(--pg-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
   .pg-table-zebra tbody tr:nth-child(even) { background: var(--pg-surface-muted); }
@@ -27,7 +27,4 @@
   .pg-avatar > div { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: inherit; }
   .pg-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .pg-avatar-placeholder { background: var(--pg-surface-muted); color: var(--pg-ink); }
-}
-@media (max-width: 640px) {
-  .pg-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
