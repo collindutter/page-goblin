@@ -63,13 +63,20 @@ def test_authenticated_pages_keep_navigation(client, user, route):
     hrefs = {element.get("href") for element in elements.select("a")}
     assert {reverse("index"), reverse("user_ratings"), reverse("global_activity_list")} <= hrefs
     assert reverse("account_logout") in {form.get("action") for form in elements.select("form")}
+    if route == "index":
+        assert any(
+            anchor.get("href") == reverse("book_club_create") and "pg-btn" in str(anchor.get("class", "")).split()
+            for anchor in elements.select("a")
+        )
     legacy = {"btn", "card", "alert", "badge", "input", "label", "menu", "drawer", "dropdown", "toggle"}
     for _, element in elements.tags:
         assert not legacy.intersection(str(element.get("class", "")).split())
 
 
-def test_club_tabs_preserve_names_and_panels(client, user, book_club):
-    """The CSS-driven tab inputs retain accessible labels and adjacent panels."""
+def test_club_tabs_preserve_names_and_panels(client, user, book_club, book):
+    """Tab bindings and real book content survive the component migration."""
+    book_club.current_book = book
+    book_club.save(update_fields=["current_book"])
     client.force_login(user)
     response = client.get(reverse("book_club_detail", args=[book_club.id]))
     assert response.status_code == HTTPStatus.OK
@@ -77,6 +84,13 @@ def test_club_tabs_preserve_names_and_panels(client, user, book_club):
     tabs = [element for element in elements.select("input") if "pg-tab" in str(element.get("class", "")).split()]
     assert [tab.get("aria-label") for tab in tabs] == ["Overview", "Books", "Meetings", "Members", "Admin"]
     assert all(tab.get("type") == "radio" and tab.get("name") == "book_club_tabs" for tab in tabs)
+    assert all(tab.get("data-bind") == "activeTab" for tab in tabs)
+    assert [tab.get("value") for tab in tabs] == ["overview", "books", "meetings", "members", "admin"]
+    assert book.title in response.content.decode()
+    assert any(
+        str(anchor.get("href", "")).startswith(reverse("book_detail", args=[book_club.id, book.id]))
+        for anchor in elements.select("a")
+    )
     panels = [
         element for element in elements.select("div") if "pg-tab-content" in str(element.get("class", "")).split()
     ]
@@ -92,7 +106,18 @@ def test_half_star_widget_renders_submittable_choices(rating):
     assert len(inputs) == 10
     assert [float(str(item["value"])) for item in inputs] == [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]
     assert all(item.get("type") == "radio" and item.get("name") == "rating" for item in inputs)
-    assert all(item.get("aria-label") for item in inputs)
+    assert [item.get("aria-label") for item in inputs] == [
+        "0.5 stars",
+        "1.0 star",
+        "1.5 stars",
+        "2.0 stars",
+        "2.5 stars",
+        "3.0 stars",
+        "3.5 stars",
+        "4.0 stars",
+        "4.5 stars",
+        "5.0 stars",
+    ]
     assert all("pg-mask" in str(item.get("class", "")).split() for item in inputs)
     assert all("pg-mask-half-1" in str(item["class"]).split() for item in inputs[::2])
     assert all("pg-mask-half-2" in str(item["class"]).split() for item in inputs[1::2])

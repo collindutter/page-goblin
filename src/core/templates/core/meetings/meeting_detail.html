@@ -15,21 +15,7 @@
                 <div><i class="fa-solid fa-user fa-sm"></i> Led by {{ meeting.in_charge_user.username }}</div>
             </div>
             <div class="justify-end pg-card-actions">
-                <div class="pg-dropdown pg-dropdown-end">
-                    <label tabindex="0" class="pg-btn pg-btn-sm pg-btn-outline">
-                        <i class="fa-regular fa-calendar-plus fa-lg"></i>
-                        Add to Calendar
-                    </label>
-                    <ul tabindex="0" class="p-2 w-52 shadow pg-dropdown-content pg-menu bg-base-100 rounded-box">
-                        {% with calendar_links=meeting.generate_calendar_links %}
-                            <li><a href="{{ calendar_links.google }}" target="_blank" rel="noopener noreferrer">Google Calendar</a></li>
-                            <li><a href="{{ calendar_links.outlook }}" target="_blank" rel="noopener noreferrer">Outlook</a></li>
-                            <li><a href="{{ calendar_links.office365 }}" target="_blank" rel="noopener noreferrer">Office 365</a></li>
-                            <li><a href="{{ calendar_links.yahoo }}" target="_blank" rel="noopener noreferrer">Yahoo</a></li>
-                            <li><a href="{% url 'meeting_ics_download' book_club.id meeting.id %}">Download ICS</a></li>
-                        {% endwith %}
-                    </ul>
-                </div>
+                <c-calendar-menu :meeting="meeting" :book_club="book_club" />
             </div>
         </div>
     </div>

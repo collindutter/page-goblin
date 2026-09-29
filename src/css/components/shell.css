@@ -12,7 +12,7 @@
   .pg-wordmark.h-16 { height: auto; font-size: clamp(2rem, 5vw, 3.3rem); }
   .pg-wordmark-dot, .pg-period { color: var(--color-accent); }
   .pg-eyebrow { color: var(--color-accent); font-size: .68rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
-  .pg-sidebar { flex: 0 0 250px; display: none; background: var(--color-base-200); border-right: 1px solid var(--color-base-300); }
+  .pg-sidebar { position: sticky; top: 0; height: 100dvh; min-width: 0; overflow-y: auto; flex: 0 0 250px; display: none; background: var(--color-base-200); border-right: 1px solid var(--color-base-300); }
   .pg-sidebar-inner { display: flex; flex-direction: column; gap: 1.5rem; min-height: 100%; padding: 1.5rem 1rem 1rem; }
   .pg-sidebar-brand, .pg-landing-brand { display: flex; align-items: center; gap: .5rem; text-decoration: none; }
   .pg-sidebar-brand img { width: 40px; height: 40px; object-fit: contain; }
