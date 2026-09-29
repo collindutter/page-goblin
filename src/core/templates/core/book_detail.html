@@ -15,7 +15,7 @@
         </div>
         {% if book.cover_id %}<c-book-cover :book="book" size="large" />{% endif %}
     </div>
-    <div class="flex flex-col gap-3 pg-book-screen" data-signals="{showDetails: false}">
+    <div class="flex flex-col pg-book-screen" data-signals="{showDetails: false}">
         {% if book.url %}
             <div>
                 <a href="{{ book.url }}"

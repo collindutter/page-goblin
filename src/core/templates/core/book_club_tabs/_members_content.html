@@ -1,25 +1,28 @@
-<div class="flex flex-col gap-3">
+<div class="pg-section-stack">
     {# Join Code Banner #}
     <c-join-code-banner />
     {# Section 1: Add Member Form (admins only) #}
     {% if can_manage_members %}
+        <section class="flex flex-col gap-3">
         <h2 class="heading-subsection">Add Member</h2>
-        <form method="post"
+        <form method="post" class="flex flex-col gap-4 items-start"
               data-on:submit="@post('{% url 'book_club_detail' book_club.id %}', {contentType: 'form'})">
             {% csrf_token %}
             {{ add_member_form }}
             <button type="submit" class="pg-btn pg-btn-primary">Add Member</button>
         </form>
+        </section>
     {% endif %}
     {# Section 2: Members List (all users see this) #}
+    <section class="flex flex-col gap-3">
     <h2 class="heading-subsection">Members ({{ members|length }})</h2>
-    <ul class="shadow pg-list bg-base-100 rounded-box">
+    <ul class="pg-list">
         {% for member in members %}
             <li class="pg-list-row">
                 {# Column 1: User Info #}
                 <div class="pg-list-col-grow">
                     <c-member-badge :user="member.user" :is_admin="member.is_admin" :is_manager="member.is_manager" size="md" show_full_name from_page="members" :club_id="book_club.id" />
-                    <div class="flex flex-wrap gap-2 mt-1">
+                    <div class="flex flex-wrap gap-2 pl-12 mt-2">
                         {% if can_manage_members %}
                             {% if member.status == status_choices.GOOD %}
                                 <span class="whitespace-nowrap pg-badge pg-badge-success pg-badge-sm">{{ member.get_status_display }}</span>
@@ -222,4 +225,5 @@
             </li>
         {% endfor %}
     </ul>
+    </section>
 </div>

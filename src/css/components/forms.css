@@ -1,13 +1,14 @@
 @layer components {
-  .pg-form-control, .pg-fieldset { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
-  .pg-fieldset { padding: 0; border: 0; }
-  /* Labels follow inputs in the existing Django/Allauth markup; keep them visible above the field. */
-  .pg-floating-label { position: relative; display: block; padding-top: .5rem; }
+  .pg-form-control, .pg-form-field, .pg-fieldset { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+  .pg-fieldset { gap: 1rem; padding: 0; border: 0; }
+  .pg-fieldset-legend { padding-bottom: .75rem; }
+  .pg-field-help { color: var(--pg-muted); font-size: .8rem; }
+  /* Django and Allauth place the label text after its control. */
+  .pg-floating-label { display: flex; flex-direction: column; gap: .375rem; min-width: 0; }
   .pg-floating-label > :is(.pg-input, .pg-select, .pg-textarea) { display: block; width: 100%; }
   .pg-floating-label > span {
-    position: absolute; z-index: 1; top: 0; left: .7rem; padding: 0 .3rem;
-    background: var(--pg-surface); color: var(--pg-muted);
-    font-size: .75rem; font-weight: 600; line-height: 1.2;
+    order: -1; color: var(--pg-ink);
+    font-size: .875rem; font-weight: 600; line-height: 1.4;
   }
   .pg-floating-label:focus-within > span { color: var(--pg-primary); }
   .pg-validator > :is(.pg-input, .pg-select, .pg-textarea),

@@ -1,6 +1,6 @@
-<div class="flex flex-col gap-3 pg-library-screen">
+<div class="flex flex-col pg-library-screen">
     {# Current Book #}
-    <div class="flex justify-between items-center">
+    <div class="pg-section-row">
         <div class="pg-screen-section-heading"><span class="pg-eyebrow">Currently reading</span><h2 class="heading-subsection">Current book</h2></div>
         <div class="flex gap-2">
             <a href="{% url 'book_club_books_list' book_club.id %}"
@@ -46,7 +46,7 @@
         </div>
     {% endif %}
     {# Active Book Polls Section #}
-    <div class="flex justify-between items-center">
+    <div class="pg-section-row">
         <div class="pg-screen-section-heading"><span class="pg-eyebrow">Choose together</span><h2 class="heading-subsection">Active book polls</h2></div>
         <div class="flex gap-2">
             <a href="{% url 'poll_list' book_club.id %}"

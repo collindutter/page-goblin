@@ -3,7 +3,7 @@
 <form method="{{ attrs.method }}"
       {% if attrs.action %}action="{{ attrs.action }}"{% endif %}
       {% if "entrance" in attrs.tags or "signup" in attrs.tags %}data-signals="{submitting: false}" data-on:submit__passive="$submitting = true"{% endif %}>
-    <fieldset class="gap-3 pg-fieldset">
+    <fieldset class="pg-fieldset">
         {% slot body %}{% endslot %}
     </fieldset>
     {% slot actions %}{% endslot %}

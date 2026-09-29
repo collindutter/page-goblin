@@ -28,6 +28,11 @@
   --font-serif: "Fraunces", Georgia, serif;
 }
 
+:root {
+  --pg-section-gap: 2rem;
+  --pg-panel-inset: clamp(1rem, 3vw, 1.5rem);
+}
+
 :root, [data-theme="paper"] {
   color-scheme: light;
   --pg-page: #f6f3eb;

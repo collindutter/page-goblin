@@ -1,6 +1,6 @@
 {% load form_tags widget_tweaks %}
 {% if not field.is_hidden %}
-    <div class="w-full">
+    <div class="w-full pg-form-field">
         {% if readonly %}
             {# Readonly display mode #}
             <label class="pg-label">
@@ -23,7 +23,7 @@
             </p>
             {% if field.help_text %}<p class="mt-1 text-sm opacity-70">{{ field.help_text|safe }}</p>{% endif %}
         {% else %}
-            {# Standard editable mode with floating labels #}
+            {# Standard editable mode #}
             {% with widget_name=field|widget_type %}
                 {% if widget_name == "FileInput" or widget_name == "ClearableFileInput" %}
                     {# File inputs don't need labels - fieldset legend provides context #}
@@ -33,7 +33,7 @@
                     {% endif %}
                     {% if field.help_text %}<p class="mt-1 text-sm opacity-70">{{ field.help_text|safe }}</p>{% endif %}
                 {% else %}
-                    {# Floating labels for text inputs, selects, textareas #}
+                    {# Labels for text inputs, selects, textareas #}
                     <label class="pg-floating-label {% if field.errors %}pg-validator{% endif %}">
                         {% if widget_name == "Select" or widget_name == "SelectMultiple" %}
                             {{ field|add_class:"pg-select" }}
@@ -49,7 +49,7 @@
                     {% else %}
                         <div class="hidden pg-validator-hint"></div>
                     {% endif %}
-                    {% if field.help_text %}<p class="break-words pg-label">{{ field.help_text|safe }}</p>{% endif %}
+                    {% if field.help_text %}<p class="break-words pg-field-help">{{ field.help_text|safe }}</p>{% endif %}
                 {% endif %}
             {% endwith %}
         {% endif %}
