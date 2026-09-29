@@ -44,7 +44,10 @@
 
   .pg-library-screen { gap: 1rem; }
   .pg-library-screen > :is(.pg-screen-section-heading, .pg-section-row):not(:first-child) { margin-top: 1rem; }
-  .pg-settings-screen { max-width: 48rem; }
+  .pg-settings-screen, .pg-admin-screen { max-width: 44rem; }
+  :is(.pg-settings-screen, .pg-admin-screen) :is(.heading-section, .heading-subsection, .heading-card, .pg-card-title) {
+    font-family: var(--font-sans); font-size: 1.125rem; font-weight: 600; letter-spacing: -.015em;
+  }
 
   .pg-history-entry { box-shadow: none; border-left: 3px solid var(--color-primary); }
   .pg-history-entry .pg-card-body { gap: .8rem; }
@@ -60,16 +63,17 @@
   .pg-book-masthead {
     position: relative;
     align-items: center;
-    min-height: 11rem;
-    padding: clamp(1.2rem, 3vw, 2.5rem);
+    min-width: 0;
+    padding: clamp(1rem, 2vw, 1.5rem);
     background: var(--color-base-200);
     border-top: 1px solid var(--color-base-300);
     border-bottom: 1px solid var(--color-base-300);
   }
 
-  .pg-book-masthead-copy { display: flex; flex-direction: column; gap: .65rem; }
+  .pg-book-masthead-copy { display: flex; flex-direction: column; gap: .65rem; min-width: 0; }
   .pg-book-byline { font-family: var(--font-serif, "Fraunces", Georgia, serif); font-size: clamp(1.15rem, 2vw, 1.5rem); }
-  .pg-book-screen { max-width: 56rem; gap: 2rem; }
+  .pg-book-screen { gap: 2rem; align-items: start; }
+  .pg-book-info, .pg-book-ratings { min-width: 0; }
   .pg-rating-ledger { box-shadow: none; border-block: 1px solid var(--color-base-300); }
 
   .pg-poll-intro {
@@ -121,7 +125,7 @@
   .pg-form-intro + .pg-page-header { margin-top: -1rem; }
   .pg-editorial-form, .pg-profile-form {
     width: 100%;
-    max-width: 48rem;
+    max-width: 44rem;
     padding: clamp(1rem, 3vw, 2rem);
     background: var(--color-base-100);
     border: 1px solid var(--color-base-300);

@@ -19,6 +19,8 @@
     background: var(--pg-page);
     color: var(--pg-ink);
     font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
     overflow-wrap: anywhere;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
@@ -36,8 +38,8 @@
     line-height: 1.15;
     text-wrap: balance;
   }
-  .heading-page { font-size: clamp(2rem, 4.5vw, 3.5rem); }
-  .heading-section { font-size: clamp(1.55rem, 3vw, 2.15rem); }
+  .heading-page { font-size: clamp(1.875rem, 3vw, 2.5rem); }
+  .heading-section { font-size: clamp(1.4rem, 2.5vw, 1.75rem); }
   .heading-subsection { font-size: 1.45rem; }
   .heading-card { font-size: 1.3rem; }
   .heading-item { font-size: 1.125rem; font-weight: 600; }
