@@ -6,19 +6,20 @@
 uv sync --all-groups --all-extras
 npm ci
 npm run build:css
-uv run python scripts/browser/serve.py
+POSTHOG_API_KEY= POSTHOG_DISABLED=True uv run python scripts/browser/serve.py
 ```
 
 Open http://127.0.0.1:8001. Sign in with the demo credentials in `src/demo/auth.py`.
 
-The sandbox uses a temporary SQLite database, in-memory email and a stub job broker. It disables telemetry and the debug toolbar. It does not read or modify your application database. Stopping it discards its data.
+The sandbox establishes temporary SQLite, in-memory email, a stub job broker and disabled telemetry before loading Django settings. Run this entry point directly; wrappers that access settings first bypass isolation. Stopping it discards its temporary database.
 
 ## Walkthrough
 
 1. **Welcome.** Open the public landing page. Follow **Sign in** to the authentication form.
-2. **Your reading room.** The dashboard groups clubs, join/create actions, personal ranking and activity. Club badges mark outstanding actions.
+2. **Your reading room.** Existing clubs, current reading and outstanding counts precede join/create. Empty accounts show join/create first. Personal ranking and activity retain their existing content.
 3. **Inside a club.** Open a club. Switch between Overview, Books, Meetings and Members. Admins also see Admin. Browser Back restores the previous tab.
 4. **Books and ratings.** Open a book from Books or an outstanding rating action. Choose a half-star rating and submit. Check the saved rating, then open your personal ranking.
+   Inspect book information beside ratings on desktop, then the stacked personal ratings rows on a phone.
 5. **Choose together.** Open an active book poll. Review candidates, rank or select a choice, and save the vote. Closed polls show results and the selected book.
 6. **Meet.** Open Meetings. Inspect a scheduled meeting or submit availability on an open proposal. Admins can create meetings and proposals.
 7. **Make a club.** Use **New club** from the dashboard. Create it, inspect its empty states, and open configuration.
@@ -34,7 +35,7 @@ With no sandbox already using port 8001:
 npx playwright install chromium webkit
 export PG_DEMO_USERNAME=...  # src/demo/auth.py
 export PG_DEMO_PASSWORD=...
-npm run test:ui
+POSTHOG_API_KEY= POSTHOG_DISABLED=True npm run test:ui
 uv run pytest src/core/tests/test_design_system.py
 mise run check
 ```
@@ -42,5 +43,7 @@ mise run check
 Playwright builds CSS and starts its own isolated sandbox. It exercises Chromium desktop and WebKit mobile, including tab history, theme persistence, unavailable storage and modal navigation focus. Traces/screenshots on failure go to ignored `test-results/`.
 
 To test an already running local sandbox, set `PG_BASE_URL`. Remote hosts are rejected. The ordinary development server may show the debug toolbar or rate-limit repeated demo logins; use the sandbox for repeatable checks.
+
+Draft interaction limitations and isolation lessons: [frontend-refinement.md](frontend-refinement.md).
 
 Architecture: [frontend.md](frontend.md).

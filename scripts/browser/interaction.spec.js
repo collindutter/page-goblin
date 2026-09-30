@@ -332,6 +332,14 @@ test.describe('interaction and accessibility', () => {
         }));
         expect(text.textOverflow).not.toBe('ellipsis');
         expect(text.whiteSpace).not.toBe('nowrap');
+        const details = row.locator('details');
+        await details.locator('summary').click();
+        const menu = details.locator('.pg-dropdown-content');
+        await expect(menu).toBeVisible();
+        const bounds = await menu.boundingBox();
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+        await details.locator('summary').click();
         if ((width === 768 && !ink) || (width === 320 && ink)) await capture(page, 'long-members', testInfo);
       }
     }

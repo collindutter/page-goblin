@@ -10,6 +10,7 @@
             <p>Settle in. Your next good story starts with your people.</p>
         </div>
     </header>
+    {% if not user_clubs %}<c-dashboard-onboarding />{% endif %}
     <section class="pg-dashboard-section" aria-labelledby="clubs-heading">
         <div class="pg-section-heading">
             <div><p class="pg-eyebrow">01 / Your shelves</p><h2 id="clubs-heading" class="heading-section">Your Book Clubs</h2></div>
@@ -48,11 +49,5 @@
             </section>
         {% endif %}
     </div>
-    <div class="flex flex-col gap-4">
-        <a href="{% url 'book_club_create' %}" class="self-start pg-btn pg-btn-primary"><i class="fa-solid fa-plus fa-sm" aria-hidden="true"></i> New club</a>
-        <div class="pg-club-grid">
-            <c-join-club-card />
-            <c-create-club-card />
-        </div>
-    </div>
+    {% if user_clubs %}<c-dashboard-onboarding />{% endif %}
 {% endblock content %}

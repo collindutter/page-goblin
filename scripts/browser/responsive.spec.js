@@ -26,6 +26,26 @@ async function matrix(page, name, browserName, inspect) {
   }
 }
 
+async function expectRatingsOrder(page) {
+  const rows = await page.locator('.pg-ratings-table tbody tr').evaluateAll(nodes =>
+    nodes.map(row => [...row.cells].map(cell => {
+      const rect = cell.getBoundingClientRect();
+      return { label: cell.querySelector('.pg-ratings-label').textContent,
+        top: rect.top, bottom: rect.bottom,
+        labelX: cell.children[0].getBoundingClientRect().x,
+        contentX: cell.children[1].getBoundingClientRect().x };
+    })));
+  expect(rows.length).toBeGreaterThan(0);
+  for (const cells of rows) {
+    expect(cells.map(cell => cell.label)).toEqual(['Book', 'Rating', 'Date', 'Club']);
+    for (let i = 1; i < cells.length; i++) {
+      expect(cells[i].top).toBeGreaterThanOrEqual(cells[i - 1].bottom - .5);
+      expect(Math.abs(cells[i].labelX - cells[0].labelX)).toBeLessThan(1);
+      expect(Math.abs(cells[i].contentX - cells[0].contentX)).toBeLessThan(1);
+    }
+  }
+}
+
 async function contrast(page) {
   return page.locator('#availability-grid td:has(button), #availability-grid td:has(div), .pg-availability-selected + span, .pg-availability-unselected + span').evaluateAll(cells => {
     const luminance = color => {
@@ -124,13 +144,26 @@ test.describe('responsive navigation data and availability', () => {
     await page.goto('/accounts/profile/');
     const links = page.locator('.pg-account-tabs > a');
     await expect(links.filter({ hasText: 'Third-Party Accounts' })).toHaveCount(1);
-    await matrix(page, 'account', browserName, async () => {
+    await matrix(page, 'account', browserName, async width => {
       const geometry = await links.evaluateAll(nodes => nodes.map(node => {
         const r = node.getBoundingClientRect(), parent = node.parentElement.getBoundingClientRect();
-        return { left: r.left - parent.left, right: parent.right - r.right, height: r.height,
+        return { left: r.left - parent.left, right: parent.right - r.right, top: r.top, height: r.height,
           width: node.clientWidth, content: node.scrollWidth };
       }));
       expect(geometry.every(box => box.left >= -1 && box.right >= -1 && box.height >= 44 && box.content <= box.width + 1)).toBe(true);
+      if (width <= 640) {
+        for (let i = 0; i + 1 < geometry.length; i += 2) {
+          expect(Math.abs(geometry[i].top - geometry[i + 1].top)).toBeLessThan(1);
+          expect(Math.abs(geometry[i].width - geometry[i + 1].width)).toBeLessThan(1);
+          expect(geometry[i + 1].left).toBeGreaterThan(geometry[i].left + geometry[i].width);
+        }
+        if (geometry.length % 2) {
+          const last = geometry.at(-1);
+          expect(Math.abs(last.left)).toBeLessThan(1);
+          expect(Math.abs(last.right)).toBeLessThan(1);
+          expect(last.top).toBeGreaterThan(geometry.at(-2).top);
+        }
+      }
     });
     const email = page.getByRole('tab', { name: 'Change Email', exact: true });
     await email.focus();
@@ -160,6 +193,7 @@ test.describe('responsive navigation data and availability', () => {
         expect(geometry.display).toBe('block');
         expect(geometry.width).toBeLessThan(width);
         expect(geometry.cells.every(cell => cell.labelDisplay === 'block' && cell.content <= cell.width + 1)).toBe(true);
+        await expectRatingsOrder(page);
       } else {
         expect(geometry.display).toBe('table');
         expect(geometry.cells.every(cell => cell.labelDisplay === 'none')).toBe(true);
@@ -198,6 +232,18 @@ test.describe('responsive navigation data and availability', () => {
     } finally { await signupContext.close(); }
     await context.clearCookies();
     await context.addCookies(accountCookies);
+    await page.goto('/');
+    await expect(page.locator('.pg-dashboard-section .pg-club-card-link')).toHaveCount(0);
+    await matrix(page, 'empty-dashboard', browserName, async () => {
+      const order = await page.locator('.pg-dashboard-onboarding').evaluate(node => {
+        const ranking = document.querySelector('.pg-dashboard-lower');
+        return { before: Boolean(node.compareDocumentPosition(ranking) & Node.DOCUMENT_POSITION_FOLLOWING),
+          bottom: node.getBoundingClientRect().bottom, rankingTop: ranking.getBoundingClientRect().top };
+      });
+      expect(order.before).toBe(true);
+      expect(order.bottom).toBeLessThan(order.rankingTop);
+      await expect(page.getByRole('link', { name: 'New club', exact: true })).toHaveCount(1);
+    });
     await page.goto('/my-ratings/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('My Ratings');
     await expect(page.getByRole('heading', { name: 'No Ratings Yet', exact: true })).toBeVisible();
@@ -234,7 +280,30 @@ test.describe('responsive navigation data and availability', () => {
         const cells = await page.locator('.pg-ratings-table tbody td').evaluateAll(nodes =>
           nodes.map(node => ({ width: node.clientWidth, content: node.scrollWidth })));
         expect(cells.every(cell => cell.content <= cell.width + 1)).toBe(true);
+        await expectRatingsOrder(page);
       }
+    });
+  });
+
+  test('member and join menus stay inside the viewport when actions wrap', async ({ page, browserName }) => {
+    await page.goto(admin + '#members');
+    await matrix(page, 'member-menus', browserName, async width => {
+      for (const details of await page.locator('.pg-list-row details').all()) {
+        const summary = details.locator('summary');
+        await summary.click();
+        const menu = details.locator('.pg-dropdown-content');
+        await expect(menu).toBeVisible();
+        const bounds = await menu.boundingBox();
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+        await summary.click();
+      }
+      const join = page.locator('.pg-join-code-menu');
+      await join.locator('summary').click();
+      const bounds = await join.locator('.pg-join-code-options').boundingBox();
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      await join.locator('summary').click();
     });
   });
 
