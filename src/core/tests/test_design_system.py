@@ -205,3 +205,51 @@ def test_poll_option_embed_keeps_toast_patch_outside_native_list(book_club, user
     assert any(element.get("id") == "toast-container" for _, element in Elements(patch).tags)
     assert any(element.get("id") == f"option-{poll_option.id}" for _, element in Elements(embedded).tags)
     assert any(element.get("id") == f"option-{poll_option.id}" for _, element in Elements(patch).tags)
+
+
+def test_landing_restores_original_copy_and_brand(client, db):
+    """The real public response retains the pre-PR description and account actions."""
+    response = client.get(reverse("index"))
+    assert response.status_code == HTTPStatus.OK
+    html = response.content.decode()
+    assert (
+        "Rally your crew, hoard your favorite books, and scheme together on what to read next. "
+        "Vote on picks, plan your meetups, and rate your literary loot!"
+    ) in " ".join(html.split())
+    elements = Elements(html)
+    assert [link["href"] for link in elements.select("a") if "pg-btn" in str(link.get("class", ""))] == [
+        reverse("account_signup"),
+        reverse("account_login"),
+    ]
+    assert ">Sign Up</a>" in html
+    assert ">Sign In</a>" in html
+    assert any(
+        meta.get("name") == "description" and meta.get("content") == "Manage your book club"
+        for meta in elements.select("meta")
+    )
+    images = {str(image.get("src")) for image in elements.select("img")}
+    assert any("images/wordmark.png" in image for image in images)
+    assert any("images/wordmark-darkmode.png" in image for image in images)
+    assert any("images/logo-icon.png" in image for image in images)
+    assert "pg-landing-art" not in html
+    assert "pg-landing-chapters" not in html
+    assert "Good books." not in html
+    assert "Better company." not in html
+
+
+def test_dashboard_and_club_restore_headings_without_slogans(client, user, book_club):
+    """Rendered dashboard and club panels use original headings, not decorative copy."""
+    client.force_login(user)
+    dashboard = client.get(reverse("index")).content.decode()
+    club = client.get(reverse("book_club_detail", args=[book_club.id])).content.decode()
+    for heading in ["Your Book Clubs", "Global Personal Ranking"]:
+        assert heading in dashboard
+    for heading in ["Action Items", "Personal Ranking", "Club Statistics", "Current Book", "Active Book Polls"]:
+        assert heading in club
+    for html in [dashboard, club]:
+        for slogan in ["Your reading room", "Settle in.", "Your shelves", "The reading room", "On your agenda"]:
+            assert slogan not in html
+        assert "pg-eyebrow" not in html
+    assert "Enter a 6-character code to join an existing club" in dashboard
+    assert "Start your own club and invite friends" in dashboard
+    assert "Your next chapter starts here" not in dashboard

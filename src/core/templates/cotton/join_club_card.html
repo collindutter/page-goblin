@@ -1,7 +1,7 @@
 <article class="pg-club-card pg-action-card">
     <span class="pg-action-icon" aria-hidden="true"><i class="fa-solid fa-key"></i></span>
-    <div><p class="pg-club-overline">An open invitation</p><h3 class="heading-card">Join a Book Club</h3>
-        <p>Have a six-character invite code? Come on in.</p></div>
+    <div><h3 class="heading-card">Join a Book Club</h3>
+        <p>Enter a 6-character code to join an existing club</p></div>
     <form method="post" action="{% url 'book_club_join' %}" class="pg-join-form">
         {% csrf_token %}
         <label for="dashboard-join-code" class="pg-join-label">Invitation code</label>
@@ -10,7 +10,7 @@
                    pattern="[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}" placeholder="ABC123"
                    class="pg-input pg-join-input" required autocomplete="off"
                    oninput="this.value = this.value.toUpperCase()" />
-            <button type="submit" class="pg-btn pg-btn-primary" aria-label="Join club"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+            <button type="submit" class="pg-btn pg-btn-primary">Join Club</button>
         </div>
     </form>
 </article>

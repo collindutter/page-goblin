@@ -13,13 +13,13 @@
         </div>
         <div class="pg-club-card-text">
             {% if book_club.current_book %}
-                <p class="pg-club-overline">Currently reading</p>
+                <p class="pg-club-overline">Currently reading:</p>
                 <p class="pg-club-book">{{ book_club.current_book.title }}</p>
                 <p class="pg-club-author">by {{ book_club.current_book.author }}</p>
             {% else %}
-                <p class="pg-club-empty">No book selected yet; the next chapter is yours to choose.</p>
+                <p class="pg-club-empty">No book selected yet</p>
             {% endif %}
         </div>
-        <a href="{% url 'book_club_detail' book_club.id %}" class="pg-club-card-link">View club <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        <a href="{% url 'book_club_detail' book_club.id %}" class="pg-club-card-link">View Club <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
     </article>
 </c-notification-indicator>

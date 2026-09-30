@@ -6,7 +6,6 @@
         <div class="flex flex-col gap-4 pg-book-info">
             <div class="flex gap-4 justify-between items-start pg-book-masthead">
                 <div class="pg-book-masthead-copy">
-                    <span class="pg-eyebrow">From the club library</span>
                     {% if book.author %}<p class="pg-book-byline">by {{ book.author }}</p>{% endif %}
                     <div class="flex gap-1 mt-2">
                         {% if book.first_publish_year %}
@@ -30,7 +29,7 @@
             {% endif %}
         </div>
         <div class="flex flex-col gap-3 pg-book-ratings">
-            <div class="pg-screen-section-heading"><span class="pg-eyebrow">Reading notes</span><h2 class="heading-subsection">Member ratings</h2></div>
+            <div class="pg-screen-section-heading"><h2 class="heading-subsection">Member Ratings</h2></div>
             {% if not ratings_visible %}
                 {# Spoiler protection: Ratings hidden until book closes or meeting occurs #}
                 <div class="p-4 rounded-lg border bg-warning/10 border-warning/30">

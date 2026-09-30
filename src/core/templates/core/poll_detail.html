@@ -22,7 +22,6 @@
             {% endif %}
         </div>
     </div>
-    <div class="pg-poll-intro"><span class="pg-eyebrow">The next chapter</span><p>Discover, suggest and choose what the club reads together.</p></div>
     {# Poll Closed - Show Winner #}
     {% if is_closed and not poll.is_canceled %}
         <div class="flex flex-col gap-3">
@@ -110,7 +109,7 @@
         {% if is_closed and not poll.is_canceled and option_stats %}
             <div class="flex flex-col gap-3">
                 <div class="flex flex-wrap gap-2 justify-between items-center">
-                    <div class="pg-screen-section-heading"><span class="pg-eyebrow">The final tally</span><h2 class="heading-section">All results</h2></div>
+                    <div class="pg-screen-section-heading"><h2 class="heading-section">All Results</h2></div>
                     <div class="flex flex-wrap gap-1.5">
                         <span class="pg-badge pg-badge-neutral">{{ poll.get_voting_type_display }}</span>
                         <span class="pg-badge pg-badge-info">Closed</span>

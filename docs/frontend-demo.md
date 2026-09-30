@@ -1,4 +1,4 @@
-# Reading room walkthrough
+# Page Goblin walkthrough
 
 ## Run
 
@@ -15,14 +15,14 @@ The sandbox establishes temporary SQLite, in-memory email, a stub job broker and
 
 ## Walkthrough
 
-1. **Welcome.** Open the public landing page. Follow **Sign in** to the authentication form.
-2. **Your reading room.** Existing clubs, current reading and outstanding counts precede join/create. Empty accounts show join/create first. Personal ranking and activity retain their existing content.
+1. **Welcome.** Open the public landing page. Follow **Sign In** to the authentication form.
+2. **Dashboard.** Existing clubs, current reading and outstanding counts precede join/create. Empty accounts show join/create first. Personal ranking and activity retain their existing content.
 3. **Inside a club.** Open a club. Switch between Overview, Books, Meetings and Members. Admins also see Admin. Browser Back restores the previous tab.
 4. **Books and ratings.** Open a book from Books or an outstanding rating action. Choose a half-star rating and submit. Check the saved rating, then open your personal ranking.
    Inspect book information beside ratings on desktop, then the stacked personal ratings rows on a phone.
 5. **Choose together.** Open an active book poll. Review candidates, rank or select a choice, and save the vote. Closed polls show results and the selected book.
 6. **Meet.** Open Meetings. Inspect a scheduled meeting or submit availability on an open proposal. Admins can create meetings and proposals.
-7. **Make a club.** Use **New club** from the dashboard. Create it, inspect its empty states, and open configuration.
+7. **Make a club.** Use **Create Club** from the dashboard. Create it, inspect its empty states, and open configuration.
 8. **Your account.** Open your profile from the sidebar. Inspect ratings, notification settings and account forms.
 9. **Ink.** Switch **Use ink theme** in navigation. Follow another page and reload. The preference persists. Saved `dim`/`emerald` preferences migrate automatically.
 10. **Pocket-sized.** At a phone width, open the navigation menu, tab through it, then press Escape. Focus returns to the menu button. Visit club tabs and forms without horizontal page scrolling.

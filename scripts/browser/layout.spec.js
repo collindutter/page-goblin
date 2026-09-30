@@ -185,15 +185,16 @@ test.describe('application typography and task layout', () => {
 
 });
 
-test('landing retains the oversized serif independently of application headings', async ({ page }) => {
+test('landing keeps the original brand and bounded account actions', async ({ page }) => {
   await page.goto('/');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await settled(page);
-    const title = await page.locator('h1').evaluate(node => ({
-      font: parseFloat(getComputedStyle(node).fontSize), family: getComputedStyle(node).fontFamily,
-    }));
-    expect(title.font).toBeGreaterThan(50);
-    expect(title.family).toContain('Fraunces');
+    await expect(page.getByRole('heading', { level: 1, name: 'Page Goblin', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('img', { name: 'PageGoblin.club', exact: true }).filter({ visible: true })).toBeVisible();
+    for (const name of ['Sign Up', 'Sign In']) {
+      await expect(page.getByRole('link', { name, exact: true })).toBeInViewport();
+    }
+    expect((await geometry(page)).overflow).toBeLessThanOrEqual(0);
   }
 });

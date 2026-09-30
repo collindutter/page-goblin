@@ -4,7 +4,7 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-        <meta name="description" content="Page Goblin helps book clubs choose books, meet up, and keep reading together." />
+        <meta name="description" content="Manage your book club" />
         <meta name="keywords" content="book club, reading group, book voting, meeting scheduler, book ratings, reading community" />
         <meta name="theme-color" content="#173b30" />
         <title>{% block head_title %}Page Goblin{% endblock %}</title>
@@ -85,7 +85,7 @@
                     {% if user.is_authenticated and user.is_demo %}
                         <div class="pg-alert pg-alert-warning pg-demo-note" role="status">
                             <i class="fa-solid fa-flask fa-lg" aria-hidden="true"></i>
-                            <span>Demo mode: changes are temporary and will be deleted when you leave</span>
+                            <span>Demo mode - changes are temporary and will be deleted when you leave</span>
                         </div>
                     {% endif %}
                     {% block body %}

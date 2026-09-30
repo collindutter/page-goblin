@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <div class="pg-form-intro"><span class="pg-eyebrow">Gather around the book</span></div>
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Meeting History" subtitle="Past meetings for {{ book_club.name }}" />
     {% if meetings %}
         <div class="flex flex-col gap-3">

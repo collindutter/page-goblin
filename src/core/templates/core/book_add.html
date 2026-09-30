@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <div class="pg-form-intro"><span class="pg-eyebrow">For the next chapter</span></div>
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Add & Set as Current Book" subtitle="Add a book and set it as {{ book_club.name }}'s current read"></c-page-header>
     <div class="pg-alert pg-alert-info">
         <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>

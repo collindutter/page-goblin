@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <div class="pg-form-intro"><span class="pg-eyebrow">Start a circle</span></div>
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Create a Book Club" />
     <form method="post" class="flex flex-col gap-4 pg-editorial-form">
         {% csrf_token %}

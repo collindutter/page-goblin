@@ -1,7 +1,7 @@
 <div class="flex flex-col pg-overview-screen">
     {# Action Items #}
     <div class="flex flex-col gap-3">
-        <div class="pg-screen-section-heading"><span class="pg-eyebrow">The reading room</span><h2 class="heading-subsection">On your agenda</h2></div>
+        <div class="pg-screen-section-heading"><h2 class="heading-subsection">Action Items</h2></div>
         {% if active_polls or open_proposals or has_unrated_current_book or has_unrated_previous_book or most_recent_closed_poll %}
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {# Active Polls - Need Votes or Suggestions #}
@@ -88,7 +88,7 @@
     </div>
     {# Personal Ranking #}
     <div class="flex flex-col gap-3">
-        <div class="pg-screen-section-heading"><span class="pg-eyebrow">Your shelf</span><h2 class="heading-subsection">Personal ranking</h2></div>
+        <div class="pg-screen-section-heading"><h2 class="heading-subsection">Personal Ranking</h2></div>
         <c-notification-indicator :count="unranked_books_count">
         <div>
             <p class="font-medium">Compare Your Books</p>
@@ -103,7 +103,7 @@
     </div>
     {# Club Statistics #}
     <div class="flex flex-col gap-3">
-        <div class="pg-screen-section-heading"><span class="pg-eyebrow">The club in numbers</span><h2 class="heading-subsection">Club statistics</h2></div>
+        <div class="pg-screen-section-heading"><h2 class="heading-subsection">Club Statistics</h2></div>
         <div class="pg-notification-panel">
             <div class="pg-notification-content">
                 <div>
@@ -121,7 +121,7 @@
     {# Recent Activity #}
     <div class="flex flex-col gap-3">
         <div class="pg-section-row">
-            <h2 class="heading-subsection">Recent activity</h2>
+            <h2 class="heading-subsection">Recent Activity</h2>
             <a href="{% url 'activity_list' book_club.id %}"
                class="text-sm pg-link pg-link-primary">See all</a>
         </div>
