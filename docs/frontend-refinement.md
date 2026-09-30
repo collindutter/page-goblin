@@ -34,6 +34,49 @@ usability requirement.
 - Preserve all application wording. Repeated eyebrows and numbered dashboard
   headings remain; their density is a taste concern, not grounds to change copy.
 
-No gradients, animations, textures, framework replacement or decorative novelty
-are needed to correct these problems. Tables retain their column alignment and
-horizontal scrolling; native controls and Datastar behavior remain intact.
+## Task layouts
+
+- Landing keeps its display scale; application titles use 30–40px. Body and
+  editable controls use 16px. Native selects have an explicit 44px height because
+  WebKit does not consistently honor their minimum height.
+- Existing clubs, current books and outstanding counts precede join/create.
+  Empty accounts put those onboarding actions first. Copy and queries are unchanged.
+- Book information sits beside ratings on wide screens. Forms stay bounded.
+  Administrative section headings use DM Sans rather than competing with book titles.
+- Phone club/account navigation uses paired rows. Native radios, links, selected
+  state and history bindings remain; no replacement tab framework.
+- Personal ratings stack labeled Book/Rating/Date/Club cells on phones, retaining
+  table roles and header associations. Availability retains its two-dimensional
+  grid, with theme-aware cells and a bounded scroll region for both sticky axes.
+  [WCAG reflow guidance](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+  distinguishes two-dimensional data from ordinary reading content.
+- Availability supports native keyboard activation through the existing save
+  endpoint. Focus remains visible after patches. Existing labels name finalization
+  controls, search, dialogs and dismiss buttons.
+- Wrapped member actions stay right-aligned so their menus remain in the viewport.
+  Phone join-code menus open toward the available space.
+
+## Review and limits
+
+Independent source and rendered reviews covered desktop, tablet and phone, both
+themes, admin/member, empty/long content and open menus. They caught menu clipping
+and empty-account ordering that passing overflow checks missed. Mutation review
+also exposed missing ratings visual-order and account-pairing assertions.
+
+Draft acceptance remains limited:
+- An uninterrupted WebKit create/back/invalid/valid deletion flow can stall on its
+  final POST. Fresh-context deletion passes; that does not establish flow safety.
+- Settings saves persist but their success announcement can be absent.
+  [WCAG status-message guidance](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
+  requires programmatic identification of qualifying status messages, not merely
+  a changed field value.
+- WebKit arrow keys do not advance the interleaved club radio tabs. Focus/Space,
+  history and skip links pass. Introduction of these three behaviors is unproven.
+- Native OS popups, assistive technology, upload/clear recovery and touch bulk
+  availability are not exhaustively validated.
+
+A scratch diagnostic loaded settings before sandbox isolation, wrote the ignored
+worktree database and sent four generated-demo telemetry events. Main's database
+was unchanged. The diagnostic was stopped and excluded from evidence; subsequent
+checks used the original isolated harness with telemetry explicitly disabled.
+Never access Django settings before the sandbox establishes its environment.
