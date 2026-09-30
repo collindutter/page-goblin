@@ -4,20 +4,13 @@
     <c-pwa-install-banner />
     <c-pwa-notification-banner />
     <header class="pg-dashboard-heading">
-        <div>
-            <p class="pg-eyebrow">Your reading room</p>
-            <h1 class="heading-page">Welcome back, {{ user.username }}<span class="pg-period">.</span></h1>
-            <p>Settle in. Your next good story starts with your people.</p>
-        </div>
+        <h1 id="clubs-heading" class="heading-page">Your Book Clubs</h1>
+        <a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Manage book club order" title="Manage book club order">
+            <i class="fa-solid fa-gear" aria-hidden="true"></i>
+        </a>
     </header>
     {% if not user_clubs %}<c-dashboard-onboarding />{% endif %}
     <section class="pg-dashboard-section" aria-labelledby="clubs-heading">
-        <div class="pg-section-heading">
-            <div><p class="pg-eyebrow">01 / Your shelves</p><h2 id="clubs-heading" class="heading-section">Your Book Clubs</h2></div>
-            <a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Manage book club order" title="Manage book club order">
-                <i class="fa-solid fa-gear" aria-hidden="true"></i> <span class="hidden sm:inline">Manage order</span>
-            </a>
-        </div>
         <div class="pg-club-grid">
             {% for club in user_clubs %}
                 {% with is_admin=club.memberships.all.0.is_admin %}
@@ -28,7 +21,7 @@
     </section>
     <div class="pg-dashboard-lower">
         <section class="pg-dashboard-section" aria-labelledby="ranking-heading">
-            <div class="pg-section-heading"><div><p class="pg-eyebrow">02 / Your bookshelf</p><h2 id="ranking-heading" class="heading-section">Personal Ranking</h2></div></div>
+            <div class="pg-section-heading"><h2 id="ranking-heading" class="heading-section">Global Personal Ranking</h2></div>
             <c-notification-indicator :count="global_unranked_books_count" label="books waiting to be ranked">
                 <div><p class="font-medium">Rank All Your Books</p><p class="text-sm opacity-70">Build a personal ranking of books across all clubs</p></div>
                 <a href="{% url 'global_comparison' %}" class="pg-btn pg-btn-primary pg-btn-sm"><i class="fa-solid fa-scale-balanced fa-sm" aria-hidden="true"></i> Compare</a>
@@ -37,7 +30,7 @@
         {% if recent_activities %}
             <section class="pg-dashboard-section" aria-labelledby="activity-heading">
                 <div class="pg-section-heading">
-                    <div><p class="pg-eyebrow">03 / The conversation</p><h2 id="activity-heading" class="heading-section">Recent Activity</h2></div>
+                    <h2 id="activity-heading" class="heading-section">Recent Activity</h2>
                     <a href="{% url 'global_activity_list' %}" class="pg-link pg-link-primary">See all <span aria-hidden="true">↗</span></a>
                 </div>
                 <div class="md:hidden">

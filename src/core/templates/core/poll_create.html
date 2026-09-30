@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <div class="pg-form-intro"><span class="pg-eyebrow">A new reading vote</span></div>
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Create a Book Poll" subtitle="Set up a book poll to let members vote on the next book" />
     {# Duplicate Flow Information #}
     {% if close_original and source_poll %}

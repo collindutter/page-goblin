@@ -1,7 +1,7 @@
 <div class="flex flex-col pg-library-screen">
     {# Current Book #}
     <div class="pg-section-row">
-        <div class="pg-screen-section-heading"><span class="pg-eyebrow">Currently reading</span><h2 class="heading-subsection">Current book</h2></div>
+        <div class="pg-screen-section-heading"><h2 class="heading-subsection">Current Book</h2></div>
         <div class="flex gap-2">
             <a href="{% url 'book_club_books_list' book_club.id %}"
                class="pg-btn pg-btn-outline pg-btn-sm"
@@ -16,7 +16,7 @@
     </div>
     <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" :user_progress="user_progress" :progress_form="progress_form" />
     {% if previous_book %}
-        <div class="pg-screen-section-heading"><span class="pg-eyebrow">Recently finished</span><h2 class="heading-subsection">Previous book</h2></div>
+        <div class="pg-screen-section-heading"><h2 class="heading-subsection">Previous Book</h2></div>
         <div class="shadow pg-card pg-card-border bg-base-100">
             <div class="pg-card-body">
                 <div class="flex gap-4 justify-between items-start">
@@ -47,7 +47,7 @@
     {% endif %}
     {# Active Book Polls Section #}
     <div class="pg-section-row">
-        <div class="pg-screen-section-heading"><span class="pg-eyebrow">Choose together</span><h2 class="heading-subsection">Active book polls</h2></div>
+        <div class="pg-screen-section-heading"><h2 class="heading-subsection">Active Book Polls</h2></div>
         <div class="flex gap-2">
             <a href="{% url 'poll_list' book_club.id %}"
                class="pg-btn pg-btn-outline pg-btn-sm"

@@ -2,40 +2,18 @@
 {% load static %}
 {% block body %}
     <div class="pg-landing">
-        <header class="pg-landing-header">
-            <a href="{% url 'index' %}" class="pg-landing-brand" aria-label="Page Goblin, home">
-                <img src="{% static 'images/logo-icon.png' %}" alt="" width="42" height="42" />
-                <c-wordmark />
-            </a>
-            <nav class="pg-landing-nav" aria-label="Account">
-                <a href="{% url 'account_login' %}" class="pg-landing-signin">Sign in</a>
-                <a href="{% url 'account_signup' %}" class="pg-btn pg-btn-primary">Start a club <span aria-hidden="true">↗</span></a>
-            </nav>
-        </header>
-        <div class="pg-landing-main">
-            <div class="pg-landing-copy">
-                <p class="pg-eyebrow">For the stories we share</p>
-                <h1>Good books.<br /><em>Better company.</em></h1>
-                <p class="pg-landing-lede">A home for your book club, from the first suggestion to the last page. Gather your readers, choose together, and make room for the next great conversation.</p>
-                <div class="pg-landing-actions">
-                    <a href="{% url 'account_signup' %}" class="pg-btn pg-btn-primary">Make your reading room <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-                    <a href="{% url 'account_login' %}" class="pg-landing-secondary">Already have a club? Sign in <span aria-hidden="true">↗</span></a>
-                </div>
-                <p class="pg-landing-footnote">A little more reading together, a lot less organizing.</p>
-            </div>
-            <div class="pg-landing-art" aria-hidden="true">
-                <div class="pg-art-topline"><span>THE READING ROOM</span><span>ISSUE 01 / ONGOING</span></div>
-                <div class="pg-art-book pg-art-book-one"><span>THE<br />NEXT<br />CHAPTER</span><small>01 / CHOOSE</small></div>
-                <div class="pg-art-book pg-art-book-two"><span>STORIES<br />TO<br />SHARE</span><small>02 / READ</small></div>
-                <div class="pg-art-book pg-art-book-three"><span>BETWEEN<br />THE<br />LINES</span><small>03 / GATHER</small></div>
-                <div class="pg-art-caption"><span class="pg-art-star">✳</span><span>Collect good stories.<br />Keep good company.</span></div>
-            </div>
+        <div class="pg-landing-brand">
+            <img src="{% static 'images/logo-icon.png' %}" alt="" width="80" height="80" />
+            <c-wordmark />
         </div>
-        <section class="pg-landing-chapters" aria-label="How Page Goblin works">
-            <div><span>01 /</span><h2>Bring your people</h2><p>Create a club or join one with a code.</p></div>
-            <div><span>02 /</span><h2>Find the next book</h2><p>Suggest titles, vote on a pick, and keep track of what you've read.</p></div>
-            <div><span>03 /</span><h2>Keep the conversation going</h2><p>Plan meetups, share ratings, and turn pages together.</p></div>
-        </section>
-        <footer class="pg-landing-footer"><span>Page Goblin · A place to read together</span><a href="{% url 'account_signup' %}">Your next chapter starts here <span aria-hidden="true">↗</span></a></footer>
+        <h1 class="sr-only">Page Goblin</h1>
+        <p class="pg-landing-lede">
+            Rally your crew, hoard your favorite books, and scheme together on what to read next.
+            Vote on picks, plan your meetups, and rate your literary loot!
+        </p>
+        <nav class="pg-landing-actions" aria-label="Account">
+            <a href="{% url 'account_signup' %}" class="pg-btn pg-btn-primary">Sign Up</a>
+            <a href="{% url 'account_login' %}" class="pg-btn pg-btn-outline">Sign In</a>
+        </nav>
     </div>
 {% endblock body %}

@@ -21,7 +21,7 @@ test('public entrance is responsive and has a working sign-in link', async ({ pa
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expectNoOverflow(page);
-  await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Sign In', exact: true }).first().click();
   await expect(page.getByRole('textbox', { name: 'Username', exact: true })).toBeVisible();
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
   await expectNoOverflow(page);
@@ -35,7 +35,7 @@ test('landing contrast holds in both themes', async ({ page }) => {
   }
 });
 
-test.describe('reading room', () => {
+test.describe('application', () => {
   let cookies;
 
   test.beforeAll(async ({ browser, baseURL }) => {
@@ -65,7 +65,7 @@ test.describe('reading room', () => {
       await tab.check();
       await expect(tab).toBeChecked();
       await expect(page.locator('.pg-tab-content:visible')).toHaveCount(1);
-      if (name === 'Books') await expect(page.getByRole('heading', { name: 'Current book', exact: true })).toBeVisible();
+      if (name === 'Books') await expect(page.getByRole('heading', { name: 'Current Book', exact: true })).toBeVisible();
       await expectNoOverflow(page);
     }
     await page.goBack();
@@ -123,7 +123,7 @@ test.describe('reading room', () => {
     await expect(calendar).not.toBeVisible();
   });
 
-  test('reading-room contrast and control labels hold in both themes', async ({ page }) => {
+  test('application contrast and control labels hold in both themes', async ({ page }) => {
     test.setTimeout(60000);
     const club = await page.locator('.pg-club-card').filter({ hasText: 'The Seasoned Readers' })
       .locator('.pg-club-card-link').getAttribute('href');
@@ -342,7 +342,8 @@ test.describe('reading room', () => {
       page.getByRole('button', { name: 'Save Changes', exact: true }).click(),
     ]);
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(username);
+    await openNavigation(page);
+    await expect(page.locator('.pg-sidebar-person:visible .pg-nav-name')).toHaveText(username);
     await expectNoOverflow(page);
   });
 

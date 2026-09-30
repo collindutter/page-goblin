@@ -242,7 +242,7 @@ test.describe('responsive navigation data and availability', () => {
       });
       expect(order.before).toBe(true);
       expect(order.bottom).toBeLessThan(order.rankingTop);
-      await expect(page.getByRole('link', { name: 'New club', exact: true })).toHaveCount(1);
+      await expect(page.locator('.pg-dashboard-onboarding > a').filter({ hasText: 'Create Club' })).toHaveCount(1);
     });
     await page.goto('/my-ratings/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('My Ratings');

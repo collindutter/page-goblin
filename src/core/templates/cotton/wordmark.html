@@ -1,2 +1,12 @@
 {# djlint:off H026 #}<c-vars class="" />{# djlint:on #}
-<span class="pg-wordmark {{ class }}">Page <span>Goblin</span><span class="pg-wordmark-dot">.</span></span>
+{% load static %}
+<img src="{% static 'images/wordmark.png' %}"
+     alt="PageGoblin.club"
+     width="1032"
+     height="216"
+     class="pg-wordmark theme-light-only {{ class }}" />
+<img src="{% static 'images/wordmark-darkmode.png' %}"
+     alt="PageGoblin.club"
+     width="1032"
+     height="216"
+     class="pg-wordmark theme-dark-only {{ class }}" />

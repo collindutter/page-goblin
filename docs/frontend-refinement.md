@@ -31,16 +31,17 @@ usability requirement.
   and related summary panels with a shared inset.
 - Leave member and ranking lists unboxed. Keep cards for clubs and self-contained
   book/poll content. Containers should express grouping, not decorate every row.
-- Preserve all application wording. Repeated eyebrows and numbered dashboard
-  headings remain; their density is a taste concern, not grounds to change copy.
+- Restore pre-PR application wording from `4cf2ea7`. Remove invented slogans,
+  decorative eyebrows and numbered headings, retaining functional accessibility names.
 
 ## Task layouts
 
-- Landing keeps its display scale; application titles use 30–40px. Body and
+- Landing keeps the original logo, wordmark, description and account actions
+  without mock-book art or added marketing sections. Application titles use 30–40px. Body and
   editable controls use 16px. Native selects have an explicit 44px height because
   WebKit does not consistently honor their minimum height.
 - Existing clubs, current books and outstanding counts precede join/create.
-  Empty accounts put those onboarding actions first. Copy and queries are unchanged.
+  Empty accounts put those onboarding actions first. Queries are unchanged.
 - Book information sits beside ratings on wide screens. Forms stay bounded.
   Administrative section headings use DM Sans rather than competing with book titles.
 - Phone club/account navigation uses paired rows. Native radios, links, selected

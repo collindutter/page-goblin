@@ -4,10 +4,8 @@
         <img src="{% static 'images/logo-icon.png' %}" alt="" width="46" height="46" />
         <c-wordmark />
     </a>
-    <p class="pg-sidebar-intro">A little room for everything you're reading together.</p>
     <nav class="pg-sidebar-navigation" aria-label="Main navigation">
         <div class="pg-sidebar-group">
-            <p class="pg-sidebar-heading">Explore</p>
             <a href="{% url 'index' %}" class="pg-nav-link" {% if request.resolver_match.url_name == 'index' %}aria-current="page"{% endif %}>
                 <i class="fa-solid fa-house" aria-hidden="true"></i> Dashboard
             </a>
@@ -23,7 +21,7 @@
         </div>
         <div class="pg-sidebar-group pg-sidebar-clubs">
             <div class="pg-sidebar-group-title">
-                <p class="pg-sidebar-heading">Your book clubs</p>
+                <p class="pg-sidebar-heading">Your Book Clubs</p>
                 <a href="{% url 'dashboard_manage' %}" aria-label="Manage book clubs" title="Manage book clubs" class="pg-sidebar-manage"><i class="fa-solid fa-gear" aria-hidden="true"></i></a>
             </div>
             {% for membership in ordered_memberships %}
@@ -32,7 +30,7 @@
                     <span class="pg-nav-name">{{ membership.book_club.name }}</span>
                 </a>
             {% empty %}
-                <p class="pg-sidebar-empty">No book clubs yet. Your next chapter starts here.</p>
+                <p class="pg-sidebar-empty">No book clubs yet</p>
             {% endfor %}
         </div>
     </nav>
@@ -62,7 +60,7 @@
                 <button type="submit" class="pg-signout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign Out</button>
             </form>
         </div>
-        <small class="pg-version">Page Goblin · v{{ APP_VERSION }}</small>
+        <small class="pg-version">v{{ APP_VERSION }}</small>
     </div>
 </div>
 <script>
