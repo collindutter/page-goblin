@@ -42,9 +42,10 @@ usability requirement.
   WebKit does not consistently honor their minimum height.
 - Existing clubs, current books and outstanding counts precede join/create.
   Empty accounts put those onboarding actions first. Queries are unchanged.
-- Book information sits beside ratings on wide screens. Forms stay bounded.
+- The club home uses a compact current-book card with visible rating/progress
+  controls. Book details sit beside ratings on wide screens. Forms stay bounded.
   Administrative section headings use DM Sans rather than competing with book titles.
-- Phone club/account navigation uses paired rows. Native radios, links, selected
+- Phone club navigation uses a compact row; account navigation uses paired rows. Native radios, links, selected
   state and history bindings remain; no replacement tab framework.
 - Personal ratings stack labeled Book/Rating/Date/Club cells on phones, retaining
   table roles and header associations. Availability retains its two-dimensional
@@ -71,8 +72,9 @@ Draft acceptance remains limited:
   [WCAG status-message guidance](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
   requires programmatic identification of qualifying status messages, not merely
   a changed field value.
-- WebKit arrow keys do not advance the interleaved club radio tabs. Focus/Space,
-  history and skip links pass. Introduction of these three behaviors is unproven.
+- Club radio arrows use explicit keyboard handling in both engines. Tab/history
+  and skip-link checks cover the Club Cycle navigation. The introduction of the
+  deletion and announcement issues above is unproven.
 - Native OS popups, assistive technology, upload/clear recovery and touch bulk
   availability are not exhaustively validated.
 

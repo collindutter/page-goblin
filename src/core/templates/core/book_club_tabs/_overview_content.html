@@ -1,9 +1,38 @@
-<div class="flex flex-col pg-overview-screen">
+<div class="pg-overview-screen pg-section-stack">
+    <section aria-labelledby="current-book-heading">
+        <h2 id="current-book-heading" class="mb-3 heading-subsection">Current Book</h2>
+        <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" :user_progress="user_progress" :progress_form="progress_form" />
+    </section>
+    <div class="pg-club-home-grid">
+        <section class="pg-section-stack" aria-labelledby="next-meeting-heading">
+            <div class="pg-section-row">
+                <h2 id="next-meeting-heading" class="heading-subsection">Upcoming Meetings</h2>
+                <a href="{% url 'meeting_list' book_club.id %}" class="pg-link">See all</a>
+            </div>
+            {% for meeting in upcoming_meetings|slice:":1" %}
+                <div class="pg-next-meeting">
+                    <div class="pg-meeting-date"><span>{{ meeting.meeting_at|date:"M" }}</span><strong>{{ meeting.meeting_at|date:"j" }}</strong><span>{{ meeting.meeting_at|date:"Y" }}</span></div>
+                    <div class="flex flex-col gap-3 min-w-0">
+                        <h3 class="heading-card">{{ meeting.book.title }}</h3>
+                        <p>{{ meeting.meeting_at|date:"l, g:i A T" }}</p>
+                        {% if meeting.meeting_location %}<p class="text-sm">{{ meeting.meeting_location }}</p>{% endif %}
+                        <p class="text-sm text-muted">Led by {{ meeting.in_charge_user.username }}</p>
+                        <div class="flex flex-wrap gap-2">
+                            <a href="{% url 'meeting_detail' book_club.id meeting.id %}" class="pg-btn pg-btn-outline pg-btn-sm">View Meeting</a>
+                            <c-calendar-menu :meeting="meeting" :book_club="book_club" />
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <p class="text-muted">No meetings have been scheduled yet</p>
+                {% if can_manage_meetings %}<a href="{% url 'meeting_create' book_club.id %}" class="self-start pg-btn pg-btn-outline pg-btn-sm">Schedule</a>{% endif %}
+            {% endfor %}
+        </section>
     {# Action Items #}
     <div class="flex flex-col gap-3">
         <div class="pg-screen-section-heading"><h2 class="heading-subsection">Action Items</h2></div>
         {% if active_polls or open_proposals or has_unrated_current_book or has_unrated_previous_book or most_recent_closed_poll %}
-            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4">
                 {# Active Polls - Need Votes or Suggestions #}
                 {% for poll in active_polls %}
                     {% if poll.is_accepting_suggestions %}
@@ -86,20 +115,7 @@
             </div>
         {% endif %}
     </div>
-    {# Personal Ranking #}
-    <div class="flex flex-col gap-3">
-        <div class="pg-screen-section-heading"><h2 class="heading-subsection">Personal Ranking</h2></div>
-        <c-notification-indicator :count="unranked_books_count">
-        <div>
-            <p class="font-medium">Compare Your Books</p>
-            <p class="text-sm opacity-70">Build a personal ranking through quick A vs B comparisons</p>
-        </div>
-        <a href="{% url 'comparison' book_club.id %}"
-           class="pg-btn pg-btn-primary pg-btn-sm">
-            <i class="fa-solid fa-scale-balanced fa-sm"></i>
-            Compare
-        </a>
-        </c-notification-indicator>
+
     </div>
     {# Club Statistics #}
     <div class="flex flex-col gap-3">
@@ -118,6 +134,7 @@
             </div>
         </div>
     </div>
+
     {# Recent Activity #}
     <div class="flex flex-col gap-3">
         <div class="pg-section-row">

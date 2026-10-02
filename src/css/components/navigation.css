@@ -15,17 +15,14 @@
   .pg-account-tabs { gap: .35rem; }
   .pg-account-tabs > .pg-tab { min-width: 0; white-space: normal; text-align: center; }
   @media (max-width: 640px) {
-    .pg-club-tabs, .pg-account-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; border-bottom: 0; }
-    .pg-club-tabs > .pg-tab, .pg-account-tabs > .pg-tab {
+    .pg-account-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; border-bottom: 0; }
+    .pg-account-tabs > .pg-tab {
       min-width: 0; margin: 0; padding: .65rem .5rem; font-size: .875rem;
       border: 1px solid var(--pg-line); border-radius: var(--radius-field); background: var(--pg-surface);
     }
-    .pg-club-tabs > .pg-tab:checked, .pg-account-tabs > .pg-tab-active {
+    .pg-account-tabs > .pg-tab-active {
       color: var(--pg-on-primary); background: var(--pg-primary); border-color: var(--pg-primary);
     }
-    /* Five admin tabs form an overview row followed by two paired task rows. */
-    .pg-club-tabs:has(> .pg-tab[value="admin"]) > .pg-tab:first-child { grid-column: 1 / -1; }
-    .pg-club-tabs > .pg-tab-content { grid-column: 1 / -1; }
     .pg-account-tabs > .pg-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
   }
   .pg-dropdown { position: relative; display: inline-block; }

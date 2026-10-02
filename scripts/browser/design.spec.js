@@ -44,10 +44,12 @@ test.describe('application', () => {
     }
     const page = await browser.newPage();
     await page.goto(`${baseURL}/accounts/login/`);
+    await page.evaluate(() => document.fonts.ready);
     await page.getByRole('textbox', { name: 'Username', exact: true }).fill(process.env.PG_DEMO_USERNAME);
     await page.getByLabel('Password', { exact: true }).fill(process.env.PG_DEMO_PASSWORD);
     await page.getByRole('button', { name: 'Sign In', exact: true }).click();
     await page.waitForURL(baseURL + '/');
+    await expect(page.getByRole('heading', { name: 'Your Book Clubs', exact: true })).toBeVisible();
     cookies = await page.context().cookies();
     await page.close();
   });
@@ -60,22 +62,22 @@ test.describe('application', () => {
   test('dashboard and club tabs retain their content', async ({ page }) => {
     await expectNoOverflow(page);
     await page.locator('.pg-club-card-link').first().click();
-    for (const name of ['Books', 'Meetings', 'Members', 'Overview']) {
+    for (const name of ['Choose next', 'Meet', 'Shelf', 'People', 'This read']) {
       const tab = page.getByRole('radio', { name, exact: true });
       await tab.check();
       await expect(tab).toBeChecked();
       await expect(page.locator('.pg-tab-content:visible')).toHaveCount(1);
-      if (name === 'Books') await expect(page.getByRole('heading', { name: 'Current Book', exact: true })).toBeVisible();
+      if (name === 'This read') await expect(page.getByRole('heading', { name: 'Current Book', exact: true })).toBeVisible();
       await expectNoOverflow(page);
     }
     await page.goBack();
-    await expect(page.getByRole('radio', { name: 'Members', exact: true })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'People', exact: true })).toBeChecked();
   });
 
   test('skip navigation preserves the selected club and settings tab', async ({ page }) => {
     await page.locator('.pg-club-card').filter({ hasText: 'Admin' }).first().locator('.pg-club-card-link').click();
     const club = page.url();
-    for (const [url, name] of [[club + '#books', 'Books'], [club + 'config/#preferences', 'Preferences']]) {
+    for (const [url, name] of [[club + '#books', 'Shelf'], [club + 'config/#preferences', 'Preferences']]) {
       await page.goto(url);
       const tab = page.getByRole('radio', { name, exact: true });
       await expect(tab).toBeChecked();
@@ -90,7 +92,7 @@ test.describe('application', () => {
 
   test('member avatars are square and form errors stay visible', async ({ page }) => {
     await page.locator('.pg-club-card-link').first().click();
-    await page.getByRole('radio', { name: 'Members', exact: true }).check();
+    await page.getByRole('radio', { name: 'People', exact: true }).check();
     const avatars = page.locator('.pg-tab-content:visible .pg-avatar > div');
     expect(await avatars.count()).toBeGreaterThan(0);
     for (const avatar of await avatars.all()) {
@@ -113,11 +115,11 @@ test.describe('application', () => {
     await page.locator('input[name="meeting_at"]').fill(date);
     await page.locator('input[name="meeting_location"]').fill('The reading room');
     await page.getByRole('button', { name: 'Schedule Meeting', exact: true }).click();
-    await page.getByRole('radio', { name: 'Meetings', exact: true }).check();
-    const calendar = page.getByRole('link', { name: 'Google Calendar', exact: true, includeHidden: true });
+    await page.getByRole('radio', { name: 'Meet', exact: true }).check();
+    const calendar = page.locator('.pg-tab-content:visible').getByRole('link', { name: 'Google Calendar', exact: true, includeHidden: true });
     await expect(calendar).toHaveCount(1);
     await expect(calendar).not.toBeVisible();
-    await page.locator('summary').filter({ hasText: 'Add to Calendar' }).click();
+    await page.locator('.pg-tab-content:visible summary').filter({ hasText: 'Add to Calendar' }).click();
     await expect(calendar).toBeVisible();
     await page.locator('main').focus();
     await expect(calendar).not.toBeVisible();
@@ -129,53 +131,33 @@ test.describe('application', () => {
       .locator('.pg-club-card-link').getAttribute('href');
     for (const ink of [false, true]) {
       await page.evaluate(ink => window.updateTheme(ink), ink);
-      for (const path of ['/', club + '#books', club + '#members', club + 'config/#preferences', '/accounts/profile/']) {
+      for (const path of ['/', club + '#overview', club + '#choose', club + '#books', club + '#members', club + '#admin', club + 'config/#preferences', '/accounts/profile/']) {
         await page.goto(path);
         await expectAccessible(page);
       }
     }
   });
 
-  test('overview and books separate sections more than their contents', async ({ page }) => {
-    await page.locator('.pg-club-card-link').first().click();
-    const overview = page.locator('.pg-tab-content:visible .pg-overview-screen');
+  test('club home keeps the current read compact and controls visible', async ({ page }, testInfo) => {
+    await page.locator('.pg-club-card').filter({ hasText: 'The Seasoned Readers' }).locator('.pg-club-card-link').click();
     await page.evaluate(() => document.fonts.ready);
-    const overviewGaps = await overview.evaluate(node => {
-      const [agenda, ranking] = node.children;
-      const heading = ranking.querySelector('.pg-screen-section-heading');
-      const panel = ranking.querySelector('.pg-notification-panel');
-      return {
-        section: ranking.getBoundingClientRect().top - agenda.getBoundingClientRect().bottom,
-        content: panel.getBoundingClientRect().top - heading.getBoundingClientRect().bottom,
-        computed: parseFloat(getComputedStyle(node).rowGap),
-      };
-    });
-    expect(overviewGaps.computed).toBe(32);
-    expect(overviewGaps.section).toBeGreaterThanOrEqual(30);
-    expect(overviewGaps.section).toBeLessThanOrEqual(34);
-    expect(overviewGaps.content).toBeGreaterThanOrEqual(10);
-    expect(overviewGaps.content).toBeLessThanOrEqual(18);
-
-    await page.getByRole('radio', { name: 'Books', exact: true }).check();
-    const books = page.locator('.pg-tab-content:visible .pg-library-screen');
-    await page.evaluate(() => document.fonts.ready);
-    const bookGaps = await books.evaluate(node => {
-      const heading = node.querySelector('.pg-section-row');
-      const card = node.querySelector('.pg-current-book-card');
-      return {
-        content: card.getBoundingClientRect().top - heading.getBoundingClientRect().bottom,
-        section: card.nextElementSibling.getBoundingClientRect().top - card.getBoundingClientRect().bottom,
-      };
-    });
-    expect(bookGaps.content).toBeGreaterThanOrEqual(14);
-    expect(bookGaps.content).toBeLessThanOrEqual(18);
-    expect(bookGaps.section).toBeGreaterThanOrEqual(30);
-    expect(bookGaps.section).toBeLessThanOrEqual(34);
+    const card = page.getByRole('region', { name: 'Current book', exact: true });
+    await expect(card).toBeVisible();
+    await expect(card.getByRole('slider', { name: 'Reading progress' })).toBeVisible();
+    const box = await card.boundingBox();
+    expect(box.height).toBeLessThan(testInfo.project.name === 'mobile' ? 420 : 300);
+    const grid = await page.locator('.pg-club-home-grid').boundingBox();
+    expect(grid.y).toBeGreaterThan(box.y + box.height);
+    expect(grid.y - box.y - box.height).toBeLessThan(30);
+    await page.getByRole('radio', { name: 'Shelf', exact: true }).check();
+    await expect(page.locator('.pg-book-shelf')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Reading History', exact: true })).toBeVisible();
+    await expectNoOverflow(page);
   });
 
   test('book search action aligns with its input rather than the label', async ({ page }) => {
     await page.locator('.pg-club-card').filter({ hasText: 'Admin' }).first().locator('.pg-club-card-link').click();
-    await page.getByRole('radio', { name: 'Books', exact: true }).check();
+    await page.getByRole('radio', { name: 'Shelf', exact: true }).check();
     await page.getByRole('link', { name: 'Add Book', exact: true }).click();
     await page.evaluate(() => document.fonts.ready);
     const search = page.getByRole('textbox', { name: 'Search for a book' });
@@ -205,7 +187,7 @@ test.describe('application', () => {
 
   test('member entry has a field-to-action gap and status aligns under the name', async ({ page }) => {
     await page.locator('.pg-club-card').filter({ hasText: 'Admin' }).first().locator('.pg-club-card-link').click();
-    await page.getByRole('radio', { name: 'Members', exact: true }).check();
+    await page.getByRole('radio', { name: 'People', exact: true }).check();
     await page.evaluate(() => document.fonts.ready);
     const panel = page.locator('.pg-tab-content:visible .pg-section-stack');
     const section = panel.locator('section').filter({ has: page.getByRole('heading', { name: 'Add Member' }) });
@@ -220,21 +202,22 @@ test.describe('application', () => {
     expect(status.y).toBeGreaterThan(name.y + name.height);
   });
 
-  test('club header renders only one bottom rule', async ({ page }) => {
+  test('club navigation stays above its content without duplicate header rules', async ({ page }) => {
     await page.locator('.pg-club-card-link').first().click();
-    await expect(page.locator('.pg-screen-heading')).toBeVisible();
+    await expect(page.locator('.pg-club-heading')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const rules = await page.locator('.pg-screen-heading, .pg-screen-heading > .pg-page-header').evaluateAll(nodes =>
-      nodes.map(node => ({ border: parseFloat(getComputedStyle(node).borderBottomWidth), bottom: node.getBoundingClientRect().bottom })));
-    expect(rules).toHaveLength(2);
-    expect(rules[0].border).toBeGreaterThanOrEqual(1);
-    expect(rules[1].border).toBe(0);
-    expect(rules[0].bottom - rules[1].bottom).toBeGreaterThan(20);
+    const header = await page.locator('.pg-club-heading').boundingBox();
+    const tab = await page.getByRole('radio', { name: 'This read', exact: true }).boundingBox();
+    expect(tab.y).toBeGreaterThan(header.y + header.height);
+    expect(tab.y - header.y - header.height).toBeLessThan(20);
+    await page.getByRole('radio', { name: 'Choose next', exact: true }).check();
+    await expect(page).toHaveURL(/#choose$/);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 
   test('navigation text starts at the same inset beside icons and club marks', async ({ page }, testInfo) => {
-    if (testInfo.project.name === 'mobile') await openNavigation(page);
-    const navigation = testInfo.project.name === 'mobile' ? page.getByRole('dialog', { name: 'Navigation' }) : page.locator('.pg-sidebar');
+    await openNavigation(page);
+    const navigation = page.getByRole('dialog', { name: 'Navigation' });
     await page.evaluate(() => document.fonts.ready);
     const starts = await navigation.locator('.pg-nav-link').filter({ hasText: /Dashboard|My Ratings|The Seasoned Readers/ })
       .evaluateAll(links => links.map(link => {
@@ -371,8 +354,7 @@ test.describe('application', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'ink');
   });
 
-  test('mobile navigation traps focus and Escape restores its opener', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile', 'Mobile navigation only.');
+  test('navigation traps focus and Escape restores its opener', async ({ page }) => {
     const opener = page.getByRole('button', { name: 'Open navigation', exact: true });
     await opener.click();
     const dialog = page.getByRole('dialog', { name: 'Navigation', exact: true });

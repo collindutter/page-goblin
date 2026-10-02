@@ -117,7 +117,7 @@ test.describe('application typography and task layout', () => {
   test('book information sits beside ratings on wide screens and stacks on phones', async ({ page }) => {
     const club = await page.locator('.pg-club-card').filter({ hasText: 'The Seasoned Readers' })
       .locator('.pg-club-card-link').getAttribute('href');
-    await page.goto(club + '#books');
+    await page.goto(club + '#overview');
     await page.getByRole('link', { name: 'View Book', exact: true }).first().click();
     for (const width of [1440, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -158,7 +158,7 @@ test.describe('application typography and task layout', () => {
     await page.getByRole('textbox', { name: 'Author', exact: true }).fill('Alexandra Montgomery-Wellington and the International Collective of Patient Readers');
     await page.getByRole('button', { name: 'Add & Set as Current', exact: true }).click();
     await page.waitForURL(/\/book-clubs\/[\w-]+\/(#books)?$/);
-    await page.getByRole('radio', { name: 'Books', exact: true }).check();
+    await page.getByRole('radio', { name: 'This read', exact: true }).check();
     await page.getByRole('link', { name: 'View Book', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     for (const width of [1440, 768, 390, 320]) {

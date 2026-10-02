@@ -29,7 +29,11 @@
 }
 
 :root {
-  --pg-section-gap: 2rem;
+  --pg-section-gap: 1.5rem;
+  --pg-reading-bg: #103f33;
+  --pg-reading-ink: #f5f0e5;
+  --pg-reading-accent: #dec690;
+  --pg-reading-muted: #d2ddce;
   --pg-panel-inset: clamp(1rem, 3vw, 1.5rem);
 }
 
@@ -63,6 +67,7 @@
 
 [data-theme="ink"] {
   color-scheme: dark;
+  --pg-reading-bg: #102e25;
   --pg-page: #17241f;
   --pg-surface: #21332a;
   --pg-surface-muted: #293c31;

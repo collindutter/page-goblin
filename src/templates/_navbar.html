@@ -1,11 +1,23 @@
 {% load static %}
-<header class="pg-mobile-header">
-    <button type="button" class="pg-mobile-menu-button" aria-label="Open navigation" aria-haspopup="dialog" aria-controls="mobile-navigation" data-on:click="openMobileNavigation(el)">
-        <i class="fa-solid fa-bars" aria-hidden="true"></i>
-    </button>
+<header class="pg-app-header">
     <a href="{% url 'index' %}" class="pg-mobile-brand" aria-label="Page Goblin, dashboard">
         <img src="{% static 'images/logo-icon.png' %}" alt="" width="38" height="38" />
         <c-wordmark />
     </a>
-    <span class="pg-mobile-header-end" aria-hidden="true"></span>
+    <nav class="pg-app-links" aria-label="Your spaces">
+        <details class="pg-dropdown pg-dropdown-end pg-club-switcher">
+            <summary class="pg-btn pg-btn-ghost pg-btn-sm">Switch club <i class="fa-solid fa-chevron-down fa-xs" aria-hidden="true"></i></summary>
+            <ul class="pg-dropdown-content pg-menu">
+                {% for membership in ordered_memberships %}
+                    <li><a href="{% url 'book_club_detail' membership.book_club.id %}" {% if request.resolver_match.kwargs.book_club_id == membership.book_club.id %}aria-current="page"{% endif %}>{{ membership.book_club.name }}</a></li>
+                {% endfor %}
+                <li><a href="{% url 'index' %}">Your Book Clubs</a></li>
+                <li><a href="{% url 'book_club_create' %}">Create Club</a></li>
+            </ul>
+        </details>
+        <a href="{% url 'user_ratings' %}" class="pg-app-reading pg-btn pg-btn-ghost pg-btn-sm">My Ratings</a>
+        <button type="button" class="pg-mobile-menu-button pg-btn pg-btn-ghost pg-btn-sm" aria-label="Open navigation" aria-haspopup="dialog" aria-controls="mobile-navigation" data-on:click="openMobileNavigation(el)">
+            <i class="fa-solid fa-bars" aria-hidden="true"></i> <span>Menu</span>
+        </button>
+    </nav>
 </header>

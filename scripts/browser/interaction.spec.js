@@ -66,11 +66,15 @@ test.describe('interaction and accessibility', () => {
       [admin + 'polls/', async page => { closedPoll = await page.getByRole('link', { name: 'View Poll', exact: true }).first().getAttribute('href'); }],
     ]) {
       const context = await browser.newContext();
-      try { await context.addCookies(cookies); const page = await context.newPage(); await page.goto(baseURL + route); await inspect(page); }
+      try { const page = await context.newPage(); await context.addCookies(cookies); await page.goto(baseURL + route); await inspect(page); }
       finally { await context.close(); }
     }
   });
-  test.beforeEach(async ({ context }) => { await context.addCookies(cookies); });
+  test.beforeEach(async ({ context, page }) => {
+    // Create the page before importing cookies into its context.
+    await page.goto('about:blank');
+    await context.addCookies(cookies);
+  });
 
   for (const route of ['email', 'password', 'connections', 'notifications', 'feedback', 'activity', 'public-profile',
     'dashboard-manage', 'general', 'preferences', 'voting', 'member-general', 'poll-active', 'poll-closed',

@@ -16,6 +16,7 @@ Tailwind keeps responsive layout local to its markup and removes unused utilitie
 | `src/css/components/{controls,forms,navigation,feedback,content}.css` | Shared primitives and states |
 | `src/css/components/shell.css` | Navigation, landing, dashboard and Cotton layouts |
 | `src/css/components/screens.css` | Screen-specific compositions |
+| `src/css/components/club-cycle.css` | Application header, club home, shelf and organizer layouts |
 | `src/core/templates/cotton/` | Shared template components |
 | `src/static/src/output.css` | Generated, ignored build output |
 
@@ -33,11 +34,15 @@ Run `npm run build:css` or `mise run build:tailwind`. Tailwind v4 uses CSS confi
 
 ## Interaction contracts
 
-Radio tabs alternate `.pg-tab` inputs and `.pg-tab-content` siblings. `data-bind` synchronizes the checked **property**, including browser history changes. A default checked tab keeps content available without Datastar.
+Club tabs keep the existing hashes: `overview` (This read), `meetings` (Meet), `books` (Shelf), `members` (People) and `admin` (Organize). `choose` contains polls. Radio inputs alternate with `.pg-tab-content` siblings; Datastar synchronizes checked properties, keyboard movement and history. Tab changes use `pushState`, avoiding fragment scroll. A default checked tab works without Datastar.
 
-Native dialogs retain Escape, focus containment and backdrop-close forms. Mobile navigation restores focus to its opener. Details-based menus work without scripting; remaining focus-based dropdowns expose their contents on `:focus-within`.
+This read owns the single current-book rating/progress form and its patch IDs. Shelf retains previous-book ratings, history and comparisons. Organize is visible to admins and managers; settings and rotation controls retain their admin-only gates. The application header provides a club switcher and a shared navigation dialog on desktop and phones.
+
+Native dialogs retain Escape, focus containment and backdrop-close forms. Navigation restores focus to its opener. Details-based menus work without scripting; remaining focus-based dropdowns expose their contents on `:focus-within`.
 
 Half-star ratings use ten ordered radio inputs with alternating `pg-mask-half-1` and `pg-mask-half-2`. Do not add background-color utilities to them. The group supplies a visible focus outline because masks clip individual outlines.
+
+Ranked ballots retain SortableJS and the existing submission payload. Drag handles also accept Up/Down keys; both paths update Datastar's option order.
 
 Validation errors remain visible beneath labeled fields. Input labels may wrap. Controls use 44px minimum heights; reduced-motion preferences disable transitions.
 
