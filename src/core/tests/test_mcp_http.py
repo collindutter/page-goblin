@@ -237,6 +237,7 @@ async def test_application_startup_never_loads_identity(configured):
 async def test_deployed_asgi_entry_serves_website_and_authenticated_mcp(configured, settings, book_club, debug):
     """Exercise the actual application entry point, not just the transport factory."""
     settings.DEBUG = debug
+    settings.INTERNAL_IPS = []
     assert "/mcp" in {getattr(route, "path", None) for route in asgi.application.routes}
     app = asgi.create_application()
     async with (
