@@ -26,6 +26,13 @@ async function exerciseJourney(page, file, url) {
     const choice = ballot.locator('input[type="radio"]').nth(1);
     await choice.check();
     assert.ok(await choice.isChecked());
+  } else if (file === 'club-cycle') {
+    const titles = ballot.locator('.ballot-list h3');
+    const initial = await titles.allTextContents();
+    const handle = ballot.locator('.drag-handle').first();
+    await handle.focus();
+    await page.keyboard.press('ArrowDown');
+    assert.deepEqual(await titles.allTextContents(), [initial[1], initial[0], ...initial.slice(2)]);
   } else {
     const rank = ballot.locator('select').first();
     await rank.selectOption('2');

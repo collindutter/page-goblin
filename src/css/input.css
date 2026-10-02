@@ -8,6 +8,7 @@
 @import "./components/content.css";
 @import "./components/shell.css";
 @import "./components/screens.css";
+@import "./components/club-cycle.css";
 
 @source "../**/*.html";
 @source "../**/*.py";

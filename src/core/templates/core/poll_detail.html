@@ -142,7 +142,7 @@
                                             <div>
                                                 {% if stat.is_winner %}<i class="fa-solid fa-trophy fa-lg text-success"></i>{% endif %}
                                                 <div class="font-semibold">{{ stat.option.book.title }}</div>
-                                                {% if stat.option.book.author %}<div class="text-sm opacity-70">by {{ stat.option.book.author }}</div>{% endif %}
+                                                {% if stat.option.book.author %}<div class="text-sm text-muted">by {{ stat.option.book.author }}</div>{% endif %}
                                             </div>
                                         </div>
                                     </td>
@@ -544,6 +544,7 @@
                     </ul>
                     {# Ranked Choice Voting #}
                 {% elif poll.voting_type == "ranked_choice" %}
+                    <p id="ballot-help" class="text-sm text-muted">Drag books into order, favorite first. Use the arrow keys on a drag handle to reorder with a keyboard.</p>
                     <ul id="sortable-options" class="shadow pg-list bg-base-100 rounded-box" data-signals="{optionOrder: [
                         {% if is_editing %}
                             {% for option in user_ranked_options %}
@@ -556,51 +557,12 @@
                                 {% if not forloop.last %},{% endif %}
                             {% endfor %}
                         {% endif %}
-                        ]}" data-on:sorted="$optionOrder = event.detail.optionOrder">
+                        ]}" data-on:sorted="$optionOrder = evt.detail.optionOrder"
+                        data-on:keydown="if (!evt.target.closest('.pg-drag-handle') || !['ArrowUp', 'ArrowDown'].includes(evt.key)) return; evt.preventDefault(); const item = evt.target.closest('[data-option-id]'); if (evt.key === 'ArrowUp' &amp;&amp; item.previousElementSibling) el.insertBefore(item, item.previousElementSibling); else if (evt.key === 'ArrowDown' &amp;&amp; item.nextElementSibling) el.insertBefore(item.nextElementSibling, item); evt.target.focus(); $optionOrder = [...el.querySelectorAll('[data-option-id]')].map(item => item.dataset.optionId)">
                         {% if is_editing %}
-                            {# Show options in user's previous ranking order #}
-                            {% for option in user_ranked_options %}
-                                <li class="pg-list-row" data-option-id="{{ option.id }}">
-                                    <div class="flex gap-3 items-center cursor-move pg-list-col-grow">
-                                        <div class="pg-badge pg-badge-primary"
-                                             data-text="$optionOrder.indexOf('{{ option.id }}') + 1"></div>
-                                        <c-book-cover :book="option.book" size="small" />
-                                        <div class="flex-1">
-                                            <h3 class="heading-item">{{ option.book.title }}</h3>
-                                            {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
-                                            {% if option.book.url %}
-                                                <a href="{{ option.book.url }}"
-                                                   target="_blank"
-                                                   rel="noopener noreferrer"
-                                                   class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
-                                            {% endif %}
-                                        </div>
-                                        <i class="opacity-50 fa-solid fa-grip-lines fa-lg"></i>
-                                    </div>
-                                </li>
-                            {% endfor %}
+                            {% for option in user_ranked_options %}{% include "core/partials/ranked_poll_option.html" %}{% endfor %}
                         {% else %}
-                            {# Show options in default order #}
-                            {% for option in poll.options.all %}
-                                <li class="pg-list-row" data-option-id="{{ option.id }}">
-                                    <div class="flex gap-3 items-center cursor-move pg-list-col-grow">
-                                        <div class="pg-badge pg-badge-primary"
-                                             data-text="$optionOrder.indexOf('{{ option.id }}') + 1"></div>
-                                        <c-book-cover :book="option.book" size="small" />
-                                        <div class="flex-1">
-                                            <h3 class="heading-item">{{ option.book.title }}</h3>
-                                            {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
-                                            {% if option.book.url %}
-                                                <a href="{{ option.book.url }}"
-                                                   target="_blank"
-                                                   rel="noopener noreferrer"
-                                                   class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
-                                            {% endif %}
-                                        </div>
-                                        <i class="opacity-50 fa-solid fa-grip-lines fa-lg"></i>
-                                    </div>
-                                </li>
-                            {% endfor %}
+                            {% for option in poll.options.all %}{% include "core/partials/ranked_poll_option.html" %}{% endfor %}
                         {% endif %}
                     </ul>
                     <input type="hidden"
@@ -735,7 +697,8 @@
             if (sortableEl) {
                 new Sortable(sortableEl, {
                     animation: 150,
-                    handle: '.cursor-move',
+                    forceFallback: true,
+                    handle: '.pg-drag-handle',
                     ghostClass: 'opacity-50',
                     onEnd: function () {
                         const items = sortableEl.querySelectorAll('[data-option-id]');

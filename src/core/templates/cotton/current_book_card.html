@@ -25,9 +25,9 @@ function clearRatingIfSame(evt, currentRating) {
     return false; // Let change event handle
 }
 </script>
-<section class="pg-card pg-card-border bg-base-100 pg-current-book-card" aria-label="Current book">
+<section class="pg-card pg-current-book-card" aria-label="Current book">
     <div class="pg-card-body">
-        <div class="flex gap-4 justify-between items-start">
+        <div class="pg-current-book-copy">
             <div>
                 {% if current_book %}
                     <h3 class="heading-card">{{ current_book.title }}</h3>
@@ -39,18 +39,18 @@ function clearRatingIfSame(evt, currentRating) {
                         {% if can_set_current_book %}
                             Create a poll and select a winner to set the current book
                             <br />
-                            Or you can add a new book and set it as the current book in the Admin tab
+                            Or add a book and set it as the current book in Organize
                         {% else %}
                             The admins haven't selected a book yet
                         {% endif %}
                     </p>
                 {% endif %}
             </div>
-            {% if current_book and current_book.cover_id %}<c-book-cover :book="current_book" size="medium" />{% endif %}
         </div>
         {% if current_book %}
+            <div class="pg-current-book-controls">
             {# Rating Section #}
-            <div class="pg-card-actions" id="reading-status">
+            <div class="pg-card-actions" id="reading-status" aria-label="Your rating">
                 {% if user_rating_scale_type == "ten_point" %}
                     {# Numeric rating with submit button #}
                     <form method="post"
@@ -103,10 +103,12 @@ function clearRatingIfSame(evt, currentRating) {
                     </form>
                 </div>
             {% endif %}
-            <div class="justify-end pg-card-actions">
+            </div>
+            <div class="pg-current-book-actions pg-card-actions">
                 <a href="{% url 'book_detail' book_club.id current_book.id %}?from=current-book"
                    class="pg-btn pg-btn-outline pg-btn-sm">View Book</a>
             </div>
+            {% if current_book.cover_id %}<div class="pg-current-book-cover"><c-book-cover :book="current_book" size="medium" /></div>{% endif %}
         {% endif %}
     </div>
 </section>

@@ -74,7 +74,8 @@ BOOK_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
     "global-compare": ("Global Ranking", "global_comparison", False, ""),
     "overview": ("{club_name}", "book_club_detail", True, ""),
     "my-ratings": ("My Ratings", "user_ratings", False, ""),
-    "current-book": ("{club_name}", "book_club_detail", True, "#books"),
+    "current-book": ("{club_name}", "book_club_detail", True, "#overview"),
+    "books": ("{club_name}", "book_club_detail", True, "#books"),
     "stats": ("Club Stats", "book_club_stats", True, ""),
 }
 
@@ -121,8 +122,8 @@ def _build_full_page_context(
     )
     context["proposals"] = proposals
 
-    # Admin tab context (if user is admin)
-    if membership.is_admin:
+    # Organizers can select the same books their role permits through the endpoint.
+    if membership.is_admin or membership.is_manager:
         context["available_books"] = book_club.get_all_books().order_by("title")
 
     return context

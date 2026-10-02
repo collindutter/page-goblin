@@ -87,17 +87,22 @@ test.describe('responsive navigation data and availability', () => {
       .locator('.pg-club-card-link').getAttribute('href');
     member = await page.locator('.pg-club-card:has(.pg-club-card-link)').filter({ hasNotText: 'Admin' }).first()
       .locator('.pg-club-card-link').getAttribute('href');
+    await expect.poll(() => pending.size).toBe(0);
     cookies = await page.context().cookies();
     await page.close();
   });
-  test.beforeEach(async ({ context }) => { await context.addCookies(cookies); });
+  test.beforeEach(async ({ context, page }) => {
+    // Create the page before importing cookies into its context.
+    await page.goto('about:blank');
+    await context.addCookies(cookies);
+  });
 
   for (const role of ['admin', 'member']) {
     test(`${role} club navigation is a coherent native radio group`, async ({ page, browserName }) => {
       await page.goto(role === 'admin' ? admin : member);
       const tabs = page.locator('.pg-club-tabs > input');
-      await expect(tabs).toHaveCount(role === 'admin' ? 5 : 4);
-      await expect(page.getByRole('radio', { name: 'Overview', exact: true })).toBeChecked();
+      await expect(tabs).toHaveCount(role === 'admin' ? 6 : 5);
+      await expect(page.getByRole('radio', { name: 'This read', exact: true })).toBeChecked();
       await matrix(page, role, browserName, async width => {
         const boxes = await tabs.evaluateAll(nodes => nodes.map(node => {
           const r = node.getBoundingClientRect();
@@ -105,28 +110,19 @@ test.describe('responsive navigation data and availability', () => {
             type: node.type, name: node.name, bind: node.getAttribute('data-bind'), font: parseFloat(getComputedStyle(node).fontSize) };
         }));
         expect(boxes.every(box => box.type === 'radio' && box.name === 'book_club_tabs' && box.bind === 'activeTab')).toBe(true);
-        expect(boxes.every(box => box.height >= 43.99 && box.font >= 13.99), JSON.stringify({ width, boxes })).toBe(true);
+        expect(boxes.every(box => box.height >= 43.99 && box.font >= (width <= 640 ? 11.99 : 13.99)), JSON.stringify({ width, boxes })).toBe(true);
         if (width <= 640) {
-          const paired = role === 'admin' ? boxes.slice(1) : boxes;
-          expect(Math.abs(paired[0].y - paired[1].y)).toBeLessThan(1);
-          expect(Math.abs(paired[2].y - paired[3].y)).toBeLessThan(1);
-          expect(Math.abs(paired[0].width - paired[1].width)).toBeLessThan(1);
-          if (role === 'admin') expect(boxes[0].width).toBeGreaterThan(paired[0].width * 2);
+          expect(Math.max(...boxes.map(box => box.y)) - Math.min(...boxes.map(box => box.y))).toBeLessThan(1);
+          expect(Math.max(...boxes.map(box => box.width)) - Math.min(...boxes.map(box => box.width))).toBeLessThan(1);
         }
       });
-      const books = page.getByRole('radio', { name: 'Books', exact: true });
+      const books = page.getByRole('radio', { name: 'Shelf', exact: true });
       await books.focus();
       await page.keyboard.press('Space');
       await expect(books).toBeChecked();
       await expect(page).toHaveURL(/#books$/);
-      const meetings = page.getByRole('radio', { name: 'Meetings', exact: true });
-      if (browserName === 'chromium') {
-        await page.keyboard.press('ArrowRight');
-      } else {
-        // WebKit club arrows remain an independently recorded limitation, not a pass.
-        await meetings.focus();
-        await page.keyboard.press('Space');
-      }
+      const meetings = page.getByRole('radio', { name: 'Meet', exact: true });
+      await page.keyboard.press('ArrowLeft');
       await expect(meetings).toBeChecked();
       await expect(page).toHaveURL(/#meetings$/);
       await page.goBack();
@@ -259,7 +255,7 @@ test.describe('responsive navigation data and availability', () => {
     const club = page.url();
     await expect(page.getByText("No action items - you're all caught up!", { exact: true })).toBeVisible();
     await matrix(page, 'empty-long-club', browserName, async () => {
-      await expect(page.getByRole('radio', { name: 'Admin', exact: true })).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'Organize', exact: true })).toBeVisible();
     });
     await page.goto(club + 'books/add/');
     await page.getByRole('button', { name: 'Or enter book details manually', exact: true }).click();
@@ -267,7 +263,7 @@ test.describe('responsive navigation data and availability', () => {
     await page.getByRole('textbox', { name: 'Author', exact: true }).fill('Alexandra Montgomery-Wellington and the International Collective of Patient Readers');
     await page.getByRole('button', { name: 'Add & Set as Current', exact: true }).click();
     await page.waitForURL(/\/book-clubs\/[\w-]+\/(#books)?$/);
-    await page.getByRole('radio', { name: 'Books', exact: true }).check();
+    await page.getByRole('radio', { name: 'This read', exact: true }).check();
     await page.getByRole('link', { name: 'View Book', exact: true }).click();
     await page.getByRole('radio', { name: '3.5 stars', exact: true }).check();
     await page.getByRole('button', { name: 'Submit Rating', exact: true }).click();

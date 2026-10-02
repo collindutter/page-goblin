@@ -1,4 +1,19 @@
-<div class="flex flex-col gap-4 pg-admin-screen">
+<div class="pg-section-stack pg-admin-screen">
+    <div class="pg-section-row">
+        <h2 class="heading-subsection">Organize</h2>
+        {% if can_manage_club_settings %}<a href="{% url 'book_club_config' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Club Settings</a>{% endif %}
+    </div>
+    <div class="pg-organizer-links">
+        {% if can_manage_polls %}
+            <a href="{% url 'poll_create' book_club.id %}" class="pg-btn pg-btn-outline">Create Poll</a>
+            <a href="{% url 'poll_list' book_club.id %}" class="pg-btn pg-btn-outline">Poll History</a>
+        {% endif %}
+        {% if can_manage_meetings %}
+            <a href="{% url 'meeting_create' book_club.id %}" class="pg-btn pg-btn-outline">Schedule Meeting</a>
+            <a href="{% url 'meeting_proposal_create' book_club.id %}" class="pg-btn pg-btn-outline">Propose Meeting</a>
+        {% endif %}
+        {% if can_manage_members %}<a href="#members" class="pg-btn pg-btn-outline">Manage Members</a>{% endif %}
+    </div>
     {# Current Book Selection #}
     <h2 class="heading-subsection">Current Book</h2>
     {% if available_books %}
@@ -8,7 +23,7 @@
                 <p class="text-sm opacity-70">Select which book your club is currently reading</p>
                 <div class="flex gap-2 items-end"
                      data-signals="{current_book: '{{ current_book.id|default:'' }}'}">
-                    <select name="current_book"
+                    <select name="current_book" aria-label="Current book"
                             class="w-full min-w-0 max-w-xs pg-select pg-select-bordered"
                             data-on:change="$current_book = el.value">
                         {% if not current_book %}<option id="current-book-placeholder" value="" selected>Select a book</option>{% endif %}
@@ -27,7 +42,7 @@
                     </select>
                     <button type="button"
                             class="shrink-0 pg-btn pg-btn-primary"
-                            data-on:click="{% if current_book %}if ($current_book !== '{{ current_book.id }}'{% if book_pending_rating_closure %} && !confirm('Setting a new book as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?'){% endif %}) return;{% endif %} @patch('{% url 'book_club_detail' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                            data-on:click="{% if current_book and book_pending_rating_closure %}if ($current_book !== '{{ current_book.id }}' && !confirm('Setting a new book as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?')) return;{% endif %} @patch('{% url 'book_club_detail' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                         Save
                     </button>
                 </div>
@@ -37,12 +52,12 @@
         <div class="shadow pg-card pg-card-border bg-base-100">
             <div class="pg-card-body">
                 <h3 class="heading-card">No books available</h3>
-                <p>Add books through polls or the Books tab</p>
+                <p>Add books through polls or the Shelf tab</p>
             </div>
         </div>
     {% endif %}
     {# Rotation Management (if enabled) #}
-    {% if configuration.rotation_enabled and active_rotation %}
+    {% if is_admin and configuration.rotation_enabled and active_rotation %}
         <h2 class="heading-subsection">Rotation Management</h2>
         <div class="shadow pg-card bg-base-100 pg-card-border">
             <div class="pg-card-body">

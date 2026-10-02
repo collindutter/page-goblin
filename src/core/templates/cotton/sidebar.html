@@ -1,8 +1,5 @@
 {% load static %}
-<aside class="pg-sidebar" aria-label="Sidebar">
-    <c-sidebar-content :user="user" />
-</aside>
-<dialog id="mobile-navigation" class="pg-mobile-dialog" aria-label="Navigation" aria-modal="true">
+<dialog id="mobile-navigation" class="pg-mobile-dialog" aria-label="Navigation" aria-modal="true" data-on:keydown="trapNavigationFocus(evt)">
     <div class="pg-mobile-dialog-inner">
         <div class="pg-mobile-dialog-top">
             <button type="button" class="pg-mobile-close" aria-label="Close navigation" data-on:click="closeMobileNavigation()">
@@ -22,13 +19,23 @@
         dialog.querySelector('.pg-mobile-close').focus();
     };
     window.closeMobileNavigation = function () { dialog.close(); };
+    window.trapNavigationFocus = function (event) {
+        if (event.key !== 'Tab') return;
+        const items = [...dialog.querySelectorAll('a[href], button, input, summary, [tabindex="0"]')]
+            .filter(node => !node.disabled && node.getClientRects().length);
+        const first = items[0], last = items.at(-1);
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    };
     dialog.addEventListener('close', () => { opener?.focus(); });
     dialog.addEventListener('click', event => {
         if (event.target === dialog) dialog.close();
-        if (event.target.closest('a') && window.innerWidth < 1024) dialog.close();
-    });
-    window.addEventListener('resize', () => {
-        if (window.innerWidth >= 1024 && dialog.open) dialog.close();
+        if (event.target.closest('a')) dialog.close();
     });
     const installButtons = document.querySelectorAll('[data-pwa-install-link]');
     function updateInstallButtons() {
