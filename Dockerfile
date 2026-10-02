@@ -50,15 +50,17 @@ COPY . $APP_DIR
 
 # Compile static assets at build time
 RUN ./node_modules/.bin/tailwindcss -i src/css/input.css -o ./src/static/src/output.css --minify
-RUN ./.venv/bin/python src/manage.py compress --force
 RUN ./.venv/bin/python src/manage.py collectstatic --noinput
-
-# Remove node_modules (no longer needed at runtime)
-RUN rm -rf node_modules
 
 # Copy entrypoint script and make it executable
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
+
+FROM builder AS development
+ENTRYPOINT ["/entrypoint.sh"]
+
+FROM builder AS runtime-assets
+RUN rm -rf node_modules
 
 # ========================
 #  Final Stage
@@ -87,8 +89,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-COPY --from=builder --chown=appuser:appuser /app /app
-COPY --from=builder /entrypoint.sh /entrypoint.sh
+COPY --from=runtime-assets --chown=appuser:appuser /app /app
+COPY --from=runtime-assets /entrypoint.sh /entrypoint.sh
 
 # Create django static and media directories
 RUN mkdir -p /app/staticfiles /app/media

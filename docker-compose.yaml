@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: development
     # Override production CMD with development setup
     command: >
       sh -c "PYTHONPATH=src ./.venv/bin/granian --interface asgi --reload --host 0.0.0.0 --port 8000 page_goblin.asgi:application &
