@@ -62,6 +62,7 @@ env = environ.Env(
     POSTHOG_API_KEY=(str, ""),
     POSTHOG_HOST=(str, "https://t.pagegoblin.club"),
     POSTHOG_DISABLED=(bool, False),
+    MCP_WRITES_ENABLED=(bool, False),
 )
 
 # Read .env file
@@ -91,6 +92,8 @@ SESSION_COOKIE_AGE = 60 * 60 * 24 * 365
 
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+
+MCP_WRITES_ENABLED = env("MCP_WRITES_ENABLED")
 
 # Demo session settings
 DEMO_REDIS_URL = env("DEMO_REDIS_URL")

@@ -9,8 +9,10 @@ import urllib.parse
 import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
+from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Self
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from actstream import action
 from actstream.models import Action
@@ -23,8 +25,11 @@ from django.db.models import BooleanField, Case, Count, Exists, F, OuterRef, Q, 
 from django.db.models.functions import Lower
 from django.utils import timezone
 
+from core.management_actions import ManagementActionManager
+from core.meeting_management import MeetingManagementMixin
 from core.notifications import NotificationType, notify_book_club, notify_user
 from core.notifications.models import SentReminderRecord
+from core.poll_management import PollManagementMixin
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 
 if TYPE_CHECKING:
@@ -34,6 +39,11 @@ if TYPE_CHECKING:
 
 # Maximum number of recent activities to display
 MAX_RECENT_ACTIVITIES = 5
+
+
+def management_action_token() -> str:
+    """Generate an opaque reference for a frozen management proposal."""
+    return secrets.token_hex(6)
 
 
 def profile_picture_upload_path(instance: User, filename: str) -> str:
@@ -556,6 +566,23 @@ class BookClub(TimestampedModel):
         except BookClubMembership.DoesNotExist:
             return None
 
+    def get_management_context(self, actor: User) -> dict[str, object]:
+        """Expose only this authenticated member's club context to tool adapters."""
+        current_actor = User.objects.filter(pk=actor.pk, is_active=True, is_demo=False).first()
+        if current_actor is None or not self.is_member(current_actor):
+            raise PermissionError
+        actor = current_actor
+        club = BookClub.objects.select_related("current_book").get(pk=self.pk)
+        membership = club.get_membership(actor)
+        book = club.current_book
+        return {
+            "as_of": timezone.now().isoformat(),
+            "club_id": str(club.pk),
+            "club": club.name,
+            "current_book": {"id": str(book.pk), "title": book.title, "author": book.author} if book else None,
+            "can_manage": bool(membership and (membership.is_admin or membership.is_manager)),
+        }
+
     def get_members_data(self) -> list[dict]:
         """Get formatted member data for display.
 
@@ -756,12 +783,15 @@ class BookClub(TimestampedModel):
                 action_object=self,
             )
 
-            # Send push notification to all members
-            notify_book_club(
-                self,
-                NotificationType.NEW_CURRENT_BOOK,
-                {"book": book, "book_club": self},
-                exclude_users=[set_by_user],
+            transaction.on_commit(
+                partial(
+                    notify_book_club,
+                    self,
+                    NotificationType.NEW_CURRENT_BOOK,
+                    {"book": book, "book_club": self},
+                    exclude_users=[set_by_user],
+                ),
+                robust=True,
             )
 
         return self
@@ -3658,7 +3688,10 @@ class BookClubPollQuerySet(models.QuerySet):
                 # Send POLL_OPEN_FOR_VOTING if not already sent
                 if not SentReminderRecord.objects.has_been_sent(poll, "poll_opened", user=None):
                     context = {"poll": poll, "book_club": poll.book_club}
-                    notify_book_club(poll.book_club, NotificationType.POLL_OPEN_FOR_VOTING, context)
+                    transaction.on_commit(
+                        partial(notify_book_club, poll.book_club, NotificationType.POLL_OPEN_FOR_VOTING, context),
+                        robust=True,
+                    )
                     SentReminderRecord.objects.record_sent(poll, "poll_opened", user=None)
 
         # Check ACTIVE polls that have no options (edge case from migration or manual status changes)
@@ -3677,7 +3710,10 @@ class BookClubPollQuerySet(models.QuerySet):
             # Send POLL_RESULTS_AVAILABLE if not already sent
             if not SentReminderRecord.objects.has_been_sent(poll, "poll_closed", user=None):
                 context = {"poll": poll, "book_club": poll.book_club}
-                notify_book_club(poll.book_club, NotificationType.POLL_RESULTS_AVAILABLE, context)
+                transaction.on_commit(
+                    partial(notify_book_club, poll.book_club, NotificationType.POLL_RESULTS_AVAILABLE, context),
+                    robust=True,
+                )
                 SentReminderRecord.objects.record_sent(poll, "poll_closed", user=None)
 
     def active(self) -> Self:
@@ -3740,7 +3776,7 @@ class BookClubPollQuerySet(models.QuerySet):
         )
 
 
-class BookClubPollManager(models.Manager["BookClubPoll"]):
+class BookClubPollManager(PollManagementMixin, models.Manager["BookClubPoll"]):
     """Custom manager for BookClubPoll."""
 
     def get_queryset(self) -> BookClubPollQuerySet:
@@ -4327,10 +4363,9 @@ class BookClubPoll(TimestampedModel):
 
         # Notify all book club members that results are available
         context = {"poll": self, "book_club": self.book_club}
-        notify_book_club(
-            self.book_club,
-            NotificationType.POLL_RESULTS_AVAILABLE,
-            context,
+        transaction.on_commit(
+            partial(notify_book_club, self.book_club, NotificationType.POLL_RESULTS_AVAILABLE, context),
+            robust=True,
         )
 
         # Log activity
@@ -4368,10 +4403,9 @@ class BookClubPoll(TimestampedModel):
         # Notify all book club members that voting has started
         context = {"poll": self, "book_club": self.book_club}
         if not SentReminderRecord.objects.has_been_sent(self, "poll_opened", user=None):
-            notify_book_club(
-                self.book_club,
-                NotificationType.POLL_OPEN_FOR_VOTING,
-                context,
+            transaction.on_commit(
+                partial(notify_book_club, self.book_club, NotificationType.POLL_OPEN_FOR_VOTING, context),
+                robust=True,
             )
             SentReminderRecord.objects.record_sent(self, "poll_opened", user=None)
 
@@ -4750,10 +4784,14 @@ class BookClubPoll(TimestampedModel):
 
         # Send push notifications to selected suggestors
         for user in selected:
-            notify_user(
-                user,
-                NotificationType.POLL_SUGGESTOR_SELECTED,
-                {"poll": self, "book_club": self.book_club},
+            transaction.on_commit(
+                partial(
+                    notify_user,
+                    user,
+                    NotificationType.POLL_SUGGESTOR_SELECTED,
+                    {"poll": self, "book_club": self.book_club},
+                ),
+                robust=True,
             )
 
         return selected
@@ -5118,7 +5156,7 @@ class MeetingQuerySet(models.QuerySet):
         return self.filter(meeting_at__gte=timezone.now()).order_by("meeting_at")
 
 
-class MeetingManager(models.Manager["Meeting"]):
+class MeetingManager(MeetingManagementMixin, models.Manager["Meeting"]):
     """Custom manager for Meeting."""
 
     def get_queryset(self) -> MeetingQuerySet:
@@ -5247,6 +5285,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
         time_end: models.TimeField,
         closes_at: models.DateTimeField,
         description: str = "",
+        timezone_name: str = "",
     ) -> MeetingProposal:
         """Create a meeting proposal.
 
@@ -5262,6 +5301,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
             time_end: End time for each day.
             closes_at: When availability responses close.
             description: Optional description.
+            timezone_name: Fixed IANA timezone, or blank for legacy viewer-local slots.
 
         Returns:
             The created MeetingProposal instance.
@@ -5275,6 +5315,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
             time_start=time_start,
             time_end=time_end,
             closes_at=closes_at,
+            timezone=timezone_name,
             status=MeetingProposal.Status.OPEN,
         )
 
@@ -5310,6 +5351,7 @@ class MeetingProposal(TimestampedModel):
     )
     time_start = models.TimeField()
     time_end = models.TimeField()
+    timezone = models.CharField(max_length=63, blank=True, default="")
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -5403,15 +5445,18 @@ class MeetingProposal(TimestampedModel):
             List of datetime objects representing each 15-minute slot.
         """
         slots = []
+        slot_timezone = ZoneInfo(self.timezone) if self.timezone else timezone.get_current_timezone()
         for date_str in self.selected_dates:
             current_date = datetime.fromisoformat(date_str).date()
 
             # Combine date with start time
             current_datetime = timezone.make_aware(
                 datetime.combine(current_date, self.time_start),
+                timezone=slot_timezone,
             )
             end_datetime = timezone.make_aware(
                 datetime.combine(current_date, self.time_end),
+                timezone=slot_timezone,
             )
 
             # Generate 15-minute slots for this day
@@ -7000,6 +7045,59 @@ class GoblinProfile(models.Model):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.user.username}'s goblin: {self.name}"
+
+
+class ManagementAction(models.Model):
+    """Frozen proposal and its transactional outcome, independent of MCP or chat."""
+
+    class Status(models.TextChoices):
+        """Approval lifecycle."""
+
+        PENDING = "pending", "Awaiting confirmation"
+        COMPLETED = "completed", "Completed"
+        REJECTED = "rejected", "Rejected"
+        EXPIRED = "expired", "Expired"
+        STALE = "stale", "State changed"
+        FAILED = "failed", "Failed"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE)
+    request_key = models.CharField(max_length=512)
+    token = models.CharField(max_length=12, unique=True, default=management_action_token, editable=False)
+    kind = models.CharField(max_length=12, choices=[("poll", "Poll"), ("meeting", "Meeting")])
+    payload = models.JSONField()
+    summary = models.TextField()
+    version = models.CharField(max_length=64)
+    status = models.CharField(max_length=12, choices=Status, default=Status.PENDING)
+    result = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    objects = ManagementActionManager()
+
+    class Meta:
+        """Prevent duplicate actions across retries and adapters."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["user", "book_club", "request_key"], name="management_action_request_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return an audit identifier without private request data."""
+        return f"Management action {self.token}: {self.status}"
+
+    def as_preview(self) -> dict[str, object]:
+        """Return the exact persisted preview or completed receipt."""
+        return {
+            "token": self.token,
+            "status": self.status,
+            "summary": self.summary if self.status == self.Status.PENDING else self.result.get("summary", self.status),
+            "expires_at": self.expires_at.isoformat(),
+            "result": self.result,
+        }
 
 
 # Import notification models so Django can discover them

@@ -378,3 +378,6 @@ scripts/locust/test_users.csv
 
 # Claude Code worktrees live inside the repo; they are scratch checkouts, not content
 .claude/worktrees/
+
+# Local tool configuration and sandbox databases
+.agent/
