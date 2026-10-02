@@ -1529,6 +1529,7 @@ dependencies = [
     { name = "redis" },
     { name = "sentry-sdk", extra = ["django"] },
     { name = "servestatic" },
+    { name = "starlette" },
 ]
 
 [package.dev-dependencies]
@@ -1590,6 +1591,7 @@ requires-dist = [
     { name = "redis", specifier = ">=7.1.0" },
     { name = "sentry-sdk", extras = ["django"], specifier = ">=2.46.0" },
     { name = "servestatic", specifier = ">=4.3.1" },
+    { name = "starlette", specifier = ">=1,<2" },
 ]
 
 [package.metadata.requires-dev]

@@ -44,6 +44,7 @@ dependencies = [
   "django-debug-toolbar>=4.0",
   "mcp==2.0.0",
   "pydantic>=2,<3",
+  "starlette>=1,<2",
 ]
 
 

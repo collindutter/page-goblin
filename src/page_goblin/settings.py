@@ -63,6 +63,10 @@ env = environ.Env(
     POSTHOG_HOST=(str, "https://t.pagegoblin.club"),
     POSTHOG_DISABLED=(bool, False),
     MCP_WRITES_ENABLED=(bool, False),
+    MCP_BEARER_TOKEN=(str, ""),
+    MCP_USERNAME=(str, ""),
+    MCP_CLUB_ID=(str, ""),
+    MCP_ALLOWED_ORIGINS=(list, []),
 )
 
 # Read .env file
@@ -94,6 +98,10 @@ ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
 MCP_WRITES_ENABLED = env("MCP_WRITES_ENABLED")
+MCP_BEARER_TOKEN = env("MCP_BEARER_TOKEN")
+MCP_USERNAME = env("MCP_USERNAME")
+MCP_CLUB_ID = env("MCP_CLUB_ID")
+MCP_ALLOWED_ORIGINS = env("MCP_ALLOWED_ORIGINS")
 
 # Demo session settings
 DEMO_REDIS_URL = env("DEMO_REDIS_URL")

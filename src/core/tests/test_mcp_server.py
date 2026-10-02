@@ -2,18 +2,14 @@
 
 from __future__ import annotations
 
-import io
 from datetime import timedelta
-from unittest.mock import patch
 
 import pytest
 from asgiref.sync import sync_to_async
-from django.core.management import call_command
-from django.core.management.base import CommandError
 from django.utils import timezone
 from mcp import Client
 
-from core.mcp_server import create_server
+from core.mcp_server import create_server, load_identity
 from core.meeting_commands import MeetingCommand
 from core.models import Book, BookClub, BookClubMembership, BookClubPoll, BookClubRole, ManagementAction, Meeting
 from core.poll_commands import PollCommand
@@ -50,9 +46,17 @@ def poll_request():
     }
 
 
+async def test_default_server_requires_authenticated_context(client_mode):
+    """The deployed factory has no process-local fallback identity."""
+    async with Client(create_server(), mode=client_mode) as client:
+        result = await client.call_tool("get_club_context")
+        assert result.is_error
+        assert "authentication" in str(result.content).lower()
+
+
 async def test_discovery_exposes_direct_domain_tools(user, book_club, client_mode):
     """Only ordinary calls are exposed, with no identity, token or approval workflow arguments."""
-    async with Client(create_server(user.pk, book_club.pk), mode=client_mode) as client:
+    async with Client(create_server(lambda: load_identity(user.pk, book_club.pk)), mode=client_mode) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     assert set(tools) == {"get_club_context", "inspect_polls", "inspect_meetings", "manage_poll", "manage_meeting"}
     for tool in tools.values():
@@ -76,7 +80,7 @@ async def test_reads_and_writes_stay_club_scoped(user, book_club, other_user, po
     other_club = await sync_to_async(BookClub.objects.create_with_admin)(name="Secret club", admin_user=other_user)
     await BookClubPoll.objects.filter(pk=poll.pk).aupdate(book_club=other_club, title="Secret poll")
     await Meeting.objects.filter(pk=meeting.pk).aupdate(book_club=other_club, meeting_location="Secret room")
-    async with Client(create_server(user.pk, book_club.pk), mode=client_mode) as client:
+    async with Client(create_server(lambda: load_identity(user.pk, book_club.pk)), mode=client_mode) as client:
         context = await client.call_tool("get_club_context")
         assert not context.is_error
         assert "Secret" not in str(context.structured_content)
@@ -103,7 +107,7 @@ async def test_reads_and_writes_stay_club_scoped(user, book_club, other_user, po
 async def test_disabled_writes_keep_reads_available(user, book_club, poll_request, settings, client_mode):
     """Removing approval orchestration does not remove the server's write switch."""
     settings.MCP_WRITES_ENABLED = False
-    async with Client(create_server(user.pk, book_club.pk), mode=client_mode) as client:
+    async with Client(create_server(lambda: load_identity(user.pk, book_club.pk)), mode=client_mode) as client:
         result = await client.call_tool("manage_poll", poll_request)
         assert result.is_error
         assert "disabled" in str(result.content)
@@ -114,7 +118,7 @@ async def test_disabled_writes_keep_reads_available(user, book_club, poll_reques
 
 async def test_create_executes_immediately_and_replays_receipt(user, book_club, poll_request, writes, client_mode):
     """One ordinary call writes; the same key and payload never create a second poll."""
-    async with Client(create_server(user.pk, book_club.pk), mode=client_mode) as client:
+    async with Client(create_server(lambda: load_identity(user.pk, book_club.pk)), mode=client_mode) as client:
         result = await client.call_tool("manage_poll", poll_request)
         assert not result.is_error, result.content
         assert result.structured_content["poll_id"]
@@ -134,7 +138,7 @@ async def test_create_executes_immediately_and_replays_receipt(user, book_club, 
 async def test_meeting_delete_needs_no_elicitation(user, book_club, meeting, writes, client_mode):
     """Destructive operations use the same direct, idempotent interface."""
     arguments = {"command": {"operation": "delete_meeting", "meeting_id": str(meeting.pk)}, "request_key": "delete"}
-    async with Client(create_server(user.pk, book_club.pk), mode=client_mode) as client:
+    async with Client(create_server(lambda: load_identity(user.pk, book_club.pk)), mode=client_mode) as client:
         result = await client.call_tool("manage_meeting", arguments)
         assert not result.is_error, result.content
         assert not await Meeting.objects.filter(pk=meeting.pk).aexists()
@@ -145,7 +149,7 @@ async def test_meeting_delete_needs_no_elicitation(user, book_club, meeting, wri
 async def test_role_revocation_blocks_direct_writes(user, book_club, poll_request, writes, client_mode):
     """A connected client cannot retain permissions after demotion."""
     role = await BookClubRole.objects.aget(book_club=book_club, role_type=BookClubRole.RoleType.MEMBER)
-    async with Client(create_server(user.pk, book_club.pk), mode=client_mode) as client:
+    async with Client(create_server(lambda: load_identity(user.pk, book_club.pk)), mode=client_mode) as client:
         assert not (await client.call_tool("get_club_context")).is_error
         await BookClubMembership.objects.filter(user=user, book_club=book_club).aupdate(role=role)
         assert (await client.call_tool("manage_poll", poll_request)).is_error
@@ -154,7 +158,7 @@ async def test_role_revocation_blocks_direct_writes(user, book_club, poll_reques
 
 async def test_membership_revocation_blocks_connected_client(user, book_club, poll_request, writes, client_mode):
     """Tool invocations reload membership instead of trusting connection-time identity."""
-    async with Client(create_server(user.pk, book_club.pk), mode=client_mode) as client:
+    async with Client(create_server(lambda: load_identity(user.pk, book_club.pk)), mode=client_mode) as client:
         assert not (await client.call_tool("get_club_context")).is_error
         await BookClubMembership.objects.filter(user=user, book_club=book_club).adelete()
         assert (await client.call_tool("manage_poll", poll_request)).is_error
@@ -165,26 +169,8 @@ async def test_membership_revocation_blocks_connected_client(user, book_club, po
 async def test_invalid_request_does_not_reserve_key(user, book_club, poll_request, writes, client_mode):
     """Correcting an invalid command can reuse its key because no mutation committed."""
     invalid = {**poll_request, "command": {**poll_request["command"], "poll_opens_at": "2000-01-01T00:00:00+00:00"}}
-    async with Client(create_server(user.pk, book_club.pk), mode=client_mode) as client:
+    async with Client(create_server(lambda: load_identity(user.pk, book_club.pk)), mode=client_mode) as client:
         assert (await client.call_tool("manage_poll", invalid)).is_error
         assert await ManagementAction.objects.acount() == 0
         assert not (await client.call_tool("manage_poll", poll_request)).is_error
     assert await BookClubPoll.objects.acount() == 1
-
-
-async def test_command_uses_stdio_and_protocol_exclusive_stdout(user, book_club, other_user):
-    """Startup rejects invalid identities and leaves stdout to the official stdio runner."""
-    stdout = io.StringIO()
-    with patch("core.management.commands.mcp_server.create_server") as factory:
-        await sync_to_async(call_command)("mcp_server", username=user.username, club=str(book_club.pk), stdout=stdout)
-        factory.assert_called_once_with(user.pk, book_club.pk)
-        factory.return_value.run.assert_called_once_with(transport="stdio")
-        assert stdout.getvalue() == ""
-        for username, club in (
-            ("missing", str(book_club.pk)),
-            (user.username, "not-a-uuid"),
-            (other_user.username, str(book_club.pk)),
-        ):
-            with pytest.raises(CommandError):
-                await sync_to_async(call_command)("mcp_server", username=username, club=club, stdout=stdout)
-        assert factory.call_count == 1

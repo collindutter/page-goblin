@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     # Override production CMD with development setup
     command: >
-      sh -c "./.venv/bin/python src/manage.py runserver 0.0.0.0:8000 &
+      sh -c "PYTHONPATH=src ./.venv/bin/granian --interface asgi --reload --host 0.0.0.0 --port 8000 page_goblin.asgi:application &
       ./node_modules/.bin/tailwindcss -i src/css/input.css -o ./src/static/src/output.css --watch=always"
     ports:
       - "8000:8000"
