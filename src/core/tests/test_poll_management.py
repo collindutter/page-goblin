@@ -70,6 +70,20 @@ def test_create_preview_is_stable_and_has_no_side_effects(actor_scope, create_co
     assert poll.options.first().added_by_user == actor_scope.user
 
 
+def test_direct_execution_is_not_limited_by_confirmation_size(actor_scope, create_command):
+    """Valid tool data need not fit a text-message approval dialog."""
+    command = PollCommand.model_validate(
+        {
+            **create_command.model_dump(mode="json", exclude_unset=True),
+            "books": [{"title": f"{index} " + "T" * 180, "author": "A" * 90} for index in range(5)],
+        }
+    )
+    result = BookClubPoll.objects.execute_agent_change(actor_scope.book_club, actor_scope.user, command)
+    poll = BookClubPoll.objects.get(pk=result["poll_id"])
+    assert poll.options.count() == 5
+    assert len(result["summary"]) > 1400
+
+
 def test_full_lifecycle_and_own_ballot_update(actor_scope, create_command):
     """Use model voting, early transitions, election and current-book history end to end."""
     result = BookClubPoll.objects.execute_agent_change(actor_scope.book_club, actor_scope.user, create_command)

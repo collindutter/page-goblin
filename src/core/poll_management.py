@@ -25,7 +25,6 @@ if TYPE_CHECKING:
     from core.forms import VoteForm
     from core.poll_commands import PollBook, PollCommand
 
-MAX_SUMMARY = 1400
 MAX_OFFSET = 10000
 
 
@@ -400,9 +399,6 @@ class PollManagementMixin:
             )
         if command.operation in {"open", "close", "select_suggesters"}:
             summary += " Notify affected members after commit."
-        if len(summary) >= MAX_SUMMARY:
-            msg = "Request is too long for a confirmation; shorten titles or split the operation."
-            raise ValidationError(msg)
         return summary
 
     def preview_agent_change(
@@ -510,7 +506,7 @@ class PollManagementMixin:
     def execute_agent_change(
         self, book_club: domain.BookClub, actor: domain.User, command: PollCommand
     ) -> dict[str, object]:
-        """Revalidate and execute atomically; caller owns confirmation, fingerprint comparison and idempotency."""
+        """Revalidate and execute atomically; callers may add idempotency or interaction policy."""
         context = self._context(book_club, actor, command.poll_id, lock=True)
         self._validate(context, command)
         summary = self._summary(context, command)

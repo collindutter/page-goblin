@@ -1,4 +1,4 @@
-"""Frozen previews and exactly-once transactional management outcomes."""
+"""Direct domain execution and atomic actor-scoped retry receipts."""
 
 from datetime import timedelta
 from typing import cast
@@ -8,15 +8,16 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
+from pydantic import ValidationError as CommandValidationError
 
-from core import management_actions
 from core.management_actions import ActionKind, ChangeRequest
-from core.models import BookClubPoll, ManagementAction
+from core.models import BookClub, BookClubPoll, ManagementAction, Meeting
+from core.poll_commands import PollCommand
 
 
 @pytest.fixture(autouse=True)
 def enable_writes(settings):
-    """Enable explicit proposals in these manager tests, not globally."""
+    """Enable direct writes in these manager tests, not globally."""
     settings.MCP_WRITES_ENABLED = True
 
 
@@ -37,152 +38,172 @@ def change():
     )
 
 
-@pytest.fixture
-def action(user, book_club, change):
-    """Persist a preview through the actual shared manager."""
-    return ManagementAction.objects.propose(user, book_club, change, request_key="request-1")
-
-
-def test_propose_is_read_only_and_idempotent(user, book_club, change, action):
-    """A retried request returns its original preview without making a poll."""
-    repeated = ManagementAction.objects.propose(user, book_club, change, request_key="request-1")
-    assert repeated.pk == action.pk
-    assert ManagementAction.objects.count() == 1
-    assert not BookClubPoll.objects.exists()
-    assert action.as_preview()["token"] == action.token
-    assert action.payload["title"] == "Next book"
-    assert "books" not in action.payload
-
-
-def test_changed_request_cannot_replace_preview(user, book_club, change, action):
-    """Reusing a request key cannot silently replace already-shown arguments."""
-    altered = ChangeRequest("poll", {**change.payload, "title": "Different"})
-    with pytest.raises(ValidationError, match="different change"):
-        ManagementAction.objects.propose(user, book_club, altered, request_key="request-1")
-    action.refresh_from_db()
-    assert action.payload["title"] == "Next book"
-
-
-def test_confirmation_executes_frozen_payload_once(user, book_club, action):
-    """Repeated approvals return the receipt without repeating the mutation."""
-    first = ManagementAction.objects.resolve(user, book_club, action.token, approve=True)
-    second = ManagementAction.objects.resolve(user, book_club, action.token, approve=True)
-    assert first == second
-    assert "Completed:" in first
-    assert BookClubPoll.objects.count() == 1
+def test_execute_immediately(user, book_club, change):
+    """One call performs the real domain mutation and persists a flat receipt."""
+    result = ManagementAction.objects.execute(user, book_club, change, request_key="request-1")
     poll = BookClubPoll.objects.get()
+    receipt = ManagementAction.objects.get()
     assert poll.title == "Next book"
     assert poll.book_club == book_club
-    action.refresh_from_db()
-    assert action.status == ManagementAction.Status.COMPLETED
-    assert action.result["poll_id"] == str(poll.pk)
-    assert action.completed_at is not None
+    assert result["poll_id"] == str(poll.pk)
+    assert result["request_key"] == "request-1"
+    assert str(result["summary"]).startswith("Completed: ")
+    assert receipt.result == result
+    assert receipt.completed_at is not None
+    assert receipt.payload == PollCommand.model_validate(change.payload).model_dump(
+        mode="json", exclude_unset=True, exclude_none=True
+    )
+    assert "books" not in receipt.payload
 
 
-def test_rejection_is_terminal(user, book_club, action):
-    """A rejected proposal cannot execute on a later approval."""
-    result = ManagementAction.objects.resolve(user, book_club, action.token, approve=False)
-    assert "rejected" in result
-    assert ManagementAction.objects.resolve(user, book_club, action.token, approve=True) == result
+def test_normalized_retry_returns_historical_receipt(user, book_club, change):
+    """Normalization and later resource changes do not cause repeat execution."""
+    first = ManagementAction.objects.execute(user, book_club, change, request_key="retry")
+    BookClubPoll.objects.update(title="Later title", status=BookClubPoll.Status.CANCELLED)
+    normalized = ChangeRequest("poll", {**change.payload, "title": " Next book "})
+    second = ManagementAction.objects.execute(user, book_club, normalized, request_key="retry")
+    assert second == first
+    assert BookClubPoll.objects.count() == 1
+    assert BookClubPoll.objects.get().title == "Later title"
+    assert ManagementAction.objects.count() == 1
+
+
+def test_meeting_executes_and_retries_after_deletion(user, book_club, meeting):
+    """Meeting dispatch executes directly and a deleted resource still has a receipt."""
+    meeting_change = ChangeRequest("meeting", {"operation": "delete_meeting", "meeting_id": str(meeting.pk)})
+    first = ManagementAction.objects.execute(user, book_club, meeting_change, request_key="meeting")
+    assert not Meeting.objects.filter(pk=meeting.pk).exists()
+    assert ManagementAction.objects.get().kind == "meeting"
+    assert ManagementAction.objects.execute(user, book_club, meeting_change, request_key="meeting") == first
+
+
+def test_changed_payload_conflicts(user, book_club, change):
+    """An existing key cannot identify different normalized arguments."""
+    ManagementAction.objects.execute(user, book_club, change, request_key="same")
+    altered = ChangeRequest("poll", {**change.payload, "title": "Different"})
+    with pytest.raises(ValidationError, match="different change"):
+        ManagementAction.objects.execute(user, book_club, altered, request_key="same")
+    assert BookClubPoll.objects.count() == ManagementAction.objects.count() == 1
+
+
+def test_changed_kind_conflicts(user, book_club, change):
+    """Even a valid different command family cannot reuse a key."""
+    ManagementAction.objects.create(
+        user=user,
+        book_club=book_club,
+        request_key="same",
+        kind="meeting",
+        payload={},
+        result={"summary": "historical"},
+        completed_at=timezone.now(),
+    )
+    with pytest.raises(ValidationError, match="different change"):
+        ManagementAction.objects.execute(user, book_club, change, request_key="same")
     assert not BookClubPoll.objects.exists()
 
 
-def test_expired_confirmation(user, book_club, action):
-    """Old approval tokens cannot execute delayed changes."""
-    action.expires_at = timezone.now() - timedelta(seconds=1)
-    action.save(update_fields=["expires_at"])
-    result = ManagementAction.objects.resolve(user, book_club, action.token, approve=True)
-    assert "expired" in result
-    assert not BookClubPoll.objects.exists()
-
-
-def test_stale_preview_does_not_mutate(user, book_club, action):
-    """Changed resource/config state invalidates the preview."""
-    book_club.name = "Changed club"
-    book_club.save(update_fields=["name"])
-    result = ManagementAction.objects.resolve(user, book_club, action.token, approve=True)
-    assert "data changed" in result
-    action.refresh_from_db()
-    assert action.status == ManagementAction.Status.STALE
-    assert not BookClubPoll.objects.exists()
-
-
-def test_action_is_actor_scoped(user, book_club, action, other_user):
-    """Knowing another member's token grants no access."""
+def test_request_keys_are_actor_and_club_scoped(user, book_club, change, other_user):
+    """The same key independently executes for another manager or club."""
+    first = ManagementAction.objects.execute(user, book_club, change, request_key="shared")
     book_club.add_member(other_user, added_by_user=user)
-    with pytest.raises(ValidationError, match="No matching"):
-        ManagementAction.objects.get_for_actor(other_user, book_club, action.token)
-    response = ManagementAction.objects.resolve(other_user, book_club, action.token, approve=True)
-    assert "No matching" in response
-    assert not BookClubPoll.objects.exists()
-
-
-def test_management_kill_switch(user, book_club, change, action, settings):
-    """Both preparation and execution enforce the backend write switch."""
-    settings.MCP_WRITES_ENABLED = False
-    with pytest.raises(ValidationError, match="disabled"):
-        ManagementAction.objects.propose(user, book_club, change, request_key="disabled")
-    with pytest.raises(ValidationError, match="disabled"):
-        ManagementAction.objects.resolve(user, book_club, action.token, approve=True)
-    assert not BookClubPoll.objects.exists()
-
-
-def test_inactive_actor_cannot_approve(user, book_club, action):
-    """Stale actor objects cannot bypass account deactivation."""
-    type(user).objects.filter(pk=user.pk).update(is_active=False)
-    with pytest.raises(PermissionDenied):
-        ManagementAction.objects.resolve(user, book_club, action.token, approve=True)
-    assert not BookClubPoll.objects.exists()
-
-
-def test_revoked_role_blocks_confirmation(user, book_club, action):
-    """A prior preview does not grant future management authority."""
-    membership = book_club.get_membership(user)
-    membership.role = book_club.get_role("member")
+    membership = book_club.get_membership(other_user)
+    membership.role = book_club.get_role("manager")
     membership.save(update_fields=["role"])
-    response = ManagementAction.objects.resolve(user, book_club, action.token, approve=True)
-    assert "permissions" in response
+    second = ManagementAction.objects.execute(other_user, book_club, change, request_key="shared")
+    other_club = BookClub.objects.create_with_admin(name="Other club", admin_user=user)
+    third = ManagementAction.objects.execute(user, other_club, change, request_key="shared")
+    assert len({first["poll_id"], second["poll_id"], third["poll_id"]}) == 3
+    assert ManagementAction.objects.count() == 3
+
+
+def test_disabled_writes_block_new_and_retry(user, book_club, change, settings):
+    """Backend policy is checked even when the receipt already exists."""
+    ManagementAction.objects.execute(user, book_club, change, request_key="existing")
+    settings.MCP_WRITES_ENABLED = False
+    for key in ("existing", "new"):
+        with pytest.raises(ValidationError, match="disabled"):
+            ManagementAction.objects.execute(user, book_club, change, request_key=key)
+    assert BookClubPoll.objects.count() == ManagementAction.objects.count() == 1
+
+
+@pytest.mark.parametrize("denial", ["inactive", "demo", "nonmember", "role"])
+def test_actor_denial(user, book_club, change, other_user, denial):
+    """Fresh active membership and canonical role checks cannot be bypassed."""
+    actor = user
+    if denial == "inactive":
+        type(user).objects.filter(pk=user.pk).update(is_active=False)
+    elif denial == "demo":
+        type(user).objects.filter(pk=user.pk).update(is_demo=True)
+    elif denial == "nonmember":
+        actor = other_user
+    else:
+        membership = book_club.get_membership(user)
+        membership.role = book_club.get_role("member")
+        membership.save(update_fields=["role"])
+    with pytest.raises(PermissionDenied):
+        ManagementAction.objects.execute(actor, book_club, change, request_key="denied")
     assert not BookClubPoll.objects.exists()
+    assert not ManagementAction.objects.exists()
 
 
-def test_failure_rolls_back_operation_and_notifications(user, book_club, action, monkeypatch):
-    """Partial writes and on-commit callbacks roll back while failure remains auditable."""
+def test_failure_rolls_back_and_key_can_retry(user, book_club, change, monkeypatch):
+    """Partial domain writes and delivery callbacks roll back without reserving the key."""
     notification = Mock()
+    original_name = book_club.name
 
-    def fail(kind, payload, actor, club) -> dict:
+    def fail(club, actor, command) -> dict:
         club.name = "Should roll back"
         club.save(update_fields=["name"])
         transaction.on_commit(notification)
         msg = "The operation failed validation."
         raise ValidationError(msg)
 
-    monkeypatch.setattr(management_actions, "_execute", fail)
-    response = ManagementAction.objects.resolve(user, book_club, action.token, approve=True)
-    assert "Nothing was changed" in response
+    with monkeypatch.context() as patch:
+        patch.setattr(BookClubPoll.objects, "execute_agent_change", fail)
+        with pytest.raises(ValidationError, match="failed validation"):
+            ManagementAction.objects.execute(user, book_club, change, request_key="retry")
     book_club.refresh_from_db()
-    assert book_club.name != "Should roll back"
-    action.refresh_from_db()
-    assert action.status == ManagementAction.Status.FAILED
+    assert book_club.name == original_name
+    assert not ManagementAction.objects.exists()
     notification.assert_not_called()
+    result = ManagementAction.objects.execute(user, book_club, change, request_key="retry")
+    assert result["poll_id"] == str(BookClubPoll.objects.get().pk)
+    assert ManagementAction.objects.count() == 1
 
 
-def test_invalid_operation_rejected(user, book_club, change):
-    """A stored action cannot use an unregistered operation family."""
-    with pytest.raises(ValidationError, match="Unknown"):
-        ManagementAction.objects.propose(
-            user,
-            book_club,
-            ChangeRequest(cast("ActionKind", "unknown"), change.payload),
-            request_key="unknown",
+def test_incomplete_legacy_receipt_rejected(user, book_club, change):
+    """A legacy preview is never silently turned into a direct mutation."""
+    ManagementAction.objects.create(
+        user=user,
+        book_club=book_club,
+        request_key="legacy",
+        kind=change.kind,
+        payload=PollCommand.model_validate(change.payload).model_dump(
+            mode="json", exclude_unset=True, exclude_none=True
+        ),
+    )
+    with pytest.raises(ValidationError, match="fresh key"):
+        ManagementAction.objects.execute(user, book_club, change, request_key="legacy")
+    assert not BookClubPoll.objects.exists()
+    assert ManagementAction.objects.get().completed_at is None
+
+
+@pytest.mark.parametrize("key", ["", " ", "x" * 513])
+def test_request_key_bounds(user, book_club, change, key):
+    """Empty and unbounded request keys do not reserve receipts."""
+    with pytest.raises(ValidationError, match="bounded request key"):
+        ManagementAction.objects.execute(user, book_club, change, request_key=key)
+    assert not ManagementAction.objects.exists()
+
+
+def test_payload_bounds_and_unknown_kind(user, book_club, change):
+    """Command field bounds and registered dispatch are enforced before writing."""
+    with pytest.raises(CommandValidationError):
+        ManagementAction.objects.execute(
+            user, book_club, ChangeRequest("poll", {**change.payload, "title": "x" * 256}), request_key="invalid"
         )
-
-
-def test_actor_request_keys_are_independent(user, book_club, change, other_user):
-    """Idempotency keys belong to an actor and club, not the whole server."""
-    first = ManagementAction.objects.propose(user, book_club, change, request_key="shared")
-    book_club.add_member(other_user, added_by_user=user)
-    membership = book_club.get_membership(other_user)
-    membership.role = book_club.get_role("manager")
-    membership.save(update_fields=["role"])
-    second = ManagementAction.objects.propose(other_user, book_club, change, request_key="shared")
-    assert second.pk != first.pk
+    with pytest.raises(ValidationError, match="Unknown"):
+        ManagementAction.objects.execute(
+            user, book_club, ChangeRequest(cast("ActionKind", "unknown"), change.payload), request_key="unknown"
+        )
+    assert not ManagementAction.objects.exists()

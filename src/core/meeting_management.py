@@ -33,7 +33,6 @@ if TYPE_CHECKING:
 _PAGE_SIZE = 20
 _SLOT_PAGE_SIZE = 100
 _MAX_OFFSET = 10000
-_SUMMARY_LIMIT = 1400
 
 
 @dataclass
@@ -286,11 +285,6 @@ class MeetingManagementMixin:
             text += " Notifies club members except you."
         elif command.operation == "finalize_proposal":
             text += " Creator remains in charge; notifies members except creator."
-        if len(text) >= _SUMMARY_LIMIT:
-            message = (
-                "Confirmation would be too long. Shorten the description/location or use fewer availability slots."
-            )
-            raise ValidationError(message)
         return text
 
     def _fingerprint(self, context: _Context, command: MeetingCommand) -> str:
@@ -395,7 +389,7 @@ class MeetingManagementMixin:
     ) -> dict[str, object]:
         """Revalidate under locks, execute atomically, and defer sends to the outer commit.
 
-        Callers own explicit confirmation, version comparison and durable idempotency.
+        Callers may add idempotency or interaction policy.
         """
         context = self._prepare(book_club, actor, command, lock=True)
         result: dict[str, object] = {"summary": self._summary(context, command)}

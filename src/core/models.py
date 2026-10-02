@@ -42,7 +42,7 @@ MAX_RECENT_ACTIVITIES = 5
 
 
 def management_action_token() -> str:
-    """Generate an opaque reference for a frozen management proposal."""
+    """Preserve the token default referenced by historical migration 0076."""
     return secrets.token_hex(6)
 
 
@@ -7048,30 +7048,15 @@ class GoblinProfile(models.Model):
 
 
 class ManagementAction(models.Model):
-    """Frozen proposal and its transactional outcome, independent of MCP or chat."""
-
-    class Status(models.TextChoices):
-        """Approval lifecycle."""
-
-        PENDING = "pending", "Awaiting confirmation"
-        COMPLETED = "completed", "Completed"
-        REJECTED = "rejected", "Rejected"
-        EXPIRED = "expired", "Expired"
-        STALE = "stale", "State changed"
-        FAILED = "failed", "Failed"
+    """Historical receipt for an actor-scoped direct domain change."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE)
     request_key = models.CharField(max_length=512)
-    token = models.CharField(max_length=12, unique=True, default=management_action_token, editable=False)
     kind = models.CharField(max_length=12, choices=[("poll", "Poll"), ("meeting", "Meeting")])
     payload = models.JSONField()
-    summary = models.TextField()
-    version = models.CharField(max_length=64)
-    status = models.CharField(max_length=12, choices=Status, default=Status.PENDING)
     result = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
-    expires_at = models.DateTimeField()
     completed_at = models.DateTimeField(null=True, blank=True)
 
     objects = ManagementActionManager()
@@ -7087,17 +7072,7 @@ class ManagementAction(models.Model):
 
     def __str__(self) -> str:
         """Return an audit identifier without private request data."""
-        return f"Management action {self.token}: {self.status}"
-
-    def as_preview(self) -> dict[str, object]:
-        """Return the exact persisted preview or completed receipt."""
-        return {
-            "token": self.token,
-            "status": self.status,
-            "summary": self.summary if self.status == self.Status.PENDING else self.result.get("summary", self.status),
-            "expires_at": self.expires_at.isoformat(),
-            "result": self.result,
-        }
+        return f"Management action {self.pk}"
 
 
 # Import notification models so Django can discover them

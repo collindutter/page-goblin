@@ -122,6 +122,31 @@ def test_direct_meeting_lifecycle(actor_scope, request_data, notifications, djan
         Meeting.objects.execute_agent_change(actor_scope.book_club, actor_scope.user, delete)
 
 
+def test_direct_execution_has_no_confirmation_size_limit(actor_scope, request_data):
+    """Valid meeting updates do not depend on a dialog's text budget."""
+    data = {**request_data, "meeting_location": "X" * 500}
+    created = Meeting.objects.execute_agent_change(
+        actor_scope.book_club,
+        actor_scope.user,
+        MeetingCommand.model_validate(data),
+    )
+    meeting = Meeting.objects.select_related("book").get(pk=created["meeting_id"])
+    meeting.book.title = "T" * 300
+    meeting.book.save(update_fields=["title"])
+    command = MeetingCommand.model_validate(
+        {
+            **data,
+            "operation": "update_meeting",
+            "meeting_id": str(meeting.pk),
+            "meeting_location": "Y" * 500,
+        }
+    )
+    result = Meeting.objects.execute_agent_change(actor_scope.book_club, actor_scope.user, command)
+    meeting.refresh_from_db()
+    assert meeting.meeting_location == "Y" * 500
+    assert len(result["summary"]) > 1400
+
+
 def test_calendar_exports_and_scoped_lists(actor_scope, request_data):
     """Calendar links and authenticated ICS URL use production model/URL helpers."""
     result = Meeting.objects.execute_agent_change(

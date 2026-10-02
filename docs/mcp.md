@@ -19,8 +19,7 @@ The process binds to one existing active user and club. Tools cannot choose a
 different identity. Local process access is the trust boundary, so do not expose
 this command through an unauthenticated remote bridge.
 
-Reads work by default. Set `MCP_WRITES_ENABLED=True` to allow change proposals
-and execution. Roles, membership and resource ownership are checked on each
+Reads work by default. Set `MCP_WRITES_ENABLED=True` to allow direct mutations. Roles, membership and resource ownership are checked on each
 operation. A superuser flag does not bypass club roles.
 
 Example client configuration:
@@ -54,22 +53,19 @@ Use an isolated database for testing. In worktrees, check whether
 - `get_club_context`: current book and scoped club identity.
 - `inspect_polls`: polls, options, suggesters, own ballot and results.
 - `inspect_meetings`: meetings, proposals, availability, selectable books and calendar links.
-- `preview_poll_change`: create, edit, duplicate, nominate, edit/remove options,
+- `manage_poll`: directly create, edit, duplicate, nominate, edit/remove options,
   select suggesters, open, close, cancel, finalize or cast your own vote.
-- `preview_meeting_change`: create/edit/delete meetings and proposals, record
+- `manage_meeting`: directly create/edit/delete meetings and proposals, record
   your own availability or finalize a proposal.
-- `inspect_change`: persisted preview or outcome.
-- `apply_change`: request user approval through MCP elicitation, then apply the frozen change.
 
-Use a fresh `request_key` for each intended change. Repeating the same key and
-arguments returns the same preview; changed arguments require a new key.
-Previews expire after 15 minutes. State or permission changes require a fresh
-preview. Applied changes return a stored receipt on retries, not another mutation.
+Each mutation is one ordinary tool call. There is no server approval dialog,
+elicitation, confirmation token, or required preview step. A harness may add its
+own interaction policy, but none is required to use this server.
 
-**The client must support MCP form elicitation to apply changes.** The server
-shows the stored summary and requires an explicit affirmative response. Clients
-without elicitation can inspect and prepare changes, but cannot apply them.
-There is no tool argument that lets the model approve its own proposal.
+Use a fresh `request_key` for each intended change. Retrying the same key and
+arguments returns the committed result without repeating the mutation. Reusing
+a key with different arguments is rejected. Failed operations roll back without
+reserving the key.
 
 Scheduling requires explicit IANA zones and offset-aware instants. Ambiguous or
 nonexistent proposal slots around DST are rejected. Legacy proposals with no
@@ -80,8 +76,8 @@ stored timezone use the application timezone.
 Pydantic commands in `core/poll_commands.py` and `core/meeting_commands.py`
 define inputs. Business rules live on `BookClubPoll.objects` and
 `Meeting.objects`, implemented by their manager mixins. `ManagementAction`
-owns frozen previews, approval state, stale-state detection and atomic outcomes.
-MCP tools only bind identity, await user elicitation and call these interfaces.
+stores atomic execution receipts for idempotent retries. MCP tools only bind
+identity and call these interfaces. The server contains no agent orchestration.
 
 Poll and proposal deadline transitions still use the application's scheduler.
 Running the stdio MCP server does not start background jobs or reminders.
