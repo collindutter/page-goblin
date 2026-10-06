@@ -127,8 +127,8 @@ class Command(BaseCommand):
 
     help = "Runs APScheduler to schedule periodic Dramatiq tasks"
 
-    def handle(self, *_args: object, **_options: object) -> None:
-        """Execute the scheduler."""
+    def create_scheduler(self) -> BlockingScheduler:
+        """Configure the existing scheduler; restart scans current deadlines, not missed ticks."""
         # Limit to 3 worker threads to avoid exhausting the DB connection pool (max_size=10).
         # APScheduler's default of 10 threads would each hold a Django connection open indefinitely.
         scheduler = BlockingScheduler(
@@ -149,6 +149,9 @@ class Command(BaseCommand):
             replace_existing=True,
         )
 
+        # Scan persisted deadlines immediately after restart, then every minute.
+        # Missed ticks need one current-state scan, not a replay of each old interval.
+        catch_up_at = timezone.now()
         # Schedule reminder notifications every minute
         scheduler.add_job(
             trigger_reminders_task,
@@ -156,6 +159,10 @@ class Command(BaseCommand):
             id="process_reminders",
             name="Process reminder notifications",
             replace_existing=True,
+            next_run_time=catch_up_at,
+            coalesce=True,
+            max_instances=1,
+            misfire_grace_time=None,
         )
 
         # Schedule poll status transitions every minute
@@ -165,6 +172,10 @@ class Command(BaseCommand):
             id="process_polls",
             name="Process poll status transitions",
             replace_existing=True,
+            next_run_time=catch_up_at,
+            coalesce=True,
+            max_instances=1,
+            misfire_grace_time=None,
         )
 
         # Schedule proposal status transitions every minute
@@ -174,6 +185,10 @@ class Command(BaseCommand):
             id="process_proposals",
             name="Process proposal status transitions",
             replace_existing=True,
+            next_run_time=catch_up_at,
+            coalesce=True,
+            max_instances=1,
+            misfire_grace_time=None,
         )
 
         # Schedule cleanup of old job execution records (weekly)
@@ -194,6 +209,11 @@ class Command(BaseCommand):
             replace_existing=True,
         )
 
+        return scheduler
+
+    def handle(self, *_args: object, **_options: object) -> None:
+        """Execute the scheduler."""
+        scheduler = self.create_scheduler()
         self.stdout.write("=" * 60)
         self.stdout.write(self.style.SUCCESS("Starting APScheduler..."))
         self.stdout.write(f"Timezone: {settings.TIME_ZONE}")
