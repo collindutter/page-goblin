@@ -1,99 +1,132 @@
 # MCP
 
-PageGoblin serves `/mcp` over Streamable HTTP using the official Python
-`mcp==2.0.0` SDK. Local and production deployments use the same ASGI application,
-authentication and tools. There is no stdio server or built-in agent.
+PageGoblin serves `/mcp` over Streamable HTTP using the official Python MCP SDK.
+Each connection uses OAuth credentials for its own user, approved clubs and
+permissions. Website cookies and Google tokens do not authenticate MCP requests.
 
-## Server configuration
+## Server setup
 
-Set these environment variables in either environment:
-
-```dotenv
-MCP_BEARER_TOKEN=YOUR_RANDOM_TOKEN
-MCP_USERNAME=YOUR_USERNAME
-MCP_CLUB_ID=CLUB_UUID
-MCP_WRITES_ENABLED=True
-ALLOWED_HOSTS=localhost,127.0.0.1
-```
-
-Generate a token with `python -c 'import secrets; print(secrets.token_urlsafe(32))'`.
-Store it as a secret, not in source control. Empty or short tokens deny access.
-The token grants access only as the configured active club member; tools cannot
-choose another identity. Roles and resource ownership are rechecked on each
-call. A superuser flag does not bypass club roles.
-
-For production, set `ALLOWED_HOSTS` to explicit public hostnames such as
-`pagegoblin.club`, configure the production user/club, and use HTTPS.
-Wildcard-only host configuration does not enable MCP access. Use different
-tokens for local and production databases.
-
-Non-browser MCP clients omit `Origin`. Browser origins must be explicitly listed
-in `MCP_ALLOWED_ORIGINS`, for example `https://pagegoblin.club`. Cookies and query
-parameters cannot authenticate MCP requests.
-
-## Run
+For an isolated local database:
 
 ```sh
 uv sync --all-groups --all-extras
 export DATABASE_URL=sqlite:////tmp/pagegoblin-mcp-local.sqlite3
 uv run python src/manage.py migrate
-cd src
-uv run granian --interface asgi --host 127.0.0.1 --port 8000 page_goblin.asgi:application
 ```
 
-Local Compose and mise development tasks use this ASGI entry point too.
-Production's Docker command uses the same application with lifespan enabled.
-Do not use Django's `runserver` or Granian's `asginl` interface for MCP:
-the SDK's HTTP session manager needs startup/shutdown events.
+Set:
 
-The website keeps its normal routes. MCP requires a bearer token even with
-`DEBUG=True`; deployment without MCP credentials leaves the endpoint closed.
-HTTP requests are stateless, so workers do not need sticky sessions.
-
-Use an isolated database for testing. In worktrees, check whether
-`src/db.sqlite3` and `.venv` are symlinks before using their defaults.
-
-## Client configuration
-
-Point any HTTP MCP client at the running application:
-
-```json
-{
-  "mcpServers": {
-    "pagegoblin": {
-      "url": "http://localhost:8000/mcp",
-      "headers": {
-        "Authorization": "Bearer ${PAGEGOBLIN_MCP_TOKEN}"
-      }
-    }
-  }
-}
+```dotenv
+MCP_OAUTH_ISSUER=https://pagegoblin.club
+MCP_RESOURCE_URL=https://pagegoblin.club/mcp
+MCP_OAUTH_PRIVATE_KEY=YOUR_PEM_ENCODED_RSA_PRIVATE_KEY
+MCP_WRITES_ENABLED=True
+ALLOWED_HOSTS=pagegoblin.club
 ```
 
-Set `PAGEGOBLIN_MCP_TOKEN` in the client's environment to the server's token.
-Environment interpolation syntax depends on the client; Pi supports this form.
+The issuer has no trailing slash; the resource is exactly its `/mcp` endpoint.
+Generate a signing key with:
 
-For production, change the URL to `https://pagegoblin.club/mcp` and use the
-production token. No command, Python installation, local database, or model
-credentials belong in the client configuration.
+```sh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out mcp-oauth.pem
+```
+
+Store the PEM in the deployment's secret environment, not source control.
+`MCP_OAUTH_PRIVATE_KEY` accepts literal newlines or escaped `\n` sequences.
+Missing or invalid provider configuration leaves MCP closed without preventing
+website startup. The old shared bearer token, username and club settings are not
+used.
+
+For local development, use `http://127.0.0.1:8000` and
+`http://127.0.0.1:8000/mcp` with `DEBUG=True`. Use separate keys, clients and
+databases for local and production environments. In worktrees, check whether
+`src/db.sqlite3` is a symlink before running migrations.
+
+Non-browser clients omit `Origin`. Browser origins must be listed explicitly in
+`MCP_ALLOWED_ORIGINS`. Wildcard-only `ALLOWED_HOSTS` does not enable MCP access.
+
+## Register a client
+
+Client registration is administrator-managed. Dynamic Client Registration and
+Client ID Metadata Documents are disabled. A client must support a pre-registered
+OAuth client ID; URL-only onboarding that requires automatic registration will
+not work.
+
+In Django admin, add an **OpenID Connect client** with:
+
+| Field | Value |
+| --- | --- |
+| Name | A recognizable client name, shown during approval |
+| Type | Public |
+| Scopes, one per line | `pagegoblin:read`, `pagegoblin:write` |
+| Default scopes | `pagegoblin:read` |
+| Grant types, one per line | `authorization_code`, `refresh_token` |
+| Response types | `code` |
+| Redirect URIs | The client's exact callback URLs |
+| Skip consent | Off |
+| Allow URI wildcards | Off |
+
+Copy the client ID into the MCP client's OAuth configuration. Public clients do
+not use a client secret. One client registration can serve multiple users; each
+user receives a separate approval and credential family.
+
+Use HTTPS callbacks. Native clients may use registered HTTP IP-loopback callbacks
+(`127.0.0.1` or `[::1]`) with a variable port. Other callback components must match.
+
+## Connect
+
+Configure the client with the server URL and registered client ID. It discovers
+the authorization server, opens the browser, and uses Authorization Code with
+PKCE S256. Both authorization and token requests must include:
+
+```text
+resource=https://pagegoblin.club/mcp
+```
+
+Users sign in through PageGoblin's existing login, choose clubs, and approve
+access. Read access is the default. Write access requires requesting
+`pagegoblin:write` and explicitly approving it. A read-only connection attempting
+a write receives an OAuth scope challenge.
+
+Users can disconnect an application at **Accounts → Connected apps**
+(`/accounts/connected-apps/`). Disconnecting invalidates its access and refresh
+credentials. Reusing a consumed refresh token revokes that approval's credential
+family. Reconnect through the browser to recover.
+
+Discovery endpoints:
+
+- `/.well-known/oauth-protected-resource/mcp`
+- `/.well-known/oauth-authorization-server`
+- `/.well-known/openid-configuration`
+
+Access tokens are opaque, hashed at rest, and expire after 15 minutes. Refresh
+tokens rotate and expire after 30 days without use. Google tokens and website
+sessions cannot authenticate MCP. Tool identity comes only from the verified
+access token.
+Permissions are the intersection of approved scopes, approved clubs and current
+membership/roles. A superuser flag does not bypass club permissions.
 
 ## Tools and scope
 
+Call `list_clubs` first. Every other tool requires an approved `club_id`.
+Write tools require `pagegoblin:write` and `MCP_WRITES_ENABLED=True`.
+
 | Tool | Contract |
 | --- | --- |
-| `get_club_context()` | Scoped club/actor management capability, current book, `as_of`, and bounded recent poll/proposal summaries (up to 10 each, not exhaustive). |
-| `inspect_polls(poll_id?, offset=0)` | Visible club polls, option IDs/metadata, nomination/voting eligibility, own ballot, results and settings. Draft visibility follows organizer/suggester permissions. |
-| `inspect_meetings(meeting_id?, proposal_id?, offset=0)` | Club meetings/proposals, proposal slot summaries and own availability, selectable books and calendar links. Supply at most one resource ID. |
-| `search_titles(command)` | Read-only Open Library title candidates with source work/edition keys, URLs, covers and pagination; never creates local books. |
-| `inspect_reading_history(book_id?, offset=0)` | Current/previous/closed club books, history provenance/dates, rating eligibility/scale and own status. Explicit IDs can also resolve a book attached to this club's meetings. |
-| `manage_poll(command, request_key)` | Create/update/duplicate, nominate/edit/remove options, select/randomize suggesters, open/close/cancel/finalize, extend a deadline or cast your own ballot. |
-| `manage_meeting(command, request_key)` | Create/update/delete meetings/proposals, set your own availability or finalize a proposal. |
-| `manage_reading(command, request_key)` | Set your own rating or current-book progress; no member identity or alternate rating scale is accepted. |
+| `list_clubs()` | Approved clubs where you are still an active member. |
+| `get_club_context(club_id)` | Scoped club/actor management capability, current book, `as_of`, and bounded recent poll/proposal summaries (up to 10 each, not exhaustive). |
+| `inspect_polls(club_id, poll_id?, offset=0)` | Visible club polls, option IDs/metadata, nomination/voting eligibility, own ballot, results and settings. Draft visibility follows organizer/suggester permissions. |
+| `inspect_meetings(club_id, meeting_id?, proposal_id?, offset=0)` | Club meetings/proposals, proposal slot summaries and own availability, selectable books and calendar links. Supply at most one resource ID. |
+| `search_titles(club_id, command)` | Read-only Open Library title candidates with source work/edition keys, URLs, covers and pagination; never creates local books. |
+| `inspect_reading_history(club_id, book_id?, offset=0)` | Current/previous/closed club books, history provenance/dates, rating eligibility/scale and own status. Explicit IDs can also resolve a book attached to this club's meetings. |
+| `manage_poll(club_id, command, request_key)` | Create/update/duplicate, nominate/edit/remove options, select/randomize suggesters, open/close/cancel/finalize, extend a deadline or cast your own ballot. |
+| `manage_meeting(club_id, command, request_key)` | Create/update/delete meetings/proposals, set your own availability or finalize a proposal. |
+| `manage_reading(club_id, command, request_key)` | Set your own rating or current-book progress; no member identity or alternate rating scale is accepted. |
 
 Tool discovery exposes the shared Pydantic input schemas. Commands reject unknown
 or irrelevant fields. Organizer operations require current club admin/manager
 permissions; ordinary members retain their own eligible nominations, votes,
-availability and reading actions. All IDs are resolved in the configured club;
+availability and reading actions. All IDs are resolved in the selected, approved club;
 external catalog keys are not local book IDs. There are no approval/elicitation,
 orchestration, recommendation, messaging, OAuth or administration tools.
 
@@ -138,7 +171,7 @@ apply. MCP and web book detail share this policy.
 `manage_reading` accepts exactly one value with `operation` and `book_id`:
 
 ```json
-{"command":{"operation":"rate","book_id":"CLUB_BOOK_UUID","rating":4.5},"request_key":"my-rating-1"}
+{"club_id":"APPROVED_CLUB_UUID","command":{"operation":"rate","book_id":"CLUB_BOOK_UUID","rating":4.5},"request_key":"my-rating-1"}
 ```
 
 Ratings use the configured scale: `five_star` is 0.5–5.0 and `ten_point` is 0–10.0,
@@ -189,7 +222,7 @@ are rejected. Legacy proposals without a stored zone use the application timezon
 For example, a location-only edit is:
 
 ```json
-{"command":{"operation":"update_meeting","meeting_id":"CLUB_MEETING_UUID","meeting_location":"Library"},"request_key":"move-location-1"}
+{"club_id":"APPROVED_CLUB_UUID","command":{"operation":"update_meeting","meeting_id":"CLUB_MEETING_UUID","meeting_location":"Library"},"request_key":"move-location-1"}
 ```
 
 ### Receipts and retries
@@ -200,8 +233,8 @@ Use a fresh nonblank `request_key` (maximum 512 characters) for each intended
 change. Retrying the same key and normalized arguments returns the committed
 result without repeating the mutation. Keys are scoped by actor and club across
 all write tools; a different kind/payload with the same key is rejected. Failed
-operations roll back without reserving the key. Write permission, active
-membership and `MCP_WRITES_ENABLED` are checked before receipt replay too.
+operations roll back without reserving the key. OAuth scopes, approved clubs, current role and
+membership, and `MCP_WRITES_ENABLED` are checked before receipt replay too.
 
 Receipts atomically cover the database change, not external notification delivery.
 They are not approval tokens. Treat the returned result as the original committed
@@ -216,6 +249,26 @@ ACTIVE between opening/closing and CLOSED after closing; an empty due poll
 projects CANCELLED. Expired DRAFT/OPEN proposals project CLOSED. Persisted
 terminal states remain terminal. Suggestions/votes/availability recheck current
 state and membership under locks, so disconnecting MCP cannot extend deadlines.
+
+## Run and maintain
+
+Compose and production use the same ASGI application. For a local process:
+
+```sh
+cd src
+uv run granian --interface asgi --host 127.0.0.1 --port 8000 page_goblin.asgi:application
+```
+
+Do not use Django's `runserver` or Granian's `asginl` interface for MCP. The SDK's
+HTTP manager needs lifespan events. MCP requests are stateless and need no sticky
+sessions.
+
+Periodically run `python src/manage.py oidc_cleartokens` to remove expired allauth
+tokens. Retain the MCP credential ledger for refresh-replay detection.
+
+Use the configured deployment database for migrations, not the temporary local
+database above. OAuth authorization codes use Django's cache; multi-worker
+deployments need the shared Redis cache configured by production settings.
 
 ## Backend scheduling and deployment contract
 
@@ -301,7 +354,7 @@ Run checks/tests without accessing the worktree's default database:
 uv sync --all-groups --all-extras
 mise trust
 DATABASE_URL=sqlite:////tmp/pagegoblin-launch-tests.sqlite3 mise run check
-DATABASE_URL=sqlite:////tmp/pagegoblin-launch-tests.sqlite3 uv run pytest src/core/tests/
+DATABASE_URL=sqlite:////tmp/pagegoblin-launch-tests.sqlite3 uv run pytest src/core/tests/ src/mcp_auth/tests/
 ```
 
 Tests use real ORM and official MCP `Client.call_tool`, mocking external services

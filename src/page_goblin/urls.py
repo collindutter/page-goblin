@@ -8,6 +8,7 @@ from django.urls import include, path
 from health_check.views import HealthCheckView
 
 from core.views.api import version_view
+from mcp_auth.views import connected_apps
 
 handler500 = "core.views.custom_500_view"
 
@@ -28,6 +29,11 @@ urlpatterns = [
     path("ht/version/", version_view, name="version"),
     path("", include("pwa.urls")),  # PWA manifest and service worker
     path("webpush/", include("webpush.urls")),  # Push notification subscription
+    path("", include(([path("", include("mcp_auth.urls"))], "idp"))),
+    path(
+        "accounts/connected-apps/",
+        include(([path("", connected_apps, name="connected_apps")], "mcp_auth")),
+    ),
     path("", include("core.urls")),
     path("accounts/", include("allauth.urls")),
     *static(settings.STATIC_URL, document_root=settings.STATIC_ROOT),

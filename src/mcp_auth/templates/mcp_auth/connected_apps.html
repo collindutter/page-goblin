@@ -1,0 +1,22 @@
+{% extends "allauth/layouts/manage.html" %}
+
+{% block content %}
+    <h1 class="heading-page">Connected apps</h1>
+    {% for grant in grants %}
+        <div class="card bg-base-200">
+            <div class="card-body">
+                <h2 class="card-title">{{ grant.client.name }}</h2>
+                <p>Client ID: {{ grant.client_id }}</p>
+                <p>Permissions: {{ grant.scopes|join:", " }}</p>
+                <p>Approved clubs: {{ grant.get_club_names|join:", " }}</p>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="grant_id" value="{{ grant.pk }}">
+                    <button class="btn btn-error" type="submit">Disconnect</button>
+                </form>
+            </div>
+        </div>
+    {% empty %}
+        <p>No connected apps.</p>
+    {% endfor %}
+{% endblock content %}
