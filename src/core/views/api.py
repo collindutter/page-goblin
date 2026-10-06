@@ -12,10 +12,11 @@ from datastar_py.django import ServerSentEventGenerator as SSE
 from datastar_py.django import datastar_response, read_signals
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
 from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
+
+from core.services.book_catalog import MIN_QUERY_LENGTH, search_books
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -36,78 +37,6 @@ class FormFieldIds:
     cover_id: str = ""
     page_count: str = ""
     first_publish_year: str = ""
-
-
-# Open Library API configuration
-OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json"
-OPEN_LIBRARY_FIELDS = "key,title,author_name,first_publish_year,cover_i,number_of_pages_median"
-OPEN_LIBRARY_TIMEOUT = 5.0  # seconds
-MAX_SEARCH_RESULTS = 8
-MIN_QUERY_LENGTH = 2
-SEARCH_CACHE_TIMEOUT = 60 * 60  # 1 hour
-
-
-def _build_cover_url(cover_id: int | None) -> str:
-    """Build Open Library cover URL from cover ID."""
-    if not cover_id:
-        return ""
-    return f"https://covers.openlibrary.org/b/id/{cover_id}-S.jpg"
-
-
-def _build_open_library_url(key: str) -> str:
-    """Build Open Library book page URL from work/edition key."""
-    if not key:
-        return ""
-    return f"https://openlibrary.org{key}"
-
-
-def _transform_search_result(doc: dict[str, Any]) -> dict[str, Any]:
-    """Transform an Open Library search result to our format."""
-    # Get first author if available
-    authors = doc.get("author_name", [])
-    author = authors[0] if authors else ""
-
-    cover_id = doc.get("cover_i")
-    open_library_key = doc.get("key", "")
-
-    return {
-        "title": doc.get("title", ""),
-        "author": author,
-        "first_publish_year": doc.get("first_publish_year"),
-        "cover_id": cover_id,
-        "cover_url": _build_cover_url(cover_id),
-        "page_count": doc.get("number_of_pages_median"),
-        "open_library_key": open_library_key,
-        "url": _build_open_library_url(open_library_key),
-    }
-
-
-async def _search_open_library(query: str) -> list[dict[str, Any]]:
-    """Search Open Library and return transformed results."""
-    cache_key = f"book_search:{query.casefold()}"
-    cached_results = await cache.aget(cache_key)
-    if cached_results is not None:
-        return cached_results  # type: ignore[return-value]
-
-    async with httpx.AsyncClient(timeout=OPEN_LIBRARY_TIMEOUT) as client:
-        response = await client.get(
-            OPEN_LIBRARY_SEARCH_URL,
-            params={
-                "q": query,
-                "fields": OPEN_LIBRARY_FIELDS,
-                "limit": MAX_SEARCH_RESULTS,
-            },
-            headers={
-                "User-Agent": "PageGoblin/1.0 (Book Club App; https://github.com/ethanharlig/page-goblin)",
-            },
-        )
-        response.raise_for_status()
-        data = response.json()
-
-    docs = data.get("docs", [])
-    results = [_transform_search_result(doc) for doc in docs]
-    await cache.aset(cache_key, results, SEARCH_CACHE_TIMEOUT)
-    return results
 
 
 def _render_search_results(
@@ -167,7 +96,7 @@ async def book_search_view(request: HttpRequest) -> AsyncGenerator[DatastarEvent
         return
 
     try:
-        results = await _search_open_library(query)
+        results = await search_books(query)
         html = await sync_to_async(_render_search_results)(results, query, field_ids)
         yield SSE.patch_elements(html)
         yield SSE.patch_signals({"isSearching": False})

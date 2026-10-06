@@ -30,6 +30,7 @@ from core.meeting_management import MeetingManagementMixin
 from core.notifications import NotificationType, notify_book_club, notify_user
 from core.notifications.models import SentReminderRecord
 from core.poll_management import PollManagementMixin
+from core.reading_management import ReadingManagementMixin
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 
 if TYPE_CHECKING:
@@ -651,6 +652,18 @@ class BookClub(TimestampedModel):
             book=book,
             closed_at__gte=grace_cutoff,
         ).exists()
+
+    def are_ratings_visible_to_user(self, book: Book, user: User) -> bool:
+        """Require a numeric own rating before early disclosure; progress alone never unlocks ratings."""
+        config = self.get_configuration()
+        if config is None:
+            return True
+        if not config.show_ratings_before_closed:
+            return config.are_ratings_visible_for_book(book)
+        return (
+            not self.can_rate_book(book)
+            or self.ratings.filter(book=book, rated_by_user=user, rating__isnull=False).exists()
+        )
 
     def get_book_pending_rating_closure(self) -> Book | None:
         """Get the book whose ratings will close when a new current book is set.
@@ -5633,7 +5646,7 @@ class MeetingAvailability(models.Model):
         return f"{self.user.username} - {self.get_availability_level_display()} at {self.datetime}"
 
 
-class BookClubRatingManager(models.Manager["BookClubRating"]):
+class BookClubRatingManager(ReadingManagementMixin, models.Manager["BookClubRating"]):
     """Custom manager for BookClubRating."""
 
     def create_or_update_rating(
@@ -7053,7 +7066,7 @@ class ManagementAction(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE)
     request_key = models.CharField(max_length=512)
-    kind = models.CharField(max_length=12, choices=[("poll", "Poll"), ("meeting", "Meeting")])
+    kind = models.CharField(max_length=12, choices=[("poll", "Poll"), ("meeting", "Meeting"), ("reading", "Reading")])
     payload = models.JSONField()
     result = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -58,7 +58,16 @@ async def test_discovery_exposes_direct_domain_tools(user, book_club, client_mod
     """Only ordinary calls are exposed, with no identity, token or approval workflow arguments."""
     async with Client(create_server(lambda: load_identity(user.pk, book_club.pk)), mode=client_mode) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    assert set(tools) == {"get_club_context", "inspect_polls", "inspect_meetings", "manage_poll", "manage_meeting"}
+    assert set(tools) == {
+        "get_club_context",
+        "inspect_polls",
+        "inspect_meetings",
+        "manage_poll",
+        "manage_meeting",
+        "search_titles",
+        "inspect_reading_history",
+        "manage_reading",
+    }
     for tool in tools.values():
         assert not (
             {"user_id", "club_id", "actor", "club", "ctx", "approval", "token"} & tool.input_schema["properties"].keys()

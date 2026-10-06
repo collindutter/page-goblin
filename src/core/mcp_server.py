@@ -11,9 +11,11 @@ from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver.exceptions import ToolError
 
-from core import meeting_commands, poll_commands
+from core import meeting_commands, poll_commands, reading_commands
 from core.management_actions import ChangeRequest
-from core.models import BookClub, BookClubPoll, ManagementAction, Meeting, User
+from core.models import BookClub, BookClubPoll, BookClubRating, ManagementAction, Meeting, User
+from core.services.book_catalog import CatalogUnavailableError
+from core.services.book_catalog import search_titles as catalog_search_titles
 
 if TYPE_CHECKING:
     from core.management_actions import ActionKind
@@ -107,13 +109,40 @@ def create_server(identity_loader: IdentityLoader = load_authenticated_identity)
         """Execute a meeting/proposal operation directly. Use an explicit timezone for scheduling."""
         return await _execute(identity_loader, "meeting", command, request_key)
 
+    @server.tool(
+        annotations=types.ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True
+        )
+    )
+    async def search_titles(command: reading_commands.TitleSearch) -> dict[str, object]:
+        """Read Open Library title candidates, with source keys/URLs; no local books are created."""
+        await _call(identity_loader, lambda _actor, _club: {})
+        try:
+            result = await catalog_search_titles(command)
+        except CatalogUnavailableError as error:
+            raise ToolError(str(error)) from error
+        return await _call(identity_loader, lambda _actor, _club: result)
+
+    @server.tool(annotations=read)
+    async def inspect_reading_history(book_id: uuid.UUID | None = None, offset: int = 0) -> dict[str, object]:
+        """Read current and historical club books, own status and visible ratings; resolve a scoped book ID."""
+        return await _call(
+            identity_loader,
+            lambda actor, club: BookClubRating.objects.inspect_for_agent(club, actor, book_id=book_id, offset=offset),
+        )
+
+    @server.tool(annotations=write)
+    async def manage_reading(command: reading_commands.ReadingCommand, request_key: str) -> dict[str, object]:
+        """Set your rating (club scale) or current-book progress; reuse identical arguments/key only for retries."""
+        return await _execute(identity_loader, "reading", command, request_key)
+
     return server
 
 
 async def _execute(
     identity_loader: IdentityLoader,
     kind: ActionKind,
-    command: poll_commands.PollCommand | meeting_commands.MeetingCommand,
+    command: poll_commands.PollCommand | meeting_commands.MeetingCommand | reading_commands.ReadingCommand,
     request_key: str,
 ) -> dict[str, object]:
     return await _call(
