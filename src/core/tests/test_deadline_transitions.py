@@ -329,3 +329,111 @@ def test_time_change_signals_defer_and_discard_rollback(
     assert getattr(instance, field) == original
     assert not SentReminderRecord.objects.exists()
     notify.assert_not_called()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_closing_reminder_delivery_failure_does_not_skip_later_recipients(
+    poll, user, other_user, other_membership, monkeypatch, caplog
+):
+    """A real commit reserves both receipts and attempts both sends despite the first failure."""
+    BookClubPoll.objects.filter(pk=poll.pk).update(
+        status="active", poll_closes_at=timezone.now() + timedelta(minutes=30)
+    )
+    attempted = []
+
+    def deliver(member, kind, context) -> None:
+        assert not connection.in_atomic_block
+        assert SentReminderRecord.objects.filter(notification_type="poll_closing_soon").count() == 2
+        attempted.append(member.pk)
+        if len(attempted) == 1:
+            message = "first reminder delivery failed"
+            raise RuntimeError(message)
+
+    notify = Mock(side_effect=deliver)
+    monkeypatch.setattr("core.models.notify_user", notify)
+    scheduled = poll.schedule_closing_reminders(timedelta(hours=1))
+    assert {member.pk for member in scheduled} == {user.pk, other_user.pk}
+    assert attempted == [member.pk for member in scheduled]
+    assert notify.call_count == 2
+    assert "first reminder delivery failed" in caplog.text
+    assert "Error calling" in caplog.text
+    assert set(SentReminderRecord.objects.values_list("user_id", flat=True)) == {user.pk, other_user.pk}
+    assert poll.schedule_closing_reminders(timedelta(hours=1)) == []
+    assert notify.call_count == 2
+
+
+def test_web_availability_deadline_race_returns_400_without_writes(
+    client, user, book_club, meeting_proposal, monkeypatch
+):
+    """Advance the clock after the view guard but before the real lock-time deadline check."""
+    slot = meeting_proposal.get_time_slots()[0]
+    existing = MeetingAvailability.objects.create(proposal=meeting_proposal, user=user, datetime=slot)
+    client.force_login(user)
+    # Keep unrelated session-activity middleware from writing during the captured request.
+    session = client.session
+    session["_last_active_updated"] = meeting_proposal.closes_at.isoformat()
+    session.save()
+    now = meeting_proposal.closes_at - timedelta(microseconds=1)
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    advanced = False
+
+    def cross_deadline(execute, sql, params, many, context) -> object:
+        nonlocal now, advanced
+        # This first-cell lookup occurs only after the view accepted the initial deadline.
+        if sql.startswith("SELECT") and 'FROM "core_meetingavailability"' in sql:
+            now = meeting_proposal.closes_at
+            advanced = True
+        return execute(sql, params, many, context)
+
+    with CaptureQueriesContext(connection) as captured, connection.execute_wrapper(cross_deadline):
+        response = client.post(
+            reverse("meeting_proposal_availability_update", args=[book_club.pk, meeting_proposal.pk]),
+            {"datetimes": [slot.isoformat()]},
+            content_type="application/json",
+            headers={"Datastar-Request": "true"},
+        )
+    assert advanced
+    assert response.status_code == 400
+    assert "no longer accepts availability" in response.json()["error"]
+    proposal_reads = [query for query in captured.captured_queries if 'FROM "core_meetingproposal"' in query["sql"]]
+    assert len(proposal_reads) == 2  # Initial view load and the shared domain's lock-time reload.
+    assert not any(query["sql"].startswith(("INSERT", "UPDATE", "DELETE")) for query in captured.captured_queries)
+    assert list(MeetingAvailability.objects.values_list("pk", "availability_level")) == [(existing.pk, 0)]
+
+
+@pytest.mark.parametrize("slot_count", [4, 20])
+def test_web_availability_batches_mixed_existing_and_new_actor_slots(
+    client, user, other_user, other_membership, book_club, meeting_proposal, slot_count
+):
+    """A realistic multi-slot set uses constant availability queries and deduplicates both kinds."""
+    all_slots = meeting_proposal.get_time_slots()
+    selected = all_slots[:slot_count]
+    untouched = all_slots[-1]
+    MeetingAvailability.objects.bulk_create(
+        [MeetingAvailability(proposal=meeting_proposal, user=user, datetime=slot) for slot in selected[::2]]
+        + [MeetingAvailability(proposal=meeting_proposal, user=user, datetime=untouched)]
+        + [MeetingAvailability(proposal=meeting_proposal, user=other_user, datetime=slot) for slot in selected]
+    )
+    client.force_login(user)
+    with CaptureQueriesContext(connection) as captured:
+        response = client.post(
+            reverse("meeting_proposal_availability_update", args=[book_club.pk, meeting_proposal.pk]),
+            {"datetimes": [slot.isoformat() for slot in [*selected, selected[0], selected[-1]]]},
+            content_type="application/json",
+            headers={"Datastar-Request": "true"},
+        )
+    assert response.status_code == 200
+    availability_sql = [
+        query["sql"] for query in captured.captured_queries if '"core_meetingavailability"' in query["sql"]
+    ]
+    assert len(availability_sql) == 6  # First cell, bulk fetch, one update/insert, and two grid reads.
+    assert sum(sql.startswith("UPDATE") for sql in availability_sql) == 1
+    assert sum(sql.startswith("INSERT") for sql in availability_sql) == 1
+    actor_records = MeetingAvailability.objects.filter(proposal=meeting_proposal, user=user)
+    assert actor_records.count() == slot_count + 1
+    assert actor_records.filter(datetime__in=selected, availability_level=1).count() == slot_count
+    assert actor_records.get(datetime=untouched).availability_level == 0
+    assert (
+        MeetingAvailability.objects.filter(proposal=meeting_proposal, user=other_user, availability_level=0).count()
+        == slot_count
+    )

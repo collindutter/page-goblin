@@ -4266,8 +4266,9 @@ class BookClubPoll(TimestampedModel):
     def schedule_closing_reminders(self, window: timedelta, *, dry_run: bool = False) -> list[User]:
         """Atomically reserve current-window reminders, rechecking after a concurrent extension.
 
-        Receipts deduplicate scheduling, not external delivery. Unexpected delivery exceptions
-        propagate after commit; other reminder types retain their existing delivery policy.
+        Receipts deduplicate scheduling, not external delivery. Delivery failures are logged
+        after commit without preventing later recipients' callbacks or undoing reservations;
+        other reminder types retain their existing delivery policy.
         """
         self._lock_current()
         now = timezone.now()
@@ -4289,7 +4290,9 @@ class BookClubPoll(TimestampedModel):
                     user=member,
                 )
                 context = {"poll": self, "book_club": self.book_club}
-                transaction.on_commit(partial(notify_user, member, NotificationType.POLL_CLOSING_SOON, context))
+                transaction.on_commit(
+                    partial(notify_user, member, NotificationType.POLL_CLOSING_SOON, context), robust=True
+                )
         return scheduled
 
     @transaction.atomic
@@ -5698,10 +5701,19 @@ class MeetingProposal(TimestampedModel):
         if level not in MeetingAvailability.AvailabilityLevel.values:
             msg = "Invalid availability level."
             raise ValidationError(msg)
-        for slot in slots:
-            MeetingAvailability.objects.update_or_create(
-                proposal=current, user=user, datetime=slot, defaults={"availability_level": level}
-            )
+        selected_slots = set(slots)
+        existing = list(MeetingAvailability.objects.filter(proposal=current, user=user, datetime__in=selected_slots))
+        existing_slots = {availability.datetime for availability in existing}
+        for availability in existing:
+            availability.availability_level = level
+        if existing:
+            MeetingAvailability.objects.bulk_update(existing, ["availability_level"])
+        new_records = [
+            MeetingAvailability(proposal=current, user=user, datetime=slot, availability_level=level)
+            for slot in selected_slots - existing_slots
+        ]
+        if new_records:
+            MeetingAvailability.objects.bulk_create(new_records)
 
     def is_accepting_availability(self) -> bool:
         """Check if the proposal is still accepting availability responses.

@@ -1,6 +1,7 @@
 """Shared test fixtures for smoke tests."""
 
 from datetime import time, timedelta
+from uuid import UUID
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -11,6 +12,7 @@ from core.models import (
     Book,
     BookClub,
     BookClubConfiguration,
+    BookClubCurrentBookHistory,
     BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
@@ -221,3 +223,24 @@ def rotation(db, book_club, user, book_club_config):
 def async_client():
     """Async client for testing async views (SSE streams)."""
     return AsyncClient()
+
+
+@pytest.fixture(params=["distinct_set_at", "equal_set_at"])
+def repeated_reading_history(request, user, book_club, book):
+    """Two periods for one book; date wins over UUID, then higher UUID breaks equal-date ties."""
+    now = timezone.now()
+    older = BookClubCurrentBookHistory.objects.create(
+        id=UUID(int=2), book_club=book_club, book=book, set_by_user=user, closed_at=now - timedelta(days=8)
+    )
+    tied = request.param == "equal_set_at"
+    latest = BookClubCurrentBookHistory.objects.create(
+        id=UUID(int=3 if tied else 1),
+        book_club=book_club,
+        book=book,
+        set_by_user=user,
+        closed_at=now - timedelta(days=1),
+    )
+    BookClubCurrentBookHistory.objects.filter(pk=older.pk).update(set_at=now - timedelta(days=3 if tied else 10))
+    BookClubCurrentBookHistory.objects.filter(pk=latest.pk).update(set_at=now - timedelta(days=3))
+    latest.refresh_from_db()
+    return latest

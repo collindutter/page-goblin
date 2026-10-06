@@ -182,3 +182,14 @@ def test_upcoming_meeting_rating_but_not_progress(user, book_club, book, upcomin
         )
     resolved = BookClubRating.objects.inspect_for_agent(book_club, user, book_id=book.pk)["books"][0]
     assert resolved["can_rate"] is True
+
+
+def test_reading_manager_selects_latest_same_book_period(user, book_club, book, repeated_reading_history):
+    """Deduplication retains the newest period's ID and both timestamps, including UUID ties."""
+    result = BookClubRating.objects.inspect_for_agent(book_club, user)
+    assert len(result["books"]) == 1
+    entry = result["books"][0]
+    assert entry["book_id"] == str(book.pk)
+    assert entry["history_entry_id"] == str(repeated_reading_history.pk)
+    assert entry["set_at"] == repeated_reading_history.set_at.isoformat()
+    assert entry["closed_at"] == repeated_reading_history.closed_at.isoformat()

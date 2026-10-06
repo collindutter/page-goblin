@@ -475,3 +475,18 @@ async def test_catalog_failure_recovery_and_empty_matches(user, book_club, clien
             assert recovered.structured_content["next_offset"] is None
     assert len(calls) == 2
     assert await Book.objects.acount() == 0
+
+
+async def test_mcp_reading_selects_latest_same_book_period(
+    user, book_club, book, repeated_reading_history, client_mode
+):
+    """Both real MCP modes preserve latest-period timestamps and deterministic UUID tie-breaking."""
+    async with Client(create_server(lambda: token_for(user.pk, book_club.pk)), mode=client_mode) as client:
+        result = await client.call_tool("inspect_reading_history", {"club_id": str(book_club.pk)})
+    assert not result.is_error, result.content
+    assert len(result.structured_content["books"]) == 1
+    entry = result.structured_content["books"][0]
+    assert entry["book_id"] == str(book.pk)
+    assert entry["history_entry_id"] == str(repeated_reading_history.pk)
+    assert entry["set_at"] == repeated_reading_history.set_at.isoformat()
+    assert entry["closed_at"] == repeated_reading_history.closed_at.isoformat()

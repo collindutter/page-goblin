@@ -19,6 +19,7 @@ from datastar_py.django import ServerSentEventGenerator as SSE
 from datastar_py.django import datastar_response, read_signals
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
@@ -814,8 +815,8 @@ def meeting_proposal_availability_update_view(
             context,
         )
 
-    except ValueError as e:
-        # Client validation error (e.g., no valid datetimes) - log as warning, not error
+    except (ValueError, ValidationError) as e:
+        # Invalid input or a deadline/member guard rejected under the shared write locks.
         logger.warning("Invalid availability request: %s", e)
         return JsonResponse({"error": str(e)}, status=400)
     except (json.JSONDecodeError, KeyError) as e:
