@@ -24,8 +24,6 @@ class PollCommand(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
     operation: Literal[
         "create",
-        "create_and_open",
-        "extend_deadline",
         "update",
         "duplicate",
         "add_option",
@@ -57,8 +55,6 @@ class PollCommand(BaseModel):
 
     _required: ClassVar[dict[str, set[str]]] = {
         "create": {"title", "voting_type", "poll_opens_at", "poll_closes_at", "timezone"},
-        "create_and_open": {"title", "voting_type", "poll_opens_at", "poll_closes_at", "timezone", "books"},
-        "extend_deadline": {"poll_id", "poll_closes_at", "timezone"},
         "update": {"poll_id", "title", "voting_type", "poll_opens_at", "poll_closes_at", "timezone"},
         "duplicate": {"poll_id", "title", "poll_opens_at", "poll_closes_at", "timezone"},
         "add_option": {"poll_id", "book"},
@@ -72,7 +68,7 @@ class PollCommand(BaseModel):
     def validate_operation_fields(self) -> Self:
         """Reject irrelevant fields, missing data, duplicate IDs and invalid local offsets."""
         required = self._required.get(self.operation, {"poll_id"})
-        allowed = required | {"operation"} | ({"books"} if self.operation in {"create", "create_and_open"} else set())
+        allowed = required | {"operation"} | ({"books"} if self.operation == "create" else set())
         if self.model_fields_set - allowed:
             msg = "Remove fields that do not apply to this operation."
             raise ValueError(msg)
@@ -90,9 +86,6 @@ class PollCommand(BaseModel):
                 raise ValueError(msg)
         if any(member_id <= 0 for member_id in self.member_ids):
             msg = "Member IDs must be positive."
-            raise ValueError(msg)
-        if self.operation == "create_and_open" and not self.books:
-            msg = "Opening requires at least one initial nomination."
             raise ValueError(msg)
         self._validate_zone()
         return self

@@ -18,7 +18,6 @@ from actstream import action
 from actstream.models import Action
 from calendar_link import CalendarEvent, CalendarGenerator
 from django.contrib.auth.models import AbstractUser, Group
-from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
@@ -31,7 +30,6 @@ from core.meeting_management import MeetingManagementMixin
 from core.notifications import NotificationType, notify_book_club, notify_user
 from core.notifications.models import SentReminderRecord
 from core.poll_management import PollManagementMixin
-from core.reading_management import ReadingManagementMixin
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 
 if TYPE_CHECKING:
@@ -583,27 +581,6 @@ class BookClub(TimestampedModel):
             "club": club.name,
             "current_book": {"id": str(book.pk), "title": book.title, "author": book.author} if book else None,
             "can_manage": bool(membership and (membership.is_admin or membership.is_manager)),
-            "polls": [
-                {"poll_id": str(poll.pk), "status": poll.effective_status(), "persisted_status": poll.status}
-                for poll in club.polls.order_by("-poll_closes_at", "pk")[:10]
-                if poll.effective_status() != BookClubPoll.Status.DRAFT
-                or (
-                    membership
-                    and membership.role
-                    and membership.role.book_club_id == club.pk
-                    and membership.can_manage_polls
-                    and (membership.is_admin or membership.is_manager)
-                )
-                or poll.is_poll_suggester(actor)
-            ],
-            "proposals": [
-                {
-                    "proposal_id": str(proposal.pk),
-                    "status": proposal.effective_status(),
-                    "persisted_status": proposal.status,
-                }
-                for proposal in club.meeting_proposals.order_by("-created_at", "pk")[:10]
-            ],
         }
 
     def get_members_data(self) -> list[dict]:
@@ -674,18 +651,6 @@ class BookClub(TimestampedModel):
             book=book,
             closed_at__gte=grace_cutoff,
         ).exists()
-
-    def are_ratings_visible_to_user(self, book: Book, user: User) -> bool:
-        """Require a numeric own rating before early disclosure; progress alone never unlocks ratings."""
-        config = self.get_configuration()
-        if config is None:
-            return True
-        if not config.show_ratings_before_closed:
-            return config.are_ratings_visible_for_book(book)
-        return (
-            not self.can_rate_book(book)
-            or self.ratings.filter(book=book, rated_by_user=user, rating__isnull=False).exists()
-        )
 
     def get_book_pending_rating_closure(self) -> Book | None:
         """Get the book whose ratings will close when a new current book is set.
@@ -3700,15 +3665,56 @@ class Book(models.Model):
 class BookClubPollQuerySet(models.QuerySet):
     """Custom QuerySet for BookClubPoll."""
 
-    def process_status_transitions(self, *, dry_run: bool = False, now: datetime | None = None) -> dict[str, int]:
-        """Catch up through the same locked transition used by scheduler commands."""
-        counts = {"active": 0, "cancelled": 0, "closed": 0}
-        now = now or timezone.now()
-        for poll in self.filter(status__in=[BookClubPoll.Status.DRAFT, BookClubPoll.Status.ACTIVE]):
-            changed = poll.process_status_transition(now, dry_run=dry_run)
-            if changed:
-                counts[changed] += 1
-        return counts
+    def process_status_transitions(self) -> None:
+        """Process poll status transitions based on current time.
+
+        Updates poll statuses from DRAFT to ACTIVE/CANCELLED and ACTIVE to CLOSED.
+        Auto-cancels polls that reached their start time with no options.
+        Sends notifications for status changes (with deduplication).
+        """
+        now = timezone.now()
+
+        # Check DRAFT polls that should transition
+        draft_polls = self.filter(status=BookClubPoll.Status.DRAFT, poll_opens_at__lte=now)
+        for poll in draft_polls:
+            if not poll.options.exists():
+                # Auto-cancel polls with no options
+                poll.auto_cancel()
+            else:
+                # Transition to ACTIVE and notify members
+                poll.status = BookClubPoll.Status.ACTIVE
+                poll.save(update_fields=["status"])
+
+                # Send POLL_OPEN_FOR_VOTING if not already sent
+                if not SentReminderRecord.objects.has_been_sent(poll, "poll_opened", user=None):
+                    context = {"poll": poll, "book_club": poll.book_club}
+                    transaction.on_commit(
+                        partial(notify_book_club, poll.book_club, NotificationType.POLL_OPEN_FOR_VOTING, context),
+                        robust=True,
+                    )
+                    SentReminderRecord.objects.record_sent(poll, "poll_opened", user=None)
+
+        # Check ACTIVE polls that have no options (edge case from migration or manual status changes)
+        active_polls = self.filter(status=BookClubPoll.Status.ACTIVE)
+        for poll in active_polls:
+            if not poll.options.exists():
+                # Auto-cancel ACTIVE polls with no options
+                poll.auto_cancel()
+
+        # Close ACTIVE polls that reached their end time and send notifications
+        polls_to_close = self.filter(status=BookClubPoll.Status.ACTIVE, poll_closes_at__lte=now)
+        for poll in polls_to_close:
+            poll.status = BookClubPoll.Status.CLOSED
+            poll.save(update_fields=["status"])
+
+            # Send POLL_RESULTS_AVAILABLE if not already sent
+            if not SentReminderRecord.objects.has_been_sent(poll, "poll_closed", user=None):
+                context = {"poll": poll, "book_club": poll.book_club}
+                transaction.on_commit(
+                    partial(notify_book_club, poll.book_club, NotificationType.POLL_RESULTS_AVAILABLE, context),
+                    robust=True,
+                )
+                SentReminderRecord.objects.record_sent(poll, "poll_closed", user=None)
 
     def active(self) -> Self:
         """Filter to active polls (currently open for voting).
@@ -4230,102 +4236,29 @@ class BookClubPoll(TimestampedModel):
         """
         return timezone.now() >= self.poll_opens_at or self.status == self.Status.ACTIVE
 
-    def effective_status(self, now: datetime | None = None) -> str:
-        """Project overdue state without persisting or notifying; the closing boundary is exclusive."""
-        now = now or timezone.now()
-        if self.status not in (self.Status.DRAFT, self.Status.ACTIVE):
-            return self.status
-        if self.status == self.Status.ACTIVE or now >= min(self.poll_opens_at, self.poll_closes_at):
-            if not self.options.exists():
-                return self.Status.CANCELLED
-            if now >= self.poll_closes_at:
-                return self.Status.CLOSED
-            return self.Status.ACTIVE
-        return self.Status.DRAFT
-
-    def _lock_current(self) -> None:
-        # All management writes lock club before resource, including scheduler catch-up.
-        BookClub.objects.select_for_update().get(pk=self.book_club_id)
-        current = BookClubPoll.objects.select_for_update().get(pk=self.pk)
-        self.status = current.status
-        self.poll_opens_at = current.poll_opens_at
-        self.poll_closes_at = current.poll_closes_at
-
-    def _notify_transition(self, kind: NotificationType, receipt: str) -> None:
-        if not SentReminderRecord.objects.has_been_sent(self, receipt, user=None):
-            context = {"poll": self, "book_club": self.book_club}
-            transaction.on_commit(partial(notify_book_club, self.book_club, kind, context), robust=True)
-            SentReminderRecord.objects.create(
-                content_type=ContentType.objects.get_for_model(self),
-                object_id=self.pk,
-                notification_type=receipt,
-                user=None,
-            )
-
-    @transaction.atomic
-    def schedule_closing_reminders(self, window: timedelta, *, dry_run: bool = False) -> list[User]:
-        """Atomically reserve current-window reminders, rechecking after a concurrent extension.
-
-        Receipts deduplicate scheduling, not external delivery. Delivery failures are logged
-        after commit without preventing later recipients' callbacks or undoing reservations;
-        other reminder types retain their existing delivery policy.
-        """
-        self._lock_current()
-        now = timezone.now()
-        if self.status != self.Status.ACTIVE or not now < self.poll_closes_at <= now + window:
-            return []
-        non_voters = self.book_club.members.filter(is_active=True).exclude(pk__in=self.votes.values("user_id"))
-        scheduled = []
-        for member in non_voters:
-            if not self.book_club.can_user_vote(member)[0]:
-                continue
-            if SentReminderRecord.objects.has_been_sent(self, "poll_closing_soon", member):
-                continue
-            scheduled.append(member)
-            if not dry_run:
-                SentReminderRecord.objects.create(
-                    content_type=ContentType.objects.get_for_model(self),
-                    object_id=self.pk,
-                    notification_type="poll_closing_soon",
-                    user=member,
-                )
-                context = {"poll": self, "book_club": self.book_club}
-                transaction.on_commit(
-                    partial(notify_user, member, NotificationType.POLL_CLOSING_SOON, context), robust=True
-                )
-        return scheduled
-
-    @transaction.atomic
-    def process_status_transition(self, now: datetime, *, dry_run: bool = False) -> str | None:
-        """Persist one effective transition under locks; lagged drafts never send a false opening."""
-        self._lock_current()
-        effective = self.effective_status(now)
-        if effective == self.status:
-            return None
-        if not dry_run:
-            if effective == self.Status.CANCELLED:
-                self.auto_cancel()
-            else:
-                self.status = effective
-                self.save(update_fields=["status"])
-                if effective == self.Status.ACTIVE:
-                    self._notify_transition(NotificationType.POLL_OPEN_FOR_VOTING, "poll_opened")
-                else:
-                    self._notify_transition(NotificationType.POLL_RESULTS_AVAILABLE, "poll_closed")
-        return effective
-
     def is_accepting_suggestions(self) -> bool:
-        """Accept suggestions only for an unexpired draft before its opening boundary."""
-        now = timezone.now()
-        return self.status == self.Status.DRAFT and now < min(self.poll_opens_at, self.poll_closes_at)
+        """Check if the poll is in the suggestion phase (before voting opens).
+
+        Returns:
+            True if suggestions can be added (before poll_opens_at AND poll not opened early), False otherwise.
+        """
+        return timezone.now() < self.poll_opens_at and self.status != self.Status.ACTIVE
 
     def is_active(self) -> bool:
-        """Whether voting is effectively open, even before persisted scheduler catch-up."""
-        return self.effective_status() == self.Status.ACTIVE
+        """Check if the poll is currently active (open for voting).
+
+        Returns:
+            True if the poll is open for voting (between poll_opens_at and poll_closes_at), False otherwise.
+        """
+        return self.status == self.Status.ACTIVE
 
     def is_closed(self) -> bool:
-        """Whether the poll is effectively closed or cancelled."""
-        return self.effective_status() in (self.Status.CLOSED, self.Status.CANCELLED)
+        """Check if the poll has closed.
+
+        Returns:
+            True if the poll has closed, False otherwise.
+        """
+        return self.status in (self.Status.CLOSED, self.Status.CANCELLED)
 
     def is_canceled(self) -> bool:
         """Check if the poll has been canceled.
@@ -4376,7 +4309,6 @@ class BookClubPoll(TimestampedModel):
             return True
         return False
 
-    @transaction.atomic
     def cancel_poll(self, canceled_by_user: User) -> None:
         """Cancel the poll manually (admin action).
 
@@ -4390,11 +4322,6 @@ class BookClubPoll(TimestampedModel):
         Raises:
             ValueError: If the poll is already CLOSED or CANCELLED.
         """
-        self._lock_current()
-        if timezone.now() >= self.poll_closes_at:
-            msg = "Cannot change an expired poll."
-            raise ValueError(msg)
-
         if self.status in (self.Status.CLOSED, self.Status.CANCELLED):
             msg = f"Cannot cancel poll with status {self.status}"
             raise ValueError(msg)
@@ -4410,7 +4337,6 @@ class BookClubPoll(TimestampedModel):
             action_object=self.book_club,
         )
 
-    @transaction.atomic
     def close_poll_early(self, closed_by_user: User) -> None:
         """Close an active poll early (admin action).
 
@@ -4424,11 +4350,6 @@ class BookClubPoll(TimestampedModel):
         Raises:
             ValueError: If the poll is not ACTIVE or has no votes.
         """
-        self._lock_current()
-        if timezone.now() >= self.poll_closes_at:
-            msg = "Cannot change an expired poll."
-            raise ValueError(msg)
-
         if self.status != self.Status.ACTIVE:
             msg = f"Cannot close poll early with status {self.status}. Poll must be ACTIVE."
             raise ValueError(msg)
@@ -4440,7 +4361,12 @@ class BookClubPoll(TimestampedModel):
         self.status = self.Status.CLOSED
         self.save(update_fields=["status"])
 
-        self._notify_transition(NotificationType.POLL_RESULTS_AVAILABLE, "poll_closed")
+        # Notify all book club members that results are available
+        context = {"poll": self, "book_club": self.book_club}
+        transaction.on_commit(
+            partial(notify_book_club, self.book_club, NotificationType.POLL_RESULTS_AVAILABLE, context),
+            robust=True,
+        )
 
         # Log activity
         action.send(
@@ -4450,7 +4376,6 @@ class BookClubPoll(TimestampedModel):
             action_object=self.book_club,
         )
 
-    @transaction.atomic
     def open_poll_early(self, opened_by_user: User) -> None:
         """Open a draft poll early (admin action).
 
@@ -4464,11 +4389,6 @@ class BookClubPoll(TimestampedModel):
         Raises:
             ValueError: If the poll is not DRAFT or has no options.
         """
-        self._lock_current()
-        if timezone.now() >= self.poll_closes_at:
-            msg = "Cannot change an expired poll."
-            raise ValueError(msg)
-
         if self.status != self.Status.DRAFT:
             msg = f"Cannot open poll early with status {self.status}. Poll must be DRAFT."
             raise ValueError(msg)
@@ -4480,7 +4400,14 @@ class BookClubPoll(TimestampedModel):
         self.status = self.Status.ACTIVE
         self.save(update_fields=["status"])
 
-        self._notify_transition(NotificationType.POLL_OPEN_FOR_VOTING, "poll_opened")
+        # Notify all book club members that voting has started
+        context = {"poll": self, "book_club": self.book_club}
+        if not SentReminderRecord.objects.has_been_sent(self, "poll_opened", user=None):
+            transaction.on_commit(
+                partial(notify_book_club, self.book_club, NotificationType.POLL_OPEN_FOR_VOTING, context),
+                robust=True,
+            )
+            SentReminderRecord.objects.record_sent(self, "poll_opened", user=None)
 
         # Log activity
         action.send(
@@ -5105,7 +5032,6 @@ class BookClubPollOption(models.Model):
 class BookClubPollVoteManager(models.Manager["BookClubPollVote"]):
     """Custom manager for BookClubPollVote model."""
 
-    @transaction.atomic
     def create_vote(
         self,
         poll: BookClubPoll,
@@ -5125,11 +5051,6 @@ class BookClubPollVoteManager(models.Manager["BookClubPollVote"]):
         Raises:
             ValueError: If the poll is closed or option IDs are invalid.
         """
-        BookClub.objects.select_for_update().get(pk=poll.book_club_id)
-        poll = BookClubPoll.objects.select_for_update().get(pk=poll.pk)
-        if not User.objects.filter(pk=user.pk, is_active=True).exists() or not poll.book_club.is_member(user):
-            msg = "An active club member is required to vote."
-            raise ValueError(msg)
         if not poll.is_active():
             msg = "Cannot vote on a closed poll"
             raise ValueError(msg)
@@ -5332,15 +5253,15 @@ class Meeting(models.Model):
 class MeetingProposalQuerySet(models.QuerySet):
     """Custom QuerySet for MeetingProposal."""
 
-    def process_status_transitions(self, *, dry_run: bool = False, now: datetime | None = None) -> int:
-        """Close expired open/draft proposals through a shared locked transition."""
-        now = now or timezone.now()
-        return sum(
-            proposal.process_status_transition(now, dry_run=dry_run)
-            for proposal in self.filter(
-                status__in=[MeetingProposal.Status.DRAFT, MeetingProposal.Status.OPEN], closes_at__lte=now
-            )
-        )
+    def process_status_transitions(self) -> None:
+        """Process proposal status transitions based on current time.
+
+        Updates proposal statuses from OPEN to CLOSED when closes_at has passed.
+        """
+        now = timezone.now()
+
+        # Close OPEN proposals that reached their closes_at time
+        self.filter(status=MeetingProposal.Status.OPEN, closes_at__lte=now).update(status=MeetingProposal.Status.CLOSED)
 
 
 class MeetingProposalManager(models.Manager["MeetingProposal"]):
@@ -5657,64 +5578,6 @@ class MeetingProposal(TimestampedModel):
 
         return summary
 
-    def effective_status(self, now: datetime | None = None) -> str:
-        """Project expired draft/open proposals as closed without side effects."""
-        if self.status in (self.Status.DRAFT, self.Status.OPEN) and (now or timezone.now()) >= self.closes_at:
-            return self.Status.CLOSED
-        return self.status
-
-    @transaction.atomic
-    def process_status_transition(self, now: datetime, *, dry_run: bool = False) -> bool:
-        """Recheck expiry under club/resource locks, notifying only after a successful commit."""
-        BookClub.objects.select_for_update().get(pk=self.book_club_id)
-        current = MeetingProposal.objects.select_for_update().get(pk=self.pk)
-        if current.effective_status(now) == current.status:
-            return False
-        if not dry_run:
-            current.status = self.Status.CLOSED
-            current.save(update_fields=["status", "updated_at"])
-            if not SentReminderRecord.objects.has_been_sent(current, "proposal_closed", user=None):
-                context = {"proposal": current, "book_club": current.book_club}
-                transaction.on_commit(
-                    partial(notify_book_club, current.book_club, NotificationType.MEETING_PROPOSAL_CLOSED, context),
-                    robust=True,
-                )
-                SentReminderRecord.objects.create(
-                    content_type=ContentType.objects.get_for_model(current),
-                    object_id=current.pk,
-                    notification_type="proposal_closed",
-                    user=None,
-                )
-        return True
-
-    @transaction.atomic
-    def set_availability(self, user: User, slots: Iterable[datetime], level: int) -> None:
-        """Update only this active member's slots, rechecking the deadline under shared locks."""
-        BookClub.objects.select_for_update().get(pk=self.book_club_id)
-        current = MeetingProposal.objects.select_for_update().get(pk=self.pk)
-        if not User.objects.filter(pk=user.pk, is_active=True).exists() or not current.book_club.is_member(user):
-            msg = "An active club member is required."
-            raise ValidationError(msg)
-        if not current.is_accepting_availability():
-            msg = "This proposal no longer accepts availability."
-            raise ValidationError(msg)
-        if level not in MeetingAvailability.AvailabilityLevel.values:
-            msg = "Invalid availability level."
-            raise ValidationError(msg)
-        selected_slots = set(slots)
-        existing = list(MeetingAvailability.objects.filter(proposal=current, user=user, datetime__in=selected_slots))
-        existing_slots = {availability.datetime for availability in existing}
-        for availability in existing:
-            availability.availability_level = level
-        if existing:
-            MeetingAvailability.objects.bulk_update(existing, ["availability_level"])
-        new_records = [
-            MeetingAvailability(proposal=current, user=user, datetime=slot, availability_level=level)
-            for slot in selected_slots - existing_slots
-        ]
-        if new_records:
-            MeetingAvailability.objects.bulk_create(new_records)
-
     def is_accepting_availability(self) -> bool:
         """Check if the proposal is still accepting availability responses.
 
@@ -5770,7 +5633,7 @@ class MeetingAvailability(models.Model):
         return f"{self.user.username} - {self.get_availability_level_display()} at {self.datetime}"
 
 
-class BookClubRatingManager(ReadingManagementMixin, models.Manager["BookClubRating"]):
+class BookClubRatingManager(models.Manager["BookClubRating"]):
     """Custom manager for BookClubRating."""
 
     def create_or_update_rating(
@@ -7190,7 +7053,7 @@ class ManagementAction(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE)
     request_key = models.CharField(max_length=512)
-    kind = models.CharField(max_length=12, choices=[("poll", "Poll"), ("meeting", "Meeting"), ("reading", "Reading")])
+    kind = models.CharField(max_length=12, choices=[("poll", "Poll"), ("meeting", "Meeting")])
     payload = models.JSONField()
     result = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)

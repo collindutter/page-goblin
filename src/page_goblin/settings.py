@@ -21,8 +21,6 @@ import environ
 import sentry_sdk
 from django.forms.renderers import TemplatesSetting
 
-from mcp_auth.telemetry import scrub_auth_event
-
 # https://github.com/typeddjango/django-stubs/tree/master/ext
 django_stubs_ext.monkeypatch()
 
@@ -65,9 +63,9 @@ env = environ.Env(
     POSTHOG_HOST=(str, "https://t.pagegoblin.club"),
     POSTHOG_DISABLED=(bool, False),
     MCP_WRITES_ENABLED=(bool, False),
-    MCP_RESOURCE_URL=(str, ""),
-    MCP_OAUTH_ISSUER=(str, ""),
-    MCP_OAUTH_PRIVATE_KEY=(str, ""),
+    MCP_BEARER_TOKEN=(str, ""),
+    MCP_USERNAME=(str, ""),
+    MCP_CLUB_ID=(str, ""),
     MCP_ALLOWED_ORIGINS=(list, []),
 )
 
@@ -100,16 +98,9 @@ ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
 MCP_WRITES_ENABLED = env("MCP_WRITES_ENABLED")
-MCP_RESOURCE_URL = env("MCP_RESOURCE_URL")
-MCP_OAUTH_ISSUER = env("MCP_OAUTH_ISSUER")
-IDP_OIDC_PRIVATE_KEY = env.str("MCP_OAUTH_PRIVATE_KEY").replace("\\n", "\n")
-IDP_OIDC_ADAPTER = "mcp_auth.adapter.MCPOIDCAdapter"
-IDP_OIDC_ACCESS_TOKEN_EXPIRES_IN = 15 * 60
-IDP_OIDC_REFRESH_TOKEN_EXPIRES_IN = 60 * 60 * 24 * 30
-IDP_OIDC_ROTATE_REFRESH_TOKEN = True
-IDP_OIDC_AUTH_METHODS = ["none"]
-IDP_OIDC_DCR_ENABLED = False
-IDP_OIDC_CIMD_ENABLED = False
+MCP_BEARER_TOKEN = env("MCP_BEARER_TOKEN")
+MCP_USERNAME = env("MCP_USERNAME")
+MCP_CLUB_ID = env("MCP_CLUB_ID")
 MCP_ALLOWED_ORIGINS = env("MCP_ALLOWED_ORIGINS")
 
 # Demo session settings
@@ -148,7 +139,6 @@ INSTALLED_APPS = [
     "allauth.account",
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
-    "allauth.idp.oidc",
     "django_watchfiles",
     "widget_tweaks",
     "django_cotton",
@@ -169,7 +159,6 @@ INSTALLED_APPS = [
     # 1p
     "core",
     "demo",
-    "mcp_auth",
     # dev
     "debug_toolbar",
 ]
@@ -501,8 +490,6 @@ APP_VERSION = _get_app_version()
 
 # Sentry error tracking
 sentry_sdk.init(
-    before_send=scrub_auth_event,
-    before_send_transaction=scrub_auth_event,
     dsn=env("SENTRY_DSN"),  # pyright: ignore[reportArgumentType]
     environment="development" if DEBUG else "production",
     # Add data like request headers and IP for users,

@@ -40,12 +40,6 @@
                        class="tab whitespace-nowrap {% if request.path == connections_url_ %}tab-active{% endif %}"
                        href="{{ connections_url_ }}">Third-Party Accounts</a>
                 {% endif %}
-                {% if not user.is_demo %}
-                    {% url 'mcp_auth:connected_apps' as connected_apps_url_ %}
-                    <a role="tab"
-                       class="tab whitespace-nowrap {% if request.path == connected_apps_url_ %}tab-active{% endif %}"
-                       href="{{ connected_apps_url_ }}">Connected apps</a>
-                {% endif %}
                 {% url 'mfa_index' as mfa_index_url_ %}
                 {% if mfa_index_url_ %}
                     <a role="tab"

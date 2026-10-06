@@ -1103,7 +1103,17 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     # Check if this book can be rated (current book, has meeting, or recently current)
     is_ratable = book_club.can_rate_book(book)
 
-    ratings_visible = book_club.are_ratings_visible_to_user(book, request.user)  # type: ignore[arg-type]
+    # Check configuration-based visibility (book closed or meeting occurred)
+    config = book_club.get_configuration()
+    config_allows_visibility = config.are_ratings_visible_for_book(book) if config else True
+
+    # Determine if ratings are visible based on configuration and user status
+    # - If config allows (book closed or meeting occurred), show ratings
+    # - If show_ratings_before_closed is enabled AND user has rated, show ratings
+    # - Otherwise hide ratings
+    ratings_visible = config_allows_visibility or (
+        config and config.show_ratings_before_closed and (user_has_rated or not is_ratable)
+    )
 
     if ratings_visible:
         visible_all_ratings = all_ratings

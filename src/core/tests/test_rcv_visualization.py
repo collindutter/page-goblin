@@ -873,7 +873,7 @@ class TestWinnerRationale:
 class TestOptionStatsStandardPoll:
     """Tests that single-choice (standard) polls are unaffected by the RCV table changes."""
 
-    def test_standard_poll_option_stats_unaffected(self, client, user, other_user, book_club, other_membership):
+    def test_standard_poll_option_stats_unaffected(self, client, user, other_user, book_club):
         """Standard polls keep their existing sort order and get no RCV-only fields.
 
         The higher-vote option here (option_y, 2 votes) deliberately has the HIGHER

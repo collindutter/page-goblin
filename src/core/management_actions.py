@@ -13,9 +13,8 @@ from django.utils import timezone
 from core import models as domain
 from core.meeting_commands import MeetingCommand
 from core.poll_commands import PollCommand
-from core.reading_commands import ReadingCommand
 
-ActionKind = Literal["poll", "meeting", "reading"]
+ActionKind = Literal["poll", "meeting"]
 MAX_PAYLOAD_BYTES = 16_384
 MAX_REQUEST_KEY_LENGTH = 512
 
@@ -33,10 +32,6 @@ def _execute(kind: str, payload: dict, user: domain.User, book_club: domain.Book
         return domain.BookClubPoll.objects.execute_agent_change(book_club, user, PollCommand.model_validate(payload))
     if kind == "meeting":
         return domain.Meeting.objects.execute_agent_change(book_club, user, MeetingCommand.model_validate(payload))
-    if kind == "reading":
-        return domain.BookClubRating.objects.execute_agent_change(
-            book_club, user, ReadingCommand.model_validate(payload)
-        )
     msg = "Unknown change type."
     raise ValidationError(msg)
 
@@ -47,7 +42,7 @@ class ManagementActionManager(models.Manager["domain.ManagementAction"]):
     @staticmethod
     def _require_member(user: domain.User, book_club: domain.BookClub) -> None:
         if not settings.MCP_WRITES_ENABLED:
-            msg = "MCP changes are disabled."
+            msg = "Poll and meeting changes are disabled."
             raise ValidationError(msg)
         if not domain.User.objects.filter(
             pk=user.pk, is_active=True, is_demo=False
@@ -67,11 +62,10 @@ class ManagementActionManager(models.Manager["domain.ManagementAction"]):
             msg = "A bounded request key is required."
             raise ValidationError(msg)
         kind, payload = change.kind, change.payload
-        if kind not in ("poll", "meeting", "reading"):
+        if kind not in ("poll", "meeting"):
             msg = "Unknown change type."
             raise ValidationError(msg)
-        command_type = {"poll": PollCommand, "meeting": MeetingCommand, "reading": ReadingCommand}[kind]
-        command = command_type.model_validate(payload)
+        command = PollCommand.model_validate(payload) if kind == "poll" else MeetingCommand.model_validate(payload)
         if len(command.model_dump_json().encode()) > MAX_PAYLOAD_BYTES:
             msg = "This change is too large. Split it into smaller requests."
             raise ValidationError(msg)

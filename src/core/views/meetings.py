@@ -19,7 +19,6 @@ from datastar_py.django import ServerSentEventGenerator as SSE
 from datastar_py.django import datastar_response, read_signals
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
@@ -418,7 +417,7 @@ def meeting_proposal_manage_view(request: HttpRequest, book_club_id: UUID, propo
         return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
 
     # Only allow managing DRAFT or OPEN proposals
-    if proposal.effective_status() not in [MeetingProposal.Status.DRAFT, MeetingProposal.Status.OPEN]:
+    if proposal.status not in [MeetingProposal.Status.DRAFT, MeetingProposal.Status.OPEN]:
         messages.error(request, "Cannot manage proposals that are scheduled or canceled.")
         return redirect("meeting_proposal_detail", book_club_id=book_club.id, proposal_id=proposal.id)
 
@@ -694,7 +693,37 @@ def _bulk_update_availabilities(
         datetimes: List of datetime objects to update.
         availability_level: The availability level to set.
     """
-    proposal.set_availability(user, datetimes, availability_level)
+    # Fetch existing records in one query
+    existing_availabilities = MeetingAvailability.objects.filter(
+        proposal=proposal,
+        user=user,
+        datetime__in=datetimes,
+    )
+
+    # Update existing records
+    existing_datetimes = set()
+    records_to_update = []
+    for avail in existing_availabilities:
+        avail.availability_level = availability_level
+        records_to_update.append(avail)
+        existing_datetimes.add(avail.datetime)
+
+    if records_to_update:
+        MeetingAvailability.objects.bulk_update(records_to_update, ["availability_level"])
+
+    # Create new records for datetimes that don't exist yet
+    new_datetimes = [dt for dt in datetimes if dt not in existing_datetimes]
+    if new_datetimes:
+        new_records = [
+            MeetingAvailability(
+                proposal=proposal,
+                user=user,
+                datetime=dt,
+                availability_level=availability_level,
+            )
+            for dt in new_datetimes
+        ]
+        MeetingAvailability.objects.bulk_create(new_records)
 
 
 def _build_availability_grid_data(
@@ -815,8 +844,8 @@ def meeting_proposal_availability_update_view(
             context,
         )
 
-    except (ValueError, ValidationError) as e:
-        # Invalid input or a deadline/member guard rejected under the shared write locks.
+    except ValueError as e:
+        # Client validation error (e.g., no valid datetimes) - log as warning, not error
         logger.warning("Invalid availability request: %s", e)
         return JsonResponse({"error": str(e)}, status=400)
     except (json.JSONDecodeError, KeyError) as e:

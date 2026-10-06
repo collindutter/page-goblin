@@ -145,7 +145,7 @@ run = ["uv run pyright"]
 
 ## Migration Checker
 [tasks."check:migrations"]
-run = ["uv run python src/manage.py makemigrations core demo mcp_auth --check --dry-run"]
+run = ["uv run python src/manage.py makemigrations core demo --check --dry-run"]
 
 # Test
 [tasks.test]
