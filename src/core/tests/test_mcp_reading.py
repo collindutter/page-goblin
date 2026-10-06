@@ -10,9 +10,8 @@ from django.core.cache import cache
 from django.db import connection
 from django.utils import timezone
 from mcp import Client
-from mcp.server.auth.provider import AccessToken
 
-from core.mcp_server import READ_SCOPE, WRITE_SCOPE, create_server
+from core.mcp_server import create_server
 from core.models import (
     Book,
     BookClub,
@@ -24,19 +23,9 @@ from core.models import (
     Meeting,
 )
 from core.reading_commands import ReadingCommand, TitleSearch
+from core.tests.mcp_helpers import token_for
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.asyncio]
-
-
-def token_for(user_id, club_id):
-    """Inject transport identity while leaving authorization to production code."""
-    return AccessToken(
-        token="test",
-        subject=str(user_id),
-        client_id="reading-client",
-        scopes=[READ_SCOPE, WRITE_SCOPE],
-        claims={"club_ids": [str(club_id)]},
-    )
 
 
 @pytest.fixture(params=["auto", "legacy"])
@@ -138,10 +127,8 @@ async def test_configured_ten_point_scale_and_progress_first(user, book_club, bo
                 "manage_reading",
                 {
                     "club_id": str(book_club.pk),
-
-                        "command": {"operation": "progress", "book_id": str(book.pk), "progress": 0},
-                        "request_key": "start"
-                    ,
+                    "command": {"operation": "progress", "book_id": str(book.pk), "progress": 0},
+                    "request_key": "start",
                 },
             )
         ).is_error
@@ -410,9 +397,7 @@ async def test_catalog_external_failures_are_not_empty_success(user, book_club, 
 async def test_catalog_query_bounds(user, book_club, command, client_mode):
     """Invalid bounds fail schema validation before any external access."""
     async with Client(create_server(lambda: token_for(user.pk, book_club.pk)), mode=client_mode) as client:
-        assert (
-            await client.call_tool("search_titles", {"club_id": str(book_club.pk), "command": command})
-        ).is_error
+        assert (await client.call_tool("search_titles", {"club_id": str(book_club.pk), "command": command})).is_error
 
 
 @pytest.mark.parametrize("closed", [False, True])
@@ -459,9 +444,7 @@ async def test_progress_and_rating_retries_after_current_book_changes(
             await client.call_tool("manage_reading", {"club_id": str(book_club.pk), **arguments})
         ).structured_content == result.structured_content
         assert (
-            await client.call_tool(
-                "manage_reading", {"club_id": str(book_club.pk), **arguments, "request_key": "new"}
-            )
+            await client.call_tool("manage_reading", {"club_id": str(book_club.pk), **arguments, "request_key": "new"})
         ).is_error
     assert await ManagementAction.objects.acount() == 1
     rating = await BookClubRating.objects.aget()
