@@ -140,6 +140,18 @@ def test_authorize_refresh_revoke_lifecycle(flow):
     assert refresh(browser, app, payload["refresh_token"]).status_code == 400
 
 
+def test_revoked_grant_blocks_retained_tokens(flow):
+    """Revocation status is authoritative even when credential rows remain."""
+    browser, _, _, app = flow
+    payload, grant = mint(flow)
+    assert load_access_token(payload["access_token"]) is not None
+    Grant.objects.filter(pk=grant.pk).update(revoked_at=timezone.now())
+    assert Token.objects.filter(hash=get_adapter().hash_token(payload["access_token"])).exists()
+    assert Credential.objects.filter(grant=grant, kind=Token.Type.ACCESS_TOKEN).exists()
+    assert load_access_token(payload["access_token"]) is None
+    assert refresh(browser, app, payload["refresh_token"]).status_code == 400
+
+
 def test_refresh_replay_revokes_family(flow):
     """A consumed refresh hash remains evidence after allauth deletes its row."""
     browser, _, _, app = flow
