@@ -20,6 +20,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
 from mcp_auth.adapter import exact_redirect_allowed, is_mcp_client
@@ -39,6 +40,7 @@ def oauth_error(error: str, status: int = 400) -> JsonResponse:
     return response
 
 
+@method_decorator(sensitive_post_parameters(), name="dispatch")
 @method_decorator(csrf_exempt, name="dispatch")
 class ConfiguredProvider(View):
     """Missing secrets disable only the provider, never the normal website."""

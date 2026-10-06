@@ -21,6 +21,8 @@ import environ
 import sentry_sdk
 from django.forms.renderers import TemplatesSetting
 
+from mcp_auth.telemetry import scrub_auth_event
+
 # https://github.com/typeddjango/django-stubs/tree/master/ext
 django_stubs_ext.monkeypatch()
 
@@ -499,6 +501,8 @@ APP_VERSION = _get_app_version()
 
 # Sentry error tracking
 sentry_sdk.init(
+    before_send=scrub_auth_event,
+    before_send_transaction=scrub_auth_event,
     dsn=env("SENTRY_DSN"),  # pyright: ignore[reportArgumentType]
     environment="development" if DEBUG else "production",
     # Add data like request headers and IP for users,
