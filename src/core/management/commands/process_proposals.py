@@ -15,7 +15,6 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from core.models import MeetingProposal
-from core.notifications import NotificationType, notify_book_club
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
@@ -64,44 +63,7 @@ class Command(BaseCommand):
         Returns:
             Number of proposals closed.
         """
-        proposals_closed = 0
-
-        # Process OPEN proposals that should close
-        proposals_to_close = MeetingProposal.objects.filter(
-            status=MeetingProposal.Status.OPEN,
-            closes_at__lte=now,
-        ).select_related("book_club")
-
-        for proposal in proposals_to_close:
-            proposals_closed += 1
-            self._close_proposal(proposal, dry_run=dry_run)
-
-        return proposals_closed
-
-    def _close_proposal(self, proposal: MeetingProposal, *, dry_run: bool) -> None:
-        """Close a proposal.
-
-        Args:
-            proposal: The proposal to close.
-            dry_run: Whether this is a dry run.
-        """
-        if not dry_run:
-            proposal.status = MeetingProposal.Status.CLOSED
-            proposal.save(update_fields=["status"])
-
-            # Notify all book club members that availability collection has closed
-            context = {"proposal": proposal, "book_club": proposal.book_club}
-            notify_book_club(
-                proposal.book_club,
-                NotificationType.MEETING_PROPOSAL_CLOSED,
-                context,
-            )
-
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"{'Would close' if dry_run else 'Closed'} proposal {proposal.id} for {proposal.book_club.name}"
-            )
-        )
+        return MeetingProposal.objects.all().process_status_transitions(dry_run=dry_run, now=now)
 
     def _print_summary(self, *, dry_run: bool, closed: int) -> None:
         """Print summary of processed proposals.

@@ -11,11 +11,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import timedelta
+from functools import partial
 from typing import TYPE_CHECKING
 
 import posthog
 from allauth.account.signals import user_logged_in, user_signed_up
 from django.contrib.auth.models import Group
+from django.db import transaction
 from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
@@ -43,6 +45,7 @@ from core.permissions import (
 
 if TYPE_CHECKING:
     from typing import Any
+    from uuid import UUID
 
     from django.http import HttpRequest
 
@@ -362,12 +365,17 @@ def cleanup_global_rankings_on_club_delete(
 # scheduler might miss the notification window.
 
 
-def _send_immediate_suggestion_reminder(poll: BookClubPoll) -> None:
+def _send_immediate_suggestion_reminder(poll_id: UUID) -> None:
     """Send immediate suggestion closing reminder to eligible suggesters.
 
     Args:
-        poll: The poll to send reminders for.
+        poll_id: The committed poll to send reminders for.
     """
+    poll = BookClubPoll.objects.filter(pk=poll_id).first()
+    if poll is None or not poll.is_accepting_suggestions():
+        return
+    if not timedelta(0) < poll.poll_opens_at - timezone.now() <= timedelta(hours=1):
+        return
     config = poll.book_club.get_configuration()
 
     # Skip ADMIN_CONTROLLED polls - no reminders for regular members
@@ -391,29 +399,24 @@ def _send_immediate_suggestion_reminder(poll: BookClubPoll) -> None:
                 SentReminderRecord.objects.record_sent(poll, "suggestion_closing_soon", member)
 
 
-def _send_immediate_poll_reminder(poll: BookClubPoll) -> None:
-    """Send immediate poll closing reminder to eligible users.
-
-    Args:
-        poll: The poll to send reminders for.
-    """
-    # Get non-voters who haven't been notified
-    voters = poll.votes.values_list("user_id", flat=True)
-    non_voters = poll.book_club.members.exclude(id__in=voters)
-
-    for member in non_voters:
-        if not SentReminderRecord.objects.has_been_sent(poll, "poll_closing_soon", member):
-            context = {"poll": poll, "book_club": poll.book_club}
-            if notify_user(member, NotificationType.POLL_CLOSING_SOON, context):
-                SentReminderRecord.objects.record_sent(poll, "poll_closing_soon", member)
+def _send_immediate_poll_reminder(poll_id: UUID) -> None:
+    """Schedule closing reminders against the committed, locked current deadline."""
+    poll = BookClubPoll.objects.filter(pk=poll_id).first()
+    if poll:
+        poll.schedule_closing_reminders(timedelta(hours=1))
 
 
-def _send_immediate_proposal_reminder(proposal: MeetingProposal) -> None:
+def _send_immediate_proposal_reminder(proposal_id: UUID) -> None:
     """Send immediate proposal closing reminder to eligible users.
 
     Args:
-        proposal: The proposal to send reminders for.
+        proposal_id: The committed proposal to send reminders for.
     """
+    proposal = MeetingProposal.objects.filter(pk=proposal_id).first()
+    if proposal is None or not proposal.is_accepting_availability():
+        return
+    if not timedelta(0) < proposal.closes_at - timezone.now() <= timedelta(hours=1):
+        return
     # Get non-responders who haven't been notified
     responders = proposal.availabilities.values_list("user_id", flat=True).distinct()
     non_responders = proposal.book_club.members.exclude(id__in=responders)
@@ -425,12 +428,15 @@ def _send_immediate_proposal_reminder(proposal: MeetingProposal) -> None:
                 SentReminderRecord.objects.record_sent(proposal, "proposal_closing_soon", member)
 
 
-def _send_immediate_meeting_reminder(meeting: Meeting) -> None:
+def _send_immediate_meeting_reminder(meeting_id: UUID) -> None:
     """Send immediate meeting reminder to all members.
 
     Args:
-        meeting: The meeting to send reminders for.
+        meeting_id: The committed meeting to send reminders for.
     """
+    meeting = Meeting.objects.filter(pk=meeting_id).first()
+    if meeting is None or not timedelta(0) < meeting.meeting_at - timezone.now() <= timedelta(hours=2):
+        return
     for member in meeting.book_club.members.all():
         if not SentReminderRecord.objects.has_been_sent(meeting, "meeting_reminder", member):
             context = {"meeting": meeting, "book_club": meeting.book_club}
@@ -455,6 +461,7 @@ def handle_poll_time_change(
         instance: The poll instance being saved.
         **kwargs: Additional signal arguments.
     """
+    vars(instance)["_time_change_callbacks"] = []
     if not instance.pk:
         return  # New instance
 
@@ -469,13 +476,13 @@ def handle_poll_time_change(
     if instance.status == BookClubPoll.Status.DRAFT and old.poll_opens_at != instance.poll_opens_at:
         time_until_open = instance.poll_opens_at - now
         if timedelta(0) < time_until_open <= timedelta(hours=1):
-            _send_immediate_suggestion_reminder(instance)
+            vars(instance)["_time_change_callbacks"].append(partial(_send_immediate_suggestion_reminder, instance.pk))
 
     # Check for voting window changes (ACTIVE polls)
     if instance.status == BookClubPoll.Status.ACTIVE and old.poll_closes_at != instance.poll_closes_at:
         time_until_close = instance.poll_closes_at - now
         if timedelta(0) < time_until_close <= timedelta(hours=1):
-            _send_immediate_poll_reminder(instance)
+            vars(instance)["_time_change_callbacks"].append(partial(_send_immediate_poll_reminder, instance.pk))
 
 
 @receiver(pre_save, sender=MeetingProposal)
@@ -491,6 +498,7 @@ def handle_proposal_time_change(
         instance: The proposal instance being saved.
         **kwargs: Additional signal arguments.
     """
+    vars(instance)["_time_change_callbacks"] = []
     if not instance.pk:
         return  # New instance
 
@@ -508,7 +516,7 @@ def handle_proposal_time_change(
 
     time_until_close = instance.closes_at - timezone.now()
     if timedelta(0) < time_until_close <= timedelta(hours=1):
-        _send_immediate_proposal_reminder(instance)
+        vars(instance)["_time_change_callbacks"].append(partial(_send_immediate_proposal_reminder, instance.pk))
 
 
 @receiver(pre_save, sender=Meeting)
@@ -524,6 +532,7 @@ def handle_meeting_time_change(
         instance: The meeting instance being saved.
         **kwargs: Additional signal arguments.
     """
+    vars(instance)["_time_change_callbacks"] = []
     if not instance.pk:
         return  # New instance
 
@@ -538,4 +547,18 @@ def handle_meeting_time_change(
 
     time_until_meeting = instance.meeting_at - timezone.now()
     if timedelta(0) < time_until_meeting <= timedelta(hours=2):
-        _send_immediate_meeting_reminder(instance)
+        vars(instance)["_time_change_callbacks"].append(partial(_send_immediate_meeting_reminder, instance.pk))
+
+
+@receiver(post_save, sender=BookClubPoll)
+@receiver(post_save, sender=MeetingProposal)
+@receiver(post_save, sender=Meeting)
+def dispatch_time_change_notifications(
+    sender: type[BookClubPoll | MeetingProposal | Meeting],
+    instance: BookClubPoll | MeetingProposal | Meeting,
+    **kwargs: object,
+) -> None:
+    """Send only after save and outer commit; callbacks carry IDs, not mutable model instances."""
+    _ = sender, kwargs
+    for callback in vars(instance).pop("_time_change_callbacks", []):
+        transaction.on_commit(callback)

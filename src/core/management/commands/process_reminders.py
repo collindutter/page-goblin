@@ -156,7 +156,7 @@ class Command(BaseCommand):
         return sent_count
 
     def _process_poll_reminders(self, *, dry_run: bool) -> int:
-        """Send POLL_CLOSING_SOON to non-voters for polls closing soon.
+        """Schedule POLL_CLOSING_SOON to non-voters for polls closing soon.
 
         Args:
             dry_run: Whether this is a dry run.
@@ -176,32 +176,13 @@ class Command(BaseCommand):
 
         sent_count = 0
         for poll in polls:
-            # Get non-voters
-            voters = poll.votes.values_list("user_id", flat=True)
-            non_voters = poll.book_club.members.exclude(id__in=voters)
-
-            for member in non_voters:
-                # Check if user is eligible to vote
-                can_vote, _ = poll.book_club.can_user_vote(member)
-                if not can_vote:
-                    continue
-
-                # Check if already notified
-                if SentReminderRecord.objects.has_been_sent(poll, "poll_closing_soon", member):
-                    continue
-
-                if dry_run:
-                    self.stdout.write(f"Would send POLL_CLOSING_SOON to {member.username} for poll {poll.id}")
-                    sent_count += 1
-                    continue
-
-                # Send notification
-                context = {"poll": poll, "book_club": poll.book_club}
-                result = notify_user(member, NotificationType.POLL_CLOSING_SOON, context)
-                SentReminderRecord.objects.record_sent(poll, "poll_closing_soon", member)
-                if result:
-                    sent_count += 1
-                    self.stdout.write(f"Sent POLL_CLOSING_SOON to {member.username} for poll {poll.id}")
+            members = poll.schedule_closing_reminders(POLL_REMINDER_WINDOW, dry_run=dry_run)
+            sent_count += len(members)
+            for member in members:
+                self.stdout.write(
+                    f"{'Would schedule' if dry_run else 'Scheduled'} POLL_CLOSING_SOON "
+                    f"to {member.username} for poll {poll.id}"
+                )
 
         return sent_count
 

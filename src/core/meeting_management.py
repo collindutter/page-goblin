@@ -16,6 +16,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers import serialize
 from django.db import transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -26,7 +27,7 @@ from core.notifications import NotificationType, notify_book_club
 if TYPE_CHECKING:
     from datetime import time
 
-    from django.forms import BaseForm
+    from django.forms import BaseForm, ModelChoiceField
 
     from core.meeting_commands import MeetingCommand
 
@@ -123,34 +124,47 @@ class MeetingManagementMixin:
             raise ValidationError(dict(form.errors.items()))
         return form.cleaned_data
 
-    def _meeting_data(self, club: models.BookClub, command: MeetingCommand) -> dict[str, object]:
+    def _meeting_data(self, context: _Context, command: MeetingCommand) -> dict[str, object]:
         # Forms import models: resolve them only after the model registry has loaded.
+        club, meeting = context.club, context.meeting
+        supplied = command.model_fields_set
+        final = {
+            "book": command.book_id if "book_id" in supplied or meeting is None else meeting.book_id,
+            "meeting_at": command.meeting_at if "meeting_at" in supplied or meeting is None else meeting.meeting_at,
+            "meeting_location": command.meeting_location
+            if "meeting_location" in supplied or meeting is None
+            else meeting.meeting_location,
+        }
         forms = import_module("core.forms")
         form_type = forms.MeetingEditForm if command.operation == "update_meeting" else forms.MeetingForm
-        data = self._clean(
-            form_type(
-                club,
-                data={
-                    "book": command.book_id,
-                    "meeting_at": command.meeting_at,
-                    "meeting_location": command.meeting_location,
-                },
+        form = form_type(club, data=final)
+        if meeting and "book_id" not in supplied:
+            # Retaining the scoped meeting's book is valid even if its old poll/history was removed.
+            cast("ModelChoiceField", form.fields["book"]).queryset = models.Book.objects.filter(
+                Q(pk__in=club.get_all_books().values("pk")) | Q(pk=meeting.book_id)
             )
-        )
+        data = self._clean(form)
         if command.operation == "finalize_proposal":
             selectable = club.get_available_books_for_override().filter(pk=command.book_id).exists()
             if not selectable and club.current_book_id != command.book_id:
                 message = "Select a current book or a book from your club's poll/history choices."
                 raise ValidationError(message)
-        data["timezone"] = command.timezone
+        data["timezone"] = command.timezone if "timezone" in supplied or meeting is None else meeting.timezone
+        if meeting:
+            keys = {"book" if key == "book_id" else key for key in supplied}
+            return {key: value for key, value in data.items() if key in keys}
         return data
 
     def _proposal_data(self, context: _Context, command: MeetingCommand) -> dict[str, object]:
         proposal = context.proposal
-        if proposal and proposal.status not in (
-            models.MeetingProposal.Status.DRAFT,
-            models.MeetingProposal.Status.OPEN,
-        ):
+        if (
+            proposal
+            and proposal.status
+            not in (
+                models.MeetingProposal.Status.DRAFT,
+                models.MeetingProposal.Status.OPEN,
+            )
+        ) or (proposal and timezone.now() >= proposal.closes_at):
             message = "Only draft or open proposals can be edited."
             raise ValidationError(message)
         forms = import_module("core.forms")
@@ -229,7 +243,7 @@ class MeetingManagementMixin:
         )
         self._zone(command)
         if command.operation in ("create_meeting", "update_meeting", "finalize_proposal"):
-            context.data = self._meeting_data(club, command)
+            context.data = self._meeting_data(context, command)
         if command.operation in ("create_proposal", "update_proposal"):
             context.data = self._proposal_data(context, command)
         if context.proposal and command.operation == "set_availability":
@@ -265,7 +279,9 @@ class MeetingManagementMixin:
         return text
 
     def _summary(self, context: _Context, command: MeetingCommand) -> str:
-        fields = command.model_dump(mode="json", exclude_none=True, include=COMMAND_FIELDS[command.operation])
+        fields = command.model_dump(
+            mode="json", exclude_none=True, exclude_unset=True, include=COMMAND_FIELDS[command.operation]
+        )
         text = f"{command.operation.replace('_', ' ').capitalize()} in club {context.club.pk}. "
         text += "; ".join(f"{key.replace('_', ' ')}: {value}" for key, value in fields.items()) + "."
         if "book" in context.data:
@@ -404,13 +420,7 @@ class MeetingManagementMixin:
             result["proposal_id"] = str(context.proposal.pk)
             context.proposal.delete()
         elif command.operation == "set_availability" and context.proposal:
-            for slot in command.slots:
-                models.MeetingAvailability.objects.update_or_create(
-                    proposal=context.proposal,
-                    user=context.actor,
-                    datetime=slot,
-                    defaults={"availability_level": command.availability_level},
-                )
+            context.proposal.set_availability(context.actor, command.slots, cast("int", command.availability_level))
             result.update(proposal_id=str(context.proposal.pk), slots_updated=len(command.slots))
         return result
 
@@ -441,7 +451,8 @@ class MeetingManagementMixin:
             "proposal_id": str(proposal.pk),
             "title": proposal.title,
             "description": proposal.description,
-            "status": proposal.status,
+            "status": proposal.effective_status(),
+            "persisted_status": proposal.status,
             "timezone": zone,
             "legacy_timezone": not bool(proposal.timezone),
             "selected_dates": proposal.selected_dates,
@@ -517,7 +528,8 @@ class MeetingManagementMixin:
                 {
                     "proposal_id": str(proposal.pk),
                     "title": proposal.title,
-                    "status": proposal.status,
+                    "status": proposal.effective_status(),
+                    "persisted_status": proposal.status,
                     "closes_at": proposal.closes_at.isoformat(),
                 }
                 for proposal in proposals[offset : offset + _PAGE_SIZE]

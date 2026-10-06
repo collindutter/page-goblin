@@ -34,7 +34,7 @@ _OPTIONAL = {"description", "meeting_location"}
 
 
 class MeetingCommand(BaseModel):
-    """Frozen request. Updates replace every scheduling field; there is no implicit book/zone.
+    """Frozen request. Meeting edits preserve omitted fields; changed instants require an explicit zone.
 
     Proposal dates use their persisted explicit IANA zone. Scheduling instants carry
     that zone's actual local offset, including DST. Availability updates only the
@@ -76,7 +76,21 @@ class MeetingCommand(BaseModel):
         if irrelevant := supplied - allowed:
             message = f"Fields not used by {self.operation}: {', '.join(sorted(irrelevant))}."
             raise ValueError(message)
-        missing = {key for key in allowed - _OPTIONAL if getattr(self, key) in (None, ())}
+        required = allowed - _OPTIONAL
+        if self.operation == "update_meeting":
+            required = {"meeting_id"}
+            if not supplied & (_MEETING_FIELDS - {"timezone"}):
+                message = "Supply at least one meeting field to edit."
+                raise ValueError(message)
+            if "meeting_at" in supplied:
+                required |= {"meeting_at", "timezone"}
+            elif "timezone" in supplied:
+                message = "Timezone requires a changed meeting instant."
+                raise ValueError(message)
+            if any(getattr(self, key) is None for key in supplied):
+                message = "Meeting edits cannot use null; clear location with an empty string."
+                raise ValueError(message)
+        missing = {key for key in required if getattr(self, key) in (None, ())}
         if missing:
             message = f"Provide {', '.join(sorted(missing))} for {self.operation}."
             raise ValueError(message)

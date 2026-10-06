@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from importlib import import_module
 from typing import TYPE_CHECKING
 
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
@@ -16,6 +17,7 @@ from django.utils import timezone
 
 from core import models as domain
 from core.notifications import NotificationType, notify_user
+from core.notifications.models import SentReminderRecord
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -84,7 +86,7 @@ class PollManagementMixin:
         context = _Context(club, actor, membership, poll)
         if (
             poll
-            and poll.status == domain.BookClubPoll.Status.DRAFT
+            and poll.effective_status() == domain.BookClubPoll.Status.DRAFT
             and not (self._can_manage(context) or poll.is_poll_suggester(actor))
         ):
             msg = "This draft poll is not visible to you."
@@ -179,7 +181,7 @@ class PollManagementMixin:
             raise ValidationError(msg)
 
     def _vote_form(self, context: _Context, command: PollCommand, poll: domain.BookClubPoll) -> VoteForm:
-        if poll.status != domain.BookClubPoll.Status.ACTIVE or timezone.now() >= poll.poll_closes_at:
+        if not poll.is_active():
             msg = "Voting is not open."
             raise ValidationError(msg)
         allowed, reason = context.club.can_user_vote(context.actor)
@@ -201,6 +203,16 @@ class PollManagementMixin:
         return form
 
     def _validate_lifecycle(self, context: _Context, command: PollCommand, poll: domain.BookClubPoll) -> None:
+        if command.operation == "extend_deadline" and (
+            poll.status != domain.BookClubPoll.Status.ACTIVE
+            or timezone.now() >= poll.poll_closes_at
+            or context.club.current_book_history.filter(set_from_poll=poll).exists()
+            or command.poll_closes_at is None
+            or command.poll_closes_at <= poll.poll_closes_at
+            or command.poll_closes_at <= timezone.now()
+        ):
+            msg = "Extension requires an active, unexpired poll and a strictly later future deadline."
+            raise ValidationError(msg)
         if command.operation == "open":
             self._draft(poll)
             if not poll.options.exists() or timezone.now() >= poll.poll_closes_at:
@@ -225,7 +237,9 @@ class PollManagementMixin:
                 raise ValidationError(msg)
 
     def _validate_initial(self, context: _Context, command: PollCommand) -> None:
-        hypothetical = domain.BookClubPoll(book_club=context.club, poll_opens_at=command.poll_opens_at)
+        hypothetical = domain.BookClubPoll(
+            book_club=context.club, poll_opens_at=command.poll_opens_at, poll_closes_at=command.poll_closes_at
+        )
         for book in command.books:
             if not hypothetical.can_user_add_option(context.actor):
                 msg = "You are not eligible to add initial nominations."
@@ -258,9 +272,9 @@ class PollManagementMixin:
         ):
             msg = "An admin or manager with poll-management permission is required."
             raise PermissionDenied(msg)
-        if command.operation in {"create", "update", "duplicate"}:
+        if command.operation in {"create", "create_and_open", "update", "duplicate"}:
             self._settings_form(context, command)
-        if command.operation == "create":
+        if command.operation in {"create", "create_and_open"}:
             self._validate_initial(context, command)
             return
         poll = context.poll
@@ -369,6 +383,8 @@ class PollManagementMixin:
             summary += " Cast or replace only your own ballot, in the displayed rank order."
         if command.operation == "create":
             summary += " Eligible members may be notified of the suggestion window after commit."
+        if command.operation == "create_and_open":
+            summary += " Opens populated voting immediately; notify the club after commit, not suggesters."
         if command.operation == "duplicate":
             poll = context.poll
             if poll:
@@ -445,6 +461,9 @@ class PollManagementMixin:
                 msg = "You cannot add another initial nomination."
                 raise PermissionDenied(msg)
             self._add_book(poll, book, context.actor)
+        if command.operation == "create_and_open":
+            poll.open_poll_early(context.actor)
+            return poll
         config = context.club.get_configuration()
         if config and config.poll_suggestor_type == domain.BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER:
             for user in context.club.members.exclude(pk=context.actor.pk):
@@ -502,6 +521,16 @@ class PollManagementMixin:
         methods[command.operation](user)
         return {"status": poll.status}
 
+    def _extend_deadline(self, poll: domain.BookClubPoll, command: PollCommand) -> dict[str, object]:
+        poll.poll_closes_at = command.poll_closes_at
+        poll.save(update_fields=["poll_closes_at"])
+        SentReminderRecord.objects.filter(
+            content_type=ContentType.objects.get_for_model(poll),
+            object_id=poll.pk,
+            notification_type="poll_closing_soon",
+        ).delete()
+        return {"closes_at": poll.poll_closes_at.isoformat()}
+
     @transaction.atomic
     def execute_agent_change(
         self, book_club: domain.BookClub, actor: domain.User, command: PollCommand
@@ -511,7 +540,7 @@ class PollManagementMixin:
         self._validate(context, command)
         summary = self._summary(context, command)
         try:
-            if command.operation in {"create", "update", "duplicate"}:
+            if command.operation in {"create", "create_and_open", "update", "duplicate"}:
                 poll = self._execute_settings(context, command)
                 result: dict[str, object] = {}
             else:
@@ -519,7 +548,11 @@ class PollManagementMixin:
                 if poll is None:
                     msg = "Poll is required."
                     raise ValidationError(msg)
-                result = self._execute_existing(context, command, poll)
+                result = (
+                    self._extend_deadline(poll, command)
+                    if command.operation == "extend_deadline"
+                    else self._execute_existing(context, command, poll)
+                )
         except PermissionError as exc:
             raise PermissionDenied(str(exc)) from exc
         except ValueError as exc:
@@ -554,13 +587,14 @@ class PollManagementMixin:
         else:
             winner = (
                 poll.calculate_winner()
-                if poll.status == domain.BookClubPoll.Status.CLOSED and poll.votes.exists()
+                if poll.effective_status() == domain.BookClubPoll.Status.CLOSED and poll.votes.exists()
                 else None
             )
         return {
             "id": str(poll.pk),
             "title": poll.title,
-            "status": poll.status,
+            "status": poll.effective_status(),
+            "persisted_status": poll.status,
             "voting_type": poll.voting_type,
             "opens_at": poll.poll_opens_at.isoformat(),
             "closes_at": poll.poll_closes_at.isoformat(),
@@ -591,7 +625,7 @@ class PollManagementMixin:
             visible = [
                 poll
                 for poll in polls
-                if poll.status != domain.BookClubPoll.Status.DRAFT
+                if poll.effective_status() != domain.BookClubPoll.Status.DRAFT
                 or self._can_manage(context)
                 or poll.is_poll_suggester(context.actor)
             ]

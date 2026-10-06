@@ -16,7 +16,6 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from core.models import BookClubPoll
-from core.notifications import NotificationType, notify_book_club
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
@@ -70,105 +69,8 @@ class Command(BaseCommand):
         Returns:
             Tuple of (polls_activated, polls_canceled, polls_closed).
         """
-        polls_to_activate = 0
-        polls_to_cancel = 0
-        polls_to_close = 0
-
-        # Process DRAFT polls
-        draft_polls = BookClubPoll.objects.filter(
-            status=BookClubPoll.Status.DRAFT,
-            poll_opens_at__lte=now,
-        )
-        for poll in draft_polls:
-            if not poll.options.exists():
-                polls_to_cancel += 1
-                self._cancel_poll(poll, dry_run=dry_run, status_type="DRAFT")
-            else:
-                polls_to_activate += 1
-                self._activate_poll(poll, dry_run=dry_run)
-
-        # Process ACTIVE polls with no options
-        active_polls = BookClubPoll.objects.filter(status=BookClubPoll.Status.ACTIVE)
-        for poll in active_polls:
-            if not poll.options.exists():
-                polls_to_cancel += 1
-                self._cancel_poll(poll, dry_run=dry_run, status_type="ACTIVE")
-
-        # Process ACTIVE polls that should close
-        active_polls_ready_to_close = BookClubPoll.objects.filter(
-            status=BookClubPoll.Status.ACTIVE,
-            poll_closes_at__lte=now,
-        )
-        for poll in active_polls_ready_to_close:
-            polls_to_close += 1
-            self._close_poll(poll, dry_run=dry_run)
-
-        return polls_to_activate, polls_to_cancel, polls_to_close
-
-    def _activate_poll(self, poll: BookClubPoll, *, dry_run: bool) -> None:
-        """Activate a poll.
-
-        Args:
-            poll: The poll to activate.
-            dry_run: Whether this is a dry run.
-        """
-        if not dry_run:
-            poll.status = BookClubPoll.Status.ACTIVE
-            poll.save(update_fields=["status"])
-
-            # Notify all book club members that poll is open
-            context = {"poll": poll, "book_club": poll.book_club}
-            notify_book_club(
-                poll.book_club,
-                NotificationType.POLL_OPEN_FOR_VOTING,
-                context,
-            )
-
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"{'Would activate' if dry_run else 'Activated'} poll {poll.id} for {poll.book_club.name}"
-            )
-        )
-
-    def _cancel_poll(self, poll: BookClubPoll, *, dry_run: bool, status_type: str) -> None:
-        """Cancel a poll.
-
-        Args:
-            poll: The poll to cancel.
-            dry_run: Whether this is a dry run.
-            status_type: The current status type (DRAFT or ACTIVE).
-        """
-        if not dry_run:
-            poll.auto_cancel()
-        self.stdout.write(
-            self.style.WARNING(
-                f"{'Would cancel' if dry_run else 'Canceled'} {status_type} poll {poll.id} "
-                f"for {poll.book_club.name} (no options)"
-            )
-        )
-
-    def _close_poll(self, poll: BookClubPoll, *, dry_run: bool) -> None:
-        """Close a poll.
-
-        Args:
-            poll: The poll to close.
-            dry_run: Whether this is a dry run.
-        """
-        if not dry_run:
-            poll.status = BookClubPoll.Status.CLOSED
-            poll.save(update_fields=["status"])
-
-            # Notify all book club members that results are available
-            context = {"poll": poll, "book_club": poll.book_club}
-            notify_book_club(
-                poll.book_club,
-                NotificationType.POLL_RESULTS_AVAILABLE,
-                context,
-            )
-
-        self.stdout.write(
-            self.style.SUCCESS(f"{'Would close' if dry_run else 'Closed'} poll {poll.id} for {poll.book_club.name}")
-        )
+        counts = BookClubPoll.objects.all().process_status_transitions(dry_run=dry_run, now=now)
+        return counts["active"], counts["cancelled"], counts["closed"]
 
     def _print_summary(self, *, dry_run: bool, activated: int, canceled: int, closed: int) -> None:
         """Print summary of processed polls.
