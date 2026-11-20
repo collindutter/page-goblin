@@ -18,7 +18,7 @@
     <h2 class="heading-subsection">Members ({{ members|length }})</h2>
     <ul class="pg-list">
         {% for member in members %}
-            <li class="pg-list-row">
+            <li class="pg-list-row pg-club-member-row">
                 {# Column 1: User Info #}
                 <div class="pg-list-col-grow">
                     <c-member-badge :user="member.user" :is_admin="member.is_admin" :is_manager="member.is_manager" size="md" show_full_name from_page="members" :club_id="book_club.id" />

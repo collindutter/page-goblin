@@ -1,7 +1,7 @@
 <div class="pg-section-stack pg-library-screen">
     <div class="pg-section-row">
         <h2 class="heading-subsection">Books</h2>
-        <div class="flex flex-wrap gap-2">
+        <div class="pg-club-section-actions">
             <a href="{% url 'book_club_books_list' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Reading History</a>
             {% if can_set_current_book %}<a href="{% url 'book_add' book_club.id %}" class="pg-btn pg-btn-primary pg-btn-sm">Add Book</a>{% endif %}
         </div>
@@ -47,7 +47,10 @@
                 {% if book.id == current_book.id %}<span class="pg-badge pg-badge-primary">Current Book</span>{% endif %}
             </li>
         {% empty %}
-            <li class="text-muted">No books available</li>
+            <li class="pg-content-empty pg-shelf-empty">
+                <h3 class="heading-item">No books available</h3>
+                <p>Books added to the club will appear here.</p>
+            </li>
         {% endfor %}
     </ul>
     {# Personal Ranking #}

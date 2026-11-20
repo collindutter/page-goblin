@@ -44,6 +44,10 @@ Half-star ratings use ten ordered radio inputs with alternating `pg-mask-half-1`
 
 Ranked ballots retain SortableJS and the existing submission payload. Drag handles also accept Up/Down keys; both paths update Datastar's option order.
 
-Validation errors remain visible beneath labeled fields. Input labels may wrap. Controls use 44px minimum heights; reduced-motion preferences disable transitions.
+Validation errors remain visible beneath labeled fields. Input labels may wrap. Controls use 44px minimum heights; reduced-motion preferences disable transitions. Task forms use `pg-task-form` and wrapping `pg-form-actions`.
+
+Account settings are page links in a labeled navigation landmark, with `aria-current="page"`, not ARIA tabs. Club settings carry each form's operation in a hidden control and render save feedback in a persistent live region.
+
+Book search keeps results open while focus stays inside the widget. Escape dismisses results; clearing a selection restores search focus. Pet Goblin's rename form supports Enter to save and Escape to cancel.
 
 See [the demo and browser checks](frontend-demo.md). Tailwind references: [theme variables](https://tailwindcss.com/docs/theme), [component layers](https://tailwindcss.com/docs/adding-custom-styles).

@@ -31,6 +31,9 @@ def main() -> None:
             GOOGLE_OAUTH_SECRET="",
         )
         settings.INTERNAL_IPS = []
+        settings.MIDDLEWARE = [
+            middleware for middleware in settings.MIDDLEWARE if not middleware.startswith("django_browser_reload.")
+        ]
         settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
         settings.ACCOUNT_RATE_LIMITS = {}
         settings.DRAMATIQ_BROKER = {

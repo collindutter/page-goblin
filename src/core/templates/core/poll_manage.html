@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <div class="flex justify-between items-center">
+    <div class="flex justify-between items-center pg-screen-heading">
         <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="Poll" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
         {% if is_closed %}
             This book poll is closed and can no longer be modified
@@ -90,6 +90,7 @@
             <div class="flex flex-col gap-4">
                 <h2 class="heading-section">Add Book Option</h2>
                 <form id="add-option-form"
+                      class="pg-task-form"
                       method="post"
                       action="{% url 'add_poll_option' book_club.id poll.id %}">
                     {% csrf_token %}
@@ -102,7 +103,7 @@
                     {{ option_form.page_count }}
                     {{ option_form.first_publish_year }}
                     </c-book-search>
-                    <div class="mt-4">
+                    <div class="pg-form-actions">
                         <button type="submit" class="pg-btn pg-btn-primary">Add Book</button>
                     </div>
                 </form>
@@ -129,10 +130,11 @@
             <h2 class="heading-section">Update Book Poll Times</h2>
             <form method="post"
                   id="update-closing-time-form"
+                  class="pg-task-form"
                   data-on:submit="@post('{% url 'poll_update_closing_time' book_club.id poll.id %}', {contentType: 'form'})">
                 {% csrf_token %}
                 {{ closing_time_form }}
-                <div class="mt-4">
+                <div class="pg-form-actions">
                     <button type="submit" class="pg-btn pg-btn-primary">Update Times</button>
                 </div>
             </form>

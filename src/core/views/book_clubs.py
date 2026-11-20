@@ -1572,8 +1572,13 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
     if request.method == "POST":
         result = _handle_config_post(request, book_club, config)
         if isinstance(result, HttpResponse):
-            return result
-        metadata_form, picture_form, voting_polls_form, preferences_form = result
+            if not request.headers.get("datastar-request"):
+                return result
+            # Render feedback with the patch: redirect conversion can discard message cookies.
+            metadata_form, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
+            picture_form = BookClubPictureForm()
+        else:
+            metadata_form, picture_form, voting_polls_form, preferences_form = result
     else:
         metadata_form, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
         picture_form = BookClubPictureForm()
@@ -1589,6 +1594,9 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
             "voting_polls_form": voting_polls_form,
             "preferences_form": preferences_form,
             "config": config,
+            # Keep settings feedback in the task, rather than an expiring toast.
+            "settings_messages": list(messages.get_messages(request)),
+            "messages": [],
         },
     )
 

@@ -21,10 +21,10 @@
             <div class="pg-card-body">
                 <h3 class="heading-card">Set Current Book</h3>
                 <p class="text-sm opacity-70">Select which book your club is currently reading</p>
-                <div class="flex gap-2 items-end"
+                <div class="pg-current-book-selection"
                      data-signals="{current_book: '{{ current_book.id|default:'' }}'}">
                     <select name="current_book" aria-label="Current book"
-                            class="w-full min-w-0 max-w-xs pg-select pg-select-bordered"
+                            class="pg-select pg-select-bordered"
                             data-on:change="$current_book = el.value">
                         {% if not current_book %}<option id="current-book-placeholder" value="" selected>Select a book</option>{% endif %}
                         {% for book in available_books %}
@@ -49,11 +49,10 @@
             </div>
         </div>
     {% else %}
-        <div class="shadow pg-card pg-card-border bg-base-100">
-            <div class="pg-card-body">
-                <h3 class="heading-card">No books available</h3>
-                <p>Add books through polls or the Shelf tab</p>
-            </div>
+        <div class="pg-content-empty">
+            <h3 class="heading-item">No books available</h3>
+            <p>Add books through polls or the Shelf tab</p>
+            {% if can_set_current_book %}<a href="{% url 'book_add' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Add Book</a>{% endif %}
         </div>
     {% endif %}
     {# Rotation Management (if enabled) #}

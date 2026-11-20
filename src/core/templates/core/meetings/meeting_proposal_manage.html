@@ -15,10 +15,11 @@
         <h2 class="heading-section">Edit Proposal Details</h2>
         <form method="post"
               id="edit-proposal-form"
+              class="pg-task-form"
               data-on:submit="@post('{% url 'meeting_proposal_manage' book_club.id proposal.id %}', {contentType: 'form'})">
             {% csrf_token %}
             {{ edit_form }}
-            <div class="mt-4">
+            <div class="pg-form-actions">
                 <button type="submit" class="pg-btn pg-btn-primary">Update Proposal</button>
             </div>
         </form>

@@ -161,11 +161,12 @@ test.describe('responsive navigation data and availability', () => {
         }
       }
     });
-    const email = page.getByRole('tab', { name: 'Change Email', exact: true });
+    const settings = page.getByRole('navigation', { name: 'Account settings', exact: true });
+    const email = settings.getByRole('link', { name: 'Change Email', exact: true });
     await email.focus();
     await email.press('Enter');
     await expect(page).toHaveURL(/\/accounts\/email\/$/);
-    await expect(page.getByRole('tab', { name: 'Change Email', exact: true })).toHaveClass(/pg-tab-active/);
+    await expect(settings.getByRole('link', { name: 'Change Email', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
   test('ratings retain accessible columns and become labeled readable phone rows', async ({ page, browserName }) => {

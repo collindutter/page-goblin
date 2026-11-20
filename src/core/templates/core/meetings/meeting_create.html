@@ -2,12 +2,16 @@
 
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Schedule Meeting" subtitle="Create a meeting for {{ book_club.name }} without polling members"></c-page-header>
-    <form method="post" class="flex flex-col gap-4">
+    <form method="post" class="pg-task-form">
         {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="pg-alert pg-alert-error" role="alert">{{ form.non_field_errors.0 }}</div>
+        {% endif %}
         {{ form.book.as_field_group }}
         {{ form.meeting_at.as_field_group }}
         {{ form.meeting_location.as_field_group }}
-        <div class="flex justify-end">
+        <div class="pg-form-actions">
+            <a href="{% url 'book_club_detail' book_club.id %}#meetings" class="pg-btn pg-btn-ghost">Cancel</a>
             <button type="submit" class="pg-btn pg-btn-primary">Schedule Meeting</button>
         </div>
     </form>

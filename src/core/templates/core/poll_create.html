@@ -61,10 +61,11 @@
             </div>
         </div>
     {% endif %}
-    <form method="post" id="poll-form" class="flex flex-col gap-4">
+    <form method="post" id="poll-form" class="pg-task-form">
         {% csrf_token %}
         {{ form }}
-        <div class="flex justify-end">
+        <div class="pg-form-actions">
+            <a href="{% url 'book_club_detail' book_club.id %}#choose" class="pg-btn pg-btn-ghost">Cancel</a>
             <button type="submit" class="pg-btn pg-btn-primary">Create Book Poll</button>
         </div>
     </form>

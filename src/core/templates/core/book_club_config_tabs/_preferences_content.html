@@ -18,6 +18,7 @@
               data-signals="{savingPreferences: false, ratingScaleType: '{{ preferences_form.rating_scale_type.value }}'}"
               class="flex flex-col gap-4">
             {% csrf_token %}
+            <input type="hidden" name="save_preferences" value="1" />
             {# Rotation Enabled Checkbox #}
             <div class="pg-form-control">
                 <label class="pg-label">
@@ -35,20 +36,18 @@
                     <span class="pg-label-text">Enable rotation tracking for members</span>
                 </label>
                 {% if preferences_form.rotation_enabled.help_text %}
-                    <p class="mt-1 text-sm opacity-70">{{ preferences_form.rotation_enabled.help_text }}</p>
+                    <p class="pg-field-help">{{ preferences_form.rotation_enabled.help_text }}</p>
                 {% endif %}
                 {% if preferences_form.rotation_enabled.errors %}
                     <div class="break-words pg-validator-hint" role="alert">{{ preferences_form.rotation_enabled.errors.0 }}</div>
                 {% endif %}
             </div>
             {# Rating Scale Type Radio Buttons #}
-            <div class="pg-form-control">
-                <label class="pg-label">
-                    <span class="font-semibold pg-label-text">{{ preferences_form.rating_scale_type.label }}</span>
-                </label>
+            <fieldset class="pg-form-control">
+                <legend class="pg-label">{{ preferences_form.rating_scale_type.label }}</legend>
                 <div class="flex flex-col gap-2">
                     {% for value, label in preferences_form.rating_scale_type.field.choices %}
-                        <label class="flex gap-3 items-start cursor-pointer">
+                        <label class="pg-choice-label">
                             <input type="radio"
                                    name="{{ preferences_form.rating_scale_type.name }}"
                                    value="{{ value }}"
@@ -59,9 +58,9 @@
                             <div>
                                 <span class="font-medium">{{ label }}</span>
                                 {% if value == "five_star" %}
-                                    <p class="text-xs opacity-70">Members rate books from 0.5 to 5 stars using a visual star picker.</p>
+                                    <p class="pg-field-help">Members rate books from 0.5 to 5 stars using a visual star picker.</p>
                                 {% elif value == "ten_point" %}
-                                    <p class="text-xs opacity-70">Members rate books from 0 to 10 using a simple number input.</p>
+                                    <p class="pg-field-help">Members rate books from 0 to 10 using a simple number input.</p>
                                 {% endif %}
                             </div>
                         </label>
@@ -75,7 +74,7 @@
                     <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                     <span class="text-sm">Changing the rating scale affects new ratings only. Existing ratings will display with their original scale (e.g., "4.5/5" or "8/10").</span>
                 </div>
-            </div>
+            </fieldset>
             {# Show Ratings Before Closed Checkbox #}
             <div class="pg-form-control">
                 <label class="pg-label">
@@ -85,7 +84,7 @@
                     {{ preferences_form.show_ratings_before_closed }}
                     <span class="pg-label-text">Show others' ratings immediately after rating</span>
                 </label>
-                <p class="mt-1 text-sm opacity-70">
+                <p class="pg-field-help">
                     When disabled, members can still submit their own rating but won't see others' ratings until the book closes or the meeting occurs.
                 </p>
                 {% if preferences_form.show_ratings_before_closed.errors %}
@@ -99,11 +98,10 @@
                     <span>{{ preferences_form.non_field_errors.0 }}</span>
                 </div>
             {% endif %}
-            <div class="flex justify-between">
+            <div class="pg-form-actions">
                 <a href="{% url 'book_club_detail' book_club.id %}"
                    class="pg-btn pg-btn-ghost">Cancel</a>
                 <button type="submit"
-                        name="save_preferences"
                         class="pg-btn pg-btn-primary"
                         data-attr:disabled="$savingPreferences">
                     <span data-show="$savingPreferences" class="pg-loading pg-loading-spinner"></span>
@@ -134,7 +132,7 @@
                     {% endif %}
                 </p>
                 {% if preferences_form.rotation_enabled.help_text %}
-                    <p class="mt-1 text-sm opacity-70">{{ preferences_form.rotation_enabled.help_text }}</p>
+                    <p class="pg-field-help">{{ preferences_form.rotation_enabled.help_text }}</p>
                 {% endif %}
             </div>
             {# Rating Scale Type - Readonly #}
@@ -167,7 +165,7 @@
                         Disabled
                     {% endif %}
                 </p>
-                <p class="mt-1 text-sm opacity-70">
+                <p class="pg-field-help">
                     {% if preferences_form.show_ratings_before_closed.value %}
                         Members can see others' ratings immediately after submitting their own rating.
                     {% else %}

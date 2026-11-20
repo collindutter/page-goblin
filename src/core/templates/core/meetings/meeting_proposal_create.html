@@ -12,7 +12,7 @@
     <h2 class="heading-subsection">Meeting Proposal Details</h2>
     <form method="post"
           action="{% url 'meeting_proposal_create' book_club.id %}"
-          class="flex flex-col gap-4 pg-editorial-form">
+          class="pg-task-form">
         {% csrf_token %}
         {# Basic Information #}
         <h3 class="heading-item">Basic Information</h3>
@@ -38,7 +38,8 @@
             </div>
         {% endif %}
         {# Ready Section #}
-        <div class="flex justify-end">
+        <div class="pg-form-actions">
+            <a href="{% url 'book_club_detail' book_club.id %}#meetings" class="pg-btn pg-btn-ghost">Cancel</a>
             <button type="submit" class="pg-btn pg-btn-primary">Create Meeting Proposal</button>
         </div>
     </form>

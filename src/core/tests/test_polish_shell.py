@@ -1,0 +1,78 @@
+"""Rendered navigation and account-layout polish contracts."""
+
+from http import HTTPStatus
+
+import pytest
+from django.urls import reverse
+
+from core.tests.test_design_system import Elements
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "account_profile",
+        "account_notifications",
+        "account_email",
+        "account_change_password",
+        "socialaccount_connections",
+    ],
+)
+def test_account_pages_use_current_page_navigation(client, user, route):
+    """Page links expose their selected state without implying radio-tab behavior."""
+    client.force_login(user)
+    response = client.get(reverse(route))
+    assert response.status_code == HTTPStatus.OK
+    elements = Elements(response.content.decode())
+    assert any(nav.get("aria-label") == "Account settings" for nav in elements.select("nav"))
+    account_links = [a for a in elements.select("a") if "pg-tab" in str(a.get("class", "")).split()]
+    assert [a["href"] for a in account_links if a.get("aria-current") == "page"] == [reverse(route)]
+    assert all("role" not in a for a in account_links)
+    assert not any(attrs.get("role") == "tablist" for _, attrs in elements.tags)
+    assert any("pg-account-content" in str(div.get("class", "")).split() for div in elements.select("div"))
+
+
+def test_password_navigation_stays_selected_when_setting_first_password(client, user):
+    """Accounts without passwords redirect to Set Password within the same section."""
+    user.set_unusable_password()
+    user.save(update_fields=["password"])
+    client.force_login(user)
+    response = client.get(reverse("account_change_password"), follow=True)
+    assert response.status_code == HTTPStatus.OK
+    assert response.request["PATH_INFO"] == reverse("account_set_password")
+    elements = Elements(response.content.decode())
+    account_links = [a for a in elements.select("a") if "pg-tab" in str(a.get("class", "")).split()]
+    assert [a["href"] for a in account_links if a.get("aria-current") == "page"] == [
+        reverse("account_change_password"),
+    ]
+
+
+def test_empty_dashboard_has_no_empty_club_section(client, user):
+    """Onboarding and ranking are adjacent, without an empty gap-producing section."""
+    client.force_login(user)
+    response = client.get(reverse("index"))
+    elements = Elements(response.content.decode())
+    assert not any(section.get("aria-labelledby") == "clubs-heading" for section in elements.select("section"))
+    assert any(section.get("aria-labelledby") == "ranking-heading" for section in elements.select("section"))
+    assert "pg-dashboard-onboarding" in response.content.decode()
+
+
+def test_populated_dashboard_retains_club_section(client, user, book_club):
+    """The empty-state adjustment never hides existing clubs."""
+    client.force_login(user)
+    response = client.get(reverse("index"))
+    elements = Elements(response.content.decode())
+    assert any(section.get("aria-labelledby") == "clubs-heading" for section in elements.select("section"))
+    assert book_club.name in response.content.decode()
+
+
+def test_switcher_separates_clubs_from_dashboard_actions(client, user, book_club):
+    """Native disclosure and current club survive the menu grouping change."""
+    client.force_login(user)
+    response = client.get(reverse("book_club_detail", args=[book_club.id]))
+    elements = Elements(response.content.decode())
+    assert any("pg-club-switcher" in str(details.get("class", "")).split() for details in elements.select("details"))
+    assert any("pg-menu-divider" in str(li.get("class", "")).split() for li in elements.select("li"))
+    club_links = [a for a in elements.select("a") if a.get("href") == reverse("book_club_detail", args=[book_club.id])]
+    assert club_links
+    assert all(a.get("aria-current") == "page" for a in club_links)

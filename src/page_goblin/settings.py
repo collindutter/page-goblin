@@ -218,6 +218,11 @@ ASGI_APPLICATION = "page_goblin.asgi.application"
 DATABASES = {
     "default": dj_database_url.parse(cast("str", env("DATABASE_URL"))),
 }
+if DATABASES["default"].get("ENGINE") == "django.db.backends.sqlite3":
+    DATABASES["default"].setdefault("OPTIONS", {}).update(
+        timeout=30,
+        transaction_mode="IMMEDIATE",
+    )
 # dj-database-url doesn't support connection pooling args yet https://github.com/jazzband/dj-database-url/issues/263
 if "ENGINE" in DATABASES["default"] and "postgresql" in DATABASES["default"]["ENGINE"]:
     if "OPTIONS" not in DATABASES["default"]:

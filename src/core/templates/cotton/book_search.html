@@ -1,6 +1,9 @@
 <c-vars title_input_id="" author_input_id="" url_input_id="" open_library_key_input_id="" cover_id_input_id="" page_count_input_id="" first_publish_year_input_id="" search_url="{% url 'book_search' %}" />
 {# Book search autocomplete component using Open Library API #}
 <div class="flex flex-col gap-3"
+     data-on:focusout__debounce.200ms="evt.relatedTarget && !el.contains(document.activeElement) && ($showResults = false)"
+     data-on:click__outside="$showResults = false"
+     data-on:keydown="if (evt.key === 'Escape' && $showResults) { evt.preventDefault(); el.querySelector('[data-bind=bookQuery]').focus(); $showResults = false }"
      data-signals="{ bookQuery: '', isSearching: false, showResults: false, selectedBook: false, manualMode: false, bookTitle: '' }">
     {# Search mode - shown when not in manual mode and no book selected #}
     <div data-show="!$manualMode && !$selectedBook"
@@ -14,7 +17,6 @@
                        placeholder="Search by title or author..."
                        data-bind="bookQuery"
                        data-on:focus="$bookQuery.length >= 2 && ($showResults = true)"
-                       data-on:blur__debounce.200ms="!$isSearching && ($showResults = false)"
                        data-on:keydown="evt.key === 'Enter' && (evt.preventDefault(), $isSearching = true, $showResults = true, @get('{{ search_url }}?title_input_id={{ title_input_id }}&author_input_id={{ author_input_id }}&open_library_key_input_id={{ open_library_key_input_id }}&cover_id_input_id={{ cover_id_input_id }}&page_count_input_id={{ page_count_input_id }}&first_publish_year_input_id={{ first_publish_year_input_id }}'))"
                        autocomplete="off" />
             </label>
@@ -104,7 +106,8 @@
             {# Clear button #}
             <button type="button"
                     class="pg-btn pg-btn-ghost pg-btn-sm pg-btn-circle"
-                    data-on:click="$selectedBook = false; document.getElementById('{{ url_input_id }}').value = ''"
+                    data-on:click="$selectedBook = false; $bookQuery = ''; $showResults = false; document.getElementById('{{ url_input_id }}').value = ''; requestAnimationFrame(() => el.closest('[data-signals]').querySelector('[data-bind=bookQuery]').focus())"
+                    aria-label="Clear selected book"
                     title="Clear selection">
                 <i class="fa-solid fa-xmark"></i>
             </button>
@@ -118,6 +121,7 @@
                        name="url"
                        class="w-full pg-input pg-input-bordered pg-input-sm"
                        data-attr:value="$selectedBook?.url || ''"
+                       data-attr:disabled="!$selectedBook || $manualMode"
                        placeholder="Link to Open Library, Goodreads, etc." />
             </label>
         </div>

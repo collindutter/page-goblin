@@ -10,6 +10,7 @@
         </a>
     </header>
     {% if not user_clubs %}<c-dashboard-onboarding />{% endif %}
+    {% if user_clubs %}
     <section class="pg-dashboard-section" aria-labelledby="clubs-heading">
         <div class="pg-club-grid">
             {% for club in user_clubs %}
@@ -19,6 +20,7 @@
             {% endfor %}
         </div>
     </section>
+    {% endif %}
     <div class="pg-dashboard-lower">
         <section class="pg-dashboard-section" aria-labelledby="ranking-heading">
             <div class="pg-section-heading"><h2 id="ranking-heading" class="heading-section">Global Personal Ranking</h2></div>

@@ -13,18 +13,17 @@
           class="flex flex-col gap-4"
           data-signals="{savingVotingPolls: false, votingPermissionType: '{{ voting_polls_form.voting_permission_type.value }}', pollSuggesterType: '{{ voting_polls_form.poll_suggestor_type.value }}', suggesterPermissionType: '{{ voting_polls_form.suggestor_permission_type.value }}'}">
         {% csrf_token %}
+        <input type="hidden" name="save_voting_polls" value="1" />
         {# Voting Eligibility Section #}
-        <h3 class="heading-label">Voting Eligibility</h3>
+        <h3 class="heading-label pg-settings-section-title">Voting Eligibility</h3>
         <div class="flex flex-col gap-3">
             {# Voting Permission Type Radio Select #}
-            <div class="pg-form-control">
-                <label class="pg-label">
-                    <span class="font-semibold pg-label-text">{{ voting_polls_form.voting_permission_type.label }}</span>
-                </label>
-                <p class="mb-2 text-sm opacity-70">Choose who is eligible to vote in book polls.</p>
+            <fieldset class="pg-form-control">
+                <legend class="pg-label">{{ voting_polls_form.voting_permission_type.label }}</legend>
+                <p class="pg-field-help">Choose who is eligible to vote in book polls.</p>
                 <div class="flex flex-col gap-2">
                     {% for value, label in voting_polls_form.voting_permission_type.field.choices %}
-                        <label class="flex gap-3 items-start cursor-pointer">
+                        <label class="pg-choice-label">
                             <input type="radio"
                                    name="{{ voting_polls_form.voting_permission_type.name }}"
                                    value="{{ value }}"
@@ -34,7 +33,7 @@
                                    {% if voting_polls_form.voting_permission_type.value == value %}checked{% endif %} />
                             <div>
                                 <span class="font-medium">{{ label }}</span>
-                                <p class="text-xs opacity-70">
+                                <p class="pg-field-help">
                                     {% if value == "free" %}
                                         All members can participate in voting regardless of reading history.
                                     {% elif value == "read_last_book" %}
@@ -52,7 +51,7 @@
                 {% if voting_polls_form.voting_permission_type.errors %}
                     <div class="break-words pg-validator-hint" role="alert">{{ voting_polls_form.voting_permission_type.errors.0 }}</div>
                 {% endif %}
-            </div>
+            </fieldset>
             {# Conditional X/Y Fields for Voting Permission #}
             <div data-show="$votingPermissionType === 'read_x_of_y' || $votingPermissionType === 'current_and_x_of_y'">
                 <div class="flex flex-col gap-3">
@@ -70,17 +69,15 @@
             </div>
         </div>
         {# Book Suggestion Configuration Section #}
-        <h3 class="heading-label">Book Suggestion Configuration</h3>
+        <h3 class="heading-label pg-settings-section-title">Book Suggestion Configuration</h3>
         <div class="flex flex-col gap-3">
             {# Poll Suggester Type Radio Select #}
-            <div class="pg-form-control">
-                <label class="pg-label">
-                    <span class="font-semibold pg-label-text">{{ voting_polls_form.poll_suggestor_type.label }}</span>
-                </label>
-                <p class="mb-2 text-sm opacity-70">Choose who can add options to book polls.</p>
+            <fieldset class="pg-form-control">
+                <legend class="pg-label">{{ voting_polls_form.poll_suggestor_type.label }}</legend>
+                <p class="pg-field-help">Choose who can add options to book polls.</p>
                 <div class="flex flex-col gap-2">
                     {% for value, label in voting_polls_form.poll_suggestor_type.field.choices %}
-                        <label class="flex gap-3 items-start cursor-pointer">
+                        <label class="pg-choice-label">
                             <input type="radio"
                                    name="{{ voting_polls_form.poll_suggestor_type.name }}"
                                    value="{{ value }}"
@@ -90,7 +87,7 @@
                                    {% if voting_polls_form.poll_suggestor_type.value == value %}checked{% endif %} />
                             <div>
                                 <span class="font-medium">{{ label }}</span>
-                                <p class="text-xs opacity-70">
+                                <p class="pg-field-help">
                                     {% if value == "all_members" %}
                                         Any member can suggest books for book polls.
                                     {% elif value == "admin_controlled" %}
@@ -106,7 +103,7 @@
                 {% if voting_polls_form.poll_suggestor_type.errors %}
                     <div class="break-words pg-validator-hint" role="alert">{{ voting_polls_form.poll_suggestor_type.errors.0 }}</div>
                 {% endif %}
-            </div>
+            </fieldset>
             {# Conditional X Field for Pick X Suggester Type #}
             <div data-show="$pollSuggesterType === 'pick_x'">
                 <div class="flex flex-col gap-3">
@@ -119,14 +116,12 @@
                 </div>
             </div>
             {# Suggester Permission Type Radio Select #}
-            <div class="pg-form-control">
-                <label class="pg-label">
-                    <span class="font-semibold pg-label-text">{{ voting_polls_form.suggestor_permission_type.label }}</span>
-                </label>
-                <p class="mb-2 text-sm opacity-70">Choose reading requirements for suggesting books in polls.</p>
+            <fieldset class="pg-form-control">
+                <legend class="pg-label">{{ voting_polls_form.suggestor_permission_type.label }}</legend>
+                <p class="pg-field-help">Choose reading requirements for suggesting books in polls.</p>
                 <div class="flex flex-col gap-2">
                     {% for value, label in voting_polls_form.suggestor_permission_type.field.choices %}
-                        <label class="flex gap-3 items-start cursor-pointer">
+                        <label class="pg-choice-label">
                             <input type="radio"
                                    name="{{ voting_polls_form.suggestor_permission_type.name }}"
                                    value="{{ value }}"
@@ -136,7 +131,7 @@
                                    {% if voting_polls_form.suggestor_permission_type.value == value %}checked{% endif %} />
                             <div>
                                 <span class="font-medium">{{ label }}</span>
-                                <p class="text-xs opacity-70">
+                                <p class="pg-field-help">
                                     {% if value == "free" %}
                                         No reading requirements - eligible members can suggest books regardless of reading history.
                                     {% elif value == "read_last_book" %}
@@ -154,7 +149,7 @@
                 {% if voting_polls_form.suggestor_permission_type.errors %}
                     <div class="break-words pg-validator-hint" role="alert">{{ voting_polls_form.suggestor_permission_type.errors.0 }}</div>
                 {% endif %}
-            </div>
+            </fieldset>
             {# Conditional X/Y Fields for Suggester Permission #}
             <div data-show="$suggesterPermissionType === 'read_x_of_y' || $suggesterPermissionType === 'current_and_x_of_y'">
                 <div class="flex flex-col gap-3">
@@ -185,13 +180,13 @@
             {% endif %}
         </div>
         {# Participation Restrictions Section #}
-        <h3 class="heading-label">Participation Restrictions</h3>
+        <h3 class="heading-label pg-settings-section-title">Participation Restrictions</h3>
         <div class="flex flex-col gap-3">
             <div class="pg-form-control">
                 <label class="pg-label">
                     <span class="font-semibold pg-label-text">Bad Standing Restrictions</span>
                 </label>
-                <p class="mb-2 text-sm opacity-70">Restrict participation for members in bad standing (marked by admins).</p>
+                <p class="pg-field-help">Restrict participation for members in bad standing (marked by admins).</p>
                 <div class="flex flex-col gap-2">
                     <label class="flex gap-3 items-center cursor-pointer">
                         {{ voting_polls_form.restrict_voting_bad_standing }}
@@ -221,11 +216,10 @@
                 <span>{{ voting_polls_form.non_field_errors.0 }}</span>
             </div>
         {% endif %}
-        <div class="flex justify-between">
+        <div class="pg-form-actions">
             <a href="{% url 'book_club_detail' book_club.id %}"
                class="pg-btn pg-btn-ghost">Cancel</a>
             <button type="submit"
-                    name="save_voting_polls"
                     class="pg-btn pg-btn-primary"
                     data-attr:disabled="$savingVotingPolls">
                 <span data-show="$savingVotingPolls" class="pg-loading pg-loading-spinner"></span>

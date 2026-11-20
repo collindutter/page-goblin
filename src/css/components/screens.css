@@ -49,6 +49,9 @@
     font-family: var(--font-sans); font-size: 1.125rem; font-weight: 600; letter-spacing: -.015em;
   }
 
+  .pg-settings-section-title { padding-top: 1.25rem; border-top: 1px solid var(--pg-line); }
+  .pg-settings-screen form > .pg-settings-section-title:first-of-type { padding-top: 0; border: 0; }
+
   .pg-history-entry { box-shadow: none; border-left: 3px solid var(--color-primary); }
   .pg-history-entry .pg-card-body { gap: .8rem; }
   .pg-history-entry .pg-card-actions { margin-top: .5rem; }

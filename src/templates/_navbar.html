@@ -11,7 +11,7 @@
                 {% for membership in ordered_memberships %}
                     <li><a href="{% url 'book_club_detail' membership.book_club.id %}" {% if request.resolver_match.kwargs.book_club_id == membership.book_club.id %}aria-current="page"{% endif %}>{{ membership.book_club.name }}</a></li>
                 {% endfor %}
-                <li><a href="{% url 'index' %}">Your Book Clubs</a></li>
+                <li class="pg-menu-divider"><a href="{% url 'index' %}">Your Book Clubs</a></li>
                 <li><a href="{% url 'book_club_create' %}">Create Club</a></li>
             </ul>
         </details>

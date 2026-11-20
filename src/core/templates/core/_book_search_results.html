@@ -6,8 +6,7 @@
                 <li>
                     <button type="button"
                             class="flex gap-3 items-center"
-                            data-on:mousedown__prevent="$selectedBook = { title: '{{ book.title|escapejs }}', author: '{{ book.author|escapejs }}', cover_url: '{{ book.cover_url|escapejs }}', cover_id: {{ book.cover_id|default:'null' }}, page_count: {{ book.page_count|default:'null' }}, first_publish_year: {{ book.first_publish_year|default:'null' }}, open_library_key: '{{ book.open_library_key|escapejs }}', url: '{{ book.url|escapejs }}' }; $showResults = false; $bookQuery = ''; $isSearching = false"
-                            data-on:click="if (evt.detail === 0) { $selectedBook = { title: '{{ book.title|escapejs }}', author: '{{ book.author|escapejs }}', cover_url: '{{ book.cover_url|escapejs }}', cover_id: {{ book.cover_id|default:'null' }}, page_count: {{ book.page_count|default:'null' }}, first_publish_year: {{ book.first_publish_year|default:'null' }}, open_library_key: '{{ book.open_library_key|escapejs }}', url: '{{ book.url|escapejs }}' }; $showResults = false; $bookQuery = ''; $isSearching = false }">
+                            data-on:click="$selectedBook = { title: '{{ book.title|escapejs }}', author: '{{ book.author|escapejs }}', cover_url: '{{ book.cover_url|escapejs }}', cover_id: {{ book.cover_id|default:'null' }}, page_count: {{ book.page_count|default:'null' }}, first_publish_year: {{ book.first_publish_year|default:'null' }}, open_library_key: '{{ book.open_library_key|escapejs }}', url: '{{ book.url|escapejs }}' }; $showResults = false; $bookQuery = ''; $isSearching = false; requestAnimationFrame(() => el.closest('[data-signals]').querySelector('[title=\'Clear selection\']').focus())">
                         {# Cover image - only shown if book has cover #}
                         {% if book.cover_url %}
                             <img src="{{ book.cover_url }}"
@@ -33,8 +32,7 @@
     <div class="p-2 border-t border-base-300">
         <button type="button"
                 class="flex gap-2 items-center p-2 w-full text-sm rounded hover:bg-base-200"
-                data-on:mousedown__prevent="$manualMode = true; $showResults = false; $isSearching = false; $bookTitle = $bookQuery"
-                data-on:click="if (evt.detail === 0) { $manualMode = true; $showResults = false; $isSearching = false; $bookTitle = $bookQuery }">
+                data-on:click="$manualMode = true; $showResults = false; $isSearching = false; $bookTitle = $bookQuery">
             <i class="opacity-70 fa-solid fa-pen-to-square"></i>
             <span>Can't find it? Enter manually</span>
         </button>

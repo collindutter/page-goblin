@@ -44,6 +44,16 @@
     color: var(--pg-ink); text-align: left; text-decoration: none; cursor: pointer;
   }
   .pg-menu li > :is(a, button, form > button):hover { background: var(--pg-surface-muted); }
+  .pg-menu-divider { margin-top: .35rem; padding-top: .35rem; border-top: 1px solid var(--pg-line); }
+  .pg-club-switcher > .pg-dropdown-content { width: min(20rem, calc(100vw - 2rem)); }
+  .pg-club-switcher .pg-menu a[aria-current="page"] { background: var(--pg-surface-muted); color: var(--pg-primary); font-weight: 700; }
+  .pg-club-switcher summary { list-style: none; }
+  .pg-club-switcher summary::-webkit-details-marker { display: none; }
+  .pg-club-switcher summary > i { transition: transform .15s ease; }
+  .pg-club-switcher[open] summary > i { transform: rotate(180deg); }
+  @media (prefers-reduced-motion: reduce) {
+    .pg-club-switcher summary > i { transition: none; }
+  }
   .pg-menu-title { padding: .5rem .7rem; color: var(--pg-muted); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 }
 @layer components {

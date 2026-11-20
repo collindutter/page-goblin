@@ -106,7 +106,13 @@ test.describe('application typography and task layout', () => {
           if (screen === 'admin') {
             const select = await page.locator('select[name="current_book"]').boundingBox();
             const save = await page.locator('.pg-admin-screen').getByRole('button', { name: 'Save', exact: true }).boundingBox();
-            expect(save.x).toBeGreaterThanOrEqual(select.x + select.width);
+            if (Math.abs(save.y - select.y) < 1) {
+              expect(save.x).toBeGreaterThanOrEqual(select.x + select.width);
+            } else {
+              expect(save.y).toBeGreaterThanOrEqual(select.y + select.height);
+              expect(save.x).toBeGreaterThanOrEqual(select.x);
+            }
+            expect(save.x + save.width).toBeLessThanOrEqual(width);
             expect(save.height).toBeLessThanOrEqual(45);
           }
         }

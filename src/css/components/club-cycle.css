@@ -29,6 +29,14 @@
   .pg-shelf-book { display: flex; flex-direction: column; align-items: start; gap: .75rem; min-width: 0; padding: 1rem; border-top: 1px solid var(--pg-line); }
   .pg-shelf-link { display: flex; flex-direction: column; gap: .75rem; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
   .pg-shelf-link:hover strong { text-decoration: underline; }
+  .pg-shelf-empty { grid-column: 1 / -1; }
+  .pg-club-section-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; max-width: 100%; margin-left: auto; }
+  .pg-current-book-selection { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+  .pg-current-book-selection .pg-select { flex: 1 1 12rem; min-width: 0; }
+  .pg-club-member-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .pg-club-member-row .pg-list-col-grow > div > div { min-width: 0; overflow-wrap: anywhere; }
+  .pg-club-member-row .pg-list-col-grow > div { align-items: start; }
+  .pg-club-member-row .pg-list-col-grow > div > .pg-avatar { margin-top: .15rem; }
   .pg-cover-placeholder { display: grid; place-items: center; width: 6rem; height: 9rem; background: var(--pg-surface-muted); color: var(--pg-primary); }
   .pg-organizer-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
   .pg-organizer-links a { white-space: normal; text-align: center; }
@@ -52,11 +60,13 @@
     border-radius: 3px;
   }
   .pg-current-book-card .pg-card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 1.5rem; padding: 1.25rem; }
-  .pg-current-book-copy { min-width: 0; }
+  .pg-current-book-copy { min-width: 0; overflow-wrap: anywhere; }
   .pg-current-book-copy .heading-card { color: inherit; font-size: clamp(1.4rem, 2.5vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; margin-bottom: .5rem; }
   .pg-current-book-controls { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
   .pg-current-book-controls #reading-progress { order: -1; }
   .pg-current-book-controls .pg-card-actions { margin-top: 0; justify-content: flex-start; }
+  .pg-current-book-controls #reading-status form { flex-wrap: wrap; max-width: 100%; }
+  .pg-current-book-controls #reading-status .pg-input { min-width: 0; }
   .pg-current-book-actions { justify-content: flex-start; margin-top: 0; }
   .pg-current-book-cover { display: none; align-self: start; justify-self: end; }
   .pg-current-book-card .pg-btn-outline { color: var(--pg-reading-ink); border-color: var(--pg-reading-muted); }

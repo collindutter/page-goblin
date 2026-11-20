@@ -68,13 +68,12 @@ also exposed missing ratings visual-order and account-pairing assertions.
 Draft acceptance remains limited:
 - An uninterrupted WebKit create/back/invalid/valid deletion flow can stall on its
   final POST. Fresh-context deletion passes; that does not establish flow safety.
-- Settings saves persist but their success announcement can be absent.
-  [WCAG status-message guidance](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
-  requires programmatic identification of qualifying status messages, not merely
-  a changed field value.
+- Settings saves return persistent inline `role="status"` feedback. Browser checks
+  cover save/reload and feedback beyond the toast timeout; spoken announcements
+  still need assistive-technology validation.
 - Club radio arrows use explicit keyboard handling in both engines. Tab/history
   and skip-link checks cover the Club Cycle navigation. The introduction of the
-  deletion and announcement issues above is unproven.
+  deletion issue above is unproven.
 - Native OS popups, assistive technology, upload/clear recovery and touch bulk
   availability are not exhaustively validated.
 
