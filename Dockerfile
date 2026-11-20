@@ -1,7 +1,11 @@
 # ========================
 #  Builder Stage
 # ========================
-FROM debian:13-slim AS builder
+FROM debian:13-slim AS base
+RUN groupadd --system --gid 1000 appgroup \
+    && useradd --system --uid 1000 --gid appgroup appuser
+
+FROM base AS builder
 
 ENV APP_DIR=/app
 WORKDIR $APP_DIR
@@ -57,6 +61,7 @@ COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 FROM builder AS development
+USER appuser
 ENTRYPOINT ["/entrypoint.sh"]
 
 FROM builder AS runtime-assets
@@ -65,14 +70,10 @@ RUN rm -rf node_modules
 # ========================
 #  Final Stage
 # ========================
-FROM debian:13-slim
+FROM base
 
 ENV APP_DIR=/app
 WORKDIR $APP_DIR
-
-# Create the 'appuser' user
-RUN groupadd --system --gid 1000 appgroup \
-    && useradd --system --uid 1000 --gid appgroup appuser
 
 # Install runtime dependencies
 RUN apt-get update && \
@@ -89,7 +90,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-COPY --from=runtime-assets --chown=appuser:appuser /app /app
+COPY --from=runtime-assets --chown=appuser:appgroup /app /app
 COPY --from=runtime-assets /entrypoint.sh /entrypoint.sh
 
 # Create django static and media directories
