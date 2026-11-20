@@ -417,5 +417,4 @@ Two traps it documents, because they will eat a test run in a fresh worktree:
 ## Notes
 
 - ALWAYS check with me before adding a noqa to suppress a linting error
-- Never start the static server yourself.
 - Never manually write database migrations.
