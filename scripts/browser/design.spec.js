@@ -21,13 +21,23 @@ test('public entrance is responsive and has a working sign-in link', async ({ pa
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expectNoOverflow(page);
-  await page.getByRole('link', { name: 'Sign In', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/accounts\/login\/$/);
   await expect(page.getByRole('textbox', { name: 'Username', exact: true })).toBeVisible();
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
   await expectNoOverflow(page);
 });
 
-test('landing contrast holds in both themes', async ({ page }) => {
+test('account forms separate the last field from the submit action', async ({ page }) => {
+  for (const path of ['/accounts/login/', '/accounts/signup/', '/accounts/password/reset/']) {
+    await page.goto(path);
+    const form = page.locator('main form').first();
+    const fields = await form.locator('fieldset').boundingBox();
+    const submit = await form.getByRole('button', { name: /sign in|sign up|reset my password/i }).boundingBox();
+    expect(submit.y - fields.y - fields.height).toBeGreaterThanOrEqual(15.99);
+  }
+});
+
+test('sign-in contrast holds in both themes', async ({ page }) => {
   await page.goto('/');
   for (const ink of [false, true]) {
     await page.evaluate(ink => window.updateTheme(ink), ink);

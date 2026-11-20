@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 {% load allauth humanize %}
+{% block head_title %}Your book clubs - Page Goblin{% endblock %}
+
 {% block content %}
     <c-pwa-install-banner />
     <c-pwa-notification-banner />
     <header class="pg-dashboard-heading">
         <h1 id="clubs-heading" class="heading-page">Your Book Clubs</h1>
-        <a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Manage book club order" title="Manage book club order">
+        {% if user_clubs|length > 1 %}<a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Manage book club order" title="Manage book club order">
             <i class="fa-solid fa-gear" aria-hidden="true"></i>
-        </a>
+        </a>{% endif %}
     </header>
     {% if not user_clubs %}<c-dashboard-onboarding />{% endif %}
     {% if user_clubs %}
@@ -26,7 +28,7 @@
             <div class="pg-section-heading"><h2 id="ranking-heading" class="heading-section">Global Personal Ranking</h2></div>
             <c-notification-indicator :count="global_unranked_books_count" label="books waiting to be ranked">
                 <div><p class="font-medium">Rank All Your Books</p><p class="text-sm opacity-70">Build a personal ranking of books across all clubs</p></div>
-                <a href="{% url 'global_comparison' %}" class="pg-btn pg-btn-primary pg-btn-sm"><i class="fa-solid fa-scale-balanced fa-sm" aria-hidden="true"></i> Compare</a>
+                <a href="{% url 'global_comparison' %}" class="pg-btn pg-btn-primary pg-btn-sm"><i class="fa-solid fa-scale-balanced fa-sm" aria-hidden="true"></i> {% if global_unranked_books_count %}Compare{% else %}View ranking{% endif %}</a>
             </c-notification-indicator>
         </section>
         {% if recent_activities %}

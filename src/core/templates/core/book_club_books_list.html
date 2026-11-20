@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block head_title %}Reading history - Page Goblin{% endblock %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Reading History" subtitle="Books your club has read with member ratings" />
     {% if reading_history %}

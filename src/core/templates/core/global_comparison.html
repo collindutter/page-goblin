@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block head_title %}Global ranking - Page Goblin{% endblock %}
+
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Global Ranking" subtitle="Rank books across all your clubs" />
     {% if comparison %}
@@ -103,14 +105,19 @@
                 {% endfor %}
             </ul>
         </div>
-    {% else %}
-        {# All books ranked or no books to rank #}
+    {% elif rankings %}
         <div class="py-12 text-center">
             <i class="mb-4 fa-solid fa-circle-check fa-3x text-success"></i>
             <h3 class="heading-card">All Caught Up!</h3>
             <p class="mt-2 text-sm opacity-50">
                 You've ranked all your rated books. Rate more books in your clubs to add them here.
             </p>
+        </div>
+    {% else %}
+        <div class="pg-section-stack">
+            <h3 class="heading-card">No books ranked yet</h3>
+            <p>Rate a current book in one of your clubs to start your ranking.</p>
+            <a href="{% url 'index' %}" class="pg-link">Your book clubs</a>
         </div>
     {% endif %}
     {# Current Ranking Preview #}

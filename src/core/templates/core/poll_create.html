@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 
+{% block head_title %}Create a book poll - Page Goblin{% endblock %}
+
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Create a Book Poll" subtitle="Set up a book poll to let members vote on the next book" />
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#choose" back_text="{{ book_club.name }}" title="Create a Book Poll" subtitle="Set up a book poll to let members vote on the next book" />
     {# Duplicate Flow Information #}
     {% if close_original and source_poll %}
         <div class="pg-alert pg-alert-warning">

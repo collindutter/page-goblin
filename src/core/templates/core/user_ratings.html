@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block head_title %}My ratings - Page Goblin{% endblock %}
+
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="My Ratings" subtitle="All books you've rated across all your book clubs" />
     {% if ratings %}

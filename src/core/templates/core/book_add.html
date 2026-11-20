@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block head_title %}Add a book - Page Goblin{% endblock %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Add & Set as Current Book" subtitle="Add a book and set it as {{ book_club.name }}'s current read"></c-page-header>
     <div class="pg-alert pg-alert-info">

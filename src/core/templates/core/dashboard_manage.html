@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block head_title %}Manage dashboard - Page Goblin{% endblock %}
+
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Manage Dashboard" subtitle="Drag and drop to reorder your book clubs" />
     {% if memberships %}

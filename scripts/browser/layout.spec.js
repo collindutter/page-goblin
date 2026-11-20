@@ -60,7 +60,7 @@ test.describe('application typography and task layout', () => {
         await settled(page);
         const layout = await page.evaluate(() => {
           const clubs = [...document.querySelectorAll('.pg-club-card:has(.pg-club-card-link):not(.pg-action-card)')];
-          const onboarding = document.querySelector('a.pg-btn[href="/book-clubs/create/"]');
+          const onboarding = document.querySelector('.pg-dashboard-onboarding');
           return {
             bottom: Math.max(...clubs.map(node => node.getBoundingClientRect().bottom)),
             actionTop: onboarding.getBoundingClientRect().top,
@@ -191,16 +191,20 @@ test.describe('application typography and task layout', () => {
 
 });
 
-test('landing keeps the original brand and bounded account actions', async ({ page }) => {
-  await page.goto('/');
+test('sign-in uses the large logo and the dashboard uses the compact header', async ({ browser }) => {
   for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 1000 });
+    const page = await browser.newPage({ viewport: { width, height: 844 } });
+    await page.goto(process.env.PG_BASE_URL || 'http://127.0.0.1:8001');
     await settled(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Page Goblin', exact: true })).toHaveCount(1);
-    await expect(page.getByRole('img', { name: 'PageGoblin.club', exact: true }).filter({ visible: true })).toBeVisible();
-    for (const name of ['Sign Up', 'Sign In']) {
-      await expect(page.getByRole('link', { name, exact: true })).toBeInViewport();
-    }
-    expect((await geometry(page)).overflow).toBeLessThanOrEqual(0);
+    await expect(page.locator('.pg-app-header')).toHaveCount(0);
+    const signedOut = await page.locator('.pg-auth-screen .pg-wordmark:visible').boundingBox();
+    await page.getByLabel('Username', { exact: true }).fill(process.env.PG_DEMO_USERNAME);
+    await page.getByLabel('Password', { exact: true }).fill(process.env.PG_DEMO_PASSWORD);
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Your Book Clubs' })).toBeVisible();
+    await settled(page);
+    const signedIn = await page.locator('.pg-app-header .pg-wordmark:visible').boundingBox();
+    expect(signedIn.width).toBeLessThan(signedOut.width);
+    await page.close();
   }
 });

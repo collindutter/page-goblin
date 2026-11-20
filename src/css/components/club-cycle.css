@@ -5,6 +5,7 @@
     justify-content: space-between;
     gap: 1rem;
     width: min(100%, 1280px);
+    min-height: calc(44px + 1.5rem + 1px);
     margin-inline: auto;
     padding: .75rem 1rem;
     border-bottom: 1px solid var(--pg-line);
@@ -89,7 +90,7 @@
     .pg-club-title h1 { font-size: 1.6rem; }
     .pg-club-heading .pg-btn { padding-inline: .5rem; }
     .pg-club-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 .2rem; }
-    .pg-club-tabs:has(> [value="admin"]) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .pg-club-tabs:has(> [value="admin"]) { grid-template-columns: minmax(44px, 1fr) minmax(44px, 1.3fr) repeat(3, minmax(44px, .8fr)) minmax(44px, 1.1fr); }
     .pg-club-tabs > .pg-tab { min-width: 0; padding: .5rem .1rem; font-size: .75rem; text-align: center; white-space: normal; }
     .pg-club-tabs > .pg-tab-content { grid-column: 1 / -1; }
     .pg-current-book-card .pg-card-body { padding: 1rem; }

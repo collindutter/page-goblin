@@ -13,7 +13,7 @@ Props:
 Example usage:
     <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" />
 {% endcomment %}
-<c-vars can_set_current_book=False user_rating_scale_type="five_star" current_book_rating_count=0 user_progress=None progress_form=None />
+<c-vars can_manage_polls=False can_set_current_book=False user_rating_scale_type="five_star" current_book_rating_count=0 user_progress=None progress_form=None />
 <script>
 function clearRatingIfSame(evt, currentRating) {
     // Parse as floats for comparison (evt.target.value is string, currentRating is number)
@@ -37,9 +37,8 @@ function clearRatingIfSame(evt, currentRating) {
                     <h3 class="heading-card">No book selected yet</h3>
                     <p>
                         {% if can_set_current_book %}
-                            Create a poll and select a winner to set the current book
-                            <br />
-                            Or add a book and set it as the current book in Organize
+                            <a href="{% if available_books %}{% url 'book_club_detail' book_club.id %}#admin{% else %}{% url 'book_add' book_club.id %}{% endif %}" class="pg-btn pg-btn-primary pg-btn-sm">Set current book</a>
+                            {% if can_manage_polls %}<a href="{% url 'poll_create' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Start a poll</a>{% endif %}
                         {% else %}
                             The admins haven't selected a book yet
                         {% endif %}

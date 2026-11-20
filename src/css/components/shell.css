@@ -92,8 +92,9 @@
   .pg-account-content { display: flex; flex-direction: column; gap: 1.5rem; width: 100%; max-width: 44rem; padding-top: 1.5rem; min-width: 0; overflow-wrap: anywhere; }
   .pg-account-content > h1 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; }
   .pg-account-content > h2 { font-size: 1.125rem; font-weight: 600; }
-  .pg-account-content > form:not(.pg-profile-form) { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem .5rem; min-width: 0; }
-  .pg-account-content > form > .pg-fieldset { width: 100%; min-width: 0; }
+  .pg-account-form { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; min-width: 0; }
+  .pg-account-form > .pg-fieldset { flex-basis: 100%; min-width: 0; }
+  .pg-account-form > a:not(.pg-btn) { color: var(--pg-primary); text-decoration: underline; }
   .pg-account-content > form > .pg-fieldset > .pg-label { min-width: 0; align-items: start; }
   .pg-account-content > form > .pg-fieldset > .pg-label > span { min-width: 0; overflow-wrap: anywhere; }
   .pg-book-cover { border-radius: 3px 8px 8px 3px; box-shadow: 3px 5px 12px #10231b35, inset 3px 0 #0002; }
@@ -119,12 +120,6 @@
   .pg-activity-time { margin-top: .25rem; color: var(--pg-muted); font-size: .75rem; }
   .pg-activity-time a { text-decoration: underline; text-underline-offset: 2px; }
   .pg-activity-empty { padding: 2rem; text-align: center; opacity: .65; }
-  .pg-landing { width: min(100%, 560px); margin: auto; padding: clamp(2rem, 8vw, 4rem) 1.25rem; display: flex; flex-direction: column; align-items: center; gap: 1.5rem; text-align: center; }
-  .pg-landing-brand { display: flex; align-items: center; justify-content: center; gap: .5rem; max-width: 100%; }
-  .pg-landing-brand > img:not(.pg-wordmark) { width: clamp(48px, 12vw, 80px); height: auto; flex: none; }
-  .pg-landing-brand .pg-wordmark { width: clamp(180px, 40vw, 300px); min-width: 0; }
-  .pg-landing-lede { font-size: 1.125rem; line-height: 1.7; }
-  .pg-landing-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
   @media (min-width: 640px) {
     .pg-join-code-banner { grid-template-columns: auto minmax(0, 1fr) auto; }
     .pg-join-code-menu { grid-column: auto; }

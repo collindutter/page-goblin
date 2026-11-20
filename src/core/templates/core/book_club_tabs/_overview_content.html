@@ -1,13 +1,13 @@
 <div class="pg-overview-screen pg-section-stack">
     <section aria-labelledby="current-book-heading">
         <h2 id="current-book-heading" class="mb-3 heading-subsection">Current Book</h2>
-        <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" :user_progress="user_progress" :progress_form="progress_form" />
+        <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :available_books="available_books" :can_manage_polls="can_manage_polls" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" :user_progress="user_progress" :progress_form="progress_form" />
     </section>
     <div class="pg-club-home-grid">
         <section class="pg-section-stack" aria-labelledby="next-meeting-heading">
             <div class="pg-section-row">
                 <h2 id="next-meeting-heading" class="heading-subsection">Upcoming Meetings</h2>
-                <a href="{% url 'meeting_list' book_club.id %}" class="pg-link">See all</a>
+                {% if upcoming_meetings %}<a href="{% url 'book_club_detail' book_club.id %}#meetings" class="pg-link">See all meetings</a>{% endif %}
             </div>
             {% for meeting in upcoming_meetings|slice:":1" %}
                 <div class="pg-next-meeting">

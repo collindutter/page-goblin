@@ -801,7 +801,7 @@ class BookForm(forms.Form):
             if existing_books.exists():
                 msg = (
                     f"A book titled '{title}' already exists in this club. "
-                    "If you want to set it as the current book, use the Admin tab."
+                    "If you want to set it as the current book, use the Organize tab."
                 )
                 raise ValidationError(msg)
 

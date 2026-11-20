@@ -1,8 +1,8 @@
 {% load static %}
-<dialog id="mobile-navigation" class="pg-mobile-dialog" aria-label="Navigation" aria-modal="true" data-on:keydown="trapNavigationFocus(evt)">
+<dialog id="mobile-navigation" class="pg-mobile-dialog" aria-label="Navigation" aria-modal="true">
     <div class="pg-mobile-dialog-inner">
         <div class="pg-mobile-dialog-top">
-            <button type="button" class="pg-mobile-close" aria-label="Close navigation" data-on:click="closeMobileNavigation()">
+            <button type="button" class="pg-mobile-close" aria-label="Close navigation">
                 <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
         </div>
@@ -13,13 +13,15 @@
 (function () {
     const dialog = document.getElementById('mobile-navigation');
     let opener;
-    window.openMobileNavigation = function (button) {
+    document.addEventListener('click', event => {
+        const button = event.target.closest('[aria-controls="mobile-navigation"]');
+        if (!button) return;
         opener = button;
         dialog.showModal();
         dialog.querySelector('.pg-mobile-close').focus();
-    };
-    window.closeMobileNavigation = function () { dialog.close(); };
-    window.trapNavigationFocus = function (event) {
+    });
+    dialog.querySelector('.pg-mobile-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('keydown', event => {
         if (event.key !== 'Tab') return;
         const items = [...dialog.querySelectorAll('a[href], button, input, summary, [tabindex="0"]')]
             .filter(node => !node.disabled && node.getClientRects().length);
@@ -31,7 +33,7 @@
             event.preventDefault();
             first.focus();
         }
-    };
+    });
     dialog.addEventListener('close', () => { opener?.focus(); });
     dialog.addEventListener('click', event => {
         if (event.target === dialog) dialog.close();

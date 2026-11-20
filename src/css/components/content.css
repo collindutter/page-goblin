@@ -10,7 +10,8 @@
   .pg-divider { display: flex; align-items: center; gap: 1rem; margin-block: 1.25rem; color: var(--pg-muted); font-size: .8rem; }
   .pg-divider::before, .pg-divider::after { content: ""; flex: 1; height: 1px; background: var(--pg-line); }
   .pg-list { display: flex; flex-direction: column; padding: 0; margin: 0; list-style: none; }
-  .pg-list-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; min-width: 0; padding: 1rem 0; border-bottom: 1px solid var(--pg-line); }
+  .pg-list.bg-base-100 { --pg-list-inset: 1rem; }
+  .pg-list-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; min-width: 0; padding: 1rem var(--pg-list-inset, 0); border-bottom: 1px solid var(--pg-line); }
   .pg-list-row:last-child { border-bottom: 0; }
   .pg-list-col-grow { flex: 1 1 auto; min-width: 0; }
   .pg-list-col-wrap { flex-basis: 100%; }

@@ -19,7 +19,7 @@ def test_empty_club_has_full_width_shelf_and_permission_gated_actions(client, us
         for item in elements.select("li")
     )
     add_url = reverse("book_add", args=[book_club.id])
-    assert sum(item.get("href") == add_url for item in elements.select("a")) == 2
+    assert sum(item.get("href") == add_url for item in elements.select("a")) == 3
     assert any("pg-club-member-row" in str(item.get("class", "")).split() for item in elements.select("li"))
 
 

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block head_title %}Create a book club - Page Goblin{% endblock %}
+
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="Create a Book Club" />
     <form method="post" class="flex flex-col gap-4 pg-editorial-form">

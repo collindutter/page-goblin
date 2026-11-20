@@ -92,7 +92,6 @@ test.describe('responsive navigation data and availability', () => {
     await page.close();
   });
   test.beforeEach(async ({ context, page }) => {
-    // Create the page before importing cookies into its context.
     await page.goto('about:blank');
     await context.addCookies(cookies);
   });
@@ -113,7 +112,7 @@ test.describe('responsive navigation data and availability', () => {
         expect(boxes.every(box => box.height >= 43.99 && box.font >= (width <= 640 ? 11.99 : 13.99)), JSON.stringify({ width, boxes })).toBe(true);
         if (width <= 640) {
           expect(Math.max(...boxes.map(box => box.y)) - Math.min(...boxes.map(box => box.y))).toBeLessThan(1);
-          expect(Math.max(...boxes.map(box => box.width)) - Math.min(...boxes.map(box => box.width))).toBeLessThan(1);
+          expect(boxes.every(box => box.width >= 44 && box.right <= width)).toBe(true);
         }
       });
       const books = page.getByRole('radio', { name: 'Shelf', exact: true });
@@ -239,7 +238,7 @@ test.describe('responsive navigation data and availability', () => {
       });
       expect(order.before).toBe(true);
       expect(order.bottom).toBeLessThan(order.rankingTop);
-      await expect(page.locator('.pg-dashboard-onboarding > a').filter({ hasText: 'Create Club' })).toHaveCount(1);
+      await expect(page.getByRole('link', { name: 'Create Club', exact: true })).toHaveCount(1);
     });
     await page.goto('/my-ratings/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('My Ratings');

@@ -31,7 +31,7 @@ class Elements(HTMLParser):
 
 @pytest.mark.parametrize(
     "route",
-    ["index", "account_login", "account_signup"],
+    ["account_login", "account_signup"],
 )
 def test_public_pages_load_owned_styles(client, db, route):
     """Public entrances use the compiled stylesheet and allow zoom."""
@@ -65,7 +65,8 @@ def test_authenticated_pages_keep_navigation(client, user, route):
     assert reverse("account_logout") in {form.get("action") for form in elements.select("form")}
     if route == "index":
         assert any(
-            anchor.get("href") == reverse("book_club_create") and "pg-btn" in str(anchor.get("class", "")).split()
+            anchor.get("href") == reverse("book_club_create")
+            and "pg-club-card-link" in str(anchor.get("class", "")).split()
             for anchor in elements.select("a")
         )
     legacy = {"btn", "card", "alert", "badge", "input", "label", "menu", "drawer", "dropdown", "toggle"}
@@ -214,34 +215,14 @@ def test_poll_option_embed_keeps_toast_patch_outside_native_list(book_club, user
     assert any(element.get("id") == f"option-{poll_option.id}" for _, element in Elements(patch).tags)
 
 
-def test_landing_restores_original_copy_and_brand(client, db):
-    """The real public response retains the pre-PR description and account actions."""
-    response = client.get(reverse("index"))
-    assert response.status_code == HTTPStatus.OK
-    html = response.content.decode()
-    assert (
-        "Rally your crew, hoard your favorite books, and scheme together on what to read next. "
-        "Vote on picks, plan your meetups, and rate your literary loot!"
-    ) in " ".join(html.split())
-    elements = Elements(html)
-    assert [link["href"] for link in elements.select("a") if "pg-btn" in str(link.get("class", ""))] == [
-        reverse("account_signup"),
-        reverse("account_login"),
-    ]
-    assert ">Sign Up</a>" in html
-    assert ">Sign In</a>" in html
+def test_login_offers_signup_with_invitation_destination(client, db):
+    """Switching to signup preserves the invitation destination."""
+    response = client.get(reverse("account_login"), {"next": "/book-clubs/join/ABC123/"})
+    elements = Elements(response.content.decode())
     assert any(
-        meta.get("name") == "description" and meta.get("content") == "Manage your book club"
-        for meta in elements.select("meta")
+        str(link.get("href", "")).startswith(reverse("account_signup") + "?next=") for link in elements.select("a")
     )
-    images = {str(image.get("src")) for image in elements.select("img")}
-    assert any("images/wordmark.png" in image for image in images)
-    assert any("images/wordmark-darkmode.png" in image for image in images)
-    assert any("images/logo-icon.png" in image for image in images)
-    assert "pg-landing-art" not in html
-    assert "pg-landing-chapters" not in html
-    assert "Good books." not in html
-    assert "Better company." not in html
+    assert "Create an account" in response.content.decode()
 
 
 def test_dashboard_and_club_restore_headings_without_slogans(client, user, book_club):

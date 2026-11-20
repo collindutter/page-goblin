@@ -71,7 +71,6 @@ test.describe('interaction and accessibility', () => {
     }
   });
   test.beforeEach(async ({ context, page }) => {
-    // Create the page before importing cookies into its context.
     await page.goto('about:blank');
     await context.addCookies(cookies);
   });

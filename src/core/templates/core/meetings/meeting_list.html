@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block head_title %}Meeting history - Page Goblin{% endblock %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Meeting History" subtitle="Past meetings for {{ book_club.name }}" />
     {% if meetings %}

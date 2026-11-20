@@ -19,7 +19,6 @@ test.describe('club cycle resource flows', () => {
     } finally { await context.close(); }
   });
   test.beforeEach(async ({ context, page }) => {
-    // Create the page before importing cookies into its context.
     await page.goto('about:blank');
     await context.addCookies(cookies);
   });
@@ -62,11 +61,33 @@ test.describe('club cycle resource flows', () => {
     await expect(page.getByRole('radio', { name: 'This read', exact: true })).toBeChecked();
   });
 
+  test('statistics keep summary and expanded book content inset from both edges', async ({ page }) => {
+    await page.goto(club + 'stats/');
+    const group = page.locator('details').filter({ has: page.locator('summary.pg-list-row') }).first();
+    await group.locator('summary').click();
+    for (const row of [group.locator('summary'), group.locator('li.pg-list-row').first()]) {
+      const gaps = await row.evaluate(node => {
+        const bounds = node.getBoundingClientRect();
+        const children = [...node.children].map(child => child.getBoundingClientRect());
+        return [Math.min(...children.map(r => r.left)) - bounds.left,
+          bounds.right - Math.max(...children.map(r => r.right))];
+      });
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(16);
+    }
+  });
+
   test('ranked ballots keep keyboard and drag ordering through save and edit', async ({ page }) => {
     await page.goto(club);
     await page.getByRole('link', { name: 'Vote Now', exact: true }).first().click();
     const list = page.locator('#sortable-options');
     await expect(list).toBeVisible();
+    for (const row of await list.locator(':scope > li').all()) {
+      const bounds = await row.boundingBox();
+      const badge = await row.locator('.pg-badge').boundingBox();
+      const grip = await row.locator('.pg-drag-handle').boundingBox();
+      expect(badge.x - bounds.x).toBeGreaterThanOrEqual(16);
+      expect(bounds.x + bounds.width - grip.x - grip.width).toBeGreaterThanOrEqual(16);
+    }
     const titles = list.locator(':scope > [data-option-id]:not(.sortable-fallback) h3');
     const original = await titles.allTextContents();
     expect(original.length).toBeGreaterThan(1);
