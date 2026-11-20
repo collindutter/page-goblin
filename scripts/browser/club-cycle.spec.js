@@ -64,7 +64,9 @@ test.describe('club cycle resource flows', () => {
   test('statistics keep summary and expanded book content inset from both edges', async ({ page }) => {
     await page.goto(club + 'stats/');
     const group = page.locator('details').filter({ has: page.locator('summary.pg-list-row') }).first();
-    await group.locator('summary').click();
+    await group.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(group).toHaveAttribute('open', '');
     for (const row of [group.locator('summary'), group.locator('li.pg-list-row').first()]) {
       const gaps = await row.evaluate(node => {
         const bounds = node.getBoundingClientRect();
