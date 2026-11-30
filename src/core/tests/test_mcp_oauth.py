@@ -8,6 +8,8 @@ from urllib.parse import parse_qs
 
 import httpx2
 import pytest
+from allauth.idp.oidc.adapter import get_adapter
+from allauth.idp.oidc.models import Client as OAuthClient
 from allauth.idp.oidc.models import Token
 from django.core.cache import cache
 from django.urls import reverse
@@ -15,7 +17,7 @@ from mcp import Client
 from mcp.client.auth import PKCEParameters
 from mcp.client.streamable_http import streamable_http_client
 
-from core.models import BookClub, ManagementAction, Meeting
+from core.models import BookClub, ManagementAction, MCPSpentRefreshToken, Meeting
 from page_goblin.asgi import create_application
 
 if TYPE_CHECKING:
@@ -153,6 +155,8 @@ async def consent_page(browser, registered, user):
     )
     assert str(consent.url).split("?")[0] == registered.authorize_url
     assert all(scope in consent.text for scope in SCOPES)
+    # Chromium needs a non-null Origin for the consent POST, but must not send a referrer to the client.
+    assert '<meta name="referrer" content="same-origin"' in consent.text
     return consent.text, pkce.code_verifier
 
 
@@ -340,3 +344,84 @@ async def test_read_scope_survives_refresh_and_revocation(application, http, reg
     response = await http.post(registered.token_url, data={**refresh_request, "refresh_token": refresh})
     assert response.status_code == 400
     assert response.json()["error"] == "invalid_grant"
+
+
+@pytest.fixture
+def other_client():
+    """A separately registered public client must not affect the issuing client's grant."""
+    return OAuthClient.objects.create(name="Separate client", type=OAuthClient.Type.PUBLIC, redirect_uris=CALLBACK)
+
+
+async def refresh_tokens(http, registered, tokens, **params: str):
+    """Submit a refresh request through the token endpoint advertised at discovery."""
+    return await http.post(
+        registered.token_url,
+        data={
+            "grant_type": "refresh_token",
+            "client_id": registered.client_id,
+            "refresh_token": tokens["refresh_token"],
+            **params,
+        },
+    )
+
+
+async def test_reusing_a_spent_refresh_revokes_only_its_own_grant(
+    application, http, registered, other_client, user, book_club
+):
+    """Even an earlier ancestor invalidates the latest pair, without impacting another consent."""
+    original = await authorization_grant(application, http, registered, user, book_club, SCOPES)
+    independent = await authorization_grant(application, http, registered, user, book_club, SCOPES)
+    first = (await refresh_tokens(http, registered, original)).raise_for_status().json()
+    spent = await MCPSpentRefreshToken.objects.aget()
+    assert spent.token_hash == get_adapter().hash_token(original["refresh_token"])
+    successor = await Token.objects.by_value(first["refresh_token"]).aget(type=Token.Type.REFRESH_TOKEN)
+    assert spent.grant_id == successor.get_grant_id()
+    foreign = await refresh_tokens(http, registered, original, client_id=other_client.pk)
+    assert foreign.status_code == 400
+    assert foreign.json()["error"] == "invalid_grant"
+    latest = (await refresh_tokens(http, registered, first)).raise_for_status().json()
+    replay = await refresh_tokens(http, registered, original)
+    assert replay.status_code == 400
+    assert replay.json()["error"] == "invalid_grant"
+    for pair in (original, first, latest):
+        response = await http.post(RESOURCE, json=DISCOVER, headers={"Authorization": f"Bearer {pair['access_token']}"})
+        assert response.status_code == 401
+    invalid = await refresh_tokens(http, registered, latest)
+    assert invalid.status_code == 400
+    assert invalid.json()["error"] == "invalid_grant"
+    assert (await refresh_tokens(http, registered, independent)).status_code == 200
+
+
+async def test_narrow_refresh_scope_applies_only_to_access_token(application, http, registered, user, book_club):
+    """A later refresh without a scope still inherits both originally granted scopes."""
+    original = await authorization_grant(application, http, registered, user, book_club, SCOPES)
+    narrow = (await refresh_tokens(http, registered, original, scope="club:read")).raise_for_status().json()
+    assert narrow["scope"].split() == ["club:read"]
+    access = await Token.objects.by_value(narrow["access_token"]).aget(type=Token.Type.ACCESS_TOKEN)
+    assert access.get_scopes() == ["club:read"]
+    restored = (await refresh_tokens(http, registered, narrow)).raise_for_status().json()
+    assert set(restored["scope"].split()) == set(SCOPES)
+    access = await Token.objects.by_value(restored["access_token"]).aget(type=Token.Type.ACCESS_TOKEN)
+    assert set(access.get_scopes()) == set(SCOPES)
+
+
+@pytest.mark.parametrize(("credential", "hint"), [("access_token", "refresh_token"), ("refresh_token", "access_token")])
+async def test_revocation_ignores_incorrect_hint(
+    application, http, registered, other_client, user, book_club, credential, hint
+):
+    """A valid credential must still be revoked when the client supplies the other supported hint."""
+    tokens = await authorization_grant(application, http, registered, user, book_club, SCOPES)
+    params = {"token": tokens[credential], "token_type_hint": hint}
+    foreign = await http.post(registered.revoke_url, data={**params, "client_id": other_client.pk})
+    assert foreign.status_code == 200
+    assert await Token.objects.by_value(tokens[credential]).aexists()
+    response = await http.post(registered.revoke_url, data={**params, "client_id": registered.client_id})
+    assert response.status_code == 200
+    response = await http.post(RESOURCE, json=DISCOVER, headers={"Authorization": f"Bearer {tokens['access_token']}"})
+    assert response.status_code == 401
+    refresh = await refresh_tokens(http, registered, tokens)
+    if credential == "refresh_token":
+        assert refresh.status_code == 400
+        assert refresh.json()["error"] == "invalid_grant"
+    else:
+        assert refresh.status_code == 200

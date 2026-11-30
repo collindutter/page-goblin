@@ -17,10 +17,10 @@ Mutation tools take a fresh `request_key` per intended change. Retrying with the
 
 ## Deployment
 
-Serve the ASGI application with lifespan support and run `uv run python src/manage.py migrate` before serving OAuth traffic. Configure:
+Run with `DEBUG=False` and a private Django `SECRET_KEY` in production. It signs the consent request; the checked-in development key is rejected. Serve the ASGI application with lifespan support. The container entrypoint runs migrations; for a manual deploy, run `uv run python src/manage.py migrate` first. Configure:
 
 - `MCP_PUBLIC_URL`: the public origin, not the endpoint path. In production use `https://pagegoblin.club` and include the hostname in `ALLOWED_HOSTS`. Issuer and resource metadata use this origin, not the request's Host header.
-- `MCP_PUBLIC_REGISTRATION`: defaults to `True`. This allows clients to register for browser login, not to access any club without consent. Registration is rate limited.
+- `MCP_PUBLIC_REGISTRATION`: defaults to `True`. This allows clients to register for browser login, not to access any club without consent. Registration attempts are limited to three per minute per transport peer. Behind a reverse proxy, users share that quota unless the proxy supplies a verified peer address.
 - `MCP_WRITES_ENABLED`: defaults to `False`. Set to `True` to allow mutation tools, subject to the user's grant and club permissions.
 - `MCP_ALLOWED_ORIGINS`: optional explicit browser origins. Non-browser clients omit `Origin`.
 

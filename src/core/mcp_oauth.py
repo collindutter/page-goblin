@@ -2,27 +2,29 @@
 
 from __future__ import annotations
 
+import json
 import re
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
+from allauth.core.internal import ratelimit
 from allauth.idp.oidc import app_settings
-from allauth.idp.oidc.adapter import DefaultOIDCAdapter
+from allauth.idp.oidc.adapter import DefaultOIDCAdapter, get_adapter
 from allauth.idp.oidc.forms import AuthorizationForm
 from allauth.idp.oidc.internal.oauthlib.utils import get_validator_context
 from allauth.idp.oidc.models import Client, Token
-from allauth.idp.oidc.views import AuthorizationView, TokenView
+from allauth.idp.oidc.views import AuthorizationView, ClientRegistrationView, RevokeView, TokenView
 from django import forms
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import F
+from django.db.models import Count, F, Window
 from django.http import JsonResponse
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from core.models import BookClubMembership, MCPClubGrant
+from core.models import BookClubMembership, MCPClubGrant, MCPSpentRefreshToken
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -153,8 +155,22 @@ def authorization_server_metadata(_request: HttpRequest) -> JsonResponse:
     return JsonResponse(metadata, headers={"Access-Control-Allow-Origin": "*"})
 
 
+class ClubClientRegistrationView(ClientRegistrationView):
+    """Charge public registration attempts before parsing metadata or hashing secrets."""
+
+    def post(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
+        """Use a separate counter so allauth's validation rollback cannot refund attempts."""
+        if not ratelimit.consume(
+            request, app="core.mcp_oauth", action="client_registration", config=app_settings.RATE_LIMITS
+        ):
+            return JsonResponse({"error": "temporarily_unavailable"}, status=HTTPStatus.TOO_MANY_REQUESTS)
+        return super().post(request, *args, **kwargs)
+
+
 class _ClubMembershipChoice(forms.ModelChoiceField):
     def label_from_instance(self, obj: BookClubMembership) -> str:
+        if obj.clubs_with_name > 1:
+            return f"{obj.book_club.name} (club ID: {obj.book_club_id})"
         return obj.book_club.name
 
 
@@ -170,7 +186,8 @@ class ClubConsentForm(AuthorizationForm):
             to_field_name="book_club_id",
             queryset=BookClubMembership.objects.filter(user=user, user__is_active=True, user__is_demo=False)
             .select_related("book_club")
-            .order_by("book_club__name"),
+            .annotate(clubs_with_name=Window(Count("pk"), partition_by=F("book_club__name")))
+            .order_by("book_club__name", "book_club_id"),
             widget=forms.Select(attrs={"class": "pg-select"}),
         )
 
@@ -259,11 +276,58 @@ class ClubTokenView(TokenView):
             return _error("unsupported_grant_type")
         if "resource" in params and params["resource"] != resource_url():
             return _error("invalid_target")
-        if grant_type == "authorization_code":
-            token_type, value = Token.Type.AUTHORIZATION_CODE, params.get("code", "")
-        else:
-            token_type, value = Token.Type.REFRESH_TOKEN, params.get("refresh_token", "")
-        token = Token.objects.select_for_update().filter(client_id=params.get("client_id")).lookup(token_type, value)
+        if grant_type == "refresh_token":
+            return self._refresh(request)
+        token = (
+            Token.objects.select_for_update()
+            .filter(client_id=params.get("client_id"))
+            .lookup(Token.Type.AUTHORIZATION_CODE, params.get("code", ""))
+        )
+        return self._exchange(request, token)
+
+    def _exchange(self, request: HttpRequest, token: Token | None) -> HttpResponse:
         if not token or token.get_resources() != [resource_url()] or get_grant_club_id(token) is None:
             return _error("invalid_grant")
         return super().post(request)
+
+    def _refresh(self, request: HttpRequest) -> HttpResponse:
+        client_id = request.POST.get("client_id")
+        token_hash = get_adapter().hash_token(request.POST.get("refresh_token", ""))
+        refresh_tokens = Token.objects.filter(client_id=client_id, type=Token.Type.REFRESH_TOKEN)
+        submitted = refresh_tokens.filter(hash=token_hash)
+        spent = MCPSpentRefreshToken.objects.filter(pk=token_hash, grant__client_id=client_id)
+        grant_id = (
+            submitted.values_list("data__grant_id", flat=True).first()
+            or spent.values_list("grant_id", flat=True).first()
+        )
+        # Serialize rotation and reuse on a row that survives every rotation. Re-read
+        # the credential after locking: a concurrent request may already have spent it.
+        grant = MCPClubGrant.objects.select_for_update().filter(pk=grant_id, client_id=client_id).first()
+        if not grant:
+            return _error("invalid_grant")
+        token = submitted.valid().select_for_update().first()
+        if token is None:
+            if spent.filter(grant=grant).exists():
+                Token.objects.filter(client_id=client_id, data__grant_id=grant.pk).delete()
+                grant.delete()
+            return _error("invalid_grant")
+        response = self._exchange(request, token)
+        if response.status_code == HTTPStatus.OK:
+            successor = get_adapter().hash_token(json.loads(response.content)["refresh_token"])
+            if successor != token_hash:
+                MCPSpentRefreshToken.objects.create(grant=grant, token_hash=token_hash)
+                # RFC 6749 §6: narrowing this access token does not narrow its refresh token.
+                refresh_tokens.filter(hash=successor).update(scopes=token.scopes)
+        return response
+
+
+class ClubRevokeView(RevokeView):
+    """Let allauth revoke by value and client, irrespective of the optional type hint."""
+
+    def post(self, request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
+        """RFC 7009 permits ignoring the hint, but not treating it as a type restriction."""
+        if "token_type_hint" in request.POST:
+            params = request.POST.copy()
+            del params["token_type_hint"]
+            request.POST = params
+        return super().post(request, *args, **kwargs)

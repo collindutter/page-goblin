@@ -7089,5 +7089,18 @@ class MCPClubGrant(models.Model):
         return f"{self.client} — {self.book_club}"
 
 
+class MCPSpentRefreshToken(models.Model):
+    """Recognize previously rotated credentials until their grant is removed."""
+
+    token_hash = models.CharField(primary_key=True, max_length=255, editable=False)
+    grant = models.ForeignKey(
+        MCPClubGrant, on_delete=models.CASCADE, related_name="spent_refresh_tokens", editable=False
+    )
+
+    def __str__(self) -> str:
+        """Describe the record without displaying even the credential digest."""
+        return f"Spent refresh token for grant {self.grant_id}"
+
+
 # Import notification models so Django can discover them
 from core.notifications.models import ScheduledNotification  # noqa: E402, F401

@@ -14,7 +14,6 @@ import subprocess
 import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
-from urllib.parse import urlsplit
 
 import dj_database_url
 import django_stubs_ext
@@ -22,6 +21,9 @@ import environ
 import sentry_sdk
 from django.core.exceptions import ImproperlyConfigured
 from django.forms.renderers import TemplatesSetting
+
+from page_goblin import sentry_filters
+from page_goblin.oauth_settings import canonical_origin
 
 # https://github.com/typeddjango/django-stubs/tree/master/ext
 django_stubs_ext.monkeypatch()
@@ -77,10 +79,13 @@ environ.Env.read_env(BASE_DIR.parent / ".env")
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env("SECRET_KEY")
+SECRET_KEY = env.str("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env("DEBUG")
+DEBUG = env.bool("DEBUG")
+if not DEBUG and (not SECRET_KEY or SECRET_KEY.startswith("django-insecure-")):
+    msg = "Set a private SECRET_KEY before running Page Goblin in production."
+    raise ImproperlyConfigured(msg)
 
 # Production always runs behind HTTPS, so cookies are marked Secure there.
 # USE_HTTPS_COOKIES opts local development in as well, which is needed when
@@ -98,24 +103,9 @@ ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
 MCP_WRITES_ENABLED = env("MCP_WRITES_ENABLED")
-MCP_PUBLIC_URL = str(
-    env.str("MCP_PUBLIC_URL", default="http://localhost:8000" if DEBUG else "https://pagegoblin.club")
-).rstrip("/")
-_mcp_origin = urlsplit(MCP_PUBLIC_URL)
-if (
-    not _mcp_origin.hostname
-    or _mcp_origin.username is not None
-    or _mcp_origin.password is not None
-    or _mcp_origin.path
-    or _mcp_origin.query
-    or _mcp_origin.fragment
-    or not (
-        _mcp_origin.scheme == "https"
-        or (DEBUG and _mcp_origin.scheme == "http" and _mcp_origin.hostname in {"localhost", "127.0.0.1", "::1"})
-    )
-):
-    msg = "MCP_PUBLIC_URL must be an HTTPS origin, or a loopback HTTP origin during development."
-    raise ImproperlyConfigured(msg)
+MCP_PUBLIC_URL = canonical_origin(
+    env.str("MCP_PUBLIC_URL", default="http://localhost:8000" if DEBUG else "https://pagegoblin.club"), debug=DEBUG
+)
 MCP_ALLOWED_ORIGINS = env("MCP_ALLOWED_ORIGINS")
 
 # Demo session settings
@@ -528,9 +518,10 @@ sentry_sdk.init(
     send_default_pii=True,
     # Enable sending logs to Sentry
     enable_logs=True,
-    # Set traces_sample_rate to 1.0 to capture 100%
-    # of transactions for tracing.
-    traces_sample_rate=1.0,
+    traces_sampler=sentry_filters.sample_trace,
+    before_send=sentry_filters.filter_event,
+    before_send_transaction=sentry_filters.filter_event,
+    before_send_log=sentry_filters.filter_log,
     # Set profile_session_sample_rate to 1.0 to profile 100%
     # of profile sessions.
     profile_session_sample_rate=1.0,
