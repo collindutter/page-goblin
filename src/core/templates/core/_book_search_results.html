@@ -18,7 +18,7 @@
                         {# Book info #}
                         <div class="flex-1 min-w-0 text-left">
                             <div class="font-medium truncate">{{ book.title }}</div>
-                            <div class="text-sm opacity-70 truncate">{{ book.author|default:"Unknown author" }}</div>
+                            <div class="text-sm text-muted truncate">{{ book.author|default:"Unknown author" }}</div>
                             {% if book.first_publish_year %}<div class="text-xs opacity-50">{{ book.first_publish_year }}</div>{% endif %}
                         </div>
                     </button>

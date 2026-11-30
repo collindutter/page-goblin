@@ -23,7 +23,7 @@
                     <button type="submit"
                             class="w-full h-full text-left pg-comparison-choice pg-card">
                         <h3 class="heading-card">{{ comparison.book_a.title }}</h3>
-                        {% if comparison.book_a.author %}<p class="opacity-70">by {{ comparison.book_a.author }}</p>{% endif %}
+                        {% if comparison.book_a.author %}<p class="text-muted">by {{ comparison.book_a.author }}</p>{% endif %}
                     </button>
                 </form>
                 {# Book B #}
@@ -34,7 +34,7 @@
                     <button type="submit"
                             class="w-full h-full text-left pg-comparison-choice pg-card">
                         <h3 class="heading-card">{{ comparison.book_b.title }}</h3>
-                        {% if comparison.book_b.author %}<p class="opacity-70">by {{ comparison.book_b.author }}</p>{% endif %}
+                        {% if comparison.book_b.author %}<p class="text-muted">by {{ comparison.book_b.author }}</p>{% endif %}
                     </button>
                 </form>
             </div>

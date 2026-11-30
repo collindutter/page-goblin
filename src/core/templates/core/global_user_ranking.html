@@ -33,12 +33,12 @@
                                     <a href="{% url 'book_detail' ranking.book.rated_in_club.id ranking.book.id %}?from=global-ranking"
                                        class="pg-link pg-link-hover pg-link-primary">
                                         <div class="font-medium">{{ ranking.book.title }}</div>
-                                        {% if ranking.book.author %}<div class="text-sm opacity-70">by {{ ranking.book.author }}</div>{% endif %}
+                                        {% if ranking.book.author %}<div class="text-sm text-muted">by {{ ranking.book.author }}</div>{% endif %}
                                     </a>
                                     <div class="text-xs opacity-40 md:hidden">{{ ranking.book.rated_in_club.name }}</div>
                                 {% else %}
                                     <div class="font-medium">{{ ranking.book.title }}</div>
-                                    {% if ranking.book.author %}<div class="text-sm opacity-70">by {{ ranking.book.author }}</div>{% endif %}
+                                    {% if ranking.book.author %}<div class="text-sm text-muted">by {{ ranking.book.author }}</div>{% endif %}
                                 {% endif %}
                             </td>
                             <td class="hidden md:table-cell">

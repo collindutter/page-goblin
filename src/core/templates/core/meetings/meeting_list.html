@@ -12,7 +12,7 @@
                         <div class="pg-card-body">
                             <div>
                                 <div class="font-semibold">{{ meeting.book.title }}</div>
-                                {% if meeting.book.author %}<div class="text-sm opacity-70">by {{ meeting.book.author }}</div>{% endif %}
+                                {% if meeting.book.author %}<div class="text-sm text-muted">by {{ meeting.book.author }}</div>{% endif %}
                             </div>
                             <div class="flex flex-col gap-1 text-sm opacity-70">
                                 <div><i class="fa-regular fa-calendar fa-sm text-primary" aria-hidden="true"></i> {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>

@@ -23,7 +23,7 @@
                                 <a href="{% url 'book_detail' rating.book_club.id rating.book.id %}?from=my-ratings"
                                    class="pg-link pg-link-hover pg-link-primary">
                                     <div class="font-medium">{{ rating.book.title }}</div>
-                                    {% if rating.book.author %}<div class="text-sm opacity-70">by {{ rating.book.author }}</div>{% endif %}
+                                    {% if rating.book.author %}<div class="text-sm text-muted">by {{ rating.book.author }}</div>{% endif %}
                                 </a>
                             </td>
                             <td role="cell" headers="rating-rating">

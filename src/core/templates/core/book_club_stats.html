@@ -69,7 +69,7 @@
                                         <div class="min-w-0 pg-list-col-grow">
                                             <a href="{% url 'book_detail' book_club.id entry.book.id %}?from=stats" class="pg-link pg-link-hover pg-link-primary">
                                                 <div class="font-medium break-words">{{ entry.book.title }}</div>
-                                                {% if entry.book.author %}<div class="text-sm opacity-70">by {{ entry.book.author }}</div>{% endif %}
+                                                {% if entry.book.author %}<div class="text-sm text-muted">by {{ entry.book.author }}</div>{% endif %}
                                             </a>
                                         </div>
                                         <div class="text-right">

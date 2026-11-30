@@ -19,7 +19,7 @@
             <div class="shadow pg-card pg-card-border bg-base-100">
                 <div class="pg-card-body">
                     <h3 class="pg-card-title">{{ meeting.book.title }}</h3>
-                    {% if meeting.book.author %}<p class="text-sm opacity-70">by {{ meeting.book.author }}</p>{% endif %}
+                    {% if meeting.book.author %}<p class="text-sm text-muted">by {{ meeting.book.author }}</p>{% endif %}
                     <div class="text-sm opacity-70">
                         <div>{{ meeting.meeting_at|date:"l, F d, Y - g:i A" }}</div>
                         {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
