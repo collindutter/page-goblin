@@ -26,6 +26,9 @@
   .pg-btn:active:not(:disabled, .pg-btn-disabled), .pg-btn-active { transform: translateY(0); filter: brightness(.88); }
   .pg-btn:disabled, .pg-btn-disabled { opacity: .46; pointer-events: none; }
   .pg-btn-primary { --pg-btn-bg: var(--pg-primary); --pg-btn-fg: var(--pg-on-primary); --pg-btn-border: var(--pg-primary); }
+  .pg-btn-primary:not(.pg-btn-outline) { --pg-btn-bg: var(--pg-action-fill); --pg-btn-fg: var(--pg-action-ink); --pg-btn-border: var(--pg-btn-bg); }
+  .pg-btn-primary:not(.pg-btn-outline, :disabled, .pg-btn-disabled):hover { --pg-btn-bg: var(--pg-action-hover); filter: none; }
+  .pg-btn-primary:not(.pg-btn-outline, :disabled, .pg-btn-disabled):is(:active, .pg-btn-active) { --pg-btn-bg: var(--pg-action-pressed); filter: none; }
   .pg-btn-secondary { --pg-btn-bg: var(--pg-secondary); --pg-btn-fg: var(--pg-on-secondary); --pg-btn-border: var(--pg-secondary); }
   .pg-btn-success { --pg-btn-bg: var(--pg-success); --pg-btn-fg: var(--pg-on-success); --pg-btn-border: var(--pg-success); }
   .pg-btn-warning { --pg-btn-bg: var(--pg-warning); --pg-btn-fg: var(--pg-on-warning); --pg-btn-border: var(--pg-warning); }

@@ -30,9 +30,30 @@
 
 :root {
   --pg-section-gap: 1.5rem;
+  --pg-logo-jade: #43aa8b;
+  --pg-logo-coral: #ff6f59;
+  --pg-logo-cream: #fff5d0;
+  --pg-jade-100: color-mix(in srgb, var(--pg-logo-jade) 20%, white);
+  --pg-jade-300: color-mix(in srgb, var(--pg-logo-jade) 65%, white);
+  --pg-jade-500: var(--pg-logo-jade);
+  --pg-jade-600: color-mix(in srgb, var(--pg-logo-jade) 94%, black);
+  --pg-jade-650: color-mix(in srgb, var(--pg-logo-jade) 88%, black);
+  --pg-jade-700: color-mix(in srgb, var(--pg-logo-jade) 57%, black);
+  --pg-jade-900: color-mix(in srgb, var(--pg-logo-jade) 22%, black);
+  --pg-coral-100: color-mix(in srgb, var(--pg-logo-coral) 20%, white);
+  --pg-coral-300: color-mix(in srgb, var(--pg-logo-coral) 65%, white);
+  --pg-coral-500: var(--pg-logo-coral);
+  --pg-coral-600: color-mix(in srgb, var(--pg-logo-coral) 94%, black);
+  --pg-coral-650: color-mix(in srgb, var(--pg-logo-coral) 88%, black);
+  --pg-coral-700: color-mix(in srgb, var(--pg-logo-coral) 57%, black);
+  --pg-coral-900: color-mix(in srgb, var(--pg-logo-coral) 22%, black);
+  --pg-action-fill: var(--pg-jade-500);
+  --pg-action-hover: var(--pg-jade-600);
+  --pg-action-pressed: var(--pg-jade-650);
+  --pg-action-ink: #101b17;
   --pg-reading-bg: #103f33;
-  --pg-reading-ink: #f5f0e5;
-  --pg-reading-accent: #dec690;
+  --pg-reading-ink: var(--pg-logo-cream);
+  --pg-reading-accent: var(--pg-logo-coral);
   --pg-reading-muted: #d2ddce;
   --pg-panel-inset: clamp(1rem, 3vw, 1.5rem);
 }
@@ -46,11 +67,11 @@
   --pg-ink: #173b30;
   --pg-muted: #52685b;
   --pg-line: #cdcbbd;
-  --pg-primary: #173b30;
+  --pg-primary: var(--pg-jade-700);
   --pg-on-primary: #fffdf7;
-  --pg-secondary: #a34f31;
+  --pg-secondary: var(--pg-coral-700);
   --pg-on-secondary: #fffdf7;
-  --pg-accent: #a34f31;
+  --pg-accent: var(--pg-secondary);
   --pg-on-accent: #fffdf7;
   --pg-neutral: #3d5548;
   --pg-on-neutral: #fffdf7;
@@ -75,11 +96,11 @@
   --pg-ink: #f6f2e8;
   --pg-muted: #c0c9b8;
   --pg-line: #5b705f;
-  --pg-primary: #e0d5b7;
+  --pg-primary: var(--pg-jade-300);
   --pg-on-primary: #17241f;
-  --pg-secondary: #e7a37e;
+  --pg-secondary: var(--pg-coral-300);
   --pg-on-secondary: #241c18;
-  --pg-accent: #e7a37e;
+  --pg-accent: var(--pg-secondary);
   --pg-on-accent: #241c18;
   --pg-neutral: #becab4;
   --pg-on-neutral: #17241f;
