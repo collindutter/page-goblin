@@ -7075,5 +7075,19 @@ class ManagementAction(models.Model):
         return f"Management action {self.pk}"
 
 
+class MCPClubGrant(models.Model):
+    """Bind one allauth authorization-code family to the club selected at consent."""
+
+    grant_id = models.CharField(primary_key=True, max_length=32, editable=False)
+    client = models.ForeignKey("allauth_idp_oidc.Client", on_delete=models.CASCADE, editable=False)
+    membership = models.ForeignKey(BookClubMembership, on_delete=models.CASCADE, editable=False)
+    # Keep the original club even if an administrator moves the membership row.
+    book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE, editable=False)
+
+    def __str__(self) -> str:
+        """Describe the client/club selection without exposing credentials."""
+        return f"{self.client} — {self.book_club}"
+
+
 # Import notification models so Django can discover them
 from core.notifications.models import ScheduledNotification  # noqa: E402, F401

@@ -12,6 +12,7 @@ from core.views.api import version_view
 handler500 = "core.views.custom_500_view"
 
 urlpatterns = [
+    path("", include("core.mcp_oauth_urls")),
     path("admin/", admin.site.urls),
     path("__reload__/", include("django_browser_reload.urls")),
     path(

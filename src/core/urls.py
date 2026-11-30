@@ -53,6 +53,7 @@ from core.views.comparisons import (
     start_comparison_session_view,
     user_ranking_view,
 )
+from core.views.connected_mcp_clients import connected_mcp_clients_view, revoke_mcp_client_view
 from core.views.global_comparisons import (
     cancel_global_comparison_session_view,
     global_comparison_view,
@@ -113,6 +114,8 @@ urlpatterns = [
     path("dashboard/reset-order/", dashboard_reset_order_view, name="dashboard_reset_order"),
     path("accounts/profile/", profile_view, name="account_profile"),
     path("accounts/notifications/", notification_settings_view, name="account_notifications"),
+    path("accounts/mcp-clients/", connected_mcp_clients_view, name="account_mcp_clients"),
+    path("accounts/mcp-clients/<str:client_id>/", revoke_mcp_client_view, name="account_revoke_mcp_client"),
     path("my-ratings/", user_ratings_view, name="user_ratings"),
     path("pet-goblin/", pet_goblin_view, name="pet_goblin"),
     path("activities/", global_activity_list_view, name="global_activity_list"),

@@ -14,11 +14,13 @@ import subprocess
 import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
+from urllib.parse import urlsplit
 
 import dj_database_url
 import django_stubs_ext
 import environ
 import sentry_sdk
+from django.core.exceptions import ImproperlyConfigured
 from django.forms.renderers import TemplatesSetting
 
 # https://github.com/typeddjango/django-stubs/tree/master/ext
@@ -63,9 +65,7 @@ env = environ.Env(
     POSTHOG_HOST=(str, "https://t.pagegoblin.club"),
     POSTHOG_DISABLED=(bool, False),
     MCP_WRITES_ENABLED=(bool, False),
-    MCP_BEARER_TOKEN=(str, ""),
-    MCP_USERNAME=(str, ""),
-    MCP_CLUB_ID=(str, ""),
+    MCP_PUBLIC_REGISTRATION=(bool, True),
     MCP_ALLOWED_ORIGINS=(list, []),
 )
 
@@ -98,9 +98,24 @@ ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
 MCP_WRITES_ENABLED = env("MCP_WRITES_ENABLED")
-MCP_BEARER_TOKEN = env("MCP_BEARER_TOKEN")
-MCP_USERNAME = env("MCP_USERNAME")
-MCP_CLUB_ID = env("MCP_CLUB_ID")
+MCP_PUBLIC_URL = str(
+    env.str("MCP_PUBLIC_URL", default="http://localhost:8000" if DEBUG else "https://pagegoblin.club")
+).rstrip("/")
+_mcp_origin = urlsplit(MCP_PUBLIC_URL)
+if (
+    not _mcp_origin.hostname
+    or _mcp_origin.username is not None
+    or _mcp_origin.password is not None
+    or _mcp_origin.path
+    or _mcp_origin.query
+    or _mcp_origin.fragment
+    or not (
+        _mcp_origin.scheme == "https"
+        or (DEBUG and _mcp_origin.scheme == "http" and _mcp_origin.hostname in {"localhost", "127.0.0.1", "::1"})
+    )
+):
+    msg = "MCP_PUBLIC_URL must be an HTTPS origin, or a loopback HTTP origin during development."
+    raise ImproperlyConfigured(msg)
 MCP_ALLOWED_ORIGINS = env("MCP_ALLOWED_ORIGINS")
 
 # Demo session settings
@@ -137,6 +152,8 @@ INSTALLED_APPS = [
     "storages",
     "allauth",
     "allauth.account",
+    "allauth.idp",
+    "allauth.idp.oidc",
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
     "django_watchfiles",
@@ -326,6 +343,16 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "core.User"
 
 # Allauth
+
+IDP_OIDC_ADAPTER = "core.mcp_oauth.PageGoblinOIDCAdapter"
+IDP_OIDC_ACCESS_TOKEN_EXPIRES_IN = 3600
+IDP_OIDC_REFRESH_TOKEN_EXPIRES_IN = 7 * 24 * 60 * 60
+IDP_OIDC_ROTATE_REFRESH_TOKEN = True
+IDP_OIDC_AUTH_METHODS = ["none"]
+IDP_OIDC_DCR_ENABLED = env("MCP_PUBLIC_REGISTRATION")
+IDP_OIDC_DCR_REQUIRES_INITIAL_ACCESS_TOKEN = not IDP_OIDC_DCR_ENABLED
+IDP_OIDC_RATE_LIMITS = {"client_registration": "3/m/ip"}
+IDP_OIDC_CIMD_ENABLED = False
 
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = "http" if DEBUG else "https"
 
@@ -597,7 +624,7 @@ def _posthog_request_filter(request: HttpRequest) -> bool:
     Skip tracking for health checks, admin, and static file requests.
     """
     path = request.path
-    return not (path.startswith(("/health/", "/admin/", "/static/", "/__reload__/")))
+    return not path.startswith(("/health/", "/admin/", "/static/", "/__reload__/", "/accounts/", "/mcp", "/identity/"))
 
 
 POSTHOG_MW_REQUEST_FILTER = _posthog_request_filter

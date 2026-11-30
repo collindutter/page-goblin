@@ -41,6 +41,10 @@
                        class="pg-tab {% if request.path == connections_url_ %}pg-tab-active{% endif %}"
                        href="{{ connections_url_ }}" {% if request.path == connections_url_ %}aria-current="page"{% endif %}>Third-Party Accounts</a>
                 {% endif %}
+                {% url 'account_mcp_clients' as mcp_clients_url_ %}
+                <a
+                   class="pg-tab {% if request.path == mcp_clients_url_ %}pg-tab-active{% endif %}"
+                   href="{{ mcp_clients_url_ }}" {% if request.path == mcp_clients_url_ %}aria-current="page"{% endif %}>MCP Clients</a>
                 {% url 'mfa_index' as mfa_index_url_ %}
                 {% if mfa_index_url_ %}
                     <a
