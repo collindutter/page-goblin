@@ -2,15 +2,11 @@
     {# Active Book Polls Section #}
     <div class="pg-section-row">
         <div class="pg-screen-section-heading"><h2 class="heading-subsection">Active Book Polls</h2></div>
-        <div class="flex gap-2">
-            <a href="{% url 'poll_list' book_club.id %}"
-               class="pg-btn pg-btn-outline pg-btn-sm"
-               title="View Poll History">
-                <i class="fa-solid fa-clock fa-lg"></i>
-            </a>
+        <div class="pg-club-section-actions">
+            <a href="{% url 'poll_list' book_club.id %}" class="pg-btn pg-btn-ghost pg-btn-sm">Poll History</a>
             {% if can_manage_polls %}
                 <a href="{% url 'poll_create' book_club.id %}"
-                   class="pg-btn pg-btn-primary pg-btn-sm">Create</a>
+                   class="pg-btn pg-btn-outline pg-btn-sm">Create Poll</a>
             {% endif %}
         </div>
     </div>
@@ -24,7 +20,7 @@
                         <p class="text-sm text-info">Results available</p>
                     </div>
                     <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}?from=books"
-                       class="pg-btn pg-btn-info pg-btn-sm">View Results</a>
+                       class="pg-btn pg-btn-outline pg-btn-sm">View Results</a>
                 </div>
             </div>
         </div>
@@ -76,18 +72,18 @@
                         {% if poll.is_accepting_suggestions %}
                             {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggesterType.PICK_X and not poll.selected_suggestors.exists and can_manage_polls %}
                                 <a href="{% url 'poll_select_suggesters' book_club.id poll.id %}"
-                                   class="pg-btn pg-btn-primary pg-btn-xs">Pick Suggesters</a>
+                                   class="pg-btn pg-btn-primary pg-btn-sm">Pick Suggesters</a>
                             {% else %}
                                 <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                                   class="pg-btn pg-btn-primary pg-btn-xs">Suggest Books</a>
+                                   class="pg-btn pg-btn-primary pg-btn-sm">Suggest Books</a>
                             {% endif %}
                         {% else %}
                             {% if poll.user_has_voted %}
                                 <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
-                                   class="pg-btn pg-btn-primary pg-btn-xs">View Poll</a>
+                                   class="pg-btn pg-btn-outline pg-btn-sm">View Poll</a>
                             {% else %}
                                 <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
-                                   class="pg-btn pg-btn-primary pg-btn-xs">View Book Poll & Vote</a>
+                                   class="pg-btn pg-btn-primary pg-btn-sm">Vote Now</a>
                             {% endif %}
                         {% endif %}
                     </div>

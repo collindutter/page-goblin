@@ -39,8 +39,8 @@
   .pg-club-member-row .pg-list-col-grow > div { align-items: start; }
   .pg-club-member-row .pg-list-col-grow > div > .pg-avatar { margin-top: .15rem; }
   .pg-cover-placeholder { display: grid; place-items: center; width: 6rem; height: 9rem; background: var(--pg-surface-muted); color: var(--pg-primary); }
-  .pg-organizer-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-  .pg-organizer-links a { white-space: normal; text-align: center; }
+  .pg-action-items { display: grid; gap: .75rem; }
+  .pg-action-items .pg-alert { box-shadow: none; }
   .pg-drag-handle { min-width: 44px; min-height: 44px; flex-shrink: 0; cursor: grab; touch-action: none; color: var(--pg-muted); }
   .pg-drag-handle:active { cursor: grabbing; }
 
@@ -68,6 +68,8 @@
   .pg-current-book-controls .pg-card-actions { margin-top: 0; justify-content: flex-start; }
   .pg-current-book-controls #reading-status form { flex-wrap: wrap; max-width: 100%; }
   .pg-current-book-controls #reading-status .pg-input { min-width: 0; }
+  .pg-rate-prompt { order: -1; flex-basis: 100%; display: inline-flex; align-items: center; gap: .4rem; font-size: .875rem; font-weight: 600; color: var(--pg-primary); }
+  .pg-current-book-controls #reading-status:has(.pg-rate-prompt:not([style*="none"])) { padding: .65rem .75rem; border: 1px solid color-mix(in oklab, var(--pg-primary) 45%, transparent); border-radius: .75rem; background: color-mix(in oklab, var(--pg-primary) 8%, transparent); }
   .pg-current-book-actions { justify-content: flex-start; margin-top: 0; }
   .pg-current-book-cover { display: none; align-self: start; justify-self: end; }
   .pg-current-book-card .pg-btn-outline { color: var(--pg-reading-ink); border-color: var(--pg-reading-muted); }
@@ -76,6 +78,7 @@
 
   @media (min-width: 900px) {
     .pg-club-home-grid { grid-template-columns: 1fr 1fr; }
+    .pg-action-items { grid-template-columns: 1fr 1fr; }
     .pg-current-book-card:has(.pg-current-book-controls) .pg-card-body { grid-template-columns: minmax(0, 1fr) minmax(15rem, .8fr) 4rem; }
     .pg-current-book-controls { grid-column: 2; grid-row: 1 / 3; }
     .pg-current-book-actions { grid-column: 1; }

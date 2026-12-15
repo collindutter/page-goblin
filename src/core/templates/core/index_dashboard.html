@@ -28,7 +28,7 @@
             <div class="pg-section-heading"><h2 id="ranking-heading" class="heading-section">Global Personal Ranking</h2></div>
             <c-notification-indicator :count="global_unranked_books_count" label="books waiting to be ranked">
                 <div><p class="font-medium">Rank All Your Books</p><p class="text-sm opacity-70">Build a personal ranking of books across all clubs</p></div>
-                <a href="{% url 'global_comparison' %}" class="pg-btn pg-btn-primary pg-btn-sm"><i class="fa-solid fa-scale-balanced fa-sm" aria-hidden="true"></i> {% if global_unranked_books_count %}Compare{% else %}View ranking{% endif %}</a>
+                <a href="{% url 'global_comparison' %}" class="pg-btn {% if global_unranked_books_count %}pg-btn-primary{% else %}pg-btn-outline{% endif %} pg-btn-sm"><i class="fa-solid fa-scale-balanced fa-sm" aria-hidden="true"></i> {% if global_unranked_books_count %}Compare{% else %}View ranking{% endif %}</a>
             </c-notification-indicator>
         </section>
         {% if recent_activities %}
