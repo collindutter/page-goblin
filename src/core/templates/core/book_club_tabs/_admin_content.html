@@ -1,18 +1,7 @@
 <div class="pg-section-stack pg-admin-screen">
     <div class="pg-section-row">
-        <h2 class="heading-subsection">Organize</h2>
+        <h2 class="heading-subsection">Admin</h2>
         {% if can_manage_club_settings %}<a href="{% url 'book_club_config' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Club Settings</a>{% endif %}
-    </div>
-    <div class="pg-organizer-links">
-        {% if can_manage_polls %}
-            <a href="{% url 'poll_create' book_club.id %}" class="pg-btn pg-btn-outline">Create Poll</a>
-            <a href="{% url 'poll_list' book_club.id %}" class="pg-btn pg-btn-outline">Poll History</a>
-        {% endif %}
-        {% if can_manage_meetings %}
-            <a href="{% url 'meeting_create' book_club.id %}" class="pg-btn pg-btn-outline">Schedule Meeting</a>
-            <a href="{% url 'meeting_proposal_create' book_club.id %}" class="pg-btn pg-btn-outline">Propose Meeting</a>
-        {% endif %}
-        {% if can_manage_members %}<a href="#members" class="pg-btn pg-btn-outline">Manage Members</a>{% endif %}
     </div>
     {# Current Book Selection #}
     <h2 class="heading-subsection">Current Book</h2>
@@ -67,7 +56,7 @@
                 </p>
                 <div class="justify-end pg-card-actions">
                     <button type="button"
-                            class="pg-btn pg-btn-primary pg-btn-sm"
+                            class="pg-btn pg-btn-outline pg-btn-sm"
                             onclick="rotation_reset_modal.showModal()">
                         <i class="fa-solid fa-rotate fa-sm"></i>
                         Reset Rotation

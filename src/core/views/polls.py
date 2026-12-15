@@ -55,7 +55,7 @@ logger = logging.getLogger("django")
 POLL_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
     "overview": ("{club_name}", "book_club_detail", True, ""),
     "books": ("{club_name}", "book_club_detail", True, "#books"),
-    "choose": ("{club_name}", "book_club_detail", True, "#choose"),
+    "choose": ("{club_name}", "book_club_detail", True, "#books"),
     "history": ("Poll History", "poll_list", True, ""),
     "book-detail": ("Book Details", "book_club_detail", True, "#books"),
 }
@@ -1474,7 +1474,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     back_url, back_text = resolve_back_navigation(
-        request, book_club, book_club_id, POLL_DETAIL_BACK_NAVIGATION, "choose"
+        request, book_club, book_club_id, POLL_DETAIL_BACK_NAVIGATION, "books"
     )
     username = str(request.user)
     membership = get_object_or_404(

@@ -3,7 +3,7 @@
 {% block head_title %}Poll history - Page Goblin{% endblock %}
 
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#choose" back_text="{{ book_club.name }}" title="Book Poll History" subtitle="View all past book polls for {{ book_club.name }}" />
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Book Poll History" subtitle="View all past book polls for {{ book_club.name }}" />
     {% if polls_with_winners %}
         {% for poll_data in polls_with_winners %}
             <div class="pg-history-entry pg-card pg-card-border bg-base-100">

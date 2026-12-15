@@ -78,6 +78,12 @@ function clearRatingIfSame(evt, currentRating) {
                         {{ rate_form.rating }}
                     </form>
                 {% endif %}
+                {% if not user_rating or not user_rating.rating %}
+                    <span class="pg-rate-prompt" data-show="!$rating">
+                        <i class="fa-solid fa-star" aria-hidden="true"></i>
+                        Your turn: rate it
+                    </span>
+                {% endif %}
             </div>
             {# Progress Section #}
             {% if progress_form %}

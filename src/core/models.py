@@ -22,7 +22,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import BooleanField, Case, Count, Exists, F, OuterRef, Q, Value, When
-from django.db.models.functions import Lower
+from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
 
 from core.management_actions import ManagementActionManager
@@ -963,6 +963,61 @@ class BookClub(TimestampedModel):
             .annotate(last_added=models.Max("poll_options__created_at"))
             .order_by("-last_added")
         )
+
+    def get_shelf_books(self) -> models.QuerySet[Book]:
+        """Get the books this club has actually picked, for the club's book shelf.
+
+        Unlike `get_all_books`, books that were only suggested in a poll are left out. A book is on
+        the shelf when it:
+        - has been the club's current book (this covers every finalized poll winner),
+        - has a rating from a member of this club, or
+        - won a poll that closed after the latest current-book change and hasn't been finalized yet.
+
+        Returns:
+            QuerySet of Book objects, the pending poll winner first, then most recently read first.
+        """
+        history_book_ids = self.current_book_history.values_list("book_id", flat=True)
+        rated_book_ids = self.ratings.filter(rating__isnull=False).values_list("book_id", flat=True)
+        book_filter = Q(id__in=history_book_ids) | Q(id__in=rated_book_ids)
+        if self.current_book_id:
+            book_filter |= Q(id=self.current_book_id)
+
+        pending_winner_id = self._get_pending_poll_winner_book_id()
+        if pending_winner_id:
+            book_filter |= Q(id=pending_winner_id)
+
+        last_read = Coalesce(
+            models.Max("book_club_history__set_at", filter=Q(book_club_history__book_club=self)),
+            models.Max("book_club_ratings__created_at", filter=Q(book_club_ratings__book_club=self)),
+        )
+        return (
+            Book.objects.filter(book_filter)
+            .annotate(last_read=last_read)
+            .order_by(F("last_read").desc(nulls_first=True), "title")
+        )
+
+    def _get_pending_poll_winner_book_id(self) -> UUID | None:
+        """Get the winning book of the newest closed poll that hasn't been made the current book yet.
+
+        Only polls that closed after the latest current-book change count, so a poll that the club
+        moved on from without finalizing doesn't bring its winner back.
+
+        Returns:
+            The winning book's ID, or None when no closed poll is waiting to be finalized.
+        """
+        latest_change = self.current_book_history.aggregate(latest=models.Max("set_at"))["latest"]
+        pending_polls = BookClubPoll.objects.filter(
+            book_club=self,
+            status=BookClubPoll.Status.CLOSED,
+            current_book_selections__isnull=True,
+        )
+        if latest_change:
+            pending_polls = pending_polls.filter(poll_closes_at__gt=latest_change)
+        poll = pending_polls.with_options().order_by("-poll_closes_at").first()
+        if poll is None:
+            return None
+        winner = poll.calculate_winner()
+        return winner.book_id if winner else None
 
     def get_detail_context(self, request: HttpRequest, membership: BookClubMembership) -> dict:  # noqa: PLR0915, C901, PLR0912
         """Gather all context data needed for the book club detail page.
