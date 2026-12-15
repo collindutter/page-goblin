@@ -1,0 +1,334 @@
+[
+ {
+  "label": "main",
+  "vn": "402x874",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:71/58 Books:71/38 Meetings:71/56 Members:71/57 Admin:71/37"
+ },
+ {
+  "label": "main",
+  "vn": "390x844",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:69/58 Books:69/38 Meetings:69/56 Members:69/57 Admin:69/37"
+ },
+ {
+  "label": "main",
+  "vn": "375x667",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:66/58 Books:66/38 Meetings:66/56 Members:66/57 Admin:66/37"
+ },
+ {
+  "label": "main",
+  "vn": "402-text115",
+  "wrapped": [
+   "Meetings"
+  ],
+  "overflowsCell": [
+   "Meetings"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:70/66 Books:70/43 Meetings:70/67 Members:70/65 Admin:70/44"
+ },
+ {
+  "label": "main",
+  "vn": "402-text130",
+  "wrapped": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overflowsCell": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:69/75 Books:69/48 Meetings:69/72 Members:69/73 Admin:69/48"
+ },
+ {
+  "label": "main",
+  "vn": "350-pagezoom115",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:61/58 Books:61/38 Meetings:61/56 Members:61/57 Admin:61/37"
+ },
+ {
+  "label": "main",
+  "vn": "309-pagezoom130",
+  "wrapped": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overflowsCell": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:53/58 Books:53/38 Meetings:53/56 Members:53/57 Admin:53/37"
+ },
+ {
+  "label": "main",
+  "vn": "320x568",
+  "wrapped": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overflowsCell": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:55/58 Books:55/38 Meetings:55/56 Members:55/57 Admin:55/37"
+ },
+ {
+  "label": "main-stalecss",
+  "vn": "402x874",
+  "wrapped": [
+   "Meetings",
+   "Members"
+  ],
+  "overflowsCell": [
+   "Meetings",
+   "Members"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:61/58 Books:79/38 Meetings:49/56 Members:49/57 Admin:49/37"
+ },
+ {
+  "label": "main-stalecss",
+  "vn": "390x844",
+  "wrapped": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overflowsCell": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:59/58 Books:77/38 Meetings:47/56 Members:47/57 Admin:47/37"
+ },
+ {
+  "label": "main-stalecss",
+  "vn": "375x667",
+  "wrapped": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overflowsCell": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:56/58 Books:73/38 Meetings:45/56 Members:45/57 Admin:45/37"
+ },
+ {
+  "label": "main-stalecss",
+  "vn": "402-text115",
+  "wrapped": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overflowsCell": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:60/66 Books:78/43 Meetings:48/67 Members:48/65 Admin:48/44"
+ },
+ {
+  "label": "main-stalecss",
+  "vn": "402-text130",
+  "wrapped": [
+   "Overview",
+   "Meetings",
+   "Members",
+   "Admin"
+  ],
+  "overflowsCell": [
+   "Overview",
+   "Meetings",
+   "Members",
+   "Admin"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:59/75 Books:76/48 Meetings:47/72 Members:47/73 Admin:47/48"
+ },
+ {
+  "label": "main-stalecss",
+  "vn": "350-pagezoom115",
+  "wrapped": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overflowsCell": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:50/58 Books:65/38 Meetings:44/56 Members:44/57 Admin:44/37"
+ },
+ {
+  "label": "main-stalecss",
+  "vn": "309-pagezoom130",
+  "wrapped": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overflowsCell": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:44/58 Books:44/38 Meetings:44/56 Members:44/57 Admin:44/37"
+ },
+ {
+  "label": "main-stalecss",
+  "vn": "320x568",
+  "wrapped": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overflowsCell": [
+   "Overview",
+   "Meetings",
+   "Members"
+  ],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:44/58 Books:52/38 Meetings:44/56 Members:44/57 Admin:44/37"
+ },
+ {
+  "label": "fix",
+  "vn": "402x874",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:71/58 Books:71/38 Meetings:71/56 Members:71/57 Admin:71/37"
+ },
+ {
+  "label": "fix",
+  "vn": "390x844",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:69/53 Books:69/38 Meetings:69/54 Members:69/55 Admin:69/37"
+ },
+ {
+  "label": "fix",
+  "vn": "375x667",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:66/51 Books:66/33 Meetings:66/53 Members:66/53 Admin:66/37"
+ },
+ {
+  "label": "fix",
+  "vn": "402-text115",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:70/58 Books:70/38 Meetings:70/56 Members:70/57 Admin:70/37"
+ },
+ {
+  "label": "fix",
+  "vn": "402-text130",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:69/61 Books:69/38 Meetings:69/61 Members:69/62 Admin:69/42"
+ },
+ {
+  "label": "fix",
+  "vn": "350-pagezoom115",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:61/50 Books:61/33 Meetings:61/52 Members:61/51 Admin:61/35"
+ },
+ {
+  "label": "fix",
+  "vn": "309-pagezoom130",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:53/48 Books:53/33 Meetings:53/47 Members:53/47 Admin:53/33"
+ },
+ {
+  "label": "fix",
+  "vn": "320x568",
+  "wrapped": [],
+  "overflowsCell": [],
+  "overlap": false,
+  "pageScrollsSideways": false,
+  "activeVisible": true,
+  "widths": "Overview:55/48 Books:55/33 Meetings:55/47 Members:55/47 Admin:55/33"
+ }
+]
