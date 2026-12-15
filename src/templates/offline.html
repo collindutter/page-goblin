@@ -11,7 +11,7 @@
         <link rel="icon"
               type="image/png"
               href="{% static 'images/logo-icon.png' %}">
-        <link rel="stylesheet" href="{% static 'src/output.css' %}" />
+        <link rel="stylesheet" href="{% static 'src/output.css' %}?v={{ APP_VERSION }}" />
     </head>
     <body class="flex flex-col h-dvh bg-base-100">
         <main class="flex flex-col flex-1 justify-center items-center p-8">
