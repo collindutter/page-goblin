@@ -101,7 +101,7 @@ def _build_full_page_context(
     context["status_choices"] = BookClubMembership.Status
 
     # Books tab context
-    context["all_books"] = book_club.get_all_books()
+    context["all_books"] = book_club.get_shelf_books()
 
     # Meetings tab context
     upcoming_meetings = (
