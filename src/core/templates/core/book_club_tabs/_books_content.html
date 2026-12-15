@@ -1,12 +1,11 @@
 <div class="pg-section-stack pg-library-screen">
     <div class="pg-section-row">
-        <h2 id="current-book-heading" class="heading-subsection">Current Book</h2>
+        <h2 class="heading-subsection">Books</h2>
         <div class="pg-club-section-actions">
             <a href="{% url 'book_club_books_list' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Reading History</a>
             {% if can_set_current_book %}<a href="{% url 'book_add' book_club.id %}" class="pg-btn pg-btn-primary pg-btn-sm">Add Book</a>{% endif %}
         </div>
     </div>
-        <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :available_books="available_books" :can_manage_polls="can_manage_polls" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" :user_progress="user_progress" :progress_form="progress_form" />
     {% if previous_book %}
         <div class="pg-screen-section-heading"><h2 class="heading-subsection">Previous Book</h2></div>
         <div class="shadow pg-card pg-card-border bg-base-100">

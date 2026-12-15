@@ -29,7 +29,7 @@ def test_organize_exposes_only_permitted_actions(client, user, other_user, book_
     assert ("rotation_reset_modal" in html) is False
 
 
-def test_current_book_controls_render_once_in_books(client, user, book_club, book):
+def test_current_book_controls_render_once_in_overview(client, user, book_club, book):
     """Moving the card must not duplicate patch targets or form controls."""
     book_club.current_book = book
     book_club.save(update_fields=["current_book"])
@@ -38,11 +38,11 @@ def test_current_book_controls_render_once_in_books(client, user, book_club, boo
     elements = Elements(html)
     for target in ["reading-status", "reading-progress"]:
         assert sum(item.get("id") == target for _, item in elements.tags) == 1
-    books = html.split('aria-label="Books"', 1)[1].split('aria-label="Meetings"', 1)[0]
-    assert reverse("current_book_progress", args=[book_club.id]) in books
-    assert reverse("current_book_rating", args=[book_club.id]) in books
-    assert book.title in books
-    assert 'type="range"' in books
+    overview = html.split('aria-label="Overview"', 1)[1].split('aria-label="Books"', 1)[0]
+    assert reverse("current_book_progress", args=[book_club.id]) in overview
+    assert reverse("current_book_rating", args=[book_club.id]) in overview
+    assert book.title in overview
+    assert 'type="range"' in overview
     assert "history.pushState" in html
 
 

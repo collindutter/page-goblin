@@ -93,7 +93,7 @@ def test_club_tabs_preserve_names_and_panels(client, user, book_club, book):
     assert all(tab.get("type") == "radio" and tab.get("name") == "book_club_tabs" for tab in tabs)
     assert all(tab.get("data-bind") == "activeTab" for tab in tabs)
     assert [tab.get("value") for tab in tabs] == ["overview", "books", "meetings", "members", "admin"]
-    books_html = response.content.decode().split('aria-label="Books"', 1)[1].split('aria-label="Meetings"', 1)[0]
+    books_html = response.content.decode().split('aria-label="Overview"', 1)[1].split('aria-label="Books"', 1)[0]
     assert book.title in books_html
     assert any(
         str(anchor.get("href", "")).startswith(reverse("book_detail", args=[book_club.id, book.id]))
