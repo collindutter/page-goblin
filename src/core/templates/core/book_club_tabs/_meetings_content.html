@@ -2,8 +2,13 @@
     {# Upcoming Meetings Section #}
     <div class="pg-section-row">
         <h2 class="heading-subsection">Upcoming Meetings</h2>
-        <div class="pg-club-section-actions">
-            <a href="{% url 'meeting_list' book_club.id %}" class="pg-btn pg-btn-ghost pg-btn-sm">Past Meetings</a>
+        <div class="flex gap-2">
+            <a href="{% url 'meeting_list' book_club.id %}"
+               class="pg-btn pg-btn-outline pg-btn-sm"
+               title="View All Meetings"
+               aria-label="View All Meetings">
+                <i class="fa-solid fa-clock fa-lg"></i>
+            </a>
             {% if can_manage_meetings %}
                 <a href="{% url 'meeting_create' book_club.id %}"
                    class="pg-btn pg-btn-outline pg-btn-sm">Schedule</a>
@@ -50,8 +55,13 @@
     {# Open Proposals Section #}
     <div class="pg-section-row">
         <h2 class="heading-subsection">Meeting Proposals</h2>
-        <div class="pg-club-section-actions">
-            <a href="{% url 'meeting_proposal_list' book_club.id %}" class="pg-btn pg-btn-ghost pg-btn-sm">Past Proposals</a>
+        <div class="flex gap-2">
+            <a href="{% url 'meeting_proposal_list' book_club.id %}"
+               class="pg-btn pg-btn-outline pg-btn-sm"
+               title="View All Proposals"
+               aria-label="View All Proposals">
+                <i class="fa-solid fa-clock fa-lg"></i>
+            </a>
             {% if can_manage_meetings %}
                 <a href="{% url 'meeting_proposal_create' book_club.id %}"
                    class="pg-btn pg-btn-outline pg-btn-sm">Propose</a>

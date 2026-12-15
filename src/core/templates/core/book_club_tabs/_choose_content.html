@@ -2,8 +2,13 @@
     {# Active Book Polls Section #}
     <div class="pg-section-row">
         <div class="pg-screen-section-heading"><h2 class="heading-subsection">Active Book Polls</h2></div>
-        <div class="pg-club-section-actions">
-            <a href="{% url 'poll_list' book_club.id %}" class="pg-btn pg-btn-ghost pg-btn-sm">Poll History</a>
+        <div class="flex gap-2">
+            <a href="{% url 'poll_list' book_club.id %}"
+               class="pg-btn pg-btn-outline pg-btn-sm"
+               title="View Poll History"
+               aria-label="View Poll History">
+                <i class="fa-solid fa-clock fa-lg"></i>
+            </a>
             {% if can_manage_polls %}
                 <a href="{% url 'poll_create' book_club.id %}"
                    class="pg-btn pg-btn-outline pg-btn-sm">Create Poll</a>
