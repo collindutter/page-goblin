@@ -48,12 +48,12 @@
     --pg-primary: var(--pg-reading-accent);
     --pg-secondary: var(--pg-reading-accent);
     --pg-accent: var(--pg-reading-accent);
-    --pg-surface-raised: #88a394;
+    --pg-surface-raised: var(--pg-reading-raised);
     --pg-on-primary: var(--pg-reading-bg);
     --pg-ink: var(--pg-reading-ink);
     --pg-muted: var(--pg-reading-muted);
     --pg-surface: var(--pg-reading-bg);
-    --pg-line: #688174;
+    --pg-line: var(--pg-reading-line);
     --pg-focus: var(--pg-reading-accent);
     background: var(--pg-reading-bg);
     color: var(--pg-reading-ink);

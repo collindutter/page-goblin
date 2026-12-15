@@ -9,6 +9,7 @@
 @import "./components/shell.css";
 @import "./components/screens.css";
 @import "./components/club-cycle.css";
+@import "./components/datepicker.css";
 
 @source "../**/*.html";
 @source "../**/*.py";
