@@ -16,39 +16,34 @@
                 <i class="fa-solid fa-gear" aria-hidden="true"></i> Settings
             </a>
         </header>
-        <div data-signals="{activeTab: ['overview', 'choose', 'meetings', 'books', 'members'{% if can_set_current_book %}, 'admin'{% endif %}].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'overview'}"
-             data-on:hashchange__window="if (['overview', 'choose', 'meetings', 'books', 'members'{% if can_set_current_book %}, 'admin'{% endif %}].includes(window.location.hash.slice(1))) $activeTab = window.location.hash.slice(1); else if (!window.location.hash) $activeTab = 'overview'"
-             data-on:popstate__window="if (['overview', 'choose', 'meetings', 'books', 'members'{% if can_set_current_book %}, 'admin'{% endif %}].includes(window.location.hash.slice(1))) $activeTab = window.location.hash.slice(1); else if (!window.location.hash) $activeTab = 'overview'">
+        <div data-signals="{activeTab: ['overview', 'books', 'meetings', 'members'{% if can_set_current_book %}, 'admin'{% endif %}].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'overview'}"
+             data-on:hashchange__window="if (['overview', 'books', 'meetings', 'members'{% if can_set_current_book %}, 'admin'{% endif %}].includes(window.location.hash.slice(1))) $activeTab = window.location.hash.slice(1); else if (!window.location.hash) $activeTab = 'overview'"
+             data-on:popstate__window="if (['overview', 'books', 'meetings', 'members'{% if can_set_current_book %}, 'admin'{% endif %}].includes(window.location.hash.slice(1))) $activeTab = window.location.hash.slice(1); else if (!window.location.hash) $activeTab = 'overview'">
             <div class="pg-tabs pg-tabs-border pg-club-tabs"
                  data-on:keydown="if (evt.target.name !== 'book_club_tabs' || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(evt.key)) return; evt.preventDefault(); const tabs = [...el.querySelectorAll('input[name=book_club_tabs]')]; const index = tabs.indexOf(evt.target); const next = evt.key === 'Home' ? 0 : evt.key === 'End' ? tabs.length - 1 : (index + (['ArrowRight', 'ArrowDown'].includes(evt.key) ? 1 : -1) + tabs.length) % tabs.length; tabs[next].focus(); tabs[next].click();">
                 <input id="club-tab-overview" type="radio" name="book_club_tabs" class="pg-tab"
-                       aria-label="This read" value="overview" checked
+                       aria-label="Overview" value="overview" checked
                        data-bind="activeTab"
                        data-on:change="$activeTab = el.value; if (window.location.hash !== '#' + el.value) window.history.pushState(null, '', '#' + el.value)" />
                 <div class="pg-tab-content" aria-labelledby="club-tab-overview">{% include "core/book_club_tabs/_overview_content.html" %}</div>
-                <input id="club-tab-choose" type="radio" name="book_club_tabs" class="pg-tab"
-                       aria-label="Choose next" value="choose"
-                       data-bind="activeTab"
-                       data-on:change="$activeTab = el.value; if (window.location.hash !== '#' + el.value) window.history.pushState(null, '', '#' + el.value)" />
-                <div class="pg-tab-content" aria-labelledby="club-tab-choose">{% include "core/book_club_tabs/_choose_content.html" %}</div>
-                <input id="club-tab-meetings" type="radio" name="book_club_tabs" class="pg-tab"
-                       aria-label="Meet" value="meetings"
-                       data-bind="activeTab"
-                       data-on:change="$activeTab = el.value; if (window.location.hash !== '#' + el.value) window.history.pushState(null, '', '#' + el.value)" />
-                <div class="pg-tab-content" aria-labelledby="club-tab-meetings">{% include "core/book_club_tabs/_meetings_content.html" %}</div>
                 <input id="club-tab-books" type="radio" name="book_club_tabs" class="pg-tab"
-                       aria-label="Shelf" value="books"
+                       aria-label="Books" value="books"
                        data-bind="activeTab"
                        data-on:change="$activeTab = el.value; if (window.location.hash !== '#' + el.value) window.history.pushState(null, '', '#' + el.value)" />
                 <div class="pg-tab-content" aria-labelledby="club-tab-books">{% include "core/book_club_tabs/_books_content.html" %}</div>
+                <input id="club-tab-meetings" type="radio" name="book_club_tabs" class="pg-tab"
+                       aria-label="Meetings" value="meetings"
+                       data-bind="activeTab"
+                       data-on:change="$activeTab = el.value; if (window.location.hash !== '#' + el.value) window.history.pushState(null, '', '#' + el.value)" />
+                <div class="pg-tab-content" aria-labelledby="club-tab-meetings">{% include "core/book_club_tabs/_meetings_content.html" %}</div>
                 <input id="club-tab-members" type="radio" name="book_club_tabs" class="pg-tab"
-                       aria-label="People" value="members"
+                       aria-label="Members" value="members"
                        data-bind="activeTab"
                        data-on:change="$activeTab = el.value; if (window.location.hash !== '#' + el.value) window.history.pushState(null, '', '#' + el.value)" />
                 <div class="pg-tab-content" aria-labelledby="club-tab-members">{% include "core/book_club_tabs/_members_content.html" %}</div>
                 {% if can_set_current_book %}
                 <input id="club-tab-admin" type="radio" name="book_club_tabs" class="pg-tab"
-                       aria-label="Organize" value="admin"
+                       aria-label="Admin" value="admin"
                        data-bind="activeTab"
                        data-on:change="$activeTab = el.value; if (window.location.hash !== '#' + el.value) window.history.pushState(null, '', '#' + el.value)" />
                 <div class="pg-tab-content" aria-labelledby="club-tab-admin">{% include "core/book_club_tabs/_admin_content.html" %}</div>

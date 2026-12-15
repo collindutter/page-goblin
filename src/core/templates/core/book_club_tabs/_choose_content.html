@@ -23,7 +23,7 @@
                         <h3 class="heading-card">{{ most_recent_closed_poll.title|default:"Book Poll" }}</h3>
                         <p class="text-sm text-info">Results available</p>
                     </div>
-                    <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}?from=choose"
+                    <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}?from=books"
                        class="pg-btn pg-btn-info pg-btn-sm">View Results</a>
                 </div>
             </div>
@@ -83,10 +83,10 @@
                             {% endif %}
                         {% else %}
                             {% if poll.user_has_voted %}
-                                <a href="{% url 'poll_detail' book_club.id poll.id %}?from=choose"
+                                <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
                                    class="pg-btn pg-btn-primary pg-btn-xs">View Poll</a>
                             {% else %}
-                                <a href="{% url 'poll_detail' book_club.id poll.id %}?from=choose"
+                                <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
                                    class="pg-btn pg-btn-primary pg-btn-xs">View Book Poll & Vote</a>
                             {% endif %}
                         {% endif %}

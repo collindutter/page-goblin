@@ -8,7 +8,7 @@ from core.tests.test_design_system import Elements
 
 
 def test_empty_club_has_full_width_shelf_and_permission_gated_actions(client, user, book_club):
-    """Empty Shelf and Organize share a clear state without removing add-book access."""
+    """Empty Books and Admin tabs share a clear state without removing add-book access."""
     client.force_login(user)
     response = client.get(reverse("book_club_detail", args=[book_club.id]))
     assert response.status_code == HTTPStatus.OK
@@ -52,7 +52,7 @@ def test_book_selection_keeps_patch_contract_and_visible_reading_controls(client
 
 
 def test_empty_reading_history_uses_same_quiet_state(client, user, book_club):
-    """History keeps its club/Shelf return link and the shared empty-state hierarchy."""
+    """History keeps its club/Books return link and the shared empty-state hierarchy."""
     client.force_login(user)
     response = client.get(reverse("book_club_books_list", args=[book_club.id]))
     assert response.status_code == HTTPStatus.OK

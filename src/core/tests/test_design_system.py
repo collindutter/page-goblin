@@ -84,17 +84,16 @@ def test_club_tabs_preserve_names_and_panels(client, user, book_club, book):
     elements = Elements(response.content.decode())
     tabs = [element for element in elements.select("input") if "pg-tab" in str(element.get("class", "")).split()]
     assert [tab.get("aria-label") for tab in tabs] == [
-        "This read",
-        "Choose next",
-        "Meet",
-        "Shelf",
-        "People",
-        "Organize",
+        "Overview",
+        "Books",
+        "Meetings",
+        "Members",
+        "Admin",
     ]
     assert all(tab.get("type") == "radio" and tab.get("name") == "book_club_tabs" for tab in tabs)
     assert all(tab.get("data-bind") == "activeTab" for tab in tabs)
-    assert [tab.get("value") for tab in tabs] == ["overview", "choose", "meetings", "books", "members", "admin"]
-    books_html = response.content.decode().split('aria-label="This read"', 1)[1].split('aria-label="Choose next"', 1)[0]
+    assert [tab.get("value") for tab in tabs] == ["overview", "books", "meetings", "members", "admin"]
+    books_html = response.content.decode().split('aria-label="Books"', 1)[1].split('aria-label="Meetings"', 1)[0]
     assert book.title in books_html
     assert any(
         str(anchor.get("href", "")).startswith(reverse("book_detail", args=[book_club.id, book.id]))

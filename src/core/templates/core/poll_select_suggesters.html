@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#choose" back_text="{{ book_club.name }}" title="Select Book Poll Suggesters" subtitle="
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Select Book Poll Suggesters" subtitle="
     {% if has_shortage %}
         Select up to {{ num_to_select }} available member{{ num_to_select|pluralize }} to suggest books for this book poll
     {% else %}
@@ -271,7 +271,7 @@
                 </div>
             </div>
             <div class="flex gap-2 justify-between">
-                <a href="{% url 'book_club_detail' book_club.id %}#choose"
+                <a href="{% url 'book_club_detail' book_club.id %}#books"
                    class="pg-btn pg-btn-ghost">
                     <i class="fa-solid fa-arrow-left fa-sm"></i>
                     Back to Book Club

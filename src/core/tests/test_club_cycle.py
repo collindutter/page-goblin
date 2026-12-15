@@ -29,7 +29,7 @@ def test_organize_exposes_only_permitted_actions(client, user, other_user, book_
     assert ("rotation_reset_modal" in html) is False
 
 
-def test_current_book_controls_render_once_in_home(client, user, book_club, book):
+def test_current_book_controls_render_once_in_books(client, user, book_club, book):
     """Moving the card must not duplicate patch targets or form controls."""
     book_club.current_book = book
     book_club.save(update_fields=["current_book"])
@@ -38,21 +38,23 @@ def test_current_book_controls_render_once_in_home(client, user, book_club, book
     elements = Elements(html)
     for target in ["reading-status", "reading-progress"]:
         assert sum(item.get("id") == target for _, item in elements.tags) == 1
-    home = html.split('aria-label="This read"', 1)[1].split('aria-label="Choose next"', 1)[0]
-    assert reverse("current_book_progress", args=[book_club.id]) in home
-    assert reverse("current_book_rating", args=[book_club.id]) in home
-    assert book.title in home
-    assert 'type="range"' in home
+    books = html.split('aria-label="Books"', 1)[1].split('aria-label="Meetings"', 1)[0]
+    assert reverse("current_book_progress", args=[book_club.id]) in books
+    assert reverse("current_book_rating", args=[book_club.id]) in books
+    assert book.title in books
+    assert 'type="range"' in books
     assert "history.pushState" in html
 
 
-def test_shelf_retains_book_details_and_history(client, user, book_club, book):
-    """The shelf keeps history and ranking routes beside the books."""
+def test_books_and_overview_keep_history_and_ranking(client, user, book_club, book):
+    """Books keeps reading history beside the books; Overview keeps personal ranking."""
     book_club.current_book = book
     book_club.save(update_fields=["current_book"])
     client.force_login(user)
     html = client.get(reverse("book_club_detail", args=[book_club.id])).content.decode()
-    shelf = html.split('aria-label="Shelf"', 1)[1].split('aria-label="People"', 1)[0]
-    links = {item.get("href") for item in Elements(shelf).select("a")}
-    assert reverse("book_club_books_list", args=[book_club.id]) in links
-    assert reverse("comparison", args=[book_club.id]) in links
+    books = html.split('aria-label="Books"', 1)[1].split('aria-label="Meetings"', 1)[0]
+    overview = html.split('aria-label="Overview"', 1)[1].split('aria-label="Books"', 1)[0]
+    book_links = {item.get("href") for item in Elements(books).select("a")}
+    overview_links = {item.get("href") for item in Elements(overview).select("a")}
+    assert reverse("book_club_books_list", args=[book_club.id]) in book_links
+    assert reverse("comparison", args=[book_club.id]) in overview_links
