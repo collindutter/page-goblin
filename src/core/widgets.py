@@ -160,7 +160,7 @@ class NumericRatingWidget(forms.NumberInput):
 class WordRatingWidget(forms.Widget):
     """Render a member's own rating words as a row of buttons backed by radio inputs.
 
-    Each word's value is its number from 1, worst first.
+    The buttons run best first. Each word's value is its stored number from 1, counted from the worst word.
     """
 
     template_name = "widgets/word_rating.html"
@@ -191,8 +191,10 @@ class WordRatingWidget(forms.Widget):
             current = int(float(value)) if value not in (None, "") else None
         except ValueError, TypeError:
             current = None
+        # Shown best first; each word keeps its stored number (1 is the worst word).
         context["widget"]["word_options"] = [
-            {"value": number, "label": word, "checked": number == current} for number, word in enumerate(self.words, 1)
+            {"value": number, "label": word, "checked": number == current}
+            for number, word in reversed(list(enumerate(self.words, 1)))
         ]
         return context
 
@@ -205,3 +207,80 @@ class WordRatingWidget(forms.Widget):
         """Extract the chosen word's number from form submission data."""
         value = data.get(name)
         return str(value) if value not in (None, "") else None
+
+
+class WordListWidget(forms.Widget):
+    """An editable list of a member's rating words, one text box per word, best first.
+
+    With JavaScript each row gets move up, move down and remove buttons, plus an add button.
+    Without it the member still sees their words plus one spare empty row to add a word.
+    """
+
+    template_name = "widgets/word_list.html"
+    EXAMPLES = ("gotta have it", "love it", "like it")
+
+    def __init__(self, *, min_words: int, max_words: int, max_length: int, attrs: dict | None = None) -> None:
+        """Initialize the widget with the word limits it shows and enforces in the browser.
+
+        Args:
+            min_words: Fewest words allowed.
+            max_words: Most words allowed.
+            max_length: Longest word allowed.
+            attrs: Additional HTML attributes
+        """
+        super().__init__(attrs)
+        self.min_words = min_words
+        self.max_words = max_words
+        self.max_length = max_length
+
+    def format_value(self, value: object) -> list[str]:  # type: ignore[override]
+        """Return the words as a list, dropping empty rows."""
+        if value in (None, ""):
+            return []
+        items = [value] if isinstance(value, str) else list(value)  # type: ignore[arg-type]
+        return [str(item) for item in items if str(item).strip()]
+
+    def get_context(self, name: str, value: object, attrs: dict | None) -> dict:
+        """Build one row per word, with example placeholders when there are no words yet.
+
+        Args:
+            name: The field name
+            value: The words, best first
+            attrs: Additional HTML attributes
+
+        Returns:
+            Context dictionary for template rendering
+        """
+        context = super().get_context(name, value, attrs)  # type: ignore[arg-type]
+        words = context["widget"]["value"]
+        if words:
+            rows = [{"value": word, "placeholder": "", "spare": False} for word in words]
+            if len(rows) < self.max_words:
+                rows.append({"value": "", "placeholder": "Add another word", "spare": True})
+        else:
+            rows = [{"value": "", "placeholder": example, "spare": False} for example in self.EXAMPLES]
+        context["widget"].update(
+            {
+                "rows": rows,
+                "min_words": self.min_words,
+                "max_words": self.max_words,
+                "max_length": self.max_length,
+            }
+        )
+        return context
+
+    def value_from_datadict(
+        self,
+        data: Mapping[str, str],
+        files: Mapping[str, File],
+        name: str,
+    ) -> list[str]:
+        """Read every row's text box, top to bottom."""
+        del files  # Words never come with files.
+        getlist = getattr(data, "getlist", None)
+        if getlist is not None:
+            return list(getlist(name))
+        value = data.get(name)
+        if value is None:
+            return []
+        return [value] if isinstance(value, str) else list(value)

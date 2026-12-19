@@ -6787,7 +6787,7 @@ class CustomRatingScaleVersion(models.Model):
 
     def __str__(self) -> str:
         """Return string representation."""
-        return f"{self.user.username}'s words v{self.version}: {', '.join(self.words)}"
+        return f"{self.user.username}'s words v{self.version}: {', '.join(self.words_best_first)}"
 
     def save(self, *args: object, **kwargs: object) -> None:  # type: ignore[override]
         """Check the words before every save, so no code path can store a scale that clubs can't read."""
@@ -6806,6 +6806,14 @@ class CustomRatingScaleVersion(models.Model):
             raise ValidationError({"words": f"Each word must be 1 to {self.MAX_WORD_LENGTH} characters."})
         if len({word.casefold() for word in words}) != len(words):
             raise ValidationError({"words": "Each word can only be used once."})
+
+    @property
+    def words_best_first(self) -> list[str]:
+        """The words in the order members see and enter them: best first.
+
+        Storage stays worst first, so word k of n (k counted from the worst) converts to k/n of a club's scale.
+        """
+        return list(reversed(self.words))
 
     def conversions(self, max_value: int) -> list[tuple[str, str]]:
         """Return each word with what it converts to on a club scale of max_value (e.g. ("good", "3.8"))."""

@@ -17,6 +17,7 @@ from django.contrib.messages import get_messages
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError, migrations, transaction
 from django.db.models import RestrictedError
+from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
 
@@ -40,6 +41,16 @@ TEN = BookClubRating.RatingScale.TEN_POINT
 CUSTOM = BookClubRating.RatingScale.CUSTOM
 WORDS_4 = ["bad", "okay", "good", "great"]
 WORDS_5 = ["bad", "okay", "good", "great", "amazing"]
+
+
+def editor_rows(html: str) -> list[str]:
+    """Return the text in each row of the settings page's word editor, top to bottom (not the add-row template)."""
+    return re.findall(r'<input type="text"\s+name="words"\s+value="([^"]*)"', html.split("<template", 1)[0])
+
+
+def best_first(words: list[str]) -> list[str]:
+    """Return words in the order a member types them on the settings page: best first."""
+    return list(reversed(words))
 
 
 # ============================================================================
@@ -652,7 +663,8 @@ class TestRatingForms:
         version = CustomRatingScaleVersion.objects.save_words(alice, WORDS_4)[0]
         form = get_rating_form_class(RatingScaleSpec(CUSTOM, version))(initial={"rating": 2})
         html = str(form["rating"])
-        assert re.findall(r"<span>([^<]+)</span>", html) == WORDS_4
+        assert re.findall(r"<span>([^<]+)</span>", html) == ["great", "good", "okay", "bad"]
+        assert re.findall(r'value="(\d+)"', html) == ["4", "3", "2", "1"]  # best first, stored numbers unchanged
         assert re.findall(r'value="(\d+)"\s+checked', html) == ["2"]
 
     def test_number_scales_keep_their_forms(self):
@@ -694,44 +706,130 @@ class TestRatingScaleSettings:
     def test_save_number_choice(self, client, alice, preference):
         """Save number choice."""
         client.force_login(alice)
-        response = client.post(self.url, {"preference": preference, "words": "ignored\nwords"})
+        response = client.post(self.url, {"preference": preference, "words": ["ignored", "words"]})
         assert response.status_code == HTTPStatus.FOUND
         alice.refresh_from_db()
         assert alice.rating_scale_preference == preference
         assert not CustomRatingScaleVersion.objects.filter(user=alice).exists()
 
-    def test_save_words_trims_and_drops_blank_lines(self, client, alice):
-        """Save words trims and drops blank lines."""
+    def test_words_are_entered_best_first_and_stored_worst_first(self, client, alice):
+        """The top row is the best word; storage keeps the worst word first."""
         client.force_login(alice)
-        response = client.post(self.url, {"preference": "custom", "words": "  bad \n\nokay\r\n good\ngreat  \n\n"})
+        response = client.post(self.url, {"preference": "custom", "words": ["great", "good", "okay", "bad"]})
         assert response.status_code == HTTPStatus.FOUND
         assert messages_of(response) == ["Saved your words."]
         alice.refresh_from_db()
         assert alice.rating_scale_preference == "custom"
+        version = CustomRatingScaleVersion.objects.current_for(alice)
+        assert version.words == WORDS_4
+        assert version.words_best_first == ["great", "good", "okay", "bad"]
+
+    def test_demo_words_best_first_put_the_top_word_at_the_top_of_every_club(
+        self, client, alice, five_club, ten_club, novel
+    ):
+        """Typing "gotta have it, love it, like it" makes "gotta have it" a 5/5 and a 10/10."""
+        client.force_login(alice)
+        client.post(self.url, {"preference": "custom", "words": ["gotta have it", "love it", "like it"]})
+        version = CustomRatingScaleVersion.objects.current_for(alice)
+        assert version.words == ["like it", "love it", "gotta have it"]
+        top = word_rating(five_club, novel, alice, "gotta have it", version)
+        bottom = word_rating(ten_club, novel, alice, "like it", version)
+        assert top.rating == len(version.words)
+        assert top.normalize_rating(FIVE) == 5
+        assert top.display_on_scale(TEN) == "10/10"
+        assert bottom.rating == 1
+        assert bottom.display_on_scale(FIVE) == "1.7/5"
+
+    def test_reordering_rows_makes_a_new_version_with_the_new_meaning(self, client, alice, five_club, novel):
+        """Moving a word up the list is a real change: a new version, and old ratings keep their meaning."""
+        v1 = use_words(alice, WORDS_4)
+        old = word_rating(five_club, novel, alice, "great", v1)
+        client.force_login(alice)
+        client.post(self.url, {"preference": "custom", "words": ["good", "great", "okay", "bad"]})
+        v2 = CustomRatingScaleVersion.objects.current_for(alice)
+        assert v2.version == 2
+        assert v2.words == ["bad", "okay", "great", "good"]
+        old.refresh_from_db()
+        assert old.custom_scale_version == v1
+        assert old.rating_display == "great"
+        assert old.normalize_rating(FIVE) == 5
+
+    def test_save_words_trims_and_drops_empty_rows(self, client, alice):
+        """Save words trims each row and drops rows left empty."""
+        client.force_login(alice)
+        response = client.post(
+            self.url, {"preference": "custom", "words": ["  great ", "", "good", "   ", " okay", "bad  ", ""]}
+        )
+        assert response.status_code == HTTPStatus.FOUND
         assert CustomRatingScaleVersion.objects.current_for(alice).words == WORDS_4
 
-    def test_page_shows_current_words_and_conversions(self, client, alice):
-        """Page shows current words and conversions."""
+    def test_page_shows_current_words_and_conversions_best_first(self, client, alice):
+        """The editor and the table both list the best word first."""
         use_words(alice, WORDS_4)
         client.force_login(alice)
         response = client.get(self.url)
         html = response.content.decode()
-        assert response.context["form"].initial["words"] == "bad\nokay\ngood\ngreat"
+        assert response.context["form"].initial["words"] == ["great", "good", "okay", "bad"]
         assert response.context["conversions"] == [
-            ("bad", "1.3", "2.5"),
-            ("okay", "2.5", "5"),
-            ("good", "3.8", "7.5"),
             ("great", "5", "10"),
+            ("good", "3.8", "7.5"),
+            ("okay", "2.5", "5"),
+            ("bad", "1.3", "2.5"),
         ]
+        rows = editor_rows(html)
+        assert rows[:4] == ["great", "good", "okay", "bad"]
         assert "How clubs see your words" in html
         assert "3.8/5" in html
         assert "7.5/10" in html
+        assert html.index(">great<") < html.index(">bad<")
+
+    def test_editor_has_one_spare_row_without_javascript(self, client, alice):
+        """The editor adds one empty row, so a member without JavaScript can still add a word."""
+        use_words(alice, WORDS_4)
+        client.force_login(alice)
+        html = client.get(self.url).content.decode()
+        rows = editor_rows(html)
+        assert rows == ["great", "good", "okay", "bad", ""]
+        assert html.split("<template", 1)[0].count("data-spare") == 1
+
+    def test_editor_has_no_spare_row_at_the_limit(self, client, alice):
+        """At ten words there's no spare row."""
+        use_words(alice, [f"w{n}" for n in range(10)])
+        client.force_login(alice)
+        html = client.get(self.url).content.decode()
+        assert len(editor_rows(html)) == 10
+        assert "data-spare" not in html.split("<template", 1)[0]
+
+    def test_editor_starts_with_example_placeholders(self, client, alice):
+        """With no words yet, the editor shows three empty rows with the demo words as hints."""
+        client.force_login(alice)
+        html = client.get(self.url).content.decode()
+        assert re.findall(r'placeholder="([^"]*)"', html)[:3] == ["gotta have it", "love it", "like it"]
+        assert "gotta have it, love it, like it" in html
+
+    def test_editor_enforces_limits_in_the_browser(self, client, alice):
+        """The editor carries the word limits for its buttons and a max length on every row."""
+        client.force_login(alice)
+        html = client.get(self.url).content.decode()
+        assert 'data-min="2"' in html
+        assert 'data-max="10"' in html
+        assert 'maxlength="30"' in html
+        assert "Each word can only be used once." in html  # the browser check's message
+
+    def test_refused_words_come_back_in_the_order_typed(self, client, alice):
+        """When a save is refused, the rows come back as the member typed them, so nothing is lost."""
+        client.force_login(alice)
+        response = client.post(self.url, {"preference": "custom", "words": ["great", "Good", "good"]})
+        html = response.content.decode()
+        rows = editor_rows(html)
+        assert rows[:3] == ["great", "Good", "good"]
+        assert "only be used once" in html
 
     def test_saving_same_words_adds_no_version(self, client, alice):
         """Saving same words adds no version."""
         use_words(alice, WORDS_4)
         client.force_login(alice)
-        client.post(self.url, {"preference": "custom", "words": "bad\nokay\ngood\ngreat"})
+        client.post(self.url, {"preference": "custom", "words": best_first(WORDS_4)})
         assert CustomRatingScaleVersion.objects.filter(user=alice).count() == 1
 
     def test_changing_words_after_rating_says_old_books_keep_their_words(self, client, alice, five_club, novel):
@@ -739,9 +837,10 @@ class TestRatingScaleSettings:
         v1 = use_words(alice, WORDS_4)
         word_rating(five_club, novel, alice, "good", v1)
         client.force_login(alice)
-        response = client.post(self.url, {"preference": "custom", "words": "\n".join(WORDS_5)})
+        response = client.post(self.url, {"preference": "custom", "words": best_first(WORDS_5)})
         assert messages_of(response) == ["Saved your new words. Books you already rated keep the words you used then."]
         assert CustomRatingScaleVersion.objects.current_for(alice).version == 2
+        assert CustomRatingScaleVersion.objects.current_for(alice).words == WORDS_5
 
     def test_saving_the_same_new_words_again_is_a_plain_save(self, client, alice, five_club, novel):
         """The note about older books shows only when the save made a new version."""
@@ -749,7 +848,7 @@ class TestRatingScaleSettings:
         word_rating(five_club, novel, alice, "good", v1)
         use_words(alice, WORDS_5)
         client.force_login(alice)
-        response = client.post(self.url, {"preference": "custom", "words": "\n".join(WORDS_5)})
+        response = client.post(self.url, {"preference": "custom", "words": best_first(WORDS_5)})
         assert messages_of(response) == ["Saved your words."]
         assert CustomRatingScaleVersion.objects.filter(user=alice).count() == 2
 
@@ -757,28 +856,31 @@ class TestRatingScaleSettings:
         """Changing words before any rating is a plain save."""
         use_words(alice, WORDS_4)
         client.force_login(alice)
-        response = client.post(self.url, {"preference": "custom", "words": "\n".join(WORDS_5)})
+        response = client.post(self.url, {"preference": "custom", "words": best_first(WORDS_5)})
         assert messages_of(response) == ["Saved your words."]
 
     def test_switching_away_keeps_words_for_later(self, client, alice):
         """Switching away keeps words for later."""
         v1 = use_words(alice, WORDS_4)
         client.force_login(alice)
-        client.post(self.url, {"preference": "five_star", "words": ""})
+        client.post(self.url, {"preference": "five_star", "words": [""]})
         alice.refresh_from_db()
         assert alice.rating_scale_preference == "five_star"
         assert CustomRatingScaleVersion.objects.current_for(alice) == v1
-        client.post(self.url, {"preference": "custom", "words": "\n".join(WORDS_4)})
+        client.post(self.url, {"preference": "custom", "words": best_first(WORDS_4)})
         assert CustomRatingScaleVersion.objects.filter(user=alice).count() == 1
 
     @pytest.mark.parametrize(
         ("words", "error"),
         [
-            ("great", "Use 2 to 10 words"),
-            ("", "Use 2 to 10 words"),
-            ("\n".join(f"w{n}" for n in range(11)), "Use 2 to 10 words"),
-            ("bad\nGood\ngood", "only be used once"),
-            ("bad\n" + "x" * 31, "Keep each word to 30 characters"),
+            (["great"], "Use 2 to 10 words"),
+            ([], "Use 2 to 10 words"),
+            (["", "  ", ""], "Use 2 to 10 words"),
+            ([f"w{n}" for n in range(11)], "Use 2 to 10 words"),
+            (["great", "Good", "good"], "only be used once"),
+            (["great", " good", "good "], "only be used once"),
+            (["great", "x" * 31], "Keep each word to 30 characters"),
+            (["great", "good\nbad"], "Put one word in each row"),
         ],
     )
     def test_bad_words_are_refused_and_nothing_changes(self, client, alice, words, error):
@@ -793,10 +895,24 @@ class TestRatingScaleSettings:
 
     def test_limits_are_inclusive(self):
         """Limits are inclusive."""
-        assert RatingScalePreferenceForm({"preference": "custom", "words": "a\nb"}).is_valid()
-        ten = "\n".join(f"w{n}" for n in range(10))
-        assert RatingScalePreferenceForm({"preference": "custom", "words": ten}).is_valid()
-        assert RatingScalePreferenceForm({"preference": "custom", "words": "a\n" + "x" * 30}).is_valid()
+        data = QueryDict(mutable=True)
+        data["preference"] = "custom"
+        data.setlist("words", ["a", "b"])
+        assert RatingScalePreferenceForm(data).is_valid()
+        data.setlist("words", [f"w{n}" for n in range(10)])
+        assert RatingScalePreferenceForm(data).is_valid()
+        data.setlist("words", ["a", "x" * 30])
+        assert RatingScalePreferenceForm(data).is_valid()
+
+    def test_form_hands_words_over_worst_first(self):
+        """The form's storage order is the reverse of what the member typed."""
+        data = QueryDict(mutable=True)
+        data["preference"] = "custom"
+        data.setlist("words", ["gotta have it", "love it", "like it"])
+        form = RatingScalePreferenceForm(data)
+        assert form.is_valid()
+        assert form.cleaned_data["words"] == ["gotta have it", "love it", "like it"]
+        assert form.words_worst_first() == ["like it", "love it", "gotta have it"]
 
     def test_unknown_choice_is_refused(self, client, alice):
         """Unknown choice is refused."""
@@ -920,7 +1036,7 @@ class TestRatingOnTheBookPage:
         form = match.group(0)
         assert 'data-signals:rating="4"' in form
         assert re.findall(r'value="(\d+)"\s+checked', form) == ["4"]
-        assert re.findall(r"<span>([^<]+)</span>", form) == WORDS_4
+        assert re.findall(r"<span>([^<]+)</span>", form) == best_first(WORDS_4)
 
     def test_book_page_starts_empty_after_words_change(self, client, five_club, novel, alice, bob):
         """After the words change, the book page shows the new words with nothing picked."""
@@ -936,7 +1052,7 @@ class TestRatingOnTheBookPage:
         assert 'data-signals:rating=""' in html  # so tapping a word saves it rather than clearing
         picker = re.search(r'id="book-rating".*?</form>', html, re.DOTALL)
         assert picker
-        assert re.findall(r"<span>([^<]+)</span>", picker.group(0)) == WORDS_5
+        assert re.findall(r"<span>([^<]+)</span>", picker.group(0)) == best_first(WORDS_5)
 
 
 class TestRatingWindowAndLateRatings:
@@ -1019,7 +1135,7 @@ class TestRatingOnTheCurrentBookCard:
         match = re.search(r'id="reading-status".*?</form>', html, re.DOTALL)
         assert match
         card = match.group(0)
-        assert re.findall(r"<span>([^<]+)</span>", card) == WORDS_4
+        assert re.findall(r"<span>([^<]+)</span>", card) == best_first(WORDS_4)
         assert "Change them" in card
 
     def test_patch_saves_word_and_repeats_are_unchanged(self, client, five_club, novel, alice, bob):
@@ -1537,7 +1653,7 @@ class TestDeploySafety:
     def test_new_user_setting_has_a_database_default(self, db):
         """Old code still serving during a deploy inserts users without the new column; the database fills in "club"."""
         assert User.rating_scale_preference.field.db_default == "club"
-        migration = importlib.import_module("core.migrations.0090_personal_rating_scales").Migration
+        migration = importlib.import_module("core.migrations.0091_personal_rating_scales").Migration
         (add_field,) = [
             op
             for op in migration.operations
@@ -1553,14 +1669,14 @@ class TestMigrationUndo:
     Tests run without migrations, so these call the guard migration's undo step directly.
     """
 
-    guard = importlib.import_module("core.migrations.0091_block_undo_with_word_ratings")
+    guard = importlib.import_module("core.migrations.0092_block_undo_with_word_ratings")
 
     def test_guard_is_the_undo_step(self):
         """The guard runs when the migration is undone, and does nothing going forward."""
         (operation,) = self.guard.Migration.operations
         assert operation.reverse_code is self.guard.refuse_undo_while_word_ratings_exist
         assert operation.code is migrations.RunPython.noop
-        assert self.guard.Migration.dependencies == [("core", "0090_personal_rating_scales")]
+        assert self.guard.Migration.dependencies == [("core", "0091_personal_rating_scales")]
 
     def test_undo_refused_with_word_ratings(self, five_club, novel, bob):
         """With a word rating stored, the undo raises and the rating is untouched."""

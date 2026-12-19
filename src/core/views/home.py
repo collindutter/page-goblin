@@ -754,7 +754,7 @@ def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
             preference = form.cleaned_data["preference"]
             message = f"Saved. You'll rate books on {User.RatingScalePreference(preference).label.lower()}."
             if preference == User.RatingScalePreference.CUSTOM:
-                version, created = CustomRatingScaleVersion.objects.save_words(user, form.cleaned_data["words"])
+                version, created = CustomRatingScaleVersion.objects.save_words(user, form.words_worst_first())
                 message = "Saved your words."
                 has_older_ratings = (
                     BookClubRating.objects.filter(rated_by_user=user, rating_scale=BookClubRating.RatingScale.CUSTOM)
@@ -771,7 +771,7 @@ def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
         form = RatingScalePreferenceForm(
             initial={
                 "preference": user.rating_scale_preference,
-                "words": "\n".join(current_version.words) if current_version else "",
+                "words": current_version.words_best_first if current_version else [],
             }
         )
 
@@ -781,10 +781,11 @@ def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
         {
             "form": form,
             "current_version": current_version,
+            # Best word first, the same order the member enters them.
             "conversions": [
                 (word, five, ten)
-                for (word, five), (_, ten) in zip(
-                    current_version.conversions(5), current_version.conversions(10), strict=True
+                for (word, five), (_, ten) in reversed(
+                    list(zip(current_version.conversions(5), current_version.conversions(10), strict=True))
                 )
             ]
             if current_version

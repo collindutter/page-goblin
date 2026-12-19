@@ -35,7 +35,7 @@
                                     {% elif value == "ten_point" %}
                                         <p class="pg-field-help">Rate from 0 to 10 in every club.</p>
                                     {% elif value == "custom" %}
-                                        <p class="pg-field-help">Rate with words you choose, like “like it, love it, gotta have it.”</p>
+                                        <p class="pg-field-help">Rate with words you choose, like “gotta have it, love it, like it.”</p>
                                     {% endif %}
                                 </div>
                             </label>
@@ -48,9 +48,9 @@
                 <div class="flex flex-col gap-2"
                      data-show="$preference === '{{ custom_preference }}'"
                      {% if form.preference.value != custom_preference %}style="display: none"{% endif %}>
-                    <label class="pg-label" for="{{ form.words.id_for_label }}">{{ form.words.label }}</label>
-                    {{ form.words }}
+                    <p class="pg-label" id="rating-words-label">{{ form.words.label }}</p>
                     <p class="pg-field-help">{{ form.words.help_text }}. Use 2 to 10 words.</p>
+                    {{ form.words }}
                     {% if form.words.errors %}
                         <div class="break-words pg-validator-hint" role="alert">{{ form.words.errors.0 }}</div>
                     {% endif %}
