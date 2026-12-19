@@ -493,10 +493,65 @@ def _clear_poll_selection_state(request: HttpRequest, poll_id: UUID) -> None:
         request: The HTTP request.
         poll_id: The poll ID.
     """
-    for key_suffix in ["selected_suggesters", "selection_mode"]:
+    for key_suffix in ["selected_suggesters", "selection_mode", "excluded_from_draw"]:
         key = _get_poll_selection_state_key(poll_id, key_suffix)
         request.session.pop(key, None)
     request.session.modified = True
+
+
+def _get_excluded_from_draw(request: HttpRequest, poll_id: UUID) -> list[str]:
+    """Get the IDs of members taken out of the random draw, from session.
+
+    Args:
+        request: The HTTP request.
+        poll_id: The poll ID.
+
+    Returns:
+        List of user IDs left out of the wheel and the random pick.
+    """
+    key = _get_poll_selection_state_key(poll_id, "excluded_from_draw")
+    return request.session.get(key, [])
+
+
+def _set_excluded_from_draw(request: HttpRequest, poll_id: UUID, member_ids: list[str]) -> None:
+    """Set the IDs of members taken out of the random draw, in session.
+
+    Args:
+        request: The HTTP request.
+        poll_id: The poll ID.
+        member_ids: List of user IDs to leave out.
+    """
+    key = _get_poll_selection_state_key(poll_id, "excluded_from_draw")
+    request.session[key] = member_ids
+    request.session.modified = True
+
+
+def _draw_context(eligible_members: list[User], excluded_ids: list[str], num_requested: int) -> dict:
+    """Build template context for the random draw (wheel or one-click pick).
+
+    Args:
+        eligible_members: List of eligible users.
+        excluded_ids: IDs of members taken out of the draw.
+        num_requested: Number of suggesters the club asks for.
+
+    Returns:
+        Context with who is in the draw and how many will be picked.
+    """
+    in_draw = [member for member in eligible_members if str(member.id) not in excluded_ids]
+    num_in_draw = len(in_draw)
+    draw_num_to_select = min(num_in_draw, num_requested)
+    draw_has_shortage = num_in_draw < num_requested
+    draw_suggestions_per_member = (
+        math.ceil(num_requested / draw_num_to_select) if draw_has_shortage and draw_num_to_select > 0 else 1
+    )
+    return {
+        "draw_excluded_ids": excluded_ids,
+        "num_in_draw": num_in_draw,
+        "draw_num_to_select": draw_num_to_select,
+        "draw_has_shortage": draw_has_shortage,
+        "draw_suggestions_per_member": draw_suggestions_per_member,
+        "eligible_members_json": _eligible_members_json(in_draw),
+    }
 
 
 def _eligible_members_json(eligible_members: list[User]) -> str:
@@ -600,14 +655,20 @@ def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_i
             selection_mode = _get_selection_mode(request, poll_id)
 
             if selection_mode == "random":
-                selected = poll.select_random_suggesters(selected_by=user)
+                # Draw only from the members still ticked in the draw list
+                excluded_ids = _get_excluded_from_draw(request, poll_id)
+                draw = _draw_context(eligible_members, excluded_ids, num_requested)
+                has_shortage = draw["draw_has_shortage"]
+                selected, error = [], "Tick at least one member to put in the draw."
+                if draw["num_in_draw"] > 0:
+                    selected, error = poll.select_random_suggesters(selected_by=user, exclude_ids=excluded_ids), None
             else:
                 # Get selected members from session instead of form
                 selected_member_ids = _get_selected_suggesters(request, poll_id)
                 selected, error = _process_manual_selection(poll, selected_member_ids, eligible_members)
-                if error:
-                    messages.error(request, error)
-                    return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
+            if error:
+                messages.error(request, error)
+                return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
 
             msg = _create_selection_success_message(selected, num_requested, has_shortage=has_shortage)
             messages.success(request, msg)
@@ -654,7 +715,7 @@ def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_i
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
             "books_per_member": books_per_member,
-            "eligible_members_json": _eligible_members_json(eligible_members),
+            **_draw_context(eligible_members, _get_excluded_from_draw(request, poll_id), num_requested),
         },
     )
 
@@ -743,7 +804,7 @@ def poll_toggle_selection_mode_view(
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
             "books_per_member": books_per_member,
-            "eligible_members_json": _eligible_members_json(eligible_members),
+            **_draw_context(eligible_members, _get_excluded_from_draw(request, poll_id), num_requested),
         },
     )
 
@@ -850,7 +911,89 @@ def poll_suggester_toggle_view(
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
             "books_per_member": books_per_member,
-            "eligible_members_json": _eligible_members_json(eligible_members),
+            **_draw_context(eligible_members, _get_excluded_from_draw(request, poll_id), num_requested),
+        },
+    )
+
+
+@require_http_methods(["PATCH"])
+@login_required
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
+def poll_draw_toggle_view(
+    request: HttpRequest,
+    book_club_id: UUID,
+    poll_id: UUID,
+    user_id: str,
+) -> TemplateResponse:
+    """Put a member in or take them out of the random draw (wheel and one-click pick).
+
+    Expects JSON body with {"included": true/false}.
+    Returns full poll_select_suggesters template for DataStar merging.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    poll = get_object_or_404(BookClubPoll, id=poll_id, book_club=book_club)
+
+    config = book_club.get_configuration()
+    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.PICK_X:
+        messages.error(request, "This book poll does not require member selection.")
+        return TemplateResponse(request, "core/poll_select_suggesters.html", {"book_club": book_club, "poll": poll})
+
+    eligible_members = _get_eligible_members_for_poll(book_club)
+    eligible_user_ids = {str(user.id) for user in eligible_members}
+
+    if user_id not in eligible_user_ids:
+        messages.error(request, "Selected user is not eligible for this book poll.")
+    else:
+        try:
+            included = json.loads(request.body).get("included")
+        except json.JSONDecodeError:
+            messages.error(request, "Invalid JSON in request body.")
+        else:
+            if not isinstance(included, bool):
+                messages.error(request, "'included' must be a boolean value.")
+            else:
+                excluded_ids = [i for i in _get_excluded_from_draw(request, poll_id) if i != user_id]
+                if not included:
+                    excluded_ids.append(user_id)
+                _set_excluded_from_draw(request, poll_id, excluded_ids)
+
+    excluded_members = []
+    if config.restrict_suggesting_bad_standing:
+        bad_standing_memberships = book_club.memberships.filter(status=BookClubMembership.Status.BAD).select_related(
+            "user"
+        )
+        excluded_members = [m.user for m in bad_standing_memberships]
+
+    num_eligible = len(eligible_members)
+    num_requested = config.poll_suggestor_x or 0
+    has_shortage = num_eligible < num_requested
+    num_to_select = min(num_eligible, num_requested)
+    suggestions_per_member = math.ceil(num_requested / num_to_select) if has_shortage and num_to_select > 0 else 1
+
+    selected_member_ids = _get_selected_suggesters(request, poll_id)
+    selection_mode = _get_selection_mode(request, poll_id)
+    books_per_member = 1
+    if selection_mode == "manual" and len(selected_member_ids) > 0:
+        books_per_member = math.ceil(num_requested / len(selected_member_ids))
+
+    return TemplateResponse(
+        request,
+        "core/poll_select_suggesters.html",
+        {
+            "book_club": book_club,
+            "poll": poll,
+            "config": config,
+            "form": PollSuggesterSelectionForm(max_members=num_to_select),
+            "eligible_members": eligible_members,
+            "excluded_members": excluded_members,
+            "num_to_select": num_to_select,
+            "num_requested": num_requested,
+            "has_shortage": has_shortage,
+            "suggestions_per_member": suggestions_per_member,
+            "selected_member_ids": selected_member_ids,
+            "selection_mode": selection_mode,
+            "books_per_member": books_per_member,
+            **_draw_context(eligible_members, _get_excluded_from_draw(request, poll_id), num_requested),
         },
     )
 
