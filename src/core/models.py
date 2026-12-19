@@ -1424,6 +1424,8 @@ class BookClub(TimestampedModel):
             ).values_list("book_id", flat=True)
         )
         unranked_books_count = len(rated_book_ids - ranked_book_ids)
+        # The Overview's ranking and stats links stay hidden until someone in the club has rated a book
+        club_has_ratings = BookClubRating.objects.filter(book_club=self, rating__isnull=False).exists()
 
         return {
             "book_club": self,
@@ -1462,6 +1464,7 @@ class BookClub(TimestampedModel):
             "previous_book_meeting": previous_book_meeting,
             "open_proposals": open_proposals,
             "unranked_books_count": unranked_books_count,
+            "club_has_ratings": club_has_ratings,
             "book_pending_rating_closure": previous_book,
         }
 
