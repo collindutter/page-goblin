@@ -5598,12 +5598,22 @@ class Meeting(models.Model):
         return bool(self.meeting_location.strip()) and self.is_past
 
 
-class RatedPlace(NamedTuple):
-    """A meeting location a member has rated, summed up across every meeting held there."""
+# A place's club average shows once this many different members have rated it, so one
+# member's own rating can't be read off the average.
+MIN_RATERS_FOR_CLUB_AVERAGE = 2
+
+
+class ClubPlace(NamedTuple):
+    """A meeting location summed up across every rating club members gave it.
+
+    Only the club average and how many members rated it are shared. Each member's own
+    rating stays private, and ``your_rating`` is only ever the viewing member's own.
+    """
 
     name: str
-    average_rating: float
-    rating_count: int
+    club_average: float | None
+    rater_count: int
+    your_rating: float | None
 
 
 def _place_key(location: str) -> str:
@@ -5628,39 +5638,52 @@ class MeetingPlaceRatingManager(models.Manager["MeetingPlaceRating"]):
             self.filter(user=user, meeting__in=list(meetings)).values_list("meeting_id", "rating"),
         )
 
-    def places_for_user(self, user: User, book_club: BookClub) -> list[RatedPlace]:
-        """Summarize the places a user has rated in a club, best first.
+    def club_places(self, book_club: BookClub, user: User) -> list[ClubPlace]:
+        """Summarize the places a club's members have rated, best first.
 
-        Ratings for meetings at the same location are averaged. Locations match ignoring
+        Ratings for meetings at the same location are grouped: locations match ignoring
         capitals and extra spaces, and the place shows under its most recent spelling.
+        A place's club average is shown only once ``MIN_RATERS_FOR_CLUB_AVERAGE``
+        different members have rated it. Places below that show only if the viewing
+        member rated them, with their own rating and no club average.
 
         Args:
-            user: The member whose ratings to summarize.
             book_club: The club whose meetings to include.
+            user: The viewing member, whose own rating is added to each place.
 
         Returns:
-            Rated places sorted by average rating (highest first), then name.
+            Places with a club average first (highest first), then the rest, each by name.
         """
-        ratings = (
-            self.filter(user=user, meeting__book_club=book_club)
-            .select_related("meeting")
-            .order_by("-meeting__meeting_at")
-        )
+        ratings = self.filter(meeting__book_club=book_club).select_related("meeting").order_by("-meeting__meeting_at")
         grouped: dict[str, list[MeetingPlaceRating]] = defaultdict(list)
         for rating in ratings:
             location = rating.meeting.meeting_location.strip()
             if location:
                 grouped[_place_key(location)].append(rating)
 
-        places = [
-            RatedPlace(
-                name=" ".join(group[0].meeting.meeting_location.split()),
-                average_rating=round(sum(r.rating for r in group) / len(group), 1),
-                rating_count=len(group),
+        places = []
+        for group in grouped.values():
+            rater_count = len({rating.user_id for rating in group})
+            own = [rating.rating for rating in group if rating.user_id == user.pk]
+            if rater_count < MIN_RATERS_FOR_CLUB_AVERAGE and not own:
+                continue
+            club_average = (
+                round(sum(rating.rating for rating in group) / len(group), 1)
+                if rater_count >= MIN_RATERS_FOR_CLUB_AVERAGE
+                else None
             )
-            for group in grouped.values()
-        ]
-        return sorted(places, key=lambda place: (-place.average_rating, place.name.casefold()))
+            places.append(
+                ClubPlace(
+                    name=" ".join(group[0].meeting.meeting_location.split()),
+                    club_average=club_average,
+                    rater_count=rater_count,
+                    your_rating=round(sum(own) / len(own), 1) if own else None,
+                )
+            )
+        return sorted(
+            places,
+            key=lambda place: (place.club_average is None, -(place.club_average or 0), place.name.casefold()),
+        )
 
 
 class MeetingPlaceRating(TimestampedModel):

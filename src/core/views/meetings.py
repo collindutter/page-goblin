@@ -152,7 +152,7 @@ def meeting_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateRespo
         {
             "book_club": book_club,
             "meetings": meetings,
-            "rated_places": MeetingPlaceRating.objects.places_for_user(request.user, book_club),
+            "club_places": MeetingPlaceRating.objects.club_places(book_club, request.user),
             "star_choices": range(1, 6),
         },
     )
