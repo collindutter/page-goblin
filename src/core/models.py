@@ -3979,6 +3979,23 @@ class Book(models.Model):
 class BookRecommendationManager(models.Manager["BookRecommendation"]):
     """Manager for BookRecommendation model."""
 
+    def made_by(self, user: User, club_ids: set[uuid.UUID] | None = None) -> models.QuerySet[BookRecommendation]:
+        """Get a member's recommendations, newest first, optionally only in some clubs.
+
+        Args:
+            user: The member who made the recommendations.
+            club_ids: Only include recommendations in these clubs. None includes every club.
+
+        Returns:
+            Queryset with the books, the club and the club book loaded.
+        """
+        recommendations = self.filter(recommended_by_user=user).select_related(
+            "recommended_book", "source_book", "book_club"
+        )
+        if club_ids is not None:
+            recommendations = recommendations.filter(book_club_id__in=club_ids)
+        return recommendations
+
     def recommend(
         self,
         *,
