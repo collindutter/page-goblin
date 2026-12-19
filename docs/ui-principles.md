@@ -4,7 +4,7 @@ Read this before adding or changing anything people see. Page Goblin is used mos
 
 ## The rules
 
-1. **Every new piece earns its space.** Before adding a button, card, notice or badge, say what it replaces or what it hides behind a tap. *Why:* each addition looks small alone; together they bury the thing people came for. *Example:* the club Overview grew "Personal Ranking" and "Club Statistics" cards (about half a phone screen) that say the same thing every visit; one line of links does the job.
+1. **Every new piece earns its space.** Before adding a button, card, notice or badge, say what it replaces or what it hides behind a tap. *Why:* each addition looks small alone; together they bury the thing people came for. *Example:* the club Overview grew "Personal Ranking" and "Club Statistics" cards (about half a phone screen) that say the same thing every visit; one slim bar with a "Rank your books" button and a "Club stats" link does the job.
 
 2. **Show a thing only to the people it's for.** Gate by role and by situation, not just by permission to see it. *Why:* a control nobody here can use is noise for everyone. *Example:* the RSVP email toggle only matters to people who lead meetings; Join/Create a club cards only help people with no club.
 
@@ -26,6 +26,8 @@ Read this before adding or changing anything people see. Page Goblin is used mos
 
 11. **Prompts and tips fade once they've done their job.** One-time help (how half stars work, what a promise vote is) stops after the person has used the feature. *Why:* help that never leaves becomes clutter for regulars. *Example:* the half-star tip until someone's first rating.
 
+12. **Calls to action stay buttons; shrink them, don't hide them.** Things members come to do (rank their books, join or start a club, write a note) stay visible as buttons, made compact (a slim bar, a small button) rather than turned into plain text links. Quiet text links are for secondary or reference things, like stats or history. *Why:* decluttering means less space, not less visible; a plain link reads as hidden, and members stop finding features they like. *Example:* "Rank your books" is a filled button with its "N new" count in a slim bar on Overview, with "Club stats" as a link beside it; "Join or start another club" on Home is a small bar with a button, not a text link.
+
 ## The deliberate exception
 
 **The "Add Page Goblin to your Home Screen" tip stays floating and is pushed hard.** Ethan's call (Dec 19): "i want this to be aggressively pushed on folks". Installing the app is how people get notifications, so this tip is exempt from rules 5 and 11. Don't shrink it, move it inline, or make it one-time without asking him.
@@ -40,4 +42,5 @@ Read this before adding or changing anything people see. Page Goblin is used mos
 - [ ] New admin controls sit behind a gear or edit page.
 - [ ] New lists use compact rows; empty states show one helpful card.
 - [ ] Icons and badges are labeled; icons keep their one meaning.
+- [ ] Things members come to do are still buttons (compact is fine), not plain text links.
 - [ ] Any UI change not asked for in the issue is listed separately in the PR for a decision, not folded in.
