@@ -28,10 +28,7 @@
     {% endif %}
     {# Eligibility Info #}
     {% if config.poll_suggestor_type == "admin_controlled" %}
-        <div class="pg-alert pg-alert-info">
-            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-            <span>Only admins and managers can add book options to this poll.</span>
-        </div>
+        <p id="suggester-note" class="text-sm text-muted">Only admins and managers can add book options to this poll.</p>
     {% else %}
         <div class="pg-alert pg-alert-info">
             <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>

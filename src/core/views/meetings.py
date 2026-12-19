@@ -109,7 +109,7 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> Temp
 
     # Get completed/closed proposals (scheduled, canceled, or closed), ordered by most recent first
     proposals = (
-        book_club.meeting_proposals.select_related("created_by")
+        book_club.meeting_proposals.select_related("meeting")
         .filter(
             status__in=[
                 MeetingProposal.Status.SCHEDULED,
@@ -254,16 +254,13 @@ def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
     )
 
 
-@require_http_methods(["GET", "POST", "DELETE"])
+@require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
-    """View, edit, or delete a meeting.
+    """Show a meeting's details to any member.
 
-    GET: Shows meeting details with edit form (for managers).
-    POST: Updates the meeting (managers only).
-    DELETE: Deletes the meeting (managers only).
-
+    Admins and managers also get a gear link to the meeting's edit page, where editing and cancelling live.
     ``?from=history`` points the back link at Meeting History; ``?rate=1`` opens the place-rating form.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
@@ -276,8 +273,42 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
         book_club=book_club,
     )
     membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
-    can_manage = membership.is_admin or membership.is_manager
     meeting.my_rsvp = meeting.rsvp_for(membership.user)  # type: ignore[attr-defined]
+
+    return TemplateResponse(
+        request,
+        "core/meetings/meeting_detail.html",
+        {
+            "book_club": book_club,
+            "meeting": meeting,
+            "can_manage": membership.is_admin or membership.is_manager,
+            "my_book_note": BookNote.objects.note_for(book_club, meeting.book, membership.user),
+            "place_summary": MeetingPlaceRating.objects.summaries_for_meetings(
+                book_club, membership.user, [meeting]
+            ).get(meeting.pk),
+            "open_place_rating": request.GET.get("rate") == "1",
+            "star_choices": range(1, 6),
+            "back_url": back_url,
+            "back_text": back_text,
+            "from_history": request.GET.get("from") == "history",
+        },
+    )
+
+
+@require_http_methods(["GET", "POST", "DELETE"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_edit_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
+    """Edit or cancel a meeting (admins and managers only).
+
+    GET: Shows the edit form and the cancel button.
+    POST: Updates the meeting and goes back to its page.
+    DELETE: Cancels (deletes) the meeting and goes to the club's Meetings tab.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting.objects.select_related("book"), id=meeting_id, book_club=book_club)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+    can_manage = membership.is_admin or membership.is_manager
 
     if request.method == "DELETE":
         if not can_manage:
@@ -304,7 +335,7 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
         )
 
         messages.success(request, f"Meeting for {book_title} has been cancelled.")
-        return redirect("book_club_detail", book_club_id=book_club.id)
+        return redirect(f"{reverse('book_club_detail', kwargs={'book_club_id': book_club.id})}#meetings")
 
     if request.method == "POST":
         if not can_manage:
@@ -327,6 +358,10 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
             messages.success(request, "Meeting updated successfully.")
             return redirect("meeting_detail", book_club_id=book_club.id, meeting_id=meeting.id)
     else:
+        if not can_manage:
+            messages.error(request, "You don't have permission to edit this meeting.")
+            return redirect("meeting_detail", book_club_id=book_club.id, meeting_id=meeting.id)
+
         form = MeetingEditForm(
             book_club,
             initial={
@@ -338,21 +373,11 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
 
     return TemplateResponse(
         request,
-        "core/meetings/meeting_detail.html",
+        "core/meetings/meeting_edit.html",
         {
             "book_club": book_club,
             "meeting": meeting,
             "form": form,
-            "can_manage": can_manage,
-            "my_book_note": BookNote.objects.note_for(book_club, meeting.book, membership.user),
-            "place_summary": MeetingPlaceRating.objects.summaries_for_meetings(
-                book_club, membership.user, [meeting]
-            ).get(meeting.pk),
-            "open_place_rating": request.GET.get("rate") == "1",
-            "star_choices": range(1, 6),
-            "back_url": back_url,
-            "back_text": back_text,
-            "from_history": request.GET.get("from") == "history",
         },
     )
 

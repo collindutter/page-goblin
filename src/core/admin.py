@@ -6,9 +6,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from django.contrib import admin, messages
-from django.db.models import Exists, OuterRef
+from django.db.models import OuterRef, Subquery
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from django.db.models import QuerySet
     from django.http import HttpRequest, HttpResponse
 from django.http import HttpResponseRedirect
@@ -426,7 +428,7 @@ class BookClubRatingAdmin(admin.ModelAdmin):
 class CurrentBookPromiseAdmin(admin.ModelAdmin):
     """Admin interface for CurrentBookPromise model."""
 
-    list_display = ["user", "book", "book_club", "get_rated", "created_at"]
+    list_display = ["user", "book", "book_club", "created_at", "get_rated_at", "get_late"]
     list_filter = ["book_club", "created_at"]
     search_fields = ["user__username", "book__title", "book_club__name"]
     autocomplete_fields = ["book_club", "book", "user"]
@@ -434,16 +436,39 @@ class CurrentBookPromiseAdmin(admin.ModelAdmin):
     date_hierarchy = "created_at"
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[models.CurrentBookPromise]:
-        """Annotate each promise with whether the member has since rated the book."""
-        rated = models.BookClubRating.objects.filter(
-            book_club=OuterRef("book_club"), book=OuterRef("book"), rated_by_user=OuterRef("user")
-        )
-        return super().get_queryset(request).select_related("user", "book", "book_club").annotate(rated=Exists(rated))
+        """Annotate each promise with when the member rated the book, and whether that rating was late.
 
-    @admin.display(description="Rated since", boolean=True, ordering="rated")
-    def get_rated(self, obj: models.CurrentBookPromise) -> bool:
-        """Whether the member has rated the book they promised to finish."""
-        return bool(getattr(obj, "rated", False))
+        A progress-only row with no rating value doesn't count. Ratings from before ``rated_at`` existed
+        fall back to ``created_at``.
+        """
+        rating = models.BookClubRating.objects.filter(
+            book_club=OuterRef("book_club"),
+            book=OuterRef("book"),
+            rated_by_user=OuterRef("user"),
+            rating__isnull=False,
+        )
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("user", "book", "book_club")
+            .annotate(
+                rated_at=Subquery(rating.values("rated_at")[:1]),
+                rating_created_at=Subquery(rating.values("created_at")[:1]),
+                rated_late=Subquery(rating.values("is_historical")[:1]),
+            )
+        )
+
+    @admin.display(description="Rated", ordering="rated_at")
+    def get_rated_at(self, obj: models.CurrentBookPromise) -> datetime | None:
+        """When the member rated the book they promised to finish, if they have."""
+        return getattr(obj, "rated_at", None) or getattr(obj, "rating_created_at", None)
+
+    @admin.display(description="Rated after the club finished the book", boolean=True, ordering="rated_late")
+    def get_late(self, obj: models.CurrentBookPromise) -> bool | None:
+        """Whether the rating came after the club's rating window closed; empty when not rated yet."""
+        if self.get_rated_at(obj) is None:
+            return None
+        return bool(getattr(obj, "rated_late", False))
 
 
 @admin.register(models.UserFeedback)

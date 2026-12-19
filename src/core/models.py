@@ -1424,6 +1424,8 @@ class BookClub(TimestampedModel):
             ).values_list("book_id", flat=True)
         )
         unranked_books_count = len(rated_book_ids - ranked_book_ids)
+        # The Overview's ranking and stats links stay hidden until someone in the club has rated a book
+        club_has_ratings = BookClubRating.objects.filter(book_club=self, rating__isnull=False).exists()
 
         return {
             "book_club": self,
@@ -1462,6 +1464,7 @@ class BookClub(TimestampedModel):
             "previous_book_meeting": previous_book_meeting,
             "open_proposals": open_proposals,
             "unranked_books_count": unranked_books_count,
+            "club_has_ratings": club_has_ratings,
             "book_pending_rating_closure": previous_book,
         }
 
@@ -4738,19 +4741,31 @@ class BookClubPoll(TimestampedModel):
         votes = list(
             self.votes.filter(promise__isnull=False).select_related("user", "promise__book").order_by("created_at")
         )
-        rated = set(
-            BookClubRating.objects.filter(
+        # When each promise was kept: ratings from before rated_at existed fall back to created_at
+        ratings = {
+            (rating.rated_by_user_id, rating.book_id): rating
+            for rating in BookClubRating.objects.filter(
                 book_club=self.book_club,
                 rated_by_user__in=[vote.user for vote in votes],
                 book__in=[vote.promise.book for vote in votes if vote.promise],
                 rating__isnull=False,
-            ).values_list("rated_by_user_id", "book_id")
-        )
-        return [
-            PromisedVote(user=vote.user, book=vote.promise.book, kept=(vote.user.id, vote.promise.book.id) in rated)
-            for vote in votes
-            if vote.promise
-        ]
+            )
+        }
+        promised = []
+        for vote in votes:
+            if not vote.promise:
+                continue
+            rating = ratings.get((vote.user.id, vote.promise.book.id))
+            promised.append(
+                PromisedVote(
+                    user=vote.user,
+                    book=vote.promise.book,
+                    kept=rating is not None,
+                    rated_at=(rating.rated_at or rating.created_at) if rating else None,
+                    late=bool(rating and rating.is_historical),
+                )
+            )
+        return promised
 
     def get_user_vote(self, user: User) -> BookClubPollVote | None:
         """Get the user's vote for this poll.
@@ -6653,12 +6668,15 @@ class MeetingRSVP(TimestampedModel):
 class PromisedVote(NamedTuple):
     """A poll vote cast on a promise to finish the club's current book.
 
-    kept is True once the member has rated that book.
+    kept is True once the member has rated that book. rated_at is when they first rated it, and late is True
+    when that rating came after the club's rating window closed. A late rating still keeps the promise.
     """
 
     user: User
     book: Book
     kept: bool
+    rated_at: datetime | None = None
+    late: bool = False
 
 
 class SharedRead(NamedTuple):

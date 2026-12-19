@@ -6,6 +6,8 @@ Django renders pages. Cotton owns reusable markup. Datastar handles server-drive
 
 Tailwind keeps responsive layout local to its markup and removes unused utilities at build time. Native CSS makes component states, themes, pseudo-elements and accessibility rules readable without repeating them across templates. Cotton centralizes markup when a shared class alone is not enough. A SPA or React-only component library would duplicate the existing server-rendered architecture.
 
+Before adding or changing UI, read the [UI principles](ui-principles.md): what earns space on a page, and the PR checklist.
+
 Open the [brand palette](palette.html) locally for live swatches and guidance on choosing shades.
 
 ## Files
