@@ -310,12 +310,12 @@ class TestBookNoteLinks:
         content = client.get(reverse("book_club_detail", kwargs={"book_club_id": club.id})).content.decode()
         assert f'href="{_book_url(club, upcoming_meeting.book)}?from=meetings#my-notes"' in content
 
-    def test_history_links_to_book_notes(self, client, other_user, other_membership, meeting):
-        """Each past meeting in Meeting History links to the notes on its book."""
+    def test_history_row_leads_to_meeting_notes(self, client, other_user, other_membership, meeting):
+        """Each past meeting in Meeting History opens the meeting page, which links to the book's notes."""
         client.force_login(other_user)
         club = meeting.book_club
         content = client.get(reverse("meeting_list", kwargs={"book_club_id": club.id})).content.decode()
-        assert f'href="{_book_url(club, meeting.book)}?from=meeting-history#my-notes"' in content
+        assert f'href="{_meeting_url(meeting)}?from=history"' in content
 
     def test_meeting_page_links_to_book_notes(self, client, other_user, other_membership, meeting):
         """The meeting page offers Add notes (no note yet) linking to the book's notes."""
@@ -387,15 +387,6 @@ class TestHasNotesMarker:
         BookNote.objects.save_for(upcoming_meeting.book_club, upcoming_meeting.book, other_user, MEMBER_NOTE)
         client.force_login(other_user)
         link = self._notes_link(self._club_page(client, upcoming_meeting.book_club))
-        assert "My notes" in link
-        assert "fa-note-sticky" in link
-
-    def test_history_card_marks_notes(self, client, other_user, other_membership, meeting):
-        """Meeting History shows My notes for a book with a note."""
-        BookNote.objects.save_for(meeting.book_club, meeting.book, other_user, MEMBER_NOTE)
-        client.force_login(other_user)
-        content = client.get(reverse("meeting_list", kwargs={"book_club_id": meeting.book_club.id})).content.decode()
-        link = self._notes_link(content)
         assert "My notes" in link
         assert "fa-note-sticky" in link
 

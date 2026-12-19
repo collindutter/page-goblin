@@ -17,6 +17,10 @@ def _detail_url(book_club: BookClub, meeting: Meeting) -> str:
     return reverse("meeting_detail", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
 
 
+def _rate_url(book_club: BookClub, meeting: Meeting) -> str:
+    return reverse("meeting_place_rating", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
+
+
 def _past_meeting(book_club: BookClub, book: Book, user: User, location: str, days_ago: int) -> Meeting:
     return Meeting.objects.create(
         book_club=book_club,
@@ -89,7 +93,9 @@ class TestMeetingPage:
         assert "2.5" in content
         assert "2 members" in content
         assert "Change rating" in content
-        assert f"{reverse('meeting_list', args=[book_club.id])}#meeting-{meeting.id}" in content
+        assert f'action="{_rate_url(book_club, meeting)}"' in content
+        assert "checked" in content.split('aria-label="4 stars"')[1].split(">")[0]
+        assert "checked" not in content.split('aria-label="5 stars"')[1].split(">")[0]
         assert response.context["place_summary"].your_rating == 4
 
     def test_other_member_sees_average_not_your_stars(
@@ -114,6 +120,50 @@ class TestMeetingPage:
         assert "Not enough ratings yet" in content
         assert "Not rated yet" in content
         assert "Rate this place" in content
+
+    def test_rating_form_closed_until_asked(self, client, user, book_club, meeting):
+        """The stars sit behind the Rate this place button; ?rate=1 (Meeting History's Rate link) opens them."""
+        client.force_login(user)
+
+        closed = client.get(_detail_url(book_club, meeting)).content.decode()
+        opened = client.get(f"{_detail_url(book_club, meeting)}?rate=1").content.decode()
+
+        assert '<details class="pg-place-rate" >' in closed
+        assert '<details class="pg-place-rate" open>' in opened
+        assert 'aria-label="1 star"' in opened
+
+    def test_back_link_follows_where_you_came_from(self, client, user, book_club, meeting):
+        """From Meeting History the back link returns there; otherwise to the club's Meetings tab."""
+        client.force_login(user)
+
+        default = client.get(_detail_url(book_club, meeting))
+        from_history = client.get(f"{_detail_url(book_club, meeting)}?from=history&rate=1")
+
+        assert default.context["back_url"] == f"{reverse('book_club_detail', args=[book_club.id])}#meetings"
+        assert from_history.context["back_url"] == reverse("meeting_list", args=[book_club.id])
+        assert from_history.context["back_text"] == "Meeting History"
+        assert '<input type="hidden" name="from" value="history">' in from_history.content.decode()
+        assert 'name="from" value="history"' not in default.content.decode()
+
+    def test_saving_from_history_keeps_the_way_back(self, client, user, book_club, meeting):
+        """Saving a rating returns to the meeting page, still pointing back to Meeting History."""
+        client.force_login(user)
+
+        response = client.post(_rate_url(book_club, meeting), {"rating": 3, "from": "history"})
+
+        assert response.url == f"{_detail_url(book_club, meeting)}?from=history#place-rating"
+        assert MeetingPlaceRating.objects.get(meeting=meeting, user=user).rating == 3
+
+    def test_invalid_rating_reopens_the_form(self, client, user, book_club, meeting):
+        """A post without stars sends you back with the form open."""
+        client.force_login(user)
+
+        plain = client.post(_rate_url(book_club, meeting), {})
+        from_history = client.post(_rate_url(book_club, meeting), {"from": "history"})
+
+        assert plain.url == f"{_detail_url(book_club, meeting)}?rate=1#place-rating"
+        assert from_history.url == f"{_detail_url(book_club, meeting)}?from=history&rate=1#place-rating"
+        assert not MeetingPlaceRating.objects.exists()
 
     def test_hidden_for_upcoming_meeting(self, client, user, book_club, upcoming_meeting):
         """An upcoming meeting has no place rating section."""
