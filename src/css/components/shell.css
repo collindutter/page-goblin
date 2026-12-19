@@ -100,6 +100,10 @@
   .pg-account-form > a:not(.pg-btn) { color: var(--pg-primary); text-decoration: underline; }
   .pg-account-content > form > .pg-fieldset > .pg-label { min-width: 0; align-items: start; }
   .pg-account-content > form > .pg-fieldset > .pg-label > span { min-width: 0; overflow-wrap: anywhere; }
+  .pg-email-option { display: flex; flex-direction: column; gap: .35rem; }
+  .pg-email-badges { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .pg-email-actions { display: flex; flex-wrap: wrap; gap: .5rem; width: 100%; }
+  .pg-email-actions > .pg-btn { flex: none; white-space: nowrap; }
   .pg-book-cover { border-radius: 3px 8px 8px 3px; box-shadow: 3px 5px 12px #10231b35, inset 3px 0 #0002; }
   .pg-join-code-banner { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .pg-join-code-copy { min-width: 0; }
