@@ -205,3 +205,35 @@ class TestShowingNotes:
         client.force_login(user)
         response = client.get(reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id}))
         assert NOTE in response.content.decode()
+
+
+class TestManagePollAddBookNote:
+    """The admin Add Book form on the Manage poll page (issue #583)."""
+
+    def _manage_html(self, client, book_club, poll) -> str:
+        url = reverse("poll_manage", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        response = client.get(url)
+        assert response.status_code == HTTPStatus.OK
+        html = response.content.decode()
+        # Only look inside the Add Book form, not the Edit forms on existing options
+        start = html.index('id="add-option-form"')
+        return html[start : html.index("</form>", start)]
+
+    def test_add_book_form_has_note_field_when_on(self, client, user, book_club, poll, notes_on):
+        """With notes on, admins can write the note while adding the book."""
+        client.force_login(user)
+        form_html = self._manage_html(client, book_club, poll)
+        assert 'name="note"' in form_html
+        assert "Why this book? (optional)" in form_html
+
+    def test_add_book_form_has_no_note_field_when_off(self, client, user, book_club, poll, config):
+        """With notes off, the Add Book form stays as it was."""
+        client.force_login(user)
+        assert 'name="note"' not in self._manage_html(client, book_club, poll)
+
+    def test_admin_add_saves_note(self, client, user, book_club, poll, notes_on):
+        """The note typed on the Manage poll page is saved with the new option."""
+        client.force_login(user)
+        _add_option(client, book_club, poll, note=f"  {NOTE}  ")
+        option = poll.options.get(book__title="The Left Hand of Darkness")
+        assert option.note == NOTE
