@@ -52,6 +52,7 @@ from core.models import (
     BookClubConfiguration,
     BookClubCurrentBookHistory,
     BookClubMembership,
+    BookClubPoll,
     BookClubRating,
     BookClubRotation,
     BookNote,
@@ -946,6 +947,34 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
     )
 
 
+def _recommendations_for(book_club: BookClub, book: Book, user: User) -> list[BookRecommendation]:
+    """Load a club book's recommendations, each with the polls the viewer could suggest it in.
+
+    Each recommendation gets ``suggest_targets``: one entry per poll still taking suggestions that
+    the viewer can add a book to, saying whether the recommended book is already in that poll.
+
+    Returns:
+        The recommendations, newest first.
+    """
+    recommendations = list(
+        BookRecommendation.objects.filter(book_club=book_club, source_book=book).select_related(
+            "recommended_book", "recommended_by_user"
+        )
+    )
+    suggest_polls: list[BookClubPoll] = []
+    if recommendations:
+        suggest_polls = [
+            poll
+            for poll in BookClubPoll.objects.filter(book_club=book_club).accepting_suggestions().with_options()
+            if poll.can_user_add_option(user)
+        ]
+    for recommendation in recommendations:
+        recommendation.suggest_targets = [  # type: ignore[attr-defined]
+            {"poll": poll, "already_in_poll": recommendation.is_in_poll(poll)} for poll in suggest_polls
+        ]
+    return recommendations
+
+
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
@@ -1089,13 +1118,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
 
     # "If you liked this, try that" recommendations from members, newest first
     can_recommend = book_club.can_recommend_from(book)
-    recommendations: list[BookRecommendation] = []
-    if can_recommend:
-        recommendations = list(
-            BookRecommendation.objects.filter(book_club=book_club, source_book=book).select_related(
-                "recommended_book", "recommended_by_user"
-            )
-        )
+    recommendations = _recommendations_for(book_club, book, membership.user) if can_recommend else []
 
     return TemplateResponse(
         request,

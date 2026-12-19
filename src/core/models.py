@@ -8,11 +8,11 @@ import secrets
 import urllib.parse
 import uuid
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Self
 from uuid import UUID
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from actstream import action
 from actstream.models import Action
@@ -30,6 +30,7 @@ from core.meeting_management import MeetingManagementMixin
 from core.notifications import NotificationType, notify_book_club, notify_user
 from core.notifications.models import SentReminderRecord
 from core.poll_management import PollManagementMixin
+from core.recommendation_management import RecommendationManagementMixin
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 from core.services.wrapped import ClubWrapped, build_club_wrapped
 from core.stickers import FIRST_RATING, STICKER_CHOICES, STREAK_TIERS, StickerDefinition, get_sticker, streak_slug
@@ -3976,8 +3977,25 @@ class Book(models.Model):
         return f"https://covers.openlibrary.org/b/id/{self.cover_id}-M.jpg"
 
 
-class BookRecommendationManager(models.Manager["BookRecommendation"]):
+class BookRecommendationManager(RecommendationManagementMixin, models.Manager["BookRecommendation"]):
     """Manager for BookRecommendation model."""
+
+    def made_by(self, user: User, club_ids: set[uuid.UUID] | None = None) -> models.QuerySet[BookRecommendation]:
+        """Get a member's recommendations, newest first, optionally only in some clubs.
+
+        Args:
+            user: The member who made the recommendations.
+            club_ids: Only include recommendations in these clubs. None includes every club.
+
+        Returns:
+            Queryset with the books, the club and the club book loaded.
+        """
+        recommendations = self.filter(recommended_by_user=user).select_related(
+            "recommended_book", "source_book", "book_club"
+        )
+        if club_ids is not None:
+            recommendations = recommendations.filter(book_club_id__in=club_ids)
+        return recommendations
 
     def recommend(
         self,
@@ -4080,6 +4098,25 @@ class BookRecommendation(TimestampedModel):
         """
         return f"{self.recommended_book} to readers of {self.source_book.title}"
 
+    def is_in_poll(self, poll: BookClubPoll) -> bool:
+        """Check whether the recommended book is already one of a poll's options.
+
+        Books match on title and author, ignoring case and surrounding spaces, since each poll
+        option has its own Book row.
+
+        Args:
+            poll: The poll to look in. Its options should be prefetched.
+
+        Returns:
+            True if the poll already has this book as an option.
+        """
+        title = self.recommended_book.title.strip().casefold()
+        author = self.recommended_book.author.strip().casefold()
+        return any(
+            option.book.title.strip().casefold() == title and option.book.author.strip().casefold() == author
+            for option in poll.options.all()
+        )
+
     def can_remove(self, user: User) -> bool:
         """Check if a user can remove this recommendation.
 
@@ -4169,6 +4206,14 @@ class BookClubPollQuerySet(models.QuerySet):
         """
         return self.filter(status=BookClubPoll.Status.ACTIVE)
 
+    def accepting_suggestions(self) -> Self:
+        """Filter to polls still taking book suggestions (voting hasn't opened yet).
+
+        Returns:
+            Filtered queryset of draft polls whose voting opens in the future, soonest first.
+        """
+        return self.filter(status=BookClubPoll.Status.DRAFT, poll_opens_at__gt=timezone.now()).order_by("poll_opens_at")
+
     def with_options(self) -> Self:
         """Eagerly load poll options with related books and suggesters.
 
@@ -4235,6 +4280,14 @@ class BookClubPollManager(PollManagementMixin, models.Manager["BookClubPoll"]):
             Queryset filtered to active polls.
         """
         return self.get_queryset().active()
+
+    def accepting_suggestions(self) -> BookClubPollQuerySet:
+        """Get queryset of polls still taking book suggestions.
+
+        Returns:
+            Queryset of draft polls whose voting opens in the future.
+        """
+        return self.get_queryset().accepting_suggestions()
 
     def with_options(self) -> BookClubPollQuerySet:
         """Get queryset with poll options eagerly loaded.
@@ -5645,6 +5698,10 @@ class MeetingQuerySet(models.QuerySet):
         return self.filter(meeting_at__gte=timezone.now()).order_by("meeting_at")
 
 
+# Members are asked to rate a meeting's place at this local time the day after the meeting.
+RATE_PLACE_REMINDER_TIME = time(10, 0)
+
+
 class MeetingManager(MeetingManagementMixin, models.Manager["Meeting"]):
     """Custom manager for Meeting."""
 
@@ -5765,6 +5822,19 @@ class Meeting(models.Model):
     def is_past(self) -> bool:
         """Whether the meeting time has already passed."""
         return self.meeting_at < timezone.now()
+
+    @property
+    def rate_place_reminder_at(self) -> datetime:
+        """When to ask members to rate this meeting's place: 10 AM the next day, in the meeting's timezone.
+
+        Unknown or empty timezones fall back to UTC.
+        """
+        try:
+            zone = ZoneInfo(self.timezone)
+        except ZoneInfoNotFoundError, ValueError:
+            zone = ZoneInfo("UTC")
+        next_day = self.meeting_at.astimezone(zone).date() + timedelta(days=1)
+        return datetime.combine(next_day, RATE_PLACE_REMINDER_TIME, tzinfo=zone)
 
     @property
     def can_rate_place(self) -> bool:
@@ -8371,7 +8441,9 @@ class ManagementAction(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE)
     request_key = models.CharField(max_length=512)
-    kind = models.CharField(max_length=12, choices=[("poll", "Poll"), ("meeting", "Meeting")])
+    kind = models.CharField(
+        max_length=14, choices=[("poll", "Poll"), ("meeting", "Meeting"), ("recommendation", "Recommendation")]
+    )
     payload = models.JSONField()
     result = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)

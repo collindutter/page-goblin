@@ -83,6 +83,43 @@
                 <p class="text-sm pg-muted-copy">No stickers yet.</p>
             {% endif %}
         </section>
+        {# Book recommendations (only those in clubs the viewer shares with this member) #}
+        {% if recommendations %}
+            <section class="flex flex-col gap-3 w-full max-w-xl text-left"
+                     aria-labelledby="recommendations-heading"
+                     data-profile-recommendations>
+                <h2 id="recommendations-heading" class="heading-subsection">Book recommendations</h2>
+                <ul class="pg-list bg-base-100 rounded-box">
+                    {% for recommendation in recommendations %}
+                        {% with rec_book=recommendation.recommended_book %}
+                            <li class="flex-nowrap items-start pg-list-row">
+                                {% if rec_book.cover_id %}<c-book-cover :book="rec_book" size="small" />{% endif %}
+                                <div class="flex flex-col flex-1 gap-1 min-w-0">
+                                    <div>
+                                        {% if rec_book.url %}
+                                            <a href="{{ rec_book.url }}"
+                                               target="_blank"
+                                               rel="noopener noreferrer"
+                                               class="font-semibold break-words pg-link pg-link-primary">{{ rec_book.title }}</a>
+                                        {% else %}
+                                            <span class="font-semibold break-words">{{ rec_book.title }}</span>
+                                        {% endif %}
+                                        {% if rec_book.author %}<div class="text-sm opacity-70">by {{ rec_book.author }}</div>{% endif %}
+                                    </div>
+                                    {% if recommendation.reason %}<p class="text-sm italic">“{{ recommendation.reason }}”</p>{% endif %}
+                                    <p class="text-xs pg-muted-copy">
+                                        For readers of
+                                        <a href="{% url 'book_detail' recommendation.book_club.id recommendation.source_book.id %}#recommendations"
+                                           class="pg-link pg-link-hover">{{ recommendation.source_book.title }}</a>
+                                        · {{ recommendation.book_club.name }} · {{ recommendation.created_at|date:"M j, Y" }}
+                                    </p>
+                                </div>
+                            </li>
+                        {% endwith %}
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
         {# What you share with this member (signed-in members viewing someone else) #}
         {% if is_other_member %}
             <section class="flex flex-col gap-3 w-full max-w-xl text-left" aria-labelledby="clubs-in-common">

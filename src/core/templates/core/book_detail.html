@@ -347,6 +347,34 @@
                                         Recommended by <c-user-link :user="recommendation.recommended_by_user" from_page="books" :club_id="book_club.id" />
                                         · {{ recommendation.created_at|date:"M j, Y" }}
                                     </p>
+                                    {% for target in recommendation.suggest_targets %}
+                                        {% if target.already_in_poll %}
+                                            <a href="{% url 'poll_detail' book_club.id target.poll.id %}?from=book-detail"
+                                               class="self-start text-xs pg-link pg-link-primary"
+                                               data-in-poll>
+                                                <i class="fa-solid fa-check-to-slot fa-sm" aria-hidden="true"></i>
+                                                In {{ target.poll.display_title|default:"the book poll" }}
+                                            </a>
+                                        {% else %}
+                                            <form method="post"
+                                                  action="{% url 'add_poll_option' book_club.id target.poll.id %}"
+                                                  class="self-start"
+                                                  data-suggest-in-poll>
+                                                {% csrf_token %}
+                                                <input type="hidden" name="title" value="{{ rec_book.title }}">
+                                                <input type="hidden" name="author" value="{{ rec_book.author }}">
+                                                <input type="hidden" name="url" value="{{ rec_book.url }}">
+                                                <input type="hidden" name="open_library_key" value="{{ rec_book.open_library_key }}">
+                                                <input type="hidden" name="cover_id" value="{{ rec_book.cover_id|default_if_none:'' }}">
+                                                <input type="hidden" name="page_count" value="{{ rec_book.page_count|default_if_none:'' }}">
+                                                <input type="hidden" name="first_publish_year" value="{{ rec_book.first_publish_year|default_if_none:'' }}">
+                                                <button type="submit" class="pg-btn pg-btn-outline pg-btn-xs">
+                                                    <i class="fa-solid fa-square-poll-vertical fa-sm" aria-hidden="true"></i>
+                                                    Suggest in {{ target.poll.display_title|default:"the book poll" }}
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    {% endfor %}
                                 </div>
                                 {% if recommendation.id in removable_recommendation_ids %}
                                     <button type="button"
