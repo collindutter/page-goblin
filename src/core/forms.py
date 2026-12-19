@@ -22,7 +22,7 @@ from core.models import (
     BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
-    MeetingNote,
+    BookNote,
     User,
 )
 from core.utils import validate_image_file
@@ -973,11 +973,11 @@ class MeetingEditForm(MeetingForm):
         return self.cleaned_data["meeting_at"]
 
 
-class MeetingNoteForm(forms.Form):
-    """A member's private notes for a meeting. Blank text clears the notes."""
+class BookNoteForm(forms.Form):
+    """A member's private notes on a club book. Blank text clears the notes."""
 
     body = forms.CharField(
-        max_length=MeetingNote.MAX_LENGTH,
+        max_length=BookNote.MAX_LENGTH,
         required=False,
         strip=False,
         label="My notes",

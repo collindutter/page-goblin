@@ -5584,8 +5584,8 @@ class MeetingPlaceRating(TimestampedModel):
         return f"{self.user} rated {self.meeting.meeting_location} {self.rating}/5"
 
 
-class MeetingNoteQuerySet(models.QuerySet):
-    """Custom QuerySet for MeetingNote.
+class BookNoteQuerySet(models.QuerySet):
+    """Custom QuerySet for BookNote.
 
     Notes are private. Every read should go through ``for_user`` so that a query can only
     ever return the requesting member's own notes.
@@ -5603,14 +5603,14 @@ class MeetingNoteQuerySet(models.QuerySet):
         return self.filter(user=user)
 
 
-class MeetingNoteManager(models.Manager["MeetingNote"]):
-    """Custom manager for MeetingNote."""
+class BookNoteManager(models.Manager["BookNote"]):
+    """Custom manager for BookNote."""
 
-    def get_queryset(self) -> MeetingNoteQuerySet:
+    def get_queryset(self) -> BookNoteQuerySet:
         """Return custom QuerySet."""
-        return MeetingNoteQuerySet(self.model, using=self._db)
+        return BookNoteQuerySet(self.model, using=self._db)
 
-    def for_user(self, user: User) -> MeetingNoteQuerySet:
+    def for_user(self, user: User) -> BookNoteQuerySet:
         """Get queryset of one user's notes.
 
         Args:
@@ -5621,41 +5621,45 @@ class MeetingNoteManager(models.Manager["MeetingNote"]):
         """
         return self.get_queryset().for_user(user)
 
-    def body_for(self, meeting: Meeting, user: User) -> str:
-        """Return a member's own notes for a meeting, or an empty string.
+    def note_for(self, book_club: BookClub, book: Book, user: User) -> BookNote | None:
+        """Return a member's own note on a club book, if they have one.
 
         Args:
-            meeting: The meeting the notes are for.
-            user: The member who wrote them.
+            book_club: The club the book is read in.
+            book: The book the note is about.
+            user: The member who wrote it.
 
         Returns:
-            The note text, or "" when the member has no notes for this meeting.
+            The member's note, or None.
         """
-        note = self.for_user(user).filter(meeting=meeting).first()
-        return note.body if note else ""
+        return self.for_user(user).filter(book_club=book_club, book=book).first()
 
-    def save_for(self, meeting: Meeting, user: User, body: str) -> MeetingNote | None:
-        """Create, update, or clear a member's own notes for a meeting.
+    def save_for(self, book_club: BookClub, book: Book, user: User, body: str) -> BookNote | None:
+        """Create, update, or clear a member's own note on a club book.
 
         Blank text deletes the note so an emptied notes box leaves nothing behind.
 
         Args:
-            meeting: The meeting the notes are for.
-            user: The member writing them.
+            book_club: The club the book is read in.
+            book: The book the note is about.
+            user: The member writing it.
             body: The note text.
 
         Returns:
             The saved note, or None when the text was blank and the note was cleared.
         """
         if not body.strip():
-            self.for_user(user).filter(meeting=meeting).delete()
+            self.for_user(user).filter(book_club=book_club, book=book).delete()
             return None
-        note, _ = self.update_or_create(meeting=meeting, user=user, defaults={"body": body})
+        note, _ = self.update_or_create(book_club=book_club, book=book, user=user, defaults={"body": body})
         return note
 
 
-class MeetingNote(TimestampedModel):
-    """A member's private notes for a meeting, such as things they want to bring up.
+class BookNote(TimestampedModel):
+    """A member's private notes on a club book, such as things they want to bring up at the meeting.
+
+    Notes live on the book rather than a meeting because members often finish the book before a
+    meeting is scheduled. Meetings reach the note through their book.
 
     Only the member who wrote a note can ever see it. It is deliberately not registered in
     the Django admin, not exposed through MCP tools, and not shown to club admins.
@@ -5664,25 +5668,30 @@ class MeetingNote(TimestampedModel):
     MAX_LENGTH = 5000
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    meeting = models.ForeignKey(
-        Meeting,
+    book_club = models.ForeignKey(
+        BookClub,
+        on_delete=models.CASCADE,
+        related_name="private_book_notes",
+    )
+    book = models.ForeignKey(
+        Book,
         on_delete=models.CASCADE,
         related_name="private_notes",
     )
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        related_name="meeting_notes",
+        related_name="book_notes",
     )
     body = models.TextField(max_length=MAX_LENGTH)
 
-    objects = MeetingNoteManager()
+    objects = BookNoteManager()
 
     class Meta(TimestampedModel.Meta):
         """Meta options."""
 
         constraints: ClassVar = [
-            models.UniqueConstraint(fields=["meeting", "user"], name="unique_meeting_note_per_user"),
+            models.UniqueConstraint(fields=["book_club", "book", "user"], name="unique_book_note_per_member"),
         ]
 
     def __str__(self) -> str:

@@ -104,7 +104,7 @@
                             View Book
                         </a>
                         <c-calendar-menu :meeting="meeting" :book_club="book_club" />
-                        <a href="{% url 'meeting_detail' book_club.id meeting.id %}#my-notes"
+                        <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meetings#my-notes"
                            class="pg-btn pg-btn-sm pg-btn-outline">
                             <i class="fa-solid fa-pen-to-square fa-lg"></i>
                             My notes

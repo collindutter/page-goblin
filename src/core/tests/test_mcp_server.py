@@ -20,9 +20,9 @@ from core.models import (
     BookClubMembership,
     BookClubPoll,
     BookClubRole,
+    BookNote,
     ManagementAction,
     Meeting,
-    MeetingNote,
 )
 from core.poll_commands import PollCommand
 
@@ -131,11 +131,11 @@ async def test_reads_and_writes_stay_club_scoped(authenticated_server, other_use
 
 
 async def test_meeting_reads_never_include_private_notes(
-    authenticated_server, user, other_user, other_membership, meeting, client_mode
+    authenticated_server, user, other_user, other_membership, book_club, meeting, client_mode
 ):
-    """Members' private meeting notes, even the caller's own, are not exposed through MCP."""
-    await sync_to_async(MeetingNote.objects.save_for)(meeting, user, "Caller private note")
-    await sync_to_async(MeetingNote.objects.save_for)(meeting, other_user, "Other member private note")
+    """Members' private book notes, even the caller's own, are not exposed through MCP."""
+    await sync_to_async(BookNote.objects.save_for)(book_club, meeting.book, user, "Caller private note")
+    await sync_to_async(BookNote.objects.save_for)(book_club, meeting.book, other_user, "Other member private note")
     async with Client(authenticated_server, mode=client_mode) as client:
         for arguments in ({}, {"meeting_id": str(meeting.pk)}):
             result = await client.call_tool("inspect_meetings", arguments)
