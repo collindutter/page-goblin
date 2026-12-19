@@ -1,0 +1,4 @@
+{# Suggester's note on a poll option. Shown only while the club allows notes, so turning the setting off hides saved notes. #}
+{% if config.allow_suggestion_notes and option.note %}
+    <p class="mt-1 text-sm italic break-words whitespace-pre-line"><span class="sr-only">Why it was suggested: </span>“{{ option.note }}”</p>
+{% endif %}
