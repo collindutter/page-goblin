@@ -1,5 +1,5 @@
 {% extends "account/base_manage_email.html" %}
-{% load static allauth i18n %}
+{% load allauth i18n static %}
 {% comment %}
     Overrides allauth's email page so it reads well on phones: each address gets its badges
     on their own line, and the three actions sit in one row with Re-send as a quiet outline.
@@ -7,6 +7,7 @@
 {% block head_title %}
     {% trans "Email Addresses" %}
 {% endblock head_title %}
+
 {% block content %}
     {% element h1 %}
         {% trans "Email Addresses" %}
@@ -83,6 +84,7 @@
         {% endelement %}
     {% endif %}
 {% endblock content %}
+
 {% block extra_body %}
     <script src="{% static 'account/js/account.js' %}"></script>
     <script src="{% static 'account/js/onload.js' %}"></script>
