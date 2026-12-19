@@ -142,7 +142,9 @@
                     <h2 id="bylaws-heading" class="heading-subsection">Bylaws</h2>
                     <i class="opacity-50 transition-transform fa-solid fa-chevron-down fa-sm group-open:rotate-180" aria-hidden="true"></i>
                 </summary>
-                <div class="pt-0 break-words pg-card-body">{{ book_club.bylaws|linebreaks }}</div>
+                <div class="pt-0 break-words pg-card-body">
+                    <div class="pg-markdown">{{ book_club.bylaws_html }}</div>
+                </div>
             </details>
         </section>
     {% endif %}
