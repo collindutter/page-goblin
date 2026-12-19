@@ -49,6 +49,7 @@
                     <span><strong class="heading-card">{{ book.title }}</strong><span class="block text-sm text-muted">{{ book.author }}</span></span>
                 </a>
                 {% if book.id == current_book.id %}<span class="pg-badge pg-badge-primary">Current Book</span>{% endif %}
+                {% if book.id in noted_book_ids %}<c-notes-badge />{% endif %}
             </li>
         {% empty %}
             <li class="pg-content-empty pg-shelf-empty">

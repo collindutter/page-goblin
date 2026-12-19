@@ -171,3 +171,20 @@ class TestBookPageHistory:
 
         assert "Show Details" not in content
         assert "Suggested In" not in content
+
+
+class TestDetailsOpenByDefault:
+    """A book's meetings, reading periods and suggestion history show without tapping Show Details."""
+
+    def test_details_start_open(self, client, book_club, user, picked_book):
+        """The details panel renders visible, with a Hide Details toggle."""
+        client.force_login(user)
+        content = client.get(_detail_url(book_club, picked_book["book"])).content.decode()
+
+        assert 'data-signals="{showDetails: true}"' in content
+        start = content.index('data-testid="book-details"')
+        panel_tag = content[content.rindex("<div", 0, start) : content.index(">", start)]
+        assert 'class="flex flex-col' in panel_tag
+        assert " hidden " not in panel_tag
+        assert ">Hide Details</span>" in content
+        assert "Suggested In" in content
