@@ -457,6 +457,10 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     is_other_member = request.user.is_authenticated and request.user.pk != profile_user.pk
     shared_clubs = list(BookClub.objects.shared_by(request.user, profile_user)) if is_other_member else []
     shared_reads = BookClubRating.objects.read_together(request.user, profile_user) if shared_clubs else []
+    has_historical_ratings = any(
+        read.viewer_rating.is_historical or (read.other_rating_visible and read.other_rating.is_historical)
+        for read in shared_reads
+    )
     is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
     stickers = _sticker_shelf(profile_user, None if is_owner else {club.id for club in shared_clubs})
 
@@ -478,6 +482,7 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
             "is_other_member": is_other_member,
             "shared_clubs": shared_clubs,
             "shared_reads": shared_reads,
+            "has_historical_ratings": has_historical_ratings,
             "stickers": stickers,
             "back_url": back_url,
             "back_text": back_text,
