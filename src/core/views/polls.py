@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
@@ -1753,6 +1754,9 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # Get book club configuration
     config = book_club.get_configuration()
 
+    # Votes cast on a promise to finish the current book, called out so members can check them
+    promised_votes = poll.get_promised_votes()
+
     # Role-based check to avoid superuser bypass
     can_manage = membership.is_admin or membership.is_manager
 
@@ -1793,6 +1797,8 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "is_editing": False,
             "can_vote": can_vote,
             "can_promise": can_promise,
+            "promised_votes": promised_votes,
+            "promised_voter_ids": {promised.user.id for promised in promised_votes},
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": can_add_option,
             "option_form": option_form,
@@ -1941,9 +1947,11 @@ def poll_vote_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> H
         # Create or update the vote (create_vote handles deletion of existing vote)
         try:
             has_voted = poll.has_user_voted(user)
-            BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks=option_ranks)
-            if needs_promise:
-                book_club.promise_to_finish_current_book(user)  # type: ignore[arg-type]
+            with transaction.atomic():
+                # Save the promise first so the vote is marked as resting on it
+                if needs_promise:
+                    book_club.promise_to_finish_current_book(user)  # type: ignore[arg-type]
+                BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks=option_ranks)
 
             # Track vote submission
             with posthog.new_context():

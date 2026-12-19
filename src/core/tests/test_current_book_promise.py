@@ -302,3 +302,129 @@ class TestPromiseOnPollPage:
 
         assert 'id="vote-form"' in content
         assert PROMISE_LABEL not in content
+
+
+# ============================================================================
+# Promised votes are visible to the club
+# ============================================================================
+
+
+@pytest.mark.django_db
+class TestPromisedVotesShown:
+    """Votes cast on a promise are marked and listed for every member."""
+
+    def vote(self, client, club, poll, *, promise: bool):
+        """Vote for the first option, with or without ticking the promise."""
+        data = {"option": str(poll.options.order_by("option_index").first().id)}
+        if promise:
+            data["promise_to_finish"] = "on"
+        return client.post(reverse("poll_vote", kwargs={"book_club_id": club.id, "poll_id": poll.id}), data=data)
+
+    def detail(self, client, club, poll) -> str:
+        """Load the poll page as the logged-in member."""
+        url = reverse("poll_detail", kwargs={"book_club_id": club.id, "poll_id": poll.id})
+        return client.get(url).content.decode()
+
+    def test_vote_on_promise_is_marked(self, client, club, reader, poll, current_book):
+        """The vote records the promise it rests on."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        client.force_login(reader)
+
+        self.vote(client, club, poll, promise=True)
+
+        vote = BookClubPollVote.objects.get(poll=poll, user=reader)
+        assert vote.promise is not None
+        assert vote.promise.book == current_book
+
+    def test_later_vote_on_same_promise_is_marked(self, club, admin, reader, poll):
+        """A vote in another poll that still rests on the saved promise is marked too."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        club.promise_to_finish_current_book(reader)
+        option = poll.options.first()
+
+        vote = BookClubPollVote.objects.create_vote(poll=poll, user=reader, option_ranks={option.id: 1})
+
+        assert vote.promise is not None
+
+    def test_vote_not_marked_when_promise_not_needed(self, club, reader, poll, current_book):
+        """Once the member rates the book, a changed vote no longer rests on the promise."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        club.promise_to_finish_current_book(reader)
+        BookClubRating.objects.create(book_club=club, book=current_book, rated_by_user=reader, rating=4)
+        option = poll.options.first()
+
+        vote = BookClubPollVote.objects.create_vote(poll=poll, user=reader, option_ranks={option.id: 1})
+
+        assert vote.promise is None
+
+    def test_free_voting_vote_not_marked(self, club, reader, poll):
+        """Votes in clubs without the rule are never marked, even with a stray promise."""
+        club.promise_to_finish_current_book(reader)
+        option = poll.options.first()
+
+        vote = BookClubPollVote.objects.create_vote(poll=poll, user=reader, option_ranks={option.id: 1})
+
+        assert vote.promise is None
+
+    def test_promised_votes_track_whether_promise_was_kept(self, club, reader, poll, current_book):
+        """The list says whether each member has rated the book since."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        club.promise_to_finish_current_book(reader)
+        BookClubPollVote.objects.create_vote(poll=poll, user=reader, option_ranks={poll.options.first().id: 1})
+
+        assert [(p.user, p.book, p.kept) for p in poll.get_promised_votes()] == [(reader, current_book, False)]
+
+        BookClubRating.objects.create(book_club=club, book=current_book, rated_by_user=reader, rating=4)
+
+        assert [p.kept for p in poll.get_promised_votes()] == [True]
+
+    def test_progress_only_row_is_not_a_kept_promise(self, club, reader, poll, current_book):
+        """Logging reading progress without a rating doesn't count as keeping the promise."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        club.promise_to_finish_current_book(reader)
+        BookClubPollVote.objects.create_vote(poll=poll, user=reader, option_ranks={poll.options.first().id: 1})
+        BookClubRating.objects.create(book_club=club, book=current_book, rated_by_user=reader, reading_progress=50)
+
+        assert [p.kept for p in poll.get_promised_votes()] == [False]
+
+    def test_other_members_see_who_voted_on_a_promise(self, client, club, admin, reader, poll):
+        """Every member sees the promised voters, but not how they voted."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        client.force_login(reader)
+        self.vote(client, club, poll, promise=True)
+
+        client.force_login(admin)
+        content = self.detail(client, club, poll)
+
+        assert "Voted on a promise" in content
+        assert "Promised to finish Current Read" in content
+        assert "Not rated yet" in content
+        assert ">reader<" in content
+        assert "Option A" not in content.split('id="promised-votes"')[1]
+
+    def test_no_section_without_promised_votes(self, client, club, admin, reader, poll, current_book):
+        """Polls where nobody voted on a promise don't show the section."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        BookClubRating.objects.create(book_club=club, book=current_book, rated_by_user=reader, rating=4)
+        client.force_login(reader)
+        self.vote(client, club, poll, promise=False)
+
+        client.force_login(admin)
+
+        assert "Voted on a promise" not in self.detail(client, club, poll)
+
+    def test_closed_results_mark_promised_voters(self, client, club, admin, reader, poll, current_book):
+        """In the closed poll's voter lists, a promised voter carries a Promised mark."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        client.force_login(reader)
+        self.vote(client, club, poll, promise=True)
+        BookClubRating.objects.create(book_club=club, book=current_book, rated_by_user=reader, rating=4)
+        poll.status = BookClubPoll.Status.CLOSED
+        poll.save()
+
+        client.force_login(admin)
+        content = self.detail(client, club, poll)
+
+        assert 'title="Voted on a promise to finish the current book"' in content
+        assert "voted on a promise</span>" in content
+        assert "Rated it" in content
