@@ -19,7 +19,7 @@
                                 {% if entry.average_rating %}
                                     <div class="flex gap-1 items-center">
                                         <i class="fa-solid fa-star fa-sm"></i>
-                                        <span class="font-semibold">{{ entry.user_rating_display|default:"—" }}</span>
+                                        <span class="font-semibold">{{ entry.user_rating_display|default:"—" }}{% if entry.user_rating_is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}</span>
                                         <span>({{ entry.average_rating|floatformat:1 }}/{{ entry.max_rating_value }} avg)</span>
                                     </div>
                                 {% else %}
@@ -34,6 +34,7 @@
                     </div>
                 {% endfor %}
             </div>
+            {% if has_historical_ratings %}<p class="text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
         </div>
     {% else %}
         <div class="pg-content-empty">

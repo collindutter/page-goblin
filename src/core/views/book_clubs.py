@@ -1018,6 +1018,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
         entry["user_rating"] = user_rating_obj["rating"] if user_rating_obj else None
         # Extract rating display with correct scale
         entry["user_rating_display"] = user_rating_obj["rating_display"] if user_rating_obj else None
+        entry["user_rating_is_historical"] = bool(user_rating_obj and user_rating_obj["is_historical"])
 
     return TemplateResponse(
         request,
@@ -1026,6 +1027,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
             "book_club": book_club,
             "is_admin": membership.is_admin,
             "reading_history": reading_history,
+            "has_historical_ratings": any(entry["user_rating_is_historical"] for entry in reading_history),
         },
     )
 
@@ -1104,6 +1106,12 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     # Check if this book can be rated (current book, has meeting, or recently current)
     is_ratable = book_club.can_rate_book(book)
 
+    # Members without a rating can add a historical rating once the club has read the book
+    can_rate_historically = not is_ratable and book_club.can_rate_book_historically(
+        book,
+        request.user,  # type: ignore[arg-type]
+    )
+
     # Check configuration-based visibility (book closed or meeting occurred)
     config = book_club.get_configuration()
     config_allows_visibility = config.are_ratings_visible_for_book(book) if config else True
@@ -1144,7 +1152,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     config = book_club.get_configuration()
     rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
     form_class = get_rating_form_class(rating_scale_type)
-    rate_form = form_class() if is_ratable else None
+    rate_form = form_class() if is_ratable or can_rate_historically else None
 
     # Get user's ranking position for this book (if ranked)
     user_ranking = BookRanking.objects.filter(
@@ -1170,6 +1178,8 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "back_text": back_text,
             "is_admin": membership.is_admin,
             "is_ratable": is_ratable,
+            "can_rate_historically": can_rate_historically,
+            "has_historical_ratings": any(r.is_historical for r in visible_all_ratings),
             "ratings_visible": ratings_visible,
             "meetings": meetings,
             "all_ratings": visible_all_ratings,
@@ -1221,8 +1231,9 @@ def _handle_rating_delete(request: HttpRequest, book: Book, book_club: BookClub)
 def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
     """Rate or remove rating for a book.
 
-    Books can only be rated while they are ratable. If the book is not ratable,
-    returns an error.
+    Books can be rated while they are ratable. Once a book's rating window has
+    closed, members without a rating can still add a historical rating for books
+    the club has read; it is saved with is_historical set. Otherwise returns an error.
 
     POST: Expects a 'rating' POST parameter with a value based on the book club's rating scale.
           Creates or updates a BookClubRating entry.
@@ -1233,8 +1244,9 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
     book_club = get_object_or_404(BookClub, id=book_club_id)
     book = get_object_or_404(Book, id=book_id)
 
-    # Check if the book can be rated
-    if not book_club.can_rate_book(book):
+    # Check if the book can be rated, either in its regular window or as a historical rating
+    is_historical = not book_club.can_rate_book(book)
+    if is_historical and not book_club.can_rate_book_historically(book, request.user):  # type: ignore[arg-type]
         messages.error(request, f"'{book.title}' is no longer open for ratings.")
         return _redirect_to_referer_or_book_club(request, book_club_id)
 
@@ -1273,6 +1285,7 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
         user=request.user,  # type: ignore[arg-type]
         rating_value=rating_value,
         rating_scale=rating_scale,
+        is_historical=is_historical,
     )
 
     # Format rating for display (remove .0 for whole numbers)

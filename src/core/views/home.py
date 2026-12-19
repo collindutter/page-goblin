@@ -465,6 +465,7 @@ def user_ratings_view(request: HttpRequest) -> TemplateResponse:
         "core/user_ratings.html",
         {
             "ratings": ratings,
+            "has_historical_ratings": ratings.filter(is_historical=True).exists(),
         },
     )
 
