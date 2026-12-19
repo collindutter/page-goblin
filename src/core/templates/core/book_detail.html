@@ -4,7 +4,7 @@
 
 {% block content %}
     <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ book.title }}" />
-    <div class="grid gap-6 pg-book-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-signals="{showDetails: false}">
+    <div class="grid gap-6 pg-book-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-signals="{showDetails: true}">
         <div class="flex flex-col gap-4 pg-book-info">
             <div class="flex gap-4 justify-between items-start pg-book-masthead">
                 <div class="pg-book-masthead-copy">
@@ -244,12 +244,13 @@
                 <button type="button"
                         class="self-start pg-btn pg-btn-ghost pg-btn-sm"
                         data-on:click="$showDetails = !$showDetails">
-                    <i class="fa-solid fa-chevron-down"
+                    <i class="fa-solid fa-chevron-up"
                        data-class="{'fa-chevron-down': !$showDetails, 'fa-chevron-up': $showDetails}"></i>
-                    <span data-text="$showDetails ? 'Hide Details' : 'Show Details'">Show Details</span>
+                    <span data-text="$showDetails ? 'Hide Details' : 'Show Details'">Hide Details</span>
                 </button>
                 <div data-class="{'hidden': !$showDetails}"
-                     class="flex hidden flex-col gap-4 p-4 rounded-lg bg-base-200">
+                     data-testid="book-details"
+                     class="flex flex-col gap-4 p-4 rounded-lg bg-base-200">
                     {% if meetings %}
                         <div class="flex flex-col gap-1" data-testid="book-meetings">
                             <span class="text-xs font-semibold opacity-70">Meetings</span>
