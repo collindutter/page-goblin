@@ -1803,6 +1803,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "can_promise": can_promise,
             "promised_votes": promised_votes,
             "promised_voter_ids": {promised.user.id for promised in promised_votes},
+            "has_late_promise_ratings": any(promised.late for promised in promised_votes),
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": can_add_option,
             "option_form": option_form,
