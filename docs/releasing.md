@@ -8,9 +8,13 @@ mise run bump:patch   # or bump:minor / bump:major
 git push origin main
 ```
 
-`mise run bump:*` bumps the version in `pyproject.toml` and `uv.lock`, commits
-`chore: bump version to X.Y.Z`, and makes a local `vX.Y.Z` tag. You do not have to push
-that tag.
+`mise run bump:*` bumps the version in `pyproject.toml` and `uv.lock`, turns the
+`## Unreleased` section of `src/core/whats_new.md` into `## X.Y.Z (date)` (the notes members
+see on the What's new page), commits `chore: bump version to X.Y.Z`, and makes a local
+`vX.Y.Z` tag. You do not have to push that tag.
+
+Before bumping, check that Unreleased in `src/core/whats_new.md` covers what members will
+notice in this release.
 
 ## What happens on GitHub
 

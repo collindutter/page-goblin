@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block head_title %}What's new - Page Goblin{% endblock %}
+
+{% block content %}
+    <div class="flex flex-col gap-4 mx-auto w-full max-w-3xl">
+        <header class="flex gap-3 justify-between items-start">
+            <div class="flex flex-col gap-1">
+                <h1 class="heading-page">What's new</h1>
+                <p class="text-base-content/70">Everything we've changed in Page Goblin, in plain words.</p>
+            </div>
+            <c-share-button share_text="What's new in Page Goblin" share_url="{{ share_url }}" />
+        </header>
+
+        {% if new_releases %}
+            <section id="whats-new-since" aria-labelledby="whats-new-since-heading" class="shadow-sm pg-card pg-card-border bg-base-100">
+                <div class="flex flex-col gap-3 pg-card-body">
+                    <div class="flex flex-col gap-1">
+                        <h2 id="whats-new-since-heading" class="heading-subsection">New since your last visit</h2>
+                        <p class="text-sm opacity-70">
+                            {{ new_note_count }} update{{ new_note_count|pluralize }} · you were on v{{ seen_version }}, you're now on v{{ current_version }}
+                        </p>
+                    </div>
+                    {% include "core/_whats_new_groups.html" with groups=new_groups %}
+                </div>
+            </section>
+        {% elif releases %}
+            <p class="pg-alert pg-alert-success" role="status">
+                <i class="fa-solid fa-circle-check fa-lg shrink-0" aria-hidden="true"></i>
+                <span>You're all caught up on v{{ current_version }}.</span>
+            </p>
+        {% endif %}
+
+        <section aria-labelledby="whats-new-history-heading" class="flex flex-col gap-3">
+            <h2 id="whats-new-history-heading" class="heading-section">Every update</h2>
+            {% for release in releases %}
+                <details class="group shadow-sm pg-card pg-card-border bg-base-100" {% if forloop.first and not new_releases %}open{% endif %}>
+                    <summary class="flex flex-row gap-3 justify-between items-center cursor-pointer pg-card-body list-none [&::-webkit-details-marker]:hidden">
+                        <span class="flex flex-col">
+                            <span class="heading-item">v{{ release.version }}</span>
+                            {% if release.date %}<span class="text-sm opacity-70">{{ release.date }}</span>{% endif %}
+                        </span>
+                        <i class="opacity-50 transition-transform fa-solid fa-chevron-down fa-sm group-open:rotate-180" aria-hidden="true"></i>
+                    </summary>
+                    <div class="pt-0 pg-card-body">
+                        {% include "core/_whats_new_groups.html" with groups=release.groups %}
+                    </div>
+                </details>
+            {% empty %}
+                <p class="opacity-70">No release notes yet.</p>
+            {% endfor %}
+        </section>
+    </div>
+{% endblock %}

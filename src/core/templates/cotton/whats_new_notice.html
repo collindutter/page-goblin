@@ -1,0 +1,22 @@
+<c-vars count=0 />
+{# Shown on the dashboard after an update. Dismissing it, or opening the page, marks the notes as seen. #}
+<aside id="whats-new-notice"
+       class="shadow-sm pg-alert pg-alert-info pg-whats-new-notice"
+       aria-labelledby="whats-new-notice-title"
+       data-signals:whats-new-open="true"
+       data-show="$whatsNewOpen">
+    <i class="fa-solid fa-gift fa-xl shrink-0" aria-hidden="true"></i>
+    <div class="flex-1 min-w-0">
+        <p id="whats-new-notice-title" class="font-semibold">Page Goblin has {{ count }} new update{{ count|pluralize }}</p>
+        <p class="text-sm opacity-80">See what changed since your last visit.</p>
+    </div>
+    <div class="flex gap-2 items-center">
+        <a href="{% url 'whats_new' %}" class="pg-btn pg-btn-primary pg-btn-sm">See what's new</a>
+        <button type="button"
+                class="pg-btn pg-btn-ghost pg-btn-sm pg-btn-circle"
+                aria-label="Dismiss what's new"
+                data-on:click="$whatsNewOpen = false; @post('{% url 'whats_new' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+</aside>

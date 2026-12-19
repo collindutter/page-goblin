@@ -157,6 +157,8 @@
     .pg-book-masthead .pg-badge { white-space: nowrap; }
     .pg-overview-screen .pg-alert { flex-wrap: wrap; }
     .pg-overview-screen .pg-alert .pg-btn { margin-left: auto; }
+    .pg-whats-new-notice { flex-wrap: wrap; }
+    .pg-whats-new-notice > div:last-child { margin-left: auto; }
     .pg-comparison-choice { min-height: 9rem; }
   }
   @media (prefers-reduced-motion: reduce) {
