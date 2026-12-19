@@ -23,6 +23,7 @@ from core.models import (
     BookNote,
     ManagementAction,
     Meeting,
+    MeetingRSVP,
 )
 from core.poll_commands import PollCommand
 
@@ -220,3 +221,34 @@ async def test_invalid_request_does_not_reserve_key(authenticated_server, poll_r
         assert await ManagementAction.objects.acount() == 0
         assert not (await client.call_tool("manage_poll", poll_request)).is_error
     assert await BookClubPoll.objects.acount() == 1
+
+
+async def test_regular_member_sets_and_reads_own_rsvp(
+    authenticated_server, user, book_club, upcoming_meeting, other_user, other_membership, writes, client_mode
+):
+    """A member without meeting-management rights can answer for themselves and read everyone's answers."""
+    role = await BookClubRole.objects.aget(book_club=book_club, role_type=BookClubRole.RoleType.MEMBER)
+    await BookClubMembership.objects.filter(user=user, book_club=book_club).aupdate(role=role)
+    await sync_to_async(MeetingRSVP.objects.set_response)(upcoming_meeting, other_user, "not_going")
+    command = {"operation": "set_rsvp", "meeting_id": str(upcoming_meeting.pk), "rsvp": "going"}
+    async with Client(authenticated_server, mode=client_mode) as client:
+        result = await client.call_tool("manage_meeting", {"command": command, "request_key": "rsvp-going"})
+        assert not result.is_error, result.content
+        assert result.structured_content["your_rsvp"] == "going"
+        detail = await client.call_tool("inspect_meetings", {"meeting_id": str(upcoming_meeting.pk)})
+        assert not detail.is_error, detail.content
+    assert detail.structured_content["your_rsvp"] == "going"
+    assert detail.structured_content["rsvps"] == {"going": ["testuser"], "maybe": [], "not_going": ["otheruser"]}
+    assert detail.structured_content["accepting_rsvps"] is True
+    other = await MeetingRSVP.objects.aget(user=other_user)
+    assert other.response == "not_going"
+
+
+async def test_rsvp_for_past_meeting_is_rejected(authenticated_server, meeting, writes, client_mode):
+    """A meeting that already happened can't take an RSVP through MCP either."""
+    command = {"operation": "set_rsvp", "meeting_id": str(meeting.pk), "rsvp": "maybe"}
+    async with Client(authenticated_server, mode=client_mode) as client:
+        result = await client.call_tool("manage_meeting", {"command": command, "request_key": "late"})
+    assert result.is_error
+    assert "already happened" in str(result.content)
+    assert not await MeetingRSVP.objects.aexists()
