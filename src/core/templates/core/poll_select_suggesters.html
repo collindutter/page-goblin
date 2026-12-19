@@ -8,23 +8,17 @@
         Select {{ num_to_select }} member{{ num_to_select|pluralize }} to suggest books for this book poll
     {% endif %}
     " />
-    {# Eligibility Criteria Info #}
-    <div class="pg-alert pg-alert-info">
-        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-        <div>
-            <span class="font-semibold">Eligibility Criteria</span>
-            {% with rules=config.suggester_eligibility_rules %}
-                {% if rules %}
-                    <p class="text-sm">Members must meet all of the following to be eligible:</p>
-                    <ul class="text-sm list-disc list-inside">
-                        {% for rule in rules %}<li>{{ rule }}</li>{% endfor %}
-                    </ul>
-                {% else %}
-                    <p class="text-sm">Every member of the club is eligible.</p>
-                {% endif %}
-            {% endwith %}
-        </div>
-    </div>
+    {# Eligibility rules, as plain text; nothing to say when every member is eligible #}
+    {% with rules=config.suggester_eligibility_rules %}
+        {% if rules %}
+            <div id="eligibility-rules" class="text-sm text-muted">
+                <p>Members must meet all of these to be eligible:</p>
+                <ul class="list-disc list-inside">
+                    {% for rule in rules %}<li>{{ rule }}</li>{% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+    {% endwith %}
     <div class="flex flex-col gap-3">
         <h2 class="heading-item">Book Poll Details</h2>
         <div class="grid grid-cols-2 gap-4">
@@ -121,40 +115,31 @@
                             <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                             <div class="text-sm">Tick at least one member to put in the draw.</div>
                         </div>
-                    {% else %}
-                        {% if draw_has_shortage %}
-                            <div class="pg-alert pg-alert-warning">
-                                <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
-                                <div>
-                                    <div class="font-semibold">Not enough members for goal of {{ num_requested }} options</div>
-                                    <div class="text-sm">
-                                        Only {{ draw_num_to_select }} member{{ draw_num_to_select|pluralize }} available. All will be selected, and each can suggest {{ draw_suggestions_per_member }} book{{ draw_suggestions_per_member|pluralize }} to reach the goal.
-                                    </div>
-                                </div>
-                            </div>
-                        {% endif %}
-                        <div class="pg-alert pg-alert-info">
-                            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+                    {% elif draw_has_shortage %}
+                        <div class="pg-alert pg-alert-warning">
+                            <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                             <div>
-                                <div class="font-semibold">
-                                    {% if draw_has_shortage %}
-                                        All {{ draw_num_to_select }} member{{ draw_num_to_select|pluralize }} will be selected
-                                    {% else %}
-                                        {{ draw_num_to_select }} member{{ draw_num_to_select|pluralize }} will be randomly selected
-                                    {% endif %}
-                                </div>
+                                <div class="font-semibold">Not enough members for goal of {{ num_requested }} options</div>
                                 <div class="text-sm">
-                                    {% if draw_suggestions_per_member > 1 %}
-                                        Each selected member will be able to add {{ draw_suggestions_per_member }} books to the book poll.
-                                    {% else %}
-                                        Each selected member will be able to add one book to the book poll.
-                                    {% endif %}
-                                    This selection cannot be changed once made.
+                                    Only {{ draw_num_to_select }} member{{ draw_num_to_select|pluralize }} available. All will be selected, and each can suggest {{ draw_suggestions_per_member }} book{{ draw_suggestions_per_member|pluralize }} to reach the goal.
                                 </div>
                             </div>
                         </div>
                     {% endif %}
                     <div class="flex flex-col gap-4 items-center">
+                        {% if num_in_draw %}
+                            <div id="draw-summary" class="flex flex-col gap-1 items-center text-sm text-center">
+                                {% if not draw_has_shortage %}
+                                    <p class="text-muted">
+                                        {{ draw_num_to_select }} member{{ draw_num_to_select|pluralize }} will be picked at random, each adding {{ draw_suggestions_per_member }} book{{ draw_suggestions_per_member|pluralize }}.
+                                    </p>
+                                {% endif %}
+                                <p>
+                                    <i class="fa-solid fa-lock fa-sm"></i>
+                                    You can't change who suggests once they're picked.
+                                </p>
+                            </div>
+                        {% endif %}
                         <button type="button"
                                 id="open-wheel-btn"
                                 class="pg-btn pg-btn-primary pg-btn-lg"

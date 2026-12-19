@@ -870,7 +870,33 @@ class TestWheelDrawUntick:
         html = self._draw_html(response.content.decode())
         assert "Only 1 member available." in html
         assert "each can suggest 2 books" in html
-        assert "All 1 member will be selected" in html
+        # One notice only: the shortage warning, with no second box repeating it (issue #634)
+        assert html.count('class="pg-alert') == 1
+        assert "will be picked at random" not in html
+        assert "You can't change who suggests once they're picked." in html
+
+    def test_draw_summary_is_a_plain_line_by_the_buttons(self, client, user, book_club, pick_x_poll):
+        """Without a shortage, the draw shows no alert box, just plain lines next to Spin the Wheel (issue #678)."""
+        client.force_login(user)
+
+        html = self._draw_html(client.get(self._page_url(book_club, pick_x_poll)).content.decode())
+
+        assert 'class="pg-alert' not in html
+        assert "will be randomly selected" not in html
+        summary = html[html.index('id="draw-summary"') : html.index('id="open-wheel-btn"')]
+        assert "1 member will be picked at random, each adding 1 book." in summary
+        assert "You can't change who suggests once they're picked." in summary
+
+    def test_no_draw_summary_with_nobody_in_the_draw(self, client, user, other_user, book_club, pick_x_poll):
+        """With everyone unticked, only the 'tick at least one' warning shows."""
+        client.force_login(user)
+        self._toggle(client, book_club, pick_x_poll, user, included=False)
+
+        response = self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+
+        html = self._draw_html(response.content.decode())
+        assert 'id="draw-summary"' not in html
+        assert html.count('class="pg-alert') == 1
 
     def test_non_eligible_member_is_refused(self, client, user, book_club, pick_x_poll):
         """A member who isn't eligible can't be put in or taken out of the draw."""
@@ -1053,7 +1079,9 @@ class TestPollCreateViewEligibilityContext:
 
         assert response.status_code == HTTPStatus.OK
         content = response.content.decode()
-        assert "Only admins and managers can add book options to this poll" in content
+        note = content[content.index('id="suggester-note"') :]
+        assert note.index("Only admins and managers can add book options to this poll") < note.index("</p>")
+        assert "pg-alert-info" not in content[: content.index('id="poll-form"')]
 
     def test_template_shows_rotation_criteria(self, client, user, book_club, book_club_config):
         """Test that rotation criteria is shown when enabled."""
@@ -1086,7 +1114,7 @@ class TestPollCreateViewEligibilityContext:
 
 
 class TestSelectSuggestersEligibilityBox:
-    """The Eligibility Criteria box lists the club's rules, or says everyone is eligible when there are none."""
+    """Eligibility rules show as plain text, and nothing shows when every member is eligible (issue #678)."""
 
     @pytest.fixture
     def pick_x_poll(self, db, book_club, user, book_club_config, other_membership):
@@ -1107,33 +1135,35 @@ class TestSelectSuggestersEligibilityBox:
         )
 
     @staticmethod
-    def _box_html(client, book_club, poll) -> str:
+    def _top_html(client, book_club, poll) -> str:
+        """Everything between the page header and the poll details."""
         url = reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
         content = client.get(url).content.decode()
-        start = content.index("Eligibility Criteria")
-        return content[start : content.index("</div>", start)]
+        return content[content.index('id="main-content"') : content.index("Book Poll Details")]
 
-    def test_no_rules_says_everyone_is_eligible(self, client, user, book_club, pick_x_poll):
-        """With no rules set, the box says so instead of showing an empty list."""
+    def test_no_rules_shows_nothing(self, client, user, book_club, pick_x_poll):
+        """With no rules set, there is no eligibility box or line at all."""
         client.force_login(user)
-        box = self._box_html(client, book_club, pick_x_poll)
-        assert "Every member of the club is eligible." in box
-        assert "must meet all of the following" not in box
-        assert "<ul" not in box
+        top = self._top_html(client, book_club, pick_x_poll)
+        assert "Eligibility Criteria" not in top
+        assert "Every member of the club is eligible." not in top
+        assert 'id="eligibility-rules"' not in top
+        assert "pg-alert" not in top
 
-    def test_rules_are_listed(self, client, user, book_club, book_club_config, pick_x_poll):
-        """Each rule the club has set shows as its own line."""
+    def test_rules_are_listed_as_plain_text(self, client, user, book_club, book_club_config, pick_x_poll):
+        """Each rule the club has set shows as its own line, outside any alert box."""
         book_club_config.rotation_enabled = True
         book_club_config.restrict_suggesting_bad_standing = True
         book_club_config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         book_club_config.save()
         client.force_login(user)
-        box = self._box_html(client, book_club, pick_x_poll)
-        assert "Members must meet all of the following to be eligible:" in box
-        assert "<li>Currently in rotation</li>" in box
-        assert "<li>Not in bad standing</li>" in box
-        assert "<li>Must have rated the current book</li>" in box
-        assert "Every member of the club is eligible." not in box
+        top = self._top_html(client, book_club, pick_x_poll)
+        assert "pg-alert" not in top
+        rules = top[top.index('id="eligibility-rules"') :]
+        assert "Members must meet all of these to be eligible:" in rules
+        assert "<li>Currently in rotation</li>" in rules
+        assert "<li>Not in bad standing</li>" in rules
+        assert "<li>Must have rated the current book</li>" in rules
 
     def test_suggester_eligibility_rules(self, book_club_config):
         """The model lists only the rules that are switched on."""
@@ -1143,3 +1173,69 @@ class TestSelectSuggestersEligibilityBox:
         assert book_club_config.suggester_eligibility_rules() == ["Not in bad standing"]
         book_club_config.restrict_suggesting_bad_standing = False
         assert book_club_config.suggester_eligibility_rules() == []
+
+
+class TestSuggestionPhaseNotes:
+    """Normal suggestion-phase states read as plain lines; real problems stay as warnings (issue #678)."""
+
+    @pytest.fixture
+    def suggesting_poll(self, db, book_club, user, other_membership):
+        """A poll still taking suggestions."""
+        return BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(days=1),
+            poll_closes_at=timezone.now() + timedelta(days=2),
+            title="Suggesting Poll",
+        )
+
+    @staticmethod
+    def _page(client, book_club, poll) -> str:
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        return client.get(url).content.decode()
+
+    def test_admin_controlled_member_sees_a_plain_line(
+        self, client, other_user, book_club, book_club_config, suggesting_poll
+    ):
+        """A member of a club where admins add the books gets one muted line, not a warning box."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
+        book_club_config.save()
+        client.force_login(other_user)
+
+        content = self._page(client, book_club, suggesting_poll)
+
+        note = content[content.index('id="suggester-note"') :]
+        assert 'class="text-sm text-muted"' in note[: note.index(">")]
+        assert note.index("Admins and managers add the books for this poll.") < note.index("</p>")
+        assert "You cannot suggest books for this book poll" not in content
+        assert "pg-alert-warning" not in content
+
+    def test_admin_controlled_admin_sees_no_note(self, client, user, book_club, book_club_config, suggesting_poll):
+        """Admins can add books, so they get the form and no note."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
+        book_club_config.save()
+        client.force_login(user)
+
+        content = self._page(client, book_club, suggesting_poll)
+
+        assert 'id="suggester-note"' not in content
+        assert "You cannot suggest books for this book poll" not in content
+
+    def test_bad_standing_still_shows_a_warning(
+        self, client, other_user, other_membership, book_club, book_club_config, suggesting_poll
+    ):
+        """Being blocked for bad standing is a real problem and keeps its warning box."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.restrict_suggesting_bad_standing = True
+        book_club_config.save()
+        other_membership.status = BookClubMembership.Status.BAD
+        other_membership.save()
+        client.force_login(other_user)
+
+        content = self._page(client, book_club, suggesting_poll)
+
+        warning = content[content.index("You cannot suggest books for this book poll") :]
+        assert "You are in bad standing and cannot suggest books." in warning
+        assert 'id="suggester-note"' not in content
+        assert "pg-alert-warning" in content
