@@ -43,7 +43,6 @@ from core.views.book_clubs import (
     rotation_membership_update_view,
     rotation_remove_member_view,
     rotation_reset_view,
-    update_current_book_status_view,
     update_member_status_view,
 )
 from core.views.comparisons import (
@@ -136,11 +135,6 @@ urlpatterns = [
     path("book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/", book_detail_view, name="book_detail"),
     path("book-clubs/<uuid:book_club_id>/config/", book_club_config_view, name="book_club_config"),
     path("book-clubs/<uuid:book_club_id>/delete/", delete_book_club_view, name="delete_book_club"),
-    path(
-        "book-clubs/<uuid:book_club_id>/current-book-rating/",
-        update_current_book_status_view,
-        name="current_book_rating",
-    ),
     path(
         "book-clubs/<uuid:book_club_id>/current-book-progress/",
         current_book_progress_view,

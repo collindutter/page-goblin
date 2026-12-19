@@ -1161,7 +1161,7 @@ class BookClub(TimestampedModel):
         Returns:
             Dictionary containing all template context variables
         """
-        from core.forms import CurrentBookProgressForm, get_current_book_status_form_class  # noqa: PLC0415
+        from core.forms import CurrentBookProgressForm, get_rating_form_class  # noqa: PLC0415
 
         book_club_with_config = BookClub.objects.with_configuration().with_current_book().get(id=self.id)
         members_data = self.get_members_data()
@@ -1284,9 +1284,10 @@ class BookClub(TimestampedModel):
             )
         else:
             user_rating_scale_type = rating_scale_type
-        form_class = get_current_book_status_form_class(user_rating_scale_type)
+        form_class = get_rating_form_class(user_rating_scale_type)
         initial_rating = user_rating.rating if user_rating else None
-        rate_form = form_class(initial={"rating": initial_rating})
+        # The card saves on tap and has its own Clear, so leave the browser's required check off.
+        rate_form = form_class(initial={"rating": initial_rating}, use_required_attribute=False)
         progress_form = CurrentBookProgressForm(initial={"progress": user_progress})
 
         # Get reading history with ratings
