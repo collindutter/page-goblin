@@ -147,117 +147,69 @@
                     </div>
                 </div>
                 {# Manual Selection Interface #}
-                <div id="manual-interface"
-                     class="flex flex-col gap-3{% if selection_mode == "random" %} hidden{% endif %}">
-                    <h3 class="heading-item">
-                        Manual Selection
-                        <span class="ml-2 text-sm font-normal opacity-70">({{ selected_member_ids|length }} of {{ num_to_select }} selected)</span>
-                    </h3>
-                    <p class="text-sm opacity-70">Click members to move them between available and selected</p>
-                    {% if selected_member_ids|length > 0 %}
-                        <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
-                            <p class="text-sm">
-                                {% if has_shortage %}
-                                    <strong>Note:</strong> Only {{ num_to_select }} member{{ num_to_select|pluralize }} available (goal: {{ num_requested }}).
-                                {% endif %}
-                                {% if books_per_member > 1 %}
-                                    Each of the {{ selected_member_ids|length }} selected member{{ selected_member_ids|length|pluralize }} will be able to suggest {{ books_per_member }} book{{ books_per_member|pluralize }}.
+                {% with selected_count=selected_member_ids|length %}
+                    <div id="manual-interface"
+                         class="flex flex-col gap-3{% if selection_mode == "random" %} hidden{% endif %}">
+                        {% if has_shortage %}
+                            <div class="pg-alert pg-alert-info">
+                                <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+                                <p class="text-sm">
+                                    Only {{ num_to_select }} member{{ num_to_select|pluralize }} can suggest for a goal of {{ num_requested }} books.
+                                    {% if selected_count and books_per_member > 1 %}Each selected member will suggest {{ books_per_member }} books.{% endif %}
+                                </p>
+                            </div>
+                        {% elif selected_count and books_per_member > 1 %}
+                            <div class="pg-alert pg-alert-info">
+                                <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
+                                <p class="text-sm">
+                                    To reach the goal of {{ num_requested }} books, each selected member will suggest {{ books_per_member }}.
+                                </p>
+                            </div>
+                        {% endif %}
+                        <fieldset class="pg-fieldset">
+                            <legend class="heading-label">
+                                Members
+                                <span class="font-normal opacity-70">({{ selected_count }} of {{ num_to_select }} selected)</span>
+                            </legend>
+                            <p class="text-sm opacity-70">
+                                {% if num_to_select == 1 %}
+                                    Tick the member who will suggest books.
                                 {% else %}
-                                    Each of the {{ selected_member_ids|length }} selected member{{ selected_member_ids|length|pluralize }} will be able to suggest 1 book.
+                                    Tick 1 to {{ num_to_select }} members who will suggest books.
                                 {% endif %}
                             </p>
-                        </div>
-                    {% else %}
-                        <div class="p-2 bg-opacity-10 rounded border border-opacity-20 bg-info border-info">
-                            <p class="text-sm">Select members to see how many books each can suggest.</p>
-                        </div>
-                    {% endif %}
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        {# Available Members Column #}
-                        <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-base-300 border-base-300">
-                            <h4 class="heading-label">
-                                <span class="mr-2">○</span>Available Members
-                            </h4>
-                            <div>
+                            <div id="manual-member-list"
+                                 class="flex flex-col rounded-lg border divide-y border-base-300 divide-base-300">
                                 {% for member in eligible_members %}
-                                    {% if member.id|stringformat:"s" not in selected_member_ids %}
-                                        <div class="flex justify-between items-center p-2 rounded transition-colors bg-base-100">
-                                            <div>
-                                                <div class="font-medium">{{ member.username }}</div>
-                                                {% if member.first_name or member.last_name %}
-                                                    <div class="text-xs opacity-70">{{ member.first_name }} {{ member.last_name }}</div>
-                                                {% endif %}
-                                            </div>
-                                            <button type="button"
-                                                    class="pg-btn pg-btn-ghost pg-btn-xs"
-                                                    data-on:click="$selected=true; @patch('{% url 'poll_suggester_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                Select →
-                                            </button>
+                                    <label class="px-3 pg-choice-label{% if member.id|stringformat:"s" in selected_member_ids %} bg-success/10{% endif %}">
+                                        <input type="checkbox"
+                                               class="pg-checkbox pg-checkbox-primary"
+                                               {% if member.id|stringformat:"s" in selected_member_ids %}checked{% elif selected_count >= num_to_select %}disabled{% endif %}
+                                               data-on:change="$selected=el.checked; @patch('{% url 'poll_suggester_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
+                                        <div>
+                                            <div class="font-medium">{{ member.username }}</div>
+                                            {% if member.first_name or member.last_name %}
+                                                <div class="text-xs opacity-70">{{ member.first_name }} {{ member.last_name }}</div>
+                                            {% endif %}
                                         </div>
-                                    {% endif %}
+                                    </label>
                                 {% endfor %}
                             </div>
-                        </div>
-                        {# Selected Suggesters Column #}
-                        <div class="p-4 bg-opacity-10 rounded-lg border border-opacity-20 bg-success border-success">
-                            <h4 class="heading-label text-success">
-                                <span class="mr-2">✓</span>Selected Suggesters (<span>{{ selected_member_ids|length }}</span>)
-                            </h4>
-                            <div class="min-h-[100px]">
-                                {% if selected_member_ids|length == 0 %}
-                                    <p class="text-sm opacity-70">No members selected yet</p>
-                                {% else %}
-                                    {% for member in eligible_members %}
-                                        {% if member.id|stringformat:"s" in selected_member_ids %}
-                                            <div class="flex justify-between items-center p-2 rounded transition-colors bg-base-100">
-                                                <div>
-                                                    <div class="font-medium">{{ member.username }}</div>
-                                                    {% if member.first_name or member.last_name %}
-                                                        <div class="text-xs opacity-70">{{ member.first_name }} {{ member.last_name }}</div>
-                                                    {% endif %}
-                                                </div>
-                                                <button type="button"
-                                                        class="pg-btn pg-btn-ghost pg-btn-xs"
-                                                        data-on:click="$selected=false; @patch('{% url 'poll_suggester_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
-                                                    ← Remove
-                                                </button>
-                                            </div>
-                                        {% endif %}
-                                    {% endfor %}
-                                {% endif %}
-                            </div>
+                        </fieldset>
+                        <div class="flex flex-col gap-2 items-center">
+                            <p class="text-sm">
+                                <i class="fa-solid fa-lock fa-sm"></i>
+                                You can't change who suggests after you confirm.
+                            </p>
+                            <button type="submit"
+                                    class="pg-btn pg-btn-primary pg-btn-lg"
+                                    {% if selected_count == 0 %}disabled{% endif %}>
+                                <i class="fa-solid fa-check fa-lg"></i>
+                                Confirm Selection
+                            </button>
                         </div>
                     </div>
-                    {% if has_shortage %}
-                        <div class="mt-6 pg-alert pg-alert-warning">
-                            <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
-                            <div>
-                                <div class="font-semibold">Not enough members for goal of {{ num_requested }} options</div>
-                                <div class="text-sm">
-                                    Select up to {{ num_to_select }} members. Each will be able to suggest multiple books to reach the goal.
-                                </div>
-                            </div>
-                        </div>
-                    {% endif %}
-                    <div class="pg-alert pg-alert-info">
-                        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                        <div>
-                            <div class="font-semibold">Manual Member Selection</div>
-                            <div class="text-sm">
-                                Select 0 to {{ num_to_select }} members who will be able to suggest books for this book poll.
-                                This selection cannot be changed once made.
-                            </div>
-                        </div>
-                    </div>
-                    <div class="flex gap-2 justify-center">
-                        <button type="submit"
-                                class="pg-btn pg-btn-primary pg-btn-lg"
-                                {% if selected_member_ids|length == 0 %}disabled{% endif %}>
-                            <i class="fa-solid fa-check fa-lg"></i>
-                            Confirm Selection
-                        </button>
-                    </div>
-                </div>
+                {% endwith %}
             </form>
         {% else %}
             <div class="pg-alert pg-alert-warning">
