@@ -45,7 +45,7 @@
                         <h3 class="heading-section">{{ winner.book.title }}</h3>
                         {% if winner.book.author %}<p class="text-base opacity-80">by {{ winner.book.author }}</p>{% endif %}
                         {% if winner.added_by_user %}
-                            <p class="text-sm opacity-70">Suggested by {{ winner.added_by_user.username }}</p>
+                            <p class="text-sm opacity-70">Suggested by <c-user-link :user="winner.added_by_user" from_page="books" :club_id="book_club.id" /></p>
                         {% endif %}
                         {% if winner_rationale %}
                             <p class="mt-1 text-sm opacity-70">
@@ -148,7 +148,7 @@
                                     </td>
                                     <td class="text-center">
                                         {% if stat.option.added_by_user %}
-                                            {{ stat.option.added_by_user.username }}
+                                            <c-user-link :user="stat.option.added_by_user" from_page="books" :club_id="book_club.id" />
                                         {% else %}
                                             <span class="opacity-50">-</span>
                                         {% endif %}
@@ -215,7 +215,7 @@
                                                             {% endif %}
                                                         </span>
                                                         <div class="inline-flex flex-wrap gap-1 ml-2">
-                                                            {% for voter in voters %}<span class="pg-badge pg-badge-sm">{{ voter.username }}</span>{% endfor %}
+                                                            {% for voter in voters %}<c-user-link :user="voter" from_page="books" :club_id="book_club.id" class="pg-badge pg-badge-sm" />{% endfor %}
                                                         </div>
                                                     </div>
                                                 {% endfor %}

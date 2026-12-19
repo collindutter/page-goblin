@@ -17,7 +17,7 @@
                             <div class="flex flex-col gap-1 text-sm opacity-70">
                                 <div><i class="fa-regular fa-calendar fa-sm text-primary" aria-hidden="true"></i> {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
                                 {% if meeting.meeting_location %}<div><i class="fa-solid fa-location-dot fa-sm text-primary" aria-hidden="true"></i> {{ meeting.meeting_location }}</div>{% endif %}
-                                <div><i class="fa-regular fa-user fa-sm text-primary" aria-hidden="true"></i> {{ meeting.in_charge_user.username }}</div>
+                                <div><i class="fa-regular fa-user fa-sm text-primary" aria-hidden="true"></i> <c-user-link :user="meeting.in_charge_user" from_page="meetings" :club_id="book_club.id" /></div>
                             </div>
                             <div class="justify-end pg-card-actions">
                                 <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meeting-history"

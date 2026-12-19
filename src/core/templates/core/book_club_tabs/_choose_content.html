@@ -65,7 +65,7 @@
                             {% with selected=poll.selected_suggestors.all %}
                                 {% if selected %}
                                     <div class="flex flex-wrap gap-1">
-                                        {% for suggester in selected %}<span class="pg-badge pg-badge-xs">{{ suggester.username }}</span>{% endfor %}
+                                        {% for suggester in selected %}<c-user-link :user="suggester" from_page="books" :club_id="book_club.id" class="pg-badge pg-badge-xs" />{% endfor %}
                                     </div>
                                 {% else %}
                                     <div class="text-sm font-medium text-warning">Not yet selected</div>

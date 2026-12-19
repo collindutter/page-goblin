@@ -45,7 +45,7 @@
                                             {% endif %}
                                             {% if poll_data.winner.added_by_user %}
                                                 <p class="text-xs opacity-70">
-                                                    Suggested by {{ poll_data.winner.added_by_user.username }}
+                                                    Suggested by <c-user-link :user="poll_data.winner.added_by_user" from_page="books" :club_id="book_club.id" />
                                                     {% if poll_data.winner.added_by_user.first_name or poll_data.winner.added_by_user.last_name %}
                                                         ({{ poll_data.winner.added_by_user.first_name }} {{ poll_data.winner.added_by_user.last_name }})
                                                     {% endif %}

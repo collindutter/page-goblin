@@ -110,7 +110,7 @@
                         {% for rating in all_ratings %}
                             <li class="pg-list-row">
                                 <div>
-                                    <div class="font-medium {% if not rating.rating %}opacity-60{% endif %}">{{ rating.rated_by_user.username }}</div>
+                                    <div class="font-medium {% if not rating.rating %}opacity-60{% endif %}"><c-user-link :user="rating.rated_by_user" from_page="books" :club_id="book_club.id" /></div>
                                     {% if rating.rated_by_user.first_name or rating.rated_by_user.last_name %}
                                         <div class="text-xs opacity-60">{{ rating.rated_by_user.first_name }} {{ rating.rated_by_user.last_name }}</div>
                                     {% endif %}
@@ -164,7 +164,7 @@
                             </div>
                             <div class="text-sm">
                                 <span class="opacity-70">Led by:</span>
-                                {{ most_recent_meeting.in_charge_user.username }}
+                                <c-user-link :user="most_recent_meeting.in_charge_user" from_page="books" :club_id="book_club.id" />
                             </div>
                         {% endif %}
                         {% if book_history_entries %}

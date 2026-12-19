@@ -1,7 +1,8 @@
 {% comment %}
 Activity feed Cotton component. Pass activities, show_empty (default True), and show_club_name (default False).
+Pass from_page and club_id to give member profile links a back link to this page.
 {% endcomment %}
-<c-vars show_empty=True show_club_name=False />
+<c-vars show_empty=True show_club_name=False from_page="" club_id="" />
 {% load humanize %}
 <ul class="pg-activity-feed">
     {% for activity in activities %}
@@ -9,11 +10,11 @@ Activity feed Cotton component. Pass activities, show_empty (default True), and 
             <span class="pg-activity-mark" aria-hidden="true"><i class="fa-solid fa-book-open"></i></span>
             <div>
                 <p class="pg-activity-description">
-                    <strong>{{ activity.actor.username }}</strong>
+                    <strong><c-user-link :user="activity.actor" :from_page="from_page" :club_id="club_id" /></strong>
                     <span>{{ activity.verb }}</span>
                     {% if activity.target %}
                         {% if activity.verb == "added member" or activity.verb == "promoted to admin" %}
-                            <strong>{{ activity.target.username }}</strong>
+                            <strong><c-user-link :user="activity.target" :from_page="from_page" :club_id="club_id" /></strong>
                         {% else %}
                             <strong>{{ activity.target }}</strong>
                         {% endif %}

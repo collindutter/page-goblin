@@ -396,6 +396,10 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
 _PUBLIC_PROFILE_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
     "members": ("{club_name}", "book_club_detail", True, "#members"),
     "stats": ("{club_name} Stats", "book_club_stats", True, ""),
+    "overview": ("{club_name}", "book_club_detail", True, "#overview"),
+    "books": ("{club_name}", "book_club_detail", True, "#books"),
+    "meetings": ("{club_name}", "book_club_detail", True, "#meetings"),
+    "activity": ("{club_name} Activity", "activity_list", True, ""),
 }
 
 
@@ -404,7 +408,9 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     """Display a public user profile page.
 
     Shows the user's profile picture, username, and pet goblin level.
-    This page is publicly accessible (no login required).
+    This page is publicly accessible (no login required). A signed-in member
+    viewing someone else also sees the clubs they share and the books they
+    both rated in those clubs.
 
     Args:
         request: The HTTP request.
@@ -422,6 +428,10 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     except GoblinProfile.DoesNotExist:
         goblin_name = "Goblin"
 
+    is_other_member = request.user.is_authenticated and request.user.pk != profile_user.pk
+    shared_clubs = list(BookClub.objects.shared_by(request.user, profile_user)) if is_other_member else []
+    shared_reads = BookClubRating.objects.read_together(request.user, profile_user) if shared_clubs else []
+
     back_url, back_text = resolve_profile_back_navigation(
         request,
         _PUBLIC_PROFILE_BACK_NAVIGATION,
@@ -437,6 +447,9 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
             "books_eaten_count": books_eaten_count,
             "goblin_level": goblin_level,
             "goblin_name": goblin_name,
+            "is_other_member": is_other_member,
+            "shared_clubs": shared_clubs,
+            "shared_reads": shared_reads,
             "back_url": back_url,
             "back_text": back_text,
         },

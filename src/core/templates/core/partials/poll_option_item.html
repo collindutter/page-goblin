@@ -16,7 +16,7 @@
                 <h3 class="break-words heading-item">{{ option.book.title }}</h3>
                 {% if option.book.author %}<p class="text-sm text-muted">by {{ option.book.author }}</p>{% endif %}
                 {% if show_suggester and option.added_by_user %}
-                    <p class="text-xs pg-muted-copy">Suggested by {{ option.added_by_user.username }}</p>
+                    <p class="text-xs pg-muted-copy">Suggested by <c-user-link :user="option.added_by_user" from_page="books" :club_id="book_club.id" /></p>
                 {% endif %}
                 {% if option.book.url %}
                     <a href="{{ option.book.url }}"

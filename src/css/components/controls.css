@@ -50,6 +50,9 @@
   .pg-link:hover, .pg-link-hover:hover { text-decoration-thickness: 2px; }
   .pg-link-hover:not(:hover) { text-decoration: none; }
   .pg-link-primary { color: var(--pg-primary); }
+  .pg-user-link:not(.pg-badge) { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .2em; }
+  .pg-user-link:not(.pg-badge):hover { text-decoration-color: currentColor; }
+  .pg-user-link.pg-badge:hover { border-color: var(--pg-primary); }
   .pg-join { display: inline-flex; flex-wrap: wrap; align-items: stretch; vertical-align: middle; }
   .pg-join > .pg-join-item:not(:first-child) { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
   .pg-join > .pg-join-item:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
