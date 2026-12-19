@@ -1152,7 +1152,18 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     config = book_club.get_configuration()
     rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
     form_class = get_rating_form_class(rating_scale_type)
-    rate_form = form_class() if is_ratable or can_rate_historically else None
+    rate_form = None
+    if is_ratable or can_rate_historically:
+        # Prefill the edit form with the member's rating when it was made on the club's current scale
+        rating_scale = (
+            BookClubRating.RatingScale.TEN_POINT
+            if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT
+            else BookClubRating.RatingScale.FIVE_STAR
+        )
+        initial = {}
+        if user_rating is not None and user_rating.rating is not None and user_rating.rating_scale == rating_scale:
+            initial["rating"] = user_rating.rating
+        rate_form = form_class(initial=initial)
 
     # Get user's ranking position for this book (if ranked)
     user_ranking = BookRanking.objects.filter(

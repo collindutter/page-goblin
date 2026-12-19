@@ -58,7 +58,7 @@ function clearRatingIfSame(evt, currentRating) {
                           class="flex gap-2 items-center">
                         {% csrf_token %}
                         {{ rate_form.rating }}
-                        <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">Save</button>
+                        <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">Save rating</button>
                         {% if user_rating and user_rating.rating %}
                             <button type="button"
                                     class="pg-btn pg-btn-ghost pg-btn-sm"
