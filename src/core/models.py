@@ -5366,6 +5366,118 @@ class Meeting(models.Model):
             "yahoo": generator.generate_link(event, "yahoo"),
         }
 
+    @property
+    def is_past(self) -> bool:
+        """Whether the meeting time has already passed."""
+        return self.meeting_at < timezone.now()
+
+    @property
+    def can_rate_place(self) -> bool:
+        """Whether members can rate this meeting's location: it has one and the meeting has happened."""
+        return bool(self.meeting_location.strip()) and self.is_past
+
+
+class RatedPlace(NamedTuple):
+    """A meeting location a member has rated, summed up across every meeting held there."""
+
+    name: str
+    average_rating: float
+    rating_count: int
+
+
+def _place_key(location: str) -> str:
+    """Group locations typed with different spacing or capitals as one place."""
+    return " ".join(location.split()).casefold()
+
+
+class MeetingPlaceRatingManager(models.Manager["MeetingPlaceRating"]):
+    """Custom manager for MeetingPlaceRating."""
+
+    def ratings_by_meeting(self, user: User, meetings: Iterable[Meeting]) -> dict[UUID, int]:
+        """Map each meeting's id to the user's rating of its location, for meetings they rated.
+
+        Args:
+            user: The member whose ratings to read.
+            meetings: Meetings to look up.
+
+        Returns:
+            Dict of meeting id to rating (1-5).
+        """
+        return dict(
+            self.filter(user=user, meeting__in=list(meetings)).values_list("meeting_id", "rating"),
+        )
+
+    def places_for_user(self, user: User, book_club: BookClub) -> list[RatedPlace]:
+        """Summarize the places a user has rated in a club, best first.
+
+        Ratings for meetings at the same location are averaged. Locations match ignoring
+        capitals and extra spaces, and the place shows under its most recent spelling.
+
+        Args:
+            user: The member whose ratings to summarize.
+            book_club: The club whose meetings to include.
+
+        Returns:
+            Rated places sorted by average rating (highest first), then name.
+        """
+        ratings = (
+            self.filter(user=user, meeting__book_club=book_club)
+            .select_related("meeting")
+            .order_by("-meeting__meeting_at")
+        )
+        grouped: dict[str, list[MeetingPlaceRating]] = defaultdict(list)
+        for rating in ratings:
+            location = rating.meeting.meeting_location.strip()
+            if location:
+                grouped[_place_key(location)].append(rating)
+
+        places = [
+            RatedPlace(
+                name=" ".join(group[0].meeting.meeting_location.split()),
+                average_rating=round(sum(r.rating for r in group) / len(group), 1),
+                rating_count=len(group),
+            )
+            for group in grouped.values()
+        ]
+        return sorted(places, key=lambda place: (-place.average_rating, place.name.casefold()))
+
+
+class MeetingPlaceRating(TimestampedModel):
+    """A member's 1-5 star rating of where a past meeting was held."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    meeting = models.ForeignKey(
+        Meeting,
+        on_delete=models.CASCADE,
+        related_name="place_ratings",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="meeting_place_ratings",
+    )
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        help_text="How much the member liked the meeting's location, 1-5 stars",
+    )
+
+    objects = MeetingPlaceRatingManager()
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["meeting", "user"], name="unique_meeting_place_rating_per_user"),
+            models.CheckConstraint(
+                condition=Q(rating__gte=1) & Q(rating__lte=5),
+                name="meeting_place_rating_between_1_and_5",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user} rated {self.meeting.meeting_location} {self.rating}/5"
+
 
 class MeetingProposalQuerySet(models.QuerySet):
     """Custom QuerySet for MeetingProposal."""
