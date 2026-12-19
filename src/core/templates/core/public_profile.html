@@ -53,6 +53,36 @@
         {% else %}
             </div>
         {% endif %}
+        {# Sticker shelf #}
+        <section class="flex flex-col gap-3 w-full max-w-xl text-left" aria-labelledby="stickers-heading">
+            <h2 id="stickers-heading" class="heading-subsection">Stickers</h2>
+            {% if stickers %}
+                <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {% for sticker in stickers %}
+                        <li class="pg-card bg-base-200">
+                            <div class="gap-1 items-center p-4 text-center pg-card-body">
+                                <span class="flex justify-center items-center mb-1 w-14 h-14 rounded-full bg-primary text-primary-content"
+                                      aria-hidden="true">
+                                    <i class="fa-solid {{ sticker.definition.icon }} fa-lg"></i>
+                                </span>
+                                <span class="font-semibold leading-tight">{{ sticker.definition.name }}</span>
+                                {% if sticker.book_title %}<span class="text-sm leading-tight">{{ sticker.book_title }}</span>{% endif %}
+                                {% if sticker.book_club_name %}
+                                    <span class="text-xs leading-tight pg-muted-copy">{{ sticker.book_club_name }}</span>
+                                {% endif %}
+                                <span class="text-xs pg-muted-copy">{{ sticker.awarded_at|date:"M j, Y" }}</span>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% elif user.is_authenticated and user.id == profile_user.id %}
+                <p class="text-sm pg-muted-copy">
+                    No stickers yet. Be the first in your club to rate a book, or rate 5 club books in a row.
+                </p>
+            {% else %}
+                <p class="text-sm pg-muted-copy">No stickers yet.</p>
+            {% endif %}
+        </section>
         {# What you share with this member (signed-in members viewing someone else) #}
         {% if is_other_member %}
             <section class="flex flex-col gap-3 w-full max-w-xl text-left" aria-labelledby="clubs-in-common">

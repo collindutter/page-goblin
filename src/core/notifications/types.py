@@ -37,3 +37,6 @@ class NotificationType(StrEnum):
     ROLE_DEMOTED_FROM_ADMIN = "role_demoted_from_admin"
     STANDING_CHANGED_TO_BAD = "standing_changed_to_bad"
     STANDING_CHANGED_TO_GOOD = "standing_changed_to_good"
+
+    # Sticker events
+    STICKER_AWARDED = "sticker_awarded"

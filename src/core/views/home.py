@@ -20,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from core.forms import UserFeedbackForm, UserProfileForm
+from core.forms import NotificationPreferencesForm, UserFeedbackForm, UserProfileForm
 from core.models import (
     BookClub,
     BookClubMembership,
@@ -34,11 +34,14 @@ from core.models import (
     MeetingProposal,
     User,
     UserFeedback,
+    UserSticker,
 )
 from core.utils import process_profile_image, send_feedback_email
 from core.views.navigation import resolve_profile_back_navigation
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from django.http import HttpRequest, HttpResponseRedirect
 
 # Maximum number of items to show in dashboard sections
@@ -403,6 +406,29 @@ _PUBLIC_PROFILE_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
 }
 
 
+def _sticker_shelf(profile_user: User, visible_club_ids: set[UUID] | None) -> list[dict[str, object]]:
+    """Build the sticker shelf for a public profile.
+
+    The profile page is public, so a sticker only names its club and book when the
+    viewer can see that club: the profile owner (``visible_club_ids`` is None) or a
+    member of a club they share. Everyone else sees the sticker and when it was earned.
+    """
+    stickers = UserSticker.objects.filter(user=profile_user).select_related("book", "book_club")
+
+    shelf = []
+    for sticker in stickers:
+        show_details = visible_club_ids is None or sticker.book_club_id in visible_club_ids
+        shelf.append(
+            {
+                "definition": sticker.definition,
+                "awarded_at": sticker.awarded_at,
+                "book_club_name": sticker.book_club.name if show_details else None,
+                "book_title": sticker.book.title if show_details and sticker.book else None,
+            }
+        )
+    return shelf
+
+
 @require_GET
 def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse:
     """Display a public user profile page.
@@ -431,6 +457,8 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     is_other_member = request.user.is_authenticated and request.user.pk != profile_user.pk
     shared_clubs = list(BookClub.objects.shared_by(request.user, profile_user)) if is_other_member else []
     shared_reads = BookClubRating.objects.read_together(request.user, profile_user) if shared_clubs else []
+    is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
+    stickers = _sticker_shelf(profile_user, None if is_owner else {club.id for club in shared_clubs})
 
     back_url, back_text = resolve_profile_back_navigation(
         request,
@@ -450,6 +478,7 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
             "is_other_member": is_other_member,
             "shared_clubs": shared_clubs,
             "shared_reads": shared_reads,
+            "stickers": stickers,
             "back_url": back_url,
             "back_text": back_text,
         },
@@ -661,18 +690,29 @@ def feedback_view(request: HttpRequest) -> TemplateResponse:
     return TemplateResponse(request, "core/feedback.html", {"form": UserFeedbackForm()})
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 @login_required
-def notification_settings_view(request: HttpRequest) -> TemplateResponse:
+def notification_settings_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
     """Render the notification settings page for push notification subscription.
 
-    Displays the webpush subscription button and current subscription status.
+    GET: Displays the webpush subscription button, current subscription status and
+    per-type notification preferences.
+    POST: Saves the per-type notification preferences.
     """
+    if request.method == "POST":
+        preferences_form = NotificationPreferencesForm(request.POST, instance=request.user)
+        if preferences_form.is_valid():
+            preferences_form.save()
+            messages.success(request, "Notification preferences saved.")
+            return redirect("account_notifications")
+    else:
+        preferences_form = NotificationPreferencesForm(instance=request.user)
+
     vapid_public_key = django_settings.WEBPUSH_SETTINGS.get("VAPID_PUBLIC_KEY", "")
     return TemplateResponse(
         request,
         "core/notification_settings.html",
-        {"vapid_public_key": vapid_public_key},
+        {"vapid_public_key": vapid_public_key, "preferences_form": preferences_form},
     )
 
 
