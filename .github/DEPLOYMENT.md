@@ -97,3 +97,27 @@ The `GITHUB_TOKEN` secret is automatically provided by GitHub Actions and requir
 - Monitor deployment logs in GitHub Actions and Dokploy dashboard
 - Use GitHub Container Registry to manage image retention policies
 - Keep secrets rotated regularly for security
+
+## One-button release (`release.yml`)
+
+Actions → **Release** → Run workflow on `main`, pick a bump level (or `none` if the bump
+commit is already on main). It runs `mise run bump:<level>`, pushes the bump commit and
+tag to main, creates the GitHub release, then runs **Deploy to Production** for that tag.
+
+Needs no new secrets. It pushes to `main` with `GITHUB_TOKEN`, so if `main` is ever
+protected, allow GitHub Actions to bypass that rule.
+
+## Production commands (`prod-command.yml`)
+
+Actions → **Run Production Command** → pick a command from the list. It joins the tailnet
+as `tag:ci`, SSHes to `book-club-prod` and runs `manage.py <command>` inside the running
+`page-goblin-web` container. Only commands listed in the workflow can be run.
+
+Extra secrets:
+- **`PROD_SSH_KEY`**: private half of a new key made for CI only
+  (`ssh-keygen -t ed25519 -f ci-prod -C github-actions`). Add `ci-prod.pub` to
+  `/root/.ssh/authorized_keys` on `book-club-prod`.
+- **`PROD_SSH_KNOWN_HOSTS`**: output of `ssh-keyscan book-club-prod`, run from a machine on
+  the tailnet.
+
+Tailscale ACL: `tag:ci` must be allowed to reach `book-club-prod:22`.

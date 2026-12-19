@@ -5,6 +5,18 @@ on:
     tags:
       - '*'
   workflow_dispatch:
+  # Called by release.yml, which pushes its tag with GITHUB_TOKEN (that push does not
+  # trigger this workflow). Both inputs are empty for the push/dispatch triggers.
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to build and deploy, e.g. v0.38.0
+        required: true
+        type: string
+      sha:
+        description: Commit the tag points at
+        required: true
+        type: string
 
 jobs:
   checks:
@@ -17,6 +29,14 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Resolve release
+        id: rel
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
@@ -31,9 +51,11 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha
+            type=semver,pattern={{version}},enable=${{ !inputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ !inputs.tag }}
+            type=semver,pattern={{version}},value=${{ inputs.tag }},enable=${{ !!inputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }},enable=${{ !!inputs.tag }}
+            type=raw,value=sha-${{ steps.rel.outputs.short }}
             type=raw,value=latest
 
       - name: Build and push Docker image
@@ -46,7 +68,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           platforms: linux/amd64
           build-args: |
-            GIT_COMMIT_SHA=${{ github.sha }}
+            GIT_COMMIT_SHA=${{ steps.rel.outputs.sha }}
 
       - name: Connect to Tailscale
         uses: tailscale/github-action@v4
@@ -60,7 +82,7 @@ jobs:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           APP_ID: ${{ secrets.DOKPLOY_APP_ID }}
-          DESCRIPTION: "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"
+          DESCRIPTION: "Production release: ${{ inputs.tag || github.ref_name }} @ ${{ steps.rel.outputs.sha }}"
         run: |
           set -euo pipefail
           body=$(mktemp)
@@ -91,7 +113,7 @@ jobs:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           APP_ID: ${{ secrets.DOKPLOY_WORKER_APP_ID }}
-          DESCRIPTION: "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"
+          DESCRIPTION: "Production release: ${{ inputs.tag || github.ref_name }} @ ${{ steps.rel.outputs.sha }}"
         run: |
           set -euo pipefail
           body=$(mktemp)
@@ -122,7 +144,7 @@ jobs:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           APP_ID: ${{ secrets.DOKPLOY_SCHEDULER_APP_ID }}
-          DESCRIPTION: "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"
+          DESCRIPTION: "Production release: ${{ inputs.tag || github.ref_name }} @ ${{ steps.rel.outputs.sha }}"
         run: |
           set -euo pipefail
           body=$(mktemp)
@@ -156,7 +178,7 @@ jobs:
       SITE_HOST: pagegoblin.club
       # Prod origin, so we can bypass Cloudflare and ask the container directly.
       ORIGIN_IP: 5.78.77.216
-      EXPECTED_SHA: ${{ github.sha }}
+      EXPECTED_SHA: ${{ inputs.sha || github.sha }}
 
     steps:
       - name: Verify deployed version
@@ -210,8 +232,8 @@ jobs:
         run: |
           echo "## Production Deployment Complete" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Version:** ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Version:** ${{ inputs.tag || github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Commit:** ${{ inputs.sha || github.sha }}" >> $GITHUB_STEP_SUMMARY
           echo "**Deployed by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "View at: https://pagegoblin.club" >> $GITHUB_STEP_SUMMARY

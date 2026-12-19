@@ -1,0 +1,102 @@
+name: Run Production Command
+
+# Runs one Django management command inside the running production web container.
+# Only the commands listed below can be run: the input is a fixed list, and each choice
+# maps to a fixed command line, so nothing typed into the form reaches the shell.
+#
+# Needs two extra secrets (see .github/DEPLOYMENT.md):
+#   PROD_SSH_KEY          private key whose public half is in root's authorized_keys on book-club-prod
+#   PROD_SSH_KNOWN_HOSTS  output of `ssh-keyscan book-club-prod`, so CI checks the host key
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: Command to run on production
+        required: true
+        type: choice
+        options:
+          - award_stickers --backfill
+
+concurrency:
+  group: prod-command
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PROD_HOST: book-club-prod
+
+    steps:
+      - name: Map choice to command
+        id: cmd
+        env:
+          CHOICE: ${{ inputs.command }}
+        run: |
+          set -euo pipefail
+          case "$CHOICE" in
+            "award_stickers --backfill") args="award_stickers --backfill" ;;
+            *) echo "::error::Unknown command: $CHOICE"; exit 1 ;;
+          esac
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Set up SSH
+        env:
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          PROD_SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PROD_SSH_KEY" ] || [ -z "$PROD_SSH_KNOWN_HOSTS" ]; then
+            echo "::error::PROD_SSH_KEY and PROD_SSH_KNOWN_HOSTS secrets are required"
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$PROD_SSH_KEY" > ~/.ssh/id_prod
+          chmod 600 ~/.ssh/id_prod
+          printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Run command
+        env:
+          ARGS: ${{ steps.cmd.outputs.args }}
+        run: |
+          set -euo pipefail
+          echo "Running on $PROD_HOST: manage.py $ARGS"
+          # The web service's container (Swarm names it page-goblin-web-<id>.<n>.<task>).
+          # WORKDIR is /app, the same layout entrypoint.sh relies on.
+          ssh -i ~/.ssh/id_prod -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "root@$PROD_HOST" "
+              set -eu
+              c=\$(docker ps --filter name=page-goblin-web --format '{{.Names}}' | head -n 1)
+              if [ -z \"\$c\" ]; then
+                echo 'No running page-goblin-web container found' >&2
+                exit 1
+              fi
+              echo \"Container: \$c\"
+              docker exec \"\$c\" ./.venv/bin/python src/manage.py $ARGS
+            " | tee output.txt
+
+          {
+            echo "## Production command"
+            echo ""
+            echo "**Command:** \`manage.py $ARGS\`"
+            echo "**Run by:** ${{ github.actor }}"
+            echo ""
+            echo '```'
+            cat output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/id_prod

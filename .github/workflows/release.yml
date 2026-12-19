@@ -1,0 +1,115 @@
+name: Release
+
+# One-button release from GitHub (works from the phone app):
+#   1. runs the repo's own `mise run bump:<level>` task (bumps pyproject.toml + uv.lock,
+#      commits "chore: bump version to X", tags vX), or skips the bump with "none"
+#   2. pushes the bump commit to main and the tag
+#   3. creates the GitHub release
+#   4. runs the normal production deploy (deploy-prod.yml) for that tag
+#
+# A tag pushed with GITHUB_TOKEN does not start other workflows, so step 4 calls
+# deploy-prod.yml directly rather than relying on its tag-push trigger.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump (none = tag the version already on main)"
+        required: true
+        default: minor
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - none
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      sha: ${{ steps.release.outputs.sha }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Install mise
+        uses: jdx/mise-action@v2
+
+      - name: Bump version with mise
+        if: inputs.bump != 'none'
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # mise.toml loads .env; CI has none.
+          touch .env
+          mise trust
+          mise run "bump:$BUMP"
+
+      - name: Tag current version
+        if: inputs.bump == 'none'
+        run: |
+          set -euo pipefail
+          version=$(uv version --short --no-color)
+          git tag "v${version}"
+
+      - name: Check release
+        id: release
+        run: |
+          set -euo pipefail
+          version=$(uv version --short --no-color)
+          tag="v${version}"
+          sha=$(git rev-parse HEAD)
+          if [ "$(git rev-parse "${tag}^{commit}")" != "$sha" ]; then
+            echo "::error::Tag $tag does not point at HEAD"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "::error::Tag $tag already exists on GitHub. Pick a bump level instead of none."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag at $sha"
+
+      - name: Push bump commit and tag
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          generate_release_notes: true
+
+  deploy:
+    needs: [tag]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy-prod.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+      sha: ${{ needs.tag.outputs.sha }}
+    secrets: inherit
