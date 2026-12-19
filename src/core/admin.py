@@ -386,8 +386,8 @@ class MeetingAvailabilityAdmin(admin.ModelAdmin):
 class BookClubRatingAdmin(admin.ModelAdmin):
     """Admin interface for BookClubRating model."""
 
-    list_display = ["book_club", "book", "rated_by_user", "rating", "created_at"]
-    list_filter = ["book_club", "rating", "created_at"]
+    list_display = ["book_club", "book", "rated_by_user", "rating", "is_historical", "created_at"]
+    list_filter = ["book_club", "rating", "is_historical", "created_at"]
     search_fields = ["rated_by_user__username", "book__title", "book_club__name"]
     autocomplete_fields = ["book_club", "book", "rated_by_user"]
     readonly_fields = ["created_at"]
