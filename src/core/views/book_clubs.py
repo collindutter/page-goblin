@@ -38,7 +38,6 @@ from core.forms import (
     PreferencesConfigForm,
     UpdateMemberStatusForm,
     VotingPollsConfigForm,
-    get_current_book_status_form_class,
     get_rating_form_class,
 )
 from core.models import (
@@ -806,142 +805,6 @@ def delete_book_club_view(request: HttpRequest, book_club_id: UUID) -> HttpRespo
     )
 
 
-def _handle_rating_update(
-    request: HttpRequest,
-    book_club: BookClub,
-    user: User,
-    rating_value: float,
-    rating_scale: str,
-) -> None:
-    """Handle creating or updating a book rating.
-
-    Args:
-        request: The HTTP request
-        book_club: The book club
-        user: The user rating the book
-        rating_value: The rating value
-        rating_scale: The rating scale (five_star or ten_point)
-    """
-    # Format rating for display (remove .0 for whole numbers)
-    rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
-    max_val = 5 if rating_scale == BookClubRating.RatingScale.FIVE_STAR else 10
-
-    _rating, created, changed = BookClubRating.objects.create_or_update_rating(
-        book=book_club.current_book,  # type: ignore[arg-type]
-        book_club=book_club,
-        user=user,
-        rating_value=rating_value,
-        rating_scale=rating_scale,
-    )
-    book_title = book_club.current_book.title  # type: ignore[union-attr]
-    book_id = str(book_club.current_book.id)  # type: ignore[union-attr]
-
-    # Track book rated event
-    if created or changed:
-        with posthog.new_context():
-            posthog.identify_context(str(user.id))
-            posthog.capture(
-                "book_rated",
-                properties={
-                    "book_club_id": str(book_club.id),
-                    "book_club_name": book_club.name,
-                    "book_id": book_id,
-                    "book_title": book_title,
-                    "rating": rating_value,
-                    "max_rating": max_val,
-                    "rating_scale": rating_scale,
-                    "is_update": changed and not created,
-                },
-            )
-
-    if created:
-        messages.success(request, f"Rated '{book_title}' {rating_display}/{max_val}!")
-    elif changed:
-        messages.success(request, f"Updated your rating for '{book_title}' to {rating_display}/{max_val}!")
-    else:
-        messages.info(request, f"Your rating for '{book_title}' is already {rating_display}")
-
-
-@require_http_methods(["PATCH", "DELETE"])
-@login_required
-@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def update_current_book_status_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
-    """Update or delete the rating for the current book.
-
-    PATCH: Updates or creates a rating with 'rating' (decimal) field.
-    DELETE: Removes the user's rating for the current book.
-
-    Returns overview content template for Datastar merging.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
-    membership = get_object_or_404(BookClubMembership, user__username=username, book_club=book_club)
-
-    # Check if there's a current book
-    if not book_club.current_book:
-        messages.error(request, "No current book is set for this book club.")
-    elif request.method == "DELETE":
-        # Handle DELETE: Remove rating
-        try:
-            rating = BookClubRating.objects.get(
-                book=book_club.current_book,
-                book_club=book_club,
-                rated_by_user=request.user,
-            )
-            # Log activity before deleting
-            action.send(
-                request.user,
-                verb="removed rating from",
-                target=rating.book,
-                action_object=book_club,
-            )
-            rating.delete()
-            messages.success(request, f"Removed your rating for '{book_club.current_book.title}'")
-        except BookClubRating.DoesNotExist:
-            messages.info(request, "You haven't rated this book yet.")
-    else:
-        # Handle PATCH: Update/create rating
-        # Parse PATCH data from request body (request.POST is empty for PATCH requests)
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError, UnicodeDecodeError:
-            messages.error(request, "Invalid request data.")
-            data = {}
-
-        # Get rating scale from configuration
-        config = book_club.get_configuration()
-        rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
-        form_class = get_current_book_status_form_class(rating_scale_type)
-        form = form_class(data)
-
-        if not form.is_valid():
-            for errors in form.errors.values():
-                for error in errors:
-                    messages.error(request, str(error))
-        else:
-            rating_value = form.cleaned_data.get("rating")
-
-            # Handle rating update/creation
-            if rating_value is not None:
-                # Map config scale type to rating scale
-                rating_scale = (
-                    BookClubRating.RatingScale.TEN_POINT
-                    if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT
-                    else BookClubRating.RatingScale.FIVE_STAR
-                )
-                _handle_rating_update(
-                    request,
-                    book_club,
-                    request.user,  # type: ignore[arg-type]
-                    rating_value,
-                    rating_scale,
-                )
-
-    # Return updated overview content
-    context = _build_full_page_context(request, book_club, membership)
-    return TemplateResponse(request, "core/book_club_detail.html", context)
-
-
 @require_http_methods(["PATCH"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
@@ -1236,52 +1099,44 @@ def _handle_rating_delete(request: HttpRequest, book: Book, book_club: BookClub)
         messages.info(request, "You haven't rated this book yet.")
 
 
-@require_http_methods(["POST", "DELETE"])
-@login_required
-@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
-    """Rate or remove rating for a book.
+def _rating_form_data(request: HttpRequest) -> dict | None:
+    """Return the submitted rating data, or None if a PATCH body isn't valid JSON.
 
-    Books can be rated while they are ratable. Once a book's rating window has
-    closed, members without a rating can still add a historical rating for books
-    the club has read; it is saved with is_historical set. Otherwise returns an error.
-
-    POST: Expects a 'rating' POST parameter with a value based on the book club's rating scale.
-          Creates or updates a BookClubRating entry.
-    DELETE: Removes the user's rating for this book.
-
-    Returns redirect to the referring page or book club detail page.
+    The book page posts a regular form. The current book card sends a Datastar
+    PATCH whose JSON body holds its signals (request.POST is empty for PATCH).
     """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    book = get_object_or_404(Book, id=book_id)
+    if request.method == "POST":
+        return request.POST  # type: ignore[return-value]
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError, UnicodeDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
 
-    # Check if the book can be rated, either in its regular window or as a historical rating
-    is_historical = not book_club.can_rate_book(book)
-    if is_historical and not book_club.can_rate_book_historically(book, request.user):  # type: ignore[arg-type]
-        messages.error(request, f"'{book.title}' is no longer open for ratings.")
-        return _redirect_to_referer_or_book_club(request, book_club_id)
 
-    if request.method == "DELETE":
-        _handle_rating_delete(request, book, book_club)
-        return _redirect_to_referer_or_book_club(request, book_club_id)
+def _handle_rating_save(
+    request: HttpRequest,
+    book_club: BookClub,
+    book: Book,
+    *,
+    is_historical: bool,
+) -> None:
+    """Validate the submitted rating, then create or update it and add a message."""
+    data = _rating_form_data(request)
+    if data is None:
+        messages.error(request, "Invalid request data.")
+        return
 
-    # Get rating scale from configuration
     config = book_club.get_configuration()
     rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
-
-    # Validate and get the rating using the appropriate form
-    form_class = get_rating_form_class(rating_scale_type)
-    form = form_class(request.POST)
-
+    form = get_rating_form_class(rating_scale_type)(data)
     if not form.is_valid():
         for errors in form.errors.values():
             for error in errors:
                 messages.error(request, str(error))
-        return _redirect_to_referer_or_book_club(request, book_club_id)
+        return
 
     rating_value = form.cleaned_data["rating"]
-
-    # Map config scale type to rating scale
     rating_scale = (
         BookClubRating.RatingScale.TEN_POINT
         if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT
@@ -1289,7 +1144,6 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
     )
     max_val = 10 if rating_scale == BookClubRating.RatingScale.TEN_POINT else 5
 
-    # Create or update the rating
     _rating, created, changed = BookClubRating.objects.create_or_update_rating(
         book=book,
         book_club=book_club,
@@ -1299,9 +1153,26 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
         is_historical=is_historical,
     )
 
+    if created or changed:
+        with posthog.new_context():
+            posthog.identify_context(str(request.user.id))  # type: ignore[union-attr]
+            posthog.capture(
+                "book_rated",
+                properties={
+                    "book_club_id": str(book_club.id),
+                    "book_club_name": book_club.name,
+                    "book_id": str(book.id),
+                    "book_title": book.title,
+                    "rating": float(rating_value),
+                    "max_rating": max_val,
+                    "rating_scale": rating_scale,
+                    "is_update": changed and not created,
+                    "is_historical": is_historical,
+                },
+            )
+
     # Format rating for display (remove .0 for whole numbers)
     rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
-
     if created:
         messages.success(request, f"Rated '{book.title}' {rating_display}/{max_val}!")
     elif changed:
@@ -1309,6 +1180,41 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
     else:
         messages.info(request, f"Your rating for '{book.title}' is already {rating_display}")
 
+
+@require_http_methods(["POST", "PATCH", "DELETE"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
+    """Rate a book, or remove your rating. The one endpoint for every rating control.
+
+    Books can be rated while they are ratable. Once a book's rating window has
+    closed, members without a rating can still add a historical rating for books
+    the club has read; it is saved with is_historical set. Otherwise returns an error.
+
+    POST: form data with 'rating' (the book page).
+    PATCH: JSON body with 'rating' (the current book card, via Datastar).
+    DELETE: removes the user's rating for this book.
+
+    With ?view=overview the response is the book club page, so Datastar can
+    update the current book card in place. Otherwise it redirects to the
+    referring page or the book club page.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    book = get_object_or_404(Book, id=book_id)
+
+    # Check if the book can be rated, either in its regular window or as a historical rating
+    is_historical = not book_club.can_rate_book(book)
+    if is_historical and not book_club.can_rate_book_historically(book, request.user):  # type: ignore[arg-type]
+        messages.error(request, f"'{book.title}' is no longer open for ratings.")
+    elif request.method == "DELETE":
+        _handle_rating_delete(request, book, book_club)
+    else:
+        _handle_rating_save(request, book_club, book, is_historical=is_historical)
+
+    if request.GET.get("view") == "overview":
+        membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+        context = _build_full_page_context(request, book_club, membership)
+        return TemplateResponse(request, "core/book_club_detail.html", context)
     return _redirect_to_referer_or_book_club(request, book_club_id)
 
 

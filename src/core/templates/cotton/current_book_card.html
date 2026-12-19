@@ -6,7 +6,7 @@ Props:
 - current_book: Book object or None (required)
 - user_rating: BookClubRating object or None (default: None)
 - current_book_rating_count: Number of users who have rated (default: 0)
-- rate_form: CurrentBookStatusForm instance (required)
+- rate_form: rating form instance for the club's scale (required)
 - can_set_current_book: Boolean indicating if user can set current book (default: False)
 - user_rating_scale_type: String "five_star" or "ten_point" - the scale used for user's rating (default: "five_star")
 
@@ -54,7 +54,7 @@ function clearRatingIfSame(evt, currentRating) {
                     {# Numeric rating with submit button #}
                     <form method="post"
                           data-signals:rating="{% if user_rating %}{{ user_rating.rating|default:'' }}{% endif %}"
-                          data-on:submit__prevent="$rating = evt.target.querySelector('input[name=rating]').value; @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
+                          data-on:submit__prevent="$rating = evt.target.querySelector('input[name=rating]').value; @patch('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
                           class="flex gap-2 items-center">
                         {% csrf_token %}
                         {{ rate_form.rating }}
@@ -62,7 +62,7 @@ function clearRatingIfSame(evt, currentRating) {
                         {% if user_rating and user_rating.rating %}
                             <button type="button"
                                     class="pg-btn pg-btn-ghost pg-btn-sm"
-                                    data-on:click="@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                    data-on:click="@delete('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                 Clear
                             </button>
                         {% endif %}
@@ -71,8 +71,8 @@ function clearRatingIfSame(evt, currentRating) {
                     {# Star rating with auto-submit on click #}
                     <form method="post"
                           data-signals:rating="{% if user_rating %}{{ user_rating.rating|default:'' }}{% endif %}"
-                          data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
-                          data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
+                          data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
+                          data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
                           class="flex gap-2 items-center">
                         {% csrf_token %}
                         {{ rate_form.rating }}
