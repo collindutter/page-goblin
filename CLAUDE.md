@@ -168,6 +168,10 @@ path("resources/<id>/delete/", delete_resource_view)
 - Collection operations (GET list, POST create): `resources/`
 - Special actions (if needed): `resources/<id>/archive/`
 
+### UI principles
+
+**Read `docs/ui-principles.md` before adding or changing anything people see**, and run its PR checklist. Short version: every new piece earns its space, show things only to the people they're for, show exceptions not the normal state, keep the main thing on the first phone screen, one place for each control, admin tools behind a gear, compact rows for lists, one helpful card for empty states. The Add to Home Screen tip is a deliberate exception and stays floating.
+
 ### Styling
 
 Use owned `pg-*` components for controls and Tailwind utilities for layout. Do not add a UI framework.
@@ -366,6 +370,7 @@ Operational docs live in `docs/`:
 | `prod-database-access.md` | **Cannot reach prod Postgres / prod SSH times out.** Access chain, SSH tunnel for TablePlus, why 5432 stays closed |
 | `incidents/` | **Historical write-ups, one file per incident.** Read `incidents/README.md` for the index. History, not triage - start from a runbook above when something is broken now |
 | `datastar-stale-form-state.md` | **A form field still shows or still submits a value the user already cleared.** Datastar patches the DOM instead of reloading, so file inputs keep their selection and silently re-upload on a later save. Includes the audit of every file input in the project |
+| `ui-principles.md` | **Adding or changing any UI.** The rules that keep pages uncluttered, plus a PR checklist |
 | `database_model.md` | Data model overview |
 | `load-testing.md` | Load testing setup |
 | `feature-flags.md` | **Turning an unreleased feature on or off** (e.g. `WRAPPED_ENABLED`). Which variable, where to set it in Dokploy, how to check it's live |
