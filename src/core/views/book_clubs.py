@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import posthog
 
@@ -24,6 +25,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import permission_required
@@ -35,6 +37,7 @@ from core.forms import (
     BookClubPictureForm,
     BookForm,
     BookNoteForm,
+    BookRecommendationForm,
     CurrentBookProgressForm,
     DeleteBookClubConfirmForm,
     JoinBookClubForm,
@@ -53,6 +56,7 @@ from core.models import (
     BookClubRotation,
     BookNote,
     BookRanking,
+    BookRecommendation,
     Meeting,
     MeetingProposal,
     User,
@@ -1076,12 +1080,30 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         closed_at__isnull=False,
     ).order_by("-closed_at")
 
+    # "If you liked this, try that" recommendations from members, newest first
+    can_recommend = book_club.can_recommend_from(book)
+    recommendations: list[BookRecommendation] = []
+    if can_recommend:
+        recommendations = list(
+            BookRecommendation.objects.filter(book_club=book_club, source_book=book).select_related(
+                "recommended_book", "recommended_by_user"
+            )
+        )
+
     return TemplateResponse(
         request,
         "core/book_detail.html",
         {
             "book_club": book_club,
             "book": book,
+            "can_recommend": can_recommend,
+            "recommendations": recommendations,
+            # Members can remove their own recommendations; admins can remove any
+            "removable_recommendation_ids": {
+                r.id for r in recommendations if membership.is_admin or r.recommended_by_user_id == request.user.pk
+            },
+            "recommend_form": BookRecommendationForm() if can_recommend else None,
+            "recommendation_reason_max_length": BookRecommendation.REASON_MAX_LENGTH,
             "back_url": back_url,
             "back_text": back_text,
             "is_admin": membership.is_admin,
@@ -1281,6 +1303,84 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
         context = _build_full_page_context(request, book_club, membership)
         return TemplateResponse(request, "core/book_club_detail.html", context)
     return _redirect_to_referer_or_book_club(request, book_club_id)
+
+
+def _redirect_to_book_recommendations(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
+    """Redirect back to the recommendations section of the club book's page.
+
+    Keeps the page's back link by returning to the referring book page when it is a local URL.
+    """
+    book_url = reverse("book_detail", kwargs={"book_club_id": book_club_id, "book_id": book_id})
+    referer = request.META.get("HTTP_REFERER", "")
+    target = book_url
+    if referer and url_has_allowed_host_and_scheme(referer, allowed_hosts={request.get_host()}):
+        referer_path = urlsplit(referer)
+        if referer_path.path == book_url:
+            target = referer_path.path + (f"?{referer_path.query}" if referer_path.query else "")
+    return redirect(f"{target}#recommendations")
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_recommendations_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
+    """Add an "if you liked this, try that" recommendation to a club book.
+
+    Any member can recommend a book, picked with the Open Library search or typed in by hand,
+    for a book the club has read (or is reading now). The recommendation records who made it.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    book = get_object_or_404(Book, id=book_id)
+    get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    if not book_club.can_recommend_from(book):
+        messages.error(request, f"The club hasn't read '{book.title}', so it can't get recommendations yet.")
+        return _redirect_to_book_recommendations(request, book_club_id, book_id)
+
+    form = BookRecommendationForm(
+        request.POST,
+        book_club=book_club,
+        source_book=book,
+        user=request.user,  # type: ignore[arg-type]
+    )
+    if not form.is_valid():
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, str(error))
+        return _redirect_to_book_recommendations(request, book_club_id, book_id)
+
+    recommendation = BookRecommendation.objects.recommend(
+        book_club=book_club,
+        source_book=book,
+        user=request.user,  # type: ignore[arg-type]
+        book_data=form.cleaned_data,
+        reason=form.cleaned_data.get("reason") or "",
+    )
+    messages.success(request, f"Recommended '{recommendation.recommended_book.title}' for readers of '{book.title}'.")
+    return _redirect_to_book_recommendations(request, book_club_id, book_id)
+
+
+@require_http_methods(["DELETE"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_recommendation_view(
+    request: HttpRequest, book_club_id: UUID, book_id: UUID, recommendation_id: UUID
+) -> HttpResponse:
+    """Remove a recommendation. Its author and club admins can remove it."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    recommendation = get_object_or_404(
+        BookRecommendation.objects.select_related("recommended_book"),
+        id=recommendation_id,
+        book_club=book_club,
+        source_book_id=book_id,
+    )
+    if not recommendation.can_remove(request.user):  # type: ignore[arg-type]
+        return HttpResponseForbidden("Only the member who made this recommendation or a club admin can remove it.")
+
+    title = recommendation.recommended_book.title
+    recommendation.remove()
+    messages.success(request, f"Removed the recommendation for '{title}'.")
+    return HttpResponse(status=204)
 
 
 def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
