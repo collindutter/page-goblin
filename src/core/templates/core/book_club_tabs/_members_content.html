@@ -22,25 +22,17 @@
                 {# Column 1: User Info #}
                 <div class="pg-list-col-grow">
                     <c-member-badge :user="member.user" :is_admin="member.is_admin" :is_manager="member.is_manager" size="md" show_full_name from_page="members" :club_id="book_club.id" />
-                    <div class="flex flex-wrap gap-2 pl-12 mt-2">
-                        {% if can_manage_members %}
-                            {% if member.status == status_choices.GOOD %}
-                                <span class="whitespace-nowrap pg-badge pg-badge-success pg-badge-sm">{{ member.get_status_display }}</span>
-                            {% elif member.status == status_choices.BAD %}
+                    {# Labels only for exceptions: Bad Standing (admins see it) and Out of Rotation #}
+                    {% if can_manage_members and member.status == status_choices.BAD or configuration.rotation_enabled and active_rotation and not member.is_in_rotation %}
+                        <div class="flex flex-wrap gap-2 pl-12 mt-2">
+                            {% if can_manage_members and member.status == status_choices.BAD %}
                                 <span class="whitespace-nowrap pg-badge pg-badge-error pg-badge-sm">{{ member.get_status_display }}</span>
-                            {% elif member.status != status_choices.NEUTRAL %}
-                                <span class="whitespace-nowrap pg-badge pg-badge-ghost pg-badge-sm">{{ member.get_status_display }}</span>
                             {% endif %}
-                        {% endif %}
-                        {# Rotation Status Badge (if rotation is enabled and active) #}
-                        {% if configuration.rotation_enabled and active_rotation %}
-                            {% if member.is_in_rotation %}
-                                <span class="whitespace-nowrap pg-badge pg-badge-success pg-badge-sm">In Rotation</span>
-                            {% else %}
+                            {% if configuration.rotation_enabled and active_rotation and not member.is_in_rotation %}
                                 <span class="whitespace-nowrap pg-badge pg-badge-ghost pg-badge-sm">Out of Rotation</span>
                             {% endif %}
-                        {% endif %}
-                    </div>
+                        </div>
+                    {% endif %}
                 </div>
                 {# Column 2: Actions #}
                 <div class="ml-auto shrink-0">
