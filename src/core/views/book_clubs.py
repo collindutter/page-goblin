@@ -107,8 +107,12 @@ def _build_full_page_context(
     upcoming_meetings = (
         Meeting.objects.filter(book_club=book_club, meeting_at__gte=timezone.now())
         .select_related("book", "in_charge_user", "proposal")
+        .prefetch_related("rsvps__user")
         .order_by("meeting_at")
     )
+    upcoming_meetings = list(upcoming_meetings)
+    for meeting in upcoming_meetings:
+        meeting.my_rsvp = meeting.rsvp_for(request.user)  # type: ignore[attr-defined]
     context["upcoming_meetings"] = upcoming_meetings
     # Show OPEN/DRAFT proposals, plus CLOSED proposals that closed within the last week
     one_week_ago = timezone.now() - timedelta(days=7)
@@ -1373,6 +1377,7 @@ def _create_config_forms(
             "poll_suggestor_x": config.poll_suggestor_x,
             "restrict_voting_bad_standing": config.restrict_voting_bad_standing,
             "restrict_suggesting_bad_standing": config.restrict_suggesting_bad_standing,
+            "allow_suggestion_notes": config.allow_suggestion_notes,
             "suggestor_permission_type": str(config.suggestor_permission_type)
             if config.suggestor_permission_type
             else "",
@@ -1453,6 +1458,7 @@ def _handle_voting_polls_form_submission(
         config.restrict_suggesting_bad_standing = voting_polls_form.cleaned_data.get(
             "restrict_suggesting_bad_standing", False
         )
+        config.allow_suggestion_notes = voting_polls_form.cleaned_data.get("allow_suggestion_notes", False)
         config.suggestor_permission_type = voting_polls_form.cleaned_data["suggestor_permission_type"]
         config.suggestor_permission_x = voting_polls_form.cleaned_data.get("suggestor_permission_x")
         config.suggestor_permission_y = voting_polls_form.cleaned_data.get("suggestor_permission_y")

@@ -472,7 +472,7 @@ class PollManagementMixin:
             return {"removed_option_id": str(command.option_id)}
         if command.book:
             data = self._valid(self._forms().PollOptionEditForm(command.book.model_dump())).cleaned_data
-            option.book = domain.Book.objects.create(**data)
+            option.book = domain.Book.objects.create(title=data["title"], author=data["author"], url=data["url"])
             option.save(update_fields=["book"])
         return {"option_id": str(option.pk), "book_id": str(option.book_id)}
 

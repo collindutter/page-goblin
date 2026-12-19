@@ -41,6 +41,9 @@ if TYPE_CHECKING:
 # Maximum number of recent activities to display
 MAX_RECENT_ACTIVITIES = 5
 
+# Longest note a member can add when suggesting a book for a poll
+SUGGESTION_NOTE_MAX_LENGTH = 280
+
 
 def management_action_token() -> str:
     """Preserve the token default referenced by historical migration 0076."""
@@ -3006,6 +3009,10 @@ class BookClubConfiguration(TimestampedModel):
         validators=[MinValueValidator(1)],
         help_text="Maximum number of dates that can be selected in meeting proposals",
     )
+    allow_suggestion_notes = models.BooleanField(
+        default=False,
+        help_text="Let members add a short note on why they suggested a book, shown to voters on the poll",
+    )
     show_ratings_before_closed = models.BooleanField(
         default=False,
         help_text=(
@@ -4832,7 +4839,7 @@ class BookClubPoll(TimestampedModel):
 
         return points, rank_breakdown
 
-    def select_random_suggesters(self, selected_by: User) -> list[User]:
+    def select_random_suggesters(self, selected_by: User, exclude_ids: Iterable[str] = ()) -> list[User]:
         """Randomly select members to suggest books for this poll (PICK_X type).
 
         Selects X random members from eligible members (in-cycle if cycles enabled, else all members)
@@ -4841,6 +4848,7 @@ class BookClubPoll(TimestampedModel):
 
         Args:
             selected_by: The admin or manager user performing the selection.
+            exclude_ids: IDs of eligible members the admin took out of this draw.
 
         Returns:
             List of selected users.
@@ -4891,6 +4899,10 @@ class BookClubPoll(TimestampedModel):
         # Filter based on reading requirements if configured
         if config.suggestor_permission_type != BookClubConfiguration.SuggesterPermissionType.FREE:
             eligible_members = [user for user in eligible_members if self.book_club.can_user_suggest(user)[0]]
+
+        # Leave out members the admin took out of this draw
+        excluded = {str(member_id) for member_id in exclude_ids}
+        eligible_members = [user for user in eligible_members if str(user.id) not in excluded]
 
         # Select members: if we have enough, randomly select X; otherwise, select all
         num_to_select = min(len(eligible_members), config.poll_suggestor_x)
@@ -5101,6 +5113,12 @@ class BookClubPollOption(models.Model):
         blank=True,
         related_name="poll_options_added",
         help_text="User who added this poll option",
+    )
+    note = models.CharField(
+        max_length=SUGGESTION_NOTE_MAX_LENGTH,
+        blank=True,
+        default="",
+        help_text="Short note from the suggester on why they picked this book (shown only when the club allows notes)",
     )
 
     class Meta:
@@ -5365,6 +5383,29 @@ class Meeting(models.Model):
             "office365": generator.generate_link(event, "office365"),
             "yahoo": generator.generate_link(event, "yahoo"),
         }
+
+    def rsvps_by_response(self) -> dict[str, list[MeetingRSVP]]:
+        """Group this meeting's RSVPs by response, ordered by username.
+
+        Uses prefetched ``rsvps`` (with users) when available.
+
+        Returns:
+            Dict with keys "going", "maybe" and "not_going", each a list of RSVPs.
+        """
+        grouped: dict[str, list[MeetingRSVP]] = {choice: [] for choice in MeetingRSVP.Response.values}
+        for rsvp in sorted(self.rsvps.all(), key=lambda r: r.user.username.lower()):
+            grouped[rsvp.response].append(rsvp)
+        return grouped
+
+    def rsvp_for(self, user: User) -> MeetingRSVP | None:
+        """Return the given user's RSVP for this meeting, if any.
+
+        Uses prefetched ``rsvps`` when available.
+
+        Returns:
+            The user's RSVP, or None if they haven't answered.
+        """
+        return next((rsvp for rsvp in self.rsvps.all() if rsvp.user_id == user.pk), None)
 
 
 class MeetingProposalQuerySet(models.QuerySet):
@@ -5748,6 +5789,69 @@ class MeetingAvailability(models.Model):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.user.username} - {self.get_availability_level_display()} at {self.datetime}"
+
+
+class MeetingRSVPManager(models.Manager["MeetingRSVP"]):
+    """Custom manager for MeetingRSVP."""
+
+    def set_response(self, meeting: Meeting, user: User, response: str) -> MeetingRSVP:
+        """Record a member's RSVP for a meeting, replacing any earlier answer.
+
+        Args:
+            meeting: The meeting being answered.
+            user: The member answering.
+            response: One of MeetingRSVP.Response values.
+
+        Returns:
+            The saved RSVP.
+
+        Raises:
+            ValueError: If response is not a valid choice.
+        """
+        if response not in MeetingRSVP.Response.values:
+            msg = f"Invalid RSVP response: {response}"
+            raise ValueError(msg)
+        rsvp, _ = self.update_or_create(meeting=meeting, user=user, defaults={"response": response})
+        return rsvp
+
+
+class MeetingRSVP(TimestampedModel):
+    """A member's answer to whether they will come to a meeting."""
+
+    class Response(models.TextChoices):
+        """RSVP response choices."""
+
+        GOING = "going", "Going"
+        MAYBE = "maybe", "Maybe"
+        NOT_GOING = "not_going", "Can't go"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    meeting = models.ForeignKey(
+        Meeting,
+        on_delete=models.CASCADE,
+        related_name="rsvps",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="meeting_rsvps",
+    )
+    response = models.CharField(max_length=20, choices=Response.choices)
+
+    objects = MeetingRSVPManager()
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["meeting", "user"], name="unique_meeting_rsvp_per_user"),
+        ]
+        verbose_name = "Meeting RSVP"
+        verbose_name_plural = "Meeting RSVPs"
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username} - {self.get_response_display()} for {self.meeting}"
 
 
 class SharedRead(NamedTuple):
