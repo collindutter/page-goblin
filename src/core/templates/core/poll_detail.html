@@ -215,7 +215,18 @@
                                                             {% endif %}
                                                         </span>
                                                         <div class="inline-flex flex-wrap gap-1 ml-2">
-                                                            {% for voter in voters %}<c-user-link :user="voter" from_page="books" :club_id="book_club.id" class="pg-badge pg-badge-sm" />{% endfor %}
+                                                            {% for voter in voters %}
+                                                                {% if voter.id in promised_voter_ids %}
+                                                                    <span class="gap-1 pg-badge pg-badge-sm pg-badge-warning"
+                                                                          title="Voted on a promise to finish the current book">
+                                                                        <c-user-link :user="voter" from_page="books" :club_id="book_club.id" />
+                                                                        <i class="fa-solid fa-handshake fa-xs" aria-hidden="true"></i>
+                                                                        <span class="sr-only">voted on a promise</span>
+                                                                    </span>
+                                                                {% else %}
+                                                                    <c-user-link :user="voter" from_page="books" :club_id="book_club.id" class="pg-badge pg-badge-sm" />
+                                                                {% endif %}
+                                                            {% endfor %}
                                                         </div>
                                                     </div>
                                                 {% endfor %}
@@ -479,7 +490,7 @@
             </div>
         {% endif %}
         {# Not Eligible to Vote - Show Warning #}
-        {% if not can_vote and not has_voted %}
+        {% if not can_vote and not can_promise and not has_voted %}
             <div class="p-4 rounded-lg pg-alert pg-alert-warning">
                 <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                 <div>
@@ -512,6 +523,18 @@
         {% endif %}
         {# User Hasn't Voted OR Is Editing - Show Voting Form #}
         {% if vote_form %}
+            {# Still reading the current book - can vote by promising to finish it #}
+            {% if can_promise %}
+                <div class="p-4 rounded-lg pg-alert pg-alert-info">
+                    <i class="fa-solid fa-book-open fa-xl shrink-0"></i>
+                    <div>
+                        <span class="font-semibold">Still reading {{ book_club.current_book.title }}?</span>
+                        <p class="text-sm">
+                            This club asks members to rate the current book before voting. You can vote now if you promise to finish it.
+                        </p>
+                    </div>
+                </div>
+            {% endif %}
             {# Voting Form #}
             <form method="post"
                   action="{% url 'poll_vote' book_club.id poll.id %}"
@@ -571,6 +594,15 @@
                     <input type="hidden"
                            name="ranked_options"
                            data-attr:value="JSON.stringify($optionOrder.map((id, i) => ({option_id: id, rank: i + 1})))" />
+                {% endif %}
+                {% if can_promise %}
+                    <label class="mt-4 pg-choice-label">
+                        <input type="checkbox"
+                               name="promise_to_finish"
+                               class="pg-checkbox pg-checkbox-primary"
+                               required />
+                        <span>I promise to finish <strong>{{ book_club.current_book.title }}</strong></span>
+                    </label>
                 {% endif %}
             </form>
             {% if is_editing %}
@@ -690,6 +722,10 @@
                 </form>
             </div>
         {% endif %}
+    {% endif %}
+    {# Votes cast on a promise to finish the current book, so members can check them #}
+    {% if promised_votes and not poll.is_canceled %}
+        {% include "core/partials/promised_votes.html" %}
     {% endif %}
 {% endblock content %}
 

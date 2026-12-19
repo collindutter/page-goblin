@@ -28,6 +28,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from core.decorators import permission_required
 from core.forms import (
     AddMemberForm,
+    BookClubBylawsForm,
     BookClubCreateForm,
     BookClubMetadataForm,
     BookClubPictureForm,
@@ -1383,6 +1384,18 @@ def _create_config_forms(
     return metadata_form, voting_polls_form, preferences_form
 
 
+def _bylaws_form(book_club: BookClub) -> BookClubBylawsForm:
+    """Create the bylaws form with the club's current bylaws.
+
+    Args:
+        book_club: The book club being configured.
+
+    Returns:
+        An unbound bylaws form showing the saved bylaws.
+    """
+    return BookClubBylawsForm(initial={"bylaws": book_club.bylaws})
+
+
 def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
     """Handle book club metadata form submission.
 
@@ -1415,6 +1428,31 @@ def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) 
         else:
             messages.info(request, "No changes made to book club name.")
 
+        return redirect("book_club_config", book_club_id=book_club.id)
+
+    return None
+
+
+def _handle_bylaws_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
+    """Handle book club bylaws form submission.
+
+    Args:
+        request: The HTTP request.
+        book_club: The book club being configured.
+
+    Returns:
+        HttpResponse redirect if form is valid, None otherwise.
+    """
+    bylaws_form = BookClubBylawsForm(request.POST)
+
+    if bylaws_form.is_valid():
+        new_bylaws = bylaws_form.cleaned_data["bylaws"]
+        if new_bylaws != book_club.bylaws:
+            book_club.bylaws = new_bylaws
+            book_club.save(update_fields=["bylaws", "updated_at"])
+            messages.success(request, "Bylaws updated!" if new_bylaws else "Bylaws removed.")
+        else:
+            messages.info(request, "No changes made to bylaws.")
         return redirect("book_club_config", book_club_id=book_club.id)
 
     return None
@@ -1515,7 +1553,10 @@ def _handle_preferences_form_submission(
 
 def _handle_config_post(
     request: HttpRequest, book_club: BookClub, config: BookClubConfiguration
-) -> HttpResponse | tuple[BookClubMetadataForm, BookClubPictureForm, VotingPollsConfigForm, PreferencesConfigForm]:
+) -> (
+    HttpResponse
+    | tuple[BookClubMetadataForm, BookClubPictureForm, VotingPollsConfigForm, PreferencesConfigForm, BookClubBylawsForm]
+):
     """Handle POST requests for book club configuration.
 
     Args:
@@ -1525,43 +1566,30 @@ def _handle_config_post(
 
     Returns:
         HttpResponse redirect if form is valid, or tuple of forms if validation failed.
+        The submitted form comes back bound so its errors show; the others show saved values.
     """
+    metadata_form, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
+    picture_form = BookClubPictureForm()
+    bylaws_form = _bylaws_form(book_club)
+    response = None
+
     if "save_metadata" in request.POST:
         response = _handle_metadata_form_submission(request, book_club)
-        if response:
-            return response
         metadata_form = BookClubMetadataForm(request.POST)
-        picture_form = BookClubPictureForm()
-        _, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
-
     elif "save_picture" in request.POST:
         response = _handle_picture_form_submission(request, book_club)
-        if response:
-            return response
-        metadata_form, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
         picture_form = BookClubPictureForm(request.POST, request.FILES)
-
     elif "save_voting_polls" in request.POST:
         response = _handle_voting_polls_form_submission(request, book_club, config)
-        if response:
-            return response
-        metadata_form, _, preferences_form = _create_config_forms(book_club, config)
-        picture_form = BookClubPictureForm()
         voting_polls_form = VotingPollsConfigForm(request.POST)
-
     elif "save_preferences" in request.POST:
         response = _handle_preferences_form_submission(request, book_club, config)
-        if response:
-            return response
-        metadata_form, voting_polls_form, _ = _create_config_forms(book_club, config)
-        picture_form = BookClubPictureForm()
         preferences_form = PreferencesConfigForm(request.POST)
+    elif "save_bylaws" in request.POST:
+        response = _handle_bylaws_form_submission(request, book_club)
+        bylaws_form = BookClubBylawsForm(request.POST)
 
-    else:
-        metadata_form, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
-        picture_form = BookClubPictureForm()
-
-    return metadata_form, picture_form, voting_polls_form, preferences_form
+    return response or (metadata_form, picture_form, voting_polls_form, preferences_form, bylaws_form)
 
 
 @require_http_methods(["GET", "POST"])
@@ -1595,11 +1623,13 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
             # Render feedback with the patch: redirect conversion can discard message cookies.
             metadata_form, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
             picture_form = BookClubPictureForm()
+            bylaws_form = _bylaws_form(book_club)
         else:
-            metadata_form, picture_form, voting_polls_form, preferences_form = result
+            metadata_form, picture_form, voting_polls_form, preferences_form, bylaws_form = result
     else:
         metadata_form, voting_polls_form, preferences_form = _create_config_forms(book_club, config)
         picture_form = BookClubPictureForm()
+        bylaws_form = _bylaws_form(book_club)
 
     return TemplateResponse(
         request,
@@ -1609,6 +1639,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
             "can_manage": can_manage,
             "metadata_form": metadata_form,
             "picture_form": picture_form,
+            "bylaws_form": bylaws_form,
             "voting_polls_form": voting_polls_form,
             "preferences_form": preferences_form,
             "config": config,
