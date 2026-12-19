@@ -214,3 +214,25 @@ class TestMeetingPageRSVP:
         response = client.post(_rsvp_url(meeting), {"response": "going", "from": "meeting"})
         assert response.url.startswith(_meeting_url(meeting))
         assert not MeetingRSVP.objects.exists()
+
+
+@pytest.mark.django_db
+class TestMeetingsTabDetailsLink:
+    """Every member can open a meeting's own page from the Meetings tab."""
+
+    def test_regular_member_sees_details_link(self, client, other_user, other_membership, upcoming_meeting):
+        """A member without meeting rights gets a Details link to the meeting page."""
+        client.force_login(other_user)
+        content = client.get(_club_url(upcoming_meeting.book_club)).content.decode()
+        link = content[content.index('data-testid="meeting-details-link"') - 200 :]
+        assert _meeting_url(upcoming_meeting) in link[:300]
+        assert "Details" in link
+
+    def test_regular_member_can_open_meeting_page(self, client, other_user, other_membership, upcoming_meeting):
+        """The page the link opens loads for a regular member, without the edit sections."""
+        client.force_login(other_user)
+        response = client.get(_meeting_url(upcoming_meeting))
+        content = response.content.decode()
+        assert response.status_code == HTTPStatus.OK
+        assert "Are you going?" in content
+        assert "Edit Meeting" not in content
