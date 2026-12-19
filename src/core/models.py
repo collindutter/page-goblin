@@ -41,6 +41,9 @@ if TYPE_CHECKING:
 # Maximum number of recent activities to display
 MAX_RECENT_ACTIVITIES = 5
 
+# Longest note a member can add when suggesting a book for a poll
+SUGGESTION_NOTE_MAX_LENGTH = 280
+
 
 def management_action_token() -> str:
     """Preserve the token default referenced by historical migration 0076."""
@@ -3006,6 +3009,10 @@ class BookClubConfiguration(TimestampedModel):
         validators=[MinValueValidator(1)],
         help_text="Maximum number of dates that can be selected in meeting proposals",
     )
+    allow_suggestion_notes = models.BooleanField(
+        default=False,
+        help_text="Let members add a short note on why they suggested a book, shown to voters on the poll",
+    )
     show_ratings_before_closed = models.BooleanField(
         default=False,
         help_text=(
@@ -5101,6 +5108,12 @@ class BookClubPollOption(models.Model):
         blank=True,
         related_name="poll_options_added",
         help_text="User who added this poll option",
+    )
+    note = models.CharField(
+        max_length=SUGGESTION_NOTE_MAX_LENGTH,
+        blank=True,
+        default="",
+        help_text="Short note from the suggester on why they picked this book (shown only when the club allows notes)",
     )
 
     class Meta:

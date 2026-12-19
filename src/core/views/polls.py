@@ -906,6 +906,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
                     "title": option.book.title,
                     "author": option.book.author,
                     "url": option.book.url,
+                    "note": option.note,
                 }
             ),
         )
@@ -1081,11 +1082,13 @@ def add_poll_option_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID
             page_count=form.cleaned_data.get("page_count"),
             first_publish_year=form.cleaned_data.get("first_publish_year"),
         )
+        config = book_club.get_configuration()
         BookClubPollOption.objects.create(
             poll=poll,
             book=book,
             option_index=next_index,
             added_by_user=request.user,
+            note=form.cleaned_data["note"].strip() if config and config.allow_suggestion_notes else "",
         )
         messages.success(request, f"Added '{book.title}' to the book poll!")
 
@@ -1601,6 +1604,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
                         "title": suggestion.book.title,
                         "author": suggestion.book.author,
                         "url": suggestion.book.url,
+                        "note": suggestion.note,
                     }
                 ),
             )
@@ -2028,6 +2032,12 @@ def edit_poll_option_view(
         book.url = form.cleaned_data["url"]
         book.save(update_fields=["title", "author", "url"])
 
+        # Notes are only editable while the club allows them; otherwise any saved note is left as is
+        config = book_club.get_configuration()
+        if config and config.allow_suggestion_notes:
+            option.note = form.cleaned_data["note"].strip()
+            option.save(update_fields=["note"])
+
         messages.success(request, f"Updated '{book.title}' successfully!")
 
         # Return just the updated option as a partial for Datastar to merge
@@ -2036,6 +2046,7 @@ def edit_poll_option_view(
                 "title": book.title,
                 "author": book.author,
                 "url": book.url,
+                "note": option.note,
             }
         )
 
@@ -2051,6 +2062,7 @@ def edit_poll_option_view(
             "is_closed": poll.is_closed(),
             "show_delete": is_own_suggestion and poll.is_accepting_suggestions(),
             "show_suggester": can_manage and not is_own_suggestion,
+            "config": config,
         }
 
         return TemplateResponse(request, "core/partials/poll_option_item.html", context)

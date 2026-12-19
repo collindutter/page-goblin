@@ -24,6 +24,7 @@
                        rel="noopener noreferrer"
                        class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
                 {% endif %}
+                {% include "core/partials/poll_option_note.html" %}
             </div>
             {# Edit mode - hidden by default, use data-class instead of data-show to prevent FOUC #}
             <div id="option-edit-{{ option.id }}"
@@ -36,6 +37,7 @@
                     {{ option_form.title.as_field_group }}
                     {{ option_form.author.as_field_group }}
                     {{ option_form.url.as_field_group }}
+                    {% if config.allow_suggestion_notes %}{{ option_form.note.as_field_group }}{% endif %}
                     <div class="flex justify-between">
                         <button type="button"
                                 class="pg-btn pg-btn-xs pg-btn-ghost"
