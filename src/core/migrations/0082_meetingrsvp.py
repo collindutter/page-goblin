@@ -7,7 +7,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("core", "0081_bookclubrating_rated_at_user_notify_sticker_awarded_and_more"),
     ]
@@ -59,9 +58,7 @@ class Migration(migrations.Migration):
                 "verbose_name": "Meeting RSVP",
                 "verbose_name_plural": "Meeting RSVPs",
                 "constraints": [
-                    models.UniqueConstraint(
-                        fields=("meeting", "user"), name="unique_meeting_rsvp_per_user"
-                    )
+                    models.UniqueConstraint(fields=("meeting", "user"), name="unique_meeting_rsvp_per_user")
                 ],
             },
         ),
