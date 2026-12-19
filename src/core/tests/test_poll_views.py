@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from http import HTTPStatus
+from typing import TYPE_CHECKING
 
 import pytest
 from django.urls import reverse
@@ -13,7 +14,11 @@ from core.models import (
     BookClubConfiguration,
     BookClubMembership,
     BookClubPoll,
+    User,
 )
+
+if TYPE_CHECKING:
+    from django.http import HttpResponse
 
 # ============================================================================
 # Poll Management
@@ -745,6 +750,168 @@ class TestManualSuggesterSelectionScreen:
         html = self._selection_method_html(response.content.decode())
         assert "Let chance decide who suggests" in html
         assert "You pick exactly who suggests" in html
+
+
+class TestWheelDrawUntick:
+    """Taking members out of the random draw before spinning the wheel (issue #440)."""
+
+    @pytest.fixture
+    def pick_x_poll(self, db, book_club, user, book_club_config, other_membership):
+        """A PICK_X poll with 2 eligible members ('user' and 'other_user') and a goal of 1."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        book_club_config.poll_suggestor_x = 1
+        book_club_config.save()
+        return BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=1),
+            title="Wheel Poll",
+        )
+
+    @staticmethod
+    def _page_url(book_club, poll) -> str:
+        return reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+
+    @staticmethod
+    def _toggle(client, book_club, poll, member, *, included) -> HttpResponse:
+        url = reverse(
+            "poll_draw_toggle",
+            kwargs={"book_club_id": book_club.id, "poll_id": poll.id, "user_id": str(member.id)},
+        )
+        body = '{"included": true}' if included else '{"included": false}'
+        return client.patch(url, data=body, content_type="application/json")
+
+    @staticmethod
+    def _draw_html(content) -> str:
+        start = content.index('id="random-interface"')
+        end = content.index('id="manual-interface"', start)
+        return content[start:end]
+
+    @staticmethod
+    def _checkbox_for(html, member) -> str:
+        start = html.index(f'data-member-id="{member.id}"')
+        return html[html.rindex("<input", 0, start) : html.index("/>", start)]
+
+    def test_everyone_starts_in_the_draw(self, client, user, other_user, book_club, pick_x_poll):
+        """Every eligible member starts ticked."""
+        client.force_login(user)
+
+        html = self._draw_html(client.get(self._page_url(book_club, pick_x_poll)).content.decode())
+
+        assert "2 of 2 in the draw." in html
+        assert " checked" in self._checkbox_for(html, user)
+        assert " checked" in self._checkbox_for(html, other_user)
+
+    def test_untick_takes_member_off_the_wheel(self, client, user, other_user, book_club, pick_x_poll):
+        """Unticking a member leaves them unticked and off the wheel's list."""
+        client.force_login(user)
+
+        response = self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+
+        content = response.content.decode()
+        html = self._draw_html(content)
+        assert response.status_code == HTTPStatus.OK
+        assert "1 of 2 in the draw." in html
+        assert " checked" not in self._checkbox_for(html, other_user)
+        assert f'"username": "{other_user.username}"' not in content
+        assert f'"username": "{user.username}"' in content
+        assert client.session[f"poll_{pick_x_poll.id}_excluded_from_draw"] == [str(other_user.id)]
+
+    def test_tick_again_puts_member_back(self, client, user, other_user, book_club, pick_x_poll):
+        """Ticking a member again puts them back in the draw."""
+        client.force_login(user)
+        self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+
+        response = self._toggle(client, book_club, pick_x_poll, other_user, included=True)
+
+        assert "2 of 2 in the draw." in self._draw_html(response.content.decode())
+        assert client.session[f"poll_{pick_x_poll.id}_excluded_from_draw"] == []
+
+    def test_random_pick_leaves_out_unticked_members(self, client, user, other_user, book_club, pick_x_poll):
+        """The one-click random pick draws only from ticked members, then clears the draw."""
+        client.force_login(user)
+        self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+
+        response = client.post(self._page_url(book_club, pick_x_poll), data={"confirm_selection": True})
+
+        assert response.status_code == HTTPStatus.FOUND
+        pick_x_poll.refresh_from_db()
+        assert list(pick_x_poll.selected_suggestors.all()) == [user]
+        assert f"poll_{pick_x_poll.id}_excluded_from_draw" not in client.session
+
+    def test_random_pick_with_nobody_in_the_draw_is_refused(self, client, user, other_user, book_club, pick_x_poll):
+        """With everyone unticked, the buttons are off and a pick is refused."""
+        client.force_login(user)
+        self._toggle(client, book_club, pick_x_poll, user, included=False)
+        response = self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+        html = self._draw_html(response.content.decode())
+        assert "Tick at least one member to put in the draw." in html
+        assert html.count("disabled") == 2
+
+        response = client.post(self._page_url(book_club, pick_x_poll), data={"confirm_selection": True})
+
+        assert response.status_code == HTTPStatus.FOUND
+        assert response.url == self._page_url(book_club, pick_x_poll)
+        pick_x_poll.refresh_from_db()
+        assert pick_x_poll.selected_suggestors.count() == 0
+
+    def test_unticking_below_goal_shows_shortage(
+        self, client, user, other_user, book_club, book_club_config, pick_x_poll
+    ):
+        """When unticking leaves fewer members than the goal, the draw says so."""
+        book_club_config.poll_suggestor_x = 2
+        book_club_config.save()
+        client.force_login(user)
+
+        response = self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+
+        html = self._draw_html(response.content.decode())
+        assert "Only 1 member available." in html
+        assert "each can suggest 2 books" in html
+        assert "All 1 member will be selected" in html
+
+    def test_non_eligible_member_is_refused(self, client, user, book_club, pick_x_poll):
+        """A member who isn't eligible can't be put in or taken out of the draw."""
+        stranger = User.objects.create_user(username="stranger", email="stranger@example.com", password="x")
+        client.force_login(user)
+
+        self._toggle(client, book_club, pick_x_poll, stranger, included=False)
+
+        assert f"poll_{pick_x_poll.id}_excluded_from_draw" not in client.session
+
+    def test_non_admin_cannot_change_the_draw(self, client, user, other_user, book_club, pick_x_poll):
+        """Only club admins and managers can change who is in the draw (others get a 404, like the other toggles)."""
+        client.force_login(other_user)
+
+        response = self._toggle(client, book_club, pick_x_poll, user, included=False)
+
+        assert response.status_code == HTTPStatus.NOT_FOUND
+        assert f"poll_{pick_x_poll.id}_excluded_from_draw" not in client.session
+
+
+@pytest.mark.django_db
+def test_select_random_suggesters_skips_excluded_members(
+    user, other_user, book_club, book_club_config, other_membership
+):
+    """select_random_suggesters never picks a member passed in exclude_ids."""
+    book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+    book_club_config.poll_suggestor_x = 2
+    book_club_config.save()
+    poll = BookClubPoll.objects.create_poll(
+        book_club=book_club,
+        owned_by_user=user,
+        voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+        poll_opens_at=timezone.now() + timedelta(hours=1),
+        poll_closes_at=timezone.now() + timedelta(days=1),
+        title="Exclusion Poll",
+    )
+    poll = BookClubPoll.objects.get(id=poll.id)
+
+    selected = poll.select_random_suggesters(selected_by=user, exclude_ids=[str(other_user.id)])
+
+    assert selected == [user]
 
 
 @pytest.mark.smoke
