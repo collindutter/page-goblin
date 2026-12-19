@@ -3984,13 +3984,21 @@ class BookRecommendationManager(models.Manager["BookRecommendation"]):
                 page_count=book_data.get("page_count"),
                 first_publish_year=book_data.get("first_publish_year"),
             )
-            return self.create(
+            recommendation = self.create(
                 book_club=book_club,
                 source_book=source_book,
                 recommended_book=recommended_book,
                 recommended_by_user=user,
                 reason=reason.strip(),
             )
+            # Club activity feed: "<member> recommended <book> to readers of <club book>"
+            action.send(
+                user,
+                verb="recommended",
+                target=recommendation,
+                action_object=book_club,
+            )
+            return recommendation
 
 
 class BookRecommendation(TimestampedModel):
@@ -4036,8 +4044,12 @@ class BookRecommendation(TimestampedModel):
         indexes: ClassVar = [models.Index(fields=["book_club", "source_book"])]
 
     def __str__(self) -> str:
-        """Return string representation."""
-        return f"{self.recommended_by_user.username}: {self.source_book.title} -> {self.recommended_book.title}"
+        """Return the recommendation as the activity feed shows it after "<member> recommended".
+
+        Returns:
+            For example "Piranesi by Susanna Clarke to readers of The Remains of the Day".
+        """
+        return f"{self.recommended_book} to readers of {self.source_book.title}"
 
     def can_remove(self, user: User) -> bool:
         """Check if a user can remove this recommendation.
@@ -4053,11 +4065,17 @@ class BookRecommendation(TimestampedModel):
         return self.recommended_by_user_id == user.pk or self.book_club.is_admin(user)
 
     def remove(self) -> None:
-        """Remove the recommendation along with the Book row it owns.
+        """Remove the recommendation, its activity feed entry, and the Book row it owns.
 
         Deleting the recommended book cascades to this recommendation.
         """
-        self.recommended_book.delete()
+        with transaction.atomic():
+            Action.objects.filter(
+                target_content_type__app_label=self._meta.app_label,
+                target_content_type__model=self._meta.model_name,
+                target_object_id=str(self.pk),
+            ).delete()
+            self.recommended_book.delete()
 
 
 class BookClubPollQuerySet(models.QuerySet):

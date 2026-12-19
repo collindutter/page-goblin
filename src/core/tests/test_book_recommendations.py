@@ -3,6 +3,7 @@
 from http import HTTPStatus
 
 import pytest
+from actstream.models import Action
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.urls import reverse
@@ -363,3 +364,56 @@ class TestBookDetailPage:
         content = client.get(_detail_url(book_club, read_book)).content.decode()
         assert "For This Book" in content
         assert "For The Other Book" not in content
+
+
+class TestActivityFeed:
+    """Recommending a book shows up in the club's activity feed."""
+
+    def test_recommend_adds_feed_entry(self, book_club, read_book, user):
+        """The feed reads "<member> recommended <book> to readers of <club book>"."""
+        recommendation = _recommend(book_club, read_book, user, title="Piranesi", author="Susanna Clarke")
+        activity = Action.objects.get(verb="recommended")
+        assert activity.actor == user
+        assert activity.action_object == book_club
+        assert activity.target == recommendation
+        assert str(activity.target) == f"Piranesi by Susanna Clarke to readers of {read_book.title}"
+
+    def test_feed_entry_shows_on_club_activity_page(
+        self, client, book_club, read_book, user, other_user, other_membership
+    ):
+        """Other members see the recommendation in the club's activity list."""
+        _recommend(book_club, read_book, user, title="Piranesi", author="Susanna Clarke")
+        client.force_login(other_user)
+        content = client.get(reverse("activity_list", kwargs={"book_club_id": book_club.id})).content.decode()
+        assert "recommended" in content
+        assert f"Piranesi by Susanna Clarke to readers of {read_book.title}" in content
+
+    def test_feed_entry_shows_on_overview(self, client, book_club, read_book, user):
+        """The club overview's recent activity includes it."""
+        _recommend(book_club, read_book, user, title="Piranesi", author="Susanna Clarke")
+        client.force_login(user)
+        content = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id})).content.decode()
+        assert f"Piranesi by Susanna Clarke to readers of {read_book.title}" in content
+
+    def test_view_post_adds_feed_entry(self, client, book_club, read_book, other_user, other_membership):
+        """Adding through the page records who recommended it."""
+        client.force_login(other_user)
+        client.post(_list_url(book_club, read_book), data={"title": "Piranesi", "author": "Susanna Clarke"})
+        assert Action.objects.filter(verb="recommended", actor_object_id=str(other_user.pk)).count() == 1
+
+    def test_failed_post_adds_no_feed_entry(self, client, book_club, read_book, user):
+        """A rejected recommendation leaves the feed alone."""
+        client.force_login(user)
+        client.post(_list_url(book_club, read_book), data={"title": "Piranesi"})
+        assert not Action.objects.filter(verb="recommended").exists()
+
+    def test_remove_drops_feed_entry(self, book_club, read_book, user, second_book):
+        """Removing a recommendation takes its feed entry with it, and leaves other activity."""
+        first = _recommend(book_club, read_book, user, title="Piranesi")
+        _recommend(book_club, read_book, user, title="Klara and the Sun")
+        other_actions = Action.objects.exclude(verb="recommended").count()
+        first.remove()
+        assert list(Action.objects.filter(verb="recommended").values_list("target_object_id", flat=True)) == [
+            str(BookRecommendation.objects.get().pk)
+        ]
+        assert Action.objects.exclude(verb="recommended").count() == other_actions
