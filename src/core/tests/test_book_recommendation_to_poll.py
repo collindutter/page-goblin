@@ -178,3 +178,22 @@ class TestSuggestFromRecommendation:
         match = Book.objects.create(title="PIRANESI", author=" susanna clarke")
         BookClubPollOption.objects.create(poll=open_poll, book=match, option_index=2, added_by_user=user)
         assert recommendation.is_in_poll(open_poll) is True
+
+
+class TestQuietRecommendationControls:
+    """Suggest is a small text link and the remove icon is quiet, not full buttons (issue #654)."""
+
+    def test_suggest_is_a_text_link(self, client, book_club, read_book, recommendation, open_poll, other_user):
+        """The suggest control is styled as a link, with no button chrome."""
+        content = _detail(client, other_user, book_club, read_book)
+        form = content.split("data-suggest-in-poll", 1)[1].split("</form>", 1)[0]
+        submit = form.split('<button type="submit"', 1)[1].split(">", 1)[0]
+        assert "pg-link" in submit
+        assert "pg-btn" not in submit
+
+    def test_remove_icon_has_no_button_chrome(self, client, book_club, read_book, recommendation, user):
+        """The admin's remove control is a small icon with its label kept for screen readers."""
+        content = _detail(client, user, book_club, read_book)
+        remove = content.split('aria-label="Remove recommendation for', 1)[0].rsplit("<button", 1)[1]
+        assert "pg-btn" not in remove
+        assert "opacity-40" in remove

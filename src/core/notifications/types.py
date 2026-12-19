@@ -21,6 +21,7 @@ class NotificationType(StrEnum):
     MEETING_REMINDER = "meeting_reminder"
     RATE_BOOK_BEFORE_MEETING = "rate_book_before_meeting"
     RATE_PLACE_AFTER_MEETING = "rate_place_after_meeting"
+    PROMISED_BOOK_NOT_RATED = "promised_book_not_rated"
     MEETING_EDITED = "meeting_edited"
     MEETING_DELETED = "meeting_deleted"
     MEETING_RSVP = "meeting_rsvp"

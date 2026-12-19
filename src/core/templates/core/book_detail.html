@@ -380,7 +380,9 @@
                                                 <input type="hidden" name="cover_id" value="{{ rec_book.cover_id|default_if_none:'' }}">
                                                 <input type="hidden" name="page_count" value="{{ rec_book.page_count|default_if_none:'' }}">
                                                 <input type="hidden" name="first_publish_year" value="{{ rec_book.first_publish_year|default_if_none:'' }}">
-                                                <button type="submit" class="pg-btn pg-btn-outline pg-btn-xs">
+                                                {# A small text link, not a button, so a list of recommendations stays quiet #}
+                                                <button type="submit"
+                                                        class="inline-flex gap-1 items-center p-0 text-xs bg-transparent border-0 cursor-pointer pg-link pg-link-primary">
                                                     <i class="fa-solid fa-square-poll-vertical fa-sm" aria-hidden="true"></i>
                                                     Suggest in {{ target.poll.display_title|default:"the book poll" }}
                                                 </button>
@@ -390,11 +392,11 @@
                                 </div>
                                 {% if recommendation.id in removable_recommendation_ids %}
                                     <button type="button"
-                                            class="shrink-0 pg-btn pg-btn-ghost pg-btn-xs"
+                                            class="p-2 -m-1 bg-transparent border-0 opacity-40 cursor-pointer shrink-0 hover:opacity-80 focus-visible:opacity-80"
                                             aria-label="Remove recommendation for {{ rec_book.title }}"
                                             title="Remove recommendation"
                                             data-on:click="if (confirm('Remove this recommendation?')) { @delete('{% url 'book_recommendation' book_club.id book.id recommendation.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
-                                        <i class="fa-solid fa-trash fa-sm"></i>
+                                        <i class="fa-solid fa-trash fa-xs" aria-hidden="true"></i>
                                     </button>
                                 {% endif %}
                             </li>
