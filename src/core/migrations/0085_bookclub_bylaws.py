@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0082_meetingrsvp"),
+        ("core", "0084_meetingplacerating"),
     ]
 
     operations = [

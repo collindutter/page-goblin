@@ -5,6 +5,17 @@
   .pg-install-banner { flex-wrap: wrap; }
   .pg-install-copy { flex: 1 1 calc(100% - 3rem); }
   .pg-install-banner > :last-child { margin-left: auto; }
+  /* iPhone Safari install tip: floats above Safari's bottom bar and points down at it. */
+  .pg-ios-tip { position: fixed; z-index: 40; left: .75rem; right: .75rem; bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .pg-ios-tip-card { position: relative; display: flex; align-items: flex-start; gap: .7rem; padding: .85rem .6rem .85rem 1rem; border: 1px solid var(--pg-line); border-radius: var(--radius-box); background: var(--pg-surface); color: var(--pg-ink); box-shadow: 0 8px 24px color-mix(in srgb, var(--pg-ink) 18%, transparent); }
+  .pg-ios-tip-card > i::before { display: block; line-height: 1.4; }
+  .pg-ios-tip-card::after { content: ""; position: absolute; bottom: calc(-.5rem - 1px); left: calc(50% - .5rem); width: 1rem; height: 1rem; transform: rotate(45deg); background: var(--pg-surface); border-right: 1px solid var(--pg-line); border-bottom: 1px solid var(--pg-line); }
+  .pg-ios-tip-more .pg-ios-tip-card::after { left: auto; right: 1.4rem; }
+  .pg-ios-tip-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+  .pg-ios-tip-key { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.4rem; padding: 0 .3rem; border: 1px solid var(--pg-line); border-radius: 99px; background: var(--pg-surface-muted); vertical-align: -.2rem; }
+  /* Leave room at the end of the page so the tip never covers the last controls. */
+  @media (display-mode: browser) { .pg-main:has(.pg-ios-tip:not([style*="none"])) { padding-bottom: 9rem; } }
+  @media (display-mode: standalone) { .pg-ios-tip { display: none !important; } }
   .pg-alert-info { border-left-color: var(--pg-info); background: color-mix(in srgb, var(--pg-info) 12%, var(--pg-surface)); }
   .pg-alert-success { border-left-color: var(--pg-success); background: color-mix(in srgb, var(--pg-success) 12%, var(--pg-surface)); }
   .pg-alert-warning { border-left-color: var(--pg-warning); background: color-mix(in srgb, var(--pg-warning) 12%, var(--pg-surface)); }

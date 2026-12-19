@@ -3,7 +3,10 @@
 {% block head_title %}Your book clubs - Page Goblin{% endblock %}
 
 {% block content %}
-    <c-pwa-install-banner />
+    {% if ios_install_tip.show %}
+        <c-ios-install-tip :uses_more_menu="ios_install_tip.uses_more_menu" :cookie_name="ios_install_tip.cookie_name" />
+    {% endif %}
+    {% if not ios_install_tip.is_iphone_safari %}<c-pwa-install-banner />{% endif %}
     <c-pwa-notification-banner />
     <header class="pg-dashboard-heading">
         <h1 id="clubs-heading" class="heading-page">Your Book Clubs</h1>

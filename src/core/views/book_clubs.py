@@ -48,7 +48,6 @@ from core.models import (
     BookClubConfiguration,
     BookClubCurrentBookHistory,
     BookClubMembership,
-    BookClubPollOption,
     BookClubRating,
     BookClubRotation,
     BookRanking,
@@ -1047,7 +1046,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     - Book metadata (title, author, external URL)
     - Meeting history (all meetings where this book was discussed)
     - Rating statistics (average, distribution, all member ratings)
-    - Poll history (all polls where this book appeared)
+    - History: meetings, reading periods, and every poll the book was suggested in
     - Rating form if user hasn't rated
 
     Only accessible to members of the book club.
@@ -1139,18 +1138,8 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         visible_average_rating = None
         visible_ratings_count = 0
 
-    # Get polls where this book appeared
-    poll_options = (
-        BookClubPollOption.objects.filter(
-            book=book,
-            poll__book_club=book_club,
-        )
-        .select_related("poll")
-        .order_by("-poll__poll_closes_at")
-    )
-
-    # Get the most recent meeting (for display context)
-    most_recent_meeting = meetings.first()
+    # Every poll this book was suggested in (and any pick made without a poll), newest first
+    suggestion_history = book_club.get_book_suggestion_history(book)
 
     # Get rating scale from configuration for the form
     # Provide the form when the book is current
@@ -1204,8 +1193,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "ratings_count": visible_ratings_count,
             "user_rating": user_rating,
             "user_has_rated": user_has_rated,
-            "poll_options": poll_options,
-            "most_recent_meeting": most_recent_meeting,
+            "suggestion_history": suggestion_history,
             "rate_form": rate_form,
             "user_ranking": user_ranking,
             "book_history_entries": book_history_entries,
@@ -1378,6 +1366,7 @@ def _create_config_forms(
             "poll_suggestor_x": config.poll_suggestor_x,
             "restrict_voting_bad_standing": config.restrict_voting_bad_standing,
             "restrict_suggesting_bad_standing": config.restrict_suggesting_bad_standing,
+            "allow_suggestion_notes": config.allow_suggestion_notes,
             "suggestor_permission_type": str(config.suggestor_permission_type)
             if config.suggestor_permission_type
             else "",
@@ -1495,6 +1484,7 @@ def _handle_voting_polls_form_submission(
         config.restrict_suggesting_bad_standing = voting_polls_form.cleaned_data.get(
             "restrict_suggesting_bad_standing", False
         )
+        config.allow_suggestion_notes = voting_polls_form.cleaned_data.get("allow_suggestion_notes", False)
         config.suggestor_permission_type = voting_polls_form.cleaned_data["suggestor_permission_type"]
         config.suggestor_permission_x = voting_polls_form.cleaned_data.get("suggestor_permission_x")
         config.suggestor_permission_y = voting_polls_form.cleaned_data.get("suggestor_permission_y")
