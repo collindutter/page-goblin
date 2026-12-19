@@ -1,8 +1,9 @@
 {% extends "core/base_manage_profile.html" %}
-{% load static %}
+{% load install_tags static %}
 {% block head_title %}Notifications - Page Goblin{% endblock %}
 
 {% block content %}
+    {% ios_share_behind_more_menu as share_in_more_menu %}
     <div class="flex flex-col gap-6">
         <div class="flex flex-col gap-3">
             <h2 class="heading-section">Push Notifications</h2>
@@ -25,7 +26,11 @@
                         <p class="font-medium">Install App First</p>
                         <p class="text-sm">
                             On iOS, push notifications only work when the app is installed to your Home Screen.
-                            Tap the Share button <i class="fa-solid fa-arrow-up-from-bracket"></i> and select "Add to Home Screen".
+                            {% if share_in_more_menu %}
+                                Tap the three dots <i class="fa-solid fa-ellipsis"></i> next to the address bar, then Share, and select "Add to Home Screen".
+                            {% else %}
+                                Tap the Share button <i class="fa-solid fa-arrow-up-from-bracket"></i> and select "Add to Home Screen".
+                            {% endif %}
                         </p>
                     </div>
                 </div>

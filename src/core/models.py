@@ -8,11 +8,11 @@ import secrets
 import urllib.parse
 import uuid
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Self
 from uuid import UUID
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from actstream import action
 from actstream.models import Action
@@ -30,6 +30,7 @@ from core.meeting_management import MeetingManagementMixin
 from core.notifications import NotificationType, notify_book_club, notify_user
 from core.notifications.models import SentReminderRecord
 from core.poll_management import PollManagementMixin
+from core.recommendation_management import RecommendationManagementMixin
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 from core.services.wrapped import ClubWrapped, build_club_wrapped
 from core.stickers import FIRST_RATING, STICKER_CHOICES, STREAK_TIERS, StickerDefinition, get_sticker, streak_slug
@@ -3976,8 +3977,25 @@ class Book(models.Model):
         return f"https://covers.openlibrary.org/b/id/{self.cover_id}-M.jpg"
 
 
-class BookRecommendationManager(models.Manager["BookRecommendation"]):
+class BookRecommendationManager(RecommendationManagementMixin, models.Manager["BookRecommendation"]):
     """Manager for BookRecommendation model."""
+
+    def made_by(self, user: User, club_ids: set[uuid.UUID] | None = None) -> models.QuerySet[BookRecommendation]:
+        """Get a member's recommendations, newest first, optionally only in some clubs.
+
+        Args:
+            user: The member who made the recommendations.
+            club_ids: Only include recommendations in these clubs. None includes every club.
+
+        Returns:
+            Queryset with the books, the club and the club book loaded.
+        """
+        recommendations = self.filter(recommended_by_user=user).select_related(
+            "recommended_book", "source_book", "book_club"
+        )
+        if club_ids is not None:
+            recommendations = recommendations.filter(book_club_id__in=club_ids)
+        return recommendations
 
     def recommend(
         self,
@@ -4080,6 +4098,25 @@ class BookRecommendation(TimestampedModel):
         """
         return f"{self.recommended_book} to readers of {self.source_book.title}"
 
+    def is_in_poll(self, poll: BookClubPoll) -> bool:
+        """Check whether the recommended book is already one of a poll's options.
+
+        Books match on title and author, ignoring case and surrounding spaces, since each poll
+        option has its own Book row.
+
+        Args:
+            poll: The poll to look in. Its options should be prefetched.
+
+        Returns:
+            True if the poll already has this book as an option.
+        """
+        title = self.recommended_book.title.strip().casefold()
+        author = self.recommended_book.author.strip().casefold()
+        return any(
+            option.book.title.strip().casefold() == title and option.book.author.strip().casefold() == author
+            for option in poll.options.all()
+        )
+
     def can_remove(self, user: User) -> bool:
         """Check if a user can remove this recommendation.
 
@@ -4169,6 +4206,14 @@ class BookClubPollQuerySet(models.QuerySet):
         """
         return self.filter(status=BookClubPoll.Status.ACTIVE)
 
+    def accepting_suggestions(self) -> Self:
+        """Filter to polls still taking book suggestions (voting hasn't opened yet).
+
+        Returns:
+            Filtered queryset of draft polls whose voting opens in the future, soonest first.
+        """
+        return self.filter(status=BookClubPoll.Status.DRAFT, poll_opens_at__gt=timezone.now()).order_by("poll_opens_at")
+
     def with_options(self) -> Self:
         """Eagerly load poll options with related books and suggesters.
 
@@ -4235,6 +4280,14 @@ class BookClubPollManager(PollManagementMixin, models.Manager["BookClubPoll"]):
             Queryset filtered to active polls.
         """
         return self.get_queryset().active()
+
+    def accepting_suggestions(self) -> BookClubPollQuerySet:
+        """Get queryset of polls still taking book suggestions.
+
+        Returns:
+            Queryset of draft polls whose voting opens in the future.
+        """
+        return self.get_queryset().accepting_suggestions()
 
     def with_options(self) -> BookClubPollQuerySet:
         """Get queryset with poll options eagerly loaded.
@@ -5645,6 +5698,10 @@ class MeetingQuerySet(models.QuerySet):
         return self.filter(meeting_at__gte=timezone.now()).order_by("meeting_at")
 
 
+# Members are asked to rate a meeting's place at this local time the day after the meeting.
+RATE_PLACE_REMINDER_TIME = time(10, 0)
+
+
 class MeetingManager(MeetingManagementMixin, models.Manager["Meeting"]):
     """Custom manager for Meeting."""
 
@@ -5767,17 +5824,40 @@ class Meeting(models.Model):
         return self.meeting_at < timezone.now()
 
     @property
+    def rate_place_reminder_at(self) -> datetime:
+        """When to ask members to rate this meeting's place: 10 AM the next day, in the meeting's timezone.
+
+        Unknown or empty timezones fall back to UTC.
+        """
+        try:
+            zone = ZoneInfo(self.timezone)
+        except ZoneInfoNotFoundError, ValueError:
+            zone = ZoneInfo("UTC")
+        next_day = self.meeting_at.astimezone(zone).date() + timedelta(days=1)
+        return datetime.combine(next_day, RATE_PLACE_REMINDER_TIME, tzinfo=zone)
+
+    @property
     def can_rate_place(self) -> bool:
         """Whether members can rate this meeting's location: it has one and the meeting has happened."""
         return bool(self.meeting_location.strip()) and self.is_past
 
 
-class RatedPlace(NamedTuple):
-    """A meeting location a member has rated, summed up across every meeting held there."""
+# A place's club average shows once this many different members have rated it, so one
+# member's own rating can't be read off the average.
+MIN_RATERS_FOR_CLUB_AVERAGE = 2
+
+
+class ClubPlace(NamedTuple):
+    """A meeting location summed up across every rating club members gave it.
+
+    Only the club average and how many members rated it are shared. Each member's own
+    rating stays private, and ``your_rating`` is only ever the viewing member's own.
+    """
 
     name: str
-    average_rating: float
-    rating_count: int
+    club_average: float | None
+    rater_count: int
+    your_rating: float | None
 
 
 def _place_key(location: str) -> str:
@@ -5802,39 +5882,52 @@ class MeetingPlaceRatingManager(models.Manager["MeetingPlaceRating"]):
             self.filter(user=user, meeting__in=list(meetings)).values_list("meeting_id", "rating"),
         )
 
-    def places_for_user(self, user: User, book_club: BookClub) -> list[RatedPlace]:
-        """Summarize the places a user has rated in a club, best first.
+    def club_places(self, book_club: BookClub, user: User) -> list[ClubPlace]:
+        """Summarize the places a club's members have rated, best first.
 
-        Ratings for meetings at the same location are averaged. Locations match ignoring
+        Ratings for meetings at the same location are grouped: locations match ignoring
         capitals and extra spaces, and the place shows under its most recent spelling.
+        A place's club average is shown only once ``MIN_RATERS_FOR_CLUB_AVERAGE``
+        different members have rated it. Places below that show only if the viewing
+        member rated them, with their own rating and no club average.
 
         Args:
-            user: The member whose ratings to summarize.
             book_club: The club whose meetings to include.
+            user: The viewing member, whose own rating is added to each place.
 
         Returns:
-            Rated places sorted by average rating (highest first), then name.
+            Places with a club average first (highest first), then the rest, each by name.
         """
-        ratings = (
-            self.filter(user=user, meeting__book_club=book_club)
-            .select_related("meeting")
-            .order_by("-meeting__meeting_at")
-        )
+        ratings = self.filter(meeting__book_club=book_club).select_related("meeting").order_by("-meeting__meeting_at")
         grouped: dict[str, list[MeetingPlaceRating]] = defaultdict(list)
         for rating in ratings:
             location = rating.meeting.meeting_location.strip()
             if location:
                 grouped[_place_key(location)].append(rating)
 
-        places = [
-            RatedPlace(
-                name=" ".join(group[0].meeting.meeting_location.split()),
-                average_rating=round(sum(r.rating for r in group) / len(group), 1),
-                rating_count=len(group),
+        places = []
+        for group in grouped.values():
+            rater_count = len({rating.user_id for rating in group})
+            own = [rating.rating for rating in group if rating.user_id == user.pk]
+            if rater_count < MIN_RATERS_FOR_CLUB_AVERAGE and not own:
+                continue
+            club_average = (
+                round(sum(rating.rating for rating in group) / len(group), 1)
+                if rater_count >= MIN_RATERS_FOR_CLUB_AVERAGE
+                else None
             )
-            for group in grouped.values()
-        ]
-        return sorted(places, key=lambda place: (-place.average_rating, place.name.casefold()))
+            places.append(
+                ClubPlace(
+                    name=" ".join(group[0].meeting.meeting_location.split()),
+                    club_average=club_average,
+                    rater_count=rater_count,
+                    your_rating=round(sum(own) / len(own), 1) if own else None,
+                )
+            )
+        return sorted(
+            places,
+            key=lambda place: (place.club_average is None, -(place.club_average or 0), place.name.casefold()),
+        )
 
 
 class MeetingPlaceRating(TimestampedModel):
@@ -8300,7 +8393,9 @@ class ManagementAction(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE)
     request_key = models.CharField(max_length=512)
-    kind = models.CharField(max_length=12, choices=[("poll", "Poll"), ("meeting", "Meeting")])
+    kind = models.CharField(
+        max_length=14, choices=[("poll", "Poll"), ("meeting", "Meeting"), ("recommendation", "Recommendation")]
+    )
     payload = models.JSONField()
     result = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)

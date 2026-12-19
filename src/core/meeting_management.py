@@ -31,6 +31,8 @@ if TYPE_CHECKING:
     from core.meeting_commands import MeetingCommand
 
 _PAGE_SIZE = 20
+# Operations any member may run for themselves; every other operation needs a meeting manager.
+_MEMBER_OPERATIONS = ("set_availability", "set_rsvp")
 _SLOT_PAGE_SIZE = 100
 _MAX_OFFSET = 10000
 
@@ -197,6 +199,17 @@ class MeetingManagementMixin:
             message = "Select future proposal slots."
             raise ValidationError(message)
 
+    def _validate_member_answer(self, context: _Context, command: MeetingCommand) -> None:
+        """Check a member's own availability or RSVP answer against the current proposal or meeting."""
+        if context.proposal and command.operation == "set_availability":
+            if not context.proposal.is_accepting_availability():
+                message = "This proposal no longer accepts availability."
+                raise ValidationError(message)
+            self._validate_slots(context.proposal, command.slots)
+        if context.meeting and command.operation == "set_rsvp" and context.meeting.is_past:
+            message = "This meeting has already happened, so it no longer takes RSVPs."
+            raise ValidationError(message)
+
     def _prepare(
         self,
         book_club: models.BookClub,
@@ -214,7 +227,7 @@ class MeetingManagementMixin:
             and (membership.is_admin or membership.is_manager)
             and membership.can_manage_meetings
         )
-        if command.operation != "set_availability" and not can_manage:
+        if command.operation not in _MEMBER_OPERATIONS and not can_manage:
             message = "Your club role cannot manage meetings. Ask a club admin or manager."
             raise PermissionDenied(message)
         meeting = self._resource(club, command.meeting_id, proposal=False, lock=lock) if command.meeting_id else None
@@ -232,11 +245,8 @@ class MeetingManagementMixin:
             context.data = self._meeting_data(club, command)
         if command.operation in ("create_proposal", "update_proposal"):
             context.data = self._proposal_data(context, command)
-        if context.proposal and command.operation == "set_availability":
-            if not context.proposal.is_accepting_availability():
-                message = "This proposal no longer accepts availability."
-                raise ValidationError(message)
-            self._validate_slots(context.proposal, command.slots)
+        if command.operation in _MEMBER_OPERATIONS:
+            self._validate_member_answer(context, command)
         if context.proposal and command.operation == "finalize_proposal":
             if context.proposal.status not in (
                 models.MeetingProposal.Status.OPEN,
@@ -281,6 +291,8 @@ class MeetingManagementMixin:
             text += self._proposal_consequences(context.proposal, command)
         if command.operation == "set_availability":
             text += " Only your own listed responses change."
+        if command.operation == "set_rsvp":
+            text += " Only your own RSVP changes; other members' answers are untouched."
         if command.operation in ("create_meeting", "update_meeting", "delete_meeting", "create_proposal"):
             text += " Notifies club members except you."
         elif command.operation == "finalize_proposal":
@@ -302,6 +314,7 @@ class MeetingManagementMixin:
         }
         if context.meeting:
             state["meeting"] = json.loads(serialize("json", [context.meeting]))
+            state["rsvps"] = list(context.meeting.rsvps.order_by("user_id").values("user_id", "response"))
         if context.proposal:
             state["proposal"] = json.loads(serialize("json", [context.proposal]))
             state["availability"] = list(context.proposal.availabilities.order_by("user_id", "datetime").values())
@@ -412,9 +425,22 @@ class MeetingManagementMixin:
                     defaults={"availability_level": command.availability_level},
                 )
             result.update(proposal_id=str(context.proposal.pk), slots_updated=len(command.slots))
+        elif command.operation == "set_rsvp" and context.meeting and command.rsvp:
+            rsvp = models.MeetingRSVP.objects.set_response(context.meeting, context.actor, command.rsvp)
+            result.update(meeting_id=str(context.meeting.pk), your_rsvp=rsvp.response)
         return result
 
-    def _meeting_detail(self, meeting: models.Meeting) -> dict[str, object]:
+    def _rsvp_detail(self, meeting: models.Meeting, actor: models.User) -> dict[str, object]:
+        """Everyone's answers by username, plus the actor's own, from prefetched RSVPs."""
+        groups = meeting.rsvps_by_response()
+        mine = meeting.rsvp_for(actor)
+        return {
+            "rsvps": {response: [rsvp.user.username for rsvp in rsvps] for response, rsvps in groups.items()},
+            "your_rsvp": mine.response if mine else None,
+            "accepting_rsvps": not meeting.is_past,
+        }
+
+    def _meeting_detail(self, meeting: models.Meeting, actor: models.User) -> dict[str, object]:
         return {
             "meeting_id": str(meeting.pk),
             "book_id": str(meeting.book_id),
@@ -427,6 +453,7 @@ class MeetingManagementMixin:
             "ics_url": reverse(
                 "meeting_ics_download", kwargs={"book_club_id": meeting.book_club_id, "meeting_id": meeting.pk}
             ),
+            **self._rsvp_detail(meeting, actor),
         }
 
     def _proposal_detail(self, proposal: models.MeetingProposal, actor: models.User, offset: int) -> dict[str, object]:
@@ -502,17 +529,17 @@ class MeetingManagementMixin:
         if meeting_id is not None:
             meeting = self._resource(club, meeting_id, proposal=False, lock=False)
             if isinstance(meeting, models.Meeting):
-                return {**self._book_page(club, offset), **self._meeting_detail(meeting)}
+                return {**self._book_page(club, offset), **self._meeting_detail(meeting, actor)}
         if proposal_id is not None:
             proposal = self._resource(club, proposal_id, proposal=True, lock=False)
             if isinstance(proposal, models.MeetingProposal):
                 return {**self._book_page(club, offset), **self._proposal_detail(proposal, actor, offset)}
-        meetings = club.meetings.select_related("book").order_by("-meeting_at", "pk")
+        meetings = club.meetings.select_related("book").prefetch_related("rsvps__user").order_by("-meeting_at", "pk")
         proposals = club.meeting_proposals.order_by("-created_at", "pk")
         return {
             **self._book_page(club, offset),
             "offset": offset,
-            "meetings": [self._meeting_detail(meeting) for meeting in meetings[offset : offset + _PAGE_SIZE]],
+            "meetings": [self._meeting_detail(meeting, actor) for meeting in meetings[offset : offset + _PAGE_SIZE]],
             "proposals": [
                 {
                     "proposal_id": str(proposal.pk),

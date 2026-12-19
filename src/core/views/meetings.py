@@ -152,24 +152,33 @@ def meeting_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateRespo
         {
             "book_club": book_club,
             "meetings": meetings,
-            "rated_places": MeetingPlaceRating.objects.places_for_user(request.user, book_club),
+            "club_places": MeetingPlaceRating.objects.club_places(book_club, request.user),
             "noted_book_ids": BookNote.objects.book_ids_with_notes(book_club, request.user),
             "star_choices": range(1, 6),
         },
     )
 
 
-@require_POST
+@require_http_methods(["POST", "DELETE"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def meeting_place_rating_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
-    """Save the member's 1-5 star rating of where a past meeting was held.
+    """Save or remove the member's 1-5 star rating of where a past meeting was held.
 
-    Posting again changes the rating. Only meetings that have happened and have a location can be rated.
+    POST saves the rating; posting again changes it. DELETE removes the member's own rating.
+    Only meetings that have happened and have a location can be rated.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
     history_url = f"{reverse('meeting_list', args=[book_club.id])}#meeting-{meeting.id}"
+
+    if request.method == "DELETE":
+        deleted, _ = MeetingPlaceRating.objects.filter(meeting=meeting, user=request.user).delete()
+        if deleted:
+            messages.success(request, f"Removed your rating of {meeting.meeting_location}.")
+        else:
+            messages.info(request, "You haven't rated this place.")
+        return redirect(history_url)
 
     if not meeting.can_rate_place:
         messages.error(request, "You can rate a meeting's place once the meeting has happened.")

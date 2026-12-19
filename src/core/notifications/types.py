@@ -20,6 +20,7 @@ class NotificationType(StrEnum):
     MEETING_SCHEDULED = "meeting_scheduled"
     MEETING_REMINDER = "meeting_reminder"
     RATE_BOOK_BEFORE_MEETING = "rate_book_before_meeting"
+    RATE_PLACE_AFTER_MEETING = "rate_place_after_meeting"
     MEETING_EDITED = "meeting_edited"
     MEETING_DELETED = "meeting_deleted"
     MEETING_RSVP = "meeting_rsvp"

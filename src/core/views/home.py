@@ -28,6 +28,7 @@ from core.models import (
     BookClubPoll,
     BookClubPollVote,
     BookClubRating,
+    BookRecommendation,
     GlobalBookRanking,
     GoblinFedBook,
     GoblinProfile,
@@ -465,6 +466,12 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     )
     is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
     stickers = _sticker_shelf(profile_user, None if is_owner else {club.id for club in shared_clubs})
+    # Recommendations are club content: show the owner all of theirs, and others only those in clubs they share
+    recommendations = (
+        list(BookRecommendation.objects.made_by(profile_user, None if is_owner else {club.id for club in shared_clubs}))
+        if is_owner or shared_clubs
+        else []
+    )
 
     back_url, back_text = resolve_profile_back_navigation(
         request,
@@ -486,6 +493,7 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
             "shared_reads": shared_reads,
             "has_historical_ratings": has_historical_ratings,
             "stickers": stickers,
+            "recommendations": recommendations,
             "back_url": back_url,
             "back_text": back_text,
         },
