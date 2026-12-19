@@ -37,11 +37,15 @@ def test_settings_link_is_current_on_account_pages(client, user, url_name):
 
 
 @pytest.mark.django_db
-def test_notifications_page_drops_how_it_works_and_hides_dead_end_button(client, user):
-    """No "How it works" box, and the subscribe button hides when push can't work."""
+def test_notifications_page_drops_how_it_works_and_offers_next_steps(client, user):
+    """No "How it works" box; when push can't work yet, the button offers the next step."""
     client.force_login(user)
     html = client.get(reverse("account_notifications")).content.decode()
     assert "How it works" not in html
     assert 'id="push-actions"' in html
     assert "btnText.textContent = 'Blocked'" not in html
     assert "btnText.textContent = 'Not Available'" not in html
+    assert "Notifications work once Page Goblin is on your Home Screen." in html
+    assert "btnText.textContent = 'Get notifications'" in html
+    assert "handlePWAInstall()" in html
+    assert "btnText.textContent = 'Check again'" in html
