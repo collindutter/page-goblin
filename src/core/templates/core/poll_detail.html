@@ -670,6 +670,9 @@
                         </p>
                     </div>
                 </div>
+            {% elif config.poll_suggestor_type == "admin_controlled" %}
+                {# Normal state, not a problem: say who adds the books in one plain line #}
+                <p id="suggester-note" class="text-sm text-muted">Admins and managers add the books for this poll.</p>
             {% else %}
                 {# Warning message for other cases #}
                 <div class="p-4 rounded-lg pg-alert pg-alert-warning">
@@ -679,8 +682,6 @@
                         <p class="text-sm">
                             {% if config.restrict_suggesting_bad_standing and membership.status == status_choices.BAD %}
                                 You are in bad standing and cannot suggest books.
-                            {% elif config.poll_suggestor_type == "admin_controlled" %}
-                                Only admins and managers can suggest books for this book poll.
                             {% elif config.poll_suggestor_type == "pick_x" %}
                                 You were not selected to suggest books for this book poll.
                             {% elif config.poll_suggestor_type == "one_per_member" %}
