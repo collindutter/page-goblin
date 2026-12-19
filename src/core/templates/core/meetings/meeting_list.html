@@ -63,6 +63,13 @@
                                             {% endfor %}
                                         </div>
                                         <button type="submit" class="pg-btn pg-btn-outline pg-btn-sm">Save rating</button>
+                                        {% if meeting.user_place_rating %}
+                                            <button type="button"
+                                                    class="pg-btn pg-btn-ghost pg-btn-sm"
+                                                    data-on:click="if (confirm('Remove your rating of this place?')) { @delete('{% url 'meeting_place_rating' book_club.id meeting.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
+                                                Remove rating
+                                            </button>
+                                        {% endif %}
                                     </div>
                                 </form>
                             {% endif %}
