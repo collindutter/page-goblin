@@ -76,6 +76,8 @@
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,3 63,35 98,37 71,59 80,95 50,76 20,95 29,59 2,37 37,35' fill='black'/%3E%3C/svg%3E");
     mask-size: 200% 100%; mask-repeat: no-repeat;
   }
+  /* Five whole-star radios, e.g. rating a meeting's place. */
+  .pg-rating-whole input.pg-mask-star-2 { width: 2.4rem; mask-size: 100% 100%; mask-position: center; }
   .pg-rating .pg-mask-half-1 { mask-position: left center; }
   .pg-rating .pg-mask-half-2 { mask-position: right center; }
   .pg-rating input.pg-mask-star-2:is(:checked, :has(~ input:checked)) { background-color: var(--pg-secondary); }
