@@ -134,6 +134,34 @@
                 </section>
             {% endif %}
         {% endif %}
+        {# Promises to finish a club's book, in clubs the viewer belongs to #}
+        {% if promises %}
+            <section class="flex flex-col gap-3 w-full max-w-xl text-left" aria-labelledby="reading-promises">
+                <h2 id="reading-promises" class="heading-subsection">Reading promises</h2>
+                <p class="text-sm pg-muted-copy">
+                    {% if is_owner %}
+                        Books you promised to finish so you could vote or suggest before rating them.
+                    {% else %}
+                        Books {{ profile_user.username }} promised to finish so they could vote or suggest before rating them.
+                    {% endif %}
+                </p>
+                <ul class="pg-list bg-base-100 rounded-box">
+                    {% for promise in promises %}
+                        <li class="gap-3 pg-list-row">
+                            <div class="flex-1 min-w-0">
+                                <a href="{% url 'book_detail' promise.book_club.id promise.book.id %}" class="font-medium break-words pg-link pg-link-hover">{{ promise.book.title }}</a>
+                                <div class="text-xs pg-muted-copy">{{ promise.book_club.name }} · {{ promise.created_at|date:"M j, Y" }}</div>
+                            </div>
+                            {% if promise.kept %}
+                                <span class="pg-badge pg-badge-success shrink-0"><i class="fa-solid fa-circle-check fa-sm"></i> Rated it</span>
+                            {% else %}
+                                <span class="pg-badge pg-badge-warning shrink-0"><i class="fa-solid fa-hourglass-half fa-sm"></i> Not rated yet</span>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
         {# Link to edit profile if viewing own page #}
         {% if user.is_authenticated and user.id == profile_user.id %}
             <a href="{% url 'account_profile' %}" class="pg-btn pg-btn-outline pg-btn-sm">

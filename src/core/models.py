@@ -6608,6 +6608,78 @@ class BookClubRating(models.Model):
                 raise ValidationError({"rating": msg})
 
 
+class CurrentBookPromiseQuerySet(models.QuerySet):
+    """Custom QuerySet for CurrentBookPromise."""
+
+    def with_kept(self) -> Self:
+        """Annotate each promise with ``kept``: whether the member has since rated the book in that club.
+
+        A row that only tracks reading progress, with no rating, doesn't count.
+
+        Returns:
+            Queryset annotated with a boolean ``kept``.
+        """
+        rated = BookClubRating.objects.filter(
+            book_club=OuterRef("book_club"),
+            book=OuterRef("book"),
+            rated_by_user=OuterRef("user"),
+            rating__isnull=False,
+        )
+        return self.annotate(kept=Exists(rated))
+
+    def visible_to(self, viewer: User) -> Self:
+        """Filter to promises made in clubs the viewer belongs to, since only the club can see them.
+
+        Args:
+            viewer: The member looking at the promises.
+
+        Returns:
+            Queryset of promises in the viewer's clubs.
+        """
+        return self.filter(book_club__memberships__user=viewer).distinct()
+
+
+class CurrentBookPromiseManager(models.Manager["CurrentBookPromise"]):
+    """Custom manager for CurrentBookPromise."""
+
+    def get_queryset(self) -> CurrentBookPromiseQuerySet:
+        """Return custom QuerySet."""
+        return CurrentBookPromiseQuerySet(self.model, using=self._db)
+
+    def for_current_books(self, book_club: BookClub) -> dict[UUID, bool]:
+        """Map each member who promised to finish the club's current book to whether they've rated it since.
+
+        Args:
+            book_club: The club whose current book to look at.
+
+        Returns:
+            ``{user_id: kept}`` for every promise on the current book; empty when there's no current book.
+        """
+        if not book_club.current_book_id:
+            return {}
+        promises = self.get_queryset().filter(book_club=book_club, book_id=book_club.current_book_id).with_kept()
+        return {promise.user_id: promise.kept for promise in promises}
+
+    def for_profile(self, profile_user: User, viewer: User) -> CurrentBookPromiseQuerySet:
+        """Get the promises a profile shows: the profile user's, in clubs the viewer belongs to, newest first.
+
+        Args:
+            profile_user: The member whose profile it is.
+            viewer: The signed-in member looking at it.
+
+        Returns:
+            Promises annotated with ``kept``.
+        """
+        return (
+            self.get_queryset()
+            .filter(user=profile_user)
+            .visible_to(viewer)
+            .with_kept()
+            .select_related("book", "book_club")
+            .order_by("-created_at")
+        )
+
+
 class CurrentBookPromise(models.Model):
     """A member's promise to finish a club's current book.
 
@@ -6633,6 +6705,8 @@ class CurrentBookPromise(models.Model):
         related_name="current_book_promises",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = CurrentBookPromiseManager()
 
     class Meta:
         """Meta options."""

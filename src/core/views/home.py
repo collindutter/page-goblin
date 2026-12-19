@@ -28,6 +28,7 @@ from core.models import (
     BookClubPoll,
     BookClubPollVote,
     BookClubRating,
+    CurrentBookPromise,
     GlobalBookRanking,
     GoblinFedBook,
     GoblinProfile,
@@ -464,6 +465,12 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
         for read in shared_reads
     )
     is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
+    # Promises to finish a club's book, shown only to members of that club
+    promises = (
+        list(CurrentBookPromise.objects.for_profile(profile_user, request.user))  # type: ignore[arg-type]
+        if request.user.is_authenticated
+        else []
+    )
     stickers = _sticker_shelf(profile_user, None if is_owner else {club.id for club in shared_clubs})
 
     back_url, back_text = resolve_profile_back_navigation(
@@ -485,6 +492,8 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
             "shared_clubs": shared_clubs,
             "shared_reads": shared_reads,
             "has_historical_ratings": has_historical_ratings,
+            "promises": promises,
+            "is_owner": is_owner,
             "stickers": stickers,
             "back_url": back_url,
             "back_text": back_text,

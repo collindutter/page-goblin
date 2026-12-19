@@ -32,6 +32,22 @@
                                 <span class="whitespace-nowrap pg-badge pg-badge-ghost pg-badge-sm">{{ member.get_status_display }}</span>
                             {% endif %}
                         {% endif %}
+                        {# Promise to finish the current book: public, so the club can hold members to it #}
+                        {% if member.current_book_promise_kept is not None %}
+                            {% if member.current_book_promise_kept %}
+                                <span class="gap-1 whitespace-nowrap pg-badge pg-badge-success pg-badge-sm"
+                                      title="Promised to finish {{ book_club.current_book.title }} and has rated it">
+                                    <i class="fa-solid fa-handshake fa-xs" aria-hidden="true"></i>
+                                    Promise kept
+                                </span>
+                            {% else %}
+                                <span class="gap-1 whitespace-nowrap pg-badge pg-badge-warning pg-badge-sm"
+                                      title="Promised to finish {{ book_club.current_book.title }}, not rated yet">
+                                    <i class="fa-solid fa-handshake fa-xs" aria-hidden="true"></i>
+                                    Promised to finish
+                                </span>
+                            {% endif %}
+                        {% endif %}
                         {# Rotation Status Badge (if rotation is enabled and active) #}
                         {% if configuration.rotation_enabled and active_rotation %}
                             {% if member.is_in_rotation %}

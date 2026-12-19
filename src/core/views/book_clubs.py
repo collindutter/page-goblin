@@ -53,6 +53,7 @@ from core.models import (
     BookClubRotation,
     BookNote,
     BookRanking,
+    CurrentBookPromise,
     Meeting,
     MeetingProposal,
     User,
@@ -98,6 +99,10 @@ def _build_full_page_context(
     members = list(BookClubMembership.objects.for_book_club(book_club))
     active_rotation = book_club.get_active_rotation()
     context["in_rotation_count"] = _add_rotation_status_to_members(members, active_rotation)
+    # Promises to finish the current book are public, so the club can see who promised and who has rated since
+    promises = CurrentBookPromise.objects.for_current_books(book_club)
+    for member in members:
+        member.current_book_promise_kept = promises.get(member.user_id)
     context["members"] = members
     context["add_member_form"] = AddMemberForm() if context.get("can_manage_members") else None
     context["status_choices"] = BookClubMembership.Status
