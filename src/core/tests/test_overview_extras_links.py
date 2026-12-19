@@ -1,4 +1,4 @@
-"""Ranking and stats on the club Overview are one line of links, shown once the club has ratings (issue #651)."""
+"""Ranking and stats on the club Overview: a slim bar shown once the club has ratings (issues #651, #706)."""
 
 import pytest
 from django.urls import reverse
@@ -12,7 +12,7 @@ def _overview_html(client, book_club) -> str:
 
 @pytest.mark.django_db
 class TestOverviewExtrasLinks:
-    """The old Personal Ranking and Club Statistics cards are now two small links."""
+    """The old Personal Ranking and Club Statistics cards are now one slim bar: a Rank button and a stats link."""
 
     def test_hidden_while_club_has_no_ratings(self, client, user, book_club):
         """A club nobody has rated a book in has nothing to rank or count, so the line is gone."""
@@ -53,3 +53,22 @@ class TestOverviewExtrasLinks:
         html = _overview_html(client, book_club)
         assert ">Personal Ranking<" not in html
         assert ">Club Statistics<" not in html
+
+    def test_rank_your_books_is_a_button(self, client, user, book_club, book):
+        """Ranking is a call to action members use, so it's a real button, filled when there's something new (#706)."""
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=4)
+        client.force_login(user)
+        html = _overview_html(client, book_club)
+        rank = html.split("data-rank-books", 1)[0].rsplit("<a ", 1)[1]
+        assert "pg-btn" in rank
+        assert "pg-btn-primary" in rank
+
+    def test_rank_button_is_outlined_with_nothing_new(
+        self, client, user, other_user, other_membership, book_club, book
+    ):
+        """With nothing waiting to be ranked, the button stays but is outlined, not filled."""
+        BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=other_user, rating=4)
+        client.force_login(user)
+        html = _overview_html(client, book_club)
+        rank = html.split("data-rank-books", 1)[0].rsplit("<a ", 1)[1]
+        assert "pg-btn-outline" in rank
