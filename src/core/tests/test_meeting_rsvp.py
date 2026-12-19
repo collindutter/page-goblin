@@ -218,7 +218,7 @@ class TestMeetingPageRSVP:
 
 @pytest.mark.django_db
 class TestMeetingsTabCard:
-    """Each upcoming meeting card opens the meeting page and keeps only RSVP and Add to Calendar."""
+    """Each upcoming meeting card opens the meeting page and keeps RSVP, Add to Calendar and a View meeting button."""
 
     @staticmethod
     def _card(content: str) -> str:
@@ -233,8 +233,16 @@ class TestMeetingsTabCard:
         assert _meeting_url(upcoming_meeting) in link[:300]
         assert upcoming_meeting.book.title in link[:400]
 
-    def test_card_keeps_rsvp_and_calendar_only(self, client, other_user, other_membership, upcoming_meeting):
-        """The card keeps the RSVP form and Add to Calendar; Details, View Book and notes buttons are gone."""
+    def test_card_has_visible_view_meeting_button(self, client, other_user, other_membership, upcoming_meeting):
+        """A visible View meeting button opens the meeting page, so the card tap isn't the only way in."""
+        client.force_login(other_user)
+        card = self._card(client.get(_club_url(upcoming_meeting.book_club)).content.decode())
+        button = card[card.index('data-testid="meeting-view-link"') - 200 :]
+        assert _meeting_url(upcoming_meeting) in button[:300]
+        assert "View meeting" in button[:400]
+
+    def test_card_keeps_only_rsvp_calendar_and_view(self, client, other_user, other_membership, upcoming_meeting):
+        """The card keeps RSVP, Add to Calendar and View meeting; Details, View Book and notes buttons are gone."""
         client.force_login(other_user)
         card = self._card(client.get(_club_url(upcoming_meeting.book_club)).content.decode())
         assert f'id="rsvp-{upcoming_meeting.id}"' in card

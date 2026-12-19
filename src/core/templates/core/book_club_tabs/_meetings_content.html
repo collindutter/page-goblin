@@ -36,6 +36,12 @@
                     {% include "core/meetings/_rsvp_form.html" with meeting=meeting book_club=book_club rsvp_from="" %}
                     <div class="justify-end pg-card-actions">
                         <c-calendar-menu :meeting="meeting" :book_club="book_club" />
+                        <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
+                           class="pg-btn pg-btn-sm pg-btn-outline"
+                           data-testid="meeting-view-link">
+                            View meeting
+                            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                        </a>
                     </div>
                 </div>
             </article>
