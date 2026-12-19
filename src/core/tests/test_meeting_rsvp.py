@@ -155,3 +155,62 @@ class TestMeetingsTabRSVP:
         assert "No one has answered yet." not in content
         summary = content[content.index("data-rsvp-summary") :]
         assert summary.index("otheruser") < summary.index("Maybe (1):") < summary.index("testuser")
+
+
+def _meeting_url(meeting) -> str:
+    return reverse("meeting_detail", kwargs={"book_club_id": meeting.book_club_id, "meeting_id": meeting.id})
+
+
+@pytest.mark.django_db
+class TestMeetingPageRSVP:
+    """Tests for the RSVP controls on a meeting's own page."""
+
+    def test_regular_member_sees_buttons_and_answers(
+        self, client, user, other_user, other_membership, upcoming_meeting
+    ):
+        """A regular member sees the three choices, their own answer pressed, and everyone's answers."""
+        MeetingRSVP.objects.set_response(upcoming_meeting, user, MeetingRSVP.Response.GOING)
+        MeetingRSVP.objects.set_response(upcoming_meeting, other_user, MeetingRSVP.Response.NOT_GOING)
+        client.force_login(other_user)
+        content = client.get(_meeting_url(upcoming_meeting)).content.decode()
+        assert _rsvp_url(upcoming_meeting) in content
+        assert 'name="from" value="meeting"' in content
+        not_going_button = content[content.index('value="not_going"') : content.index("Can't go\n")]
+        assert 'aria-pressed="true"' in not_going_button
+        assert "Going (1):" in content
+        assert "Can't go (1):" in content
+
+    def test_no_answers_yet(self, client, user, upcoming_meeting):
+        """With no answers, the page says so."""
+        client.force_login(user)
+        content = client.get(_meeting_url(upcoming_meeting)).content.decode()
+        assert "Are you going?" in content
+        assert "No one has answered yet." in content
+
+    def test_past_meeting_has_no_buttons(self, client, user, meeting):
+        """A meeting that already happened shows no RSVP buttons."""
+        client.force_login(user)
+        content = client.get(_meeting_url(meeting)).content.decode()
+        assert "Are you going?" not in content
+        assert _rsvp_url(meeting) not in content
+
+    def test_answer_from_meeting_page_returns_there(self, client, other_user, other_membership, upcoming_meeting):
+        """Answering on the meeting page saves it and sends the member back to that page."""
+        client.force_login(other_user)
+        response = client.post(_rsvp_url(upcoming_meeting), {"response": "maybe", "from": "meeting"})
+        assert response.status_code == HTTPStatus.FOUND
+        assert response.url == f"{_meeting_url(upcoming_meeting)}#rsvp-{upcoming_meeting.id}"
+        assert upcoming_meeting.rsvp_for(other_user).response == MeetingRSVP.Response.MAYBE
+
+    def test_unknown_from_goes_to_meetings_tab(self, client, user, upcoming_meeting):
+        """Any other ``from`` value falls back to the Meetings tab, so it can't redirect elsewhere."""
+        client.force_login(user)
+        response = client.post(_rsvp_url(upcoming_meeting), {"response": "going", "from": "https://evil.example"})
+        assert response.url == f"{_club_url(upcoming_meeting.book_club)}#meetings"
+
+    def test_past_meeting_from_meeting_page_returns_there(self, client, user, meeting):
+        """A late answer from the meeting page isn't saved and still returns to that page."""
+        client.force_login(user)
+        response = client.post(_rsvp_url(meeting), {"response": "going", "from": "meeting"})
+        assert response.url.startswith(_meeting_url(meeting))
+        assert not MeetingRSVP.objects.exists()
