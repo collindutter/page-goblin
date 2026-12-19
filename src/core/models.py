@@ -1719,10 +1719,12 @@ class BookClub(TimestampedModel):
 
             # Count how many of the recent books the user has rated
             book_ids = [book.id for book in recent_books]
+            # Historical ratings (added after a book closed) don't count, so they can't be used to gain eligibility
             books_rated = BookClubRating.objects.filter(
                 book_club=self,
                 book_id__in=book_ids,
                 rated_by_user=user,
+                is_historical=False,
             ).count()
 
             if books_rated >= required_books:
@@ -1767,8 +1769,9 @@ class BookClub(TimestampedModel):
 
             # Count rated books
             book_ids = [book.id for book in recent_books]
+            # Historical ratings (added after a book closed) don't count, so they can't be used to gain eligibility
             books_rated = BookClubRating.objects.filter(
-                book_club=self, book_id__in=book_ids, rated_by_user=user
+                book_club=self, book_id__in=book_ids, rated_by_user=user, is_historical=False
             ).count()
 
             if books_rated >= required_books:
@@ -1869,10 +1872,12 @@ class BookClub(TimestampedModel):
 
             # Count how many of the recent books the user has rated
             book_ids = [book.id for book in recent_books]
+            # Historical ratings (added after a book closed) don't count, so they can't be used to gain eligibility
             books_rated = BookClubRating.objects.filter(
                 book_club=self,
                 book_id__in=book_ids,
                 rated_by_user=user,
+                is_historical=False,
             ).count()
 
             if books_rated >= required_books:
@@ -1919,8 +1924,9 @@ class BookClub(TimestampedModel):
 
             # Count rated books
             book_ids = [book.id for book in recent_books]
+            # Historical ratings (added after a book closed) don't count, so they can't be used to gain eligibility
             books_rated = BookClubRating.objects.filter(
-                book_club=self, book_id__in=book_ids, rated_by_user=user
+                book_club=self, book_id__in=book_ids, rated_by_user=user, is_historical=False
             ).count()
 
             if books_rated >= required_books:

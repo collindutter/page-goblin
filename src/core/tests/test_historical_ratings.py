@@ -197,3 +197,59 @@ class TestHistoricalRatingDisplay:
         entry = next(e for e in book_club.get_reading_history() if e["book"] == closed_book)
 
         assert entry["ratings"][0]["is_historical"] is True
+
+
+class TestHistoricalRatingsAndXOfYPermissions:
+    """Historical ratings don't count toward "rated X of the last Y books" rules for voting or suggesting."""
+
+    @pytest.fixture
+    def club_with_past_books(self, book_club, book, second_book, user):
+        """Two past books and a current one; user rated the current book in its window."""
+        current = Book.objects.create(title="Current Book", author="Author")
+        for past in (book, second_book):
+            book_club.set_current_book(book=past, set_by_user=user)
+            book_club.clear_current_book(cleared_by_user=user)
+        book_club.set_current_book(book=current, set_by_user=user)
+        BookClubRating.objects.create(book_club=book_club, book=current, rated_by_user=user, rating=5)
+        return book_club
+
+    @staticmethod
+    def _configure(book_club: BookClub, check: str, permission_type: str) -> None:
+        config = book_club.get_configuration()
+        assert config is not None
+        setattr(config, f"{check}_permission_type", permission_type)
+        setattr(config, f"{check}_permission_x", 2)
+        setattr(config, f"{check}_permission_y", 3)
+        config.save()
+
+    @pytest.mark.parametrize(
+        ("check", "permission_type"),
+        [
+            ("voting", "read_x_of_y"),
+            ("voting", "current_and_x_of_y"),
+            ("suggestor", "read_x_of_y"),
+            ("suggestor", "current_and_x_of_y"),
+        ],
+    )
+    @pytest.mark.parametrize("is_historical", [True, False])
+    def test_only_window_ratings_count(
+        self,
+        club_with_past_books,
+        book,
+        user,
+        check,
+        permission_type,
+        is_historical,
+    ):
+        """A late rating of a past book does not satisfy X of Y; the same rating made in its window does."""
+        self._configure(club_with_past_books, check, permission_type)
+        BookClubRating.objects.create(
+            book_club=club_with_past_books, book=book, rated_by_user=user, rating=4, is_historical=is_historical
+        )
+
+        method = club_with_past_books.can_user_vote if check == "voting" else club_with_past_books.can_user_suggest
+        allowed, reason = method(user)
+
+        assert allowed is (not is_historical)
+        if is_historical:
+            assert "you've rated 1" in reason.lower()
