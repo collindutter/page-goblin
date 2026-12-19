@@ -6392,6 +6392,9 @@ class MeetingRSVPManager(models.Manager["MeetingRSVP"]):
     def set_response(self, meeting: Meeting, user: User, response: str) -> MeetingRSVP:
         """Record a member's RSVP for a meeting, replacing any earlier answer.
 
+        When the answer is new or different, the meeting's organizer (the member leading it)
+        is notified, unless they are the one answering.
+
         Args:
             meeting: The meeting being answered.
             user: The member answering.
@@ -6406,7 +6409,10 @@ class MeetingRSVPManager(models.Manager["MeetingRSVP"]):
         if response not in MeetingRSVP.Response.values:
             msg = f"Invalid RSVP response: {response}"
             raise ValueError(msg)
+        previous = self.filter(meeting=meeting, user=user).values_list("response", flat=True).first()
         rsvp, _ = self.update_or_create(meeting=meeting, user=user, defaults={"response": response})
+        if previous != response:
+            rsvp.notify_organizer(changed=previous is not None)
         return rsvp
 
 
@@ -6447,6 +6453,26 @@ class MeetingRSVP(TimestampedModel):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.user.username} - {self.get_response_display()} for {self.meeting}"
+
+    def notify_organizer(self, *, changed: bool) -> None:
+        """Send the meeting's organizer a notification about this answer.
+
+        Nothing is sent when the organizer answers their own meeting or has left the club.
+
+        Args:
+            changed: True when this replaces a different earlier answer.
+        """
+        organizer = self.meeting.in_charge_user
+        if organizer.pk == self.user_id or not self.meeting.book_club.is_member(organizer):
+            return
+        transaction.on_commit(
+            partial(
+                notify_user,
+                organizer,
+                NotificationType.MEETING_RSVP,
+                {"rsvp": self, "meeting": self.meeting, "book_club": self.meeting.book_club, "changed": changed},
+            )
+        )
 
 
 class PromisedVote(NamedTuple):
