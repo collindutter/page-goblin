@@ -148,6 +148,10 @@ class User(AbstractUser):
         default=True,
         help_text="Send a push notification when the user earns a sticker",
     )
+    notify_meeting_rsvp = models.BooleanField(
+        default=True,
+        help_text="Send a push notification when someone RSVPs to a meeting the user leads",
+    )
 
     def get_profile_picture_url(self) -> str | None:
         """Get the URL for the user's profile picture.
@@ -6550,13 +6554,16 @@ class MeetingRSVP(TimestampedModel):
     def notify_organizer(self, *, changed: bool) -> None:
         """Send the meeting's organizer a notification about this answer.
 
-        Nothing is sent when the organizer answers their own meeting or has left the club.
+        Nothing is sent when the organizer answers their own meeting, has left the club, or has turned
+        RSVP notifications off in Notification Settings.
 
         Args:
             changed: True when this replaces a different earlier answer.
         """
         organizer = self.meeting.in_charge_user
-        if organizer.pk == self.user_id or not self.meeting.book_club.is_member(organizer):
+        if not organizer.notify_meeting_rsvp or organizer.pk == self.user_id:
+            return
+        if not self.meeting.book_club.is_member(organizer):
             return
         transaction.on_commit(
             partial(

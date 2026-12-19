@@ -107,3 +107,46 @@ class TestMeetingRSVPOrganizerNotification:
         assert message.title == f"RSVP - {upcoming_meeting.book_club.name}"
         assert message.body.startswith(phrase)
         assert message.url == f"/book-clubs/{upcoming_meeting.book_club_id}/#meetings"
+
+
+@pytest.mark.django_db
+class TestMeetingRSVPNotificationToggle:
+    """Organizers can turn RSVP notifications off in Notification Settings."""
+
+    @pytest.fixture
+    def notify(self):
+        """Patch out sending so tests can see who would be notified."""
+        with mock.patch("core.models.notify_user") as notify:
+            yield notify
+
+    def _rsvp_calls(self, notify: mock.MagicMock) -> list:
+        return [c for c in notify.call_args_list if c.args[1] == NotificationType.MEETING_RSVP]
+
+    def test_on_by_default(self, user):
+        """Existing and new members get RSVP notifications unless they turn them off."""
+        assert user.notify_meeting_rsvp is True
+
+    def test_turned_off_sends_nothing(
+        self, notify, django_capture_on_commit_callbacks, user, upcoming_meeting, other_user, other_membership
+    ):
+        """An organizer who turned RSVP notifications off isn't notified."""
+        user.notify_meeting_rsvp = False
+        user.save(update_fields=["notify_meeting_rsvp"])
+        with django_capture_on_commit_callbacks(execute=True):
+            MeetingRSVP.objects.set_response(upcoming_meeting, other_user, "going")
+        assert self._rsvp_calls(notify) == []
+
+    def test_settings_page_shows_and_saves_toggle(self, client, user):
+        """The Notification Settings page has the switch, and saving it turns it off and on again."""
+        client.force_login(user)
+        url = reverse("account_notifications")
+        content = client.get(url).content.decode()
+        assert 'name="notify_meeting_rsvp"' in content
+        assert "Meeting RSVPs" in content
+        client.post(url, {"notify_sticker_awarded": "on"})
+        user.refresh_from_db()
+        assert user.notify_meeting_rsvp is False
+        assert user.notify_sticker_awarded is True
+        client.post(url, {"notify_sticker_awarded": "on", "notify_meeting_rsvp": "on"})
+        user.refresh_from_db()
+        assert user.notify_meeting_rsvp is True
