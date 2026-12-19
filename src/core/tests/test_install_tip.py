@@ -143,27 +143,40 @@ class TestInstallAppSteps:
 
 
 @pytest.mark.django_db
-class TestNotificationSettingsInstallNotice:
-    """The Install App First notice on notification settings names the right Safari button."""
+class TestNotificationSettingsInstallSteps:
+    """Before the app is installed, notification settings send people to the install steps.
+
+    The page shows one line and a "Get notifications" button that opens the Add to Home
+    Screen steps, which name the right Safari button.
+    """
 
     @staticmethod
-    def _notice(client, user, user_agent) -> str:
+    def _page(client, user, user_agent) -> str:
         client.force_login(user)
-        html = client.get(reverse("account_notifications"), HTTP_USER_AGENT=user_agent).content.decode()
-        start = html.index('id="push-ios-notice"')
-        return html[start : html.index("</p>", html.index("Install App First", start) + 30)]
+        return client.get(reverse("account_notifications"), HTTP_USER_AGENT=user_agent).content.decode()
 
-    def test_safari_26_says_three_dots(self, client, user):
-        """Safari 26 points at the three dots next to the address bar."""
-        notice = self._notice(client, user, SAFARI_26)
-        assert "Tap the three dots" in notice
-        assert MORE_ICON in notice
-        assert "Tap the Share button" not in notice
+    @staticmethod
+    def _install_steps(html: str) -> str:
+        start = html.index('id="pwa-ios-modal"')
+        return html[start : html.index("</dialog>", start)]
+
+    def test_line_and_button_point_to_install(self, client, user):
+        """The notice is one line, and the button opens the install steps."""
+        html = self._page(client, user, SAFARI_18)
+        assert "Notifications work once Page Goblin is on your Home Screen." in html
+        assert "btnText.textContent = 'Get notifications'" in html
+        assert "handlePWAInstall()" in html
+
+    def test_safari_26_steps_say_three_dots(self, client, user):
+        """Safari 26 users get steps that start at the three dots."""
+        steps = self._install_steps(self._page(client, user, SAFARI_26))
+        assert "Tap the three dots, then Share" in steps
+        assert MORE_ICON in steps
 
     @pytest.mark.parametrize("user_agent", [SAFARI_18, CHROME_IOS])
-    def test_others_keep_share_button(self, client, user, user_agent):
-        """Older Safari and other browsers keep the Share button wording."""
-        notice = self._notice(client, user, user_agent)
-        assert "Tap the Share button" in notice
-        assert SHARE_ICON in notice
-        assert "three dots" not in notice
+    def test_others_steps_keep_share_button(self, client, user, user_agent):
+        """Older Safari and other iOS browsers keep the Share button step."""
+        steps = self._install_steps(self._page(client, user, user_agent))
+        assert "Tap the Share button" in steps
+        assert SHARE_ICON in steps
+        assert "three dots" not in steps
