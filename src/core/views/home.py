@@ -33,6 +33,7 @@ from core.models import (
     GlobalBookRanking,
     GoblinFedBook,
     GoblinProfile,
+    Meeting,
     MeetingAvailability,
     MeetingProposal,
     User,
@@ -227,9 +228,13 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
     for club in unrated_current_books:
         club_actions[club.id]["unrated_books"].append(club)
 
+    # Each club's next meeting, with the user's own RSVP, for the card's "Next meeting" line
+    next_meetings = Meeting.objects.next_by_club(user_club_ids, request.user)  # type: ignore[arg-type]
+
     # Attach action items to each club for easier template access
     user_clubs_with_actions = []
     for club in user_clubs:
+        club.next_meeting = next_meetings.get(club.id)
         club.action_items = club_actions.get(club.id, {"polls": [], "proposals": [], "unrated_books": []})
         # Calculate total actions count for easy access in template
         club.total_actions = (

@@ -1568,9 +1568,20 @@ def _handle_bylaws_form_submission(request: HttpRequest, book_club: BookClub) ->
 
     if bylaws_form.is_valid():
         new_bylaws = bylaws_form.cleaned_data["bylaws"]
-        if new_bylaws != book_club.bylaws:
+        old_bylaws = book_club.bylaws
+        if new_bylaws != old_bylaws:
             book_club.bylaws = new_bylaws
             book_club.save(update_fields=["bylaws", "updated_at"])
+
+            # Log activity so members can see when the rules change
+            if not new_bylaws:
+                verb = "removed the club bylaws"
+            elif not old_bylaws:
+                verb = "added club bylaws"
+            else:
+                verb = "updated the club bylaws"
+            action.send(request.user, verb=verb, action_object=book_club)  # type: ignore[arg-type]
+
             messages.success(request, "Bylaws updated!" if new_bylaws else "Bylaws removed.")
         else:
             messages.info(request, "No changes made to bylaws.")

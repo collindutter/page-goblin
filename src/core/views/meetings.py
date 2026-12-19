@@ -257,9 +257,14 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
     DELETE: Deletes the meeting (managers only).
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    meeting = get_object_or_404(
+        Meeting.objects.select_related("book", "in_charge_user").prefetch_related("rsvps__user"),
+        id=meeting_id,
+        book_club=book_club,
+    )
     membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
     can_manage = membership.is_admin or membership.is_manager
+    meeting.my_rsvp = meeting.rsvp_for(membership.user)  # type: ignore[attr-defined]
 
     if request.method == "DELETE":
         if not can_manage:
@@ -327,6 +332,9 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
             "form": form,
             "can_manage": can_manage,
             "my_book_note": BookNote.objects.note_for(book_club, meeting.book, membership.user),
+            "place_summary": MeetingPlaceRating.objects.summaries_for_meetings(
+                book_club, membership.user, [meeting]
+            ).get(meeting.pk),
         },
     )
 
@@ -337,7 +345,8 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
 def meeting_rsvp_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
     """Record the current member's RSVP (going, maybe, can't go) for an upcoming meeting.
 
-    POST: Saves the answer from the ``response`` field and redirects back to the Meetings tab.
+    POST: Saves the answer from the ``response`` field and redirects back to where it was given:
+    the meeting's own page when ``from`` is "meeting", otherwise the Meetings tab.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
@@ -351,6 +360,9 @@ def meeting_rsvp_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID
     else:
         MeetingRSVP.objects.set_response(meeting, membership.user, response)
 
+    if request.POST.get("from") == "meeting":
+        meeting_url = reverse("meeting_detail", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
+        return redirect(f"{meeting_url}#rsvp-{meeting.id}")
     return redirect(f"{reverse('book_club_detail', kwargs={'book_club_id': book_club.id})}#meetings")
 
 

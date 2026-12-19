@@ -14,9 +14,11 @@ from django.utils import timezone
 from core.models import (
     Book,
     BookClubConfiguration,
+    BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
     BookClubPollVote,
+    BookClubRating,
     Meeting,
     MeetingAvailability,
     MeetingProposal,
@@ -932,3 +934,55 @@ class TestMeetingReminderMessageContent:
         with patch("core.notifications.messages.timezone.now", return_value=self.FROZEN_NOW):
             msg = get_message(NotificationType.RATE_BOOK_BEFORE_MEETING, {"meeting": meeting, "book_club": book_club})
         assert "tomorrow's meeting" in msg.body
+
+
+class TestPollReminderForMembersWhoCanPromise:
+    """The poll closing-soon reminder reaches members who can vote by promising to finish the current book."""
+
+    @pytest.fixture
+    def still_reading(self, book_club, user, other_membership, second_book):
+        """Club whose rule is "rate the current book before voting", with other_user still reading it."""
+        book_club.set_current_book(book=second_book, set_by_user=user)
+        config = book_club.get_configuration()
+        config.voting_permission_type = BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK
+        config.save()
+        BookClubRating.objects.create(book_club=book_club, book=second_book, rated_by_user=user, rating=4)
+        return book_club
+
+    def notified(self) -> list:
+        """Run the reminders and return who was sent POLL_CLOSING_SOON."""
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+        return [c[0][0] for c in mock_notify.call_args_list if c[0][1] == NotificationType.POLL_CLOSING_SOON]
+
+    @pytest.mark.django_db
+    def test_member_still_reading_gets_reminder(self, still_reading, active_poll_closing_soon, user, other_user):
+        """A member who hasn't rated the current book can vote by promising, so they're reminded."""
+        assert not still_reading.can_user_vote(other_user)[0]
+
+        assert sorted(u.username for u in self.notified()) == sorted([user.username, other_user.username])
+
+    @pytest.mark.django_db
+    def test_member_promise_cannot_help_is_skipped(self, still_reading, active_poll_closing_soon, user, other_user):
+        """When a promise wouldn't let the member vote (here, bad standing), they still get no reminder."""
+        config = still_reading.get_configuration()
+        config.restrict_voting_bad_standing = True
+        config.save()
+        membership = still_reading.memberships.get(user=other_user)
+        membership.status = BookClubMembership.Status.BAD
+        membership.save()
+
+        assert self.notified() == [user]
+
+    @pytest.mark.django_db
+    def test_member_who_voted_on_a_promise_is_not_reminded(
+        self, still_reading, active_poll_closing_soon, user, other_user
+    ):
+        """Once they've voted on a promise, they're a voter like any other."""
+        still_reading.promise_to_finish_current_book(other_user)
+        option = active_poll_closing_soon.options.first()
+        BookClubPollVote.objects.create_vote(
+            poll=active_poll_closing_soon, user=other_user, option_ranks={option.id: 1}
+        )
+
+        assert self.notified() == [user]

@@ -19,6 +19,26 @@
             {% else %}
                 <p class="pg-club-empty">No book selected yet</p>
             {% endif %}
+            {% with meeting=book_club.next_meeting %}
+                {% if meeting %}
+                    <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
+                       class="pg-club-meeting"
+                       data-testid="club-next-meeting">
+                        <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                        <span>Next meeting: {{ meeting.meeting_at|date:"D M j" }} ·
+                            {% if meeting.my_rsvp.response == "going" %}
+                                You're going
+                            {% elif meeting.my_rsvp.response == "maybe" %}
+                                You might go
+                            {% elif meeting.my_rsvp.response == "not_going" %}
+                                You can't go
+                            {% else %}
+                                Are you going?
+                            {% endif %}
+                        </span>
+                    </a>
+                {% endif %}
+            {% endwith %}
         </div>
         <a href="{% url 'book_club_detail' book_club.id %}" class="pg-club-card-link">View Club <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
     </article>

@@ -37,11 +37,13 @@ from core.recommendation_management import RecommendationManagementMixin
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 from core.services.wrapped import ClubWrapped, build_club_wrapped
 from core.stickers import FIRST_RATING, STICKER_CHOICES, STREAK_TIERS, StickerDefinition, get_sticker, streak_slug
+from core.utils import render_markdown
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
     from django.http import HttpRequest
+    from django.utils.safestring import SafeString
 
 logger = logging.getLogger(__name__)
 
@@ -152,6 +154,10 @@ class User(AbstractUser):
     notify_sticker_awarded = models.BooleanField(
         default=True,
         help_text="Send a push notification when the user earns a sticker",
+    )
+    notify_meeting_rsvp = models.BooleanField(
+        default=True,
+        help_text="Send a push notification when someone RSVPs to a meeting the user leads",
     )
 
     class RatingScalePreference(models.TextChoices):
@@ -660,6 +666,11 @@ class BookClub(TimestampedModel):
         except BookClubMembership.DoesNotExist:
             return None
 
+    @property
+    def bylaws_html(self) -> SafeString:
+        """Return the bylaws rendered from Markdown as sanitized HTML for templates."""
+        return render_markdown(self.bylaws)
+
     def get_management_context(self, actor: User) -> dict[str, object]:
         """Expose only this authenticated member's club context to tool adapters."""
         current_actor = User.objects.filter(pk=actor.pk, is_active=True, is_demo=False).first()
@@ -675,6 +686,7 @@ class BookClub(TimestampedModel):
             "club": club.name,
             "current_book": {"id": str(book.pk), "title": book.title, "author": book.author} if book else None,
             "can_manage": bool(membership and (membership.is_admin or membership.is_manager)),
+            "bylaws": club.bylaws,
         }
 
     def get_members_data(self) -> list[dict]:
@@ -5765,6 +5777,29 @@ RATE_PLACE_REMINDER_TIME = time(10, 0)
 class MeetingManager(MeetingManagementMixin, models.Manager["Meeting"]):
     """Custom manager for Meeting."""
 
+    def next_by_club(self, club_ids: Iterable[UUID], user: User) -> dict[UUID, Meeting]:
+        """Find each club's next upcoming meeting, with the user's own RSVP attached.
+
+        Args:
+            club_ids: The clubs to look in.
+            user: The member whose answer to attach as ``my_rsvp`` (None if they haven't answered).
+
+        Returns:
+            Club id to its soonest upcoming meeting. Clubs with no upcoming meeting are left out.
+        """
+        meetings = (
+            self.get_queryset()
+            .filter(book_club_id__in=list(club_ids))
+            .upcoming()
+            .prefetch_related(models.Prefetch("rsvps", queryset=MeetingRSVP.objects.filter(user=user)))
+        )
+        next_meetings: dict[UUID, Meeting] = {}
+        for meeting in meetings:
+            if meeting.book_club_id not in next_meetings:
+                meeting.my_rsvp = meeting.rsvp_for(user)  # type: ignore[attr-defined]
+                next_meetings[meeting.book_club_id] = meeting
+        return next_meetings
+
     def get_queryset(self) -> MeetingQuerySet:
         """Return custom QuerySet."""
         return MeetingQuerySet(self.model, using=self._db)
@@ -5920,6 +5955,19 @@ class ClubPlace(NamedTuple):
     your_rating: float | None
 
 
+class MeetingPlaceSummary(NamedTuple):
+    """Place ratings to show alongside one past meeting.
+
+    ``your_rating`` is the viewing member's own stars for this meeting. The club figures
+    cover every meeting held at the same place and follow the same privacy rule as
+    ``club_places``: they are ``None`` until enough different members have rated it.
+    """
+
+    your_rating: int | None
+    club_average: float | None
+    club_rater_count: int | None
+
+
 def _place_key(location: str) -> str:
     """Group locations typed with different spacing or capitals as one place."""
     return " ".join(location.split()).casefold()
@@ -5988,6 +6036,37 @@ class MeetingPlaceRatingManager(models.Manager["MeetingPlaceRating"]):
             places,
             key=lambda place: (place.club_average is None, -(place.club_average or 0), place.name.casefold()),
         )
+
+    def summaries_for_meetings(
+        self, book_club: BookClub, user: User, meetings: Iterable[Meeting]
+    ) -> dict[UUID, MeetingPlaceSummary]:
+        """Map each rateable meeting's id to its place summary for one member.
+
+        Meetings that can't be rated (upcoming, or no location) are left out.
+
+        Args:
+            book_club: The club the meetings belong to.
+            user: The viewing member.
+            meetings: Meetings to summarize.
+
+        Returns:
+            Dict of meeting id to that meeting's place summary.
+        """
+        rateable = [meeting for meeting in meetings if meeting.can_rate_place]
+        if not rateable:
+            return {}
+        places = {_place_key(place.name): place for place in self.club_places(book_club, user)}
+        own = self.ratings_by_meeting(user, rateable)
+        summaries = {}
+        for meeting in rateable:
+            place = places.get(_place_key(meeting.meeting_location))
+            has_average = place is not None and place.club_average is not None
+            summaries[meeting.pk] = MeetingPlaceSummary(
+                your_rating=own.get(meeting.pk),
+                club_average=place.club_average if has_average and place else None,
+                club_rater_count=place.rater_count if has_average and place else None,
+            )
+        return summaries
 
 
 class MeetingPlaceRating(TimestampedModel):
@@ -6545,6 +6624,9 @@ class MeetingRSVPManager(models.Manager["MeetingRSVP"]):
     def set_response(self, meeting: Meeting, user: User, response: str) -> MeetingRSVP:
         """Record a member's RSVP for a meeting, replacing any earlier answer.
 
+        When the answer is new or different, the meeting's organizer (the member leading it)
+        is notified, unless they are the one answering.
+
         Args:
             meeting: The meeting being answered.
             user: The member answering.
@@ -6559,7 +6641,10 @@ class MeetingRSVPManager(models.Manager["MeetingRSVP"]):
         if response not in MeetingRSVP.Response.values:
             msg = f"Invalid RSVP response: {response}"
             raise ValueError(msg)
+        previous = self.filter(meeting=meeting, user=user).values_list("response", flat=True).first()
         rsvp, _ = self.update_or_create(meeting=meeting, user=user, defaults={"response": response})
+        if previous != response:
+            rsvp.notify_organizer(changed=previous is not None)
         return rsvp
 
 
@@ -6600,6 +6685,29 @@ class MeetingRSVP(TimestampedModel):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.user.username} - {self.get_response_display()} for {self.meeting}"
+
+    def notify_organizer(self, *, changed: bool) -> None:
+        """Send the meeting's organizer a notification about this answer.
+
+        Nothing is sent when the organizer answers their own meeting, has left the club, or has turned
+        RSVP notifications off in Notification Settings.
+
+        Args:
+            changed: True when this replaces a different earlier answer.
+        """
+        organizer = self.meeting.in_charge_user
+        if not organizer.notify_meeting_rsvp or organizer.pk == self.user_id:
+            return
+        if not self.meeting.book_club.is_member(organizer):
+            return
+        transaction.on_commit(
+            partial(
+                notify_user,
+                organizer,
+                NotificationType.MEETING_RSVP,
+                {"rsvp": self, "meeting": self.meeting, "book_club": self.meeting.book_club, "changed": changed},
+            )
+        )
 
 
 class PromisedVote(NamedTuple):

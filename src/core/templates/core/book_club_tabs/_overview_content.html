@@ -142,8 +142,24 @@
                     <h2 id="bylaws-heading" class="heading-subsection">Bylaws</h2>
                     <i class="opacity-50 transition-transform fa-solid fa-chevron-down fa-sm group-open:rotate-180" aria-hidden="true"></i>
                 </summary>
-                <div class="pt-0 break-words pg-card-body">{{ book_club.bylaws|linebreaks }}</div>
+                <div class="pt-0 break-words pg-card-body">
+                    <div class="pg-markdown">{{ book_club.bylaws_html }}</div>
+                </div>
             </details>
+        </section>
+    {% elif can_manage_club_settings %}
+        {# Only admins see this: a nudge to write bylaws, since members would see nothing #}
+        <section id="club-bylaws-hint"
+                 aria-labelledby="bylaws-hint-heading"
+                 class="shadow-sm pg-card pg-card-border bg-base-100">
+            <div class="flex flex-col gap-2 pg-card-body">
+                <h2 id="bylaws-hint-heading" class="heading-subsection">Bylaws</h2>
+                <p class="text-sm opacity-70">Your club has no bylaws yet. Write down your house rules and members will see them here.</p>
+                <div>
+                    <a href="{% url 'book_club_config' book_club.id %}#bylaws-form"
+                       class="pg-btn pg-btn-outline pg-btn-sm">Add Bylaws</a>
+                </div>
+            </div>
         </section>
     {% endif %}
 </div>

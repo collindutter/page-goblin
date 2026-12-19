@@ -2,7 +2,8 @@
 
 This command checks for events that need reminder notifications:
 - Poll suggestion windows closing within 2 hours (notify eligible suggesters who haven't suggested)
-- Polls closing within 2 hours (notify eligible voters who haven't voted)
+- Polls closing within 2 hours (notify eligible voters who haven't voted, including members who can vote by
+  promising to finish the current book)
 - Meeting proposals closing within 2 hours (notify non-responders)
 - Meetings occurring within 1 day (notify all members)
 - The morning after a meeting (ask members who haven't rated where it was held)
@@ -195,9 +196,9 @@ class Command(BaseCommand):
             non_voters = poll.book_club.members.exclude(id__in=voters)
 
             for member in non_voters:
-                # Check if user is eligible to vote
+                # Remind members who can vote, including those who can vote by promising to finish the current book
                 can_vote, _ = poll.book_club.can_user_vote(member)
-                if not can_vote:
+                if not can_vote and not poll.book_club.can_user_vote_with_promise(member):
                     continue
 
                 # Check if already notified

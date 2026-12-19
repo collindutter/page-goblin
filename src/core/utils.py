@@ -6,10 +6,14 @@ import io
 import logging
 from typing import TYPE_CHECKING
 
+import markdown
+import nh3
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import InMemoryUploadedFile
 from django.core.mail import EmailMultiAlternatives
+from django.utils.safestring import SafeString, mark_safe
+from markdown.extensions import Extension
 from PIL import Image, ImageOps
 
 if TYPE_CHECKING:
@@ -246,3 +250,62 @@ User Profile: {settings.SITE_URL}/admin/core/user/{feedback.user.id}/change/
         return False
     else:
         return True
+
+
+# Markdown that admins may use in club text: paragraphs, emphasis, lists, quotes, code and links.
+# Headings come out as small bold lines inside a card (styled by .pg-markdown), never page titles.
+MARKDOWN_TAGS = {
+    "a",
+    "blockquote",
+    "br",
+    "code",
+    "em",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "hr",
+    "li",
+    "ol",
+    "p",
+    "pre",
+    "strong",
+    "ul",
+}
+MARKDOWN_ATTRIBUTES = {"a": {"href", "title"}}
+MARKDOWN_URL_SCHEMES = {"http", "https", "mailto"}
+
+
+class _EscapeHtmlExtension(Extension):
+    """Treat typed HTML as text, as it was before Markdown, so "<3" or "<your name>" stay visible."""
+
+    def extendMarkdown(self, md: markdown.Markdown) -> None:  # noqa: N802 - Python-Markdown's API name
+        """Turn off Markdown's raw HTML block and inline handling."""
+        md.preprocessors.deregister("html_block")
+        md.inlinePatterns.deregister("html")
+
+
+def render_markdown(text: str) -> SafeString:
+    """Render Markdown typed by a user as HTML that is safe to put in a page.
+
+    Single line breaks are kept, so plain text written before Markdown support looks the
+    same as it did with Django's linebreaks filter. Typed HTML shows as text, images are
+    dropped, and links get rel="noopener noreferrer nofollow".
+
+    Args:
+        text: The Markdown source.
+
+    Returns:
+        Sanitized HTML, marked safe for templates.
+    """
+    html = markdown.markdown(text, extensions=["nl2br", "sane_lists", _EscapeHtmlExtension()], output_format="html")
+    cleaned = nh3.clean(
+        html,
+        tags=MARKDOWN_TAGS,
+        attributes=MARKDOWN_ATTRIBUTES,
+        url_schemes=MARKDOWN_URL_SCHEMES,
+        link_rel="noopener noreferrer nofollow",
+    )
+    return mark_safe(cleaned)  # noqa: S308 - nh3 has removed everything but the allowed tags

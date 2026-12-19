@@ -284,6 +284,7 @@ class BookClubBylawsForm(forms.Form):
                 "placeholder": "e.g. Finish the book before the meeting. No spoilers in the group chat.",
             }
         ),
+        help_text="You can use Markdown: **bold**, *italics*, lists starting with - or 1., and [links](https://…).",
     )
 
     def clean_bylaws(self) -> str:
@@ -2129,7 +2130,13 @@ class NotificationPreferencesForm(forms.ModelForm):
         """Meta options."""
 
         model = User
-        fields: ClassVar = ["notify_sticker_awarded"]
-        labels: ClassVar = {"notify_sticker_awarded": "Stickers"}
-        help_texts: ClassVar = {"notify_sticker_awarded": "Tell me when I earn a sticker in one of my clubs."}
-        widgets: ClassVar = {"notify_sticker_awarded": forms.CheckboxInput(attrs={"class": "pg-toggle"})}
+        fields: ClassVar = ["notify_sticker_awarded", "notify_meeting_rsvp"]
+        labels: ClassVar = {"notify_sticker_awarded": "Stickers", "notify_meeting_rsvp": "Meeting RSVPs"}
+        help_texts: ClassVar = {
+            "notify_sticker_awarded": "Tell me when I earn a sticker in one of my clubs.",
+            "notify_meeting_rsvp": "Tell me when someone says they're going, might go or can't go to a meeting I lead.",
+        }
+        widgets: ClassVar = {
+            "notify_sticker_awarded": forms.CheckboxInput(attrs={"class": "pg-toggle"}),
+            "notify_meeting_rsvp": forms.CheckboxInput(attrs={"class": "pg-toggle"}),
+        }

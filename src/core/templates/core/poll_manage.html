@@ -103,6 +103,7 @@
                     {{ option_form.page_count }}
                     {{ option_form.first_publish_year }}
                     </c-book-search>
+                    {% if config.allow_suggestion_notes %}{{ option_form.note.as_field_group }}{% endif %}
                     <div class="pg-form-actions">
                         <button type="submit" class="pg-btn pg-btn-primary">Add Book</button>
                     </div>
