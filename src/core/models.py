@@ -8,11 +8,11 @@ import secrets
 import urllib.parse
 import uuid
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Self
 from uuid import UUID
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from actstream import action
 from actstream.models import Action
@@ -5645,6 +5645,10 @@ class MeetingQuerySet(models.QuerySet):
         return self.filter(meeting_at__gte=timezone.now()).order_by("meeting_at")
 
 
+# Members are asked to rate a meeting's place at this local time the day after the meeting.
+RATE_PLACE_REMINDER_TIME = time(10, 0)
+
+
 class MeetingManager(MeetingManagementMixin, models.Manager["Meeting"]):
     """Custom manager for Meeting."""
 
@@ -5765,6 +5769,19 @@ class Meeting(models.Model):
     def is_past(self) -> bool:
         """Whether the meeting time has already passed."""
         return self.meeting_at < timezone.now()
+
+    @property
+    def rate_place_reminder_at(self) -> datetime:
+        """When to ask members to rate this meeting's place: 10 AM the next day, in the meeting's timezone.
+
+        Unknown or empty timezones fall back to UTC.
+        """
+        try:
+            zone = ZoneInfo(self.timezone)
+        except ZoneInfoNotFoundError, ValueError:
+            zone = ZoneInfo("UTC")
+        next_day = self.meeting_at.astimezone(zone).date() + timedelta(days=1)
+        return datetime.combine(next_day, RATE_PLACE_REMINDER_TIME, tzinfo=zone)
 
     @property
     def can_rate_place(self) -> bool:
