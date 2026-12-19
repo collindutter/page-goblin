@@ -39,6 +39,7 @@ from core.models import (
     Book,
     BookClub,
     BookClubMembership,
+    BookNote,
     Meeting,
     MeetingAvailability,
     MeetingPlaceRating,
@@ -315,6 +316,7 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
             "meeting": meeting,
             "form": form,
             "can_manage": can_manage,
+            "my_book_note": BookNote.objects.note_for(book_club, meeting.book, membership.user),
         },
     )
 

@@ -19,6 +19,27 @@
         </div>
     </div>
 
+    {# The member's own private notes live on the book; this shows them read-only with a link there #}
+    <div class="flex flex-col gap-3" id="my-notes">
+        <div class="flex flex-col gap-1">
+            <h2 class="heading-section">My Notes</h2>
+            <p class="text-sm text-muted">
+                <i class="fa-solid fa-lock fa-sm" aria-hidden="true"></i>
+                Only you can see these. They're saved on {{ meeting.book.title }}.
+            </p>
+        </div>
+        {% if my_book_note %}
+            <div class="text-sm whitespace-pre-line pg-card pg-card-border bg-base-100"><div class="pg-card-body">{{ my_book_note.body }}</div></div>
+        {% endif %}
+        <div class="flex justify-end">
+            <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meetings#my-notes"
+               class="pg-btn pg-btn-outline pg-btn-sm">
+                <i class="fa-solid fa-pen-to-square fa-sm" aria-hidden="true"></i>
+                {% if my_book_note %}Edit notes{% else %}Add notes{% endif %}
+            </a>
+        </div>
+    </div>
+
     {% if can_manage %}
         {# Edit Form Section #}
         <div class="flex flex-col gap-3">

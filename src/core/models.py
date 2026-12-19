@@ -5845,6 +5845,121 @@ class MeetingPlaceRating(TimestampedModel):
         return f"{self.user} rated {self.meeting.meeting_location} {self.rating}/5"
 
 
+class BookNoteQuerySet(models.QuerySet):
+    """Custom QuerySet for BookNote.
+
+    Notes are private. Every read should go through ``for_user`` so that a query can only
+    ever return the requesting member's own notes.
+    """
+
+    def for_user(self, user: User) -> Self:
+        """Filter to notes written by one user.
+
+        Args:
+            user: The member whose notes to return.
+
+        Returns:
+            Queryset of that user's notes only.
+        """
+        return self.filter(user=user)
+
+
+class BookNoteManager(models.Manager["BookNote"]):
+    """Custom manager for BookNote."""
+
+    def get_queryset(self) -> BookNoteQuerySet:
+        """Return custom QuerySet."""
+        return BookNoteQuerySet(self.model, using=self._db)
+
+    def for_user(self, user: User) -> BookNoteQuerySet:
+        """Get queryset of one user's notes.
+
+        Args:
+            user: The member whose notes to return.
+
+        Returns:
+            Queryset of that user's notes only.
+        """
+        return self.get_queryset().for_user(user)
+
+    def note_for(self, book_club: BookClub, book: Book, user: User) -> BookNote | None:
+        """Return a member's own note on a club book, if they have one.
+
+        Args:
+            book_club: The club the book is read in.
+            book: The book the note is about.
+            user: The member who wrote it.
+
+        Returns:
+            The member's note, or None.
+        """
+        return self.for_user(user).filter(book_club=book_club, book=book).first()
+
+    def save_for(self, book_club: BookClub, book: Book, user: User, body: str) -> BookNote | None:
+        """Create, update, or clear a member's own note on a club book.
+
+        Blank text deletes the note so an emptied notes box leaves nothing behind.
+
+        Args:
+            book_club: The club the book is read in.
+            book: The book the note is about.
+            user: The member writing it.
+            body: The note text.
+
+        Returns:
+            The saved note, or None when the text was blank and the note was cleared.
+        """
+        if not body.strip():
+            self.for_user(user).filter(book_club=book_club, book=book).delete()
+            return None
+        note, _ = self.update_or_create(book_club=book_club, book=book, user=user, defaults={"body": body})
+        return note
+
+
+class BookNote(TimestampedModel):
+    """A member's private notes on a club book, such as things they want to bring up at the meeting.
+
+    Notes live on the book rather than a meeting because members often finish the book before a
+    meeting is scheduled. Meetings reach the note through their book.
+
+    Only the member who wrote a note can ever see it. It is deliberately not registered in
+    the Django admin, not exposed through MCP tools, and not shown to club admins.
+    """
+
+    MAX_LENGTH = 5000
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        BookClub,
+        on_delete=models.CASCADE,
+        related_name="private_book_notes",
+    )
+    book = models.ForeignKey(
+        Book,
+        on_delete=models.CASCADE,
+        related_name="private_notes",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="book_notes",
+    )
+    body = models.TextField(max_length=MAX_LENGTH)
+
+    objects = BookNoteManager()
+
+    class Meta(TimestampedModel.Meta):
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["book_club", "book", "user"], name="unique_book_note_per_member"),
+        ]
+
+    def __str__(self) -> str:
+        """Return a string that never includes the note text."""
+        return f"Private note {self.pk}"
+
+
 class MeetingProposalQuerySet(models.QuerySet):
     """Custom QuerySet for MeetingProposal."""
 

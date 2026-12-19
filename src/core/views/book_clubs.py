@@ -36,6 +36,7 @@ from core.forms import (
     BookClubMetadataForm,
     BookClubPictureForm,
     BookForm,
+    BookNoteForm,
     BookRecommendationForm,
     CurrentBookProgressForm,
     DeleteBookClubConfirmForm,
@@ -53,6 +54,7 @@ from core.models import (
     BookClubMembership,
     BookClubRating,
     BookClubRotation,
+    BookNote,
     BookRanking,
     BookRecommendation,
     Meeting,
@@ -1034,6 +1036,10 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         book=book,
     ).first()
 
+    # The member's own private notes on this book (never anyone else's)
+    note = BookNote.objects.note_for(book_club, book, membership.user)
+    from_page = request.GET.get("from", "")
+
     # Get all times this book was current (closed periods only, newest first)
     book_history_entries = BookClubCurrentBookHistory.objects.filter(
         book_club=book_club,
@@ -1084,8 +1090,39 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "rating_scale_type": str(rating_scale_type),
             "user_ranking": user_ranking,
             "book_history_entries": book_history_entries,
+            "note": note,
+            "note_form": BookNoteForm(initial={"body": note.body if note else ""}),
+            "from_page": from_page if from_page in BOOK_DETAIL_BACK_NAVIGATION else "",
         },
     )
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_note_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
+    """Save the requesting member's private notes on a club book.
+
+    Notes always belong to request.user; there is no way to name another member, so a member can
+    only ever write (and read) their own notes. Blank text clears the notes.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    book = get_object_or_404(Book, id=book_id)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    detail_url = reverse("book_detail", kwargs={"book_club_id": book_club.id, "book_id": book.id})
+    from_page = request.POST.get("from", "")
+    if from_page in BOOK_DETAIL_BACK_NAVIGATION:
+        detail_url += f"?from={from_page}"
+
+    form = BookNoteForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, f"Notes can be at most {BookNote.MAX_LENGTH} characters, so they weren't saved.")
+        return redirect(f"{detail_url}#my-notes")
+
+    note = BookNote.objects.save_for(book_club, book, membership.user, form.cleaned_data["body"])
+    messages.success(request, "Your notes are saved." if note else "Your notes are cleared.")
+    return redirect(f"{detail_url}#my-notes")
 
 
 def _redirect_to_referer_or_book_club(request: HttpRequest, book_club_id: UUID) -> HttpResponse:

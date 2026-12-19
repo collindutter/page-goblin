@@ -26,6 +26,7 @@ from core.models import (
     BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
+    BookNote,
     BookRecommendation,
     User,
 )
@@ -1077,6 +1078,23 @@ class MeetingEditForm(MeetingForm):
     def clean_meeting_at(self) -> datetime:
         """Allow any valid datetime when editing."""
         return self.cleaned_data["meeting_at"]
+
+
+class BookNoteForm(forms.Form):
+    """A member's private notes on a club book. Blank text clears the notes."""
+
+    body = forms.CharField(
+        max_length=BookNote.MAX_LENGTH,
+        required=False,
+        strip=False,
+        label="My notes",
+        widget=forms.Textarea(
+            attrs={
+                "rows": 6,
+                "placeholder": "Things you want to bring up, questions, favorite lines...",
+            }
+        ),
+    )
 
 
 class MeetingPlaceRatingForm(forms.Form):
