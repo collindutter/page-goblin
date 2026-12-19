@@ -990,6 +990,19 @@ class MeetingNoteForm(forms.Form):
     )
 
 
+class MeetingPlaceRatingForm(forms.Form):
+    """Form for rating a past meeting's location with 1 to 5 whole stars."""
+
+    rating = forms.TypedChoiceField(
+        choices=[(stars, stars) for stars in range(1, 6)],
+        coerce=int,
+        error_messages={
+            "required": "Pick 1 to 5 stars.",
+            "invalid_choice": "Pick 1 to 5 stars.",
+        },
+    )
+
+
 class VoteForm(forms.Form):
     """Form for voting on a poll.
 
