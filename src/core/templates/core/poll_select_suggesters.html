@@ -66,24 +66,30 @@
                 {# Selection Mode Toggle #}
                 <div class="mb-6">
                     <h3 class="heading-item">Selection Method</h3>
-                    <div class="flex gap-4">
-                        <label class="gap-2 cursor-pointer pg-label">
+                    <div class="flex flex-col gap-2">
+                        <label class="pg-choice-label">
                             <input type="radio"
                                    name="selection_mode"
                                    value="random"
                                    class="pg-radio pg-radio-primary"
                                    {% if selection_mode == "random" %}checked{% endif %}
                                    data-on:change="$mode='random'; @patch('{% url 'poll_toggle_selection_mode' book_club.id poll.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
-                            <span class="pg-label-text">Random Selection</span>
+                            <div>
+                                <span class="font-medium">Random Selection</span>
+                                <p class="pg-field-help">Let chance decide who suggests, by spinning a wheel or with one click.</p>
+                            </div>
                         </label>
-                        <label class="gap-2 cursor-pointer pg-label">
+                        <label class="pg-choice-label">
                             <input type="radio"
                                    name="selection_mode"
                                    value="manual"
                                    class="pg-radio pg-radio-primary"
                                    {% if selection_mode == "manual" %}checked{% endif %}
                                    data-on:change="$mode='manual'; @patch('{% url 'poll_toggle_selection_mode' book_club.id poll.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
-                            <span class="pg-label-text">Manual Selection</span>
+                            <div>
+                                <span class="font-medium">Manual Selection</span>
+                                <p class="pg-field-help">You pick exactly who suggests from the member list.</p>
+                            </div>
                         </label>
                     </div>
                 </div>

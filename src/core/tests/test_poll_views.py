@@ -714,6 +714,38 @@ class TestManualSuggesterSelectionScreen:
         assert f'"username": "{other_user.username}"' in content
         assert "(1 of 2 selected)" in content
 
+    @staticmethod
+    def _selection_method_html(content) -> str:
+        start = content.index("Selection Method")
+        end = content.index('id="random-interface"', start)
+        return content[start:end]
+
+    @pytest.mark.parametrize("mode", ["random", "manual"])
+    def test_selection_methods_explain_what_they_do(self, client, user, book_club, pick_x_poll, mode):
+        """Each selection method has one line saying what it does, in either mode (issue #451)."""
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [])
+        session = client.session
+        session[f"poll_{pick_x_poll.id}_selection_mode"] = mode
+        session.save()
+
+        html = self._selection_method_html(client.get(self._url(book_club, pick_x_poll)).content.decode())
+
+        assert html.count('class="pg-field-help"') == 2
+        assert "Let chance decide who suggests, by spinning a wheel or with one click." in html
+        assert "You pick exactly who suggests from the member list." in html
+
+    def test_toggle_response_keeps_selection_method_lines(self, client, user, book_club, pick_x_poll):
+        """Switching modes re-renders the page with both lines still there."""
+        client.force_login(user)
+        url = reverse("poll_toggle_selection_mode", kwargs={"book_club_id": book_club.id, "poll_id": pick_x_poll.id})
+
+        response = client.patch(url, data='{"mode": "manual"}', content_type="application/json")
+
+        html = self._selection_method_html(response.content.decode())
+        assert "Let chance decide who suggests" in html
+        assert "You pick exactly who suggests" in html
+
 
 @pytest.mark.smoke
 class TestPollCloseEarlyView:
