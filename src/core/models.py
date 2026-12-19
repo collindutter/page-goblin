@@ -4832,7 +4832,7 @@ class BookClubPoll(TimestampedModel):
 
         return points, rank_breakdown
 
-    def select_random_suggesters(self, selected_by: User) -> list[User]:
+    def select_random_suggesters(self, selected_by: User, exclude_ids: Iterable[str] = ()) -> list[User]:
         """Randomly select members to suggest books for this poll (PICK_X type).
 
         Selects X random members from eligible members (in-cycle if cycles enabled, else all members)
@@ -4841,6 +4841,7 @@ class BookClubPoll(TimestampedModel):
 
         Args:
             selected_by: The admin or manager user performing the selection.
+            exclude_ids: IDs of eligible members the admin took out of this draw.
 
         Returns:
             List of selected users.
@@ -4891,6 +4892,10 @@ class BookClubPoll(TimestampedModel):
         # Filter based on reading requirements if configured
         if config.suggestor_permission_type != BookClubConfiguration.SuggesterPermissionType.FREE:
             eligible_members = [user for user in eligible_members if self.book_club.can_user_suggest(user)[0]]
+
+        # Leave out members the admin took out of this draw
+        excluded = {str(member_id) for member_id in exclude_ids}
+        eligible_members = [user for user in eligible_members if str(user.id) not in excluded]
 
         # Select members: if we have enough, randomly select X; otherwise, select all
         num_to_select = min(len(eligible_members), config.poll_suggestor_x)
