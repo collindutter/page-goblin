@@ -195,7 +195,10 @@ class DatastarRedirectMiddleware:
         if is_datastar and is_redirect:
             redirect_url = response["Location"]
             redirect_event = SSE.redirect(redirect_url)
-            return DatastarResponse(redirect_event)
+            datastar_response = DatastarResponse(redirect_event)
+            # Keep cookies set further in (such as the messages cookie), so toasts survive the redirect
+            datastar_response.cookies = response.cookies
+            return datastar_response
 
         return response
 

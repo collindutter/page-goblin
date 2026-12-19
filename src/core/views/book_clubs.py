@@ -1065,6 +1065,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "poll_options": poll_options,
             "most_recent_meeting": most_recent_meeting,
             "rate_form": rate_form,
+            "rating_scale_type": str(rating_scale_type),
             "user_ranking": user_ranking,
             "book_history_entries": book_history_entries,
         },

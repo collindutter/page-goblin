@@ -51,66 +51,101 @@
                 </p>
             {% endif %}
             {% if is_ratable or can_rate_historically %}
-                {% if user_rating.rating %}
-                    {# State: User has a rating #}
-                    <div class="flex flex-col gap-2" data-signals="{editingRating: false}">
-                        <div class="p-4 rounded-lg border bg-success/10 border-success/30">
-                            <div class="flex gap-2 items-center">
-                                <i class="fa-solid fa-circle-check fa-lg text-success"></i>
-                                <span class="text-sm">You rated this book <strong>{{ user_rating.rating_display }}{% if user_rating.is_historical %}*{% endif %}</strong></span>
-                            </div>
-                            {% if user_rating.is_historical %}<p class="mt-2 text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
-                        </div>
-                        <form method="post"
-                              action="{% url 'rate_book' book_club.id book.id %}"
-                              data-show="$editingRating"
-                              style="display: none"
-                              class="flex flex-col gap-2 p-4 rounded-lg border bg-base-200 border-base-300"
-                              data-edit-rating>
-                            {% csrf_token %}
-                            <h3 class="text-sm heading-label">Change your rating</h3>
-                            <div class="flex flex-wrap gap-2 items-center">
-                                {{ rate_form.rating }}
-                                <button type="submit" class="shrink-0 pg-btn pg-btn-primary pg-btn-sm">Save rating</button>
-                                <button type="button"
-                                        class="shrink-0 pg-btn pg-btn-ghost pg-btn-sm"
-                                        data-on:click="$editingRating = false">Cancel</button>
-                            </div>
-                        </form>
-                        <div class="flex flex-wrap gap-2" data-show="!$editingRating">
-                            <button type="button"
-                                    class="pg-btn pg-btn-outline pg-btn-sm"
-                                    data-on:click="$editingRating = true">
-                                <i class="fa-solid fa-pen-to-square fa-sm"></i>
-                                Edit rating
-                            </button>
-                            <button type="button"
-                                    class="pg-btn pg-btn-error pg-btn-outline pg-btn-sm"
-                                    data-on:click="if (confirm('{% if can_rate_historically %}Remove your rating?{% else %}Remove your rating? You will no longer see what others rated.{% endif %}')) { @delete('{% url 'rate_book' book_club.id book.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
-                                <i class="fa-solid fa-trash fa-sm"></i>
-                                Remove rating
-                            </button>
-                        </div>
-                    </div>
-                {% else %}
-                    {# State: No rating yet - show rating form #}
-                    <div class="p-4 rounded-lg border bg-base-200 border-base-300">
-                        <h3 class="mb-2 text-sm heading-label">Rate this book</h3>
-                        {% if can_rate_historically %}
+                {% if rating_scale_type == "five_star" %}
+                    {# 5-star: tap a star to save, tap your rating again to clear it (same as the current book card) #}
+                    {% url 'rate_book' book_club.id book.id as rate_url %}
+                    {% include "core/partials/clear_rating_if_same_script.html" %}
+                    <div class="p-4 rounded-lg border bg-base-200 border-base-300" id="book-rating">
+                        <h3 class="mb-2 text-sm heading-label">
+                            {% if user_rating.rating %}
+                                Your rating
+                            {% else %}
+                                Rate this book
+                            {% endif %}
+                        </h3>
+                        {% if can_rate_historically and not user_rating.rating %}
                             <p class="mb-2 text-sm opacity-70">
                                 The club has finished this book, but you can still add your rating. It will show with an asterisk (*).
                             </p>
                         {% endif %}
                         <form method="post"
-                              action="{% url 'rate_book' book_club.id book.id %}"
-                              class="flex flex-col gap-2">
+                              action="{{ rate_url }}"
+                              data-signals:rating="{{ rate_form.initial.rating|default:'' }}"
+                              data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{{ rate_url }}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
+                              data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{{ rate_url }}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
+                              class="flex gap-2 items-center">
                             {% csrf_token %}
-                            <div class="flex flex-wrap gap-2 items-center">
-                                {{ rate_form.rating }}
-                                <button type="submit" class="shrink-0 pg-btn pg-btn-primary pg-btn-sm">Submit Rating</button>
-                            </div>
+                            {{ rate_form.rating }}
                         </form>
+                        {% if user_rating.rating %}
+                            <p class="mt-2 text-sm">
+                                You rated this book <strong>{{ user_rating.rating_display }}{% if user_rating.is_historical %}*{% endif %}</strong>
+                            </p>
+                            {% if user_rating.is_historical %}<p class="mt-1 text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
+                        {% endif %}
                     </div>
+                {% else %}
+                    {% if user_rating.rating %}
+                        {# State: User has a rating #}
+                        <div class="flex flex-col gap-2" data-signals="{editingRating: false}">
+                            <div class="p-4 rounded-lg border bg-success/10 border-success/30">
+                                <div class="flex gap-2 items-center">
+                                    <i class="fa-solid fa-circle-check fa-lg text-success"></i>
+                                    <span class="text-sm">You rated this book <strong>{{ user_rating.rating_display }}{% if user_rating.is_historical %}*{% endif %}</strong></span>
+                                </div>
+                                {% if user_rating.is_historical %}<p class="mt-2 text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
+                            </div>
+                            <form method="post"
+                                  action="{% url 'rate_book' book_club.id book.id %}"
+                                  data-show="$editingRating"
+                                  style="display: none"
+                                  class="flex flex-col gap-2 p-4 rounded-lg border bg-base-200 border-base-300"
+                                  data-edit-rating>
+                                {% csrf_token %}
+                                <h3 class="text-sm heading-label">Change your rating</h3>
+                                <div class="flex flex-wrap gap-2 items-center">
+                                    {{ rate_form.rating }}
+                                    <button type="submit" class="shrink-0 pg-btn pg-btn-primary pg-btn-sm">Save rating</button>
+                                    <button type="button"
+                                            class="shrink-0 pg-btn pg-btn-ghost pg-btn-sm"
+                                            data-on:click="$editingRating = false">Cancel</button>
+                                </div>
+                            </form>
+                            <div class="flex flex-wrap gap-2" data-show="!$editingRating">
+                                <button type="button"
+                                        class="pg-btn pg-btn-outline pg-btn-sm"
+                                        data-on:click="$editingRating = true">
+                                    <i class="fa-solid fa-pen-to-square fa-sm"></i>
+                                    Edit rating
+                                </button>
+                                <button type="button"
+                                        class="pg-btn pg-btn-error pg-btn-outline pg-btn-sm"
+                                        data-on:click="if (confirm('{% if can_rate_historically %}Remove your rating?{% else %}Remove your rating? You will no longer see what others rated.{% endif %}')) { @delete('{% url 'rate_book' book_club.id book.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
+                                    <i class="fa-solid fa-trash fa-sm"></i>
+                                    Remove rating
+                                </button>
+                            </div>
+                        </div>
+                    {% else %}
+                        {# State: No rating yet - show rating form #}
+                        <div class="p-4 rounded-lg border bg-base-200 border-base-300">
+                            <h3 class="mb-2 text-sm heading-label">Rate this book</h3>
+                            {% if can_rate_historically %}
+                                <p class="mb-2 text-sm opacity-70">
+                                    The club has finished this book, but you can still add your rating. It will show with an asterisk (*).
+                                </p>
+                            {% endif %}
+                            <form method="post"
+                                  action="{% url 'rate_book' book_club.id book.id %}"
+                                  class="flex flex-col gap-2">
+                                {% csrf_token %}
+                                <div class="flex flex-wrap gap-2 items-center">
+                                    {{ rate_form.rating }}
+                                    <button type="submit" class="shrink-0 pg-btn pg-btn-primary pg-btn-sm">Submit Rating</button>
+                                </div>
+                            </form>
+                        </div>
+                    {% endif %}
                 {% endif %}
             {% else %}
                 {# Book is not ratable - rating closed #}

@@ -14,17 +14,7 @@ Example usage:
     <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" />
 {% endcomment %}
 <c-vars can_manage_polls=False can_set_current_book=False user_rating_scale_type="five_star" current_book_rating_count=0 user_progress=None progress_form=None />
-<script>
-function clearRatingIfSame(evt, currentRating) {
-    // Parse as floats for comparison (evt.target.value is string, currentRating is number)
-    if (evt.target.type === 'radio' && parseFloat(evt.target.value) === parseFloat(currentRating)) {
-        evt.preventDefault();
-        evt.target.checked = false;
-        return true; // Signal to delete
-    }
-    return false; // Let change event handle
-}
-</script>
+{% include "core/partials/clear_rating_if_same_script.html" %}
 <section class="pg-card pg-current-book-card" aria-label="Current book">
     <div class="pg-card-body">
         <div class="pg-current-book-copy">

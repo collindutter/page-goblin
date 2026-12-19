@@ -335,3 +335,122 @@ class TestAccess:
         client.force_login(user)
         response = client.get(_rate_url(book_club, current_book))
         assert response.status_code == HTTPStatus.METHOD_NOT_ALLOWED
+
+
+def _book_page(client, book_club: BookClub, book: Book) -> str:
+    url = reverse("book_detail", kwargs={"book_club_id": book_club.id, "book_id": book.id})
+    return client.get(url).content.decode()
+
+
+def _star_form(html: str) -> str:
+    """Return the markup of the book page's tap-to-save star form."""
+    return html.split('id="book-rating"', 1)[1].split("</form>", 1)[0]
+
+
+class TestFiveStarBookPageSavesOnTap:
+    """On 5-star clubs the book page works like the current book card: tap saves, tap again clears."""
+
+    def test_no_submit_edit_or_remove_buttons(self, client, book_club, current_book, user):
+        """Rated or not, the 5-star book page has no Submit, Edit or Remove buttons."""
+        client.force_login(user)
+        unrated = _book_page(client, book_club, current_book)
+        BookClubRating.objects.create(book_club=book_club, book=current_book, rated_by_user=user, rating=4)
+        rated = _book_page(client, book_club, current_book)
+
+        for html in (unrated, rated):
+            assert "Submit Rating" not in html
+            assert "Edit rating" not in html
+            assert "Remove rating" not in html
+            assert "data-edit-rating" not in html
+        assert "Rate this book" in unrated
+        assert "Your rating" in rated
+        assert "You rated this book <strong>4/5</strong>" in rated
+
+    def test_stars_patch_and_delete_the_single_endpoint(self, client, book_club, current_book, user):
+        """A star tap PATCHes rate_book; tapping the same star DELETEs it, like the card."""
+        client.force_login(user)
+        form = _star_form(_book_page(client, book_club, current_book))
+        rate_url = _rate_url(book_club, current_book)
+
+        assert f"@patch('{rate_url}'" in form
+        assert f"@delete('{rate_url}'" in form
+        assert "clearRatingIfSame(evt, $rating)" in form
+        assert 'type="radio"' in form
+
+    def test_clear_helper_is_on_the_page(self, client, book_club, current_book, user):
+        """The book page defines the helper the stars use to clear a rating."""
+        client.force_login(user)
+        assert "function clearRatingIfSame" in _book_page(client, book_club, current_book)
+
+    def test_signal_starts_on_current_rating(self, client, book_club, current_book, user):
+        """The rating signal starts on the member's rating so a tap on it clears instead of re-saving."""
+        BookClubRating.objects.create(book_club=book_club, book=current_book, rated_by_user=user, rating=3.5)
+        client.force_login(user)
+        form = _star_form(_book_page(client, book_club, current_book))
+        assert 'data-signals:rating="3.5"' in form
+
+    def test_tap_saves_and_redirects_back_to_book_page(self, client, book_club, current_book, user):
+        """The PATCH a star tap sends saves the rating and sends the browser back to the book page."""
+        client.force_login(user)
+        detail = reverse("book_detail", kwargs={"book_club_id": book_club.id, "book_id": current_book.id})
+
+        response = client.patch(
+            _rate_url(book_club, current_book),
+            data=json.dumps({"rating": "4.5", "showDetails": False}),
+            content_type="application/json",
+            HTTP_REFERER=detail,
+            HTTP_DATASTAR_REQUEST="true",
+        )
+
+        assert response.status_code == HTTPStatus.OK  # Datastar redirect event
+        assert detail in b"".join(response.streaming_content).decode()  # type: ignore[union-attr]
+        assert float(_saved(book_club, current_book, user).rating) == 4.5
+
+    def test_late_rating_note_and_asterisk(self, client, book_club, closed_book, user):
+        """Late ratings keep their note before rating and the asterisk after."""
+        client.force_login(user)
+        assert "you can still add your rating" in _book_page(client, book_club, closed_book)
+
+        BookClubRating.objects.create(
+            book_club=book_club, book=closed_book, rated_by_user=user, rating=4, is_historical=True
+        )
+        html = _book_page(client, book_club, closed_book)
+        assert "4/5*" in html
+        assert "Rated after the club finished the book" in html
+        assert "you can still add your rating" not in html
+
+    def test_ten_point_book_page_keeps_save_buttons(self, client, book_club, current_book, user, ten_point):
+        """10-point clubs type a number, so the book page keeps Submit Rating, then Edit and Remove."""
+        client.force_login(user)
+        assert "Submit Rating" in _book_page(client, book_club, current_book)
+        BookClubRating.objects.create(
+            book_club=book_club,
+            book=current_book,
+            rated_by_user=user,
+            rating=7.5,
+            rating_scale=BookClubRating.RatingScale.TEN_POINT,
+        )
+        html = _book_page(client, book_club, current_book)
+        assert "Edit rating" in html
+        assert "Remove rating" in html
+        assert 'id="book-rating"' not in html
+
+
+class TestToastAfterDatastarRedirect:
+    """A star tap on the book page redirects through Datastar; its message must still show after."""
+
+    def test_message_survives_datastar_redirect(self, client, book_club, current_book, user):
+        """The 'Rated ...' toast shows on the page the browser is sent back to."""
+        client.force_login(user)
+        detail = reverse("book_detail", kwargs={"book_club_id": book_club.id, "book_id": current_book.id})
+
+        response = client.patch(
+            _rate_url(book_club, current_book),
+            data=json.dumps({"rating": "4"}),
+            content_type="application/json",
+            HTTP_REFERER=detail,
+            HTTP_DATASTAR_REQUEST="true",
+        )
+        b"".join(response.streaming_content)  # type: ignore[union-attr]
+
+        assert "Rated &#x27;Test Book&#x27; 4/5!" in client.get(detail).content.decode()
