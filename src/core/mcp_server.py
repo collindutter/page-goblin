@@ -90,7 +90,7 @@ def create_server() -> MCPServer:
 
     @server.tool(annotations=read)
     async def get_club_context(ctx: Context) -> dict[str, object]:
-        """Read the authorized club's management context for the current member."""
+        """Read the authorized club's management context for the current member, including its bylaws."""
         return await _call(ctx, READ_SCOPE, lambda actor, club: club.get_management_context(actor))
 
     @server.tool(annotations=read)

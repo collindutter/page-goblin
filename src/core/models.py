@@ -616,6 +616,7 @@ class BookClub(TimestampedModel):
             "club": club.name,
             "current_book": {"id": str(book.pk), "title": book.title, "author": book.author} if book else None,
             "can_manage": bool(membership and (membership.is_admin or membership.is_manager)),
+            "bylaws": club.bylaws,
         }
 
     def get_members_data(self) -> list[dict]:
