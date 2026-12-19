@@ -150,6 +150,7 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.MEETING_SCHEDULED: _meeting_scheduled,
         NotificationType.MEETING_REMINDER: _meeting_reminder,
         NotificationType.RATE_BOOK_BEFORE_MEETING: _rate_book_before_meeting,
+        NotificationType.RATE_PLACE_AFTER_MEETING: _rate_place_after_meeting,
         NotificationType.PROMISED_BOOK_NOT_RATED: _promised_book_not_rated,
         NotificationType.MEETING_EDITED: _meeting_edited,
         NotificationType.MEETING_DELETED: _meeting_deleted,
@@ -295,6 +296,20 @@ def _meeting_reminder(context: dict[str, Any]) -> NotificationMessage:
     )
 
 
+def _rate_book_before_meeting(context: dict[str, Any]) -> NotificationMessage:
+    """Reminder: rate the book before the upcoming meeting."""
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    book: Book = meeting.book
+    meeting_time = _format_meeting_time_with_tz(meeting.meeting_at, meeting.timezone)
+    day_label = _get_meeting_day_label(meeting.meeting_at, meeting.timezone)
+    return NotificationMessage(
+        title=f"Rate {book.title} - {book_club.name}",
+        body=f"Don't forget to rate the book before {day_label.lower()}'s meeting at {meeting_time}",
+        url=f"/book-clubs/{book_club.id}/books/{book.id}/",
+    )
+
+
 def _promised_book_not_rated(context: dict[str, Any]) -> NotificationMessage:
     """Reminder: you promised to finish the book, and the meeting has passed without your rating."""
     meeting: Meeting = context["meeting"]
@@ -307,17 +322,14 @@ def _promised_book_not_rated(context: dict[str, Any]) -> NotificationMessage:
     )
 
 
-def _rate_book_before_meeting(context: dict[str, Any]) -> NotificationMessage:
-    """Reminder: rate the book before the upcoming meeting."""
+def _rate_place_after_meeting(context: dict[str, Any]) -> NotificationMessage:
+    """Nudge: rate where yesterday's meeting was held."""
     meeting: Meeting = context["meeting"]
     book_club: BookClub = context["book_club"]
-    book: Book = meeting.book
-    meeting_time = _format_meeting_time_with_tz(meeting.meeting_at, meeting.timezone)
-    day_label = _get_meeting_day_label(meeting.meeting_at, meeting.timezone)
     return NotificationMessage(
-        title=f"Rate {book.title} - {book_club.name}",
-        body=f"Don't forget to rate the book before {day_label.lower()}'s meeting at {meeting_time}",
-        url=f"/book-clubs/{book_club.id}/books/{book.id}/",
+        title=f"How was {meeting.meeting_location}? - {book_club.name}",
+        body=f"Rate where you met for {meeting.book.title} so the club can see which places work.",
+        url=f"/book-clubs/{book_club.id}/meetings/#meeting-{meeting.id}",
     )
 
 

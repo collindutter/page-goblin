@@ -5,6 +5,7 @@ This command checks for events that need reminder notifications:
 - Polls closing within 2 hours (notify eligible voters who haven't voted)
 - Meeting proposals closing within 2 hours (notify non-responders)
 - Meetings occurring within 1 day (notify all members)
+- The morning after a meeting (ask members who haven't rated where it was held)
 - A day after a meeting, members who promised to finish its book and still haven't rated it
 
 Uses SentReminderRecord to track which users have been notified,
@@ -29,7 +30,9 @@ from core.models import (
     BookClubRating,
     CurrentBookPromise,
     Meeting,
+    MeetingPlaceRating,
     MeetingProposal,
+    MeetingRSVP,
 )
 from core.notifications import NotificationType, notify_user
 from core.notifications.models import SentReminderRecord
@@ -47,12 +50,15 @@ class ReminderCounts:
     proposal: int = 0
     meeting: int = 0
     rate_book: int = 0
+    rate_place: int = 0
     promise: int = 0
 
     @property
     def total(self) -> int:
         """Return total reminders sent."""
-        return self.suggestion + self.poll + self.proposal + self.meeting + self.rate_book + self.promise
+        return (
+            self.suggestion + self.poll + self.proposal + self.meeting + self.rate_book + self.rate_place + self.promise
+        )
 
 
 # Notification windows
@@ -60,6 +66,9 @@ SUGGESTION_REMINDER_WINDOW = timedelta(hours=2)
 POLL_REMINDER_WINDOW = timedelta(hours=2)
 PROPOSAL_REMINDER_WINDOW = timedelta(hours=2)
 MEETING_REMINDER_WINDOW = timedelta(days=1)
+# How long after its send time a rate-the-place reminder can still go out (covers scheduler gaps,
+# and keeps a first deploy from nudging members about old meetings).
+RATE_PLACE_REMINDER_GRACE = timedelta(days=2)
 # Members who promised to finish a book hear about it this long after the meeting, and no later than the cutoff,
 # so a deploy doesn't remind anyone about a meeting long past
 PROMISE_REMINDER_DELAY = timedelta(days=1)
@@ -100,6 +109,7 @@ class Command(BaseCommand):
             proposal=self._process_proposal_reminders(dry_run=dry_run),
             meeting=self._process_meeting_reminders(dry_run=dry_run),
             rate_book=self._process_rate_book_reminders(dry_run=dry_run),
+            rate_place=self._process_rate_place_reminders(dry_run=dry_run),
             promise=self._process_promise_reminders(dry_run=dry_run),
         )
 
@@ -366,6 +376,62 @@ class Command(BaseCommand):
 
         return sent_count
 
+    def _process_rate_place_reminders(self, *, dry_run: bool) -> int:
+        """Send RATE_PLACE_AFTER_MEETING the morning after a meeting to members who haven't rated its place.
+
+        Goes out from ``Meeting.rate_place_reminder_at`` (10 AM the next day, meeting's timezone) for up to
+        ``RATE_PLACE_REMINDER_GRACE``. Skips meetings with no location and members who said they couldn't go.
+
+        Args:
+            dry_run: Whether this is a dry run.
+
+        Returns:
+            Number of notifications sent.
+        """
+        now = timezone.now()
+        # The send time is at most ~2 days after the meeting (next local morning), so this bounds the scan.
+        meetings = (
+            Meeting.objects.filter(
+                meeting_at__lt=now,
+                meeting_at__gte=now - RATE_PLACE_REMINDER_GRACE - timedelta(days=2),
+            )
+            .exclude(meeting_location="")
+            .select_related("book_club", "book")
+        )
+
+        sent_count = 0
+        for meeting in meetings:
+            send_at = meeting.rate_place_reminder_at
+            if not (send_at <= now < send_at + RATE_PLACE_REMINDER_GRACE) or not meeting.can_rate_place:
+                continue
+
+            book_club = meeting.book_club
+            already_rated = MeetingPlaceRating.objects.filter(meeting=meeting).values_list("user_id", flat=True)
+            not_going = MeetingRSVP.objects.filter(
+                meeting=meeting, response=MeetingRSVP.Response.NOT_GOING
+            ).values_list("user_id", flat=True)
+            members_to_notify = book_club.members.exclude(id__in=already_rated).exclude(id__in=not_going)
+
+            for member in members_to_notify:
+                if SentReminderRecord.objects.has_been_sent(meeting, "rate_place_after_meeting", member):
+                    continue
+
+                if dry_run:
+                    self.stdout.write(
+                        f"Would send RATE_PLACE_AFTER_MEETING to {member.username} for meeting {meeting.id}"
+                    )
+                    sent_count += 1
+                    continue
+
+                context = {"meeting": meeting, "book_club": book_club}
+                result = notify_user(member, NotificationType.RATE_PLACE_AFTER_MEETING, context)
+                SentReminderRecord.objects.record_sent(meeting, "rate_place_after_meeting", member)
+                if result:
+                    sent_count += 1
+                    self.stdout.write(f"Sent RATE_PLACE_AFTER_MEETING to {member.username} for meeting {meeting.id}")
+
+        return sent_count
+
     def _process_promise_reminders(self, *, dry_run: bool) -> int:
         """Send PROMISED_BOOK_NOT_RATED to members who promised to finish a meeting's book and haven't rated it.
 
@@ -435,7 +501,7 @@ class Command(BaseCommand):
                     f"\n{action} {counts.total} reminder(s): "
                     f"{counts.suggestion} suggestion closing, {counts.poll} poll closing, "
                     f"{counts.proposal} proposal closing, {counts.meeting} meeting, {counts.rate_book} rate book, "
-                    f"{counts.promise} promise"
+                    f"{counts.rate_place} rate place, {counts.promise} promise"
                 )
             )
         else:
