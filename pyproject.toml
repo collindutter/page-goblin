@@ -45,6 +45,8 @@ dependencies = [
   "mcp==2.0.0",
   "pydantic>=2,<3",
   "starlette>=1,<2",
+  "markdown>=3.7",
+  "nh3>=0.2.20",
 ]
 
 

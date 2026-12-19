@@ -57,7 +57,7 @@
                     <i class="fa-solid fa-sliders"></i>
                     What to Send
                 </h3>
-                {% with field=preferences_form.notify_sticker_awarded %}
+                {% for field in preferences_form %}
                     <label class="flex gap-3 justify-between items-center mt-2" for="{{ field.id_for_label }}">
                         <span class="flex flex-col gap-1">
                             <span class="font-medium">{{ field.label }}</span>
@@ -65,7 +65,7 @@
                         </span>
                         {{ field }}
                     </label>
-                {% endwith %}
+                {% endfor %}
                 <div class="mt-4 pg-card-actions">
                     <button type="submit" class="pg-btn pg-btn-primary">Save Preferences</button>
                 </div>

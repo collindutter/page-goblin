@@ -162,7 +162,7 @@
                 <p class="text-sm opacity-70">The club's rules, written by its admins.</p>
             </div>
             {% if book_club.bylaws %}
-                <div id="club-bylaws-readonly" class="flex flex-col gap-3 break-words">{{ book_club.bylaws|linebreaks }}</div>
+                <div id="club-bylaws-readonly" class="break-words pg-markdown">{{ book_club.bylaws_html }}</div>
             {% else %}
                 <p class="text-base">No bylaws set</p>
             {% endif %}

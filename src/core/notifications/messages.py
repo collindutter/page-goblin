@@ -13,7 +13,7 @@ from django.utils import timezone
 from core.notifications.types import NotificationType
 
 if TYPE_CHECKING:
-    from core.models import Book, BookClub, BookClubPoll, Meeting, MeetingProposal, User, UserSticker
+    from core.models import Book, BookClub, BookClubPoll, Meeting, MeetingProposal, MeetingRSVP, User, UserSticker
 
 
 def _format_time_remaining(end_time: datetime) -> str:
@@ -154,6 +154,7 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.PROMISED_BOOK_NOT_RATED: _promised_book_not_rated,
         NotificationType.MEETING_EDITED: _meeting_edited,
         NotificationType.MEETING_DELETED: _meeting_deleted,
+        NotificationType.MEETING_RSVP: _meeting_rsvp,
         NotificationType.NEW_CURRENT_BOOK: _new_current_book,
         NotificationType.MEMBER_ADDED: _member_added,
         NotificationType.MEMBER_ADDED_BY_ADMIN: _member_added_by_admin,
@@ -483,6 +484,28 @@ def _standing_changed_to_good(context: dict[str, Any]) -> NotificationMessage:
 
 
 # Sticker notifications
+
+
+_RSVP_PHRASES = {
+    "going": ("is going to", "is now going to"),
+    "maybe": ("might come to", "now might come to"),
+    "not_going": ("can't make it to", "now can't make it to"),
+}
+
+
+def _meeting_rsvp(context: dict[str, Any]) -> NotificationMessage:
+    """Tell a meeting's organizer that a member answered, or changed their answer."""
+    rsvp: MeetingRSVP = context["rsvp"]
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    first_answer, changed_answer = _RSVP_PHRASES[rsvp.response]
+    phrase = changed_answer if context.get("changed") else first_answer
+    meeting_date = _format_meeting_date_with_tz(meeting.meeting_at, meeting.timezone)
+    return NotificationMessage(
+        title=f"RSVP - {book_club.name}",
+        body=f"{rsvp.user.username} {phrase} the meeting on {meeting_date}.",
+        url=f"/book-clubs/{book_club.id}/#meetings",
+    )
 
 
 def _sticker_awarded(context: dict[str, Any]) -> NotificationMessage:
