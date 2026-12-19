@@ -9,7 +9,7 @@ EXISTING_USERS_SEEN_VERSION = "0.37.1"
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0090_meeting_rsvp_notifications"),
+        ("core", "0091_alter_schedulednotification_notification_type"),
     ]
 
     operations = [

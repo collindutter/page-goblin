@@ -35,6 +35,7 @@ empty Unreleased section, so you never write version numbers by hand.
 - Promise votes are called out at the top of poll results, so nobody has to scroll to find them.
 - The "poll closing soon" reminder now reaches members who can vote by promising to finish the book.
 - Admins can add the suggestion note when they add a book from the Manage poll page.
+- Promised to finish a book? You'll get a reminder to rate it the day after the meeting.
 
 ### Books
 - A book's details (who suggested it, its polls and meetings) are open as soon as you land on its page.
@@ -49,6 +50,7 @@ empty Unreleased section, so you never write version numbers by hand.
 
 ### On your phone
 - The install steps and notification settings point at the three dots on iPhone Safari 26.
+- Voter names in closed poll results wrap on iPhone instead of running off the screen.
 
 ### Using Page Goblin from Claude
 - Assistants connected to Page Goblin can now RSVP, read bylaws, write suggestion notes, promise to finish a book, and work with book recommendations and meeting place ratings.
