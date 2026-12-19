@@ -5648,6 +5648,29 @@ class MeetingQuerySet(models.QuerySet):
 class MeetingManager(MeetingManagementMixin, models.Manager["Meeting"]):
     """Custom manager for Meeting."""
 
+    def next_by_club(self, club_ids: Iterable[UUID], user: User) -> dict[UUID, Meeting]:
+        """Find each club's next upcoming meeting, with the user's own RSVP attached.
+
+        Args:
+            club_ids: The clubs to look in.
+            user: The member whose answer to attach as ``my_rsvp`` (None if they haven't answered).
+
+        Returns:
+            Club id to its soonest upcoming meeting. Clubs with no upcoming meeting are left out.
+        """
+        meetings = (
+            self.get_queryset()
+            .filter(book_club_id__in=list(club_ids))
+            .upcoming()
+            .prefetch_related(models.Prefetch("rsvps", queryset=MeetingRSVP.objects.filter(user=user)))
+        )
+        next_meetings: dict[UUID, Meeting] = {}
+        for meeting in meetings:
+            if meeting.book_club_id not in next_meetings:
+                meeting.my_rsvp = meeting.rsvp_for(user)  # type: ignore[attr-defined]
+                next_meetings[meeting.book_club_id] = meeting
+        return next_meetings
+
     def get_queryset(self) -> MeetingQuerySet:
         """Return custom QuerySet."""
         return MeetingQuerySet(self.model, using=self._db)
