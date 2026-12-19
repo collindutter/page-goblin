@@ -30,30 +30,6 @@
                 </div>
             {% endif %}
         </div>
-        {# Private notes: only the signed-in member's own note is ever loaded here #}
-        <div class="flex flex-col gap-3 lg:order-last lg:col-span-2" id="my-notes">
-            <div class="flex flex-col gap-1">
-                <h2 class="heading-subsection">My Notes</h2>
-                <p class="text-sm text-muted">
-                    <i class="fa-solid fa-lock fa-sm" aria-hidden="true"></i>
-                    Only you can see these. Jot down anything you want to bring up at the meeting.
-                </p>
-            </div>
-            <form method="post"
-                  action="{% url 'book_note' book_club.id book.id %}"
-                  class="flex flex-col gap-3">
-                {% csrf_token %}
-                {% if from_page %}<input type="hidden" name="from" value="{{ from_page }}">{% endif %}
-                <label for="{{ note_form.body.id_for_label }}" class="sr-only">My notes</label>
-                {{ note_form.body|add_class:"pg-textarea w-full" }}
-                <div class="flex gap-3 justify-between items-center">
-                    <p class="text-xs text-muted">
-                        {% if note %}Last saved {{ note.updated_at|date:"M d, Y g:i A" }}{% endif %}
-                    </p>
-                    <button type="submit" class="pg-btn pg-btn-primary">Save notes</button>
-                </div>
-            </form>
-        </div>
         <div class="flex flex-col gap-3 pg-book-ratings">
             <div class="pg-screen-section-heading"><h2 class="heading-subsection">Member Ratings</h2></div>
             {% if not ratings_visible %}
@@ -191,12 +167,11 @@
                     </div>
                 {% endif %}
             {% endif %}
+            {# While ratings are hidden, the banner above already says so; no second notice here #}
+            {% if ratings_visible %}
             <div>
                 <h3 class="mb-2 text-sm opacity-80 heading-label">All Ratings</h3>
-                {% if not ratings_visible %}
-                    {# Spoiler protection: Hide individual ratings #}
-                    <p class="text-sm opacity-70">Ratings are hidden until the book closes or the meeting occurs</p>
-                {% elif all_ratings %}
+                {% if all_ratings %}
                     <ul class="pg-rating-ledger pg-list bg-base-100 rounded-box">
                         {% for rating in all_ratings %}
                             <li class="pg-list-row">
@@ -226,6 +201,7 @@
                     <p class="text-sm opacity-70">No members have rated this book yet</p>
                 {% endif %}
             </div>
+            {% endif %}
             {# User's pairwise ranking position #}
             {% if user_ranking %}
                 <div class="flex flex-col gap-2">
@@ -311,6 +287,42 @@
                 </div>
             {% endif %}
         </div>
+        {# Private notes: only the signed-in member's own note is ever loaded here #}
+        {# They sit under the ratings; with no note yet they fold to one "Add a private note" line #}
+        <details id="my-notes"
+                 class="lg:order-last lg:col-span-2 group"
+                 {% if note or note_form.errors %}open{% endif %}>
+            <summary class="flex flex-col gap-1 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                {% if note %}
+                    <h2 class="heading-subsection">My Notes</h2>
+                {% else %}
+                    <h2 class="hidden group-open:block heading-subsection">My Notes</h2>
+                    <span class="inline-flex gap-2 items-center group-open:hidden pg-link pg-link-primary"
+                          data-add-note>
+                        <i class="fa-solid fa-plus fa-sm" aria-hidden="true"></i>
+                        Add a private note
+                    </span>
+                {% endif %}
+                <p class="text-sm text-muted">
+                    <i class="fa-solid fa-lock fa-sm" aria-hidden="true"></i>
+                    Only you can see these. Jot down anything you want to bring up at the meeting.
+                </p>
+            </summary>
+            <form method="post"
+                  action="{% url 'book_note' book_club.id book.id %}"
+                  class="flex flex-col gap-3 mt-3">
+                {% csrf_token %}
+                {% if from_page %}<input type="hidden" name="from" value="{{ from_page }}">{% endif %}
+                <label for="{{ note_form.body.id_for_label }}" class="sr-only">My notes</label>
+                {{ note_form.body|add_class:"pg-textarea w-full" }}
+                <div class="flex gap-3 justify-between items-center">
+                    <p class="text-xs text-muted">
+                        {% if note %}Last saved {{ note.updated_at|date:"M d, Y g:i A" }}{% endif %}
+                    </p>
+                    <button type="submit" class="pg-btn pg-btn-primary">Save notes</button>
+                </div>
+            </form>
+        </details>
     </div>
     {# "If you liked this, try that": members recommend outside books based on this club read #}
     {% if can_recommend %}
