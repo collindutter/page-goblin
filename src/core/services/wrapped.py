@@ -1,0 +1,638 @@
+"""PageGoblin Wrapped: a club's year in review (#288).
+
+Everything here is computed from data the app already keeps. A book counts toward a
+year when the club finished it that year (its current-book history entry closed in
+that year). A member "read" a book when they rated it; a reading-progress row without
+a rating counts toward pages read in proportion to the progress.
+
+Ratings are normalized to the club's current rating scale, the same way the club
+stats page does it, so members who rate on a different scale compare fairly.
+"""
+
+from __future__ import annotations
+
+import statistics
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING
+
+from django.utils import timezone
+
+from core.stickers import FIRST_RATING
+
+if TYPE_CHECKING:
+    from datetime import date, datetime
+
+    from core.models import Book, BookClub, BookClubCurrentBookHistory, BookClubRating, User
+
+# A member needs this many books where someone else also rated to get a critic title.
+MIN_CRITIC_BOOKS = 2
+# Two members need this many books they both rated to count as taste twins (or opposites).
+MIN_SHARED_BOOKS = 2
+# How far (as a share of the scale's maximum) a member's ratings must sit from the
+# group's before they count as harsh or generous. 0.05 is a quarter star on a 5-star scale.
+CRITIC_THRESHOLD_SHARE = 0.05
+# Rough thickness of one printed page: a sheet is about 0.1 mm and holds two pages.
+INCHES_PER_PAGE = 0.002
+INCHES_PER_FOOT = 12
+# A goblin stands about three feet tall, which is all the stack slide needs to know.
+GOBLIN_HEIGHT_FEET = 3
+# Spine heights on the bookshelf slide, as percents of the tallest spine.
+SPINE_MIN_HEIGHT = 55
+SPINE_DEFAULT_HEIGHT = 75
+# In January the recap still shows the year that just ended.
+RECAP_MONTHS = (12, 1)
+JANUARY = 1
+
+
+def default_wrapped_year(today: date | None = None) -> int:
+    """Return the year a recap should show today: last year in January, else this year."""
+    today = today or timezone.localdate()
+    return today.year - 1 if today.month == JANUARY else today.year
+
+
+def is_wrapped_season(today: date | None = None) -> bool:
+    """Return True in December and January, when the club page promotes the recap."""
+    today = today or timezone.localdate()
+    return today.month in RECAP_MONTHS
+
+
+@dataclass(frozen=True)
+class WrappedRating:
+    """One member's rating of one book, on the club's scale."""
+
+    user: User
+    value: float
+
+
+@dataclass(frozen=True)
+class WrappedBook:
+    """A book the club finished during the year, with its rating summary."""
+
+    book: Book
+    finished_at: datetime
+    started_at: datetime | None
+    suggested_by: User | None
+    ratings: list[WrappedRating]
+    rating_max: int = 5
+
+    @property
+    def average(self) -> float | None:
+        """Mean rating on the club's scale, or None when nobody rated it."""
+        if not self.ratings:
+            return None
+        return statistics.fmean(r.value for r in self.ratings)
+
+    @property
+    def spread(self) -> float | None:
+        """Population standard deviation of the ratings; None with fewer than two."""
+        if len(self.ratings) < MIN_SHARED_BOOKS:
+            return None
+        return statistics.pstdev(r.value for r in self.ratings)
+
+    @property
+    def highest(self) -> WrappedRating | None:
+        """The highest rating (first rater wins ties)."""
+        return max(self.ratings, key=lambda r: r.value) if self.ratings else None
+
+    @property
+    def lowest(self) -> WrappedRating | None:
+        """The lowest rating (first rater wins ties)."""
+        return min(self.ratings, key=lambda r: r.value) if self.ratings else None
+
+    @property
+    def rating_points(self) -> list[tuple[WrappedRating, int]]:
+        """Each rating with its position along the scale as a whole percent, lowest first."""
+        return [(r, round(r.value / self.rating_max * 100)) for r in sorted(self.ratings, key=lambda r: r.value)]
+
+    @property
+    def days_reading(self) -> int | None:
+        """Whole days the book was the club's current book."""
+        if self.started_at is None:
+            return None
+        return max((self.finished_at - self.started_at).days, 0)
+
+
+@dataclass(frozen=True)
+class WrappedReader:
+    """How much one member read during the year."""
+
+    user: User
+    books_read: int
+    pages_read: int
+
+
+@dataclass(frozen=True)
+class WrappedCritic:
+    """How one member's ratings compare with the rest of the club.
+
+    ``offset`` is the average of (their rating - the mean of everyone else's rating)
+    over books where someone else also rated. Negative means harsher than the group.
+    """
+
+    user: User
+    offset: float
+    books_compared: int
+    title: str
+    is_viewer: bool
+    bar_percent: int = 0
+
+
+@dataclass(frozen=True)
+class WrappedMatch:
+    """How closely the viewer's ratings track another member's."""
+
+    user: User
+    average_difference: float
+    shared_books: int
+
+
+@dataclass(frozen=True)
+class WrappedSuggester:
+    """A member whose suggestions the club read during the year."""
+
+    user: User
+    books: int
+    average: float | None
+
+
+@dataclass(frozen=True)
+class WrappedYou:
+    """The viewer's own year in the club."""
+
+    books_read: int
+    pages_read: int
+    average: float | None
+    favorite: WrappedBook | None
+    favorite_rating: float | None
+    critic: WrappedCritic | None
+    taste_twin: WrappedMatch | None
+    opposite: WrappedMatch | None
+    first_to_rate: int
+
+
+@dataclass
+class ClubWrapped:
+    """A club's year in review."""
+
+    book_club: BookClub
+    year: int
+    rating_max: int
+    member_count: int
+    books: list[WrappedBook] = field(default_factory=list)
+    readers: list[WrappedReader] = field(default_factory=list)
+    critics: list[WrappedCritic] = field(default_factory=list)
+    suggesters: list[WrappedSuggester] = field(default_factory=list)
+    you: WrappedYou | None = None
+    meetings_held: int = 0
+    stickers_earned: int = 0
+    first_to_rate_leader: tuple[User, int] | None = None
+
+    # --- books -----------------------------------------------------------------
+
+    @property
+    def has_data(self) -> bool:
+        """True when the club finished at least one book that year."""
+        return bool(self.books)
+
+    @property
+    def books_with_pages(self) -> list[WrappedBook]:
+        """Books that have a known page count."""
+        return [b for b in self.books if b.book.page_count]
+
+    @property
+    def books_missing_pages(self) -> int:
+        """How many finished books have no page count."""
+        return len(self.books) - len(self.books_with_pages)
+
+    @property
+    def book_pages(self) -> int:
+        """Pages across every finished book (each book counted once)."""
+        return sum(b.book.page_count or 0 for b in self.books)
+
+    @property
+    def club_pages_read(self) -> int:
+        """Pages read by all members together."""
+        return sum(r.pages_read for r in self.readers)
+
+    @property
+    def stack_height_feet(self) -> float:
+        """How tall the club's combined pages would stand as one stack, in feet."""
+        return self.club_pages_read * INCHES_PER_PAGE / INCHES_PER_FOOT
+
+    @property
+    def top_reader(self) -> WrappedReader | None:
+        """The member who read the most pages (books read breaks ties)."""
+        return self.readers[0] if self.readers and self.readers[0].books_read else None
+
+    @property
+    def rated_books(self) -> list[WrappedBook]:
+        """Finished books with at least one rating."""
+        return [b for b in self.books if b.ratings]
+
+    def _ranked_pool(self) -> list[WrappedBook]:
+        """Books to crown favorite and least favorite from.
+
+        Prefers books with at least two ratings so one person's opinion can't win.
+        """
+        pool = [b for b in self.rated_books if len(b.ratings) >= MIN_SHARED_BOOKS]
+        return pool or self.rated_books
+
+    @property
+    def favorite_book(self) -> WrappedBook | None:
+        """The club's highest-rated book of the year."""
+        pool = self._ranked_pool()
+        return max(pool, key=lambda b: (b.average or 0, len(b.ratings))) if pool else None
+
+    @property
+    def least_favorite_book(self) -> WrappedBook | None:
+        """The club's lowest-rated book, when there were at least two to choose from."""
+        pool = self._ranked_pool()
+        if len(pool) < MIN_SHARED_BOOKS:
+            return None
+        return min(pool, key=lambda b: (b.average or 0, -len(b.ratings)))
+
+    @property
+    def most_divisive_book(self) -> WrappedBook | None:
+        """The book whose ratings were spread the widest (needs real disagreement)."""
+        pool = [b for b in self.books if b.spread]
+        return max(pool, key=lambda b: b.spread or 0) if pool else None
+
+    @property
+    def longest_read(self) -> WrappedBook | None:
+        """The book that stayed current the longest."""
+        pool = [b for b in self.books if b.days_reading is not None]
+        return max(pool, key=lambda b: b.days_reading or 0) if pool else None
+
+    @property
+    def quickest_read(self) -> WrappedBook | None:
+        """The book the club got through fastest, when it differs from the longest."""
+        pool = [b for b in self.books if b.days_reading is not None]
+        if len(pool) < MIN_SHARED_BOOKS:
+            return None
+        return min(pool, key=lambda b: b.days_reading or 0)
+
+    # --- people ----------------------------------------------------------------
+
+    @property
+    def harshest_critic(self) -> WrappedCritic | None:
+        """The member who rated furthest below the group, if anyone rated below it at all."""
+        return self.critics[0] if self.critics and self.critics[0].offset < 0 else None
+
+    @property
+    def biggest_fan(self) -> WrappedCritic | None:
+        """The member who rated furthest above the group, if anyone rated above it at all."""
+        return self.critics[-1] if self.critics and self.critics[-1].offset > 0 else None
+
+    @property
+    def best_suggester(self) -> WrappedSuggester | None:
+        """The member whose picks the club rated highest."""
+        rated = [s for s in self.suggesters if s.average is not None]
+        return max(rated, key=lambda s: (s.average or 0, s.books)) if rated else None
+
+    # --- presentation helpers -------------------------------------------------
+
+    @property
+    def shelf(self) -> list[tuple[WrappedBook, int]]:
+        """Books as spines on a shelf: each with a height percent scaled by page count."""
+        most = max((b.book.page_count or 0 for b in self.books), default=0)
+        spines = []
+        for wrapped_book in self.books:
+            pages = wrapped_book.book.page_count
+            height = (
+                SPINE_DEFAULT_HEIGHT
+                if not pages or not most
+                else round(SPINE_MIN_HEIGHT + (100 - SPINE_MIN_HEIGHT) * pages / most)
+            )
+            spines.append((wrapped_book, height))
+        return spines
+
+    @property
+    def stack_height_display(self) -> str:
+        """The combined page stack in feet (one decimal) or, under a foot, whole inches."""
+        feet = self.stack_height_feet
+        if feet >= 1:
+            return f"{feet:.1f} feet"
+        inches = round(feet * INCHES_PER_FOOT)
+        return f"{inches} inch{'es' if inches != 1 else ''}"
+
+    @property
+    def stack_taller_than_goblin(self) -> bool:
+        """True when the stack would stand taller than a (three-foot) goblin."""
+        return self.stack_height_feet >= GOBLIN_HEIGHT_FEET
+
+    @property
+    def club_life(self) -> bool:
+        """True when there's anything for the "club life" slide."""
+        return bool(self.meetings_held or self.stickers_earned or self.longest_read)
+
+    @property
+    def slides(self) -> list[str]:
+        """The slides to show, in order. Slides without data are left out."""
+        if not self.has_data:
+            return ["empty"]
+        wanted = [
+            ("intro", True),
+            ("books", True),
+            ("pages", self.club_pages_read > 0),
+            ("favorite", self.favorite_book is not None),
+            ("least_favorite", self.least_favorite_book is not None),
+            ("divisive", self.most_divisive_book is not None),
+            ("critics", bool(self.critics)),
+            ("you", self.you is not None),
+            ("suggesters", self.best_suggester is not None),
+            ("club_life", self.club_life),
+            ("outro", True),
+        ]
+        return [name for name, show in wanted if show]
+
+
+CRITIC_TOUGH = "Tough Critic"
+CRITIC_FAN = "Hype Goblin"
+CRITIC_STEADY = "Right on the Pulse"
+
+
+def critic_title(offset: float, rating_max: int) -> str:
+    """Name a member's rating style from how far they sit from the group."""
+    threshold = rating_max * CRITIC_THRESHOLD_SHARE
+    if offset <= -threshold:
+        return CRITIC_TOUGH
+    if offset >= threshold:
+        return CRITIC_FAN
+    return CRITIC_STEADY
+
+
+def _finished_entries(book_club: BookClub, year: int) -> list[BookClubCurrentBookHistory]:
+    """Return one history entry per book the club finished in ``year``, oldest first.
+
+    A book read twice in the same year keeps its latest finish.
+    """
+    entries = (
+        book_club.current_book_history.filter(closed_at__isnull=False, closed_at__year=year)
+        .select_related("book", "suggested_by_user", "set_from_poll")
+        .order_by("-closed_at")
+    )
+    seen: set = set()
+    unique: list[BookClubCurrentBookHistory] = []
+    for entry in entries:
+        if entry.book_id in seen:
+            continue
+        seen.add(entry.book_id)
+        unique.append(entry)
+    unique.reverse()
+    return unique
+
+
+def _suggesters_by_book(entries: list[BookClubCurrentBookHistory]) -> dict:
+    """Map each finished book's id to the member who suggested it, when known."""
+    from core.models import BookClubPollOption, User  # noqa: PLC0415
+
+    suggested: dict = {}
+    poll_pairs = [(e.set_from_poll_id, e.book_id) for e in entries if e.set_from_poll_id]
+    if poll_pairs:
+        options = BookClubPollOption.objects.filter(
+            poll_id__in=[p for p, _ in poll_pairs],
+            book_id__in=[b for _, b in poll_pairs],
+            added_by_user__isnull=False,
+        ).values_list("poll_id", "book_id", "added_by_user_id")
+        wanted = set(poll_pairs)
+        user_ids = {u for p, b, u in options if (p, b) in wanted}
+        users = User.objects.in_bulk(user_ids)
+        for poll_id, book_id, user_id in options:
+            if (poll_id, book_id) in wanted and user_id in users:
+                suggested.setdefault(book_id, users[user_id])
+    for entry in entries:
+        if entry.book_id not in suggested and entry.suggested_by_user is not None:
+            suggested[entry.book_id] = entry.suggested_by_user
+    return suggested
+
+
+def _pages_for(rating: BookClubRating, page_count: int | None) -> int:
+    """Pages one member read of one book: all of it once rated, else their progress share."""
+    if not page_count:
+        return 0
+    if rating.rating is not None:
+        return page_count
+    if rating.reading_progress:
+        return round(page_count * rating.reading_progress / 100)
+    return 0
+
+
+def _build_readers(rows: list[BookClubRating], books_by_id: dict, members: dict) -> list[WrappedReader]:
+    """Total books and pages per member, most pages first."""
+    books_read: Counter = Counter()
+    pages_read: Counter = Counter()
+    for row in rows:
+        if row.rated_by_user_id not in members:
+            continue
+        page_count = books_by_id[row.book_id].book.page_count
+        pages_read[row.rated_by_user_id] += _pages_for(row, page_count)
+        if row.rating is not None:
+            books_read[row.rated_by_user_id] += 1
+    readers = [
+        WrappedReader(user=members[uid], books_read=books_read[uid], pages_read=pages_read[uid])
+        for uid in set(books_read) | set(pages_read)
+        if books_read[uid] or pages_read[uid]
+    ]
+    readers.sort(key=lambda r: (-r.pages_read, -r.books_read, r.user.username.lower()))
+    return readers
+
+
+def _build_critics(books: list[WrappedBook], rating_max: int, viewer: User | None) -> list[WrappedCritic]:
+    """Each member's average gap from everyone else's rating, harshest first."""
+    gaps: dict = defaultdict(list)
+    users: dict = {}
+    for wrapped_book in books:
+        if len(wrapped_book.ratings) < MIN_SHARED_BOOKS:
+            continue
+        total = sum(r.value for r in wrapped_book.ratings)
+        others_count = len(wrapped_book.ratings) - 1
+        for rating in wrapped_book.ratings:
+            others_mean = (total - rating.value) / others_count
+            gaps[rating.user.pk].append(rating.value - others_mean)
+            users[rating.user.pk] = rating.user
+    critics = []
+    for user_id, user_gaps in gaps.items():
+        if len(user_gaps) < MIN_CRITIC_BOOKS:
+            continue
+        offset = statistics.fmean(user_gaps)
+        critics.append(
+            WrappedCritic(
+                user=users[user_id],
+                offset=offset,
+                books_compared=len(user_gaps),
+                title=critic_title(offset, rating_max),
+                is_viewer=viewer is not None and user_id == viewer.pk,
+            )
+        )
+    critics.sort(key=lambda c: (c.offset, c.user.username.lower()))
+    widest = max((abs(c.offset) for c in critics), default=0)
+    if widest:
+        critics = [replace(c, bar_percent=round(abs(c.offset) / widest * 100)) for c in critics]
+    return critics
+
+
+def _build_suggesters(books: list[WrappedBook]) -> list[WrappedSuggester]:
+    """Members whose picks the club read, most picks first."""
+    picks: dict = defaultdict(list)
+    users: dict = {}
+    for wrapped_book in books:
+        if wrapped_book.suggested_by is None:
+            continue
+        picks[wrapped_book.suggested_by.pk].append(wrapped_book)
+        users[wrapped_book.suggested_by.pk] = wrapped_book.suggested_by
+    suggesters = []
+    for user_id, user_books in picks.items():
+        values = [r.value for b in user_books for r in b.ratings]
+        suggesters.append(
+            WrappedSuggester(
+                user=users[user_id],
+                books=len(user_books),
+                average=statistics.fmean(values) if values else None,
+            )
+        )
+    suggesters.sort(key=lambda s: (-s.books, s.user.username.lower()))
+    return suggesters
+
+
+def _matches(books: list[WrappedBook], viewer: User) -> list[WrappedMatch]:
+    """How far the viewer's ratings sit from each other member's, closest first."""
+    diffs: dict = defaultdict(list)
+    users: dict = {}
+    for wrapped_book in books:
+        mine = next((r.value for r in wrapped_book.ratings if r.user.pk == viewer.pk), None)
+        if mine is None:
+            continue
+        for rating in wrapped_book.ratings:
+            if rating.user.pk == viewer.pk:
+                continue
+            diffs[rating.user.pk].append(abs(mine - rating.value))
+            users[rating.user.pk] = rating.user
+    matches = [
+        WrappedMatch(user=users[uid], average_difference=statistics.fmean(d), shared_books=len(d))
+        for uid, d in diffs.items()
+        if len(d) >= MIN_SHARED_BOOKS
+    ]
+    matches.sort(key=lambda m: (m.average_difference, -m.shared_books, m.user.username.lower()))
+    return matches
+
+
+def _build_you(
+    viewer: User | None,
+    books: list[WrappedBook],
+    readers: list[WrappedReader],
+    critics: list[WrappedCritic],
+    first_to_rate: Counter,
+) -> WrappedYou | None:
+    """The viewer's own slide, or None when they didn't read anything that year."""
+    if viewer is None:
+        return None
+    reader = next((r for r in readers if r.user.pk == viewer.pk), None)
+    if reader is None:
+        return None
+    my_ratings = [
+        (wrapped_book, rating.value)
+        for wrapped_book in books
+        for rating in wrapped_book.ratings
+        if rating.user.pk == viewer.pk
+    ]
+    favorite, favorite_rating = (None, None)
+    if my_ratings:
+        # Highest rating wins; on a tie, the club's higher average breaks it.
+        favorite, favorite_rating = max(my_ratings, key=lambda pair: (pair[1], pair[0].average or 0))
+    matches = _matches(books, viewer)
+    opposite = matches[-1] if len(matches) >= MIN_SHARED_BOOKS else None
+    return WrappedYou(
+        books_read=reader.books_read,
+        pages_read=reader.pages_read,
+        average=statistics.fmean(v for _, v in my_ratings) if my_ratings else None,
+        favorite=favorite,
+        favorite_rating=favorite_rating,
+        critic=next((c for c in critics if c.is_viewer), None),
+        taste_twin=matches[0] if matches else None,
+        opposite=opposite,
+        first_to_rate=first_to_rate.get(viewer.pk, 0),
+    )
+
+
+def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = None) -> ClubWrapped:
+    """Compute a club's year in review.
+
+    Args:
+        book_club: The club.
+        year: Calendar year, in the site's time zone.
+        viewer: The member looking at it, for the "your year" slide and highlights.
+
+    Returns:
+        The recap. ``has_data`` is False when the club finished nothing that year.
+    """
+    from core.models import (  # noqa: PLC0415
+        BookClubConfiguration,
+        BookClubRating,
+        Meeting,
+        User,
+        UserSticker,
+    )
+
+    config = book_club.get_configuration()
+    scale = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
+    rating_max = 5 if scale == BookClubConfiguration.RatingScaleType.FIVE_STAR else 10
+
+    wrapped = ClubWrapped(
+        book_club=book_club,
+        year=year,
+        rating_max=rating_max,
+        member_count=book_club.memberships.count(),
+    )
+
+    entries = _finished_entries(book_club, year)
+    if not entries:
+        return wrapped
+
+    suggested = _suggesters_by_book(entries)
+    rows = list(
+        BookClubRating.objects.filter(book_club=book_club, book_id__in=[e.book_id for e in entries])
+        .select_related("rated_by_user")
+        .order_by("created_at")
+    )
+    ratings_by_book: dict = defaultdict(list)
+    for row in rows:
+        normalized = row.normalize_rating(scale)
+        if normalized is not None:
+            ratings_by_book[row.book_id].append(WrappedRating(user=row.rated_by_user, value=normalized))
+
+    wrapped.books = [
+        WrappedBook(
+            book=entry.book,
+            finished_at=entry.closed_at,
+            started_at=entry.set_at,
+            suggested_by=suggested.get(entry.book_id),
+            ratings=ratings_by_book.get(entry.book_id, []),
+            rating_max=rating_max,
+        )
+        for entry in entries
+        if entry.closed_at is not None
+    ]
+    books_by_id = {b.book.pk: b for b in wrapped.books}
+
+    # Anyone who rated counts, including people who have since left the club.
+    members = {row.rated_by_user_id: row.rated_by_user for row in rows}
+    wrapped.readers = _build_readers(rows, books_by_id, members)
+    wrapped.critics = _build_critics(wrapped.books, rating_max, viewer)
+    wrapped.suggesters = _build_suggesters(wrapped.books)
+
+    now = timezone.now()
+    wrapped.meetings_held = Meeting.objects.filter(
+        book_club=book_club, meeting_at__year=year, meeting_at__lte=now
+    ).count()
+    stickers = UserSticker.objects.filter(book_club=book_club, awarded_at__year=year)
+    wrapped.stickers_earned = stickers.count()
+    first_to_rate = Counter(stickers.filter(sticker=FIRST_RATING).values_list("user_id", flat=True))
+    if first_to_rate:
+        leader_id, leader_count = max(sorted(first_to_rate.items()), key=lambda kv: kv[1])
+        leader = User.objects.filter(pk=leader_id).first()
+        if leader is not None:
+            wrapped.first_to_rate_leader = (leader, leader_count)
+
+    wrapped.you = _build_you(viewer, wrapped.books, wrapped.readers, wrapped.critics, first_to_rate)
+    return wrapped

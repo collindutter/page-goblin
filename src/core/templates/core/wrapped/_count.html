@@ -1,0 +1,1 @@
+{% load humanize %}{% if value < 1000 %}<span class="pg-wr-count" style="--to: {{ value }}" aria-hidden="true"></span><span class="sr-only">{{ value }}</span>{% else %}{{ value|intcomma }}{% endif %}
