@@ -332,6 +332,9 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
             "form": form,
             "can_manage": can_manage,
             "my_book_note": BookNote.objects.note_for(book_club, meeting.book, membership.user),
+            "place_summary": MeetingPlaceRating.objects.summaries_for_meetings(
+                book_club, membership.user, [meeting]
+            ).get(meeting.pk),
         },
     )
 
