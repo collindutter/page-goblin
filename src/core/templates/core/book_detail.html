@@ -233,15 +233,15 @@
                 <ul class="pg-list bg-base-100 rounded-box" data-recommendations>
                     {% for recommendation in recommendations %}
                         {% with rec_book=recommendation.recommended_book %}
-                            <li class="items-start pg-list-row" data-recommendation>
+                            <li class="flex-nowrap items-start pg-list-row" data-recommendation>
                                 {% if rec_book.cover_id %}<c-book-cover :book="rec_book" size="small" />{% endif %}
-                                <div class="flex flex-col gap-1 pg-list-col-grow">
+                                <div class="flex flex-col flex-1 gap-1 min-w-0">
                                     <div>
                                         {% if rec_book.url %}
                                             <a href="{{ rec_book.url }}"
                                                target="_blank"
                                                rel="noopener noreferrer"
-                                               class="font-semibold pg-link">{{ rec_book.title }}</a>
+                                               class="font-semibold pg-link pg-link-primary">{{ rec_book.title }}</a>
                                         {% else %}
                                             <span class="font-semibold">{{ rec_book.title }}</span>
                                         {% endif %}
