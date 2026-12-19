@@ -428,3 +428,48 @@ class TestPromisedVotesShown:
         assert 'title="Voted on a promise to finish the current book"' in content
         assert "voted on a promise</span>" in content
         assert "Rated it" in content
+
+    def test_closed_results_open_with_promise_callout(self, client, club, admin, reader, poll):
+        """Closed results show who voted on a promise first, above the winner and the results table."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        client.force_login(reader)
+        self.vote(client, club, poll, promise=True)
+        poll.status = BookClubPoll.Status.CLOSED
+        poll.save()
+
+        client.force_login(admin)
+        content = self.detail(client, club, poll)
+
+        assert content.count('id="promised-votes"') == 1
+        callout = content.index('id="promised-votes"')
+        assert "1 vote cast on a promise" in content
+        assert callout < content.index("pg-poll-winner")
+        assert callout < content.index("All Results")
+        assert ">reader<" in content[callout : content.index("pg-poll-winner")]
+
+    def test_callout_counts_every_promised_vote(self, client, club, admin, reader, poll):
+        """With more than one vote on a promise, the callout gives the count."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        second = User.objects.create_user(username="second", email="second@example.com", password="testpass123")
+        club.add_member(user=second, added_by_user=admin)
+        for member in (reader, second):
+            client.force_login(member)
+            self.vote(client, club, poll, promise=True)
+        poll.status = BookClubPoll.Status.CLOSED
+        poll.save()
+
+        client.force_login(admin)
+
+        assert "2 votes cast on a promise" in self.detail(client, club, poll)
+
+    def test_open_poll_keeps_promise_list_below_ballot(self, client, club, admin, reader, poll):
+        """While the poll is open, the list keeps its place at the bottom without the callout."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        client.force_login(reader)
+        self.vote(client, club, poll, promise=True)
+
+        client.force_login(admin)
+        content = self.detail(client, club, poll)
+
+        assert "Voted on a promise" in content
+        assert "cast on a promise" not in content

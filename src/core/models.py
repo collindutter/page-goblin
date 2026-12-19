@@ -618,6 +618,7 @@ class BookClub(TimestampedModel):
             "club": club.name,
             "current_book": {"id": str(book.pk), "title": book.title, "author": book.author} if book else None,
             "can_manage": bool(membership and (membership.is_admin or membership.is_manager)),
+            "bylaws": club.bylaws,
         }
 
     def get_members_data(self) -> list[dict]:
@@ -5860,6 +5861,19 @@ class ClubPlace(NamedTuple):
     your_rating: float | None
 
 
+class MeetingPlaceSummary(NamedTuple):
+    """Place ratings to show alongside one past meeting.
+
+    ``your_rating`` is the viewing member's own stars for this meeting. The club figures
+    cover every meeting held at the same place and follow the same privacy rule as
+    ``club_places``: they are ``None`` until enough different members have rated it.
+    """
+
+    your_rating: int | None
+    club_average: float | None
+    club_rater_count: int | None
+
+
 def _place_key(location: str) -> str:
     """Group locations typed with different spacing or capitals as one place."""
     return " ".join(location.split()).casefold()
@@ -5928,6 +5942,37 @@ class MeetingPlaceRatingManager(models.Manager["MeetingPlaceRating"]):
             places,
             key=lambda place: (place.club_average is None, -(place.club_average or 0), place.name.casefold()),
         )
+
+    def summaries_for_meetings(
+        self, book_club: BookClub, user: User, meetings: Iterable[Meeting]
+    ) -> dict[UUID, MeetingPlaceSummary]:
+        """Map each rateable meeting's id to its place summary for one member.
+
+        Meetings that can't be rated (upcoming, or no location) are left out.
+
+        Args:
+            book_club: The club the meetings belong to.
+            user: The viewing member.
+            meetings: Meetings to summarize.
+
+        Returns:
+            Dict of meeting id to that meeting's place summary.
+        """
+        rateable = [meeting for meeting in meetings if meeting.can_rate_place]
+        if not rateable:
+            return {}
+        places = {_place_key(place.name): place for place in self.club_places(book_club, user)}
+        own = self.ratings_by_meeting(user, rateable)
+        summaries = {}
+        for meeting in rateable:
+            place = places.get(_place_key(meeting.meeting_location))
+            has_average = place is not None and place.club_average is not None
+            summaries[meeting.pk] = MeetingPlaceSummary(
+                your_rating=own.get(meeting.pk),
+                club_average=place.club_average if has_average and place else None,
+                club_rater_count=place.rater_count if has_average and place else None,
+            )
+        return summaries
 
 
 class MeetingPlaceRating(TimestampedModel):
