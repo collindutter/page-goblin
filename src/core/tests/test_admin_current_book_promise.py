@@ -33,7 +33,7 @@ def club_with_promises() -> tuple[BookClub, User, User]:
 
 
 def test_promise_changelist_shows_each_promise_and_whether_it_was_kept(client, superuser, club_with_promises):
-    """The list shows every promise with a tick for members who have since rated the book."""
+    """The list shows every promise with when the member rated the book since, if they have."""
     _, kept, pending = club_with_promises
     client.force_login(superuser)
 
@@ -43,8 +43,12 @@ def test_promise_changelist_shows_each_promise_and_whether_it_was_kept(client, s
     content = response.content.decode()
     assert kept.username in content
     assert pending.username in content
-    results = {row.user.username: row.rated for row in response.context["cl"].result_list}
-    assert results == {"kept_it": True, "still_reading": False}
+    admin_page = response.context["cl"].model_admin
+    rated = {row.user.username: admin_page.get_rated_at(row) for row in response.context["cl"].result_list}
+    assert rated["kept_it"] is not None
+    assert rated["still_reading"] is None
+    late = {row.user.username: admin_page.get_late(row) for row in response.context["cl"].result_list}
+    assert late == {"kept_it": False, "still_reading": None}
 
 
 def test_promise_changelist_search_by_member(client, superuser, club_with_promises):
@@ -75,3 +79,32 @@ def test_vote_change_page_uses_promise_autocomplete(client, superuser):
 
     assert response.status_code == 200
     assert 'data-field-name="promise"' in response.content.decode()
+
+
+def test_promise_changelist_marks_late_rating(client, superuser, club_with_promises):
+    """A rating made after the club finished the book shows as late, with its time."""
+    club, _, pending = club_with_promises
+    rating = BookClubRating.objects.create(
+        book_club=club, book=club.current_book, rated_by_user=pending, rating=3, is_historical=True
+    )
+    client.force_login(superuser)
+
+    response = client.get(reverse("admin:core_currentbookpromise_changelist"))
+
+    admin_page = response.context["cl"].model_admin
+    row = next(row for row in response.context["cl"].result_list if row.user == pending)
+    assert admin_page.get_late(row) is True
+    assert admin_page.get_rated_at(row) == rating.created_at
+
+
+def test_progress_only_row_is_not_rated_in_admin(client, superuser, club_with_promises):
+    """Logging reading progress without a rating doesn't show as rated."""
+    club, _, pending = club_with_promises
+    BookClubRating.objects.create(book_club=club, book=club.current_book, rated_by_user=pending, reading_progress=40)
+    client.force_login(superuser)
+
+    response = client.get(reverse("admin:core_currentbookpromise_changelist"))
+
+    admin_page = response.context["cl"].model_admin
+    row = next(row for row in response.context["cl"].result_list if row.user == pending)
+    assert admin_page.get_rated_at(row) is None

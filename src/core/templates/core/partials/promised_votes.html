@@ -36,7 +36,12 @@ With callout=True it opens with a warning box, for the top of closed poll result
                         <span class="text-sm text-muted">Promised to finish {{ promised.book.title }}</span>
                     </div>
                     {% if promised.kept %}
-                        <span class="pg-badge pg-badge-success shrink-0"><i class="fa-solid fa-circle-check fa-sm"></i> Rated it</span>
+                        {# When the promise was kept, so the club can audit it; * marks a rating after the book closed #}
+                        <span class="pg-badge pg-badge-success shrink-0"
+                              {% if promised.late %}title="Rated after the club finished the book"{% endif %}>
+                            <i class="fa-solid fa-circle-check fa-sm"></i>
+                            Rated {{ promised.rated_at|date:"M j" }}{% if promised.late %}*{% endif %}
+                        </span>
                     {% else %}
                         <span class="pg-badge pg-badge-warning shrink-0"><i class="fa-solid fa-hourglass-half fa-sm"></i> Not rated yet</span>
                     {% endif %}
@@ -44,4 +49,5 @@ With callout=True it opens with a warning box, for the top of closed poll result
             </li>
         {% endfor %}
     </ul>
+    {% if has_late_promise_ratings %}<p class="text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
 </div>
