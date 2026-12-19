@@ -7,12 +7,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from django.urls import reverse
 from django.utils import timezone
 
 from core.notifications.types import NotificationType
 
 if TYPE_CHECKING:
-    from core.models import Book, BookClub, BookClubPoll, Meeting, MeetingProposal, User
+    from core.models import Book, BookClub, BookClubPoll, Meeting, MeetingProposal, User, UserSticker
 
 
 def _format_time_remaining(end_time: datetime) -> str:
@@ -162,6 +163,7 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.ROLE_DEMOTED_FROM_ADMIN: _role_demoted_from_admin,
         NotificationType.STANDING_CHANGED_TO_BAD: _standing_changed_to_bad,
         NotificationType.STANDING_CHANGED_TO_GOOD: _standing_changed_to_good,
+        NotificationType.STICKER_AWARDED: _sticker_awarded,
     }
     return generators[notification_type](context)
 
@@ -452,4 +454,24 @@ def _standing_changed_to_good(context: dict[str, Any]) -> NotificationMessage:
         title=f"Standing Restored - {book_club.name}",
         body="Your standing in the book club has been restored to Good.",
         url=f"/book-clubs/{book_club.id}/",
+    )
+
+
+# Sticker notifications
+
+
+def _sticker_awarded(context: dict[str, Any]) -> NotificationMessage:
+    """Tell a member they earned a sticker."""
+    sticker: UserSticker = context["sticker"]
+    book_club: BookClub = context["book_club"]
+    user: User = context["user"]
+    definition = sticker.definition
+    if sticker.book is not None:
+        body = f'You earned the {definition.name} sticker for "{sticker.book.title}"!'
+    else:
+        body = f"You earned the {definition.name} sticker! {definition.description}."
+    return NotificationMessage(
+        title=f"New Sticker - {book_club.name}",
+        body=body,
+        url=reverse("public_profile", args=[user.username]),
     )
