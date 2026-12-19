@@ -80,6 +80,7 @@ from core.views.home import (
 from core.views.meetings import (
     meeting_create_view,
     meeting_detail_view,
+    meeting_edit_view,
     meeting_ics_download_view,
     meeting_list_view,
     meeting_place_rating_view,
@@ -295,6 +296,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/",
         meeting_detail_view,
         name="meeting_detail",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/edit/",
+        meeting_edit_view,
+        name="meeting_edit",
     ),
     path(
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/place-rating/",
