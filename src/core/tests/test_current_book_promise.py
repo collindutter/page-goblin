@@ -6,7 +6,7 @@ from http import HTTPStatus
 import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import dateformat, timezone
 
 from core.models import (
     Book,
@@ -418,7 +418,7 @@ class TestPromisedVotesShown:
         set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
         client.force_login(reader)
         self.vote(client, club, poll, promise=True)
-        BookClubRating.objects.create(book_club=club, book=current_book, rated_by_user=reader, rating=4)
+        rating = BookClubRating.objects.create(book_club=club, book=current_book, rated_by_user=reader, rating=4)
         poll.status = BookClubPoll.Status.CLOSED
         poll.save()
 
@@ -427,7 +427,8 @@ class TestPromisedVotesShown:
 
         assert 'title="Voted on a promise to finish the current book"' in content
         assert "voted on a promise</span>" in content
-        assert "Rated it" in content
+        assert f"Rated {dateformat.format(timezone.localtime(rating.created_at), 'M j')}" in content
+        assert "Rated after the club finished the book" not in content
 
     def test_closed_results_say_promise_votes_right_under_winner(self, client, club, admin, reader, poll):
         """Closed results lead with the winner, then one line naming who voted on a promise, above the table."""
@@ -482,3 +483,72 @@ class TestPromisedVotesShown:
 
         assert "Voted on a promise" in content
         assert "cast on a promise" not in content
+
+
+@pytest.mark.django_db
+class TestWhenPromiseWasKept:
+    """The promise list shows when each promise was kept, and marks ratings made after the book closed."""
+
+    def promised_vote(self, club, reader, poll):
+        """Vote on a promise under the "rate the current book" rule."""
+        set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
+        club.promise_to_finish_current_book(reader)
+        BookClubPollVote.objects.create_vote(poll=poll, user=reader, option_ranks={poll.options.first().id: 1})
+
+    def test_records_when_rated(self, club, reader, poll, current_book):
+        """A rating keeps the promise and records when it was given."""
+        self.promised_vote(club, reader, poll)
+        rating, _, _ = BookClubRating.objects.create_or_update_rating(
+            current_book, club, reader, 4, BookClubRating.RatingScale.FIVE_STAR
+        )
+
+        [promised] = poll.get_promised_votes()
+
+        assert promised.kept
+        assert promised.rated_at == rating.rated_at
+        assert not promised.late
+
+    def test_not_rated_has_no_date(self, club, reader, poll, current_book):
+        """An open promise has no rating time."""
+        self.promised_vote(club, reader, poll)
+
+        [promised] = poll.get_promised_votes()
+
+        assert (promised.kept, promised.rated_at, promised.late) == (False, None, False)
+
+    def test_late_rating_still_keeps_promise_and_is_marked(self, club, reader, poll, current_book):
+        """A rating after the club finished the book keeps the promise, marked as late."""
+        self.promised_vote(club, reader, poll)
+        BookClubRating.objects.create_or_update_rating(
+            current_book, club, reader, 3, BookClubRating.RatingScale.FIVE_STAR, is_historical=True
+        )
+
+        [promised] = poll.get_promised_votes()
+
+        assert promised.kept
+        assert promised.late
+
+    def test_rating_from_before_rated_at_uses_created_at(self, club, reader, poll, current_book):
+        """Ratings stored before rated_at existed fall back to when the row was made."""
+        self.promised_vote(club, reader, poll)
+        rating = BookClubRating.objects.create(
+            book_club=club, book=current_book, rated_by_user=reader, rating=4, rated_at=None
+        )
+
+        [promised] = poll.get_promised_votes()
+
+        assert promised.rated_at == rating.created_at
+
+    def test_page_shows_date_and_late_mark(self, client, club, admin, reader, poll, current_book):
+        """The poll page says when each promise was kept and explains the late mark once."""
+        self.promised_vote(club, reader, poll)
+        rating, _, _ = BookClubRating.objects.create_or_update_rating(
+            current_book, club, reader, 3, BookClubRating.RatingScale.FIVE_STAR, is_historical=True
+        )
+        client.force_login(admin)
+
+        content = client.get(reverse("poll_detail", kwargs={"book_club_id": club.id, "poll_id": poll.id})).content
+        content = content.decode()
+
+        assert f"Rated {dateformat.format(timezone.localtime(rating.rated_at), 'M j')}*" in content
+        assert content.count("* Rated after the club finished the book") == 1

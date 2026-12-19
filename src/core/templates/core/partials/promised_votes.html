@@ -11,7 +11,7 @@ With summary=True it renders one line instead, for right under the winner of clo
             <span class="font-semibold">{{ promised_votes|length }} vote{{ promised_votes|length|pluralize }} rested on a promise:</span>
             {% for promised in promised_votes %}
                 <c-user-link :user="promised.user" from_page="books" :club_id="book_club.id" />
-                ({% if promised.kept %}rated it{% else %}hasn't rated yet{% endif %}){% if not forloop.last %},{% endif %}
+                ({% if promised.kept %}rated {{ promised.rated_at|date:"M j" }}{% if promised.late %}, late{% endif %}{% else %}hasn't rated yet{% endif %}){% if not forloop.last %},{% endif %}
             {% endfor %}
         </span>
     </p>
@@ -30,7 +30,12 @@ With summary=True it renders one line instead, for right under the winner of clo
                             <span class="text-sm text-muted">Promised to finish {{ promised.book.title }}</span>
                         </div>
                         {% if promised.kept %}
-                            <span class="pg-badge pg-badge-success shrink-0"><i class="fa-solid fa-circle-check fa-sm"></i> Rated it</span>
+                            {# When the promise was kept, so the club can audit it; * marks a rating after the book closed #}
+                            <span class="pg-badge pg-badge-success shrink-0"
+                                  {% if promised.late %}title="Rated after the club finished the book"{% endif %}>
+                                <i class="fa-solid fa-circle-check fa-sm"></i>
+                                Rated {{ promised.rated_at|date:"M j" }}{% if promised.late %}*{% endif %}
+                            </span>
                         {% else %}
                             <span class="pg-badge pg-badge-warning shrink-0"><i class="fa-solid fa-hourglass-half fa-sm"></i> Not rated yet</span>
                         {% endif %}
@@ -38,5 +43,6 @@ With summary=True it renders one line instead, for right under the winner of clo
                 </li>
             {% endfor %}
         </ul>
+        {% if has_late_promise_ratings %}<p class="text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
     </div>
 {% endif %}

@@ -5,6 +5,7 @@ from http import HTTPStatus
 import pytest
 from django.urls import reverse
 
+from core.models import BookClubRating
 from core.tests.test_design_system import Elements
 
 
@@ -25,7 +26,9 @@ def test_organize_exposes_only_permitted_actions(client, user, other_user, book_
     links = {item.get("href") for item in elements.select("a")}
     assert (reverse("poll_create", args=[book_club.id]) in links) == (role != "member")
     assert (reverse("meeting_create", args=[book_club.id]) in links) == (role != "member")
-    assert ("Club Settings</a>" in html) == (role == "admin")
+    # Settings lives in the club header for every role; the Admin tab no longer repeats it.
+    assert "Club Settings</a>" not in html
+    assert reverse("book_club_config", args=[book_club.id]) in links
     assert ("rotation_reset_modal" in html) is False
 
 
@@ -47,9 +50,11 @@ def test_current_book_controls_render_once_in_overview(client, user, book_club, 
 
 
 def test_books_and_overview_keep_history_and_ranking(client, user, book_club, book):
-    """Books keeps reading history beside the books; Overview keeps personal ranking."""
+    """Books keeps reading history beside the books; Overview keeps personal ranking once the club has ratings."""
     book_club.current_book = book
     book_club.save(update_fields=["current_book"])
+    # The ranking link only shows once someone in the club has rated a book (issue #651)
+    BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=4)
     client.force_login(user)
     html = client.get(reverse("book_club_detail", args=[book_club.id])).content.decode()
     books = html.split('aria-label="Books"', 1)[1].split('aria-label="Meetings"', 1)[0]

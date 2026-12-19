@@ -1,19 +1,5 @@
 <div class="pg-section-stack">
-    {# Join Code Banner #}
-    <c-join-code-banner />
-    {# Section 1: Add Member Form (admins only) #}
-    {% if can_manage_members %}
-        <section class="flex flex-col gap-3">
-        <h2 class="heading-subsection">Add Member</h2>
-        <form method="post" class="flex flex-col gap-4 items-start"
-              data-on:submit="@post('{% url 'book_club_detail' book_club.id %}', {contentType: 'form'})">
-            {% csrf_token %}
-            {{ add_member_form }}
-            <button type="submit" class="pg-btn pg-btn-primary">Add Member</button>
-        </form>
-        </section>
-    {% endif %}
-    {# Section 2: Members List (all users see this) #}
+    {# Members List (all users see this) #}
     <section class="flex flex-col gap-3">
     <h2 class="heading-subsection">Members ({{ members|length }})</h2>
     <ul class="pg-list">
@@ -226,4 +212,18 @@
         {% endfor %}
     </ul>
     </section>
+    {# Join Code Banner (admins only), below the list #}
+    <c-join-code-banner />
+    {# Add Member Form (admins only), below the list #}
+    {% if can_manage_members %}
+        <section class="flex flex-col gap-3">
+        <h2 class="heading-subsection">Add Member</h2>
+        <form method="post" class="flex flex-col gap-4 items-start"
+              data-on:submit="@post('{% url 'book_club_detail' book_club.id %}', {contentType: 'form'})">
+            {% csrf_token %}
+            {{ add_member_form }}
+            <button type="submit" class="pg-btn pg-btn-primary">Add Member</button>
+        </form>
+        </section>
+    {% endif %}
 </div>
