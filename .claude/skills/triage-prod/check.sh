@@ -140,7 +140,8 @@ elif tailscale status 2>/dev/null | grep -E "[[:space:]]$PROD_TS[[:space:]]" | g
   fail "$PROD_TS is offline on the tailnet"
   FINDINGS+=("Prod is off the tailnet, so 'ssh root@$PROD_TS' will not work. Usually an expired node key. See 'Prod dropped off the tailnet' in docs/prod-database-access.md.")
 elif ! tailscale status 2>/dev/null | grep -qE "[[:space:]]$PROD_TS[[:space:]]"; then
-  info "$PROD_TS not visible — is this machine on the tailnet?"
+  info "$PROD_TS not visible — is this machine on the tailnet, and is prod added to it?"
+  info "Without it, use the service terminals in Dokploy (docs/prod-database-access.md)."
 elif ssh -o ConnectTimeout=8 -o BatchMode=yes "root@$PROD_TS" true 2>/dev/null; then
   pass "ssh root@$PROD_TS works"
 else

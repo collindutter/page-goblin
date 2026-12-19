@@ -3,9 +3,19 @@
 **Read this when:** a database client (TablePlus, psql, DBeaver, a local Django shell)
 cannot reach prod Postgres, or you need a shell on the prod host.
 
-The short answer: **prod is on the tailnet as `book-club-prod`.** Connect to Tailscale,
-then SSH or tunnel to that name. Prod's Hetzner Cloud Firewall allows only 80/443 from the
-internet, plus 22 from the Dokploy host, so the public IP is never the way in.
+The short answer: **the dependable way in is the Dokploy dashboard.** The app runs on
+Dokploy's remote server **Book Club Prod** (project **Page Goblin** → **production**:
+Web, Worker, Scheduler, Redis, Database), and each service has a terminal there. See
+*Running a management command on prod* below.
+
+Direct access (SSH, TablePlus, psql) needs prod on **your** tailnet as `book-club-prod`.
+As of 2026-12-19 that name does not resolve on Ethan's tailnet, so it must be added to
+Tailscale first (see *Prod dropped off the tailnet*, which ends with `tailscale up`). Prod's
+Hetzner Cloud Firewall allows only 80/443 from the internet, plus 22 from the Dokploy host,
+so the public IP is never the way in.
+
+Note that `dokploy.tail377a07.ts.net` is the Dokploy control plane only. The app does not
+run there.
 
 ---
 
@@ -19,7 +29,7 @@ tailscale status | grep book-club-prod
 |---|---|---|
 | A line with `-` in the last column | Prod is online on the tailnet | Use the commands below |
 | `offline, last seen ...` | Prod's tailscaled is logged out or its node key expired | See *Prod dropped off the tailnet* |
-| No line at all | Your laptop is not on the tailnet, or the node was removed | `tailscale up`, then check the admin console |
+| No line at all | Your laptop is not on the tailnet, prod was never added to this tailnet, or the node was removed | Use the Dokploy route below, or add prod to Tailscale (see *Prod dropped off the tailnet*) |
 
 ---
 
@@ -41,7 +51,30 @@ Dokploy     --[ssh :22, public IP]--> 5.78.77.216
 
 ---
 
+## Running a management command on prod
+
+Use the **Web** service's terminal in the Dokploy dashboard: project **Page Goblin** →
+**production** → **Web**. Dokploy runs prod on its remote server **Book Club Prod**; the
+services there are Web, Worker, Scheduler, Redis and Database. The terminal opens at `/`,
+so change to the app directory first:
+
+```bash
+cd /app && ./.venv/bin/python src/manage.py <command>
+```
+
+For example, the one-off sticker backfill after the 0.38.0 release (run 2026-12-19):
+
+```bash
+cd /app && ./.venv/bin/python src/manage.py award_stickers --backfill
+```
+
+This needs no Tailscale and no SSH key, only a Dokploy login.
+
 ## Shell on prod
+
+A container shell: the service's terminal in Dokploy, as above.
+
+A host shell (for `docker service ...`), once prod is on your tailnet:
 
 ```bash
 ssh root@book-club-prod
@@ -60,6 +93,7 @@ TablePlus → new **PostgreSQL** connection:
 | Database | `postgres` |
 
 Postgres listens on every interface, so the tailnet reaches it directly with no tunnel.
+This only works once `book-club-prod` is on your tailnet (Step 0).
 
 ## psql from the host
 
@@ -123,7 +157,10 @@ answer on 22, 5432 or 6379.
 | Wrong turn | Why it's wrong |
 |---|---|
 | Believing "Is the server running on that host?" | Printed on a timeout, not a refusal. The server was up the whole time |
-| `ssh root@5.78.77.216` from the laptop | Port 22 on the public IP is scoped to the Dokploy host and times out. Use `book-club-prod` |
+| `ssh root@5.78.77.216` from the laptop | Port 22 on the public IP is scoped to the Dokploy host and times out. Use `book-club-prod` if it is on your tailnet, otherwise the Dokploy terminal |
+| `ssh root@book-club-prod` when the name does not resolve | Prod is not on your tailnet. Use the Dokploy terminal, or add prod to Tailscale first |
+| Running a command on `dokploy.tail377a07.ts.net` | That host is the Dokploy control plane. The app runs on the Book Club Prod server |
+| Running `manage.py` from `/` in the Dokploy terminal | The terminal starts at `/`. `cd /app` first |
 | `ssh root@dokploy 'ssh root@5.78.77.216'` | The Dokploy host's root has no key for prod. `Permission denied (publickey,password)` |
 | `/etc/dokploy/ssh/auto_generated-dokploy-local` | That key is for the Dokploy host itself, not managed servers |
 | `docker ps \| grep -i postgres` on prod | Returns nothing. The container is `book-club-database-bwsnxr`. Grep the **image**, or use `ss -tlnp \| grep 5432` |

@@ -34,7 +34,8 @@ The healthy steady state is not "everything open". From a laptop it looks like t
 | 6379 | **closed** | Redis has no password; open here is a security incident |
 
 So `ssh root@5.78.77.216` timing out from your machine is **correct behaviour**, not a
-regression. Use `ssh root@book-club-prod` over Tailscale instead.
+regression. Use `ssh root@book-club-prod` over Tailscale if prod is on your tailnet;
+otherwise use the service terminals in the Dokploy dashboard (`docs/prod-database-access.md`).
 
 | Signature | Meaning | Go to |
 |---|---|---|
@@ -42,7 +43,7 @@ regression. Use `ssh root@book-club-prod` over Tailscale instead.
 | Edge 521/522, origin also failing | Traefik down, often post-reboot | `docs/deploy-troubleshooting.md`. **Do not reboot prod** |
 | 443 open, 22 FAIL from *both* vantage points | Hetzner Cloud Firewall rule for 22 was dropped | `docs/deploy-troubleshooting.md` Step 3, and `docs/incidents/2026-08-18-prod-port-22-firewalled.md` |
 | 5432 closed from both | Working as designed | `docs/prod-database-access.md`. Connect over the tailnet, do not open it |
-| `book-club-prod` offline on the tailnet | Node key expired or tailscaled logged out | `docs/prod-database-access.md`, *Prod dropped off the tailnet* |
+| `book-club-prod` offline or missing on the tailnet | Node key expired, tailscaled logged out, or prod was never added to this tailnet | `docs/prod-database-access.md`, *Prod dropped off the tailnet*; meanwhile use the Dokploy terminal |
 | Everything green, but live version ≠ tag | Image built, Dokploy never shipped it | `docs/deploy-troubleshooting.md` Step 0 |
 | All layers green | Not connectivity | Dokploy UI → Deployments, container logs |
 
@@ -99,7 +100,8 @@ finish.
 
 | Thing | Value |
 |---|---|
-| Prod host | `root@book-club-prod` on the tailnet, public `5.78.77.216`, Dokploy serverId `5gecyObMM-N8wUx9zcBMi` |
+| Prod host | Dokploy server **Book Club Prod** (project Page Goblin → production), public `5.78.77.216`, Dokploy serverId `5gecyObMM-N8wUx9zcBMi`; `root@book-club-prod` once it is on your tailnet |
+| Management commands | Dokploy → Page Goblin → production → Web → terminal: `cd /app && ./.venv/bin/python src/manage.py <command>` |
 | Dokploy host | `root@dokploy` on the tailnet only, public `46.62.201.115` |
 | Site | `https://pagegoblin.club`, version endpoint `/ht/version/` |
 
