@@ -30,6 +30,7 @@ from core.meeting_management import MeetingManagementMixin
 from core.notifications import NotificationType, notify_book_club, notify_user
 from core.notifications.models import SentReminderRecord
 from core.poll_management import PollManagementMixin
+from core.recommendation_management import RecommendationManagementMixin
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 from core.services.wrapped import ClubWrapped, build_club_wrapped
 from core.stickers import FIRST_RATING, STICKER_CHOICES, STREAK_TIERS, StickerDefinition, get_sticker, streak_slug
@@ -3976,7 +3977,7 @@ class Book(models.Model):
         return f"https://covers.openlibrary.org/b/id/{self.cover_id}-M.jpg"
 
 
-class BookRecommendationManager(models.Manager["BookRecommendation"]):
+class BookRecommendationManager(RecommendationManagementMixin, models.Manager["BookRecommendation"]):
     """Manager for BookRecommendation model."""
 
     def recommend(
@@ -8274,7 +8275,9 @@ class ManagementAction(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE)
     request_key = models.CharField(max_length=512)
-    kind = models.CharField(max_length=12, choices=[("poll", "Poll"), ("meeting", "Meeting")])
+    kind = models.CharField(
+        max_length=14, choices=[("poll", "Poll"), ("meeting", "Meeting"), ("recommendation", "Recommendation")]
+    )
     payload = models.JSONField()
     result = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
