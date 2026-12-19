@@ -86,6 +86,7 @@ from core.views.meetings import (
     meeting_proposal_list_view,
     meeting_proposal_manage_view,
     meeting_proposal_updates_stream,
+    meeting_rsvp_view,
 )
 from core.views.polls import (
     add_poll_option_view,
@@ -95,6 +96,7 @@ from core.views.polls import (
     poll_close_early_view,
     poll_create_view,
     poll_detail_view,
+    poll_draw_toggle_view,
     poll_finalize_view,
     poll_list_view,
     poll_manage_view,
@@ -183,6 +185,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/suggesters/<str:user_id>/",
         poll_suggester_toggle_view,
         name="poll_suggester_toggle",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/draw/<str:user_id>/",
+        poll_draw_toggle_view,
+        name="poll_draw_toggle",
     ),
     path("book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/options/", add_poll_option_view, name="add_poll_option"),
     path(
@@ -281,6 +288,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/notes/",
         meeting_note_view,
         name="meeting_note",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/rsvp/",
+        meeting_rsvp_view,
+        name="meeting_rsvp",
     ),
     # Meeting proposals
     path(

@@ -37,6 +37,7 @@ from core.models import (
     MeetingAvailability,
     MeetingNote,
     MeetingProposal,
+    MeetingRSVP,
     User,
 )
 from core.notifications import NotificationType, notify_book_club
@@ -318,6 +319,29 @@ def meeting_note_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID
     note = MeetingNote.objects.save_for(meeting, membership.user, form.cleaned_data["body"])
     messages.success(request, "Your notes are saved." if note else "Your notes are cleared.")
     return redirect(f"{detail_url}#my-notes")
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_rsvp_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
+    """Record the current member's RSVP (going, maybe, can't go) for an upcoming meeting.
+
+    POST: Saves the answer from the ``response`` field and redirects back to the Meetings tab.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    response = request.POST.get("response", "")
+    if response not in MeetingRSVP.Response.values:
+        return HttpResponse("Invalid RSVP response.", status=400)
+    if meeting.meeting_at < timezone.now():
+        messages.error(request, "This meeting has already happened.")
+    else:
+        MeetingRSVP.objects.set_response(meeting, membership.user, response)
+
+    return redirect(f"{reverse('book_club_detail', kwargs={'book_club_id': book_club.id})}#meetings")
 
 
 @require_http_methods(["GET", "POST"])

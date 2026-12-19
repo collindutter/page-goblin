@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 from core import widgets
 from core.models import (
+    SUGGESTION_NOTE_MAX_LENGTH,
     BookClub,
     BookClubConfiguration,
     BookClubMembership,
@@ -721,6 +722,23 @@ class PollOptionForm(forms.Form):
         ),
     )
 
+    note = forms.CharField(
+        max_length=SUGGESTION_NOTE_MAX_LENGTH,
+        required=False,
+        label="Why this book? (optional)",
+        error_messages={
+            "max_length": f"Keep your note to {SUGGESTION_NOTE_MAX_LENGTH} characters or fewer.",
+        },
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "maxlength": str(SUGGESTION_NOTE_MAX_LENGTH),
+                "placeholder": "A line or two on why you picked it",
+            }
+        ),
+        help_text=f"Voters see this next to your suggestion. Up to {SUGGESTION_NOTE_MAX_LENGTH} characters.",
+    )
+
     # Open Library metadata fields (hidden, populated by autocomplete)
     open_library_key = forms.CharField(max_length=50, required=False, widget=forms.HiddenInput())
     cover_id = forms.IntegerField(required=False, widget=forms.HiddenInput())
@@ -766,6 +784,24 @@ class PollOptionEditForm(forms.Form):
         widget=forms.URLInput(
             attrs={"placeholder": "Book URL (optional)", "class": "pg-input pg-input-sm pg-input-bordered w-full"}
         ),
+    )
+
+    note = forms.CharField(
+        max_length=SUGGESTION_NOTE_MAX_LENGTH,
+        required=False,
+        label="Why this book? (optional)",
+        error_messages={
+            "max_length": f"Keep your note to {SUGGESTION_NOTE_MAX_LENGTH} characters or fewer.",
+        },
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "maxlength": str(SUGGESTION_NOTE_MAX_LENGTH),
+                "placeholder": "A line or two on why you picked it",
+                "class": "w-full",
+            }
+        ),
+        help_text=f"Voters see this next to your suggestion. Up to {SUGGESTION_NOTE_MAX_LENGTH} characters.",
     )
 
 
@@ -1695,6 +1731,12 @@ class VotingPollsConfigForm(forms.Form):
         label="Restrict suggesting for bad standing members",
         widget=forms.CheckboxInput(attrs={}),
         help_text="Prevent members in bad standing from suggesting books for book polls",
+    )
+    allow_suggestion_notes = forms.BooleanField(
+        required=False,
+        label="Let suggesters add a note",
+        widget=forms.CheckboxInput(attrs={}),
+        help_text="Members can add a short note on why they picked a book. Voters see it on the poll.",
     )
     suggestor_permission_type = forms.ChoiceField(
         choices=BookClubConfiguration.SuggesterPermissionType.choices,
