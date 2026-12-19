@@ -1365,6 +1365,7 @@ def _create_config_forms(
             "poll_suggestor_x": config.poll_suggestor_x,
             "restrict_voting_bad_standing": config.restrict_voting_bad_standing,
             "restrict_suggesting_bad_standing": config.restrict_suggesting_bad_standing,
+            "allow_suggestion_notes": config.allow_suggestion_notes,
             "suggestor_permission_type": str(config.suggestor_permission_type)
             if config.suggestor_permission_type
             else "",
@@ -1445,6 +1446,7 @@ def _handle_voting_polls_form_submission(
         config.restrict_suggesting_bad_standing = voting_polls_form.cleaned_data.get(
             "restrict_suggesting_bad_standing", False
         )
+        config.allow_suggestion_notes = voting_polls_form.cleaned_data.get("allow_suggestion_notes", False)
         config.suggestor_permission_type = voting_polls_form.cleaned_data["suggestor_permission_type"]
         config.suggestor_permission_x = voting_polls_form.cleaned_data.get("suggestor_permission_x")
         config.suggestor_permission_y = voting_polls_form.cleaned_data.get("suggestor_permission_y")
