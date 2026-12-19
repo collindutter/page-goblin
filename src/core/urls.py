@@ -29,6 +29,8 @@ from core.views.book_clubs import (
     book_club_members_view,
     book_club_stats_view,
     book_detail_view,
+    book_recommendation_view,
+    book_recommendations_view,
     current_book_progress_view,
     delete_book_club_view,
     demote_to_member_view,
@@ -133,6 +135,16 @@ urlpatterns = [
     path("book-clubs/<uuid:book_club_id>/books/", book_club_books_list_view, name="book_club_books_list"),
     path("book-clubs/<uuid:book_club_id>/books/add/", book_add_view, name="book_add"),
     path("book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/", book_detail_view, name="book_detail"),
+    path(
+        "book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/recommendations/",
+        book_recommendations_view,
+        name="book_recommendations",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/recommendations/<uuid:recommendation_id>/",
+        book_recommendation_view,
+        name="book_recommendation",
+    ),
     path("book-clubs/<uuid:book_club_id>/config/", book_club_config_view, name="book_club_config"),
     path("book-clubs/<uuid:book_club_id>/delete/", delete_book_club_view, name="delete_book_club"),
     path(
