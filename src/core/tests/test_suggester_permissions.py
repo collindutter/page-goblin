@@ -411,8 +411,10 @@ class TestEligibleMembersForPoll:
         assert member2.id in eligible_ids
         assert member3.id in eligible_ids
 
-    def test_read_last_book_filters_members(self, club_with_members, member1, member2, member3, book1, admin_user):
-        """Only members who rated current book are eligible."""
+    def test_read_last_book_keeps_members_still_reading(
+        self, club_with_members, member1, member2, member3, book1, admin_user
+    ):
+        """Members who haven't rated the current book stay eligible, since a promise to finish it lets them suggest."""
         # Set current book
         club_with_members.set_current_book(book=book1, set_by_user=admin_user)
 
@@ -426,6 +428,24 @@ class TestEligibleMembersForPoll:
 
         eligible = _get_eligible_members_for_poll(club_with_members)
         eligible_ids = {u.id for u in eligible}
+
+        assert member1.id in eligible_ids
+        assert member2.id in eligible_ids
+        assert member3.id in eligible_ids
+
+    def test_read_x_of_y_filters_members(self, club_with_members, member1, member2, member3, book1, admin_user):
+        """Under "X of Y" a promise doesn't help, so only members who rated enough books are eligible."""
+        club_with_members.set_current_book(book=book1, set_by_user=admin_user)
+        BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member1, rating=4)
+        BookClubRating.objects.create(book_club=club_with_members, book=book1, rated_by_user=member2, rating=5)
+
+        config = club_with_members.get_configuration()
+        config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y
+        config.suggestor_permission_x = 1
+        config.suggestor_permission_y = 1
+        config.save()
+
+        eligible_ids = {u.id for u in _get_eligible_members_for_poll(club_with_members)}
 
         assert member1.id in eligible_ids
         assert member2.id in eligible_ids
@@ -457,9 +477,9 @@ class TestEligibleMembersForPoll:
         eligible = _get_eligible_members_for_poll(club_with_members)
         eligible_ids = {u.id for u in eligible}
 
-        # Only member1 is: in rotation AND has rated the book
+        # Rotation still applies; not having rated yet doesn't, since a promise lets members suggest
         assert member1.id in eligible_ids
-        assert member2.id not in eligible_ids  # In rotation but hasn't rated
+        assert member2.id in eligible_ids  # In rotation, can suggest by promising to finish the book
         assert member3.id not in eligible_ids  # Rated book but not in rotation
 
     def test_bad_standing_and_reading_requirements_combined(

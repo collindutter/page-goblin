@@ -112,7 +112,10 @@ class PollManagementMixin:
             if rotation
             else list(club.members.all())
         )
-        return sorted((user for user in users if club.can_user_suggest(user)[0]), key=lambda user: user.pk)
+        # Members still reading the current book stay eligible, since a promise lets them suggest
+        return sorted(
+            (user for user in users if club.can_user_suggest(user, assume_promise=True)[0]), key=lambda user: user.pk
+        )
 
     def _settings_form(self, context: _Context, command: PollCommand) -> Form:
         voting_type = (

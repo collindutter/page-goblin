@@ -291,7 +291,7 @@ def _notify_one_per_member_suggesters(poll: BookClubPoll, book_club: BookClub, c
     suggestion_window_closing_soon = timedelta(0) < time_until_open <= timedelta(hours=2, minutes=15)
 
     for member in book_club.members.exclude(id=creator.id):
-        if poll.can_user_add_option(member):
+        if poll.could_user_add_option(member):
             notify_user(member, NotificationType.POLL_SUGGESTOR_SELECTED, context)
             # Also send reminder if suggestion window is closing soon
             if suggestion_window_closing_soon:
@@ -331,7 +331,10 @@ def _get_eligible_members_for_poll(book_club: BookClub) -> list[User]:
     # Filter based on reading requirements if configured
     if config and config.suggestor_permission_type != BookClubConfiguration.SuggesterPermissionType.FREE:
         # Filter eligible members based on reading requirements
-        eligible_members = [user for user in eligible_members if book_club.can_user_suggest(user)[0]]
+        # Members still reading the current book stay eligible, since a promise lets them suggest
+        eligible_members = [
+            user for user in eligible_members if book_club.can_user_suggest(user, assume_promise=True)[0]
+        ]
 
     return eligible_members
 
@@ -380,7 +383,7 @@ def _process_manual_selection(
     time_until_open = poll.poll_opens_at - timezone.now()
     if timedelta(0) < time_until_open <= timedelta(hours=2, minutes=15):
         for user in selected:
-            if poll.can_user_add_option(user) and not SentReminderRecord.objects.has_been_sent(
+            if poll.could_user_add_option(user) and not SentReminderRecord.objects.has_been_sent(
                 poll, "suggestion_closing_soon", user
             ):
                 notify_user(
@@ -1207,33 +1210,44 @@ def add_poll_option_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     # Check if user can add option (based on configuration)
-    if not poll.can_user_add_option(request.user):
+    # A member held back only by "rate the current book" can suggest by promising to finish it
+    needs_promise = poll.can_user_add_option_with_promise(request.user)  # type: ignore[arg-type]
+    if needs_promise and request.POST.get("promise_to_finish") != "on":
+        current_title = book_club.current_book.title if book_club.current_book else "the current book"
+        messages.error(request, f"Tick the box promising to finish {current_title} to suggest before you've rated it.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+    if not needs_promise and not poll.can_user_add_option(request.user):  # type: ignore[arg-type]
         messages.error(request, "You do not have permission to add options to this book poll.")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     if form.is_valid():
-        # Get the next option index
-        existing_options = poll.options.all()
-        next_index = existing_options.count() + 1
+        # Save the promise with the suggestion, so neither is kept without the other
+        with transaction.atomic():
+            if needs_promise:
+                book_club.promise_to_finish_current_book(request.user)  # type: ignore[arg-type]
+            # Get the next option index
+            existing_options = poll.options.all()
+            next_index = existing_options.count() + 1
 
-        # Create book and poll option
-        book = Book.objects.create(
-            title=form.cleaned_data["title"],
-            author=form.cleaned_data["author"],
-            url=form.cleaned_data["url"],
-            open_library_key=form.cleaned_data.get("open_library_key") or "",
-            cover_id=form.cleaned_data.get("cover_id"),
-            page_count=form.cleaned_data.get("page_count"),
-            first_publish_year=form.cleaned_data.get("first_publish_year"),
-        )
-        config = book_club.get_configuration()
-        BookClubPollOption.objects.create(
-            poll=poll,
-            book=book,
-            option_index=next_index,
-            added_by_user=request.user,
-            note=form.cleaned_data["note"].strip() if config and config.allow_suggestion_notes else "",
-        )
+            # Create book and poll option
+            book = Book.objects.create(
+                title=form.cleaned_data["title"],
+                author=form.cleaned_data["author"],
+                url=form.cleaned_data["url"],
+                open_library_key=form.cleaned_data.get("open_library_key") or "",
+                cover_id=form.cleaned_data.get("cover_id"),
+                page_count=form.cleaned_data.get("page_count"),
+                first_publish_year=form.cleaned_data.get("first_publish_year"),
+            )
+            config = book_club.get_configuration()
+            BookClubPollOption.objects.create(
+                poll=poll,
+                book=book,
+                option_index=next_index,
+                added_by_user=request.user,
+                note=form.cleaned_data["note"].strip() if config and config.allow_suggestion_notes else "",
+            )
+
         messages.success(request, f"Added '{book.title}' to the book poll!")
 
         # Clear the form for next entry
@@ -1723,16 +1737,19 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     can_promise = book_club.can_user_vote_with_promise(user)  # type: ignore[arg-type]
 
     # Create vote form for active polls where user hasn't voted
-    show_voting_form = poll.is_active() and not has_voted and (can_vote or can_promise)
     # Type assertion: we know user is User since @login_required
-    vote_form = VoteForm(poll=poll, user=user) if show_voting_form else None  # type: ignore[arg-type]
+    vote_form = (
+        VoteForm(poll=poll, user=user)  # type: ignore[arg-type]
+        if poll.is_active() and not has_voted and (can_vote or can_promise)
+        else None
+    )
 
     # Check if user can add options
     # Type assertion: we know user is User since @login_required
     can_add_option = poll.can_user_add_option(user)  # type: ignore[arg-type]
-
-    # Create option form if user can add options
-    option_form = PollOptionForm() if can_add_option else None
+    # Members held back only by "rate the current book" can suggest by promising to finish it
+    can_promise_to_suggest = poll.can_user_add_option_with_promise(user)  # type: ignore[arg-type]
+    option_form = PollOptionForm() if can_add_option or can_promise_to_suggest else None
 
     # Get user's suggestions for PICK_X polls during suggestion phase
     user_suggestions = []
@@ -1805,6 +1822,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "promised_voter_ids": {promised.user.id for promised in promised_votes},
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": can_add_option,
+            "can_promise_to_suggest": can_promise_to_suggest,
             "option_form": option_form,
             "config": config,
             "user_suggestions": user_suggestions,

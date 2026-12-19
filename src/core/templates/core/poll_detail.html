@@ -619,7 +619,7 @@
         {% endif %}
         {# Suggestion Counter for PICK_X polls - show for selected suggesters #}
         {% if is_accepting_suggestions and config.poll_suggestor_type == "pick_x" %}
-            {% if can_add_option or user_suggestions %}
+            {% if can_add_option or can_promise_to_suggest or user_suggestions %}
                 <div class="p-4 rounded-lg pg-alert pg-alert-info">
                     <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
                     <div>
@@ -643,7 +643,7 @@
             </ul>
         {% endif %}
         {# Unable to Add Suggestions - Show Warning or Success #}
-        {% if is_accepting_suggestions and not can_add_option %}
+        {% if is_accepting_suggestions and not can_add_option and not can_promise_to_suggest %}
             {% if config.poll_suggestor_type == "pick_x" and user_suggestions %}
                 {# Success message for pick_x completed suggesters #}
                 <div class="p-4 rounded-lg pg-alert pg-alert-success">
@@ -694,8 +694,20 @@
             {% endif %}
         {% endif %}
         {# Add Option Form for Members #}
-        {% if can_add_option and option_form %}
+        {% if option_form %}
             <div class="flex flex-col gap-3">
+                {# Still reading the current book - can suggest by promising to finish it #}
+                {% if can_promise_to_suggest %}
+                    <div class="p-4 rounded-lg pg-alert pg-alert-info">
+                        <i class="fa-solid fa-book-open fa-xl shrink-0"></i>
+                        <div>
+                            <span class="font-semibold">Still reading {{ book_club.current_book.title }}?</span>
+                            <p class="text-sm">
+                                This club asks members to rate the current book before suggesting. You can suggest now if you promise to finish it.
+                            </p>
+                        </div>
+                    </div>
+                {% endif %}
                 <div>
                     <h2 class="heading-section">Add Your Book Suggestion</h2>
                     {% if config.poll_suggestor_type == "one_per_member" %}
@@ -718,6 +730,15 @@
                     {{ option_form.first_publish_year }}
                     </c-book-search>
                     {% if config.allow_suggestion_notes %}{{ option_form.note.as_field_group }}{% endif %}
+                    {% if can_promise_to_suggest %}
+                        <label class="pg-choice-label">
+                            <input type="checkbox"
+                                   name="promise_to_finish"
+                                   class="pg-checkbox pg-checkbox-primary"
+                                   required />
+                            <span>I promise to finish <strong>{{ book_club.current_book.title }}</strong></span>
+                        </label>
+                    {% endif %}
                     <button type="submit" class="pg-btn pg-btn-primary">Add Book Option</button>
                 </form>
             </div>

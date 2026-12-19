@@ -1761,6 +1761,19 @@ class BookClub(TimestampedModel):
             return False
         return self.can_user_vote(user, assume_promise=True)[0]
 
+    def can_user_suggest_with_promise(self, user: User) -> bool:
+        """Check if a promise to finish the current book is what stands between a user and suggesting.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user can't suggest now but could after promising to finish the current book.
+        """
+        if not self.current_book or self.can_user_suggest(user)[0]:
+            return False
+        return self.can_user_suggest(user, assume_promise=True)[0]
+
     def get_promise_backing_vote(self, user: User) -> CurrentBookPromise | None:
         """Get the promise a user's eligibility to vote rests on, if any.
 
@@ -1959,11 +1972,18 @@ class BookClub(TimestampedModel):
         # Unknown permission type, allow voting by default
         return (True, "")
 
-    def can_user_suggest(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912, PLR0915
+    def can_user_suggest(  # noqa: C901, PLR0911, PLR0912, PLR0915
+        self, user: User, *, assume_promise: bool = False
+    ) -> tuple[bool, str]:
         """Check if a user is eligible to suggest books based on suggester permission configuration.
+
+        A promise to finish the current book (see CurrentBookPromise) stands in for a rating of the
+        current book wherever the rules require one, as it does for voting. It never changes any other rule.
 
         Args:
             user: The user to check suggestion eligibility for.
+            assume_promise: Treat the user as having promised to finish the current book. Used to ask
+                "would a promise let this member suggest?" before they have made one.
 
         Returns:
             Tuple of (can_suggest, reason) where can_suggest is True if eligible,
@@ -1992,18 +2012,21 @@ class BookClub(TimestampedModel):
         if config.suggestor_permission_type == BookClubConfiguration.SuggesterPermissionType.FREE:
             return (True, "")
 
+        def promised() -> bool:
+            return assume_promise or self.has_promised_current_book(user)
+
         # Must have rated current book
         if config.suggestor_permission_type == BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK:
             if not self.current_book:
                 # No current book set, allow suggesting
                 return (True, "")
 
-            # Check if user has rated the current book (indicating they've read it)
+            # Check if user has rated the current book (indicating they've read it), or promised to finish it
             has_rated = BookClubRating.objects.filter(
                 book_club=self, book=self.current_book, rated_by_user=user
             ).exists()
 
-            if has_rated:
+            if has_rated or promised():
                 return (True, "")
             return (
                 False,
@@ -2073,8 +2096,10 @@ class BookClub(TimestampedModel):
             has_rated_current = BookClubRating.objects.filter(
                 book_club=self, book=self.current_book, rated_by_user=user
             ).exists()
+            # A promise to finish the current book stands in for its rating, here and in the count below
+            promised_current = not has_rated_current and promised()
 
-            if not has_rated_current:
+            if not has_rated_current and not promised_current:
                 return (False, f"You must rate '{self.current_book.title}' before suggesting books.")
 
             # Second check: Must have rated X of Y most recent books (including current)
@@ -2101,6 +2126,8 @@ class BookClub(TimestampedModel):
             books_rated = BookClubRating.objects.filter(
                 book_club=self, book_id__in=book_ids, rated_by_user=user, is_historical=False
             ).count()
+            if promised_current:
+                books_rated += 1
 
             if books_rated >= required_books:
                 return (True, "")
@@ -5070,7 +5097,10 @@ class BookClubPoll(TimestampedModel):
 
         # Filter based on reading requirements if configured
         if config.suggestor_permission_type != BookClubConfiguration.SuggesterPermissionType.FREE:
-            eligible_members = [user for user in eligible_members if self.book_club.can_user_suggest(user)[0]]
+            # Members still reading the current book stay in the draw, since a promise lets them suggest
+            eligible_members = [
+                user for user in eligible_members if self.book_club.can_user_suggest(user, assume_promise=True)[0]
+            ]
 
         # Leave out members the admin took out of this draw
         excluded = {str(member_id) for member_id in exclude_ids}
@@ -5175,7 +5205,31 @@ class BookClubPoll(TimestampedModel):
             self.book_club.is_member(user)
         )
 
-    def can_user_add_option(self, user: User) -> bool:  # noqa: PLR0911
+    def can_user_add_option_with_promise(self, user: User) -> bool:
+        """Check if a promise to finish the club's current book is what stands between a user and suggesting here.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user can't add an option now but could after promising to finish the current book.
+        """
+        return not self.can_user_add_option(user) and self.can_user_add_option(user, assume_promise=True)
+
+    def could_user_add_option(self, user: User) -> bool:
+        """Check if a user can add an option, now or by promising to finish the club's current book.
+
+        Used to decide who hears about suggesting, so members still reading aren't left out.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user can add an option, or could after promising.
+        """
+        return self.can_user_add_option(user, assume_promise=True)
+
+    def can_user_add_option(self, user: User, *, assume_promise: bool = False) -> bool:  # noqa: PLR0911
         """Check if a user can add an option to this poll.
 
         Options can only be added during the suggestion phase (before voting opens).
@@ -5183,6 +5237,7 @@ class BookClubPoll(TimestampedModel):
 
         Args:
             user: The user to check permissions for.
+            assume_promise: Treat the user as having promised to finish the club's current book.
 
         Returns:
             True if the user can add an option, False otherwise.
@@ -5205,7 +5260,7 @@ class BookClubPoll(TimestampedModel):
             return True
 
         # Check reading requirements for all suggester types
-        can_suggest, _ = self.book_club.can_user_suggest(user)
+        can_suggest, _ = self.book_club.can_user_suggest(user, assume_promise=assume_promise)
         if not can_suggest:
             return False
 

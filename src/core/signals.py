@@ -382,8 +382,8 @@ def _send_immediate_suggestion_reminder(poll: BookClubPoll) -> None:
         potential_suggesters = poll.book_club.members.all()
 
     for member in potential_suggesters:
-        if not poll.can_user_add_option(member):
-            continue  # Already suggested or not eligible
+        if not poll.could_user_add_option(member):
+            continue  # Already suggested or not eligible, even with a promise to finish the current book
 
         if not SentReminderRecord.objects.has_been_sent(poll, "suggestion_closing_soon", member):
             context = {"poll": poll, "book_club": poll.book_club}

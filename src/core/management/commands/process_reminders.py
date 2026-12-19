@@ -131,7 +131,8 @@ class Command(BaseCommand):
 
             # Filter to those who can still add an option (haven't suggested yet)
             for member in potential_suggesters:
-                if not poll.can_user_add_option(member):
+                # Members still reading the current book can suggest by promising to finish it
+                if not poll.could_user_add_option(member):
                     continue  # Already suggested or not eligible
 
                 # Check if already notified
