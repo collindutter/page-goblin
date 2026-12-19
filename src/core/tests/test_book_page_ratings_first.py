@@ -54,3 +54,10 @@ class TestBookPageRatingsFirst:
         html = _book_html(client, book_club, book)
         assert html.count(HIDDEN_MESSAGE) == 1
         assert "All Ratings" not in html
+
+    def test_notes_come_before_book_details(self, client, user, book_club, book, meeting):
+        """Notes sit above the book's details (meetings, polls), so writing one stays the next step."""
+        client.force_login(user)
+        html = _book_html(client, book_club, book)
+        assert 'data-testid="book-details"' in html
+        assert html.index('id="my-notes"') < html.index('data-testid="book-details"')
