@@ -16,6 +16,16 @@ class PollBook(BaseModel):
     title: str = Field(min_length=1, max_length=500, description="Book title")
     author: str = Field(min_length=1, max_length=255, description="Book author")
     url: str = Field(default="", max_length=500, description="Optional book URL, validated by the nomination form")
+    # Matches core.models.SUGGESTION_NOTE_MAX_LENGTH (not imported here: models imports this module)
+    note: str | None = Field(
+        default=None,
+        max_length=280,
+        description=(
+            "Optional note on why the book was suggested, shown to voters. Only for clubs that allow "
+            "suggestion notes. On edit_option, leave it out to keep the current note, or send an empty "
+            "string to clear it"
+        ),
+    )
 
 
 class PollCommand(BaseModel):
