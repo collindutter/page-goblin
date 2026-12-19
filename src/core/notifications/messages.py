@@ -150,6 +150,7 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.MEETING_SCHEDULED: _meeting_scheduled,
         NotificationType.MEETING_REMINDER: _meeting_reminder,
         NotificationType.RATE_BOOK_BEFORE_MEETING: _rate_book_before_meeting,
+        NotificationType.PROMISED_BOOK_NOT_RATED: _promised_book_not_rated,
         NotificationType.MEETING_EDITED: _meeting_edited,
         NotificationType.MEETING_DELETED: _meeting_deleted,
         NotificationType.NEW_CURRENT_BOOK: _new_current_book,
@@ -291,6 +292,18 @@ def _meeting_reminder(context: dict[str, Any]) -> NotificationMessage:
         title=f"Meeting {day_label} - {book_club.name}",
         body=f"Reminder: Your book club meets {day_label.lower()} at {meeting_time}",
         url=f"/book-clubs/{book_club.id}/meetings/",
+    )
+
+
+def _promised_book_not_rated(context: dict[str, Any]) -> NotificationMessage:
+    """Reminder: you promised to finish the book, and the meeting has passed without your rating."""
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    book: Book = meeting.book
+    return NotificationMessage(
+        title=f"Rate {book.title} - {book_club.name}",
+        body=f"You promised to finish {book.title}. Rate it when you're done so the club can see you kept your promise",
+        url=f"/book-clubs/{book_club.id}/books/{book.id}/",
     )
 
 
