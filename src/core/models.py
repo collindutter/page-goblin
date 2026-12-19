@@ -678,6 +678,70 @@ class BookClub(TimestampedModel):
             closed_at__gte=grace_cutoff,
         ).exists()
 
+    def get_book_suggestion_history(self, book: Book) -> list[dict[str, Any]]:
+        """List every time this club suggested or picked a book, newest first.
+
+        Covers each poll the book appeared in (who suggested it, when, and whether
+        that poll picked it) and each time it was made the current book without a poll.
+
+        Args:
+            book: The book to look up.
+
+        Returns:
+            A list of dicts with keys:
+                - poll: The BookClubPoll, or None for a pick made without a poll
+                - suggested_by: The User who suggested it, or None if unknown
+                - suggested_at: When it was suggested (or set, for a pick without a poll)
+                - picked: True if this poll (or manual pick) made it the club's book
+                - status: "picked", "not_picked", "open" or "canceled"
+        """
+        picked_poll_ids = set(
+            self.current_book_history.filter(book=book, set_from_poll__isnull=False).values_list(
+                "set_from_poll_id", flat=True
+            )
+        )
+        entries: list[dict[str, Any]] = []
+        options = BookClubPollOption.objects.filter(poll__book_club=self, book=book).select_related(
+            "poll", "added_by_user"
+        )
+        for option in options:
+            poll = option.poll
+            picked = poll.id in picked_poll_ids
+            if picked:
+                status = "picked"
+            elif poll.status == BookClubPoll.Status.CANCELLED:
+                status = "canceled"
+            elif not poll.is_closed():
+                status = "open"
+            else:
+                status = "not_picked"
+            entries.append(
+                {
+                    "poll": poll,
+                    "suggested_by": option.added_by_user,
+                    "suggested_at": option.created_at,
+                    "picked": picked,
+                    "status": status,
+                    "sort_at": poll.poll_closes_at,
+                }
+            )
+        manual_picks = self.current_book_history.filter(book=book, set_from_poll__isnull=True).select_related(
+            "suggested_by_user"
+        )
+        entries.extend(
+            {
+                "poll": None,
+                "suggested_by": history.suggested_by_user,
+                "suggested_at": history.set_at,
+                "picked": True,
+                "status": "picked",
+                "sort_at": history.set_at,
+            }
+            for history in manual_picks
+        )
+        entries.sort(key=lambda entry: entry["sort_at"], reverse=True)
+        return entries
+
     def can_rate_book_historically(self, book: Book, user: User) -> bool:
         """Check if a user can add a historical rating for a book the club already read.
 
