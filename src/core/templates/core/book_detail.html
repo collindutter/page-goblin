@@ -179,45 +179,75 @@
                     </div>
                 </div>
             {% endif %}
-            {% with poll_option=poll_options.first %}
-                {% if poll_option or most_recent_meeting or book_history_entries %}
-                    <button type="button"
-                            class="self-start pg-btn pg-btn-ghost pg-btn-sm"
-                            data-on:click="$showDetails = !$showDetails">
-                        <i class="fa-solid fa-chevron-down"
-                           data-class="{'fa-chevron-down': !$showDetails, 'fa-chevron-up': $showDetails}"></i>
-                        <span data-text="$showDetails ? 'Hide Details' : 'Show Details'">Show Details</span>
-                    </button>
-                    <div data-class="{'hidden': !$showDetails}"
-                         class="flex hidden flex-col gap-2 p-4 rounded-lg bg-base-200">
-                        {% if most_recent_meeting %}
-                            <div class="text-sm">
-                                <span class="opacity-70">Meeting:</span>
-                                {{ most_recent_meeting.meeting_at|date:"M d, Y" }} at {{ most_recent_meeting.meeting_at|time:"g:i A" }}
-                            </div>
-                            <div class="text-sm">
-                                <span class="opacity-70">Led by:</span>
-                                <c-user-link :user="most_recent_meeting.in_charge_user" from_page="books" :club_id="book_club.id" />
-                            </div>
-                        {% endif %}
-                        {% if book_history_entries %}
-                            <div class="flex flex-col gap-1">
-                                <span class="text-xs font-semibold opacity-70">Reading Periods</span>
-                                {% for history in book_history_entries %}
-                                    <div class="text-sm">{{ history.set_at|date:"M d, Y" }} — {{ history.closed_at|date:"M d, Y" }}</div>
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                        {% if poll_option %}
-                            <div class="flex gap-2 justify-between items-center{% if most_recent_meeting %} pt-2{% endif %}">
-                                <span class="text-sm opacity-70">{{ poll_option.poll.display_title }}</span>
-                                <a href="{% url 'poll_detail' book_club.id poll_option.poll.id %}?from=book-detail"
-                                   class="pg-btn pg-btn-outline pg-btn-xs">View Poll</a>
-                            </div>
-                        {% endif %}
-                    </div>
-                {% endif %}
-            {% endwith %}
+            {% if meetings or book_history_entries or suggestion_history %}
+                <button type="button"
+                        class="self-start pg-btn pg-btn-ghost pg-btn-sm"
+                        data-on:click="$showDetails = !$showDetails">
+                    <i class="fa-solid fa-chevron-down"
+                       data-class="{'fa-chevron-down': !$showDetails, 'fa-chevron-up': $showDetails}"></i>
+                    <span data-text="$showDetails ? 'Hide Details' : 'Show Details'">Show Details</span>
+                </button>
+                <div data-class="{'hidden': !$showDetails}"
+                     class="flex hidden flex-col gap-4 p-4 rounded-lg bg-base-200">
+                    {% if meetings %}
+                        <div class="flex flex-col gap-1" data-testid="book-meetings">
+                            <span class="text-xs font-semibold opacity-70">Meetings</span>
+                            {% for meeting in meetings %}
+                                <div class="text-sm">
+                                    <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
+                                       class="pg-link pg-link-primary">{{ meeting.meeting_at|date:"M d, Y" }} at {{ meeting.meeting_at|time:"g:i A" }}</a>
+                                    {% if meeting.in_charge_user %}
+                                        <span class="opacity-70">· Led by</span>
+                                        <c-user-link :user="meeting.in_charge_user" from_page="books" :club_id="book_club.id" />
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    {% if book_history_entries %}
+                        <div class="flex flex-col gap-1">
+                            <span class="text-xs font-semibold opacity-70">Reading Periods</span>
+                            {% for history in book_history_entries %}
+                                <div class="text-sm">{{ history.set_at|date:"M d, Y" }} — {{ history.closed_at|date:"M d, Y" }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    {% if suggestion_history %}
+                        <div class="flex flex-col gap-2" data-testid="book-suggestions">
+                            <span class="text-xs font-semibold opacity-70">Suggested In</span>
+                            {% for entry in suggestion_history %}
+                                <div class="flex gap-2 justify-between items-center">
+                                    <div class="flex flex-col min-w-0 text-sm">
+                                        <div class="flex flex-wrap gap-x-2 items-center">
+                                            {% if entry.poll %}
+                                                <span class="font-medium">{{ entry.poll.display_title|default:"Book Poll" }} · {{ entry.poll.poll_closes_at|date:"M Y" }}</span>
+                                            {% else %}
+                                                <span class="font-medium">Picked without a poll · {{ entry.suggested_at|date:"M Y" }}</span>
+                                            {% endif %}
+                                            {% if entry.status == "picked" %}
+                                                <span class="pg-badge pg-badge-success pg-badge-xs">Picked</span>
+                                            {% elif entry.status == "open" %}
+                                                <span class="pg-badge pg-badge-ghost pg-badge-xs">Open</span>
+                                            {% elif entry.status == "canceled" %}
+                                                <span class="pg-badge pg-badge-ghost pg-badge-xs">Canceled</span>
+                                            {% else %}
+                                                <span class="pg-badge pg-badge-ghost pg-badge-xs">Not picked</span>
+                                            {% endif %}
+                                        </div>
+                                        {% if entry.suggested_by %}
+                                            <span class="opacity-70">Suggested by <c-user-link :user="entry.suggested_by" from_page="books" :club_id="book_club.id" /> in {{ entry.suggested_at|date:"M Y" }}</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if entry.poll %}
+                                        <a href="{% url 'poll_detail' book_club.id entry.poll.id %}?from=book-detail"
+                                           class="shrink-0 pg-btn pg-btn-outline pg-btn-xs">View Poll</a>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
         </div>
     </div>
 {% endblock content %}
