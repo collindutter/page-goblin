@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.utils.text import normalize_newlines
 
 if TYPE_CHECKING:
     from django.core.files.uploadedfile import UploadedFile
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
 
 from core import widgets
 from core.models import (
+    BYLAWS_MAX_LENGTH,
     SUGGESTION_NOTE_MAX_LENGTH,
     BookClub,
     BookClubConfiguration,
@@ -261,6 +263,33 @@ class BookClubMetadataForm(forms.Form):
             msg = "Book club name cannot be empty."
             raise ValidationError(msg)
         return name
+
+
+class BookClubBylawsForm(forms.Form):
+    """Form for updating a book club's freeform bylaws."""
+
+    bylaws = forms.CharField(
+        required=False,
+        max_length=BYLAWS_MAX_LENGTH,
+        label="Bylaws",
+        error_messages={
+            "max_length": f"Bylaws cannot exceed {BYLAWS_MAX_LENGTH:,} characters.",
+        },
+        widget=forms.Textarea(
+            attrs={
+                "rows": 8,
+                "placeholder": "e.g. Finish the book before the meeting. No spoilers in the group chat.",
+            }
+        ),
+    )
+
+    def clean_bylaws(self) -> str:
+        """Normalize line endings so the saved text matches what members see.
+
+        Returns:
+            The bylaws with Unix line endings and no surrounding whitespace.
+        """
+        return normalize_newlines(self.cleaned_data["bylaws"]).strip()
 
 
 class BookClubPictureForm(forms.Form):
