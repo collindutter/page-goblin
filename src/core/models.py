@@ -4080,6 +4080,25 @@ class BookRecommendation(TimestampedModel):
         """
         return f"{self.recommended_book} to readers of {self.source_book.title}"
 
+    def is_in_poll(self, poll: BookClubPoll) -> bool:
+        """Check whether the recommended book is already one of a poll's options.
+
+        Books match on title and author, ignoring case and surrounding spaces, since each poll
+        option has its own Book row.
+
+        Args:
+            poll: The poll to look in. Its options should be prefetched.
+
+        Returns:
+            True if the poll already has this book as an option.
+        """
+        title = self.recommended_book.title.strip().casefold()
+        author = self.recommended_book.author.strip().casefold()
+        return any(
+            option.book.title.strip().casefold() == title and option.book.author.strip().casefold() == author
+            for option in poll.options.all()
+        )
+
     def can_remove(self, user: User) -> bool:
         """Check if a user can remove this recommendation.
 
@@ -4169,6 +4188,14 @@ class BookClubPollQuerySet(models.QuerySet):
         """
         return self.filter(status=BookClubPoll.Status.ACTIVE)
 
+    def accepting_suggestions(self) -> Self:
+        """Filter to polls still taking book suggestions (voting hasn't opened yet).
+
+        Returns:
+            Filtered queryset of draft polls whose voting opens in the future, soonest first.
+        """
+        return self.filter(status=BookClubPoll.Status.DRAFT, poll_opens_at__gt=timezone.now()).order_by("poll_opens_at")
+
     def with_options(self) -> Self:
         """Eagerly load poll options with related books and suggesters.
 
@@ -4235,6 +4262,14 @@ class BookClubPollManager(PollManagementMixin, models.Manager["BookClubPoll"]):
             Queryset filtered to active polls.
         """
         return self.get_queryset().active()
+
+    def accepting_suggestions(self) -> BookClubPollQuerySet:
+        """Get queryset of polls still taking book suggestions.
+
+        Returns:
+            Queryset of draft polls whose voting opens in the future.
+        """
+        return self.get_queryset().accepting_suggestions()
 
     def with_options(self) -> BookClubPollQuerySet:
         """Get queryset with poll options eagerly loaded.
