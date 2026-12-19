@@ -78,6 +78,7 @@ from core.views.meetings import (
     meeting_detail_view,
     meeting_ics_download_view,
     meeting_list_view,
+    meeting_note_view,
     meeting_proposal_availability_update_view,
     meeting_proposal_create_view,
     meeting_proposal_detail_view,
@@ -275,6 +276,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/",
         meeting_detail_view,
         name="meeting_detail",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/notes/",
+        meeting_note_view,
+        name="meeting_note",
     ),
     # Meeting proposals
     path(

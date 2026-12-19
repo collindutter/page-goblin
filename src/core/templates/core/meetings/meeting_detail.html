@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 
+{% load widget_tweaks %}
+
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Meeting Details" subtitle="{{ meeting.book.title }} on {{ meeting.meeting_at|date:'M d, Y' }}"></c-page-header>
+    <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="Meeting Details" subtitle="{{ meeting.book.title }} on {{ meeting.meeting_at|date:'M d, Y' }}"></c-page-header>
 
     {# Meeting Info Card #}
     <div class="pg-meeting-feature pg-card pg-card-border bg-base-100">
@@ -17,6 +19,29 @@
                 <c-calendar-menu :meeting="meeting" :book_club="book_club" />
             </div>
         </div>
+    </div>
+
+    {# Private notes: only the signed-in member's own notes are ever loaded here #}
+    <div class="flex flex-col gap-3" id="my-notes">
+        <div class="flex flex-col gap-1">
+            <h2 class="heading-section">My Notes</h2>
+            <p class="text-sm text-muted">
+                <i class="fa-solid fa-lock fa-sm" aria-hidden="true"></i>
+                Only you can see these. Jot down anything you want to bring up.
+            </p>
+        </div>
+        <form method="post" action="{% url 'meeting_note' book_club.id meeting.id %}" class="flex flex-col gap-3">
+            {% csrf_token %}
+            {% if from_page %}<input type="hidden" name="from" value="{{ from_page }}">{% endif %}
+            <label for="{{ note_form.body.id_for_label }}" class="sr-only">My notes</label>
+            {{ note_form.body|add_class:"pg-textarea w-full" }}
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-xs text-muted">
+                    {% if note %}Last saved {{ note.updated_at|date:"M d, Y g:i A" }}{% endif %}
+                </p>
+                <button type="submit" class="pg-btn pg-btn-primary">Save notes</button>
+            </div>
+        </form>
     </div>
 
     {% if can_manage %}

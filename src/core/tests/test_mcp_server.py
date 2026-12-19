@@ -14,7 +14,16 @@ from mcp.server.auth.provider import AccessToken
 
 from core.mcp_server import create_server
 from core.meeting_commands import MeetingCommand
-from core.models import Book, BookClub, BookClubMembership, BookClubPoll, BookClubRole, ManagementAction, Meeting
+from core.models import (
+    Book,
+    BookClub,
+    BookClubMembership,
+    BookClubPoll,
+    BookClubRole,
+    ManagementAction,
+    Meeting,
+    MeetingNote,
+)
 from core.poll_commands import PollCommand
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.asyncio]
@@ -119,6 +128,22 @@ async def test_reads_and_writes_stay_club_scoped(authenticated_server, other_use
     await poll.arefresh_from_db()
     assert poll.status == "draft"
     assert await ManagementAction.objects.acount() == 0
+
+
+async def test_meeting_reads_never_include_private_notes(
+    authenticated_server, user, other_user, other_membership, meeting, client_mode
+):
+    """Members' private meeting notes, even the caller's own, are not exposed through MCP."""
+    await sync_to_async(MeetingNote.objects.save_for)(meeting, user, "Caller private note")
+    await sync_to_async(MeetingNote.objects.save_for)(meeting, other_user, "Other member private note")
+    async with Client(authenticated_server, mode=client_mode) as client:
+        for arguments in ({}, {"meeting_id": str(meeting.pk)}):
+            result = await client.call_tool("inspect_meetings", arguments)
+            assert not result.is_error
+            assert "private note" not in str(result.structured_content)
+            assert "private note" not in str(result.content)
+        context = await client.call_tool("get_club_context")
+        assert "private note" not in str(context.structured_content)
 
 
 async def test_disabled_writes_keep_reads_available(authenticated_server, poll_request, settings, client_mode):

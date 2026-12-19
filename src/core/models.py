@@ -5367,6 +5367,112 @@ class Meeting(models.Model):
         }
 
 
+class MeetingNoteQuerySet(models.QuerySet):
+    """Custom QuerySet for MeetingNote.
+
+    Notes are private. Every read should go through ``for_user`` so that a query can only
+    ever return the requesting member's own notes.
+    """
+
+    def for_user(self, user: User) -> Self:
+        """Filter to notes written by one user.
+
+        Args:
+            user: The member whose notes to return.
+
+        Returns:
+            Queryset of that user's notes only.
+        """
+        return self.filter(user=user)
+
+
+class MeetingNoteManager(models.Manager["MeetingNote"]):
+    """Custom manager for MeetingNote."""
+
+    def get_queryset(self) -> MeetingNoteQuerySet:
+        """Return custom QuerySet."""
+        return MeetingNoteQuerySet(self.model, using=self._db)
+
+    def for_user(self, user: User) -> MeetingNoteQuerySet:
+        """Get queryset of one user's notes.
+
+        Args:
+            user: The member whose notes to return.
+
+        Returns:
+            Queryset of that user's notes only.
+        """
+        return self.get_queryset().for_user(user)
+
+    def body_for(self, meeting: Meeting, user: User) -> str:
+        """Return a member's own notes for a meeting, or an empty string.
+
+        Args:
+            meeting: The meeting the notes are for.
+            user: The member who wrote them.
+
+        Returns:
+            The note text, or "" when the member has no notes for this meeting.
+        """
+        note = self.for_user(user).filter(meeting=meeting).first()
+        return note.body if note else ""
+
+    def save_for(self, meeting: Meeting, user: User, body: str) -> MeetingNote | None:
+        """Create, update, or clear a member's own notes for a meeting.
+
+        Blank text deletes the note so an emptied notes box leaves nothing behind.
+
+        Args:
+            meeting: The meeting the notes are for.
+            user: The member writing them.
+            body: The note text.
+
+        Returns:
+            The saved note, or None when the text was blank and the note was cleared.
+        """
+        if not body.strip():
+            self.for_user(user).filter(meeting=meeting).delete()
+            return None
+        note, _ = self.update_or_create(meeting=meeting, user=user, defaults={"body": body})
+        return note
+
+
+class MeetingNote(TimestampedModel):
+    """A member's private notes for a meeting, such as things they want to bring up.
+
+    Only the member who wrote a note can ever see it. It is deliberately not registered in
+    the Django admin, not exposed through MCP tools, and not shown to club admins.
+    """
+
+    MAX_LENGTH = 5000
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    meeting = models.ForeignKey(
+        Meeting,
+        on_delete=models.CASCADE,
+        related_name="private_notes",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="meeting_notes",
+    )
+    body = models.TextField(max_length=MAX_LENGTH)
+
+    objects = MeetingNoteManager()
+
+    class Meta(TimestampedModel.Meta):
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["meeting", "user"], name="unique_meeting_note_per_user"),
+        ]
+
+    def __str__(self) -> str:
+        """Return a string that never includes the note text."""
+        return f"Private note {self.pk}"
+
+
 class MeetingProposalQuerySet(models.QuerySet):
     """Custom QuerySet for MeetingProposal."""
 

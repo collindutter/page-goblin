@@ -21,6 +21,7 @@ from core.models import (
     BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
+    MeetingNote,
     User,
 )
 from core.utils import validate_image_file
@@ -934,6 +935,23 @@ class MeetingEditForm(MeetingForm):
     def clean_meeting_at(self) -> datetime:
         """Allow any valid datetime when editing."""
         return self.cleaned_data["meeting_at"]
+
+
+class MeetingNoteForm(forms.Form):
+    """A member's private notes for a meeting. Blank text clears the notes."""
+
+    body = forms.CharField(
+        max_length=MeetingNote.MAX_LENGTH,
+        required=False,
+        strip=False,
+        label="My notes",
+        widget=forms.Textarea(
+            attrs={
+                "rows": 6,
+                "placeholder": "Things you want to bring up, questions, favorite lines...",
+            }
+        ),
+    )
 
 
 class VoteForm(forms.Form):

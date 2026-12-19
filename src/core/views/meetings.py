@@ -23,12 +23,22 @@ from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import permission_required
-from core.forms import MeetingEditForm, MeetingForm, MeetingProposalEditForm, MeetingProposalForm
-from core.models import Book, BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal, User
+from core.forms import MeetingEditForm, MeetingForm, MeetingNoteForm, MeetingProposalEditForm, MeetingProposalForm
+from core.models import (
+    Book,
+    BookClub,
+    BookClubMembership,
+    Meeting,
+    MeetingAvailability,
+    MeetingNote,
+    MeetingProposal,
+    User,
+)
 from core.notifications import NotificationType, notify_book_club
 from core.views.navigation import resolve_back_navigation
 
@@ -40,6 +50,12 @@ MEETING_PROPOSAL_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] =
     "overview": ("{club_name}", "book_club_detail", True, ""),
     "meetings": ("{club_name}", "book_club_detail", True, "#meetings"),
     "history": ("Proposal History", "meeting_proposal_list", True, ""),
+}
+
+# Back navigation mapping for meeting_detail_view
+MEETING_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
+    "meetings": ("{club_name}", "book_club_detail", True, "#meetings"),
+    "history": ("Meeting History", "meeting_list", True, ""),
 }
 
 if TYPE_CHECKING:
@@ -253,6 +269,12 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
             },
         )
 
+    back_url, back_text = resolve_back_navigation(
+        request, book_club, book_club.id, MEETING_DETAIL_BACK_NAVIGATION, "meetings"
+    )
+    from_page = request.GET.get("from", "")
+    note = MeetingNote.objects.for_user(membership.user).filter(meeting=meeting).first()
+
     return TemplateResponse(
         request,
         "core/meetings/meeting_detail.html",
@@ -261,8 +283,41 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
             "meeting": meeting,
             "form": form,
             "can_manage": can_manage,
+            "note": note,
+            "note_form": MeetingNoteForm(initial={"body": note.body if note else ""}),
+            "back_url": back_url,
+            "back_text": back_text,
+            "from_page": from_page if from_page in MEETING_DETAIL_BACK_NAVIGATION else "",
         },
     )
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_note_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
+    """Save the requesting member's private notes for a meeting.
+
+    Notes always belong to request.user; there is no way to name another member, so a member can
+    only ever write (and, on the meeting page, read) their own notes. Blank text clears the notes.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    detail_url = reverse("meeting_detail", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
+    from_page = request.POST.get("from", "")
+    if from_page in MEETING_DETAIL_BACK_NAVIGATION:
+        detail_url += f"?from={from_page}"
+
+    form = MeetingNoteForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, f"Notes can be at most {MeetingNote.MAX_LENGTH} characters, so they weren't saved.")
+        return redirect(f"{detail_url}#my-notes")
+
+    note = MeetingNote.objects.save_for(meeting, membership.user, form.cleaned_data["body"])
+    messages.success(request, "Your notes are saved." if note else "Your notes are cleared.")
+    return redirect(f"{detail_url}#my-notes")
 
 
 @require_http_methods(["GET", "POST"])

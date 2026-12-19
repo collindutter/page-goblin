@@ -20,6 +20,11 @@
                                 <div><i class="fa-regular fa-user fa-sm text-primary" aria-hidden="true"></i> <c-user-link :user="meeting.in_charge_user" from_page="meetings" :club_id="book_club.id" /></div>
                             </div>
                             <div class="justify-end pg-card-actions">
+                                <a href="{% url 'meeting_detail' book_club.id meeting.id %}?from=history#my-notes"
+                                   class="pg-btn pg-btn-outline pg-btn-sm">
+                                    <i class="fa-solid fa-pen-to-square fa-sm" aria-hidden="true"></i>
+                                    My notes
+                                </a>
                                 <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meeting-history"
                                    class="pg-btn pg-btn-outline pg-btn-sm">View Book</a>
                             </div>
