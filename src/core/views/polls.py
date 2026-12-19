@@ -350,6 +350,9 @@ def _process_manual_selection(
     Returns:
         Tuple of (selected users, error message or None).
     """
+    if not selected_member_ids:
+        return [], "Pick at least one member to suggest books."
+
     selected = []
     for member_id in selected_member_ids:
         try:
@@ -496,6 +499,18 @@ def _clear_poll_selection_state(request: HttpRequest, poll_id: UUID) -> None:
     request.session.modified = True
 
 
+def _eligible_members_json(eligible_members: list[User]) -> str:
+    """Serialize eligible members for the selection wheel script.
+
+    Args:
+        eligible_members: List of eligible users.
+
+    Returns:
+        JSON list of {"id", "username"} objects.
+    """
+    return json.dumps([{"id": str(m.id), "username": m.username} for m in eligible_members])
+
+
 def _update_suggester_selection(
     request: HttpRequest,
     poll_id: UUID,
@@ -621,9 +636,6 @@ def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_i
     if selection_mode == "manual" and len(selected_member_ids) > 0:
         books_per_member = math.ceil(num_requested / len(selected_member_ids))
 
-    # Serialize eligible members for wheel JavaScript
-    eligible_members_json = json.dumps([{"id": str(m.id), "username": m.username} for m in eligible_members])
-
     # GET request - show selection page
     return TemplateResponse(
         request,
@@ -642,7 +654,7 @@ def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_i
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
             "books_per_member": books_per_member,
-            "eligible_members_json": eligible_members_json,
+            "eligible_members_json": _eligible_members_json(eligible_members),
         },
     )
 
@@ -731,6 +743,7 @@ def poll_toggle_selection_mode_view(
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
             "books_per_member": books_per_member,
+            "eligible_members_json": _eligible_members_json(eligible_members),
         },
     )
 
@@ -837,6 +850,7 @@ def poll_suggester_toggle_view(
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
             "books_per_member": books_per_member,
+            "eligible_members_json": _eligible_members_json(eligible_members),
         },
     )
 
