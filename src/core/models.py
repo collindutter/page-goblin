@@ -668,6 +668,33 @@ class BookClub(TimestampedModel):
             closed_at__gte=grace_cutoff,
         ).exists()
 
+    def can_rate_book_historically(self, book: Book, user: User) -> bool:
+        """Check if a user can add a historical rating for a book the club already read.
+
+        Historical ratings let members rate books whose rating window has closed,
+        for example books the club read before they joined or before the club
+        started tracking ratings. A historical rating is allowed when:
+        1. The book is no longer open for regular ratings, AND
+        2. The club has read the book (it has a closed reading period), AND
+        3. The user has no rating from the regular window (no record, a
+           "didn't read" record without a value, or an existing historical rating)
+
+        Args:
+            book: The book to check.
+            user: The user who wants to rate the book.
+
+        Returns:
+            True if the user can add, change or remove a historical rating.
+        """
+        if self.can_rate_book(book):
+            return False
+
+        if not self.current_book_history.filter(book=book, closed_at__isnull=False).exists():
+            return False
+
+        existing = self.ratings.filter(book=book, rated_by_user=user).first()
+        return existing is None or existing.rating is None or existing.is_historical
+
     def get_book_pending_rating_closure(self) -> Book | None:
         """Get the book whose ratings will close when a new current book is set.
 
@@ -892,7 +919,8 @@ class BookClub(TimestampedModel):
                 - history_entry: BookClubCurrentBookHistory instance (most recent)
                 - closed_at: datetime when the book stopped being current (most recent)
                 - set_at: datetime when the book became current (most recent period)
-                - ratings: List of dicts with 'user' and 'rating' keys (None if not rated)
+                - ratings: List of dicts with 'user', 'rating' (None if not rated),
+                  'rating_display' and 'is_historical' keys
                 - average_rating: Average of all ratings normalized to current scale (None if no ratings)
                 - max_rating_value: Maximum rating value based on current club scale (5 or 10)
         """
@@ -930,7 +958,12 @@ class BookClub(TimestampedModel):
             # Get ratings for this book
             book_ratings = ratings_by_book.get(entry.book_id, [])
             ratings_data = [
-                {"user": rating.rated_by_user, "rating": rating.rating, "rating_display": rating.rating_display}
+                {
+                    "user": rating.rated_by_user,
+                    "rating": rating.rating,
+                    "rating_display": rating.rating_display,
+                    "is_historical": rating.is_historical,
+                }
                 for rating in book_ratings
             ]
 
@@ -1702,10 +1735,12 @@ class BookClub(TimestampedModel):
 
             # Count how many of the recent books the user has rated
             book_ids = [book.id for book in recent_books]
+            # Historical ratings (added after a book closed) don't count, so they can't be used to gain eligibility
             books_rated = BookClubRating.objects.filter(
                 book_club=self,
                 book_id__in=book_ids,
                 rated_by_user=user,
+                is_historical=False,
             ).count()
 
             if books_rated >= required_books:
@@ -1750,8 +1785,9 @@ class BookClub(TimestampedModel):
 
             # Count rated books
             book_ids = [book.id for book in recent_books]
+            # Historical ratings (added after a book closed) don't count, so they can't be used to gain eligibility
             books_rated = BookClubRating.objects.filter(
-                book_club=self, book_id__in=book_ids, rated_by_user=user
+                book_club=self, book_id__in=book_ids, rated_by_user=user, is_historical=False
             ).count()
 
             if books_rated >= required_books:
@@ -1852,10 +1888,12 @@ class BookClub(TimestampedModel):
 
             # Count how many of the recent books the user has rated
             book_ids = [book.id for book in recent_books]
+            # Historical ratings (added after a book closed) don't count, so they can't be used to gain eligibility
             books_rated = BookClubRating.objects.filter(
                 book_club=self,
                 book_id__in=book_ids,
                 rated_by_user=user,
+                is_historical=False,
             ).count()
 
             if books_rated >= required_books:
@@ -1902,8 +1940,9 @@ class BookClub(TimestampedModel):
 
             # Count rated books
             book_ids = [book.id for book in recent_books]
+            # Historical ratings (added after a book closed) don't count, so they can't be used to gain eligibility
             books_rated = BookClubRating.objects.filter(
-                book_club=self, book_id__in=book_ids, rated_by_user=user
+                book_club=self, book_id__in=book_ids, rated_by_user=user, is_historical=False
             ).count()
 
             if books_rated >= required_books:
@@ -5785,13 +5824,15 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             for mine, theirs in pairs
         ]
 
-    def create_or_update_rating(
+    def create_or_update_rating(  # noqa: PLR0913
         self,
         book: Book,
         book_club: BookClub,
         user: User,
         rating_value: float,
         rating_scale: str,
+        *,
+        is_historical: bool = False,
     ) -> tuple[BookClubRating, bool, bool]:
         """Create or update a rating for a book.
 
@@ -5801,6 +5842,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             user: The user providing the rating.
             rating_value: The rating value.
             rating_scale: The rating scale used (five_star or ten_point).
+            is_historical: Whether the rating was added after the book's rating window closed.
 
         Returns:
             Tuple of (rating, created, changed) where:
@@ -5815,11 +5857,12 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             same_rating = existing.rating is not None and round(float(existing.rating), 1) == round(
                 float(rating_value), 1
             )
-            if same_rating and existing.rating_scale == rating_scale:
+            if same_rating and existing.rating_scale == rating_scale and existing.is_historical == is_historical:
                 return (existing, False, False)
 
             existing.rating = rating_value
             existing.rating_scale = rating_scale
+            existing.is_historical = is_historical
             existing.save()
             # Log activity for updated rating
             action.send(
@@ -5836,6 +5879,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             rated_by_user=user,
             rating=rating_value,
             rating_scale=rating_scale,
+            is_historical=is_historical,
         )
         # Log activity for new rating
         action.send(
@@ -5888,7 +5932,9 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
 class BookClubRating(models.Model):
     """User rating for a book within a book club.
 
-    Ratings are tied to books while they are current. When rating is set,
+    Ratings are tied to books while they are current. Members can also add
+    historical ratings for books the club already read; those are flagged with
+    is_historical so they can be marked in the UI. When rating is set,
     it must be within the valid range for the rating scale (0.5-5.0
     for stars, 0-10 for numeric) with a maximum of one decimal place.
     """
@@ -5936,6 +5982,10 @@ class BookClubRating(models.Model):
         blank=True,
         validators=[MaxValueValidator(100)],
         help_text="User's reading progress as a percentage (0-100)",
+    )
+    is_historical = models.BooleanField(
+        default=False,
+        help_text="True if the rating was added after the book's rating window closed",
     )
 
     objects = BookClubRatingManager()
