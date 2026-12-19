@@ -69,6 +69,7 @@ env = environ.Env(
     MCP_WRITES_ENABLED=(bool, False),
     MCP_PUBLIC_REGISTRATION=(bool, True),
     MCP_ALLOWED_ORIGINS=(list, []),
+    WRAPPED_ENABLED=(bool, False),
 )
 
 # Read .env file
@@ -107,6 +108,10 @@ MCP_PUBLIC_URL = canonical_origin(
     env.str("MCP_PUBLIC_URL", default="http://localhost:8000" if DEBUG else "https://pagegoblin.club"), debug=DEBUG
 )
 MCP_ALLOWED_ORIGINS = env("MCP_ALLOWED_ORIGINS")
+
+# Feature flags: off until launch. Staff and superusers can always see a flagged feature,
+# so it can be checked on production before it's turned on for everyone.
+WRAPPED_ENABLED = env("WRAPPED_ENABLED")
 
 # Demo session settings
 DEMO_REDIS_URL = env("DEMO_REDIS_URL")

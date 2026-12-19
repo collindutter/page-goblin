@@ -1,0 +1,46 @@
+# Feature flags
+
+Unreleased features can be merged and deployed while staying hidden. Each one is
+behind an environment variable that is **off by default**. While a flag is off,
+**staff and superusers still see the feature**, so it can be checked on production
+before launch. Turning it on shows it to every member. No migration or code change
+is needed to flip a flag.
+
+The flags are read in `src/page_goblin/settings.py`. A feature checks its flag with
+`core.services.wrapped.feature_visible(flag, user)` (or a small wrapper such as
+`is_wrapped_visible(user)`), so new flags can reuse it.
+
+| Variable | Feature | Default |
+|----------|---------|---------|
+| `WRAPPED_ENABLED` | PageGoblin Wrapped: the club year-in-review recap (`/book-clubs/<id>/wrapped/`) and its Overview banner in December and January | `False` |
+
+## Turning a flag on in production
+
+Only the Web service renders pages, so the Web service is the one that needs the
+variable. Setting it on Worker and Scheduler too is harmless but not needed.
+
+1. Open Dokploy, then **Page Goblin → production → Web → Environment**.
+2. Add a line, for example `WRAPPED_ENABLED=True`, and save.
+3. Redeploy the Web service so it picks up the new environment.
+4. Check it's live (see below).
+
+To turn it off again, set it to `False` (or remove the line) and redeploy Web.
+
+## Checking it's live
+
+- From the Web service terminal in Dokploy:
+  ```bash
+  cd /app
+  ./.venv/bin/python src/manage.py shell -c "from django.conf import settings; print(settings.WRAPPED_ENABLED)"
+  ```
+  It should print `True`.
+- In the app, signed in as a regular member (not staff): open a club that finished a
+  book this year. In December or January the "PageGoblin Wrapped" banner shows at
+  the top of the Overview tab, and `https://pagegoblin.club/book-clubs/<club id>/wrapped/`
+  opens the recap instead of a 404.
+
+## Removing a flag after launch
+
+Once a feature has been on for good, delete its variable from `settings.py`,
+`.env.example`, the table above and Dokploy, and drop the check from the views and
+templates in one PR.

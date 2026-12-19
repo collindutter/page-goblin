@@ -106,7 +106,7 @@ def create_server() -> MCPServer:
     async def inspect_meetings(
         ctx: Context, meeting_id: uuid.UUID | None = None, proposal_id: uuid.UUID | None = None, offset: int = 0
     ) -> dict[str, object]:
-        """Read meetings or proposals in the authorized club."""
+        """Read meetings (with every member's RSVP and your own) or proposals in the authorized club."""
         return await _call(
             ctx,
             READ_SCOPE,
@@ -124,7 +124,10 @@ def create_server() -> MCPServer:
     async def manage_meeting(
         ctx: Context, command: meeting_commands.MeetingCommand, request_key: str
     ) -> dict[str, object]:
-        """Execute a meeting/proposal operation directly. Use an explicit timezone for scheduling."""
+        """Execute a meeting/proposal operation directly. Use an explicit timezone for scheduling.
+
+        Any member may answer an upcoming meeting for themselves with set_rsvp (going, maybe or not_going).
+        """
         return await _execute(ctx, "meeting", command, request_key)
 
     return server

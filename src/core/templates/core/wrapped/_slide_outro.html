@@ -1,0 +1,15 @@
+<section class="pg-wrapped-slide pg-wrapped-theme-ink" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
+    <div class="pg-wr-blobs" aria-hidden="true"><span></span><span></span><span></span></div>
+    {% include "core/wrapped/_confetti.html" %}
+    <div class="pg-wrapped-slide-inner pg-wr-center">
+        <p class="pg-wr-kicker pg-wr-reveal">That's a wrap</p>
+        <h2 class="pg-wr-year pg-wr-slam" style="--d: 1">{{ wrapped.year|add:1 }}</h2>
+        <p class="pg-wr-headline pg-wr-reveal" style="--d: 3">See you on the next page.</p>
+        <div class="pg-wr-actions pg-wr-reveal" style="--d: 5">
+            <a href="{% url 'book_club_detail' book_club.id %}" class="pg-wr-button">Back to the club</a>
+            <button type="button" class="pg-wr-button pg-wr-button-ghost" data-on:click="document.getElementById('wrapped-track').scrollTo({left: 0})">
+                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Watch again
+            </button>
+        </div>
+    </div>
+</section>
