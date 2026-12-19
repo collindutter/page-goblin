@@ -283,6 +283,9 @@ class BookClubManager(models.Manager["BookClub"]):
         return book_club
 
 
+BYLAWS_MAX_LENGTH = 10_000
+
+
 class BookClub(TimestampedModel):
     """Book club model."""
 
@@ -315,6 +318,12 @@ class BookClub(TimestampedModel):
         blank=True,
         null=True,
         help_text="Book club picture (max 10MB upload, all image formats accepted)",
+    )
+    bylaws = models.TextField(
+        blank=True,
+        default="",
+        max_length=BYLAWS_MAX_LENGTH,
+        help_text="Freeform club rules written by admins and shown to members on the Overview tab",
     )
 
     objects = BookClubManager()
