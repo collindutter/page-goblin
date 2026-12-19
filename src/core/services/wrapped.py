@@ -16,6 +16,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
+from django.conf import settings
 from django.utils import timezone
 
 from core.stickers import FIRST_RATING
@@ -43,6 +44,20 @@ SPINE_DEFAULT_HEIGHT = 75
 # In January the recap still shows the year that just ended.
 RECAP_MONTHS = (12, 1)
 JANUARY = 1
+
+
+def feature_visible(flag_enabled: bool, user: object) -> bool:  # noqa: FBT001
+    """Return True when a flagged feature should show for this user.
+
+    A feature behind a deployment flag shows to everyone once its flag is on, and to
+    staff and superusers before that, so it can be checked on production first.
+    """
+    return flag_enabled or bool(getattr(user, "is_staff", False) or getattr(user, "is_superuser", False))
+
+
+def is_wrapped_visible(user: object) -> bool:
+    """Return True when PageGoblin Wrapped should show for this user (``WRAPPED_ENABLED``)."""
+    return feature_visible(settings.WRAPPED_ENABLED, user)
 
 
 def default_wrapped_year(today: date | None = None) -> int:

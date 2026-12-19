@@ -356,6 +356,7 @@ Operational docs live in `docs/`:
 | `datastar-stale-form-state.md` | **A form field still shows or still submits a value the user already cleared.** Datastar patches the DOM instead of reloading, so file inputs keep their selection and silently re-upload on a later save. Includes the audit of every file input in the project |
 | `database_model.md` | Data model overview |
 | `load-testing.md` | Load testing setup |
+| `feature-flags.md` | **Turning an unreleased feature on or off** (e.g. `WRAPPED_ENABLED`). Which variable, where to set it in Dokploy, how to check it's live |
 | `post-migration.md` / `squash-migrations.md` | Migration workflows |
 
 Note that a green "Deploy to Production" Action does **not** mean the release reached prod -

@@ -491,6 +491,11 @@ class TestClubLife:
 class TestWrappedViews:
     """The recap page, its redirect, and the Overview banner."""
 
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
     def test_member_sees_recap(self, client, book_club, trio):
         """Member sees recap."""
         user, other_user, _ = trio
@@ -562,3 +567,77 @@ class TestWrappedViews:
             response = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id}))
 
         assert "pg-wrapped-banner" not in response.content.decode()
+
+
+@pytest.mark.smoke
+class TestWrappedFlag:
+    """WRAPPED_ENABLED hides Wrapped from members until launch; staff can still see it."""
+
+    @pytest.fixture
+    def finished_book(self, book_club, user, book_club_config):
+        """A book the club finished this year, so there's something to show."""
+        b = _book("Finished")
+        _finish(book_club, b, user)
+        return b
+
+    def _get_all(self, client, book_club) -> tuple:
+        """Fetch the recap, the redirect and the club page during December."""
+        with patch("core.services.wrapped.timezone.localdate", return_value=date(2026, 12, 19)):
+            recap = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+            redirect = client.get(reverse("book_club_wrapped_current", kwargs={"book_club_id": book_club.id}))
+            club = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id}))
+        return recap, redirect, club
+
+    def test_flag_defaults_off(self):
+        """Wrapped stays hidden unless the deployment turns it on."""
+        from django.conf import settings  # noqa: PLC0415
+
+        assert settings.WRAPPED_ENABLED is False
+
+    def test_off_hides_everything_from_members(self, client, settings, book_club, user, finished_book):
+        """With the flag off, a member gets 404s and no banner."""
+        settings.WRAPPED_ENABLED = False
+        client.force_login(user)
+
+        recap, redirect, club = self._get_all(client, book_club)
+
+        assert recap.status_code == HTTPStatus.NOT_FOUND
+        assert redirect.status_code == HTTPStatus.NOT_FOUND
+        assert club.status_code == HTTPStatus.OK
+        assert "pg-wrapped-banner" not in club.content.decode()
+
+    @pytest.mark.parametrize("role", ["is_staff", "is_superuser"])
+    def test_off_still_shows_to_staff(self, client, settings, book_club, user, finished_book, role):
+        """Staff and superusers can check Wrapped on production before launch."""
+        settings.WRAPPED_ENABLED = False
+        setattr(user, role, True)
+        user.save()
+        client.force_login(user)
+
+        recap, redirect, club = self._get_all(client, book_club)
+
+        assert recap.status_code == HTTPStatus.OK
+        assert redirect.status_code == HTTPStatus.FOUND
+        assert "pg-wrapped-banner" in club.content.decode()
+
+    def test_on_shows_to_members(self, client, settings, book_club, user, finished_book):
+        """With the flag on, every member sees it."""
+        settings.WRAPPED_ENABLED = True
+        client.force_login(user)
+
+        recap, redirect, club = self._get_all(client, book_club)
+
+        assert recap.status_code == HTTPStatus.OK
+        assert redirect.status_code == HTTPStatus.FOUND
+        assert "pg-wrapped-banner" in club.content.decode()
+
+    def test_staff_still_needs_membership(self, client, settings, book_club, other_user, book_club_config):
+        """The flag never lets anyone see a club they aren't in."""
+        settings.WRAPPED_ENABLED = False
+        other_user.is_staff = True
+        other_user.save()
+        client.force_login(other_user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        assert response.status_code == HTTPStatus.NOT_FOUND
