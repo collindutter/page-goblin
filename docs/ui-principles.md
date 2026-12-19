@@ -8,7 +8,7 @@ Read this before adding or changing anything people see. Page Goblin is used mos
 
 2. **Show a thing only to the people it's for.** Gate by role and by situation, not just by permission to see it. *Why:* a control nobody here can use is noise for everyone. *Example:* the RSVP email toggle only matters to people who lead meetings; Join/Create a club cards only help people with no club.
 
-3. **Show the exception, not the normal state.** If almost everyone is in the same state, show nothing; label the outliers. *Why:* a label on every row hides the one that matters. *Example:* member rows show "Bad Standing" or "Out of Rotation", never "Good Standing" and "In Rotation" on everyone.
+3. **Show the exception, not the normal state.** If almost everyone is in the same state, show nothing; label the outliers. *Why:* a label on every row hides the one that matters. *Example:* member rows show "Bad Standing" to admins, never "Good Standing" on everyone. (Rotation is a deliberate exception, Ethan's call on Dec 19: rows show "In Rotation" and nothing for someone out of rotation.)
 
 4. **Normal states aren't alerts.** Colored alert boxes are for errors and things that need action. Expected rules and status go in one muted line. *Why:* warning boxes for normal things train people to ignore warnings. *Example:* "Admins add the books for this club" as plain text, not an orange "You cannot suggest books" box on every poll.
 
