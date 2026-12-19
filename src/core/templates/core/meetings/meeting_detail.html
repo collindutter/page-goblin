@@ -19,6 +19,49 @@
         </div>
     </div>
 
+    {% if place_summary %}
+        {# Place ratings: the club's average for this place and the member's own stars for this meeting #}
+        <div class="flex flex-col gap-3" id="place-rating">
+            <h2 class="heading-section">How was the place?</h2>
+            <div class="pg-card pg-card-border bg-base-100">
+                <div class="pg-card-body">
+                    <dl class="pg-place-summary">
+                        <div>
+                            <dt class="text-sm text-muted">Club average</dt>
+                            <dd>
+                                {% if place_summary.club_average is not None %}
+                                    <i class="fa-solid fa-star fa-sm text-secondary" aria-hidden="true"></i>
+                                    <span class="font-semibold">{{ place_summary.club_average|floatformat:"-1" }}</span><span class="sr-only"> out of 5 stars</span>
+                                    <span class="text-sm opacity-70">· {{ place_summary.club_rater_count }} member{{ place_summary.club_rater_count|pluralize }}</span>
+                                {% else %}
+                                    <span class="text-sm opacity-70">Not enough ratings yet</span>
+                                {% endif %}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-sm text-muted">Your rating for this meeting</dt>
+                            <dd>
+                                {% if place_summary.your_rating %}
+                                    <i class="fa-solid fa-star fa-sm text-secondary" aria-hidden="true"></i>
+                                    <span class="font-semibold">{{ place_summary.your_rating }}</span><span class="sr-only"> out of 5 stars</span>
+                                {% else %}
+                                    <span class="text-sm opacity-70">Not rated yet</span>
+                                {% endif %}
+                            </dd>
+                        </div>
+                    </dl>
+                    <div class="justify-end pg-card-actions">
+                        <a href="{% url 'meeting_list' book_club.id %}#meeting-{{ meeting.id }}"
+                           class="pg-btn pg-btn-outline pg-btn-sm">
+                            <i class="fa-solid fa-star fa-sm" aria-hidden="true"></i>
+                            {% if place_summary.your_rating %}Change rating{% else %}Rate this place{% endif %}
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
     {# The member's own private notes live on the book; this shows them read-only with a link there #}
     <div class="flex flex-col gap-3" id="my-notes">
         <div class="flex flex-col gap-1">

@@ -414,7 +414,19 @@ class MeetingManagementMixin:
             result.update(proposal_id=str(context.proposal.pk), slots_updated=len(command.slots))
         return result
 
-    def _meeting_detail(self, meeting: models.Meeting) -> dict[str, object]:
+    def _place_rating(self, summary: models.MeetingPlaceSummary | None) -> dict[str, object] | None:
+        """Place ratings for a past meeting: the actor's own stars and the club's average, if shared yet."""
+        if summary is None:
+            return None
+        return {
+            "your_rating": summary.your_rating,
+            "club_average": summary.club_average,
+            "club_rater_count": summary.club_rater_count,
+        }
+
+    def _meeting_detail(
+        self, meeting: models.Meeting, place_summary: models.MeetingPlaceSummary | None = None
+    ) -> dict[str, object]:
         return {
             "meeting_id": str(meeting.pk),
             "book_id": str(meeting.book_id),
@@ -427,6 +439,7 @@ class MeetingManagementMixin:
             "ics_url": reverse(
                 "meeting_ics_download", kwargs={"book_club_id": meeting.book_club_id, "meeting_id": meeting.pk}
             ),
+            "place_rating": self._place_rating(place_summary),
         }
 
     def _proposal_detail(self, proposal: models.MeetingProposal, actor: models.User, offset: int) -> dict[str, object]:
@@ -502,17 +515,20 @@ class MeetingManagementMixin:
         if meeting_id is not None:
             meeting = self._resource(club, meeting_id, proposal=False, lock=False)
             if isinstance(meeting, models.Meeting):
-                return {**self._book_page(club, offset), **self._meeting_detail(meeting)}
+                summaries = models.MeetingPlaceRating.objects.summaries_for_meetings(club, actor, [meeting])
+                return {**self._book_page(club, offset), **self._meeting_detail(meeting, summaries.get(meeting.pk))}
         if proposal_id is not None:
             proposal = self._resource(club, proposal_id, proposal=True, lock=False)
             if isinstance(proposal, models.MeetingProposal):
                 return {**self._book_page(club, offset), **self._proposal_detail(proposal, actor, offset)}
         meetings = club.meetings.select_related("book").order_by("-meeting_at", "pk")
         proposals = club.meeting_proposals.order_by("-created_at", "pk")
+        page = list(meetings[offset : offset + _PAGE_SIZE])
+        summaries = models.MeetingPlaceRating.objects.summaries_for_meetings(club, actor, page)
         return {
             **self._book_page(club, offset),
             "offset": offset,
-            "meetings": [self._meeting_detail(meeting) for meeting in meetings[offset : offset + _PAGE_SIZE]],
+            "meetings": [self._meeting_detail(meeting, summaries.get(meeting.pk)) for meeting in page],
             "proposals": [
                 {
                     "proposal_id": str(proposal.pk),

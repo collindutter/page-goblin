@@ -348,6 +348,16 @@ class BookClubPollVoteOptionAdmin(admin.ModelAdmin):
         return obj.option.book.title
 
 
+class MeetingPlaceRatingInline(admin.TabularInline):
+    """Members' ratings of where a meeting was held, shown on the meeting."""
+
+    model = models.MeetingPlaceRating
+    extra = 0
+    fields = ["user", "rating", "created_at"]
+    readonly_fields = ["created_at"]
+    autocomplete_fields = ["user"]
+
+
 @admin.register(models.Meeting)
 class MeetingAdmin(admin.ModelAdmin):
     """Admin interface for Meeting model."""
@@ -357,6 +367,24 @@ class MeetingAdmin(admin.ModelAdmin):
     search_fields = ["book_club__name", "book__title", "meeting_location"]
     autocomplete_fields = ["book_club", "in_charge_user", "book", "proposal"]
     date_hierarchy = "meeting_at"
+    inlines = [MeetingPlaceRatingInline]
+
+
+@admin.register(models.MeetingPlaceRating)
+class MeetingPlaceRatingAdmin(admin.ModelAdmin):
+    """Admin interface for MeetingPlaceRating model."""
+
+    list_display = ["get_location", "meeting", "user", "rating", "created_at"]
+    list_filter = ["rating", "meeting__book_club"]
+    search_fields = ["meeting__meeting_location", "meeting__book__title", "user__username"]
+    autocomplete_fields = ["meeting", "user"]
+    readonly_fields = ["created_at", "updated_at"]
+    list_select_related = ["meeting", "meeting__book", "user"]
+
+    @admin.display(description="Place", ordering="meeting__meeting_location")
+    def get_location(self, obj: models.MeetingPlaceRating) -> str:
+        """Get the meeting's location."""
+        return obj.meeting.meeting_location
 
 
 @admin.register(models.MeetingProposal)

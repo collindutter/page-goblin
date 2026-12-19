@@ -59,6 +59,8 @@
   .pg-rated-places { padding: .25rem 1rem; }
   .pg-rated-place { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding-block: .7rem; overflow-wrap: anywhere; }
   .pg-rated-place + .pg-rated-place { border-top: 1px solid var(--pg-line); }
+  .pg-place-summary { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: 0; }
+  .pg-place-summary dd { margin: .15rem 0 0; }
   .pg-history-entry .heading-section, .pg-history-entry .heading-card,
   .pg-history-entry .pg-card-title { font-family: var(--font-serif, "Fraunces", Georgia, serif); }
   .pg-history-winner {
