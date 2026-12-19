@@ -5366,6 +5366,29 @@ class Meeting(models.Model):
             "yahoo": generator.generate_link(event, "yahoo"),
         }
 
+    def rsvps_by_response(self) -> dict[str, list[MeetingRSVP]]:
+        """Group this meeting's RSVPs by response, ordered by username.
+
+        Uses prefetched ``rsvps`` (with users) when available.
+
+        Returns:
+            Dict with keys "going", "maybe" and "not_going", each a list of RSVPs.
+        """
+        grouped: dict[str, list[MeetingRSVP]] = {choice: [] for choice in MeetingRSVP.Response.values}
+        for rsvp in sorted(self.rsvps.all(), key=lambda r: r.user.username.lower()):
+            grouped[rsvp.response].append(rsvp)
+        return grouped
+
+    def rsvp_for(self, user: User) -> MeetingRSVP | None:
+        """Return the given user's RSVP for this meeting, if any.
+
+        Uses prefetched ``rsvps`` when available.
+
+        Returns:
+            The user's RSVP, or None if they haven't answered.
+        """
+        return next((rsvp for rsvp in self.rsvps.all() if rsvp.user_id == user.pk), None)
+
 
 class MeetingProposalQuerySet(models.QuerySet):
     """Custom QuerySet for MeetingProposal."""
@@ -5748,6 +5771,69 @@ class MeetingAvailability(models.Model):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.user.username} - {self.get_availability_level_display()} at {self.datetime}"
+
+
+class MeetingRSVPManager(models.Manager["MeetingRSVP"]):
+    """Custom manager for MeetingRSVP."""
+
+    def set_response(self, meeting: Meeting, user: User, response: str) -> MeetingRSVP:
+        """Record a member's RSVP for a meeting, replacing any earlier answer.
+
+        Args:
+            meeting: The meeting being answered.
+            user: The member answering.
+            response: One of MeetingRSVP.Response values.
+
+        Returns:
+            The saved RSVP.
+
+        Raises:
+            ValueError: If response is not a valid choice.
+        """
+        if response not in MeetingRSVP.Response.values:
+            msg = f"Invalid RSVP response: {response}"
+            raise ValueError(msg)
+        rsvp, _ = self.update_or_create(meeting=meeting, user=user, defaults={"response": response})
+        return rsvp
+
+
+class MeetingRSVP(TimestampedModel):
+    """A member's answer to whether they will come to a meeting."""
+
+    class Response(models.TextChoices):
+        """RSVP response choices."""
+
+        GOING = "going", "Going"
+        MAYBE = "maybe", "Maybe"
+        NOT_GOING = "not_going", "Can't go"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    meeting = models.ForeignKey(
+        Meeting,
+        on_delete=models.CASCADE,
+        related_name="rsvps",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="meeting_rsvps",
+    )
+    response = models.CharField(max_length=20, choices=Response.choices)
+
+    objects = MeetingRSVPManager()
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["meeting", "user"], name="unique_meeting_rsvp_per_user"),
+        ]
+        verbose_name = "Meeting RSVP"
+        verbose_name_plural = "Meeting RSVPs"
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username} - {self.get_response_display()} for {self.meeting}"
 
 
 class SharedRead(NamedTuple):

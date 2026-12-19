@@ -107,8 +107,12 @@ def _build_full_page_context(
     upcoming_meetings = (
         Meeting.objects.filter(book_club=book_club, meeting_at__gte=timezone.now())
         .select_related("book", "in_charge_user", "proposal")
+        .prefetch_related("rsvps__user")
         .order_by("meeting_at")
     )
+    upcoming_meetings = list(upcoming_meetings)
+    for meeting in upcoming_meetings:
+        meeting.my_rsvp = meeting.rsvp_for(request.user)  # type: ignore[attr-defined]
     context["upcoming_meetings"] = upcoming_meetings
     # Show OPEN/DRAFT proposals, plus CLOSED proposals that closed within the last week
     one_week_ago = timezone.now() - timedelta(days=7)

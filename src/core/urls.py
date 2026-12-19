@@ -85,6 +85,7 @@ from core.views.meetings import (
     meeting_proposal_list_view,
     meeting_proposal_manage_view,
     meeting_proposal_updates_stream,
+    meeting_rsvp_view,
 )
 from core.views.polls import (
     add_poll_option_view,
@@ -275,6 +276,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/",
         meeting_detail_view,
         name="meeting_detail",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/rsvp/",
+        meeting_rsvp_view,
+        name="meeting_rsvp",
     ),
     # Meeting proposals
     path(
