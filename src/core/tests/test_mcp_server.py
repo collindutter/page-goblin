@@ -26,6 +26,7 @@ from core.models import (
     MeetingRSVP,
 )
 from core.poll_commands import PollCommand
+from core.recommendation_commands import RecommendationCommand
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.asyncio]
 
@@ -85,12 +86,24 @@ async def test_discovery_exposes_direct_domain_tools(authenticated_server, clien
     """Only ordinary calls are exposed, with no identity, token or approval workflow arguments."""
     async with Client(authenticated_server, mode=client_mode) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    assert set(tools) == {"get_club_context", "inspect_polls", "inspect_meetings", "manage_poll", "manage_meeting"}
+    assert set(tools) == {
+        "get_club_context",
+        "inspect_polls",
+        "inspect_meetings",
+        "inspect_recommendations",
+        "manage_poll",
+        "manage_meeting",
+        "manage_recommendation",
+    }
     for tool in tools.values():
         assert not (
             {"user_id", "club_id", "actor", "club", "ctx", "approval", "token"} & tool.input_schema["properties"].keys()
         )
-    for name, command in (("manage_poll", PollCommand), ("manage_meeting", MeetingCommand)):
+    for name, command in (
+        ("manage_poll", PollCommand),
+        ("manage_meeting", MeetingCommand),
+        ("manage_recommendation", RecommendationCommand),
+    ):
         schema = tools[name].input_schema
         assert schema["$defs"][command.__name__]["properties"] == command.model_json_schema()["properties"]
         assert set(schema["properties"]) == {"command", "request_key"}
