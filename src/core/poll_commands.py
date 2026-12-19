@@ -62,6 +62,13 @@ class PollCommand(BaseModel):
         max_length=20,
         description="Own ballot: one standard option or every RCV option",
     )
+    promise_to_finish: bool = Field(
+        default=False,
+        description=(
+            "Vote only: promise to finish the club's current book. Needed when the club asks members to rate it"
+            " before voting and you haven't yet; the club sees that your vote rests on the promise"
+        ),
+    )
 
     _required: ClassVar[dict[str, set[str]]] = {
         "create": {"title", "voting_type", "poll_opens_at", "poll_closes_at", "timezone"},
@@ -78,7 +85,12 @@ class PollCommand(BaseModel):
     def validate_operation_fields(self) -> Self:
         """Reject irrelevant fields, missing data, duplicate IDs and invalid local offsets."""
         required = self._required.get(self.operation, {"poll_id"})
-        allowed = required | {"operation"} | ({"books"} if self.operation == "create" else set())
+        allowed = (
+            required
+            | {"operation"}
+            | ({"books"} if self.operation == "create" else set())
+            | ({"promise_to_finish"} if self.operation == "vote" else set())
+        )
         if self.model_fields_set - allowed:
             msg = "Remove fields that do not apply to this operation."
             raise ValueError(msg)
