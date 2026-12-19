@@ -1,0 +1,25 @@
+{% load humanize %}
+<section class="pg-wrapped-slide pg-wrapped-theme-cream" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
+    <div class="pg-wr-stack" aria-hidden="true">{% for _ in "1234567890123456" %}<span style="--i: {{ forloop.counter0 }}"></span>{% endfor %}</div>
+    <div class="pg-wrapped-slide-inner">
+        <p class="pg-wr-kicker pg-wr-reveal">Between all of you, that's</p>
+        <p class="pg-wr-big pg-wr-slam" style="--d: 1">{% include "core/wrapped/_count.html" with value=wrapped.club_pages_read %}</p>
+        <p class="pg-wr-headline pg-wr-reveal" style="--d: 3">pages read</p>
+        <p class="pg-wr-body pg-wr-reveal" style="--d: 4">
+            Stacked up, that's about <strong>{{ wrapped.stack_height_display }}</strong> of paper.
+            {% if wrapped.stack_taller_than_goblin %}Taller than your average goblin.{% else %}Not quite goblin height. Yet.{% endif %}
+        </p>
+        {% if wrapped.top_reader %}
+            <div class="pg-wr-callout pg-wr-reveal" style="--d: 6">
+                <i class="fa-solid fa-book-open-reader fa-xl" aria-hidden="true"></i>
+                <div>
+                    <p class="pg-wr-callout-label">Page-turner of the year</p>
+                    <p class="pg-wr-callout-value">{% if wrapped.top_reader.user == request.user %}You{% else %}{{ wrapped.top_reader.user.username }}{% endif %}, with {{ wrapped.top_reader.pages_read|intcomma }} pages</p>
+                </div>
+            </div>
+        {% endif %}
+        {% if wrapped.books_missing_pages %}
+            <p class="pg-wr-footnote pg-wr-reveal" style="--d: 7">{{ wrapped.books_missing_pages }} book{{ wrapped.books_missing_pages|pluralize }} had no page count, so {{ wrapped.books_missing_pages|pluralize:"it isn't,they aren't" }} counted.</p>
+        {% endif %}
+    </div>
+</section>

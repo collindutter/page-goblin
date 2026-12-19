@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import posthog
 
@@ -19,11 +20,12 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import F, Q
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import permission_required
@@ -35,6 +37,7 @@ from core.forms import (
     BookClubPictureForm,
     BookForm,
     BookNoteForm,
+    BookRecommendationForm,
     CurrentBookProgressForm,
     DeleteBookClubConfirmForm,
     JoinBookClubForm,
@@ -53,15 +56,20 @@ from core.models import (
     BookClubRotation,
     BookNote,
     BookRanking,
+    BookRecommendation,
     Meeting,
     MeetingProposal,
     User,
 )
+from core.services.wrapped import default_wrapped_year, is_wrapped_season, is_wrapped_visible
 from core.utils import process_profile_image
 from core.views.navigation import resolve_back_navigation
 from demo.guards import DemoIsolationError, check_can_add_member, check_can_join_book_club
 
 logger = logging.getLogger("django")
+
+# Earliest year a recap URL accepts; older years have no club history.
+WRAPPED_FIRST_YEAR = 2000
 
 # Back navigation mapping for book_detail_view
 # Format: key -> (back_text_template, url_name, needs_book_club_id, url_fragment)
@@ -94,6 +102,11 @@ def _build_full_page_context(
     context = book_club.get_detail_context(request, membership)
     context["members_count"] = len(context["members"])
 
+    # PageGoblin Wrapped banner: December and January, once the club finished a book that year
+    wrapped_year = default_wrapped_year()
+    show_wrapped = is_wrapped_visible(request.user) and is_wrapped_season() and book_club.has_wrapped(wrapped_year)
+    context["wrapped_year"] = wrapped_year if show_wrapped else None
+
     # Members tab context
     members = list(BookClubMembership.objects.for_book_club(book_club))
     active_rotation = book_club.get_active_rotation()
@@ -104,6 +117,7 @@ def _build_full_page_context(
 
     # Books tab context
     context["all_books"] = book_club.get_shelf_books()
+    context["noted_book_ids"] = BookNote.objects.book_ids_with_notes(book_club, request.user)
 
     # Meetings tab context
     upcoming_meetings = (
@@ -281,6 +295,30 @@ def book_club_stats_view(request: HttpRequest, book_club_id: UUID) -> TemplateRe
         "user_ranking_by_suggester": user_ranking_by_suggester,
     }
     return TemplateResponse(request, "core/book_club_stats.html", context)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
+    """Send members to this season's recap: last year in January, this year otherwise."""
+    if not is_wrapped_visible(request.user):
+        raise Http404
+    return redirect("book_club_wrapped", book_club_id=book_club_id, year=default_wrapped_year())
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) -> TemplateResponse:
+    """Render PageGoblin Wrapped: the club's year in review as tap-through slides (#288)."""
+    if not is_wrapped_visible(request.user):
+        raise Http404
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+        raise Http404
+    wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
+    return TemplateResponse(request, "core/book_club_wrapped.html", {"book_club": book_club, "wrapped": wrapped})
 
 
 def _apply_advanced_config(book_club: BookClub, cleaned_data: dict, admin_user: User) -> None:
@@ -897,6 +935,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
             "book_club": book_club,
             "is_admin": membership.is_admin,
             "reading_history": reading_history,
+            "noted_book_ids": BookNote.objects.book_ids_with_notes(book_club, request.user),
             "has_historical_ratings": any(entry["user_rating_is_historical"] for entry in reading_history),
         },
     )
@@ -1043,12 +1082,30 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         closed_at__isnull=False,
     ).order_by("-closed_at")
 
+    # "If you liked this, try that" recommendations from members, newest first
+    can_recommend = book_club.can_recommend_from(book)
+    recommendations: list[BookRecommendation] = []
+    if can_recommend:
+        recommendations = list(
+            BookRecommendation.objects.filter(book_club=book_club, source_book=book).select_related(
+                "recommended_book", "recommended_by_user"
+            )
+        )
+
     return TemplateResponse(
         request,
         "core/book_detail.html",
         {
             "book_club": book_club,
             "book": book,
+            "can_recommend": can_recommend,
+            "recommendations": recommendations,
+            # Members can remove their own recommendations; admins can remove any
+            "removable_recommendation_ids": {
+                r.id for r in recommendations if membership.is_admin or r.recommended_by_user_id == request.user.pk
+            },
+            "recommend_form": BookRecommendationForm() if can_recommend else None,
+            "recommendation_reason_max_length": BookRecommendation.REASON_MAX_LENGTH,
             "back_url": back_url,
             "back_text": back_text,
             "is_admin": membership.is_admin,
@@ -1248,6 +1305,84 @@ def rate_book_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> H
         context = _build_full_page_context(request, book_club, membership)
         return TemplateResponse(request, "core/book_club_detail.html", context)
     return _redirect_to_referer_or_book_club(request, book_club_id)
+
+
+def _redirect_to_book_recommendations(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
+    """Redirect back to the recommendations section of the club book's page.
+
+    Keeps the page's back link by returning to the referring book page when it is a local URL.
+    """
+    book_url = reverse("book_detail", kwargs={"book_club_id": book_club_id, "book_id": book_id})
+    referer = request.META.get("HTTP_REFERER", "")
+    target = book_url
+    if referer and url_has_allowed_host_and_scheme(referer, allowed_hosts={request.get_host()}):
+        referer_path = urlsplit(referer)
+        if referer_path.path == book_url:
+            target = referer_path.path + (f"?{referer_path.query}" if referer_path.query else "")
+    return redirect(f"{target}#recommendations")
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_recommendations_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) -> HttpResponse:
+    """Add an "if you liked this, try that" recommendation to a club book.
+
+    Any member can recommend a book, picked with the Open Library search or typed in by hand,
+    for a book the club has read (or is reading now). The recommendation records who made it.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    book = get_object_or_404(Book, id=book_id)
+    get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    if not book_club.can_recommend_from(book):
+        messages.error(request, f"The club hasn't read '{book.title}', so it can't get recommendations yet.")
+        return _redirect_to_book_recommendations(request, book_club_id, book_id)
+
+    form = BookRecommendationForm(
+        request.POST,
+        book_club=book_club,
+        source_book=book,
+        user=request.user,  # type: ignore[arg-type]
+    )
+    if not form.is_valid():
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, str(error))
+        return _redirect_to_book_recommendations(request, book_club_id, book_id)
+
+    recommendation = BookRecommendation.objects.recommend(
+        book_club=book_club,
+        source_book=book,
+        user=request.user,  # type: ignore[arg-type]
+        book_data=form.cleaned_data,
+        reason=form.cleaned_data.get("reason") or "",
+    )
+    messages.success(request, f"Recommended '{recommendation.recommended_book.title}' for readers of '{book.title}'.")
+    return _redirect_to_book_recommendations(request, book_club_id, book_id)
+
+
+@require_http_methods(["DELETE"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_recommendation_view(
+    request: HttpRequest, book_club_id: UUID, book_id: UUID, recommendation_id: UUID
+) -> HttpResponse:
+    """Remove a recommendation. Its author and club admins can remove it."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    recommendation = get_object_or_404(
+        BookRecommendation.objects.select_related("recommended_book"),
+        id=recommendation_id,
+        book_club=book_club,
+        source_book_id=book_id,
+    )
+    if not recommendation.can_remove(request.user):  # type: ignore[arg-type]
+        return HttpResponseForbidden("Only the member who made this recommendation or a club admin can remove it.")
+
+    title = recommendation.recommended_book.title
+    recommendation.remove()
+    messages.success(request, f"Removed the recommendation for '{title}'.")
+    return HttpResponse(status=204)
 
 
 def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
