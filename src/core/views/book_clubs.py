@@ -1123,6 +1123,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "suggestion_history": suggestion_history,
             "rate_form": rate_form,
             "rating_scale_type": str(member_scale.kind),
+            "rating_scale_token": member_scale.token,
             "user_ranking": user_ranking,
             "book_history_entries": book_history_entries,
             "note": note,
@@ -1224,6 +1225,18 @@ def _handle_rating_save(
             book=book, book_club=book_club, rated_by_user=request.user
         ).first()
     scale = request.user.get_rating_scale_for(book_club, existing_rating)  # type: ignore[union-attr]
+
+    # Rating pages send the scale they were drawn on. If it changed since (words edited or another
+    # scale picked in another tab), the number means something else now, so save nothing.
+    sent_scale = data.get("scale") or None
+    uses_personal_scale = request.user.rating_scale_preference != User.RatingScalePreference.CLUB  # type: ignore[union-attr]
+    if (sent_scale is None and uses_personal_scale) or (sent_scale is not None and sent_scale != scale.token):
+        messages.error(
+            request,
+            "Your rating scale changed, so nothing was saved. Please pick your rating again.",
+        )
+        return
+
     form = get_rating_form_class(scale)(data)
     if not form.is_valid():
         for errors in form.errors.values():

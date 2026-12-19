@@ -5,15 +5,17 @@ meaning, which scale a member rates on in each club, the settings page, rating a
 the book page and the current book card, and how clubs show and average ratings made on mixed scales.
 """
 
+import importlib
 import json
 import re
 from datetime import timedelta
 from http import HTTPStatus
 
 import pytest
+from django.apps import apps as django_apps
 from django.contrib.messages import get_messages
-from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.db import IntegrityError, migrations, transaction
 from django.db.models import RestrictedError
 from django.urls import reverse
 from django.utils import timezone
@@ -130,9 +132,22 @@ def messages_of(response) -> list[str]:
     return [str(m) for m in get_messages(response.wsgi_request)]
 
 
-def patch_card(client, club: BookClub, value) -> object:
-    """Save a rating from the current book card, as Datastar does."""
-    return client.patch(card_url(club), data=json.dumps({"rating": value}), content_type="application/json")
+def page_scale(user: User, club: BookClub, *, card: bool = False) -> str:
+    """Return the scale name a freshly loaded rating page would send back for this member and club."""
+    user = User.objects.get(pk=user.pk)
+    club = BookClub.objects.get(pk=club.pk)
+    existing = None
+    if card and club.current_book is not None:
+        existing = BookClubRating.objects.filter(book_club=club, book=club.current_book, rated_by_user=user).first()
+    return user.get_rating_scale_for(club, existing).token
+
+
+def patch_card(client, club: BookClub, value, scale: str | None = None) -> object:
+    """Save a rating from the current book card, as Datastar does, with the scale the card was drawn on."""
+    body = {"rating": value}
+    if scale is not None:
+        body["scale"] = scale
+    return client.patch(card_url(club), data=json.dumps(body), content_type="application/json")
 
 
 def ledger(html: str) -> list[tuple[str, str, str]]:
@@ -522,7 +537,7 @@ class TestRatingIntegrity:
         """Clean accepts each word."""
         version = CustomRatingScaleVersion.objects.save_words(alice, WORDS_4)[0]
         for step in range(1, 5):
-            BookClubRating(rating=step, rating_scale=CUSTOM, custom_scale_version=version).clean()
+            BookClubRating(rating=step, rating_scale=CUSTOM, custom_scale_version=version, rated_by_user=alice).clean()
 
     @pytest.mark.parametrize("value", [0, 6, 3.5])
     def test_manager_rejects_values_off_the_words(self, five_club, novel, alice, value):
@@ -806,7 +821,7 @@ class TestRatingOnTheBookPage:
         five_club.set_current_book(book=novel, set_by_user=five_club.memberships.first().user)
         client.force_login(bob)
 
-        response = client.post(rate_url(five_club, novel), {"rating": "3"})
+        response = client.post(rate_url(five_club, novel), {"rating": "3", "scale": page_scale(bob, five_club)})
 
         assert response.status_code == HTTPStatus.FOUND
         assert messages_of(response) == ["Rated 'The Novel' good!"]
@@ -820,7 +835,7 @@ class TestRatingOnTheBookPage:
         use_words(bob, WORDS_4)
         five_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
-        response = client.post(rate_url(five_club, novel), {"rating": value})
+        response = client.post(rate_url(five_club, novel), {"rating": value, "scale": page_scale(bob, five_club)})
         assert messages_of(response) == ["Please pick one of your words."]
         assert not BookClubRating.objects.filter(book=novel, rated_by_user=bob).exists()
 
@@ -829,7 +844,7 @@ class TestRatingOnTheBookPage:
         use_preference(bob, User.RatingScalePreference.FIVE_STAR)
         ten_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
-        response = client.post(rate_url(ten_club, novel), {"rating": "4.5"})
+        response = client.post(rate_url(ten_club, novel), {"rating": "4.5", "scale": page_scale(bob, ten_club)})
         assert messages_of(response) == ["Rated 'The Novel' 4.5/5!"]
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         assert (rating.rating, rating.rating_scale) == (4.5, FIVE)
@@ -840,7 +855,7 @@ class TestRatingOnTheBookPage:
         use_preference(bob, User.RatingScalePreference.FIVE_STAR)
         ten_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
-        client.post(rate_url(ten_club, novel), {"rating": "8"})
+        client.post(rate_url(ten_club, novel), {"rating": "8", "scale": page_scale(bob, ten_club)})
         assert not BookClubRating.objects.filter(book=novel, rated_by_user=bob).exists()
 
     def test_same_word_again_is_unchanged(self, client, five_club, novel, alice, bob):
@@ -848,8 +863,8 @@ class TestRatingOnTheBookPage:
         use_words(bob, WORDS_4)
         five_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
-        client.post(rate_url(five_club, novel), {"rating": "3"})
-        response = client.post(rate_url(five_club, novel), {"rating": "3"})
+        client.post(rate_url(five_club, novel), {"rating": "3", "scale": page_scale(bob, five_club)})
+        response = client.post(rate_url(five_club, novel), {"rating": "3", "scale": page_scale(bob, five_club)})
         assert messages_of(response)[-1] == "Your rating for 'The Novel' is already good"
 
     def test_rerate_on_newer_words_moves_the_rating_to_them(self, client, five_club, novel, alice, bob):
@@ -857,10 +872,14 @@ class TestRatingOnTheBookPage:
         v1 = use_words(bob, WORDS_4)
         five_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
-        client.post(rate_url(five_club, novel), {"rating": "3"})  # good of 4 = 3.75/5
+        client.post(
+            rate_url(five_club, novel), {"rating": "3", "scale": page_scale(bob, five_club)}
+        )  # good of 4 = 3.75/5
         v2 = use_words(bob, WORDS_5)
 
-        response = client.post(rate_url(five_club, novel), {"rating": "3"})  # good of 5 = 3/5
+        response = client.post(
+            rate_url(five_club, novel), {"rating": "3", "scale": page_scale(bob, five_club)}
+        )  # good of 5 = 3/5
 
         assert messages_of(response)[-1] == "Updated your rating for 'The Novel' to good!"
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
@@ -873,15 +892,15 @@ class TestRatingOnTheBookPage:
         version = use_words(bob, WORDS_4)
         five_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
-        client.post(rate_url(five_club, novel), {"rating": "4"})
+        client.post(rate_url(five_club, novel), {"rating": "4", "scale": page_scale(bob, five_club)})
 
         use_preference(bob, User.RatingScalePreference.CLUB)
-        client.post(rate_url(five_club, novel), {"rating": "2.5"})
+        client.post(rate_url(five_club, novel), {"rating": "2.5", "scale": page_scale(bob, five_club)})
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         assert (rating.rating, rating.rating_scale, rating.custom_scale_version) == (2.5, FIVE, None)
 
         use_preference(bob, User.RatingScalePreference.CUSTOM)
-        client.post(rate_url(five_club, novel), {"rating": "1"})
+        client.post(rate_url(five_club, novel), {"rating": "1", "scale": page_scale(bob, five_club)})
         rating.refresh_from_db()
         assert (rating.rating, rating.rating_scale, rating.custom_scale_version) == (1, CUSTOM, version)
         assert rating.rating_display == "bad"
@@ -934,12 +953,12 @@ class TestRatingWindowAndLateRatings:
         word_rating(five_club, novel, bob, "bad", version)
         client.force_login(bob)
 
-        client.post(rate_url(five_club, novel), {"rating": "4"})
+        client.post(rate_url(five_club, novel), {"rating": "4", "scale": page_scale(bob, five_club)})
         assert BookClubRating.objects.get(book=novel, rated_by_user=bob).rating_display == "great"
 
         meeting.meeting_at = timezone.now() - timedelta(days=2)
         meeting.save()
-        response = client.post(rate_url(five_club, novel), {"rating": "2"})
+        response = client.post(rate_url(five_club, novel), {"rating": "2", "scale": page_scale(bob, five_club)})
         assert messages_of(response)[-1] == "'The Novel' is no longer open for ratings."
         assert BookClubRating.objects.get(book=novel, rated_by_user=bob).rating_display == "great"
 
@@ -955,7 +974,7 @@ class TestRatingWindowAndLateRatings:
         version = use_words(bob, WORDS_4)
         client.force_login(bob)
 
-        response = client.post(rate_url(five_club, novel), {"rating": "4"})
+        response = client.post(rate_url(five_club, novel), {"rating": "4", "scale": page_scale(bob, five_club)})
 
         assert messages_of(response) == ["Rated 'The Novel' great!"]
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
@@ -1009,15 +1028,15 @@ class TestRatingOnTheCurrentBookCard:
         five_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
 
-        first = patch_card(client, five_club, "2")
+        first = patch_card(client, five_club, "2", page_scale(bob, five_club, card=True))
         assert "Rated 'The Novel' okay!" in messages_of(first)
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         assert (rating.rating, rating.custom_scale_version) == (2, version)
 
-        again = patch_card(client, five_club, "2")
+        again = patch_card(client, five_club, "2", page_scale(bob, five_club, card=True))
         assert "Your rating for 'The Novel' is already okay" in messages_of(again)
 
-        changed = patch_card(client, five_club, "4")
+        changed = patch_card(client, five_club, "4", page_scale(bob, five_club, card=True))
         assert "Updated your rating for 'The Novel' to great!" in messages_of(changed)
 
     def test_patch_off_the_words_saves_nothing(self, client, five_club, novel, alice, bob):
@@ -1025,7 +1044,7 @@ class TestRatingOnTheCurrentBookCard:
         use_words(bob, WORDS_4)
         five_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
-        response = patch_card(client, five_club, "9")
+        response = patch_card(client, five_club, "9", page_scale(bob, five_club, card=True))
         assert "Please pick one of your words." in messages_of(response)
         assert not BookClubRating.objects.filter(book=novel, rated_by_user=bob).exists()
 
@@ -1065,7 +1084,7 @@ class TestRatingOnTheCurrentBookCard:
         assert "Your rating so far is “good”, from your earlier scale." in html
         assert 'data-signals:rating=""' in html
 
-        patch_card(client, five_club, "3")
+        patch_card(client, five_club, "3", page_scale(bob, five_club, card=True))
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         assert rating.custom_scale_version == v2
 
@@ -1090,7 +1109,7 @@ class TestRatingOnTheCurrentBookCard:
         page = client.get(reverse("book_club_detail", kwargs={"book_club_id": five_club.id}))
         assert page.context["user_rating_scale_type"] == TEN
 
-        patch_card(client, five_club, "8")
+        patch_card(client, five_club, "8", page_scale(bob, five_club, card=True))
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         assert (rating.rating, rating.rating_scale) == (8, TEN)
 
@@ -1331,3 +1350,228 @@ class TestSeedData:
         assert (older.custom_scale_version.version, older.rating_display) == (1, "like it")  # 2/5 -> 1 of 2 words
         assert (newer.custom_scale_version.version, newer.rating_display) == (2, "gotta have it")
         assert BookClubRating.objects.get(book=novel, rated_by_user=alice).rating_scale == FIVE
+
+
+# ============================================================================
+# Review fixes: stale pages, model guards, migration undo, deploy safety
+# ============================================================================
+
+
+class TestStalePagesSaveNothing:
+    """A rating page sends the scale it was drawn on; if that scale changed since, nothing is saved."""
+
+    def test_words_changed_in_another_tab(self, client, five_club, novel, alice, bob):
+        """Card drawn on 4 words; words grow to 10 elsewhere; tapping "good" (3) must not save word 3 of 10."""
+        use_words(bob, WORDS_4)
+        five_club.set_current_book(book=novel, set_by_user=alice)
+        client.force_login(bob)
+        drawn_on = page_scale(bob, five_club, card=True)
+        use_words(bob, [f"w{n}" for n in range(1, 11)])
+
+        response = patch_card(client, five_club, "3", drawn_on)
+
+        assert "Your rating scale changed, so nothing was saved. Please pick your rating again." in messages_of(
+            response
+        )
+        assert not BookClubRating.objects.filter(book=novel, rated_by_user=bob).exists()
+
+    def test_stars_page_after_switching_to_words(self, client, five_club, novel, alice, bob):
+        """Card drawn on stars; member switches to words elsewhere; tapping 4 stars must not save the top word."""
+        CustomRatingScaleVersion.objects.save_words(bob, WORDS_4)
+        five_club.set_current_book(book=novel, set_by_user=alice)
+        client.force_login(bob)
+        drawn_on = page_scale(bob, five_club, card=True)
+        use_preference(bob, User.RatingScalePreference.CUSTOM)
+
+        patch_card(client, five_club, "4", drawn_on)
+
+        assert not BookClubRating.objects.filter(book=novel, rated_by_user=bob).exists()
+
+    def test_words_page_after_switching_to_ten_points(self, client, five_club, novel, alice, bob):
+        """Book page drawn on words; member switches to 10 points; posting "great" (4) must not save 4/10."""
+        version = use_words(bob, WORDS_4)
+        five_club.set_current_book(book=novel, set_by_user=alice)
+        word_rating(five_club, novel, bob, "okay", version)
+        client.force_login(bob)
+        drawn_on = page_scale(bob, five_club)
+        use_preference(bob, User.RatingScalePreference.TEN_POINT)
+
+        client.post(rate_url(five_club, novel), {"rating": "4", "scale": drawn_on})
+
+        rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
+        assert (rating.rating, rating.rating_scale, rating.rating_display) == (2, CUSTOM, "okay")
+
+    @pytest.mark.parametrize("on_card", [True, False])
+    def test_club_switches_scale_while_page_is_open(self, client, five_club, novel, alice, bob, on_card):
+        """A club member following the club has a 5-star page open when an admin moves the club to 10 points."""
+        five_club.set_current_book(book=novel, set_by_user=alice)
+        client.force_login(bob)
+        drawn_on = page_scale(bob, five_club, card=on_card)
+        assert drawn_on == FIVE
+        club = set_club_scale(five_club, TEN)
+
+        if on_card:
+            patch_card(client, club, "4.5", drawn_on)
+        else:
+            client.post(rate_url(club, novel), {"rating": "4.5", "scale": drawn_on})
+
+        assert not BookClubRating.objects.filter(book=novel, rated_by_user=bob).exists()
+
+    def test_same_scale_still_saves(self, client, five_club, novel, alice, bob):
+        """The check only stops a changed scale; a page on the current scale saves normally."""
+        use_words(bob, WORDS_4)
+        five_club.set_current_book(book=novel, set_by_user=alice)
+        client.force_login(bob)
+        client.post(rate_url(five_club, novel), {"rating": "4", "scale": page_scale(bob, five_club)})
+        assert BookClubRating.objects.get(book=novel, rated_by_user=bob).rating_display == "great"
+
+    def test_no_scale_sent_with_a_personal_scale_saves_nothing(self, client, five_club, novel, alice, bob):
+        """A request without the scale can't be trusted for someone on a personal scale."""
+        use_words(bob, WORDS_4)
+        five_club.set_current_book(book=novel, set_by_user=alice)
+        client.force_login(bob)
+        client.post(rate_url(five_club, novel), {"rating": "4"})
+        assert not BookClubRating.objects.filter(book=novel, rated_by_user=bob).exists()
+
+    def test_no_scale_sent_when_following_the_club_still_saves(self, client, five_club, novel, alice, bob):
+        """Pages opened before this change send no scale; for members following the club they work as before."""
+        five_club.set_current_book(book=novel, set_by_user=alice)
+        client.force_login(bob)
+        client.post(rate_url(five_club, novel), {"rating": "4"})
+        assert BookClubRating.objects.get(book=novel, rated_by_user=bob).rating_display == "4/5"
+
+    def test_pages_send_the_scale_they_were_drawn_on(self, client, five_club, novel, alice, bob):
+        """The card and the book page both carry the exact scale, including the words version."""
+        version = use_words(bob, WORDS_4)
+        five_club.set_current_book(book=novel, set_by_user=alice)
+        client.force_login(bob)
+        card = client.get(reverse("book_club_detail", kwargs={"book_club_id": five_club.id})).content.decode()
+        book_page = client.get(detail_url(five_club, novel)).content.decode()
+        token = f"custom:{version.pk}"
+        assert f"data-signals:scale=\"'{token}'\"" in card
+        assert f"data-signals:scale=\"'{token}'\"" in book_page
+
+
+class TestWordVersionGuards:
+    """The model itself refuses word sets that clubs couldn't read, whatever code path saves them."""
+
+    @pytest.mark.parametrize(
+        "words",
+        [
+            [],
+            ["only"],
+            [f"w{n}" for n in range(11)],
+            ["ok", ""],
+            ["ok", "   "],
+            ["ok", "x" * 31],
+            ["Good", "good"],
+            "bad,good",
+            ["ok", 3],
+        ],
+    )
+    def test_invalid_words_are_never_saved(self, alice, words):
+        """Invalid words are never saved."""
+        with pytest.raises(ValidationError):
+            CustomRatingScaleVersion.objects.create(user=alice, version=1, words=words)
+        with pytest.raises(ValidationError):
+            CustomRatingScaleVersion.objects.save_words(alice, words)
+        assert not CustomRatingScaleVersion.objects.filter(user=alice).exists()
+
+    def test_limits_are_inclusive(self, alice):
+        """Two words, ten words and 30 characters are all allowed."""
+        CustomRatingScaleVersion.objects.create(user=alice, version=1, words=["a", "b"])
+        CustomRatingScaleVersion.objects.create(user=alice, version=2, words=[f"w{n}" for n in range(10)])
+        CustomRatingScaleVersion.objects.create(user=alice, version=3, words=["a", "x" * 30])
+
+    def test_rating_cannot_use_someone_elses_words(self, five_club, novel, bob, carol):
+        """Bob's rating can't point at Carol's words, from the model check or the manager."""
+        carols = CustomRatingScaleVersion.objects.save_words(carol, WORDS_4)[0]
+        rating = BookClubRating(
+            book_club=five_club,
+            book=novel,
+            rated_by_user=bob,
+            rating=2,
+            rating_scale=CUSTOM,
+            custom_scale_version=carols,
+        )
+        with pytest.raises(ValidationError):
+            rating.clean()
+        with pytest.raises(ValidationError):
+            BookClubRating.objects.create_or_update_rating(
+                book=novel,
+                book_club=five_club,
+                user=bob,
+                rating_value=2,
+                rating_scale=CUSTOM,
+                custom_scale_version=carols,
+            )
+        assert not BookClubRating.objects.filter(rated_by_user=bob).exists()
+
+    @pytest.mark.parametrize("stored", [0, 5, -1, 2.5])
+    def test_a_word_number_off_its_words_shows_a_question_mark(self, client, five_club, novel, alice, bob, stored):
+        """A bad stored number (e.g. edited in the database) shows "?" and stays out of averages, never the top word."""
+        read_book(five_club, novel, alice)
+        number_rating(five_club, novel, alice, 4)
+        version = use_words(bob, WORDS_4)
+        rating = word_rating(five_club, novel, bob, "okay", version)
+        BookClubRating.objects.filter(id=rating.id).update(rating=stored)
+        rating.refresh_from_db()
+
+        assert rating.rating_display == "?"
+        assert rating.display_on_scale(FIVE) == "?"
+        assert rating.normalize_rating(FIVE) is None
+        client.force_login(alice)
+        response = client.get(detail_url(five_club, novel))
+        assert response.status_code == HTTPStatus.OK
+        rows = re.findall(r'<li class="pg-list-row">(.*?)</li>', response.content.decode(), re.DOTALL)
+        bobs_row = next(row for row in rows if 'href="/u/bob/' in row)
+        assert ">?<" in bobs_row
+        assert "okay" not in bobs_row
+        assert "great" not in bobs_row
+        assert response.context["average_rating"] == pytest.approx(4)
+
+
+class TestDeploySafety:
+    """The new user setting and the migration are safe while old and new code overlap, and to undo."""
+
+    def test_new_user_setting_has_a_database_default(self, db):
+        """Old code still serving during a deploy inserts users without the new column; the database fills in "club"."""
+        assert User.rating_scale_preference.field.db_default == "club"
+        migration = importlib.import_module("core.migrations.0088_personal_rating_scales").Migration
+        (add_field,) = [
+            op
+            for op in migration.operations
+            if isinstance(op, migrations.AddField) and op.name == "rating_scale_preference"
+        ]
+        assert add_field.field.db_default == "club"
+        assert add_field.field.default == "club"
+
+
+class TestMigrationUndo:
+    """Undoing personal rating scales stops while any rating in words exists.
+
+    Tests run without migrations, so these call the guard migration's undo step directly.
+    """
+
+    guard = importlib.import_module("core.migrations.0089_block_undo_with_word_ratings")
+
+    def test_guard_is_the_undo_step(self):
+        """The guard runs when the migration is undone, and does nothing going forward."""
+        (operation,) = self.guard.Migration.operations
+        assert operation.reverse_code is self.guard.refuse_undo_while_word_ratings_exist
+        assert operation.code is migrations.RunPython.noop
+        assert self.guard.Migration.dependencies == [("core", "0088_personal_rating_scales")]
+
+    def test_undo_refused_with_word_ratings(self, five_club, novel, bob):
+        """With a word rating stored, the undo raises and the rating is untouched."""
+        version = use_words(bob, WORDS_4)
+        word_rating(five_club, novel, bob, "good", version)
+        with pytest.raises(ImproperlyConfigured, match="1 rating"):
+            self.guard.refuse_undo_while_word_ratings_exist(django_apps, None)
+        assert BookClubRating.objects.get(book=novel).rating_display == "good"
+
+    def test_undo_allowed_without_word_ratings(self, five_club, novel, bob):
+        """With only number ratings (and words saved but unused), the undo passes."""
+        use_words(bob, WORDS_4)
+        number_rating(five_club, novel, bob, 4)
+        self.guard.refuse_undo_while_word_ratings_exist(django_apps, None)

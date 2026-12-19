@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import random
 import secrets
@@ -40,6 +41,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
     from django.http import HttpRequest
+
+logger = logging.getLogger(__name__)
 
 # Maximum number of recent activities to display
 MAX_RECENT_ACTIVITIES = 5
@@ -162,6 +165,7 @@ class User(AbstractUser):
         max_length=20,
         choices=RatingScalePreference.choices,
         default=RatingScalePreference.CLUB,
+        db_default=RatingScalePreference.CLUB,
         help_text="The scale this member rates books on. Clubs convert every rating to their own scale.",
     )
 
@@ -1485,6 +1489,7 @@ class BookClub(TimestampedModel):
             "user_rating": user_rating,
             "user_rating_scale_type": user_rating_scale_type,
             "user_rating_on_other_scale": user_rating_on_other_scale,
+            "user_rating_scale_token": user_rating_scale.token,
             "current_book_rating_count": current_book_rating_count,
             "rate_form": rate_form,
             "user_progress": user_progress,
@@ -6583,6 +6588,24 @@ class CustomRatingScaleVersion(models.Model):
         """Return string representation."""
         return f"{self.user.username}'s words v{self.version}: {', '.join(self.words)}"
 
+    def save(self, *args: object, **kwargs: object) -> None:  # type: ignore[override]
+        """Check the words before every save, so no code path can store a scale that clubs can't read."""
+        self.clean()
+        super().save(*args, **kwargs)  # type: ignore[arg-type]
+
+    def clean(self) -> None:
+        """Check the words: 2 to 10 of them, each non-empty text up to 30 characters, no repeats (any case)."""
+        super().clean()
+        words = self.words
+        if not isinstance(words, list) or not all(isinstance(word, str) for word in words):
+            raise ValidationError({"words": "Words must be a list of text."})
+        if not self.MIN_WORDS <= len(words) <= self.MAX_WORDS:
+            raise ValidationError({"words": f"Use {self.MIN_WORDS} to {self.MAX_WORDS} words."})
+        if any(not word.strip() or len(word) > self.MAX_WORD_LENGTH for word in words):
+            raise ValidationError({"words": f"Each word must be 1 to {self.MAX_WORD_LENGTH} characters."})
+        if len({word.casefold() for word in words}) != len(words):
+            raise ValidationError({"words": "Each word can only be used once."})
+
     def conversions(self, max_value: int) -> list[tuple[str, str]]:
         """Return each word with what it converts to on a club scale of max_value (e.g. ("good", "3.8"))."""
         count = len(self.words)
@@ -6627,9 +6650,28 @@ class RatingScaleSpec:
     def format_value(self, value: float) -> str:
         """Show a value made on this scale: the word for own words, else "4.5/5" or "7/10"."""
         if self.is_custom:
-            return self.words[int(value) - 1]
+            # Never index with 0 or a negative number (Python would wrap around to the last word)
+            return self.words[int(value) - 1] if self.is_valid_value(value) else "?"
         number = int(value) if value == int(value) else value
         return f"{number}/{self.max_value}"
+
+    @property
+    def token(self) -> str:
+        """A short name for exactly this scale, sent with each rating so a stale page can't save on another scale.
+
+        "five_star" or "ten_point" for numbers, "custom:<version id>" for one version of a member's words.
+        """
+        if self.is_custom and self.custom_version is not None:
+            return f"{self.kind}:{self.custom_version.pk}"
+        return self.kind
+
+    def is_valid_value(self, value: float) -> bool:
+        """Whether a stored value can be read on this scale (for words: a whole word number from 1 to n)."""
+        if not self.is_custom:
+            return True
+        if self.custom_version is None or value != int(value):
+            return False
+        return 1 <= int(value) <= len(self.custom_version.words)
 
     def matches(self, rating: BookClubRating) -> bool:
         """Whether a rating was made on exactly this scale (and, for own words, this version)."""
@@ -6756,6 +6798,9 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         spec = RatingScaleSpec(rating_scale, custom_scale_version if is_custom else None)
         if is_custom:
             count = spec.max_value  # raises when the version is missing
+            if custom_scale_version is not None and custom_scale_version.user_id != user.pk:
+                msg = "A rating can only use the rater's own words."
+                raise ValidationError({"custom_scale_version": msg})
             if rating_value != int(rating_value) or not 1 <= int(rating_value) <= count:
                 msg = f"Rating must be one of the {count} words."
                 raise ValidationError({"rating": msg})
@@ -6977,8 +7022,11 @@ class BookClubRating(models.Model):
             return "Didn't read"
         if self.is_on_scale(target_scale):
             return self.rating_display
+        normalized = self.normalize_rating(target_scale)
+        if normalized is None:
+            return "?"
         target_max = 10 if target_scale == self.RatingScale.TEN_POINT else 5
-        return f"{format_rating_number(self.normalize_rating(target_scale) or 0)}/{target_max}"
+        return f"{format_rating_number(normalized)}/{target_max}"
 
     def normalize_rating(self, target_scale: str) -> float | None:
         """Normalize this rating to the target scale.
@@ -6995,6 +7043,10 @@ class BookClubRating(models.Model):
             The normalized rating value, or None if the original rating is None.
         """
         if self.rating is None:
+            return None
+        if not self.scale.is_valid_value(self.rating):
+            # A word number outside its words can't be converted; leave it out rather than guess
+            logger.warning("Rating %s has word number %s outside its words; left out of averages", self.pk, self.rating)
             return None
 
         source_max = self.max_rating
@@ -7017,6 +7069,8 @@ class BookClubRating(models.Model):
             if self.rating_scale == self.RatingScale.CUSTOM:
                 if self.custom_scale_version is None:
                     raise ValidationError({"custom_scale_version": "A rating in your own words needs its words."})
+                if self.custom_scale_version.user_id != self.rated_by_user_id:
+                    raise ValidationError({"custom_scale_version": "A rating can only use the rater's own words."})
                 count = len(self.custom_scale_version.words)
                 if self.rating != int(self.rating) or not 1 <= self.rating <= count:
                     msg = f"Rating must be one of the {count} words."

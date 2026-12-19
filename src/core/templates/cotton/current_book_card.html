@@ -9,12 +9,13 @@ Props:
 - rate_form: rating form instance for the club's scale (required)
 - can_set_current_book: Boolean indicating if user can set current book (default: False)
 - user_rating_scale_type: String "five_star", "ten_point" or "custom" - the scale the rating form uses (default: "five_star")
+- user_rating_scale_token: String naming the exact scale the form is drawn on, sent back with the rating (default: "")
 - user_rating_on_other_scale: Boolean, True when the user's rating was made on another scale or older words (default: False)
 
 Example usage:
     <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" />
 {% endcomment %}
-<c-vars can_manage_polls=False can_set_current_book=False user_rating_scale_type="five_star" user_rating_on_other_scale=False current_book_rating_count=0 user_progress=None progress_form=None />
+<c-vars can_manage_polls=False can_set_current_book=False user_rating_scale_type="five_star" user_rating_on_other_scale=False user_rating_scale_token="" current_book_rating_count=0 user_progress=None progress_form=None />
 {% include "core/partials/clear_rating_if_same_script.html" %}
 <section class="pg-card pg-current-book-card" aria-label="Current book">
     <div class="pg-card-body">
@@ -45,6 +46,7 @@ Example usage:
                     {# Numeric rating with submit button #}
                     <form method="post"
                           data-signals:rating="{% if user_rating and not user_rating_on_other_scale %}{{ user_rating.rating|default:'' }}{% endif %}"
+                          data-signals:scale="'{{ user_rating_scale_token }}'"
                           data-on:submit__prevent="$rating = evt.target.querySelector('input[name=rating]').value; @patch('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
                           class="flex gap-2 items-center">
                         {% csrf_token %}
@@ -62,6 +64,7 @@ Example usage:
                     {# Stars or the member's own words, with auto-submit on click #}
                     <form method="post"
                           data-signals:rating="{% if user_rating and not user_rating_on_other_scale %}{{ user_rating.rating|default:'' }}{% endif %}"
+                          data-signals:scale="'{{ user_rating_scale_token }}'"
                           data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
                           data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
                           class="flex gap-2 items-center">
