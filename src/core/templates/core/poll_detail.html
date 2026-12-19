@@ -121,7 +121,7 @@
                     </div>
                 </div>
                 {# Results Table #}
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto @container">
                     <table class="pg-table pg-table-zebra">
                         <thead>
                             <tr>
@@ -199,7 +199,8 @@
                                     <tr id="voters-{{ stat.option.id }}" class="hidden">
                                         <td colspan="5"
                                             class="bg-base-200">
-                                            <div class="flex flex-col gap-2 py-2">
+                                            {# Held to the visible width so voter names wrap on a phone instead of running into the sideways scroll #}
+                                            <div class="flex sticky left-0 flex-col gap-2 py-2 max-w-[calc(100cqw-1.6rem)]">
                                                 {% for rank, voters in stat.vote_breakdown.items %}
                                                     <div>
                                                         <span class="text-sm font-semibold">
