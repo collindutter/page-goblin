@@ -103,7 +103,7 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> Temp
 
     # Get completed/closed proposals (scheduled, canceled, or closed), ordered by most recent first
     proposals = (
-        book_club.meeting_proposals.select_related("created_by")
+        book_club.meeting_proposals.select_related("meeting")
         .filter(
             status__in=[
                 MeetingProposal.Status.SCHEDULED,

@@ -10,7 +10,7 @@ import pytest
 from asgiref.sync import sync_to_async
 from django.urls import reverse
 
-from core.models import Meeting
+from core.models import Meeting, MeetingProposal
 
 # ============================================================================
 # Meeting Views
@@ -188,6 +188,48 @@ class TestMeetingProposalListView:
         url = reverse("meeting_proposal_list", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
         assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+class TestMeetingProposalHistoryRows:
+    """Proposal history lists each finished proposal as one compact row."""
+
+    def test_rows_show_settled_date_or_status(self, client, user, book_club, book, meeting_proposal):
+        """Scheduled proposals show the meeting date; closed and canceled ones show their status."""
+        meeting_proposal.status = MeetingProposal.Status.SCHEDULED
+        meeting_proposal.save(update_fields=["status"])
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=datetime.datetime(2027, 1, 8, 19, 0, tzinfo=datetime.UTC),
+            proposal=meeting_proposal,
+        )
+        for title, status in (
+            ("Waiting proposal", MeetingProposal.Status.CLOSED),
+            ("Dropped proposal", MeetingProposal.Status.CANCELLED),
+        ):
+            MeetingProposal.objects.create(
+                book_club=book_club,
+                created_by=user,
+                title=title,
+                selected_dates=["2027-01-08"],
+                time_start=datetime.time(19, 0),
+                time_end=datetime.time(21, 0),
+                closes_at=datetime.datetime(2027, 1, 1, tzinfo=datetime.UTC),
+                status=status,
+            )
+        client.force_login(user)
+        content = client.get(reverse("meeting_proposal_list", kwargs={"book_club_id": book_club.id})).content.decode()
+        assert content.count('data-testid="proposal-history-row"') == 3
+        assert "Scheduled for " in content
+        assert "Jan 8, 2027" in content
+        assert "Closed · awaiting schedule" in content
+        assert "Canceled" in content
+        detail_url = reverse(
+            "meeting_proposal_detail", kwargs={"book_club_id": book_club.id, "proposal_id": meeting_proposal.id}
+        )
+        assert f'href="{detail_url}?from=history"' in content
+        assert "View Proposal" not in content
 
 
 @pytest.mark.smoke

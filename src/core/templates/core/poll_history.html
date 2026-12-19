@@ -5,69 +5,36 @@
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Book Poll History" subtitle="View all past book polls for {{ book_club.name }}" />
     {% if polls_with_winners %}
-        {% for poll_data in polls_with_winners %}
-            <div class="pg-history-entry pg-card pg-card-border bg-base-100">
-                <div class="pg-card-body">
-                    <div class="flex flex-col gap-3 md:flex-row md:justify-between md:items-start">
-                        <div class="flex-1">
-                            {% if poll_data.poll.display_title %}<h2 class="heading-section">{{ poll_data.poll.display_title }}</h2>{% endif %}
-                            {% if poll_data.has_user_voted %}<span class="pg-badge pg-badge-success pg-badge-sm">You Voted</span>{% endif %}
-                            <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-                                <div>
-                                    <div class="text-sm opacity-70">Closed</div>
-                                    <div class="font-semibold">{{ poll_data.poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
-                                </div>
-                                <div>
-                                    <div class="text-sm opacity-70">Voting Type</div>
-                                    <div class="font-semibold">{{ poll_data.poll.get_voting_type_display }}</div>
-                                </div>
-                                <div>
-                                    <div class="text-sm opacity-70">Number of Books</div>
-                                    <div class="font-semibold">{{ poll_data.poll.options.all|length }}</div>
-                                </div>
-                            </div>
+        <ul class="overflow-hidden shadow pg-list bg-base-100 rounded-box"
+            data-testid="poll-history-list">
+            {% for poll_data in polls_with_winners %}
+                <li class="relative flex-nowrap pg-list-row hover:bg-base-200 has-[:focus-visible]:bg-base-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-(--pg-focus)"
+                    data-testid="poll-history-row">
+                    <div class="pg-list-col-grow">
+                        <a href="{% url 'poll_detail' book_club.id poll_data.poll.id %}?from=history"
+                           class="font-semibold after:absolute after:inset-0 focus-visible:outline-none">
                             {% if poll_data.winner %}
-                                <div class="p-5 pg-history-winner">
-                                    <div class="flex gap-4 items-start">
-                                        {# Trophy Icon #}
-                                        <i class="shrink-0 fa-solid fa-trophy fa-3x text-success"></i>
-                                        {# Winner Info #}
-                                        <div class="flex-1">
-                                            <div>
-                                                <span class="gap-1 pg-badge pg-badge-success pg-badge-sm">
-                                                    <i class="fa-solid fa-circle-check fa-xs"></i>
-                                                    Winner
-                                                </span>
-                                            </div>
-                                            <h3 class="heading-card">{{ poll_data.winner.book.title }}</h3>
-                                            {% if poll_data.winner.book.author %}
-                                                <p class="text-sm opacity-80">by {{ poll_data.winner.book.author }}</p>
-                                            {% endif %}
-                                            {% if poll_data.winner.added_by_user %}
-                                                <p class="text-xs opacity-70">
-                                                    Suggested by <c-user-link :user="poll_data.winner.added_by_user" from_page="books" :club_id="book_club.id" />
-                                                    {% if poll_data.winner.added_by_user.first_name or poll_data.winner.added_by_user.last_name %}
-                                                        ({{ poll_data.winner.added_by_user.first_name }} {{ poll_data.winner.added_by_user.last_name }})
-                                                    {% endif %}
-                                                </p>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                </div>
+                                {{ poll_data.winner.book.title }}
                             {% else %}
-                                <div class="p-4 rounded-lg pg-alert pg-alert-warning">
-                                    <span>No votes were cast in this book poll</span>
-                                </div>
+                                No winner
                             {% endif %}
-                        </div>
-                        <div class="justify-end pg-card-actions">
-                            <a href="{% url 'poll_detail' book_club.id poll_data.poll.id %}?from=history"
-                               class="pg-btn pg-btn-outline pg-btn-sm">View Poll</a>
+                        </a>
+                        <div class="text-sm pg-muted-copy">
+                            Closed {{ poll_data.poll.poll_closes_at|date:"M j, Y" }}
+                            {% if not poll_data.winner %}· No votes cast{% endif %}
                         </div>
                     </div>
-                </div>
-            </div>
-        {% endfor %}
+                    {% if poll_data.has_user_voted %}
+                        <span class="gap-1 shrink-0 pg-badge pg-badge-outline pg-badge-sm">
+                            <i class="fa-solid fa-check fa-xs text-success" aria-hidden="true"></i>
+                            You voted
+                        </span>
+                    {% endif %}
+                    <i class="fa-solid fa-chevron-right fa-sm shrink-0 pg-muted-copy"
+                       aria-hidden="true"></i>
+                </li>
+            {% endfor %}
+        </ul>
     {% else %}
         <div class="pg-history-entry pg-card pg-card-border bg-base-100">
             <div class="pg-card-body">

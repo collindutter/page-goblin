@@ -3,36 +3,35 @@
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Proposal History" subtitle="Past meeting proposals for {{ book_club.name }}" />
     {% if proposals %}
-        {% for proposal in proposals %}
-            <div class="pg-history-entry pg-card pg-card-border bg-base-100">
-                <div class="pg-card-body">
-                    <div class="flex justify-between items-start">
-                        <div class="flex-1">
-                            <h2 class="pg-card-title">{{ proposal.title }}</h2>
-                            {% if proposal.description %}<p class="text-sm opacity-70">{{ proposal.description }}</p>{% endif %}
-                            <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-                                <div>
-                                    <div class="text-xs opacity-60">Dates</div>
-                                    <div class="text-sm font-semibold">{{ proposal.dates_display }}</div>
-                                </div>
-                                <div>
-                                    <div class="text-xs opacity-60">Time Range</div>
-                                    <div class="text-sm font-semibold">{{ proposal.time_start|date:"g:i A" }} - {{ proposal.time_end|date:"g:i A" }}</div>
-                                </div>
-                                <div>
-                                    <div class="text-xs opacity-60">Created By</div>
-                                    <div class="text-sm font-semibold"><c-user-link :user="proposal.created_by" from_page="meetings" :club_id="book_club.id" /></div>
-                                </div>
-                            </div>
+        <ul class="overflow-hidden shadow pg-list bg-base-100 rounded-box"
+            data-testid="proposal-history-list">
+            {% for proposal in proposals %}
+                <li class="relative flex-nowrap pg-list-row hover:bg-base-200 has-[:focus-visible]:bg-base-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-(--pg-focus)"
+                    data-testid="proposal-history-row">
+                    <div class="pg-list-col-grow">
+                        <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}?from=history"
+                           class="font-semibold after:absolute after:inset-0 focus-visible:outline-none">{{ proposal.title }}</a>
+                        <div class="text-sm pg-muted-copy">
+                            {% if proposal.status == "scheduled" %}
+                                {% if proposal.meeting %}
+                                    Scheduled for {{ proposal.meeting.meeting_at|date:"D, M j, Y" }}
+                                {% else %}
+                                    Scheduled
+                                {% endif %}
+                            {% elif proposal.status == "open" %}
+                                Open · respond by {{ proposal.closes_at|date:"M j, g:i A" }}
+                            {% elif proposal.status == "closed" %}
+                                Closed · awaiting schedule
+                            {% else %}
+                                {{ proposal.get_status_display }}
+                            {% endif %}
                         </div>
                     </div>
-                    <div class="justify-end pg-card-actions">
-                        <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}?from=history"
-                           class="pg-btn pg-btn-outline pg-btn-sm">View Proposal</a>
-                    </div>
-                </div>
-            </div>
-        {% endfor %}
+                    <i class="fa-solid fa-chevron-right fa-sm shrink-0 pg-muted-copy"
+                       aria-hidden="true"></i>
+                </li>
+            {% endfor %}
+        </ul>
     {% else %}
         <div class="pg-history-entry pg-card pg-card-border bg-base-100">
             <div class="pg-card-body">
