@@ -19,7 +19,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import F, Q
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -57,11 +57,15 @@ from core.models import (
     MeetingProposal,
     User,
 )
+from core.services.wrapped import default_wrapped_year, is_wrapped_season, is_wrapped_visible
 from core.utils import process_profile_image
 from core.views.navigation import resolve_back_navigation
 from demo.guards import DemoIsolationError, check_can_add_member, check_can_join_book_club
 
 logger = logging.getLogger("django")
+
+# Earliest year a recap URL accepts; older years have no club history.
+WRAPPED_FIRST_YEAR = 2000
 
 # Back navigation mapping for book_detail_view
 # Format: key -> (back_text_template, url_name, needs_book_club_id, url_fragment)
@@ -93,6 +97,11 @@ def _build_full_page_context(
     """Build full context for book club detail page including all tabs."""
     context = book_club.get_detail_context(request, membership)
     context["members_count"] = len(context["members"])
+
+    # PageGoblin Wrapped banner: December and January, once the club finished a book that year
+    wrapped_year = default_wrapped_year()
+    show_wrapped = is_wrapped_visible(request.user) and is_wrapped_season() and book_club.has_wrapped(wrapped_year)
+    context["wrapped_year"] = wrapped_year if show_wrapped else None
 
     # Members tab context
     members = list(BookClubMembership.objects.for_book_club(book_club))
@@ -281,6 +290,30 @@ def book_club_stats_view(request: HttpRequest, book_club_id: UUID) -> TemplateRe
         "user_ranking_by_suggester": user_ranking_by_suggester,
     }
     return TemplateResponse(request, "core/book_club_stats.html", context)
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
+    """Send members to this season's recap: last year in January, this year otherwise."""
+    if not is_wrapped_visible(request.user):
+        raise Http404
+    return redirect("book_club_wrapped", book_club_id=book_club_id, year=default_wrapped_year())
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) -> TemplateResponse:
+    """Render PageGoblin Wrapped: the club's year in review as tap-through slides (#288)."""
+    if not is_wrapped_visible(request.user):
+        raise Http404
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+        raise Http404
+    wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
+    return TemplateResponse(request, "core/book_club_wrapped.html", {"book_club": book_club, "wrapped": wrapped})
 
 
 def _apply_advanced_config(book_club: BookClub, cleaned_data: dict, admin_user: User) -> None:
