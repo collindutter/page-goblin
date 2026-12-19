@@ -34,11 +34,13 @@ from core.recommendation_management import RecommendationManagementMixin
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 from core.services.wrapped import ClubWrapped, build_club_wrapped
 from core.stickers import FIRST_RATING, STICKER_CHOICES, STREAK_TIERS, StickerDefinition, get_sticker, streak_slug
+from core.utils import render_markdown
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
     from django.http import HttpRequest
+    from django.utils.safestring import SafeString
 
 # Maximum number of recent activities to display
 MAX_RECENT_ACTIVITIES = 5
@@ -602,6 +604,11 @@ class BookClub(TimestampedModel):
             return self.memberships.get(user=user)
         except BookClubMembership.DoesNotExist:
             return None
+
+    @property
+    def bylaws_html(self) -> SafeString:
+        """Return the bylaws rendered from Markdown as sanitized HTML for templates."""
+        return render_markdown(self.bylaws)
 
     def get_management_context(self, actor: User) -> dict[str, object]:
         """Expose only this authenticated member's club context to tool adapters."""

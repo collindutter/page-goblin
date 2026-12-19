@@ -282,6 +282,7 @@ class BookClubBylawsForm(forms.Form):
                 "placeholder": "e.g. Finish the book before the meeting. No spoilers in the group chat.",
             }
         ),
+        help_text="You can use Markdown: **bold**, *italics*, lists starting with - or 1., and [links](https://…).",
     )
 
     def clean_bylaws(self) -> str:
