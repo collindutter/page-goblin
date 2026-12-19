@@ -46,8 +46,11 @@ def _edit_form(html: str) -> str:
 class TestEditRatingOnBookPage:
     """The book page offers Edit next to Remove while the member can still change their rating."""
 
-    def test_previous_book_shows_edit_and_remove(self, client, book_club, previous_book, user):
-        """A member who rated the previous book can edit it in place, not only remove it."""
+    def test_previous_book_shows_edit_and_remove(self, client, book_club, previous_book, user, ten_point):
+        """On 10-point clubs, a member who rated the previous book can edit it in place, not only remove it.
+
+        5-star clubs save on tap instead (see test_rating_endpoint.py).
+        """
         BookClubRating.objects.create(book_club=book_club, book=previous_book, rated_by_user=user, rating=4)
         client.force_login(user)
 
@@ -60,15 +63,15 @@ class TestEditRatingOnBookPage:
         assert "Save rating" in form
         assert "Cancel" in form
 
-    def test_edit_form_prefills_star_rating(self, client, book_club, previous_book, user):
-        """The star widget in the edit form starts on the member's current rating."""
+    def test_star_rating_prefills(self, client, book_club, previous_book, user):
+        """The tap-to-save stars start on the member's current rating."""
         BookClubRating.objects.create(book_club=book_club, book=previous_book, rated_by_user=user, rating=4)
         client.force_login(user)
 
         response = client.get(_detail_url(book_club, previous_book))
 
         assert response.context["rate_form"].initial["rating"] == 4
-        checked = re.findall(r'value="([\d.]+)"[^>]*\schecked', _edit_form(response.content.decode()))
+        checked = re.findall(r'value="([\d.]+)"[^>]*\schecked', response.content.decode())
         assert checked == ["4.0"]
 
     def test_edit_form_prefills_ten_point_rating(self, client, book_club, previous_book, user, ten_point):
@@ -102,7 +105,7 @@ class TestEditRatingOnBookPage:
         assert "rating" not in response.context["rate_form"].initial
         assert 'value=""' in _edit_form(response.content.decode())
 
-    def test_no_edit_without_a_rating(self, client, book_club, previous_book, user):
+    def test_no_edit_without_a_rating(self, client, book_club, previous_book, user, ten_point):
         """A member with no rating gets the regular rate form, not Edit."""
         client.force_login(user)
 
@@ -146,7 +149,7 @@ class TestEditRatingOnBookPage:
         assert ratings.get().rating == 2.5
         assert ratings.get().is_historical is False
 
-    def test_historical_rating_can_be_edited(self, client, book_club, book, second_book, user):
+    def test_historical_rating_can_be_edited(self, client, book_club, book, second_book, user, ten_point):
         """A late rating gets Edit too, and editing keeps it marked as late."""
         third_book = Book.objects.create(title="Third Book", author="Author")
         book_club.set_current_book(book, user)

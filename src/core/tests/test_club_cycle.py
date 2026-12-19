@@ -40,7 +40,7 @@ def test_current_book_controls_render_once_in_overview(client, user, book_club, 
         assert sum(item.get("id") == target for _, item in elements.tags) == 1
     overview = html.split('aria-label="Overview"', 1)[1].split('aria-label="Books"', 1)[0]
     assert reverse("current_book_progress", args=[book_club.id]) in overview
-    assert reverse("current_book_rating", args=[book_club.id]) in overview
+    assert reverse("rate_book", args=[book_club.id, book.id]) + "?view=overview" in overview
     assert book.title in overview
     assert 'type="range"' in overview
     assert "history.pushState" in html

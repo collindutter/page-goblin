@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
@@ -1718,13 +1719,13 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # Check voting eligibility
     # Type assertion: we know user is User since @login_required
     can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
+    # Members held back only by "rate the current book" can vote by promising to finish it
+    can_promise = book_club.can_user_vote_with_promise(user)  # type: ignore[arg-type]
 
     # Create vote form for active polls where user hasn't voted
-    vote_form = None
-    show_voting_form = poll.is_active() and not has_voted and can_vote
-    if show_voting_form:
-        # Type assertion: we know user is User since @login_required
-        vote_form = VoteForm(poll=poll, user=user)  # type: ignore[arg-type]
+    show_voting_form = poll.is_active() and not has_voted and (can_vote or can_promise)
+    # Type assertion: we know user is User since @login_required
+    vote_form = VoteForm(poll=poll, user=user) if show_voting_form else None  # type: ignore[arg-type]
 
     # Check if user can add options
     # Type assertion: we know user is User since @login_required
@@ -1756,6 +1757,9 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
 
     # Get book club configuration
     config = book_club.get_configuration()
+
+    # Votes cast on a promise to finish the current book, called out so members can check them
+    promised_votes = poll.get_promised_votes()
 
     # Role-based check to avoid superuser bypass
     can_manage = membership.is_admin or membership.is_manager
@@ -1796,6 +1800,9 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "vote_form": vote_form,
             "is_editing": False,
             "can_vote": can_vote,
+            "can_promise": can_promise,
+            "promised_votes": promised_votes,
+            "promised_voter_ids": {promised.user.id for promised in promised_votes},
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": can_add_option,
             "option_form": option_form,
@@ -1852,9 +1859,10 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID)
 
     # Check voting eligibility
     can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
+    can_promise = book_club.can_user_vote_with_promise(user)  # type: ignore[arg-type]
 
     # Create vote form pre-populated with existing vote
-    vote_form = VoteForm(poll=poll, user=user) if can_vote else None  # type: ignore[arg-type]
+    vote_form = VoteForm(poll=poll, user=user) if can_vote or can_promise else None  # type: ignore[arg-type]
 
     # Get book club configuration
     config = book_club.get_configuration()
@@ -1885,6 +1893,7 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID)
             "vote_form": vote_form,
             "is_editing": True,
             "can_vote": can_vote,
+            "can_promise": can_promise,
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": False,
             "option_form": None,
@@ -1921,7 +1930,13 @@ def poll_vote_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> H
     # Check voting eligibility
     # Type assertion: we know user is User since @login_required
     can_vote, reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
-    if not can_vote:
+    # A member held back only by "rate the current book" can vote by promising to finish it
+    needs_promise = not can_vote and book_club.can_user_vote_with_promise(user)  # type: ignore[arg-type]
+    if needs_promise and request.POST.get("promise_to_finish") != "on":
+        current_title = book_club.current_book.title if book_club.current_book else "the current book"
+        messages.error(request, f"Tick the box promising to finish {current_title} to vote before you've rated it.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+    if not can_vote and not needs_promise:
         messages.error(request, f"You are not eligible to vote. {reason}")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
@@ -1936,7 +1951,11 @@ def poll_vote_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> H
         # Create or update the vote (create_vote handles deletion of existing vote)
         try:
             has_voted = poll.has_user_voted(user)
-            BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks=option_ranks)
+            with transaction.atomic():
+                # Save the promise first so the vote is marked as resting on it
+                if needs_promise:
+                    book_club.promise_to_finish_current_book(user)  # type: ignore[arg-type]
+                BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks=option_ranks)
 
             # Track vote submission
             with posthog.new_context():
