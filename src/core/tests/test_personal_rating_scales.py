@@ -1314,7 +1314,7 @@ class TestSeedData:
     """The seed command gives one member two versions of their own words."""
 
     def test_custom_word_member(self, five_club, novel, memoir, alice, bob):
-        """Custom word member."""
+        """The seeded member rates in "like it, love it, gotta have it", with older books on an earlier version."""
         for book in (novel, memoir):
             read_book(five_club, book, alice)
             number_rating(five_club, book, alice, 4)
@@ -1327,6 +1327,7 @@ class TestSeedData:
         assert bob.rating_scale_preference == "custom"
         older = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         newer = BookClubRating.objects.get(book=memoir, rated_by_user=bob)
-        assert (older.custom_scale_version.version, older.rating_display) == (1, "okay")  # 2/5 -> 2 of 4 words
-        assert (newer.custom_scale_version.version, newer.rating_display) == (2, "amazing")
+        assert CustomRatingScaleVersion.objects.current_for(bob).words == ["like it", "love it", "gotta have it"]
+        assert (older.custom_scale_version.version, older.rating_display) == (1, "like it")  # 2/5 -> 1 of 2 words
+        assert (newer.custom_scale_version.version, newer.rating_display) == (2, "gotta have it")
         assert BookClubRating.objects.get(book=novel, rated_by_user=alice).rating_scale == FIVE
