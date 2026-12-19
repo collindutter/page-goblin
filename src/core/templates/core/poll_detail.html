@@ -464,6 +464,7 @@
                                        rel="noopener noreferrer"
                                        class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
                                 {% endif %}
+                                {% include "core/partials/poll_option_note.html" %}
                             </div>
                             <i class="opacity-0 fa-solid fa-grip-lines fa-lg"></i>
                         </div>
@@ -502,6 +503,7 @@
                                        rel="noopener noreferrer"
                                        class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
                                 {% endif %}
+                                {% include "core/partials/poll_option_note.html" %}
                             </div>
                         </div>
                     </li>
@@ -537,6 +539,7 @@
                                                rel="noopener noreferrer"
                                                class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
                                         {% endif %}
+                                        {% include "core/partials/poll_option_note.html" %}
                                     </div>
                                 </label>
                             </li>
@@ -682,6 +685,7 @@
                     {{ option_form.page_count }}
                     {{ option_form.first_publish_year }}
                     </c-book-search>
+                    {% if config.allow_suggestion_notes %}{{ option_form.note.as_field_group }}{% endif %}
                     <button type="submit" class="pg-btn pg-btn-primary">Add Book Option</button>
                 </form>
             </div>

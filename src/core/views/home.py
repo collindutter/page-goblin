@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.forms import NotificationPreferencesForm, UserFeedbackForm, UserProfileForm
+from core.install_tip import ios_install_tip
 from core.models import (
     BookClub,
     BookClubMembership,
@@ -255,6 +256,7 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
         "user_clubs": user_clubs_with_actions,
         "recent_activities": recent_activities,
         "global_unranked_books_count": global_unranked_books_count,
+        "ios_install_tip": ios_install_tip(request),
         "stats": {
             "total_clubs": total_clubs,
             "active_polls": active_polls_count,

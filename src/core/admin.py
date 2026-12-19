@@ -174,7 +174,7 @@ class BookClubConfigurationAdmin(admin.ModelAdmin):
         (
             "Poll Suggesters",
             {
-                "fields": ["poll_suggestor_type", "poll_suggestor_x"],
+                "fields": ["poll_suggestor_type", "poll_suggestor_x", "allow_suggestion_notes"],
             },
         ),
         (

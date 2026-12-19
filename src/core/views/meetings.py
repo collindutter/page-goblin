@@ -23,12 +23,29 @@ from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import permission_required
-from core.forms import MeetingEditForm, MeetingForm, MeetingProposalEditForm, MeetingProposalForm
-from core.models import Book, BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal, User
+from core.forms import (
+    MeetingEditForm,
+    MeetingForm,
+    MeetingPlaceRatingForm,
+    MeetingProposalEditForm,
+    MeetingProposalForm,
+)
+from core.models import (
+    Book,
+    BookClub,
+    BookClubMembership,
+    Meeting,
+    MeetingAvailability,
+    MeetingPlaceRating,
+    MeetingProposal,
+    MeetingRSVP,
+    User,
+)
 from core.notifications import NotificationType, notify_book_club
 from core.views.navigation import resolve_back_navigation
 
@@ -124,14 +141,51 @@ def meeting_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateRespo
         .order_by("-meeting_at")
     )
 
+    place_ratings = MeetingPlaceRating.objects.ratings_by_meeting(request.user, meetings)
+    for meeting in meetings:
+        meeting.user_place_rating = place_ratings.get(meeting.id)
+
     return TemplateResponse(
         request,
         "core/meetings/meeting_list.html",
         {
             "book_club": book_club,
             "meetings": meetings,
+            "rated_places": MeetingPlaceRating.objects.places_for_user(request.user, book_club),
+            "star_choices": range(1, 6),
         },
     )
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_place_rating_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
+    """Save the member's 1-5 star rating of where a past meeting was held.
+
+    Posting again changes the rating. Only meetings that have happened and have a location can be rated.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    history_url = f"{reverse('meeting_list', args=[book_club.id])}#meeting-{meeting.id}"
+
+    if not meeting.can_rate_place:
+        messages.error(request, "You can rate a meeting's place once the meeting has happened.")
+        return redirect(history_url)
+
+    form = MeetingPlaceRatingForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Pick 1 to 5 stars to rate this place.")
+        return redirect(history_url)
+
+    rating = form.cleaned_data["rating"]
+    MeetingPlaceRating.objects.update_or_create(
+        meeting=meeting,
+        user=request.user,
+        defaults={"rating": rating},
+    )
+    messages.success(request, f"You rated {meeting.meeting_location} {rating} star{'s' if rating != 1 else ''}.")
+    return redirect(history_url)
 
 
 @require_http_methods(["GET", "POST"])
@@ -263,6 +317,29 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
             "can_manage": can_manage,
         },
     )
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_rsvp_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
+    """Record the current member's RSVP (going, maybe, can't go) for an upcoming meeting.
+
+    POST: Saves the answer from the ``response`` field and redirects back to the Meetings tab.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    response = request.POST.get("response", "")
+    if response not in MeetingRSVP.Response.values:
+        return HttpResponse("Invalid RSVP response.", status=400)
+    if meeting.meeting_at < timezone.now():
+        messages.error(request, "This meeting has already happened.")
+    else:
+        MeetingRSVP.objects.set_response(meeting, membership.user, response)
+
+    return redirect(f"{reverse('book_club_detail', kwargs={'book_club_id': book_club.id})}#meetings")
 
 
 @require_http_methods(["GET", "POST"])

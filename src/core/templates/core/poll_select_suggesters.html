@@ -97,47 +97,66 @@
                 <div id="random-interface"
                      class="flex flex-col gap-3{% if selection_mode == "manual" %} hidden{% endif %}">
                     <h3 class="heading-item">Eligible Members ({{ eligible_members|length }})</h3>
-                    <div class="grid grid-cols-2 gap-2 p-4 rounded-lg md:grid-cols-3 bg-base-200">
+                    <p class="text-sm opacity-70">
+                        Untick anyone who should sit this one out. {{ num_in_draw }} of {{ eligible_members|length }} in the draw.
+                    </p>
+                    <div id="draw-member-list"
+                         class="grid grid-cols-2 gap-2 p-4 rounded-lg md:grid-cols-3 bg-base-200">
                         {% for member in eligible_members %}
-                            <div class="flex gap-2 items-center">
-                                <i class="opacity-70 fa-solid fa-user fa-sm"></i>
-                                <c-user-link :user="member" from_page="books" :club_id="book_club.id" />
-                            </div>
+                            <label class="flex gap-2 items-center cursor-pointer">
+                                <input type="checkbox"
+                                       class="pg-checkbox pg-checkbox-primary"
+                                       data-member-id="{{ member.id }}"
+                                       data-member-username="{{ member.username }}"
+                                       {% if member.id|stringformat:"s" not in draw_excluded_ids %}checked{% endif %}
+                                       data-on:change="$included=el.checked; @patch('{% url 'poll_draw_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
+                                <span class="truncate">{{ member.username }}</span>
+                            </label>
                         {% endfor %}
                     </div>
-                    {% if has_shortage %}
+                    {% if num_in_draw == 0 %}
                         <div class="pg-alert pg-alert-warning">
                             <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
+                            <div class="text-sm">Tick at least one member to put in the draw.</div>
+                        </div>
+                    {% else %}
+                        {% if draw_has_shortage %}
+                            <div class="pg-alert pg-alert-warning">
+                                <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
+                                <div>
+                                    <div class="font-semibold">Not enough members for goal of {{ num_requested }} options</div>
+                                    <div class="text-sm">
+                                        Only {{ draw_num_to_select }} member{{ draw_num_to_select|pluralize }} available. All will be selected, and each can suggest {{ draw_suggestions_per_member }} book{{ draw_suggestions_per_member|pluralize }} to reach the goal.
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+                        <div class="pg-alert pg-alert-info">
+                            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
                             <div>
-                                <div class="font-semibold">Not enough members for goal of {{ num_requested }} options</div>
+                                <div class="font-semibold">
+                                    {% if draw_has_shortage %}
+                                        All {{ draw_num_to_select }} member{{ draw_num_to_select|pluralize }} will be selected
+                                    {% else %}
+                                        {{ draw_num_to_select }} member{{ draw_num_to_select|pluralize }} will be randomly selected
+                                    {% endif %}
+                                </div>
                                 <div class="text-sm">
-                                    Only {{ num_to_select }} member{{ num_to_select|pluralize }} available. All will be selected, and each can suggest {{ suggestions_per_member }} book{{ suggestions_per_member|pluralize }} to reach the goal.
+                                    {% if draw_suggestions_per_member > 1 %}
+                                        Each selected member will be able to add {{ draw_suggestions_per_member }} books to the book poll.
+                                    {% else %}
+                                        Each selected member will be able to add one book to the book poll.
+                                    {% endif %}
+                                    This selection cannot be changed once made.
                                 </div>
                             </div>
                         </div>
                     {% endif %}
-                    <div class="pg-alert pg-alert-info">
-                        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                        <div>
-                            <div class="font-semibold">
-                                {% if has_shortage %}
-                                    All {{ num_to_select }} member{{ num_to_select|pluralize }} will be selected
-                                {% else %}
-                                    {{ num_to_select }} member{{ num_to_select|pluralize }} will be randomly selected
-                                {% endif %}
-                            </div>
-                            <div class="text-sm">
-                                {% if suggestions_per_member > 1 %}
-                                    Each selected member will be able to add {{ suggestions_per_member }} books to the book poll.
-                                {% else %}
-                                    Each selected member will be able to add one book to the book poll.
-                                {% endif %}
-                                This selection cannot be changed once made.
-                            </div>
-                        </div>
-                    </div>
                     <div class="flex flex-col gap-4 items-center">
-                        <button type="button" id="open-wheel-btn" class="pg-btn pg-btn-primary pg-btn-lg">
+                        <button type="button"
+                                id="open-wheel-btn"
+                                class="pg-btn pg-btn-primary pg-btn-lg"
+                                {% if num_in_draw == 0 %}disabled{% endif %}>
                             <i class="fa-solid fa-dharmachakra fa-lg"></i>
                             Spin the Wheel
                         </button>
@@ -146,7 +165,9 @@
                             <span class="text-sm opacity-50">or</span>
                             <div class="flex-1 h-px bg-base-300"></div>
                         </div>
-                        <button type="submit" class="pg-btn pg-btn-outline pg-btn-sm">
+                        <button type="submit"
+                                class="pg-btn pg-btn-outline pg-btn-sm"
+                                {% if num_in_draw == 0 %}disabled{% endif %}>
                             <i class="fa-solid fa-shuffle"></i>
                             Skip the fun, just pick randomly
                         </button>
@@ -258,10 +279,10 @@
                 {# Progress indicator #}
                 <div class="w-full">
                     <div class="flex justify-between mb-1 text-sm">
-                        <span>Selected: <span id="wheel-count">0</span> / {{ num_to_select }}</span>
-                        <span id="wheel-remaining">{{ num_to_select }} more to go</span>
+                        <span>Selected: <span id="wheel-count">0</span> / <span id="wheel-max">{{ draw_num_to_select }}</span></span>
+                        <span id="wheel-remaining">{{ draw_num_to_select }} more to go</span>
                     </div>
-                    <progress id="wheel-progress" class="w-full pg-progress pg-progress-primary" value="0" max="{{ num_to_select }}"></progress>
+                    <progress id="wheel-progress" class="w-full pg-progress pg-progress-primary" value="0" max="{{ draw_num_to_select }}"></progress>
                 </div>
                 {# Selected members badges #}
                 <div id="wheel-selected" class="flex flex-wrap gap-2 justify-center min-h-8"></div>
@@ -296,7 +317,8 @@
                     currentAngle: 0,
                     velocity: 0,
                     isSpinning: false,
-                    maxSelections: {{ num_to_select }},
+                    maxSelections: {{ draw_num_to_select }},
+                    numRequested: {{ num_requested }},
                     currentWinner: null,  // Winner stays highlighted until next spin
                     colors: [
                         '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4',
@@ -343,7 +365,24 @@
                     drawWheel();
                 }
 
+                function loadDrawMembers() {
+                    // Put on the wheel only the members still ticked in the draw list
+                    const ticked = document.querySelectorAll('#draw-member-list input[type="checkbox"]:checked');
+                    wheel.members = Array.from(ticked, el => ({
+                        id: el.dataset.memberId,
+                        username: el.dataset.memberUsername,
+                    }));
+                    wheel.maxSelections = Math.min(wheel.members.length, wheel.numRequested);
+                    document.getElementById('wheel-max').textContent = wheel.maxSelections;
+                    progressEl.max = wheel.maxSelections;
+                    updateProgress();
+                    drawWheel();
+                }
+
                 function openModal() {
+                    // Before the first spin, pick up any ticks changed since the page loaded
+                    if (wheel.selectedMembers.length === 0 && !wheel.isSpinning) loadDrawMembers();
+                    if (wheel.members.length === 0) return;
                     modal.classList.remove('hidden');
                     document.body.style.overflow = 'hidden';
                 }

@@ -178,6 +178,17 @@
                     </div>
                 </div>
             {% endif %}
+            {# Suggestion Notes #}
+            <div class="pg-form-control">
+                <label class="flex gap-3 items-center cursor-pointer">
+                    {{ voting_polls_form.allow_suggestion_notes }}
+                    <span class="font-semibold pg-label-text">{{ voting_polls_form.allow_suggestion_notes.label }}</span>
+                </label>
+                <p class="pg-field-help">{{ voting_polls_form.allow_suggestion_notes.help_text }}</p>
+                {% if voting_polls_form.allow_suggestion_notes.errors %}
+                    <div class="break-words pg-validator-hint" role="alert">{{ voting_polls_form.allow_suggestion_notes.errors.0 }}</div>
+                {% endif %}
+            </div>
         </div>
         {# Participation Restrictions Section #}
         <h3 class="heading-label pg-settings-section-title">Participation Restrictions</h3>
