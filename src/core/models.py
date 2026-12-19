@@ -41,6 +41,9 @@ if TYPE_CHECKING:
 # Maximum number of recent activities to display
 MAX_RECENT_ACTIVITIES = 5
 
+# Longest note a member can add when suggesting a book for a poll
+SUGGESTION_NOTE_MAX_LENGTH = 280
+
 
 def management_action_token() -> str:
     """Preserve the token default referenced by historical migration 0076."""
@@ -674,6 +677,70 @@ class BookClub(TimestampedModel):
             book=book,
             closed_at__gte=grace_cutoff,
         ).exists()
+
+    def get_book_suggestion_history(self, book: Book) -> list[dict[str, Any]]:
+        """List every time this club suggested or picked a book, newest first.
+
+        Covers each poll the book appeared in (who suggested it, when, and whether
+        that poll picked it) and each time it was made the current book without a poll.
+
+        Args:
+            book: The book to look up.
+
+        Returns:
+            A list of dicts with keys:
+                - poll: The BookClubPoll, or None for a pick made without a poll
+                - suggested_by: The User who suggested it, or None if unknown
+                - suggested_at: When it was suggested (or set, for a pick without a poll)
+                - picked: True if this poll (or manual pick) made it the club's book
+                - status: "picked", "not_picked", "open" or "canceled"
+        """
+        picked_poll_ids = set(
+            self.current_book_history.filter(book=book, set_from_poll__isnull=False).values_list(
+                "set_from_poll_id", flat=True
+            )
+        )
+        entries: list[dict[str, Any]] = []
+        options = BookClubPollOption.objects.filter(poll__book_club=self, book=book).select_related(
+            "poll", "added_by_user"
+        )
+        for option in options:
+            poll = option.poll
+            picked = poll.id in picked_poll_ids
+            if picked:
+                status = "picked"
+            elif poll.status == BookClubPoll.Status.CANCELLED:
+                status = "canceled"
+            elif not poll.is_closed():
+                status = "open"
+            else:
+                status = "not_picked"
+            entries.append(
+                {
+                    "poll": poll,
+                    "suggested_by": option.added_by_user,
+                    "suggested_at": option.created_at,
+                    "picked": picked,
+                    "status": status,
+                    "sort_at": poll.poll_closes_at,
+                }
+            )
+        manual_picks = self.current_book_history.filter(book=book, set_from_poll__isnull=True).select_related(
+            "suggested_by_user"
+        )
+        entries.extend(
+            {
+                "poll": None,
+                "suggested_by": history.suggested_by_user,
+                "suggested_at": history.set_at,
+                "picked": True,
+                "status": "picked",
+                "sort_at": history.set_at,
+            }
+            for history in manual_picks
+        )
+        entries.sort(key=lambda entry: entry["sort_at"], reverse=True)
+        return entries
 
     def can_rate_book_historically(self, book: Book, user: User) -> bool:
         """Check if a user can add a historical rating for a book the club already read.
@@ -3079,6 +3146,10 @@ class BookClubConfiguration(TimestampedModel):
         validators=[MinValueValidator(1)],
         help_text="Maximum number of dates that can be selected in meeting proposals",
     )
+    allow_suggestion_notes = models.BooleanField(
+        default=False,
+        help_text="Let members add a short note on why they suggested a book, shown to voters on the poll",
+    )
     show_ratings_before_closed = models.BooleanField(
         default=False,
         help_text=(
@@ -5205,6 +5276,12 @@ class BookClubPollOption(models.Model):
         related_name="poll_options_added",
         help_text="User who added this poll option",
     )
+    note = models.CharField(
+        max_length=SUGGESTION_NOTE_MAX_LENGTH,
+        blank=True,
+        default="",
+        help_text="Short note from the suggester on why they picked this book (shown only when the club allows notes)",
+    )
 
     class Meta:
         """Meta options."""
@@ -5499,6 +5576,118 @@ class Meeting(models.Model):
             The user's RSVP, or None if they haven't answered.
         """
         return next((rsvp for rsvp in self.rsvps.all() if rsvp.user_id == user.pk), None)
+
+    @property
+    def is_past(self) -> bool:
+        """Whether the meeting time has already passed."""
+        return self.meeting_at < timezone.now()
+
+    @property
+    def can_rate_place(self) -> bool:
+        """Whether members can rate this meeting's location: it has one and the meeting has happened."""
+        return bool(self.meeting_location.strip()) and self.is_past
+
+
+class RatedPlace(NamedTuple):
+    """A meeting location a member has rated, summed up across every meeting held there."""
+
+    name: str
+    average_rating: float
+    rating_count: int
+
+
+def _place_key(location: str) -> str:
+    """Group locations typed with different spacing or capitals as one place."""
+    return " ".join(location.split()).casefold()
+
+
+class MeetingPlaceRatingManager(models.Manager["MeetingPlaceRating"]):
+    """Custom manager for MeetingPlaceRating."""
+
+    def ratings_by_meeting(self, user: User, meetings: Iterable[Meeting]) -> dict[UUID, int]:
+        """Map each meeting's id to the user's rating of its location, for meetings they rated.
+
+        Args:
+            user: The member whose ratings to read.
+            meetings: Meetings to look up.
+
+        Returns:
+            Dict of meeting id to rating (1-5).
+        """
+        return dict(
+            self.filter(user=user, meeting__in=list(meetings)).values_list("meeting_id", "rating"),
+        )
+
+    def places_for_user(self, user: User, book_club: BookClub) -> list[RatedPlace]:
+        """Summarize the places a user has rated in a club, best first.
+
+        Ratings for meetings at the same location are averaged. Locations match ignoring
+        capitals and extra spaces, and the place shows under its most recent spelling.
+
+        Args:
+            user: The member whose ratings to summarize.
+            book_club: The club whose meetings to include.
+
+        Returns:
+            Rated places sorted by average rating (highest first), then name.
+        """
+        ratings = (
+            self.filter(user=user, meeting__book_club=book_club)
+            .select_related("meeting")
+            .order_by("-meeting__meeting_at")
+        )
+        grouped: dict[str, list[MeetingPlaceRating]] = defaultdict(list)
+        for rating in ratings:
+            location = rating.meeting.meeting_location.strip()
+            if location:
+                grouped[_place_key(location)].append(rating)
+
+        places = [
+            RatedPlace(
+                name=" ".join(group[0].meeting.meeting_location.split()),
+                average_rating=round(sum(r.rating for r in group) / len(group), 1),
+                rating_count=len(group),
+            )
+            for group in grouped.values()
+        ]
+        return sorted(places, key=lambda place: (-place.average_rating, place.name.casefold()))
+
+
+class MeetingPlaceRating(TimestampedModel):
+    """A member's 1-5 star rating of where a past meeting was held."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    meeting = models.ForeignKey(
+        Meeting,
+        on_delete=models.CASCADE,
+        related_name="place_ratings",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="meeting_place_ratings",
+    )
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        help_text="How much the member liked the meeting's location, 1-5 stars",
+    )
+
+    objects = MeetingPlaceRatingManager()
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["meeting", "user"], name="unique_meeting_place_rating_per_user"),
+            models.CheckConstraint(
+                condition=Q(rating__gte=1) & Q(rating__lte=5),
+                name="meeting_place_rating_between_1_and_5",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user} rated {self.meeting.meeting_location} {self.rating}/5"
 
 
 class MeetingProposalQuerySet(models.QuerySet):
