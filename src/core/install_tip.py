@@ -47,3 +47,9 @@ def ios_install_tip(request: HttpRequest) -> IOSInstallTip:
         show=IOS_INSTALL_TIP_COOKIE not in request.COOKIES,
         uses_more_menu=version >= SAFARI_MORE_MENU_VERSION,
     )
+
+
+def safari_uses_more_menu(request: HttpRequest) -> bool:
+    """Return True when the visitor is on iPhone Safari 26 or later, where Share sits behind the three dots."""
+    version = iphone_safari_version(request.headers.get("User-Agent", ""))
+    return version is not None and version >= SAFARI_MORE_MENU_VERSION

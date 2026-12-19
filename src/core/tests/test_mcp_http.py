@@ -243,8 +243,10 @@ async def test_official_client_discovery_read_and_idempotent_write(configured, s
             "get_club_context",
             "inspect_polls",
             "inspect_meetings",
+            "inspect_recommendations",
             "manage_poll",
             "manage_meeting",
+            "manage_recommendation",
         }
         assert all(
             not ({"token", "user_id", "club_id", "approval"} & tool.input_schema["properties"].keys()) for tool in tools

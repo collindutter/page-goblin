@@ -12,10 +12,10 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from starlette.requests import Request
 
-from core import meeting_commands, poll_commands
+from core import meeting_commands, poll_commands, recommendation_commands
 from core.management_actions import ChangeRequest
 from core.mcp_oauth import SCOPES
-from core.models import BookClub, BookClubPoll, ManagementAction, Meeting, User
+from core.models import BookClub, BookClubPoll, BookRecommendation, ManagementAction, Meeting, User
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -115,6 +115,23 @@ def create_server() -> MCPServer:
             ),
         )
 
+    @server.tool(annotations=read)
+    async def inspect_recommendations(
+        ctx: Context, book_id: uuid.UUID | None = None, offset: int = 0
+    ) -> dict[str, object]:
+        """Read the club's "if you liked this, try that" book recommendations, optionally for one club book.
+
+        Also lists the club's reads (books it has had as its current book), which are the books that can get
+        recommendations.
+        """
+        return await _call(
+            ctx,
+            READ_SCOPE,
+            lambda actor, club: BookRecommendation.objects.inspect_for_agent(
+                club, actor, book_id=book_id, offset=offset
+            ),
+        )
+
     @server.tool(annotations=write)
     async def manage_poll(ctx: Context, command: poll_commands.PollCommand, request_key: str) -> dict[str, object]:
         """Execute a poll operation directly. Reuse the request key and arguments only when retrying the same change."""
@@ -130,13 +147,22 @@ def create_server() -> MCPServer:
         """
         return await _execute(ctx, "meeting", command, request_key)
 
+    @server.tool(annotations=write)
+    async def manage_recommendation(
+        ctx: Context, command: recommendation_commands.RecommendationCommand, request_key: str
+    ) -> dict[str, object]:
+        """Recommend a book to readers of a club book, or remove a recommendation (yours, or any as a club admin)."""
+        return await _execute(ctx, "recommendation", command, request_key)
+
     return server
 
 
 async def _execute(
     ctx: Context,
     kind: ActionKind,
-    command: poll_commands.PollCommand | meeting_commands.MeetingCommand,
+    command: poll_commands.PollCommand
+    | meeting_commands.MeetingCommand
+    | recommendation_commands.RecommendationCommand,
     request_key: str,
 ) -> dict[str, object]:
     return await _call(
