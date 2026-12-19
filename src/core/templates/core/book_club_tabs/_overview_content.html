@@ -133,4 +133,17 @@
         </div>
         <c-activity-feed :activities="recent_activities" :show_club_name="False" from_page="overview" :club_id="book_club.id" />
     </div>
+
+    {# Bylaws: collapsed by default so they don't push the rest of the tab down #}
+    {% if book_club.bylaws %}
+        <section aria-labelledby="bylaws-heading">
+            <details id="club-bylaws" class="group shadow-sm pg-card pg-card-border bg-base-100">
+                <summary class="flex flex-row gap-3 justify-between items-center cursor-pointer pg-card-body list-none [&::-webkit-details-marker]:hidden">
+                    <h2 id="bylaws-heading" class="heading-subsection">Bylaws</h2>
+                    <i class="opacity-50 transition-transform fa-solid fa-chevron-down fa-sm group-open:rotate-180" aria-hidden="true"></i>
+                </summary>
+                <div class="pt-0 break-words pg-card-body">{{ book_club.bylaws|linebreaks }}</div>
+            </details>
+        </section>
+    {% endif %}
 </div>

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
@@ -493,10 +494,65 @@ def _clear_poll_selection_state(request: HttpRequest, poll_id: UUID) -> None:
         request: The HTTP request.
         poll_id: The poll ID.
     """
-    for key_suffix in ["selected_suggesters", "selection_mode"]:
+    for key_suffix in ["selected_suggesters", "selection_mode", "excluded_from_draw"]:
         key = _get_poll_selection_state_key(poll_id, key_suffix)
         request.session.pop(key, None)
     request.session.modified = True
+
+
+def _get_excluded_from_draw(request: HttpRequest, poll_id: UUID) -> list[str]:
+    """Get the IDs of members taken out of the random draw, from session.
+
+    Args:
+        request: The HTTP request.
+        poll_id: The poll ID.
+
+    Returns:
+        List of user IDs left out of the wheel and the random pick.
+    """
+    key = _get_poll_selection_state_key(poll_id, "excluded_from_draw")
+    return request.session.get(key, [])
+
+
+def _set_excluded_from_draw(request: HttpRequest, poll_id: UUID, member_ids: list[str]) -> None:
+    """Set the IDs of members taken out of the random draw, in session.
+
+    Args:
+        request: The HTTP request.
+        poll_id: The poll ID.
+        member_ids: List of user IDs to leave out.
+    """
+    key = _get_poll_selection_state_key(poll_id, "excluded_from_draw")
+    request.session[key] = member_ids
+    request.session.modified = True
+
+
+def _draw_context(eligible_members: list[User], excluded_ids: list[str], num_requested: int) -> dict:
+    """Build template context for the random draw (wheel or one-click pick).
+
+    Args:
+        eligible_members: List of eligible users.
+        excluded_ids: IDs of members taken out of the draw.
+        num_requested: Number of suggesters the club asks for.
+
+    Returns:
+        Context with who is in the draw and how many will be picked.
+    """
+    in_draw = [member for member in eligible_members if str(member.id) not in excluded_ids]
+    num_in_draw = len(in_draw)
+    draw_num_to_select = min(num_in_draw, num_requested)
+    draw_has_shortage = num_in_draw < num_requested
+    draw_suggestions_per_member = (
+        math.ceil(num_requested / draw_num_to_select) if draw_has_shortage and draw_num_to_select > 0 else 1
+    )
+    return {
+        "draw_excluded_ids": excluded_ids,
+        "num_in_draw": num_in_draw,
+        "draw_num_to_select": draw_num_to_select,
+        "draw_has_shortage": draw_has_shortage,
+        "draw_suggestions_per_member": draw_suggestions_per_member,
+        "eligible_members_json": _eligible_members_json(in_draw),
+    }
 
 
 def _eligible_members_json(eligible_members: list[User]) -> str:
@@ -600,14 +656,20 @@ def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_i
             selection_mode = _get_selection_mode(request, poll_id)
 
             if selection_mode == "random":
-                selected = poll.select_random_suggesters(selected_by=user)
+                # Draw only from the members still ticked in the draw list
+                excluded_ids = _get_excluded_from_draw(request, poll_id)
+                draw = _draw_context(eligible_members, excluded_ids, num_requested)
+                has_shortage = draw["draw_has_shortage"]
+                selected, error = [], "Tick at least one member to put in the draw."
+                if draw["num_in_draw"] > 0:
+                    selected, error = poll.select_random_suggesters(selected_by=user, exclude_ids=excluded_ids), None
             else:
                 # Get selected members from session instead of form
                 selected_member_ids = _get_selected_suggesters(request, poll_id)
                 selected, error = _process_manual_selection(poll, selected_member_ids, eligible_members)
-                if error:
-                    messages.error(request, error)
-                    return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
+            if error:
+                messages.error(request, error)
+                return redirect("poll_select_suggesters", book_club_id=book_club.id, poll_id=poll.id)
 
             msg = _create_selection_success_message(selected, num_requested, has_shortage=has_shortage)
             messages.success(request, msg)
@@ -654,7 +716,7 @@ def poll_select_suggesters_view(request: HttpRequest, book_club_id: UUID, poll_i
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
             "books_per_member": books_per_member,
-            "eligible_members_json": _eligible_members_json(eligible_members),
+            **_draw_context(eligible_members, _get_excluded_from_draw(request, poll_id), num_requested),
         },
     )
 
@@ -743,7 +805,7 @@ def poll_toggle_selection_mode_view(
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
             "books_per_member": books_per_member,
-            "eligible_members_json": _eligible_members_json(eligible_members),
+            **_draw_context(eligible_members, _get_excluded_from_draw(request, poll_id), num_requested),
         },
     )
 
@@ -850,7 +912,89 @@ def poll_suggester_toggle_view(
             "selected_member_ids": selected_member_ids,
             "selection_mode": selection_mode,
             "books_per_member": books_per_member,
-            "eligible_members_json": _eligible_members_json(eligible_members),
+            **_draw_context(eligible_members, _get_excluded_from_draw(request, poll_id), num_requested),
+        },
+    )
+
+
+@require_http_methods(["PATCH"])
+@login_required
+@permission_required("core.manage_polls", (BookClub, "id", "book_club_id"))
+def poll_draw_toggle_view(
+    request: HttpRequest,
+    book_club_id: UUID,
+    poll_id: UUID,
+    user_id: str,
+) -> TemplateResponse:
+    """Put a member in or take them out of the random draw (wheel and one-click pick).
+
+    Expects JSON body with {"included": true/false}.
+    Returns full poll_select_suggesters template for DataStar merging.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    poll = get_object_or_404(BookClubPoll, id=poll_id, book_club=book_club)
+
+    config = book_club.get_configuration()
+    if not config or config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.PICK_X:
+        messages.error(request, "This book poll does not require member selection.")
+        return TemplateResponse(request, "core/poll_select_suggesters.html", {"book_club": book_club, "poll": poll})
+
+    eligible_members = _get_eligible_members_for_poll(book_club)
+    eligible_user_ids = {str(user.id) for user in eligible_members}
+
+    if user_id not in eligible_user_ids:
+        messages.error(request, "Selected user is not eligible for this book poll.")
+    else:
+        try:
+            included = json.loads(request.body).get("included")
+        except json.JSONDecodeError:
+            messages.error(request, "Invalid JSON in request body.")
+        else:
+            if not isinstance(included, bool):
+                messages.error(request, "'included' must be a boolean value.")
+            else:
+                excluded_ids = [i for i in _get_excluded_from_draw(request, poll_id) if i != user_id]
+                if not included:
+                    excluded_ids.append(user_id)
+                _set_excluded_from_draw(request, poll_id, excluded_ids)
+
+    excluded_members = []
+    if config.restrict_suggesting_bad_standing:
+        bad_standing_memberships = book_club.memberships.filter(status=BookClubMembership.Status.BAD).select_related(
+            "user"
+        )
+        excluded_members = [m.user for m in bad_standing_memberships]
+
+    num_eligible = len(eligible_members)
+    num_requested = config.poll_suggestor_x or 0
+    has_shortage = num_eligible < num_requested
+    num_to_select = min(num_eligible, num_requested)
+    suggestions_per_member = math.ceil(num_requested / num_to_select) if has_shortage and num_to_select > 0 else 1
+
+    selected_member_ids = _get_selected_suggesters(request, poll_id)
+    selection_mode = _get_selection_mode(request, poll_id)
+    books_per_member = 1
+    if selection_mode == "manual" and len(selected_member_ids) > 0:
+        books_per_member = math.ceil(num_requested / len(selected_member_ids))
+
+    return TemplateResponse(
+        request,
+        "core/poll_select_suggesters.html",
+        {
+            "book_club": book_club,
+            "poll": poll,
+            "config": config,
+            "form": PollSuggesterSelectionForm(max_members=num_to_select),
+            "eligible_members": eligible_members,
+            "excluded_members": excluded_members,
+            "num_to_select": num_to_select,
+            "num_requested": num_requested,
+            "has_shortage": has_shortage,
+            "suggestions_per_member": suggestions_per_member,
+            "selected_member_ids": selected_member_ids,
+            "selection_mode": selection_mode,
+            "books_per_member": books_per_member,
+            **_draw_context(eligible_members, _get_excluded_from_draw(request, poll_id), num_requested),
         },
     )
 
@@ -906,6 +1050,7 @@ def poll_manage_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
                     "title": option.book.title,
                     "author": option.book.author,
                     "url": option.book.url,
+                    "note": option.note,
                 }
             ),
         )
@@ -1081,11 +1226,13 @@ def add_poll_option_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID
             page_count=form.cleaned_data.get("page_count"),
             first_publish_year=form.cleaned_data.get("first_publish_year"),
         )
+        config = book_club.get_configuration()
         BookClubPollOption.objects.create(
             poll=poll,
             book=book,
             option_index=next_index,
             added_by_user=request.user,
+            note=form.cleaned_data["note"].strip() if config and config.allow_suggestion_notes else "",
         )
         messages.success(request, f"Added '{book.title}' to the book poll!")
 
@@ -1572,13 +1719,13 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # Check voting eligibility
     # Type assertion: we know user is User since @login_required
     can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
+    # Members held back only by "rate the current book" can vote by promising to finish it
+    can_promise = book_club.can_user_vote_with_promise(user)  # type: ignore[arg-type]
 
     # Create vote form for active polls where user hasn't voted
-    vote_form = None
-    show_voting_form = poll.is_active() and not has_voted and can_vote
-    if show_voting_form:
-        # Type assertion: we know user is User since @login_required
-        vote_form = VoteForm(poll=poll, user=user)  # type: ignore[arg-type]
+    show_voting_form = poll.is_active() and not has_voted and (can_vote or can_promise)
+    # Type assertion: we know user is User since @login_required
+    vote_form = VoteForm(poll=poll, user=user) if show_voting_form else None  # type: ignore[arg-type]
 
     # Check if user can add options
     # Type assertion: we know user is User since @login_required
@@ -1601,6 +1748,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
                         "title": suggestion.book.title,
                         "author": suggestion.book.author,
                         "url": suggestion.book.url,
+                        "note": suggestion.note,
                     }
                 ),
             )
@@ -1609,6 +1757,9 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
 
     # Get book club configuration
     config = book_club.get_configuration()
+
+    # Votes cast on a promise to finish the current book, called out so members can check them
+    promised_votes = poll.get_promised_votes()
 
     # Role-based check to avoid superuser bypass
     can_manage = membership.is_admin or membership.is_manager
@@ -1649,6 +1800,9 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "vote_form": vote_form,
             "is_editing": False,
             "can_vote": can_vote,
+            "can_promise": can_promise,
+            "promised_votes": promised_votes,
+            "promised_voter_ids": {promised.user.id for promised in promised_votes},
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": can_add_option,
             "option_form": option_form,
@@ -1705,9 +1859,10 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID)
 
     # Check voting eligibility
     can_vote, voting_ineligibility_reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
+    can_promise = book_club.can_user_vote_with_promise(user)  # type: ignore[arg-type]
 
     # Create vote form pre-populated with existing vote
-    vote_form = VoteForm(poll=poll, user=user) if can_vote else None  # type: ignore[arg-type]
+    vote_form = VoteForm(poll=poll, user=user) if can_vote or can_promise else None  # type: ignore[arg-type]
 
     # Get book club configuration
     config = book_club.get_configuration()
@@ -1738,6 +1893,7 @@ def poll_vote_edit_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID)
             "vote_form": vote_form,
             "is_editing": True,
             "can_vote": can_vote,
+            "can_promise": can_promise,
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": False,
             "option_form": None,
@@ -1774,7 +1930,13 @@ def poll_vote_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> H
     # Check voting eligibility
     # Type assertion: we know user is User since @login_required
     can_vote, reason = book_club.can_user_vote(user)  # type: ignore[arg-type]
-    if not can_vote:
+    # A member held back only by "rate the current book" can vote by promising to finish it
+    needs_promise = not can_vote and book_club.can_user_vote_with_promise(user)  # type: ignore[arg-type]
+    if needs_promise and request.POST.get("promise_to_finish") != "on":
+        current_title = book_club.current_book.title if book_club.current_book else "the current book"
+        messages.error(request, f"Tick the box promising to finish {current_title} to vote before you've rated it.")
+        return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+    if not can_vote and not needs_promise:
         messages.error(request, f"You are not eligible to vote. {reason}")
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
@@ -1789,7 +1951,11 @@ def poll_vote_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) -> H
         # Create or update the vote (create_vote handles deletion of existing vote)
         try:
             has_voted = poll.has_user_voted(user)
-            BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks=option_ranks)
+            with transaction.atomic():
+                # Save the promise first so the vote is marked as resting on it
+                if needs_promise:
+                    book_club.promise_to_finish_current_book(user)  # type: ignore[arg-type]
+                BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks=option_ranks)
 
             # Track vote submission
             with posthog.new_context():
@@ -2028,6 +2194,12 @@ def edit_poll_option_view(
         book.url = form.cleaned_data["url"]
         book.save(update_fields=["title", "author", "url"])
 
+        # Notes are only editable while the club allows them; otherwise any saved note is left as is
+        config = book_club.get_configuration()
+        if config and config.allow_suggestion_notes:
+            option.note = form.cleaned_data["note"].strip()
+            option.save(update_fields=["note"])
+
         messages.success(request, f"Updated '{book.title}' successfully!")
 
         # Return just the updated option as a partial for Datastar to merge
@@ -2036,6 +2208,7 @@ def edit_poll_option_view(
                 "title": book.title,
                 "author": book.author,
                 "url": book.url,
+                "note": option.note,
             }
         )
 
@@ -2051,6 +2224,7 @@ def edit_poll_option_view(
             "is_closed": poll.is_closed(),
             "show_delete": is_own_suggestion and poll.is_accepting_suggestions(),
             "show_suggester": can_manage and not is_own_suggestion,
+            "config": config,
         }
 
         return TemplateResponse(request, "core/partials/poll_option_item.html", context)

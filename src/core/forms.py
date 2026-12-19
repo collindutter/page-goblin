@@ -10,17 +10,21 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.utils.text import normalize_newlines
 
 if TYPE_CHECKING:
     from django.core.files.uploadedfile import UploadedFile
 
 from core import widgets
 from core.models import (
+    BYLAWS_MAX_LENGTH,
+    SUGGESTION_NOTE_MAX_LENGTH,
     BookClub,
     BookClubConfiguration,
     BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
+    BookNote,
     User,
 )
 from core.utils import validate_image_file
@@ -257,6 +261,33 @@ class BookClubMetadataForm(forms.Form):
             msg = "Book club name cannot be empty."
             raise ValidationError(msg)
         return name
+
+
+class BookClubBylawsForm(forms.Form):
+    """Form for updating a book club's freeform bylaws."""
+
+    bylaws = forms.CharField(
+        required=False,
+        max_length=BYLAWS_MAX_LENGTH,
+        label="Bylaws",
+        error_messages={
+            "max_length": f"Bylaws cannot exceed {BYLAWS_MAX_LENGTH:,} characters.",
+        },
+        widget=forms.Textarea(
+            attrs={
+                "rows": 8,
+                "placeholder": "e.g. Finish the book before the meeting. No spoilers in the group chat.",
+            }
+        ),
+    )
+
+    def clean_bylaws(self) -> str:
+        """Normalize line endings so the saved text matches what members see.
+
+        Returns:
+            The bylaws with Unix line endings and no surrounding whitespace.
+        """
+        return normalize_newlines(self.cleaned_data["bylaws"]).strip()
 
 
 class BookClubPictureForm(forms.Form):
@@ -720,6 +751,23 @@ class PollOptionForm(forms.Form):
         ),
     )
 
+    note = forms.CharField(
+        max_length=SUGGESTION_NOTE_MAX_LENGTH,
+        required=False,
+        label="Why this book? (optional)",
+        error_messages={
+            "max_length": f"Keep your note to {SUGGESTION_NOTE_MAX_LENGTH} characters or fewer.",
+        },
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "maxlength": str(SUGGESTION_NOTE_MAX_LENGTH),
+                "placeholder": "A line or two on why you picked it",
+            }
+        ),
+        help_text=f"Voters see this next to your suggestion. Up to {SUGGESTION_NOTE_MAX_LENGTH} characters.",
+    )
+
     # Open Library metadata fields (hidden, populated by autocomplete)
     open_library_key = forms.CharField(max_length=50, required=False, widget=forms.HiddenInput())
     cover_id = forms.IntegerField(required=False, widget=forms.HiddenInput())
@@ -765,6 +813,24 @@ class PollOptionEditForm(forms.Form):
         widget=forms.URLInput(
             attrs={"placeholder": "Book URL (optional)", "class": "pg-input pg-input-sm pg-input-bordered w-full"}
         ),
+    )
+
+    note = forms.CharField(
+        max_length=SUGGESTION_NOTE_MAX_LENGTH,
+        required=False,
+        label="Why this book? (optional)",
+        error_messages={
+            "max_length": f"Keep your note to {SUGGESTION_NOTE_MAX_LENGTH} characters or fewer.",
+        },
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "maxlength": str(SUGGESTION_NOTE_MAX_LENGTH),
+                "placeholder": "A line or two on why you picked it",
+                "class": "w-full",
+            }
+        ),
+        help_text=f"Voters see this next to your suggestion. Up to {SUGGESTION_NOTE_MAX_LENGTH} characters.",
     )
 
 
@@ -934,6 +1000,36 @@ class MeetingEditForm(MeetingForm):
     def clean_meeting_at(self) -> datetime:
         """Allow any valid datetime when editing."""
         return self.cleaned_data["meeting_at"]
+
+
+class BookNoteForm(forms.Form):
+    """A member's private notes on a club book. Blank text clears the notes."""
+
+    body = forms.CharField(
+        max_length=BookNote.MAX_LENGTH,
+        required=False,
+        strip=False,
+        label="My notes",
+        widget=forms.Textarea(
+            attrs={
+                "rows": 6,
+                "placeholder": "Things you want to bring up, questions, favorite lines...",
+            }
+        ),
+    )
+
+
+class MeetingPlaceRatingForm(forms.Form):
+    """Form for rating a past meeting's location with 1 to 5 whole stars."""
+
+    rating = forms.TypedChoiceField(
+        choices=[(stars, stars) for stars in range(1, 6)],
+        coerce=int,
+        error_messages={
+            "required": "Pick 1 to 5 stars.",
+            "invalid_choice": "Pick 1 to 5 stars.",
+        },
+    )
 
 
 class VoteForm(forms.Form):
@@ -1397,27 +1493,6 @@ class RateBookForm(forms.Form):
     )
 
 
-class CurrentBookStatusForm(forms.Form):
-    """Form for updating current book rating.
-
-    This form handles rating books. Users can set a rating value between 0.5 and 5.0.
-    """
-
-    rating = forms.DecimalField(
-        max_digits=2,
-        decimal_places=1,
-        min_value=0.5,
-        max_value=5.0,
-        required=False,
-        error_messages={
-            "min_value": "Rating must be at least 0.5.",
-            "max_value": "Rating cannot exceed 5.0.",
-            "invalid": "Please enter a valid rating (e.g., 3.5).",
-        },
-        widget=widgets.StarRatingWidget(),
-    )
-
-
 class TenPointRateBookForm(forms.Form):
     """Form for rating a book on a scale of 0 to 10.
 
@@ -1433,27 +1508,6 @@ class TenPointRateBookForm(forms.Form):
         required=True,
         error_messages={
             "required": "Rating is required.",
-            "min_value": "Rating must be at least 0.",
-            "max_value": "Rating cannot exceed 10.",
-            "invalid": "Please enter a valid rating (e.g., 7.5).",
-        },
-        widget=widgets.NumericRatingWidget(),
-    )
-
-
-class TenPointCurrentBookStatusForm(forms.Form):
-    """Form for updating current book rating on a 0-10 scale.
-
-    This form handles rating books. Users can set a rating value between 0 and 10.
-    """
-
-    rating = forms.DecimalField(
-        max_digits=3,
-        decimal_places=1,
-        min_value=0,
-        max_value=10.0,
-        required=False,
-        error_messages={
             "min_value": "Rating must be at least 0.",
             "max_value": "Rating cannot exceed 10.",
             "invalid": "Please enter a valid rating (e.g., 7.5).",
@@ -1490,20 +1544,6 @@ def get_rating_form_class(rating_scale_type: str) -> type[forms.Form]:
     if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT:
         return TenPointRateBookForm
     return RateBookForm
-
-
-def get_current_book_status_form_class(rating_scale_type: str) -> type[forms.Form]:
-    """Return appropriate current book status form class based on scale type.
-
-    Args:
-        rating_scale_type: The rating scale type from BookClubConfiguration.
-
-    Returns:
-        The appropriate form class for the rating scale.
-    """
-    if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT:
-        return TenPointCurrentBookStatusForm
-    return CurrentBookStatusForm
 
 
 class UserProfileForm(forms.Form):
@@ -1677,6 +1717,12 @@ class VotingPollsConfigForm(forms.Form):
         label="Restrict suggesting for bad standing members",
         widget=forms.CheckboxInput(attrs={}),
         help_text="Prevent members in bad standing from suggesting books for book polls",
+    )
+    allow_suggestion_notes = forms.BooleanField(
+        required=False,
+        label="Let suggesters add a note",
+        widget=forms.CheckboxInput(attrs={}),
+        help_text="Members can add a short note on why they picked a book. Voters see it on the poll.",
     )
     suggestor_permission_type = forms.ChoiceField(
         choices=BookClubConfiguration.SuggesterPermissionType.choices,

@@ -28,6 +28,8 @@ All development commands use mise as the task runner:
 - `mise run fix` - Auto-fix linting issues
 - `mise run check` - Run all checks (ruff + pyright)
 - `mise run test` - Run all tests
+- `mise run bump:patch|minor|major` - Bump the version and commit. Pushing that commit to
+  `main` releases to production; no tag push needed. See `docs/releasing.md`
 
 ## Architecture Patterns
 
@@ -350,6 +352,7 @@ Operational docs live in `docs/`:
 
 | Doc | When to read it |
 |-----|-----------------|
+| `releasing.md` | **Shipping a release.** A version bump pushed to `main` tags and deploys on its own; pushing a tag by hand still works |
 | `deploy-troubleshooting.md` | **A deploy failed.** Start here - triage runbook, decision table, and incident log |
 | `prod-database-access.md` | **Cannot reach prod Postgres / prod SSH times out.** Access chain, SSH tunnel for TablePlus, why 5432 stays closed |
 | `incidents/` | **Historical write-ups, one file per incident.** Read `incidents/README.md` for the index. History, not triage - start from a runbook above when something is broken now |

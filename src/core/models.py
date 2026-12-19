@@ -42,6 +42,9 @@ if TYPE_CHECKING:
 # Maximum number of recent activities to display
 MAX_RECENT_ACTIVITIES = 5
 
+# Longest note a member can add when suggesting a book for a poll
+SUGGESTION_NOTE_MAX_LENGTH = 280
+
 
 def management_action_token() -> str:
     """Preserve the token default referenced by historical migration 0076."""
@@ -284,6 +287,9 @@ class BookClubManager(models.Manager["BookClub"]):
         return book_club
 
 
+BYLAWS_MAX_LENGTH = 10_000
+
+
 class BookClub(TimestampedModel):
     """Book club model."""
 
@@ -316,6 +322,12 @@ class BookClub(TimestampedModel):
         blank=True,
         null=True,
         help_text="Book club picture (max 10MB upload, all image formats accepted)",
+    )
+    bylaws = models.TextField(
+        blank=True,
+        default="",
+        max_length=BYLAWS_MAX_LENGTH,
+        help_text="Freeform club rules written by admins and shown to members on the Overview tab",
     )
 
     objects = BookClubManager()
@@ -675,6 +687,70 @@ class BookClub(TimestampedModel):
             book=book,
             closed_at__gte=grace_cutoff,
         ).exists()
+
+    def get_book_suggestion_history(self, book: Book) -> list[dict[str, Any]]:
+        """List every time this club suggested or picked a book, newest first.
+
+        Covers each poll the book appeared in (who suggested it, when, and whether
+        that poll picked it) and each time it was made the current book without a poll.
+
+        Args:
+            book: The book to look up.
+
+        Returns:
+            A list of dicts with keys:
+                - poll: The BookClubPoll, or None for a pick made without a poll
+                - suggested_by: The User who suggested it, or None if unknown
+                - suggested_at: When it was suggested (or set, for a pick without a poll)
+                - picked: True if this poll (or manual pick) made it the club's book
+                - status: "picked", "not_picked", "open" or "canceled"
+        """
+        picked_poll_ids = set(
+            self.current_book_history.filter(book=book, set_from_poll__isnull=False).values_list(
+                "set_from_poll_id", flat=True
+            )
+        )
+        entries: list[dict[str, Any]] = []
+        options = BookClubPollOption.objects.filter(poll__book_club=self, book=book).select_related(
+            "poll", "added_by_user"
+        )
+        for option in options:
+            poll = option.poll
+            picked = poll.id in picked_poll_ids
+            if picked:
+                status = "picked"
+            elif poll.status == BookClubPoll.Status.CANCELLED:
+                status = "canceled"
+            elif not poll.is_closed():
+                status = "open"
+            else:
+                status = "not_picked"
+            entries.append(
+                {
+                    "poll": poll,
+                    "suggested_by": option.added_by_user,
+                    "suggested_at": option.created_at,
+                    "picked": picked,
+                    "status": status,
+                    "sort_at": poll.poll_closes_at,
+                }
+            )
+        manual_picks = self.current_book_history.filter(book=book, set_from_poll__isnull=True).select_related(
+            "suggested_by_user"
+        )
+        entries.extend(
+            {
+                "poll": None,
+                "suggested_by": history.suggested_by_user,
+                "suggested_at": history.set_at,
+                "picked": True,
+                "status": "picked",
+                "sort_at": history.set_at,
+            }
+            for history in manual_picks
+        )
+        entries.sort(key=lambda entry: entry["sort_at"], reverse=True)
+        return entries
 
     def can_rate_book_historically(self, book: Book, user: User) -> bool:
         """Check if a user can add a historical rating for a book the club already read.
@@ -1086,7 +1162,7 @@ class BookClub(TimestampedModel):
         Returns:
             Dictionary containing all template context variables
         """
-        from core.forms import CurrentBookProgressForm, get_current_book_status_form_class  # noqa: PLC0415
+        from core.forms import CurrentBookProgressForm, get_rating_form_class  # noqa: PLC0415
 
         book_club_with_config = BookClub.objects.with_configuration().with_current_book().get(id=self.id)
         members_data = self.get_members_data()
@@ -1209,9 +1285,10 @@ class BookClub(TimestampedModel):
             )
         else:
             user_rating_scale_type = rating_scale_type
-        form_class = get_current_book_status_form_class(user_rating_scale_type)
+        form_class = get_rating_form_class(user_rating_scale_type)
         initial_rating = user_rating.rating if user_rating else None
-        rate_form = form_class(initial={"rating": initial_rating})
+        # The card saves on tap and has its own Clear, so leave the browser's required check off.
+        rate_form = form_class(initial={"rating": initial_rating}, use_required_attribute=False)
         progress_form = CurrentBookProgressForm(initial={"progress": user_progress})
 
         # Get reading history with ratings
@@ -1672,11 +1749,77 @@ class BookClub(TimestampedModel):
 
         return {"rating_max": rating_max, "suggesters": suggesters}
 
-    def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912, PLR0915
+    def has_promised_current_book(self, user: User) -> bool:
+        """Check if a user has promised to finish this club's current book.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the club has a current book and the user promised to finish it.
+        """
+        if not self.current_book:
+            return False
+        return CurrentBookPromise.objects.filter(book_club=self, book=self.current_book, user=user).exists()
+
+    def can_user_vote_with_promise(self, user: User) -> bool:
+        """Check if a promise to finish the current book is what stands between a user and voting.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user can't vote now but could after promising to finish the current book.
+        """
+        if not self.current_book or self.can_user_vote(user)[0]:
+            return False
+        return self.can_user_vote(user, assume_promise=True)[0]
+
+    def get_promise_backing_vote(self, user: User) -> CurrentBookPromise | None:
+        """Get the promise a user's eligibility to vote rests on, if any.
+
+        Args:
+            user: The member about to vote.
+
+        Returns:
+            The user's promise to finish the current book when they could not vote without it, else None.
+        """
+        if not self.current_book or self.can_user_vote(user, ignore_promise=True)[0]:
+            return None
+        return CurrentBookPromise.objects.filter(book_club=self, book=self.current_book, user=user).first()
+
+    def promise_to_finish_current_book(self, user: User) -> CurrentBookPromise:
+        """Record a user's promise to finish this club's current book.
+
+        Args:
+            user: The member making the promise.
+
+        Returns:
+            The promise, existing or new.
+
+        Raises:
+            ValueError: If the club has no current book.
+        """
+        if not self.current_book:
+            msg = "This book club has no current book to promise to finish."
+            raise ValueError(msg)
+        promise, _ = CurrentBookPromise.objects.get_or_create(book_club=self, book=self.current_book, user=user)
+        return promise
+
+    def can_user_vote(  # noqa: C901, PLR0911, PLR0912, PLR0915
+        self, user: User, *, assume_promise: bool = False, ignore_promise: bool = False
+    ) -> tuple[bool, str]:
         """Check if a user is eligible to vote based on voting permission configuration.
+
+        A promise to finish the current book (see CurrentBookPromise) stands in for a rating of the
+        current book wherever the rules require one. It never changes any other rule.
 
         Args:
             user: The user to check voting eligibility for.
+            assume_promise: Treat the user as having promised to finish the current book. Used to ask
+                "would a promise let this member vote?" before they have made one.
+            ignore_promise: Leave out any promise the user made. Used to ask "does this member's vote
+                rest on their promise?".
 
         Returns:
             Tuple of (can_vote, reason) where can_vote is True if eligible,
@@ -1705,18 +1848,21 @@ class BookClub(TimestampedModel):
         if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.FREE:
             return (True, "")
 
+        def promised() -> bool:
+            return assume_promise or (not ignore_promise and self.has_promised_current_book(user))
+
         # Must have rated current book
         if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK:
             if not self.current_book:
                 # No current book set, allow voting
                 return (True, "")
 
-            # Check if user has rated the current book (indicating they've read it)
+            # Check if user has rated the current book (indicating they've read it), or promised to finish it
             has_rated = BookClubRating.objects.filter(
                 book_club=self, book=self.current_book, rated_by_user=user
             ).exists()
 
-            if has_rated:
+            if has_rated or promised():
                 return (True, "")
             return (
                 False,
@@ -1784,8 +1930,10 @@ class BookClub(TimestampedModel):
             has_rated_current = BookClubRating.objects.filter(
                 book_club=self, book=self.current_book, rated_by_user=user
             ).exists()
+            # A promise to finish the current book stands in for its rating, here and in the count below
+            promised_current = not has_rated_current and promised()
 
-            if not has_rated_current:
+            if not has_rated_current and not promised_current:
                 return (False, f"You must rate '{self.current_book.title}' before voting.")
 
             # Second check: Must have rated X of Y most recent books (including current)
@@ -1810,6 +1958,8 @@ class BookClub(TimestampedModel):
             books_rated = BookClubRating.objects.filter(
                 book_club=self, book_id__in=book_ids, rated_by_user=user, is_historical=False
             ).count()
+            if promised_current:
+                books_rated += 1
 
             if books_rated >= required_books:
                 return (True, "")
@@ -3019,6 +3169,10 @@ class BookClubConfiguration(TimestampedModel):
         default=30,
         validators=[MinValueValidator(1)],
         help_text="Maximum number of dates that can be selected in meeting proposals",
+    )
+    allow_suggestion_notes = models.BooleanField(
+        default=False,
+        help_text="Let members add a short note on why they suggested a book, shown to voters on the poll",
     )
     show_ratings_before_closed = models.BooleanField(
         default=False,
@@ -4348,6 +4502,31 @@ class BookClubPoll(TimestampedModel):
         """
         return self.votes.filter(user=user).exists()
 
+    def get_promised_votes(self) -> list[PromisedVote]:
+        """Get the votes in this poll that rest on a promise to finish the current book.
+
+        Shown to the club so members can check that people who voted on a promise go on to rate the book.
+
+        Returns:
+            One entry per such vote, oldest first, saying whether the member has since rated the book.
+        """
+        votes = list(
+            self.votes.filter(promise__isnull=False).select_related("user", "promise__book").order_by("created_at")
+        )
+        rated = set(
+            BookClubRating.objects.filter(
+                book_club=self.book_club,
+                rated_by_user__in=[vote.user for vote in votes],
+                book__in=[vote.promise.book for vote in votes if vote.promise],
+                rating__isnull=False,
+            ).values_list("rated_by_user_id", "book_id")
+        )
+        return [
+            PromisedVote(user=vote.user, book=vote.promise.book, kept=(vote.user.id, vote.promise.book.id) in rated)
+            for vote in votes
+            if vote.promise
+        ]
+
     def get_user_vote(self, user: User) -> BookClubPollVote | None:
         """Get the user's vote for this poll.
 
@@ -4846,7 +5025,7 @@ class BookClubPoll(TimestampedModel):
 
         return points, rank_breakdown
 
-    def select_random_suggesters(self, selected_by: User) -> list[User]:
+    def select_random_suggesters(self, selected_by: User, exclude_ids: Iterable[str] = ()) -> list[User]:
         """Randomly select members to suggest books for this poll (PICK_X type).
 
         Selects X random members from eligible members (in-cycle if cycles enabled, else all members)
@@ -4855,6 +5034,7 @@ class BookClubPoll(TimestampedModel):
 
         Args:
             selected_by: The admin or manager user performing the selection.
+            exclude_ids: IDs of eligible members the admin took out of this draw.
 
         Returns:
             List of selected users.
@@ -4905,6 +5085,10 @@ class BookClubPoll(TimestampedModel):
         # Filter based on reading requirements if configured
         if config.suggestor_permission_type != BookClubConfiguration.SuggesterPermissionType.FREE:
             eligible_members = [user for user in eligible_members if self.book_club.can_user_suggest(user)[0]]
+
+        # Leave out members the admin took out of this draw
+        excluded = {str(member_id) for member_id in exclude_ids}
+        eligible_members = [user for user in eligible_members if str(user.id) not in excluded]
 
         # Select members: if we have enough, randomly select X; otherwise, select all
         num_to_select = min(len(eligible_members), config.poll_suggestor_x)
@@ -5116,6 +5300,12 @@ class BookClubPollOption(models.Model):
         related_name="poll_options_added",
         help_text="User who added this poll option",
     )
+    note = models.CharField(
+        max_length=SUGGESTION_NOTE_MAX_LENGTH,
+        blank=True,
+        default="",
+        help_text="Short note from the suggester on why they picked this book (shown only when the club allows notes)",
+    )
 
     class Meta:
         """Meta options."""
@@ -5196,8 +5386,8 @@ class BookClubPollVoteManager(models.Manager["BookClubPollVote"]):
             # Delete existing vote if it exists
             self.filter(poll=poll, user=user).delete()
 
-            # Create new vote
-            vote = self.create(poll=poll, user=user)
+            # Create new vote, marked when it rests on a promise to finish the current book
+            vote = self.create(poll=poll, user=user, promise=poll.book_club.get_promise_backing_vote(user))
 
             # Create vote options with ranks
             vote_options = [
@@ -5226,6 +5416,14 @@ class BookClubPollVote(models.Model):
         User,
         on_delete=models.CASCADE,
         related_name="poll_votes",
+    )
+    promise = models.ForeignKey(
+        "CurrentBookPromise",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="votes",
+        help_text="Set when the member could only vote because they promised to finish the current book",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -5379,6 +5577,256 @@ class Meeting(models.Model):
             "office365": generator.generate_link(event, "office365"),
             "yahoo": generator.generate_link(event, "yahoo"),
         }
+
+    def rsvps_by_response(self) -> dict[str, list[MeetingRSVP]]:
+        """Group this meeting's RSVPs by response, ordered by username.
+
+        Uses prefetched ``rsvps`` (with users) when available.
+
+        Returns:
+            Dict with keys "going", "maybe" and "not_going", each a list of RSVPs.
+        """
+        grouped: dict[str, list[MeetingRSVP]] = {choice: [] for choice in MeetingRSVP.Response.values}
+        for rsvp in sorted(self.rsvps.all(), key=lambda r: r.user.username.lower()):
+            grouped[rsvp.response].append(rsvp)
+        return grouped
+
+    def rsvp_for(self, user: User) -> MeetingRSVP | None:
+        """Return the given user's RSVP for this meeting, if any.
+
+        Uses prefetched ``rsvps`` when available.
+
+        Returns:
+            The user's RSVP, or None if they haven't answered.
+        """
+        return next((rsvp for rsvp in self.rsvps.all() if rsvp.user_id == user.pk), None)
+
+    @property
+    def is_past(self) -> bool:
+        """Whether the meeting time has already passed."""
+        return self.meeting_at < timezone.now()
+
+    @property
+    def can_rate_place(self) -> bool:
+        """Whether members can rate this meeting's location: it has one and the meeting has happened."""
+        return bool(self.meeting_location.strip()) and self.is_past
+
+
+class RatedPlace(NamedTuple):
+    """A meeting location a member has rated, summed up across every meeting held there."""
+
+    name: str
+    average_rating: float
+    rating_count: int
+
+
+def _place_key(location: str) -> str:
+    """Group locations typed with different spacing or capitals as one place."""
+    return " ".join(location.split()).casefold()
+
+
+class MeetingPlaceRatingManager(models.Manager["MeetingPlaceRating"]):
+    """Custom manager for MeetingPlaceRating."""
+
+    def ratings_by_meeting(self, user: User, meetings: Iterable[Meeting]) -> dict[UUID, int]:
+        """Map each meeting's id to the user's rating of its location, for meetings they rated.
+
+        Args:
+            user: The member whose ratings to read.
+            meetings: Meetings to look up.
+
+        Returns:
+            Dict of meeting id to rating (1-5).
+        """
+        return dict(
+            self.filter(user=user, meeting__in=list(meetings)).values_list("meeting_id", "rating"),
+        )
+
+    def places_for_user(self, user: User, book_club: BookClub) -> list[RatedPlace]:
+        """Summarize the places a user has rated in a club, best first.
+
+        Ratings for meetings at the same location are averaged. Locations match ignoring
+        capitals and extra spaces, and the place shows under its most recent spelling.
+
+        Args:
+            user: The member whose ratings to summarize.
+            book_club: The club whose meetings to include.
+
+        Returns:
+            Rated places sorted by average rating (highest first), then name.
+        """
+        ratings = (
+            self.filter(user=user, meeting__book_club=book_club)
+            .select_related("meeting")
+            .order_by("-meeting__meeting_at")
+        )
+        grouped: dict[str, list[MeetingPlaceRating]] = defaultdict(list)
+        for rating in ratings:
+            location = rating.meeting.meeting_location.strip()
+            if location:
+                grouped[_place_key(location)].append(rating)
+
+        places = [
+            RatedPlace(
+                name=" ".join(group[0].meeting.meeting_location.split()),
+                average_rating=round(sum(r.rating for r in group) / len(group), 1),
+                rating_count=len(group),
+            )
+            for group in grouped.values()
+        ]
+        return sorted(places, key=lambda place: (-place.average_rating, place.name.casefold()))
+
+
+class MeetingPlaceRating(TimestampedModel):
+    """A member's 1-5 star rating of where a past meeting was held."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    meeting = models.ForeignKey(
+        Meeting,
+        on_delete=models.CASCADE,
+        related_name="place_ratings",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="meeting_place_ratings",
+    )
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        help_text="How much the member liked the meeting's location, 1-5 stars",
+    )
+
+    objects = MeetingPlaceRatingManager()
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["meeting", "user"], name="unique_meeting_place_rating_per_user"),
+            models.CheckConstraint(
+                condition=Q(rating__gte=1) & Q(rating__lte=5),
+                name="meeting_place_rating_between_1_and_5",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user} rated {self.meeting.meeting_location} {self.rating}/5"
+
+
+class BookNoteQuerySet(models.QuerySet):
+    """Custom QuerySet for BookNote.
+
+    Notes are private. Every read should go through ``for_user`` so that a query can only
+    ever return the requesting member's own notes.
+    """
+
+    def for_user(self, user: User) -> Self:
+        """Filter to notes written by one user.
+
+        Args:
+            user: The member whose notes to return.
+
+        Returns:
+            Queryset of that user's notes only.
+        """
+        return self.filter(user=user)
+
+
+class BookNoteManager(models.Manager["BookNote"]):
+    """Custom manager for BookNote."""
+
+    def get_queryset(self) -> BookNoteQuerySet:
+        """Return custom QuerySet."""
+        return BookNoteQuerySet(self.model, using=self._db)
+
+    def for_user(self, user: User) -> BookNoteQuerySet:
+        """Get queryset of one user's notes.
+
+        Args:
+            user: The member whose notes to return.
+
+        Returns:
+            Queryset of that user's notes only.
+        """
+        return self.get_queryset().for_user(user)
+
+    def note_for(self, book_club: BookClub, book: Book, user: User) -> BookNote | None:
+        """Return a member's own note on a club book, if they have one.
+
+        Args:
+            book_club: The club the book is read in.
+            book: The book the note is about.
+            user: The member who wrote it.
+
+        Returns:
+            The member's note, or None.
+        """
+        return self.for_user(user).filter(book_club=book_club, book=book).first()
+
+    def save_for(self, book_club: BookClub, book: Book, user: User, body: str) -> BookNote | None:
+        """Create, update, or clear a member's own note on a club book.
+
+        Blank text deletes the note so an emptied notes box leaves nothing behind.
+
+        Args:
+            book_club: The club the book is read in.
+            book: The book the note is about.
+            user: The member writing it.
+            body: The note text.
+
+        Returns:
+            The saved note, or None when the text was blank and the note was cleared.
+        """
+        if not body.strip():
+            self.for_user(user).filter(book_club=book_club, book=book).delete()
+            return None
+        note, _ = self.update_or_create(book_club=book_club, book=book, user=user, defaults={"body": body})
+        return note
+
+
+class BookNote(TimestampedModel):
+    """A member's private notes on a club book, such as things they want to bring up at the meeting.
+
+    Notes live on the book rather than a meeting because members often finish the book before a
+    meeting is scheduled. Meetings reach the note through their book.
+
+    Only the member who wrote a note can ever see it. It is deliberately not registered in
+    the Django admin, not exposed through MCP tools, and not shown to club admins.
+    """
+
+    MAX_LENGTH = 5000
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        BookClub,
+        on_delete=models.CASCADE,
+        related_name="private_book_notes",
+    )
+    book = models.ForeignKey(
+        Book,
+        on_delete=models.CASCADE,
+        related_name="private_notes",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="book_notes",
+    )
+    body = models.TextField(max_length=MAX_LENGTH)
+
+    objects = BookNoteManager()
+
+    class Meta(TimestampedModel.Meta):
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["book_club", "book", "user"], name="unique_book_note_per_member"),
+        ]
+
+    def __str__(self) -> str:
+        """Return a string that never includes the note text."""
+        return f"Private note {self.pk}"
 
 
 class MeetingProposalQuerySet(models.QuerySet):
@@ -5764,6 +6212,80 @@ class MeetingAvailability(models.Model):
         return f"{self.user.username} - {self.get_availability_level_display()} at {self.datetime}"
 
 
+class MeetingRSVPManager(models.Manager["MeetingRSVP"]):
+    """Custom manager for MeetingRSVP."""
+
+    def set_response(self, meeting: Meeting, user: User, response: str) -> MeetingRSVP:
+        """Record a member's RSVP for a meeting, replacing any earlier answer.
+
+        Args:
+            meeting: The meeting being answered.
+            user: The member answering.
+            response: One of MeetingRSVP.Response values.
+
+        Returns:
+            The saved RSVP.
+
+        Raises:
+            ValueError: If response is not a valid choice.
+        """
+        if response not in MeetingRSVP.Response.values:
+            msg = f"Invalid RSVP response: {response}"
+            raise ValueError(msg)
+        rsvp, _ = self.update_or_create(meeting=meeting, user=user, defaults={"response": response})
+        return rsvp
+
+
+class MeetingRSVP(TimestampedModel):
+    """A member's answer to whether they will come to a meeting."""
+
+    class Response(models.TextChoices):
+        """RSVP response choices."""
+
+        GOING = "going", "Going"
+        MAYBE = "maybe", "Maybe"
+        NOT_GOING = "not_going", "Can't go"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    meeting = models.ForeignKey(
+        Meeting,
+        on_delete=models.CASCADE,
+        related_name="rsvps",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="meeting_rsvps",
+    )
+    response = models.CharField(max_length=20, choices=Response.choices)
+
+    objects = MeetingRSVPManager()
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["meeting", "user"], name="unique_meeting_rsvp_per_user"),
+        ]
+        verbose_name = "Meeting RSVP"
+        verbose_name_plural = "Meeting RSVPs"
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username} - {self.get_response_display()} for {self.meeting}"
+
+
+class PromisedVote(NamedTuple):
+    """A poll vote cast on a promise to finish the club's current book.
+
+    kept is True once the member has rated that book.
+    """
+
+    user: User
+    book: Book
+    kept: bool
+
+
 class SharedRead(NamedTuple):
     """A book two members both rated in a club they share.
 
@@ -6098,6 +6620,42 @@ class BookClubRating(models.Model):
             if is_ten_point and (self.rating < self.TEN_POINT_MIN or self.rating > self.TEN_POINT_MAX):
                 msg = "Rating must be between 0 and 10 for 10-point scale."
                 raise ValidationError({"rating": msg})
+
+
+class CurrentBookPromise(models.Model):
+    """A member's promise to finish a club's current book.
+
+    Clubs can require members to rate the current book before voting. Polls held before the
+    meeting would lock out everyone still reading, so a member can promise to finish the book
+    instead. The promise counts as a rating of that book for voting eligibility only, and only
+    while the book is current. It never counts as a rating anywhere else.
+    """
+
+    book_club = models.ForeignKey(
+        "BookClub",
+        on_delete=models.CASCADE,
+        related_name="current_book_promises",
+    )
+    book = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="finish_promises",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="current_book_promises",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        """Meta options."""
+
+        unique_together: ClassVar = [["book_club", "book", "user"]]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username} promised to finish {self.book.title} ({self.book_club.name})"
 
 
 class RemoveRankingResult(NamedTuple):
