@@ -22,10 +22,6 @@
             {% endif %}
         </div>
     </div>
-    {# Votes cast on a promise come first in closed results, so nobody misses them on a phone #}
-    {% if is_closed and promised_votes and not poll.is_canceled %}
-        {% include "core/partials/promised_votes.html" with callout=True %}
-    {% endif %}
     {# Poll Closed - Show Winner #}
     {% if is_closed and not poll.is_canceled %}
         <div class="flex flex-col gap-3">
@@ -76,6 +72,10 @@
                     <span>No votes were cast in this book poll</span>
                 </div>
             {% endif %}
+            {# One line right under the winner, so votes cast on a promise are on the first screen of a phone #}
+            {% if promised_votes %}
+                {% include "core/partials/promised_votes.html" with summary=True %}
+            {% endif %}
             {# Admin Controls - Set Current Book and Promote Suggester #}
             {% if can_manage and winner %}
                 {% if not poll.is_canceled %}
@@ -114,11 +114,10 @@
             <div class="flex flex-col gap-3">
                 <div class="flex flex-wrap gap-2 justify-between items-center">
                     <div class="pg-screen-section-heading"><h2 class="heading-section">All Results</h2></div>
-                    <div class="flex flex-wrap gap-1.5">
-                        <span class="pg-badge pg-badge-neutral">{{ poll.get_voting_type_display }}</span>
-                        <span class="pg-badge pg-badge-info">Closed</span>
-                        <span class="pg-badge pg-badge-neutral">{{ total_votes }} vote{{ total_votes|pluralize }}</span>
-                    </div>
+                    <p class="text-sm text-muted">
+                        {{ total_votes }} vote{{ total_votes|pluralize }}
+                        {% if poll.voting_type == "ranked_choice" %}&middot; ranked choice{% endif %}
+                    </p>
                 </div>
                 {# Results Table #}
                 <div class="overflow-x-auto">
@@ -139,12 +138,11 @@
                         <tbody>
                             {% for stat in option_stats %}
                                 {# Main row #}
-                                <tr class="{% if stat.is_winner %}bg-success/10{% endif %}">
+                                <tr>
                                     <td>
                                         <div class="flex gap-3 items-center">
                                             <c-book-cover :book="stat.option.book" size="small" />
                                             <div>
-                                                {% if stat.is_winner %}<i class="fa-solid fa-trophy fa-lg text-success"></i>{% endif %}
                                                 <div class="font-semibold">{{ stat.option.book.title }}</div>
                                                 {% if stat.option.book.author %}<div class="text-sm text-muted">by {{ stat.option.book.author }}</div>{% endif %}
                                             </div>
@@ -242,20 +240,22 @@
                         </tbody>
                     </table>
                 </div>
-                {# Ranked-choice explanation #}
+                {# Ranked-choice explanation, behind a tap #}
                 {% if poll.voting_type == "ranked_choice" %}
-                    <div class="pg-alert pg-alert-info">
-                        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                        <div>
-                            <span class="font-semibold">About Ranked-Choice Voting</span>
-                            <p class="text-sm">
-                                This book poll used instant-runoff voting. The winner was determined by counting first-choice votes, eliminating the option with the fewest votes, and transferring those votes to the next choice on each ballot. This process repeated until one option had a majority. The table shows the final vote distribution across all ranks.
-                            </p>
-                        </div>
-                    </div>
+                    <details id="ranked-choice-explainer" class="group">
+                        <summary class="flex gap-2 items-center w-fit text-sm font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                            <i class="opacity-70 fa-solid fa-circle-question" aria-hidden="true"></i>
+                            How was this decided?
+                            <i class="opacity-50 transition-transform fa-solid fa-chevron-down fa-xs group-open:rotate-180"
+                               aria-hidden="true"></i>
+                        </summary>
+                        <p class="mt-2 text-sm text-muted">
+                            This book poll used instant-runoff voting. The winner was determined by counting first-choice votes, eliminating the option with the fewest votes, and transferring those votes to the next choice on each ballot. This process repeated until one option had a majority. The table shows the final vote distribution across all ranks.
+                        </p>
+                    </details>
                 {% endif %}
-                {# Interactive RCV Visualization #}
-                {% if rcv_rounds_data and rcv_rounds_data.total_rounds >= 1 %}
+                {# Interactive RCV Visualization: only when there is more than one step to show, or a tie-break to explain #}
+                {% if rcv_rounds_data and rcv_rounds_data.total_rounds > 1 or rcv_rounds_data and rcv_rounds_data.rounds.0.is_tie_break %}
                     <div class="flex flex-col gap-3"
                          data-signals="{rcvExpanded: true, currentRound: {{ rcv_rounds_data.total_rounds }}}">
                         {# Expandable Header #}
@@ -265,7 +265,7 @@
                             <div class="flex gap-2 items-center">
                                 <i class="fa-solid fa-chart-line fa-lg text-primary"></i>
                                 <span class="font-semibold">Step Through the Voting Process</span>
-                                <span class="pg-badge pg-badge-neutral pg-badge-sm shrink-0">{{ rcv_rounds_data.total_rounds }} rounds</span>
+                                <span class="pg-badge pg-badge-neutral pg-badge-sm shrink-0">{{ rcv_rounds_data.total_rounds }} round{{ rcv_rounds_data.total_rounds|pluralize }}</span>
                             </div>
                             <i class="transition-transform duration-200 fa-solid fa-chevron-down"
                                data-class="{'fa-chevron-down': !$rcvExpanded, 'fa-chevron-up': $rcvExpanded, 'rotate-180': $rcvExpanded}"></i>
@@ -727,8 +727,8 @@
             </div>
         {% endif %}
     {% endif %}
-    {# Votes cast on a promise to finish the current book, so members can check them #}
-    {% if promised_votes and not poll.is_canceled and not is_closed %}
+    {# Votes cast on a promise to finish the current book, so members can check them (closed results also say it in one line under the winner) #}
+    {% if promised_votes and not poll.is_canceled %}
         {% include "core/partials/promised_votes.html" %}
     {% endif %}
 {% endblock content %}

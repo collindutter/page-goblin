@@ -1,47 +1,42 @@
 {% comment %}
 Votes cast on a promise to finish the club's current book, listed for every member so they can check
 that each promise was kept. Shows who voted on a promise, never how they voted.
-With callout=True it opens with a warning box, for the top of closed poll results.
+With summary=True it renders one line instead, for right under the winner of closed poll results.
 {% endcomment %}
-<div class="flex flex-col gap-3" id="promised-votes">
-    {% if callout %}
-        {# Closed results open with this, so a vote on a promise is never buried below the table #}
-        <div class="pg-alert pg-alert-warning" role="status">
-            <i class="fa-solid fa-handshake fa-xl shrink-0" aria-hidden="true"></i>
-            <div>
-                <h2 class="font-semibold">
-                    {{ promised_votes|length }} vote{{ promised_votes|length|pluralize }} cast on a promise
-                </h2>
-                <p class="text-sm">
-                    {% if promised_votes|length == 1 %}
-                        This member hadn't rated the current book when they voted, so they promised to finish it.
-                    {% else %}
-                        These members hadn't rated the current book when they voted, so they promised to finish it.
-                    {% endif %}
-                </p>
-            </div>
-        </div>
-    {% else %}
+{% if summary %}
+    {# Closed results say this right under the winner, so a vote on a promise is never buried below the table #}
+    <p class="flex gap-2 items-baseline text-sm" id="promised-votes-summary" role="status">
+        <i class="fa-solid fa-handshake text-warning shrink-0" aria-hidden="true"></i>
+        <span>
+            <span class="font-semibold">{{ promised_votes|length }} vote{{ promised_votes|length|pluralize }} rested on a promise:</span>
+            {% for promised in promised_votes %}
+                <c-user-link :user="promised.user" from_page="books" :club_id="book_club.id" />
+                ({% if promised.kept %}rated it{% else %}hasn't rated yet{% endif %}){% if not forloop.last %},{% endif %}
+            {% endfor %}
+        </span>
+    </p>
+{% else %}
+    <div class="flex flex-col gap-3" id="promised-votes">
         <h2 class="heading-section">Voted on a promise</h2>
         <p class="text-sm text-muted">
             These members hadn't rated the current book when they voted, so they promised to finish it.
         </p>
-    {% endif %}
-    <ul class="shadow pg-list bg-base-100 rounded-box">
-        {% for promised in promised_votes %}
-            <li class="pg-list-row">
-                <div class="flex gap-3 justify-between items-center pg-list-col-grow">
-                    <div class="flex flex-col">
-                        <c-user-link :user="promised.user" from_page="books" :club_id="book_club.id" class="font-semibold" />
-                        <span class="text-sm text-muted">Promised to finish {{ promised.book.title }}</span>
+        <ul class="shadow pg-list bg-base-100 rounded-box">
+            {% for promised in promised_votes %}
+                <li class="pg-list-row">
+                    <div class="flex gap-3 justify-between items-center pg-list-col-grow">
+                        <div class="flex flex-col">
+                            <c-user-link :user="promised.user" from_page="books" :club_id="book_club.id" class="font-semibold" />
+                            <span class="text-sm text-muted">Promised to finish {{ promised.book.title }}</span>
+                        </div>
+                        {% if promised.kept %}
+                            <span class="pg-badge pg-badge-success shrink-0"><i class="fa-solid fa-circle-check fa-sm"></i> Rated it</span>
+                        {% else %}
+                            <span class="pg-badge pg-badge-warning shrink-0"><i class="fa-solid fa-hourglass-half fa-sm"></i> Not rated yet</span>
+                        {% endif %}
                     </div>
-                    {% if promised.kept %}
-                        <span class="pg-badge pg-badge-success shrink-0"><i class="fa-solid fa-circle-check fa-sm"></i> Rated it</span>
-                    {% else %}
-                        <span class="pg-badge pg-badge-warning shrink-0"><i class="fa-solid fa-hourglass-half fa-sm"></i> Not rated yet</span>
-                    {% endif %}
-                </div>
-            </li>
-        {% endfor %}
-    </ul>
-</div>
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}
