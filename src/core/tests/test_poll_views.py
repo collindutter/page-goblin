@@ -10,10 +10,13 @@ from django.utils import timezone
 from guardian.shortcuts import assign_perm
 
 from core.models import (
+    Book,
     BookClub,
     BookClubConfiguration,
     BookClubMembership,
     BookClubPoll,
+    BookClubPollOption,
+    BookClubPollVote,
     User,
 )
 
@@ -89,6 +92,52 @@ class TestPollListView:
         url = reverse("poll_list", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
         assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+class TestPollHistoryRows:
+    """Poll history lists each closed poll as one compact row."""
+
+    def _closed_poll(self, book_club, user, title: str, *, vote: bool) -> BookClubPoll:
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.STANDARD,
+            poll_opens_at=timezone.now() - timedelta(days=3),
+            poll_closes_at=timezone.now() - timedelta(days=1),
+            title=title,
+        )
+        poll.status = BookClubPoll.Status.ACTIVE
+        poll.save(update_fields=["status"])
+        if vote:
+            book = Book.objects.create(title=f"{title} winner", author="Someone")
+            option = BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
+            BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks={option.id: 1})
+        poll.status = BookClubPoll.Status.CLOSED
+        poll.save(update_fields=["status"])
+        return poll
+
+    def test_row_shows_winner_date_and_vote_mark(self, client, user, book_club):
+        """A row shows the winner, the close date and a You voted mark, and links to the poll."""
+        poll = self._closed_poll(book_club, user, "Spring pick", vote=True)
+        client.force_login(user)
+        response = client.get(reverse("poll_list", kwargs={"book_club_id": book_club.id}))
+        content = response.content.decode()
+        assert content.count('data-testid="poll-history-row"') == 1
+        assert "Spring pick winner" in content
+        assert f"Closed {timezone.localtime(poll.poll_closes_at):%b} " in content
+        assert "You voted" in content
+        detail_url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        assert f'href="{detail_url}?from=history"' in content
+        assert "View Poll" not in content
+        assert "Voting Type" not in content
+
+    def test_row_without_votes_says_no_winner(self, client, other_user, other_membership, user, book_club):
+        """A poll nobody voted in reads No winner, and members who didn't vote see no mark."""
+        self._closed_poll(book_club, user, "Quiet pick", vote=False)
+        client.force_login(other_user)
+        content = client.get(reverse("poll_list", kwargs={"book_club_id": book_club.id})).content.decode()
+        assert "No winner" in content
+        assert "You voted" not in content
 
 
 @pytest.mark.smoke
