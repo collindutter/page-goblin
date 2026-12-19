@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block head_title %}{{ wrapped.year }} Wrapped - {{ book_club.name }} - PageGoblin.club{% endblock %}
+
+{% block content %}
+    {% with slides=wrapped.slides %}
+        {# PageGoblin Wrapped (#288). Slides scroll sideways with snap points, so swiping works with no script. #}
+        {# Datastar only tracks which slide is showing (to trigger the reveals) and moves on tap, arrow key or button. #}
+        <div class="pg-wrapped"
+             data-signals="{slide: 0, total: {{ slides|length }}}"
+             data-class="{'pg-wrapped-live': true}"
+             data-on:keydown__window="if (evt.key === 'ArrowRight' || evt.key === ' ') { evt.preventDefault(); document.getElementById('wrapped-track').scrollTo({left: Math.min($slide + 1, $total - 1) * document.getElementById('wrapped-track').clientWidth}) } else if (evt.key === 'ArrowLeft') { evt.preventDefault(); document.getElementById('wrapped-track').scrollTo({left: Math.max($slide - 1, 0) * document.getElementById('wrapped-track').clientWidth}) } else if (evt.key === 'Escape') { window.location.href = '{% url 'book_club_detail' book_club.id %}' }">
+            <div class="pg-wrapped-progress" aria-hidden="true">
+                {% for key in slides %}
+                    <span class="pg-wrapped-progress-bar"
+                          data-class="{'is-done': $slide > {{ forloop.counter0 }}, 'is-current': $slide == {{ forloop.counter0 }}}"></span>
+                {% endfor %}
+            </div>
+            <a href="{% url 'book_club_detail' book_club.id %}"
+               class="pg-wrapped-close"
+               aria-label="Close recap and go back to {{ book_club.name }}">
+                <i class="fa-solid fa-xmark fa-lg" aria-hidden="true"></i>
+            </a>
+            <div id="wrapped-track"
+                 class="pg-wrapped-track"
+                 role="region"
+                 aria-roledescription="carousel"
+                 aria-label="{{ book_club.name }} {{ wrapped.year }} Wrapped"
+                 data-on:scroll__debounce.80ms="$slide = Math.round(el.scrollLeft / el.clientWidth)"
+                 data-on:click="if (evt.target.closest('a, button')) return; const back = evt.clientX < el.clientWidth / 3; el.scrollTo({left: (back ? Math.max($slide - 1, 0) : Math.min($slide + 1, $total - 1)) * el.clientWidth})">
+                {% for key in slides %}
+                    {% with index=forloop.counter0 number=forloop.counter %}
+                        {% include "core/wrapped/_slide_"|add:key|add:".html" %}
+                    {% endwith %}
+                {% endfor %}
+            </div>
+            <div class="pg-wrapped-nav">
+                <button type="button"
+                        class="pg-wrapped-nav-btn"
+                        aria-label="Previous slide"
+                        data-attr="{disabled: $slide == 0}"
+                        data-on:click="document.getElementById('wrapped-track').scrollTo({left: Math.max($slide - 1, 0) * document.getElementById('wrapped-track').clientWidth})">
+                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                </button>
+                <span class="pg-wrapped-nav-count" aria-live="polite"><span data-text="$slide + 1">1</span> / {{ slides|length }}</span>
+                <button type="button"
+                        class="pg-wrapped-nav-btn"
+                        aria-label="Next slide"
+                        data-attr="{disabled: $slide == $total - 1}"
+                        data-on:click="document.getElementById('wrapped-track').scrollTo({left: Math.min($slide + 1, $total - 1) * document.getElementById('wrapped-track').clientWidth})">
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+    {% endwith %}
+{% endblock content %}

@@ -26,77 +26,7 @@
                         {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
                         <div>👤 Led by <c-user-link :user="meeting.in_charge_user" from_page="meetings" :club_id="book_club.id" /></div>
                     </div>
-                    {% with my_response=meeting.my_rsvp.response groups=meeting.rsvps_by_response %}
-                        <form method="post"
-                              action="{% url 'meeting_rsvp' book_club.id meeting.id %}"
-                              class="flex flex-col gap-2"
-                              data-rsvp-form>
-                            {% csrf_token %}
-                            <p class="text-sm font-semibold">Are you going?</p>
-                            <div class="flex flex-wrap gap-2">
-                                <button type="submit"
-                                        name="response"
-                                        value="going"
-                                        aria-pressed="{% if my_response == 'going' %}true{% else %}false{% endif %}"
-                                        class="pg-btn pg-btn-sm {% if my_response == 'going' %}pg-btn-primary{% else %}pg-btn-outline{% endif %}">
-                                    Going
-                                </button>
-                                <button type="submit"
-                                        name="response"
-                                        value="maybe"
-                                        aria-pressed="{% if my_response == 'maybe' %}true{% else %}false{% endif %}"
-                                        class="pg-btn pg-btn-sm {% if my_response == 'maybe' %}pg-btn-primary{% else %}pg-btn-outline{% endif %}">
-                                    Maybe
-                                </button>
-                                <button type="submit"
-                                        name="response"
-                                        value="not_going"
-                                        aria-pressed="{% if my_response == 'not_going' %}true{% else %}false{% endif %}"
-                                        class="pg-btn pg-btn-sm {% if my_response == 'not_going' %}pg-btn-primary{% else %}pg-btn-outline{% endif %}">
-                                    Can't go
-                                </button>
-                            </div>
-                            <div class="text-sm opacity-70" data-rsvp-summary>
-                                {% if groups.going or groups.maybe or groups.not_going %}
-                                    {% if groups.going %}
-                                        <div>
-                                            Going ({{ groups.going|length }}):
-                                            {% spaceless %}
-                                                {% for rsvp in groups.going %}
-                                                    <c-user-link :user="rsvp.user" from_page="meetings" :club_id="book_club.id" />
-                                                    {% if not forloop.last %}<span>, </span>{% endif %}
-                                                {% endfor %}
-                                            {% endspaceless %}
-                                        </div>
-                                    {% endif %}
-                                    {% if groups.maybe %}
-                                        <div>
-                                            Maybe ({{ groups.maybe|length }}):
-                                            {% spaceless %}
-                                                {% for rsvp in groups.maybe %}
-                                                    <c-user-link :user="rsvp.user" from_page="meetings" :club_id="book_club.id" />
-                                                    {% if not forloop.last %}<span>, </span>{% endif %}
-                                                {% endfor %}
-                                            {% endspaceless %}
-                                        </div>
-                                    {% endif %}
-                                    {% if groups.not_going %}
-                                        <div>
-                                            Can't go ({{ groups.not_going|length }}):
-                                            {% spaceless %}
-                                                {% for rsvp in groups.not_going %}
-                                                    <c-user-link :user="rsvp.user" from_page="meetings" :club_id="book_club.id" />
-                                                    {% if not forloop.last %}<span>, </span>{% endif %}
-                                                {% endfor %}
-                                            {% endspaceless %}
-                                        </div>
-                                    {% endif %}
-                                {% else %}
-                                    <div>No one has answered yet.</div>
-                                {% endif %}
-                            </div>
-                        </form>
-                    {% endwith %}
+                    {% include "core/meetings/_rsvp_form.html" with meeting=meeting book_club=book_club rsvp_from="" %}
                     <div class="justify-end pg-card-actions">
                         <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meetings"
                            class="pg-btn pg-btn-sm pg-btn-outline">
@@ -105,17 +35,22 @@
                         </a>
                         <c-calendar-menu :meeting="meeting" :book_club="book_club" />
                         <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meetings#my-notes"
-                           class="pg-btn pg-btn-sm pg-btn-outline">
-                            <i class="fa-solid fa-pen-to-square fa-lg"></i>
-                            My notes
+                           class="pg-btn pg-btn-sm pg-btn-outline"
+                           data-testid="meeting-notes-link">
+                            {% if meeting.book_id in noted_book_ids %}
+                                <i class="fa-solid fa-note-sticky fa-lg"></i>
+                                My notes
+                            {% else %}
+                                <i class="fa-solid fa-pen-to-square fa-lg"></i>
+                                Add notes
+                            {% endif %}
                         </a>
-                        {% if can_manage_meetings %}
-                            <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
-                               class="pg-btn pg-btn-sm pg-btn-outline"
-                               title="Manage Meeting">
-                                <i class="fa-solid fa-gear fa-lg"></i>
-                            </a>
-                        {% endif %}
+                        <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
+                           class="pg-btn pg-btn-sm pg-btn-outline"
+                           data-testid="meeting-details-link">
+                            <i class="fa-solid fa-circle-info fa-lg"></i>
+                            Details
+                        </a>
                     </div>
                 </div>
             </div>

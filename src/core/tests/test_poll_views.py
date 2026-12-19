@@ -1083,3 +1083,63 @@ class TestPollCreateViewEligibilityContext:
         # Should show "2 eligible members" (user and other_membership.user)
         assert "2 eligible members" in content
         assert other_membership.user.username in content
+
+
+class TestSelectSuggestersEligibilityBox:
+    """The Eligibility Criteria box lists the club's rules, or says everyone is eligible when there are none."""
+
+    @pytest.fixture
+    def pick_x_poll(self, db, book_club, user, book_club_config, other_membership):
+        """A PICK_X poll on a club with no eligibility rules."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        book_club_config.poll_suggestor_x = 1
+        book_club_config.rotation_enabled = False
+        book_club_config.restrict_suggesting_bad_standing = False
+        book_club_config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.FREE
+        book_club_config.save()
+        return BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=1),
+            title="Eligibility Poll",
+        )
+
+    @staticmethod
+    def _box_html(client, book_club, poll) -> str:
+        url = reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        content = client.get(url).content.decode()
+        start = content.index("Eligibility Criteria")
+        return content[start : content.index("</div>", start)]
+
+    def test_no_rules_says_everyone_is_eligible(self, client, user, book_club, pick_x_poll):
+        """With no rules set, the box says so instead of showing an empty list."""
+        client.force_login(user)
+        box = self._box_html(client, book_club, pick_x_poll)
+        assert "Every member of the club is eligible." in box
+        assert "must meet all of the following" not in box
+        assert "<ul" not in box
+
+    def test_rules_are_listed(self, client, user, book_club, book_club_config, pick_x_poll):
+        """Each rule the club has set shows as its own line."""
+        book_club_config.rotation_enabled = True
+        book_club_config.restrict_suggesting_bad_standing = True
+        book_club_config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
+        book_club_config.save()
+        client.force_login(user)
+        box = self._box_html(client, book_club, pick_x_poll)
+        assert "Members must meet all of the following to be eligible:" in box
+        assert "<li>Currently in rotation</li>" in box
+        assert "<li>Not in bad standing</li>" in box
+        assert "<li>Must have rated the current book</li>" in box
+        assert "Every member of the club is eligible." not in box
+
+    def test_suggester_eligibility_rules(self, book_club_config):
+        """The model lists only the rules that are switched on."""
+        book_club_config.rotation_enabled = False
+        book_club_config.restrict_suggesting_bad_standing = True
+        book_club_config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.FREE
+        assert book_club_config.suggester_eligibility_rules() == ["Not in bad standing"]
+        book_club_config.restrict_suggesting_bad_standing = False
+        assert book_club_config.suggester_eligibility_rules() == []

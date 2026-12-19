@@ -1,0 +1,18 @@
+{% with best=wrapped.best_suggester %}
+<section class="pg-wrapped-slide pg-wrapped-theme-coral" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
+    {% include "core/wrapped/_confetti.html" %}
+    <div class="pg-wrapped-slide-inner pg-wr-center">
+        <p class="pg-wr-kicker pg-wr-reveal">Best taste award</p>
+        <div class="pg-wr-trophy pg-wr-spin-in" style="--d: 1"><i class="fa-solid fa-trophy" aria-hidden="true"></i></div>
+        <h2 class="pg-wr-headline pg-wr-slam" style="--d: 2">{% if best.user == request.user %}You{% else %}{{ best.user.username }}{% endif %}</h2>
+        <p class="pg-wr-body pg-wr-reveal" style="--d: 4">{% if best.user == request.user %}Your{% else %}Their{% endif %} {{ best.books }} pick{{ best.books|pluralize }} averaged <strong>{{ best.average|floatformat:1 }}/{{ wrapped.rating_max }}</strong> with the club.</p>
+        {% if wrapped.suggesters|length > 1 %}
+            <ul class="pg-wr-picks pg-wr-reveal" style="--d: 5" aria-label="Books picked per member">
+                {% for suggester in wrapped.suggesters %}
+                    <li><span>{% if suggester.user == request.user %}You{% else %}{{ suggester.user.username }}{% endif %}</span><span>{{ suggester.books }} pick{{ suggester.books|pluralize }}</span></li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </div>
+</section>
+{% endwith %}

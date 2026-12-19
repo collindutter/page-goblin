@@ -1,4 +1,13 @@
 <div class="pg-overview-screen pg-section-stack">
+    {# PageGoblin Wrapped: shown in December and January once the club finished a book that year #}
+    {% if wrapped_year %}
+        <a href="{% url 'book_club_wrapped' book_club.id wrapped_year %}" class="pg-wrapped-banner">
+            <span class="pg-wrapped-banner-sparkles" aria-hidden="true"></span>
+            <span class="pg-wrapped-banner-kicker">PageGoblin Wrapped</span>
+            <span class="pg-wrapped-banner-title">Your club's {{ wrapped_year }} is in</span>
+            <span class="pg-wrapped-banner-cta">See the recap <i class="fa-solid fa-arrow-right fa-sm" aria-hidden="true"></i></span>
+        </a>
+    {% endif %}
     {# Current Book: rating and progress live in the card #}
     <section class="flex flex-col gap-3" aria-labelledby="current-book-heading">
         <h2 id="current-book-heading" class="heading-subsection">Current Book</h2>
@@ -135,6 +144,20 @@
                 </summary>
                 <div class="pt-0 break-words pg-card-body">{{ book_club.bylaws|linebreaks }}</div>
             </details>
+        </section>
+    {% elif can_manage_club_settings %}
+        {# Only admins see this: a nudge to write bylaws, since members would see nothing #}
+        <section id="club-bylaws-hint"
+                 aria-labelledby="bylaws-hint-heading"
+                 class="shadow-sm pg-card pg-card-border bg-base-100">
+            <div class="flex flex-col gap-2 pg-card-body">
+                <h2 id="bylaws-hint-heading" class="heading-subsection">Bylaws</h2>
+                <p class="text-sm opacity-70">Your club has no bylaws yet. Write down your house rules and members will see them here.</p>
+                <div>
+                    <a href="{% url 'book_club_config' book_club.id %}#bylaws-form"
+                       class="pg-btn pg-btn-outline pg-btn-sm">Add Bylaws</a>
+                </div>
+            </div>
         </section>
     {% endif %}
 </div>

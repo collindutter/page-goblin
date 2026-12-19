@@ -113,3 +113,57 @@ class TestDashboardInstallTip:
         html = self._dashboard(client, user, user_agent)
         assert TIP_ID not in html
         assert BANNER_ID in html
+
+
+@pytest.mark.django_db
+class TestInstallAppSteps:
+    """The step-by-step popup from Install App in the menu names the right Safari button."""
+
+    @staticmethod
+    def _steps(client, user, user_agent) -> str:
+        client.force_login(user)
+        html = client.get(reverse("index"), HTTP_USER_AGENT=user_agent).content.decode()
+        start = html.index('id="pwa-ios-modal"')
+        return html[start : html.index("</dialog>", start)]
+
+    def test_safari_26_says_three_dots_then_share(self, client, user):
+        """Safari 26 puts Share behind the three dots, so step one starts there."""
+        steps = self._steps(client, user, SAFARI_26)
+        assert "Tap the three dots, then Share" in steps
+        assert MORE_ICON in steps
+        assert "at the bottom of Safari" not in steps
+
+    @pytest.mark.parametrize("user_agent", [SAFARI_18, CHROME_IOS, IPAD_SAFARI])
+    def test_others_keep_share_steps(self, client, user, user_agent):
+        """Older Safari and other iOS browsers keep the Share button step."""
+        steps = self._steps(client, user, user_agent)
+        assert "Tap the Share button" in steps
+        assert SHARE_ICON in steps
+        assert "three dots" not in steps
+
+
+@pytest.mark.django_db
+class TestNotificationSettingsInstallNotice:
+    """The Install App First notice on notification settings names the right Safari button."""
+
+    @staticmethod
+    def _notice(client, user, user_agent) -> str:
+        client.force_login(user)
+        html = client.get(reverse("account_notifications"), HTTP_USER_AGENT=user_agent).content.decode()
+        start = html.index('id="push-ios-notice"')
+        return html[start : html.index("</p>", html.index("Install App First", start) + 30)]
+
+    def test_safari_26_says_three_dots(self, client, user):
+        """Safari 26 points at the three dots next to the address bar."""
+        notice = self._notice(client, user, SAFARI_26)
+        assert "Tap the three dots" in notice
+        assert MORE_ICON in notice
+        assert "Tap the Share button" not in notice
+
+    @pytest.mark.parametrize("user_agent", [SAFARI_18, CHROME_IOS])
+    def test_others_keep_share_button(self, client, user, user_agent):
+        """Older Safari and other browsers keep the Share button wording."""
+        notice = self._notice(client, user, user_agent)
+        assert "Tap the Share button" in notice
+        assert SHARE_ICON in notice
+        assert "three dots" not in notice
