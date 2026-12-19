@@ -7,7 +7,7 @@ import json
 import uuid
 from dataclasses import dataclass
 from importlib import import_module
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
@@ -434,13 +434,39 @@ class PollManagementMixin:
         self._validate(context, command)
         return {"summary": self._summary(context, command), "version": self._fingerprint(context, command)}
 
+    def _club_book(
+        self,
+        poll: domain.BookClubPoll,
+        data: dict[str, Any],
+        keep: domain.BookClubPollOption | None = None,
+    ) -> domain.Book:
+        """Return the club's Book for this suggestion, refusing a book the poll already has.
+
+        Args:
+            poll: The poll the suggestion is for.
+            data: The cleaned book fields.
+            keep: The option being edited, which may keep its own book.
+
+        Returns:
+            The club's existing Book for this title and author, or a new one.
+
+        Raises:
+            ValidationError: If another option in the poll already suggests this book.
+        """
+        book, _ = domain.Book.objects.find_or_create_in_club(poll.book_club, data)
+        others = poll.options.exclude(pk=keep.pk) if keep else poll.options.all()
+        if others.filter(book=book).exists():
+            msg = f"'{book.title}' is already in this book poll."
+            raise ValidationError(msg)
+        return book
+
     def _add_book(self, poll: domain.BookClubPoll, book: PollBook, user: domain.User) -> domain.BookClubPollOption:
         data = self._valid(self._forms().PollOptionForm(book.model_dump())).cleaned_data
-        replacement = domain.Book.objects.create(title=data["title"], author=data["author"], url=data["url"])
+        club_book = self._club_book(poll, data)
         last = poll.options.order_by("-option_index").first()
         return domain.BookClubPollOption.objects.create(
             poll=poll,
-            book=replacement,
+            book=club_book,
             added_by_user=user,
             option_index=last.option_index + 1 if last else 1,
             note=(data["note"] or "").strip() if self._notes_allowed(poll.book_club) else "",
@@ -498,7 +524,12 @@ class PollManagementMixin:
             return {"removed_option_id": str(command.option_id)}
         if command.book:
             data = self._valid(self._forms().PollOptionEditForm(command.book.model_dump())).cleaned_data
-            option.book = domain.Book.objects.create(title=data["title"], author=data["author"], url=data["url"])
+            book = self._club_book(poll, data, keep=option)
+            if book.pk == option.book_id:
+                # Still the same book, so this corrects its details (same as the web form)
+                book.title, book.author, book.url = data["title"], data["author"], data["url"]
+                book.save(update_fields=["title", "author", "url"])
+            option.book = book
             update_fields = ["book"]
             # Leaving the note out keeps it; notes only change while the club allows them (same as the web form)
             if command.book.note is not None and self._notes_allowed(context.club):
