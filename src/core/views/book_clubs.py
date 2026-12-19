@@ -117,6 +117,7 @@ def _build_full_page_context(
 
     # Books tab context
     context["all_books"] = book_club.get_shelf_books()
+    context["noted_book_ids"] = BookNote.objects.book_ids_with_notes(book_club, request.user)
 
     # Meetings tab context
     upcoming_meetings = (
@@ -934,6 +935,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
             "book_club": book_club,
             "is_admin": membership.is_admin,
             "reading_history": reading_history,
+            "noted_book_ids": BookNote.objects.book_ids_with_notes(book_club, request.user),
             "has_historical_ratings": any(entry["user_rating_is_historical"] for entry in reading_history),
         },
     )

@@ -68,9 +68,15 @@
                             {% endif %}
                             <div class="justify-end pg-card-actions">
                                 <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meeting-history#my-notes"
-                                   class="pg-btn pg-btn-outline pg-btn-sm">
-                                    <i class="fa-solid fa-pen-to-square fa-sm" aria-hidden="true"></i>
-                                    My notes
+                                   class="pg-btn pg-btn-outline pg-btn-sm"
+                                   data-testid="meeting-notes-link">
+                                    {% if meeting.book_id in noted_book_ids %}
+                                        <i class="fa-solid fa-note-sticky fa-sm" aria-hidden="true"></i>
+                                        My notes
+                                    {% else %}
+                                        <i class="fa-solid fa-pen-to-square fa-sm" aria-hidden="true"></i>
+                                        Add notes
+                                    {% endif %}
                                 </a>
                                 <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meeting-history"
                                    class="pg-btn pg-btn-outline pg-btn-sm">View Book</a>

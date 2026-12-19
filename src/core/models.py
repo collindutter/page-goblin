@@ -5924,6 +5924,20 @@ class BookNoteManager(models.Manager["BookNote"]):
         """
         return self.for_user(user).filter(book_club=book_club, book=book).first()
 
+    def book_ids_with_notes(self, book_club: BookClub, user: User) -> set[uuid.UUID]:
+        """Return the ids of the club books a member has written notes on.
+
+        Only the ids come back, never the text, so lists can mark which books have notes.
+
+        Args:
+            book_club: The club the books are read in.
+            user: The member whose notes to look for.
+
+        Returns:
+            Set of book ids.
+        """
+        return set(self.for_user(user).filter(book_club=book_club).values_list("book_id", flat=True))
+
     def save_for(self, book_club: BookClub, book: Book, user: User, body: str) -> BookNote | None:
         """Create, update, or clear a member's own note on a club book.
 
