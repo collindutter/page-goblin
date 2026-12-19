@@ -94,6 +94,7 @@ from core.views.polls import (
     poll_close_early_view,
     poll_create_view,
     poll_detail_view,
+    poll_draw_toggle_view,
     poll_finalize_view,
     poll_list_view,
     poll_manage_view,
@@ -182,6 +183,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/suggesters/<str:user_id>/",
         poll_suggester_toggle_view,
         name="poll_suggester_toggle",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/draw/<str:user_id>/",
+        poll_draw_toggle_view,
+        name="poll_draw_toggle",
     ),
     path("book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/options/", add_poll_option_view, name="add_poll_option"),
     path(
