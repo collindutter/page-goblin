@@ -3259,6 +3259,21 @@ class BookClubConfiguration(TimestampedModel):
             return f"{self.poll_suggestor_x} selected members can each add one book poll option"
         return "Unknown book poll suggester type"
 
+    def suggester_eligibility_rules(self) -> list[str]:
+        """List the rules a member must meet to be picked to suggest books, in plain words.
+
+        Returns:
+            One line per rule. Empty when every member of the club is eligible.
+        """
+        rules = []
+        if self.rotation_enabled:
+            rules.append("Currently in rotation")
+        if self.restrict_suggesting_bad_standing:
+            rules.append("Not in bad standing")
+        if self.suggestor_permission_type != self.SuggesterPermissionType.FREE:
+            rules.append(self.get_suggester_permission_description())
+        return rules
+
     def get_suggester_permission_description(self) -> str:
         """Get human-readable description of suggester permission settings.
 
