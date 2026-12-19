@@ -15,6 +15,8 @@ from django.utils.text import normalize_newlines
 if TYPE_CHECKING:
     from django.core.files.uploadedfile import UploadedFile
 
+    from core.models import Book
+
 from core import widgets
 from core.models import (
     BYLAWS_MAX_LENGTH,
@@ -25,6 +27,7 @@ from core.models import (
     BookClubPoll,
     BookClubPollOption,
     BookNote,
+    BookRecommendation,
     CustomRatingScaleVersion,
     RatingScaleSpec,
     User,
@@ -929,6 +932,81 @@ class BookForm(forms.Form):
     cover_id = forms.IntegerField(required=False, widget=forms.HiddenInput())
     page_count = forms.IntegerField(required=False, widget=forms.HiddenInput())
     first_publish_year = forms.IntegerField(required=False, widget=forms.HiddenInput())
+
+
+class BookRecommendationForm(BookForm):
+    """Form for recommending a book to readers who liked a club book.
+
+    Uses the same book fields as BookForm (filled by the Open Library search or by hand),
+    plus an optional short reason. Instead of checking the club library for duplicates,
+    it stops a member from recommending the same title twice for the same club book.
+    """
+
+    def __init__(
+        self,
+        *args: object,
+        book_club: BookClub | None = None,
+        source_book: Book | None = None,
+        user: User | None = None,
+        **kwargs: object,
+    ) -> None:
+        """Initialize the form with the club book and member it is for.
+
+        Args:
+            book_club: The club the recommendation belongs to.
+            source_book: The club book it is based on.
+            user: The member making the recommendation.
+            *args: Variable length argument list.
+            **kwargs: Arbitrary keyword arguments.
+        """
+        super().__init__(*args, book_club=book_club, **kwargs)
+        self.source_book = source_book
+        self.user = user
+
+    reason = forms.CharField(
+        max_length=BookRecommendation.REASON_MAX_LENGTH,
+        required=False,
+        label="Why? (optional)",
+        error_messages={
+            "max_length": f"Keep the reason under {BookRecommendation.REASON_MAX_LENGTH} characters.",
+        },
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "Same slow-burn mystery, but funnier",
+                "class": "pg-input pg-input-bordered w-full",
+                "maxlength": BookRecommendation.REASON_MAX_LENGTH,
+            },
+        ),
+    )
+
+    def clean_title(self) -> str:
+        """Validate the title and stop repeat recommendations.
+
+        Returns:
+            The cleaned title.
+
+        Raises:
+            ValidationError: If the title is the club book itself, or the member already
+                recommended a book with this title for it.
+        """
+        title = self.cleaned_data["title"].strip()
+        if self.source_book and title.casefold() == self.source_book.title.casefold():
+            msg = "Pick a different book than the one you're recommending from."
+            raise ValidationError(msg)
+        if (
+            self.book_club
+            and self.source_book
+            and self.user
+            and BookRecommendation.objects.filter(
+                book_club=self.book_club,
+                source_book=self.source_book,
+                recommended_by_user=self.user,
+                recommended_book__title__iexact=title,
+            ).exists()
+        ):
+            msg = f"You already recommended '{title}' for this book."
+            raise ValidationError(msg)
+        return title
 
 
 class MeetingForm(forms.Form):

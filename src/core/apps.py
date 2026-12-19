@@ -15,13 +15,21 @@ class CoreConfig(AppConfig):
         from actstream import registry  # noqa: PLC0415
 
         import core.signals  # noqa: F401, PLC0415
-        from core.models import Book, BookClub, BookClubPoll, BookClubRotation, User  # noqa: PLC0415
+        from core.models import (  # noqa: PLC0415
+            Book,
+            BookClub,
+            BookClubPoll,
+            BookClubRotation,
+            BookRecommendation,
+            User,
+        )
 
         registry.register(User)
         registry.register(Book)
         registry.register(BookClub)
         registry.register(BookClubPoll)
         registry.register(BookClubRotation)
+        registry.register(BookRecommendation)
 
         # Initialize PostHog analytics
         self._initialize_posthog()

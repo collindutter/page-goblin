@@ -33,6 +33,7 @@ from core.notifications import NotificationType, notify_book_club, notify_user
 from core.notifications.models import SentReminderRecord
 from core.poll_management import PollManagementMixin
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
+from core.services.wrapped import ClubWrapped, build_club_wrapped
 from core.stickers import FIRST_RATING, STICKER_CHOICES, STREAK_TIERS, StickerDefinition, get_sticker, streak_slug
 
 if TYPE_CHECKING:
@@ -739,6 +740,20 @@ class BookClub(TimestampedModel):
             book=book,
             closed_at__gte=grace_cutoff,
         ).exists()
+
+    def can_recommend_from(self, book: Book) -> bool:
+        """Check if members can add "if you liked this, try that" recommendations for a book.
+
+        Recommendations hang off books the club has read, so the book must have been the
+        club's current book at some point (including the book being read now).
+
+        Args:
+            book: The club book to check.
+
+        Returns:
+            True if the book has been this club's current book.
+        """
+        return self.current_book_history.filter(book=book).exists()
 
     def get_book_suggestion_history(self, book: Book) -> list[dict[str, Any]]:
         """List every time this club suggested or picked a book, newest first.
@@ -1681,6 +1696,19 @@ class BookClub(TimestampedModel):
             "total_completed_books": total_completed_books,
             "total_members": total_members,
         }
+
+    def get_wrapped(self, year: int, viewer: User | None = None) -> ClubWrapped:
+        """Return this club's year in review (PageGoblin Wrapped, #288).
+
+        Args:
+            year: The calendar year to recap.
+            viewer: The member viewing it, for their personal slide and highlights.
+        """
+        return build_club_wrapped(self, year, viewer)
+
+    def has_wrapped(self, year: int) -> bool:
+        """Return True when the club finished at least one book in ``year``."""
+        return self.current_book_history.filter(closed_at__isnull=False, closed_at__year=year).exists()
 
     def get_user_ranking_by_suggester(self, user: User) -> dict:
         """Build the viewer's personal ranking of completed books, grouped by suggester.
@@ -3986,6 +4014,137 @@ class Book(models.Model):
         if not self.cover_id:
             return ""
         return f"https://covers.openlibrary.org/b/id/{self.cover_id}-M.jpg"
+
+
+class BookRecommendationManager(models.Manager["BookRecommendation"]):
+    """Manager for BookRecommendation model."""
+
+    def recommend(
+        self,
+        *,
+        book_club: BookClub,
+        source_book: Book,
+        user: User,
+        book_data: dict[str, Any],
+        reason: str = "",
+    ) -> BookRecommendation:
+        """Create a recommendation along with the Book row for the recommended book.
+
+        The recommended book gets its own Book row, which belongs to this recommendation and is
+        deleted with it. It is never added to the club's library, polls or reading history.
+
+        Args:
+            book_club: The club whose read the recommendation hangs off.
+            source_book: The club book the recommendation is based on ("if you liked this").
+            user: The member making the recommendation.
+            book_data: Book fields (title, author and optional url and Open Library metadata).
+            reason: Optional short note on why.
+
+        Returns:
+            The new recommendation.
+        """
+        with transaction.atomic():
+            recommended_book = Book.objects.create(
+                title=book_data["title"],
+                author=book_data["author"],
+                url=book_data.get("url") or "",
+                open_library_key=book_data.get("open_library_key") or "",
+                cover_id=book_data.get("cover_id"),
+                page_count=book_data.get("page_count"),
+                first_publish_year=book_data.get("first_publish_year"),
+            )
+            recommendation = self.create(
+                book_club=book_club,
+                source_book=source_book,
+                recommended_book=recommended_book,
+                recommended_by_user=user,
+                reason=reason.strip(),
+            )
+            # Club activity feed: "<member> recommended <book> to readers of <club book>"
+            action.send(
+                user,
+                verb="recommended",
+                target=recommendation,
+                action_object=book_club,
+            )
+            return recommendation
+
+
+class BookRecommendation(TimestampedModel):
+    """A member's "if you liked this, try that" pick for a book the club read.
+
+    The recommended book is usually one the club hasn't read. Each recommendation keeps
+    who made it, so the club book's page can show who thinks the two are alike.
+    """
+
+    REASON_MAX_LENGTH = 200
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    book_club = models.ForeignKey(
+        "BookClub",
+        on_delete=models.CASCADE,
+        related_name="book_recommendations",
+    )
+    source_book = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="recommendations_from",
+        help_text="The club book this recommendation is based on",
+    )
+    recommended_book = models.OneToOneField(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="recommendation",
+        help_text="The book being recommended; owned by this recommendation",
+    )
+    recommended_by_user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="book_recommendations",
+    )
+    reason = models.CharField(max_length=REASON_MAX_LENGTH, blank=True)
+
+    objects = BookRecommendationManager()
+
+    class Meta:  # type: ignore[reportIncompatibleVariableOverride]
+        """Meta options."""
+
+        ordering: ClassVar = ["-created_at"]
+        indexes: ClassVar = [models.Index(fields=["book_club", "source_book"])]
+
+    def __str__(self) -> str:
+        """Return the recommendation as the activity feed shows it after "<member> recommended".
+
+        Returns:
+            For example "Piranesi by Susanna Clarke to readers of The Remains of the Day".
+        """
+        return f"{self.recommended_book} to readers of {self.source_book.title}"
+
+    def can_remove(self, user: User) -> bool:
+        """Check if a user can remove this recommendation.
+
+        The member who made it can remove it, and so can the club's admins.
+
+        Args:
+            user: The user who wants to remove it.
+
+        Returns:
+            True if the user can remove this recommendation.
+        """
+        return self.recommended_by_user_id == user.pk or self.book_club.is_admin(user)
+
+    def remove(self) -> None:
+        """Remove the recommendation, its activity feed entry, and the Book row it owns.
+
+        Deleting the recommended book cascades to this recommendation.
+        """
+        with transaction.atomic():
+            Action.objects.filter(
+                target_content_type__app_label=self._meta.app_label,
+                target_content_type__model=self._meta.model_name,
+                target_object_id=str(self.pk),
+            ).delete()
+            self.recommended_book.delete()
 
 
 class BookClubPollQuerySet(models.QuerySet):

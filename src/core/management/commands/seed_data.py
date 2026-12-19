@@ -14,6 +14,7 @@ from core.models import (
     Book,
     BookClub,
     BookClubConfiguration,
+    BookClubCurrentBookHistory,
     BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
@@ -1296,6 +1297,10 @@ class Command(BaseCommand):
                 poll=poll,
             )
 
+            # set_current_book stamps "now"; move the reading period onto this cycle's timeline so
+            # reading history and Wrapped see books finished across past months, not all today
+            self._backdate_current_book(book_club, winner_option.book, min(poll_closes_date, timezone.now()))
+
             # 5. Schedule meeting 2-3 weeks after poll closes (rounded to 15-min)
             meeting_date = _round_to_15_minutes(poll_closes_date + timedelta(days=random.randint(14, 21)))  # noqa: S311
             meeting = self._create_meeting(
@@ -1315,6 +1320,21 @@ class Command(BaseCommand):
 
         # Return date after this cycle (meeting + buffer)
         return poll_closes_date + timedelta(days=random.randint(35, 49))  # noqa: S311
+
+    def _backdate_current_book(self, book_club: BookClub, book: Book, started_at) -> None:  # noqa: ANN001
+        """Date the new current book's period and close the previous one at the same moment."""
+        recent = timezone.now() - timedelta(minutes=5)
+        BookClubCurrentBookHistory.objects.filter(
+            book_club=book_club,
+            closed_at__isnull=False,
+            closed_at__gte=recent,
+        ).exclude(book=book).update(closed_at=started_at)
+        BookClubCurrentBookHistory.objects.filter(
+            book_club=book_club,
+            book=book,
+            closed_at__isnull=True,
+            set_at__gte=recent,
+        ).update(set_at=started_at)
 
     def _create_poll(
         self,
@@ -1370,6 +1390,11 @@ class Command(BaseCommand):
         # Manually set created_at to match timeline
         poll.created_at = created_date
         poll.save(update_fields=["created_at"])
+
+        # Give each book a page count so page totals (stats, Wrapped) have something to add up
+        for option in poll.options.select_related("book"):
+            option.book.page_count = random.randint(160, 720)  # noqa: S311
+            option.book.save(update_fields=["page_count"])
 
         return poll
 
