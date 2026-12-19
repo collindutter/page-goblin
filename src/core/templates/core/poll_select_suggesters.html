@@ -44,7 +44,7 @@
                         The following member{{ excluded_members|length|pluralize }} {{ excluded_members|length|pluralize:"is,are" }} in bad standing and cannot be selected:
                     </p>
                     <div class="flex flex-wrap gap-2">
-                        {% for member in excluded_members %}<span class="pg-badge pg-badge-error pg-badge-sm">{{ member.username }}</span>{% endfor %}
+                        {% for member in excluded_members %}<c-user-link :user="member" from_page="books" :club_id="book_club.id" class="pg-badge pg-badge-error pg-badge-sm" />{% endfor %}
                     </div>
                 </div>
             </div>
@@ -95,7 +95,7 @@
                         {% for member in eligible_members %}
                             <div class="flex gap-2 items-center">
                                 <i class="opacity-70 fa-solid fa-user fa-sm"></i>
-                                <span>{{ member.username }}</span>
+                                <c-user-link :user="member" from_page="books" :club_id="book_club.id" />
                             </div>
                         {% endfor %}
                     </div>

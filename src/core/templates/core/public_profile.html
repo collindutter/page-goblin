@@ -83,10 +83,10 @@
                                     </div>
                                     <dl class="grid grid-cols-[auto_auto] gap-x-2 text-sm text-right shrink-0">
                                         <dt class="pg-muted-copy">You</dt>
-                                        <dd class="font-semibold {% if read.viewer_rating.rating is None %}opacity-60{% else %}text-primary{% endif %}">{{ read.viewer_rating.rating_display }}</dd>
+                                        <dd class="font-semibold {% if read.viewer_rating.rating is None %}opacity-60{% else %}text-primary{% endif %}">{{ read.viewer_rating.rating_display }}{% if read.viewer_rating.is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}</dd>
                                         <dt class="truncate pg-muted-copy max-w-24">{{ profile_user.username }}</dt>
                                         {% if read.other_rating_visible %}
-                                            <dd class="font-semibold {% if read.other_rating.rating is None %}opacity-60{% else %}text-primary{% endif %}">{{ read.other_rating.rating_display }}</dd>
+                                            <dd class="font-semibold {% if read.other_rating.rating is None %}opacity-60{% else %}text-primary{% endif %}">{{ read.other_rating.rating_display }}{% if read.other_rating.is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}</dd>
                                         {% else %}
                                             <dd class="opacity-60" title="Ratings are hidden until the book closes or the meeting occurs">
                                                 <i class="fa-solid fa-lock fa-xs" aria-hidden="true"></i>
@@ -97,6 +97,7 @@
                                 </li>
                             {% endfor %}
                         </ul>
+                        {% if has_historical_ratings %}<p class="text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
                     {% else %}
                         <p class="text-sm pg-muted-copy">No books you've both rated yet.</p>
                     {% endif %}

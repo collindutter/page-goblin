@@ -9,6 +9,8 @@ from django.utils import timezone
 from core.models import (
     Book,
     BookClub,
+    BookClubConfiguration,
+    BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
     BookClubPollVote,
@@ -365,3 +367,113 @@ class TestUsernamesLinkToProfiles:
         assert self._profile_link(other_user, "books", book_club) in content
         assert '<span class="opacity-50">-</span>' in content
         assert 'href="/u/None/' not in content
+
+
+@pytest.mark.django_db
+class TestLateRatingMarkOnProfile:
+    """Late ratings (#506) carry the same * and footnote on the profile's shared-books list."""
+
+    footnote = "* Rated after the club finished the book"
+
+    def test_marks_their_late_rating(self, client, book_club, user, other_user, other_membership, closed_book):
+        """A visible late rating gets a * and the list gets the footnote."""
+        _rate(book_club, closed_book, user, 4.5)
+        theirs = _rate(book_club, closed_book, other_user, 2.5)
+        theirs.is_historical = True
+        theirs.save(update_fields=["is_historical"])
+        client.force_login(user)
+
+        content = client.get(_profile_url(other_user)).content.decode()
+
+        assert '2.5/5<span title="Rated after the club finished the book">*</span>' in content
+        assert '4.5/5<span title="Rated after the club finished the book">*</span>' not in content
+        assert self.footnote in content
+
+    def test_marks_your_own_late_rating(self, client, book_club, user, other_user, other_membership, closed_book):
+        """The viewer's own late rating is marked too."""
+        mine = _rate(book_club, closed_book, user, 4.5)
+        mine.is_historical = True
+        mine.save(update_fields=["is_historical"])
+        _rate(book_club, closed_book, other_user, 2.5)
+        client.force_login(user)
+
+        content = client.get(_profile_url(other_user)).content.decode()
+
+        assert '4.5/5<span title="Rated after the club finished the book">*</span>' in content
+        assert self.footnote in content
+
+    def test_no_footnote_without_late_ratings(self, client, book_club, user, other_user, other_membership, closed_book):
+        """Regular ratings get no * and no footnote."""
+        _rate(book_club, closed_book, user, 4.5)
+        _rate(book_club, closed_book, other_user, 2.5)
+        client.force_login(user)
+
+        content = client.get(_profile_url(other_user)).content.decode()
+
+        assert self.footnote not in content
+
+    def test_hidden_late_rating_adds_no_footnote(self, client, book_club, user, other_user, other_membership, book):
+        """A hidden rating stays hidden, so it neither shows a * nor adds the footnote."""
+        book_club.set_current_book(book=book, set_by_user=user)
+        _rate(book_club, book, user, 4.0)
+        theirs = _rate(book_club, book, other_user, 1.5)
+        theirs.is_historical = True
+        theirs.save(update_fields=["is_historical"])
+        client.force_login(user)
+
+        content = client.get(_profile_url(other_user)).content.decode()
+
+        assert "1.5/5" not in content
+        assert self.footnote not in content
+
+
+@pytest.mark.django_db
+class TestSuggesterSelectionNamesLink:
+    """Names on the PICK_X suggester selection screen link to profiles."""
+
+    @pytest.fixture
+    def pick_x_poll(self, book_club, user, book_club_config, other_membership, third_user):
+        """A PICK_X poll where 'other_user' is eligible and 'third_user' is excluded for bad standing."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        book_club_config.poll_suggestor_x = 1
+        book_club_config.restrict_suggesting_bad_standing = True
+        book_club_config.save()
+        membership, _ = book_club.add_member(user=third_user, added_by_user=user)
+        membership.status = BookClubMembership.Status.BAD
+        membership.save(update_fields=["status"])
+        return BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=1),
+            title="Pick Poll",
+        )
+
+    def test_eligible_and_excluded_members_link(self, client, user, other_user, third_user, book_club, pick_x_poll):
+        """The eligible list and the excluded badges both link, with a back link to the Books tab."""
+        client.force_login(user)
+
+        content = client.get(
+            reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": pick_x_poll.id})
+        ).content.decode()
+
+        back = f"?from=books&club_id={book_club.id}"
+        random_list = content[content.index('id="random-interface"') : content.index('id="manual-interface"')]
+        assert f'href="{_profile_url(other_user)}{back}"' in random_list
+        assert f'href="{_profile_url(third_user)}{back}" class="pg-user-link pg-badge pg-badge-error' in content
+
+    def test_manual_checkbox_rows_stay_plain(self, client, user, other_user, book_club, pick_x_poll):
+        """Rows inside a checkbox label stay plain text, so tapping a name ticks the box instead of leaving."""
+        client.force_login(user)
+        session = client.session
+        session[f"poll_{pick_x_poll.id}_selection_mode"] = "manual"
+        session.save()
+
+        content = client.get(
+            reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": pick_x_poll.id})
+        ).content.decode()
+
+        manual = content[content.index('id="manual-member-list"') : content.index("</fieldset>")]
+        assert other_user.username in manual
+        assert "/u/" not in manual
