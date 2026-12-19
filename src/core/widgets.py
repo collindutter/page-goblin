@@ -155,3 +155,53 @@ class NumericRatingWidget(forms.NumberInput):
         context = super().get_context(name, value, attrs)
         context["widget"]["max_value"] = 10
         return context
+
+
+class WordRatingWidget(forms.Widget):
+    """Render a member's own rating words as a row of buttons backed by radio inputs.
+
+    Each word's value is its number from 1, worst first.
+    """
+
+    template_name = "widgets/word_rating.html"
+
+    def __init__(self, words: list[str], attrs: dict | None = None) -> None:
+        """Initialize the widget with the member's words.
+
+        Args:
+            words: The words from worst to best.
+            attrs: Additional HTML attributes
+        """
+        super().__init__(attrs)
+        self.words = list(words)
+
+    def get_context(self, name: str, value: str | float | None, attrs: dict | None) -> dict:
+        """Get the context for rendering the widget, marking the chosen word.
+
+        Args:
+            name: The field name
+            value: The chosen word's number, or None
+            attrs: Additional HTML attributes
+
+        Returns:
+            Context dictionary for template rendering
+        """
+        context = super().get_context(name, value, attrs)
+        try:
+            current = int(float(value)) if value not in (None, "") else None
+        except ValueError, TypeError:
+            current = None
+        context["widget"]["word_options"] = [
+            {"value": number, "label": word, "checked": number == current} for number, word in enumerate(self.words, 1)
+        ]
+        return context
+
+    def value_from_datadict(
+        self,
+        data: Mapping[str, str],
+        files: Mapping[str, File],  # noqa: ARG002
+        name: str,
+    ) -> str | None:
+        """Extract the chosen word's number from form submission data."""
+        value = data.get(name)
+        return str(value) if value not in (None, "") else None

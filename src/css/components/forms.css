@@ -83,4 +83,16 @@
   .pg-rating input.pg-mask-star-2:is(:checked, :has(~ input:checked)) { background-color: var(--pg-secondary); }
   .pg-rating:hover input.pg-mask-star-2:is(:hover, :has(~ input:hover)) { background-color: var(--pg-accent); }
   .pg-rating input.pg-mask-star-2:disabled { cursor: not-allowed; opacity: .55; }
+
+  /* A member's own rating words: one button per word, backed by a shared radio name. */
+  .pg-word-rating { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .pg-word-rating-option { position: relative; display: inline-flex; cursor: pointer; }
+  .pg-word-rating-option input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .pg-word-rating-option span {
+    display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem;
+    border: 1px solid var(--pg-line); border-radius: var(--radius-field); font-weight: 600;
+  }
+  .pg-word-rating-option:hover span { border-color: var(--pg-accent); }
+  .pg-word-rating-option input:checked + span { border-color: var(--pg-secondary); background: var(--pg-secondary); color: var(--pg-on-secondary); }
+  .pg-word-rating-option input:focus-visible + span { outline: 2px solid var(--pg-focus); outline-offset: 2px; }
 }

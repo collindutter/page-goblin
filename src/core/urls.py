@@ -71,6 +71,7 @@ from core.views.home import (
     pet_goblin_view,
     profile_view,
     public_profile_view,
+    rating_scale_settings_view,
     user_ratings_view,
 )
 from core.views.meetings import (
@@ -117,6 +118,7 @@ urlpatterns = [
     path("dashboard/reset-order/", dashboard_reset_order_view, name="dashboard_reset_order"),
     path("accounts/profile/", profile_view, name="account_profile"),
     path("accounts/notifications/", notification_settings_view, name="account_notifications"),
+    path("accounts/rating-scale/", rating_scale_settings_view, name="account_rating_scale"),
     path("accounts/mcp-clients/", connected_mcp_clients_view, name="account_mcp_clients"),
     path("accounts/mcp-clients/<str:client_id>/", revoke_mcp_client_view, name="account_revoke_mcp_client"),
     path("my-ratings/", user_ratings_view, name="user_ratings"),

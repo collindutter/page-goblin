@@ -16,6 +16,10 @@
                        class="pg-tab {% if request.path == notifications_url_ %}pg-tab-active{% endif %}"
                        href="{{ notifications_url_ }}" {% if request.path == notifications_url_ %}aria-current="page"{% endif %}>Notifications</a>
                 {% endif %}
+                {% url 'account_rating_scale' as rating_scale_url_ %}
+                <a
+                   class="pg-tab {% if request.path == rating_scale_url_ %}pg-tab-active{% endif %}"
+                   href="{{ rating_scale_url_ }}" {% if request.path == rating_scale_url_ %}aria-current="page"{% endif %}>Rating Scale</a>
                 {% url 'account_email' as email_url_ %}
                 {% if email_url_ %}
                     <a
