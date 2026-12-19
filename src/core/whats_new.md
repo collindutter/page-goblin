@@ -17,8 +17,8 @@ empty Unreleased section, so you never write version numbers by hand.
 
 ## Unreleased
 
-### What's new
-- This page! Page Goblin now keeps track of what's changed since your last visit.
+### Catching up
+- A What's new page (this one!) shows everything that changed since your last visit.
 
 ### Book recommendations
 - Tell your club "if you liked this, try that": recommend a book from any book the club has read, with a one-line reason.
