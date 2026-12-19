@@ -23,6 +23,7 @@ class NotificationType(StrEnum):
     RATE_PLACE_AFTER_MEETING = "rate_place_after_meeting"
     MEETING_EDITED = "meeting_edited"
     MEETING_DELETED = "meeting_deleted"
+    MEETING_RSVP = "meeting_rsvp"
 
     # Book club events
     NEW_CURRENT_BOOK = "new_current_book"
