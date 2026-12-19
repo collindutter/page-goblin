@@ -22,14 +22,14 @@
                 {# Column 1: User Info #}
                 <div class="pg-list-col-grow">
                     <c-member-badge :user="member.user" :is_admin="member.is_admin" :is_manager="member.is_manager" size="md" show_full_name from_page="members" :club_id="book_club.id" />
-                    {# Labels only for exceptions: Bad Standing (admins see it) and Out of Rotation #}
-                    {% if can_manage_members and member.status == status_choices.BAD or configuration.rotation_enabled and active_rotation and not member.is_in_rotation %}
+                    {# Labels: Bad Standing (admins only) and In Rotation; nothing for the normal standing or for out of rotation #}
+                    {% if can_manage_members and member.status == status_choices.BAD or configuration.rotation_enabled and active_rotation and member.is_in_rotation %}
                         <div class="flex flex-wrap gap-2 pl-12 mt-2">
                             {% if can_manage_members and member.status == status_choices.BAD %}
                                 <span class="whitespace-nowrap pg-badge pg-badge-error pg-badge-sm">{{ member.get_status_display }}</span>
                             {% endif %}
-                            {% if configuration.rotation_enabled and active_rotation and not member.is_in_rotation %}
-                                <span class="whitespace-nowrap pg-badge pg-badge-ghost pg-badge-sm">Out of Rotation</span>
+                            {% if configuration.rotation_enabled and active_rotation and member.is_in_rotation %}
+                                <span class="whitespace-nowrap pg-badge pg-badge-success pg-badge-sm">In Rotation</span>
                             {% endif %}
                         </div>
                     {% endif %}
@@ -210,8 +210,6 @@
                                 {% endif %}
                             </ul>
                         </details>
-                    {% else %}
-                        {% if not can_manage_members %}<p class="text-sm opacity-70">{{ member.created_at|date:"M d, Y" }}</p>{% endif %}
                     {% endif %}
                 </div>
             </li>
