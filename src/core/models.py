@@ -31,6 +31,7 @@ from core.notifications import NotificationType, notify_book_club, notify_user
 from core.notifications.models import SentReminderRecord
 from core.poll_management import PollManagementMixin
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
+from core.stickers import FIRST_RATING, STICKER_CHOICES, STREAK_TIERS, StickerDefinition, get_sticker, streak_slug
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -135,6 +136,12 @@ class User(AbstractUser):
         null=True,
         blank=True,
         help_text="When the user was last seen on the site",
+    )
+
+    # Notification preferences
+    notify_sticker_awarded = models.BooleanField(
+        default=True,
+        help_text="Send a push notification when the user earns a sticker",
     )
 
     def get_profile_picture_url(self) -> str | None:
@@ -5860,9 +5867,13 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             if same_rating and existing.rating_scale == rating_scale and existing.is_historical == is_historical:
                 return (existing, False, False)
 
+            newly_rated = existing.rating is None
             existing.rating = rating_value
             existing.rating_scale = rating_scale
             existing.is_historical = is_historical
+            if newly_rated:
+                # created_at can't stand in for this: a progress-only update creates the row first.
+                existing.rated_at = timezone.now()
             existing.save()
             # Log activity for updated rating
             action.send(
@@ -5871,6 +5882,9 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
                 target=book,
                 action_object=book_club,
             )
+            if newly_rated:
+                # A progress-only row just got its first rating value.
+                UserSticker.objects.award_for_rating(existing)
             return (existing, False, True)
 
         rating = self.create(
@@ -5880,6 +5894,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             rating=rating_value,
             rating_scale=rating_scale,
             is_historical=is_historical,
+            rated_at=timezone.now(),
         )
         # Log activity for new rating
         action.send(
@@ -5888,6 +5903,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             target=book,
             action_object=book_club,
         )
+        UserSticker.objects.award_for_rating(rating)
         return (rating, True, True)
 
     def create_or_update_progress(
@@ -5977,6 +5993,14 @@ class BookClubRating(models.Model):
         help_text="The scale used for this rating",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    rated_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            "When the rating value was first set through the app. Empty for progress-only rows, and for "
+            "ratings from before stickers until `award_stickers --backfill` copies created_at in."
+        ),
+    )
     reading_progress = models.PositiveSmallIntegerField(
         null=True,
         blank=True,
@@ -7244,6 +7268,258 @@ class GoblinProfile(models.Model):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.user.username}'s goblin: {self.name}"
+
+
+class UserStickerManager(models.Manager["UserSticker"]):
+    """Award rules for stickers (#488).
+
+    Every award goes through ``dedupe_key``, a unique string that names the one slot a
+    sticker can fill. That keeps awards idempotent on SQLite and Postgres alike (both
+    treat NULLs as distinct in a plain unique constraint, so ``book`` can't be part of it).
+
+    Key shapes:
+        - ``first_rating:{club}:{book}``: one winner per club book.
+        - ``streak_{n}:{club}:{user}``: earned once per tier per club, never re-earned.
+    """
+
+    def award_for_rating(
+        self,
+        rating: BookClubRating,
+        *,
+        awarded_at: datetime | None = None,
+        announce: bool = True,
+    ) -> list[UserSticker]:
+        """Evaluate the sticker rules for a rating that just got its value.
+
+        Both rules only look at ratings stamped at or before this rating's ``rated_at``,
+        so replaying ratings in ``rated_at`` order (the backfill) awards the same stickers
+        at the same moments as live play would have. Rated rows with no ``rated_at`` predate
+        stickers, so they count as earlier. Late ratings (``is_historical``) earn nothing.
+
+        Args:
+            rating: The rating that was just created or first given a value.
+            awarded_at: When to record the award. Defaults to now; the backfill pins it
+                to the rating's ``rated_at``.
+            announce: Whether to log a club feed entry and send a push for new awards.
+
+        Returns:
+            The stickers newly awarded by this rating (empty if none).
+        """
+        # Late ratings added after a book closed (#506) earn nothing, so they can't be used to game stickers.
+        if rating.rating is None or rating.rated_at is None or rating.is_historical:
+            return []
+
+        awarded_at = awarded_at or timezone.now()
+        awarded: list[UserSticker] = []
+
+        first = self._award_first_rating(rating, awarded_at)
+        if first is not None:
+            awarded.append(first)
+        awarded.extend(self._award_streaks(rating, awarded_at))
+
+        if announce:
+            for sticker in awarded:
+                sticker.announce()
+        return awarded
+
+    def _award(
+        self,
+        rating: BookClubRating,
+        *,
+        slug: str,
+        dedupe_key: str,
+        book: Book | None,
+        awarded_at: datetime,
+    ) -> UserSticker | None:
+        """Create a sticker for the rater under an unused dedupe key; return None if it was taken."""
+        sticker, created = self.get_or_create(
+            dedupe_key=dedupe_key,
+            defaults={
+                "sticker": slug,
+                "user": rating.rated_by_user,
+                "book_club": rating.book_club,
+                "book": book,
+                "awarded_at": awarded_at,
+            },
+        )
+        return sticker if created else None
+
+    def _award_first_rating(self, rating: BookClubRating, awarded_at: datetime) -> UserSticker | None:
+        """Award "first to rate" if nobody in the club rated this book earlier."""
+        rated_earlier = (
+            BookClubRating.objects.filter(
+                Q(rated_at__lt=rating.rated_at) | Q(rated_at__isnull=True),
+                book_club_id=rating.book_club_id,
+                book_id=rating.book_id,
+                rating__isnull=False,
+            )
+            .exclude(pk=rating.pk)
+            .exists()
+        )
+        if rated_earlier:
+            return None
+        return self._award(
+            rating,
+            slug=FIRST_RATING,
+            dedupe_key=f"{FIRST_RATING}:{rating.book_club_id}:{rating.book_id}",
+            book=rating.book,
+            awarded_at=awarded_at,
+        )
+
+    def _award_streaks(self, rating: BookClubRating, awarded_at: datetime) -> list[UserSticker]:
+        """Award every streak tier the rating's run of rated club books has reached."""
+        run = self.rated_run_length(rating)
+        awarded: list[UserSticker] = []
+        for tier in STREAK_TIERS:
+            if run < tier:
+                break
+            slug = streak_slug(tier)
+            sticker = self._award(
+                rating,
+                slug=slug,
+                dedupe_key=f"{slug}:{rating.book_club_id}:{rating.rated_by_user_id}",
+                book=None,
+                awarded_at=awarded_at,
+            )
+            if sticker is not None:
+                awarded.append(sticker)
+        return awarded
+
+    def rated_run_length(self, rating: BookClubRating) -> int:
+        """Count the unbroken run of club books the rater had rated, around this one.
+
+        The club's books are ordered by when they last became the current book. The run
+        is anchored on the rated book (not the newest book), so an unrated current book
+        doesn't break it, and it extends both ways so rating a book that bridges a gap
+        counts the books after it too. Only ratings stamped at or before this rating's
+        ``rated_at`` count, and late ratings (``is_historical``) count as unrated.
+
+        Returns:
+            The run length, or 0 if the book isn't in the club's history.
+        """
+        book_order = list(
+            BookClubCurrentBookHistory.objects.filter(book_club_id=rating.book_club_id)
+            .values("book_id")
+            .annotate(last_set_at=models.Max("set_at"))
+            .order_by("last_set_at", "book_id")
+            .values_list("book_id", flat=True)
+        )
+        if rating.book_id not in book_order:
+            return 0
+
+        rated_book_ids = set(
+            BookClubRating.objects.filter(
+                Q(rated_at__lte=rating.rated_at) | Q(rated_at__isnull=True),
+                book_club_id=rating.book_club_id,
+                rated_by_user_id=rating.rated_by_user_id,
+                rating__isnull=False,
+                is_historical=False,
+            ).values_list("book_id", flat=True)
+        )
+        rated_book_ids.add(rating.book_id)
+
+        index = book_order.index(rating.book_id)
+        start = index
+        while start > 0 and book_order[start - 1] in rated_book_ids:
+            start -= 1
+        end = index
+        while end < len(book_order) - 1 and book_order[end + 1] in rated_book_ids:
+            end += 1
+        return end - start + 1
+
+    def backfill(self) -> list[UserSticker]:
+        """Replay every rating in ``rated_at`` order through the award rules.
+
+        First copies ``created_at`` into ``rated_at`` for rated rows that have none.
+        Awards are pinned to each rating's ``rated_at`` and are not announced (no feed
+        entries, no pushes). Safe to run more than once.
+
+        Returns:
+            The stickers newly awarded by this run.
+        """
+        # Ratings from before stickers have no rated_at. created_at is the only data there is;
+        # it's approximate for anyone who logged reading progress before rating.
+        BookClubRating.objects.filter(rating__isnull=False, rated_at__isnull=True).update(rated_at=F("created_at"))
+
+        ratings = (
+            BookClubRating.objects.filter(rating__isnull=False, rated_at__isnull=False)
+            .select_related("book_club", "book", "rated_by_user")
+            .order_by("rated_at", "pk")
+        )
+        awarded: list[UserSticker] = []
+        for rating in ratings.iterator():
+            awarded.extend(self.award_for_rating(rating, awarded_at=rating.rated_at, announce=False))
+        return awarded
+
+
+class UserSticker(models.Model):
+    """A sticker a member earned in one of their book clubs (#488)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="stickers",
+    )
+    sticker = models.CharField(max_length=40, choices=STICKER_CHOICES)
+    book_club = models.ForeignKey(
+        BookClub,
+        on_delete=models.CASCADE,
+        related_name="stickers",
+    )
+    book = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="stickers",
+    )
+    awarded_at = models.DateTimeField(default=timezone.now)
+    dedupe_key = models.CharField(
+        max_length=200,
+        unique=True,
+        help_text="Names the one slot this award fills, so awards are idempotent",
+    )
+
+    objects = UserStickerManager()
+
+    class Meta:
+        """Meta options."""
+
+        ordering: ClassVar = ["-awarded_at"]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username}: {self.definition.name} ({self.book_club.name})"
+
+    @property
+    def definition(self) -> StickerDefinition:
+        """Return the registry entry for this sticker."""
+        return get_sticker(self.sticker)
+
+    def announce(self) -> None:
+        """Log the award in the club feed and push it to the member if they want it."""
+        name = self.definition.name
+        if self.book is not None:
+            action.send(
+                self.user,
+                verb=f"earned the {name} sticker for",
+                target=self.book,
+                action_object=self.book_club,
+            )
+        else:
+            action.send(
+                self.user,
+                verb=f"earned the {name} sticker",
+                action_object=self.book_club,
+            )
+
+        if self.user.notify_sticker_awarded:
+            notify_user(
+                self.user,
+                NotificationType.STICKER_AWARDED,
+                {"sticker": self, "book_club": self.book_club, "user": self.user},
+            )
 
 
 class ManagementAction(models.Model):

@@ -1924,3 +1924,16 @@ class UserFeedbackForm(forms.Form):
         if screenshot:
             validate_image_file(screenshot)
         return screenshot
+
+
+class NotificationPreferencesForm(forms.ModelForm):
+    """Per-type push notification preferences for the current user."""
+
+    class Meta:
+        """Meta options."""
+
+        model = User
+        fields: ClassVar = ["notify_sticker_awarded"]
+        labels: ClassVar = {"notify_sticker_awarded": "Stickers"}
+        help_texts: ClassVar = {"notify_sticker_awarded": "Tell me when I earn a sticker in one of my clubs."}
+        widgets: ClassVar = {"notify_sticker_awarded": forms.CheckboxInput(attrs={"class": "pg-toggle"})}
