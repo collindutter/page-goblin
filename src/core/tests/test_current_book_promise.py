@@ -470,7 +470,9 @@ class TestPromisedVotesShown:
         summary = content.index('id="promised-votes-summary"')
         line = content[summary : content.index("</p>", summary)]
         assert "2 votes rested on a promise:" in line
-        assert "(rated it)" in line
+        # The kept promise shows the day it was rated, like the full list below the table
+        assert "(rated " in line
+        assert "(hasn't rated yet)" in line
 
     def test_open_poll_keeps_promise_list_below_ballot(self, client, club, admin, reader, poll):
         """While the poll is open, the list keeps its place at the bottom without the callout."""
