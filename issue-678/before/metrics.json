@@ -1,0 +1,156 @@
+{
+ "1-suggesting-member": {
+  "height": 1255,
+  "screens": 1.4,
+  "buttons": 4,
+  "buttonLabels": [
+   "",
+   "Change Vote",
+   "Edit",
+   "Delete"
+  ],
+  "notices": 1,
+  "noticeTexts": [
+   "You cannot suggest books for this book poll Only admins and managers can suggest books for this book poll."
+  ],
+  "headings": [
+   "H1@121: Book Poll",
+   "H3@359: The So Notice",
+   "H3@483: The Organization Recognize",
+   "H3@607: Mandatory well-modulated implementation",
+   "H3@714: End and Decision",
+   "H2@869: Your Book Suggestions",
+   "H3@935: Mandatory well-modulated implementation"
+  ],
+  "inputs": 0,
+  "words": 123,
+  "mainThingY": null,
+  "user": "patriciamiller4",
+  "url": "http://127.0.0.1:8005/book-clubs/e995ad15-828e-436e-957d-b1fade32a5a0/polls/93194f73-c4ac-45bf-866c-ba372db2fe2b/",
+  "title": "Page Goblin",
+  "files": [
+   "1-suggesting-member-1.png",
+   "1-suggesting-member-2.png"
+  ]
+ },
+ "2-suggesting-admin": {
+  "height": 1507,
+  "screens": 1.7,
+  "buttons": 8,
+  "buttonLabels": [
+   "",
+   "",
+   "Change Vote",
+   "Edit",
+   "Delete",
+   "Search for a book",
+   "Or enter book details manually",
+   "Add Book Option"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Book Poll",
+   "H3@359: Mandatory well-modulated implementation",
+   "H3@466: End and Decision",
+   "H3@546: The So Notice",
+   "H3@670: The Organization Recognize",
+   "H2@869: Your Book Suggestions",
+   "H3@935: The Organization Recognize",
+   "H2@1126: Add Your Book Suggestion"
+  ],
+  "inputs": 2,
+  "words": 152,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8005/book-clubs/e995ad15-828e-436e-957d-b1fade32a5a0/polls/93194f73-c4ac-45bf-866c-ba372db2fe2b/",
+  "title": "Page Goblin",
+  "files": [
+   "2-suggesting-admin-1.png",
+   "2-suggesting-admin-2.png"
+  ]
+ },
+ "3-select-random": {
+  "height": 1189,
+  "screens": 1.4,
+  "buttons": 2,
+  "buttonLabels": [
+   "Spin the Wheel",
+   "Skip the fun, just pick randomly"
+  ],
+  "notices": 2,
+  "noticeTexts": [
+   "Eligibility Criteria Every member of the club is eligible.",
+   "2 members will be randomly selected Each selected member will be able to add one book to the book poll. This selection cannot be changed onc"
+  ],
+  "headings": [
+   "H1@121: Select Book Poll Suggesters",
+   "H2@357: Book Poll Details",
+   "H3@476: Selection Method",
+   "H3@672: Eligible Members (5)"
+  ],
+  "inputs": 7,
+  "words": 130,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8005/book-clubs/fba05917-5db3-4389-a474-073c0540b9e4/polls/b2c33c19-cb20-4f11-9fea-5094ae869f1c/select-suggesters/",
+  "title": "Page Goblin",
+  "files": [
+   "3-select-random-1.png",
+   "3-select-random-2.png"
+  ]
+ },
+ "4-select-manual": {
+  "height": 1117,
+  "screens": 1.3,
+  "buttons": 1,
+  "buttonLabels": [
+   "Confirm Selection"
+  ],
+  "notices": 1,
+  "noticeTexts": [
+   "Eligibility Criteria Every member of the club is eligible."
+  ],
+  "headings": [
+   "H1@121: Select Book Poll Suggesters",
+   "H2@357: Book Poll Details",
+   "H3@476: Selection Method"
+  ],
+  "inputs": 7,
+  "words": 108,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8005/book-clubs/fba05917-5db3-4389-a474-073c0540b9e4/polls/b2c33c19-cb20-4f11-9fea-5094ae869f1c/select-suggesters/",
+  "title": "Page Goblin",
+  "files": [
+   "4-select-manual-1.png",
+   "4-select-manual-2.png"
+  ]
+ },
+ "5-poll-create": {
+  "height": 874,
+  "screens": 1,
+  "buttons": 3,
+  "buttonLabels": [
+   "",
+   "Cancel",
+   "Create Book Poll"
+  ],
+  "notices": 1,
+  "noticeTexts": [
+   "Only admins and managers can add book options to this poll."
+  ],
+  "headings": [
+   "H1@121: Create a Book Poll"
+  ],
+  "inputs": 4,
+  "words": 63,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8005/book-clubs/e995ad15-828e-436e-957d-b1fade32a5a0/polls/create/",
+  "title": "Create a book poll - Page Goblin",
+  "files": [
+   "5-poll-create-1.png"
+  ]
+ }
+}

@@ -1,0 +1,200 @@
+{
+ "1-upcoming-meeting-admin": {
+  "height": 1427,
+  "screens": 1.6,
+  "buttons": 6,
+  "buttonLabels": [
+   "Going",
+   "Maybe",
+   "Can't go",
+   "Add notes",
+   "Save Changes",
+   "Cancel Meeting"
+  ],
+  "notices": 1,
+  "noticeTexts": [
+   "Cancel Meeting Cancelling this meeting will notify all book club members and remove the meeting permanently. This action cannot be undone. C"
+  ],
+  "headings": [
+   "H1@121: Meeting Details",
+   "H2@256: The Rather of Expect",
+   "H2@688: My Notes",
+   "H2@838: Edit Meeting",
+   "H2@1200: Danger Zone"
+  ],
+  "inputs": 3,
+  "words": 431,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8004/book-clubs/fca26234-9ce7-4ded-9a3e-03771c21af7e/meetings/3c04171b-faa0-42a1-b72d-3cfb60b690b7/",
+  "title": "Page Goblin",
+  "files": [
+   "1-upcoming-meeting-admin-1.png",
+   "1-upcoming-meeting-admin-2.png"
+  ]
+ },
+ "2-past-meeting-admin": {
+  "height": 1494,
+  "screens": 1.7,
+  "buttons": 4,
+  "buttonLabels": [
+   "Rate this place",
+   "Add notes",
+   "Save Changes",
+   "Cancel Meeting"
+  ],
+  "notices": 1,
+  "noticeTexts": [
+   "Cancel Meeting Cancelling this meeting will notify all book club members and remove the meeting permanently. This action cannot be undone. C"
+  ],
+  "headings": [
+   "H1@121: Meeting Details",
+   "H2@256: The Discover of Early",
+   "H2@532: How was the place?",
+   "H2@754: My Notes",
+   "H2@904: Edit Meeting",
+   "H2@1267: Danger Zone"
+  ],
+  "inputs": 3,
+  "words": 434,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8004/book-clubs/fca26234-9ce7-4ded-9a3e-03771c21af7e/meetings/84a9b73a-9409-44cb-9b40-a13aa0d55690/",
+  "title": "Page Goblin",
+  "files": [
+   "2-past-meeting-admin-1.png",
+   "2-past-meeting-admin-2.png"
+  ]
+ },
+ "3-open-proposal-admin": {
+  "height": 1368,
+  "screens": 1.6,
+  "buttons": 80,
+  "buttonLabels": [
+   "",
+   "",
+   "Tue, Jan 12",
+   "Wed, Jan 13",
+   "Thu, Jan 14",
+   "Fri, Jan 15",
+   "Sat, Jan 16",
+   "6:00 PM",
+   "2",
+   "2",
+   "1",
+   "Sat, Jan 16 2:00 AM; Available: 0",
+   "2",
+   "6:15 PM",
+   "3",
+   "1",
+   "1",
+   "3",
+   "1",
+   "6:30 PM",
+   "2",
+   "2",
+   "3",
+   "3",
+   "1",
+   "6:45 PM",
+   "2",
+   "3",
+   "2",
+   "3",
+   "1",
+   "7:00 PM",
+   "1",
+   "2",
+   "2",
+   "2",
+   "Sun, Jan 17 3:00 AM; Available: 0",
+   "7:15 PM",
+   "2",
+   "1",
+   "2",
+   "2",
+   "2",
+   "7:30 PM",
+   "2",
+   "2",
+   "3",
+   "1",
+   "1",
+   "7:45 PM",
+   "2",
+   "3",
+   "1",
+   "1",
+   "Sun, Jan 17 3:45 AM; Available: 0",
+   "8:00 PM",
+   "1",
+   "1",
+   "2",
+   "2",
+   "3",
+   "8:15 PM",
+   "2",
+   "1",
+   "1",
+   "3",
+   "3",
+   "8:30 PM",
+   "3",
+   "3",
+   "1",
+   "3",
+   "3",
+   "8:45 PM",
+   "3",
+   "2",
+   "3",
+   "3",
+   "2",
+   "Schedule Meeting"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: February Meetup",
+   "H2@315: Select Your Availability",
+   "H3@990: Finalize Meeting"
+  ],
+  "inputs": 3,
+  "words": 637,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8004/book-clubs/fca26234-9ce7-4ded-9a3e-03771c21af7e/meetings/proposals/0d98500b-c8d9-4d35-a69b-4cb462a279a6/",
+  "title": "Page Goblin",
+  "files": [
+   "3-open-proposal-admin-1.png",
+   "3-open-proposal-admin-2.png"
+  ]
+ },
+ "4-upcoming-meeting-member": {
+  "height": 874,
+  "screens": 1,
+  "buttons": 4,
+  "buttonLabels": [
+   "Going",
+   "Maybe",
+   "Can't go",
+   "Add notes"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Meeting Details",
+   "H2@256: The Rather of Expect",
+   "H2@688: My Notes"
+  ],
+  "inputs": 0,
+  "words": 73,
+  "mainThingY": null,
+  "user": "patriciamiller4",
+  "url": "http://127.0.0.1:8004/book-clubs/fca26234-9ce7-4ded-9a3e-03771c21af7e/meetings/3c04171b-faa0-42a1-b72d-3cfb60b690b7/",
+  "title": "Page Goblin",
+  "files": [
+   "4-upcoming-meeting-member-1.png"
+  ]
+ }
+}

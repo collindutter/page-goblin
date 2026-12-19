@@ -1,0 +1,147 @@
+{
+ "1-meetings-tab-admin": {
+  "height": 1515,
+  "screens": 1.7,
+  "buttons": 17,
+  "buttonLabels": [
+   "View All Meetings",
+   "Schedule",
+   "Going",
+   "Maybe",
+   "Can't go",
+   "View Book",
+   "Add notes",
+   "Details",
+   "Going",
+   "Maybe",
+   "Can't go",
+   "View Book",
+   "Add notes",
+   "Details",
+   "View All Proposals",
+   "Propose",
+   "Mark Availability"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H2@249: Upcoming Meetings",
+   "H3@317: The Rather of Expect",
+   "H3@781: The Organization Recognize",
+   "H2@1212: Meeting Proposals",
+   "H4@1281: February Meetup"
+  ],
+  "inputs": 0,
+  "words": 122,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8001/book-clubs/dd00be84-2c10-4f86-8360-d9eb5fd20cd8/#meetings",
+  "title": "The Seasoned Readers Society - Page Goblin",
+  "files": [
+   "1-meetings-tab-admin-1.png",
+   "1-meetings-tab-admin-2.png"
+  ]
+ },
+ "2-meetings-tab-member": {
+  "height": 1515,
+  "screens": 1.7,
+  "buttons": 15,
+  "buttonLabels": [
+   "View All Meetings",
+   "Going",
+   "Maybe",
+   "Can't go",
+   "View Book",
+   "Add notes",
+   "Details",
+   "Going",
+   "Maybe",
+   "Can't go",
+   "View Book",
+   "Add notes",
+   "Details",
+   "View All Proposals",
+   "Mark Availability"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H2@249: Upcoming Meetings",
+   "H3@317: The Rather of Expect",
+   "H3@781: The Organization Recognize",
+   "H2@1212: Meeting Proposals",
+   "H4@1281: February Meetup"
+  ],
+  "inputs": 0,
+  "words": 120,
+  "mainThingY": null,
+  "user": "patriciamiller4",
+  "url": "http://127.0.0.1:8001/book-clubs/dd00be84-2c10-4f86-8360-d9eb5fd20cd8/#meetings",
+  "title": "The Seasoned Readers Society - Page Goblin",
+  "files": [
+   "2-meetings-tab-member-1.png",
+   "2-meetings-tab-member-2.png"
+  ]
+ },
+ "3-meeting-page-member": {
+  "height": 874,
+  "screens": 1,
+  "buttons": 4,
+  "buttonLabels": [
+   "Going",
+   "Maybe",
+   "Can't go",
+   "Add notes"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Meeting Details",
+   "H2@256: The Rather of Expect",
+   "H2@688: My Notes"
+  ],
+  "inputs": 0,
+  "words": 73,
+  "mainThingY": null,
+  "user": "patriciamiller4",
+  "url": "http://127.0.0.1:8001/book-clubs/dd00be84-2c10-4f86-8360-d9eb5fd20cd8/meetings/e0305624-0650-4739-9bae-1bd3666163d2/",
+  "title": "Page Goblin",
+  "files": [
+   "3-meeting-page-member-1.png"
+  ]
+ },
+ "4-meeting-page-admin": {
+  "height": 1427,
+  "screens": 1.6,
+  "buttons": 6,
+  "buttonLabels": [
+   "Going",
+   "Maybe",
+   "Can't go",
+   "Add notes",
+   "Save Changes",
+   "Cancel Meeting"
+  ],
+  "notices": 1,
+  "noticeTexts": [
+   "Cancel Meeting Cancelling this meeting will notify all book club members and remove the meeting permanently. This action cannot be undone. C"
+  ],
+  "headings": [
+   "H1@121: Meeting Details",
+   "H2@256: The Rather of Expect",
+   "H2@688: My Notes",
+   "H2@838: Edit Meeting",
+   "H2@1200: Danger Zone"
+  ],
+  "inputs": 3,
+  "words": 466,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8001/book-clubs/dd00be84-2c10-4f86-8360-d9eb5fd20cd8/meetings/e0305624-0650-4739-9bae-1bd3666163d2/",
+  "title": "Page Goblin",
+  "files": [
+   "4-meeting-page-admin-1.png",
+   "4-meeting-page-admin-2.png"
+  ]
+ }
+}

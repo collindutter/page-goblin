@@ -1,0 +1,64 @@
+{
+ "1-poll-history-seasoned": {
+  "height": 1255,
+  "screens": 1.4,
+  "buttons": 0,
+  "buttonLabels": [],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Book Poll History"
+  ],
+  "inputs": 0,
+  "words": 129,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8006/book-clubs/65c3c37e-5a94-4aa1-8636-d24dbcc38ee8/polls/",
+  "title": "Poll history - Page Goblin",
+  "files": [
+   "1-poll-history-seasoned-1.png",
+   "1-poll-history-seasoned-2.png"
+  ]
+ },
+ "2-proposal-history-seasoned": {
+  "height": 1284,
+  "screens": 1.5,
+  "buttons": 0,
+  "buttonLabels": [],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Proposal History"
+  ],
+  "inputs": 0,
+  "words": 134,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8006/book-clubs/65c3c37e-5a94-4aa1-8636-d24dbcc38ee8/proposals/",
+  "title": "Page Goblin",
+  "files": [
+   "2-proposal-history-seasoned-1.png",
+   "2-proposal-history-seasoned-2.png"
+  ]
+ },
+ "3-poll-history-instant-runoff": {
+  "height": 874,
+  "screens": 1,
+  "buttons": 0,
+  "buttonLabels": [],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Book Poll History"
+  ],
+  "inputs": 0,
+  "words": 52,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8006/book-clubs/290ca967-4881-4c8f-b9b7-cd6595f0ad2c/polls/",
+  "title": "Poll history - Page Goblin",
+  "files": [
+   "3-poll-history-instant-runoff-1.png"
+  ]
+ }
+}

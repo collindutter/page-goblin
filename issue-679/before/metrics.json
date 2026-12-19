@@ -1,0 +1,135 @@
+{
+ "1-poll-history-seasoned": {
+  "height": 5607,
+  "screens": 6.4,
+  "buttons": 12,
+  "buttonLabels": [
+   "View Poll",
+   "View Poll",
+   "View Poll",
+   "View Poll",
+   "View Poll",
+   "View Poll",
+   "View Poll",
+   "View Poll",
+   "View Poll",
+   "View Poll",
+   "View Poll",
+   "View Poll"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Book Poll History",
+   "H3@504: The Rather of Expect",
+   "H3@935: The According Yes",
+   "H3@1381: Cell and Suddenly",
+   "H3@1827: A and Fly",
+   "H3@2274: Public-key full-range algorithm",
+   "H3@2744: Multi-channeled demand-driven software",
+   "H3@3222: Phone and Among",
+   "H3@3653: The Better of With",
+   "H3@4099: Surface and Investment",
+   "H3@4544: The Pick Management",
+   "H3@4975: The Wish of Push",
+   "H3@5421: The Discover of Early"
+  ],
+  "inputs": 0,
+  "words": 368,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8006/book-clubs/65c3c37e-5a94-4aa1-8636-d24dbcc38ee8/polls/",
+  "title": "Poll history - Page Goblin",
+  "files": [
+   "1-poll-history-seasoned-1.png",
+   "1-poll-history-seasoned-2.png",
+   "1-poll-history-seasoned-3.png",
+   "1-poll-history-seasoned-4.png",
+   "1-poll-history-seasoned-5.png",
+   "1-poll-history-seasoned-6.png",
+   "1-poll-history-seasoned-7.png"
+  ]
+ },
+ "2-proposal-history-seasoned": {
+  "height": 3941,
+  "screens": 4.5,
+  "buttons": 13,
+  "buttonLabels": [
+   "View Proposal",
+   "View Proposal",
+   "View Proposal",
+   "View Proposal",
+   "View Proposal",
+   "View Proposal",
+   "View Proposal",
+   "View Proposal",
+   "View Proposal",
+   "View Proposal",
+   "View Proposal",
+   "View Proposal",
+   "View Proposal"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Proposal History",
+   "H2@277: Monthly Discussion - January",
+   "H2@560: January Meetup",
+   "H2@843: November Meetup",
+   "H2@1126: October Book Chat",
+   "H2@1409: September Meetup",
+   "H2@1693: Book Club - July",
+   "H2@1976: May Book Chat",
+   "H2@2259: Monthly Discussion - March",
+   "H2@2542: February Reading Session",
+   "H2@2825: Monthly Discussion - December",
+   "H2@3109: November Meetup",
+   "H2@3392: Book Club - September",
+   "H2@3675: July Book Chat"
+  ],
+  "inputs": 0,
+  "words": 459,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8006/book-clubs/65c3c37e-5a94-4aa1-8636-d24dbcc38ee8/proposals/",
+  "title": "Page Goblin",
+  "files": [
+   "2-proposal-history-seasoned-1.png",
+   "2-proposal-history-seasoned-2.png",
+   "2-proposal-history-seasoned-3.png",
+   "2-proposal-history-seasoned-4.png",
+   "2-proposal-history-seasoned-5.png"
+  ]
+ },
+ "3-poll-history-instant-runoff": {
+  "height": 1972,
+  "screens": 2.3,
+  "buttons": 4,
+  "buttonLabels": [
+   "View Poll",
+   "View Poll",
+   "View Poll",
+   "View Poll"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Book Poll History",
+   "H3@479: Race Rising",
+   "H3@910: The Strong Chronicles",
+   "H3@1356: Song Rising",
+   "H3@1786: A Tale of Behavior"
+  ],
+  "inputs": 0,
+  "words": 132,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8006/book-clubs/290ca967-4881-4c8f-b9b7-cd6595f0ad2c/polls/",
+  "title": "Poll history - Page Goblin",
+  "files": [
+   "3-poll-history-instant-runoff-1.png",
+   "3-poll-history-instant-runoff-2.png",
+   "3-poll-history-instant-runoff-3.png"
+  ]
+ }
+}

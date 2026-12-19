@@ -1,0 +1,152 @@
+{
+ "1-ranked-demo": {
+  "height": 913,
+  "screens": 1,
+  "buttons": 5,
+  "buttonLabels": [
+   "",
+   "Set as Current Book",
+   "View Voters",
+   "View Voters",
+   "View Voters"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Book Poll",
+   "H3@332: Cell and Suddenly",
+   "H2@515: All Results"
+  ],
+  "inputs": 0,
+  "words": 71,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8003/book-clubs/938a32c1-19a0-47e0-95b4-55712c758b80/polls/a2fcf2d3-3d47-4cd5-8929-467d56ddb2cd/",
+  "title": "Page Goblin",
+  "files": [
+   "1-ranked-demo-1.png",
+   "1-ranked-demo-2.png"
+  ]
+ },
+ "2-standard-demo": {
+  "height": 874,
+  "screens": 1,
+  "buttons": 5,
+  "buttonLabels": [
+   "",
+   "Set as Current Book",
+   "View Voters",
+   "View Voters",
+   "View Voters"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Book Poll",
+   "H3@332: The Certainly City",
+   "H2@515: All Results"
+  ],
+  "inputs": 0,
+  "words": 65,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8003/book-clubs/938a32c1-19a0-47e0-95b4-55712c758b80/polls/d358f781-bee4-49f4-8912-c5c540d2e1a3/",
+  "title": "Page Goblin",
+  "files": [
+   "2-standard-demo-1.png"
+  ]
+ },
+ "3-ir-promise-demo": {
+  "height": 1844,
+  "screens": 2.1,
+  "buttons": 8,
+  "buttonLabels": [
+   "",
+   "View Voters",
+   "View Voters",
+   "View Voters",
+   "View Voters",
+   "Step Through the Voting Process 2 rounds",
+   "Previous",
+   "Restart"
+  ],
+  "notices": 1,
+  "noticeTexts": [
+   "1 vote rested on a promise: jillrhodes3 (hasn't rated yet)"
+  ],
+  "headings": [
+   "H1@121: Book Poll",
+   "H3@332: Race Rising",
+   "H2@575: All Results",
+   "H4@1156: Round 2 Winner Found!",
+   "H2@1654: Voted on a promise"
+  ],
+  "inputs": 0,
+  "words": 223,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8003/book-clubs/f5a6750e-04bc-4fbe-ba2a-8ed24ef4e0e3/polls/d23b9667-007f-47bd-8d9c-aea8d518a8f6/",
+  "title": "Page Goblin",
+  "files": [
+   "3-ir-promise-demo-1.png",
+   "3-ir-promise-demo-2.png",
+   "3-ir-promise-demo-3.png"
+  ]
+ },
+ "4-ranked-member": {
+  "height": 874,
+  "screens": 1,
+  "buttons": 4,
+  "buttonLabels": [
+   "",
+   "View Voters",
+   "View Voters",
+   "View Voters"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Book Poll",
+   "H3@332: Cell and Suddenly",
+   "H2@459: All Results"
+  ],
+  "inputs": 0,
+  "words": 67,
+  "mainThingY": null,
+  "user": "patriciamiller4",
+  "url": "http://127.0.0.1:8003/book-clubs/938a32c1-19a0-47e0-95b4-55712c758b80/polls/a2fcf2d3-3d47-4cd5-8929-467d56ddb2cd/",
+  "title": "Page Goblin",
+  "files": [
+   "4-ranked-member-1.png"
+  ]
+ },
+ "5-ranked-demo-explainer-open": {
+  "height": 1061,
+  "screens": 1.2,
+  "buttons": 5,
+  "buttonLabels": [
+   "",
+   "Set as Current Book",
+   "View Voters",
+   "View Voters",
+   "View Voters"
+  ],
+  "notices": 0,
+  "noticeTexts": [],
+  "headings": [
+   "H1@121: Book Poll",
+   "H3@332: Cell and Suddenly",
+   "H2@515: All Results"
+  ],
+  "inputs": 0,
+  "words": 122,
+  "mainThingY": null,
+  "user": "demo",
+  "url": "http://127.0.0.1:8003/book-clubs/938a32c1-19a0-47e0-95b4-55712c758b80/polls/a2fcf2d3-3d47-4cd5-8929-467d56ddb2cd/",
+  "title": "Page Goblin",
+  "files": [
+   "5-ranked-demo-explainer-open-1.png",
+   "5-ranked-demo-explainer-open-2.png"
+  ]
+ }
+}
