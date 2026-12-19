@@ -150,6 +150,7 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.MEETING_SCHEDULED: _meeting_scheduled,
         NotificationType.MEETING_REMINDER: _meeting_reminder,
         NotificationType.RATE_BOOK_BEFORE_MEETING: _rate_book_before_meeting,
+        NotificationType.RATE_PLACE_AFTER_MEETING: _rate_place_after_meeting,
         NotificationType.MEETING_EDITED: _meeting_edited,
         NotificationType.MEETING_DELETED: _meeting_deleted,
         NotificationType.NEW_CURRENT_BOOK: _new_current_book,
@@ -305,6 +306,17 @@ def _rate_book_before_meeting(context: dict[str, Any]) -> NotificationMessage:
         title=f"Rate {book.title} - {book_club.name}",
         body=f"Don't forget to rate the book before {day_label.lower()}'s meeting at {meeting_time}",
         url=f"/book-clubs/{book_club.id}/books/{book.id}/",
+    )
+
+
+def _rate_place_after_meeting(context: dict[str, Any]) -> NotificationMessage:
+    """Nudge: rate where yesterday's meeting was held."""
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"How was {meeting.meeting_location}? - {book_club.name}",
+        body=f"Rate where you met for {meeting.book.title} so the club can see which places work.",
+        url=f"/book-clubs/{book_club.id}/meetings/#meeting-{meeting.id}",
     )
 
 

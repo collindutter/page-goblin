@@ -1,3 +1,5 @@
+{% load install_tags %}
+{% ios_share_behind_more_menu as share_in_more_menu %}
 <dialog id="pwa-ios-modal" class="pg-modal" aria-labelledby="pwa-ios-title">
     <div class="pg-modal-box">
         <h3 id="pwa-ios-title" class="heading-section">Install Page Goblin</h3>
@@ -9,10 +11,17 @@
             <div class="flex gap-3 items-start">
                 <div class="flex justify-center items-center w-8 h-8 rounded-full shrink-0 bg-primary text-primary-content">1</div>
                 <div>
-                    <p class="font-medium">Tap the Share button</p>
-                    <p class="text-sm opacity-70">
-                        <i class="fa-solid fa-arrow-up-from-bracket"></i> at the bottom of Safari
-                    </p>
+                    {% if share_in_more_menu %}
+                        <p class="font-medium">Tap the three dots, then Share</p>
+                        <p class="text-sm opacity-70">
+                            <i class="fa-solid fa-ellipsis"></i> next to the address bar in Safari
+                        </p>
+                    {% else %}
+                        <p class="font-medium">Tap the Share button</p>
+                        <p class="text-sm opacity-70">
+                            <i class="fa-solid fa-arrow-up-from-bracket"></i> at the bottom of Safari
+                        </p>
+                    {% endif %}
                 </div>
             </div>
             <div class="flex gap-3 items-start">

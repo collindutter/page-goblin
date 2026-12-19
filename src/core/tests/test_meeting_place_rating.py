@@ -102,47 +102,87 @@ class TestRatePlaceView:
 
 
 @pytest.mark.django_db
-class TestPlacesForUser:
-    """Summing up a member's rated places in a club."""
+class TestClubPlaces:
+    """Summing up the places a club's members rated, without exposing anyone's own rating."""
 
-    def test_groups_same_place_ignoring_case_and_spaces(self, user, book_club, book):
-        """Groups same place ignoring case and spaces."""
+    def test_groups_same_place_ignoring_case_and_spaces(self, user, other_user, book_club, book, other_membership):
+        """Groups same place ignoring case and spaces, under the most recent spelling."""
         newer = _past_meeting(book_club, book, user, "Public  Library", days_ago=5)
         older = _past_meeting(book_club, book, user, "public library", days_ago=40)
         MeetingPlaceRating.objects.create(meeting=newer, user=user, rating=5)
-        MeetingPlaceRating.objects.create(meeting=older, user=user, rating=2)
+        MeetingPlaceRating.objects.create(meeting=older, user=other_user, rating=2)
 
-        places = MeetingPlaceRating.objects.places_for_user(user, book_club)
+        places = MeetingPlaceRating.objects.club_places(book_club, user)
 
         assert len(places) == 1
         assert places[0].name == "Public Library"  # most recent spelling, spaces tidied
-        assert places[0].average_rating == 3.5
-        assert places[0].rating_count == 2
+        assert places[0].club_average == 3.5
+        assert places[0].rater_count == 2
+        assert places[0].your_rating == 5
 
-    def test_sorted_best_first_then_by_name(self, user, book_club, book):
-        """Sorted best first then by name."""
-        for location, stars in [("Cafe B", 3), ("Cafe A", 3), ("Park", 5)]:
+    def test_your_rating_is_only_your_own(self, user, other_user, book_club, book, other_membership):
+        """Your rating averages only your own ratings of the place."""
+        first = _past_meeting(book_club, book, user, "Park", days_ago=5)
+        second = _past_meeting(book_club, book, user, "Park", days_ago=50)
+        MeetingPlaceRating.objects.create(meeting=first, user=user, rating=4)
+        MeetingPlaceRating.objects.create(meeting=second, user=user, rating=3)
+        MeetingPlaceRating.objects.create(meeting=first, user=other_user, rating=1)
+
+        mine = MeetingPlaceRating.objects.club_places(book_club, user)[0]
+        theirs = MeetingPlaceRating.objects.club_places(book_club, other_user)[0]
+
+        assert mine.your_rating == 3.5
+        assert theirs.your_rating == 1
+        assert mine.club_average == theirs.club_average == round(8 / 3, 1)
+
+    def test_no_club_average_with_one_rater(self, user, other_user, book_club, book, other_membership):
+        """A place one member rated shows no club average, even to that member."""
+        meeting = _past_meeting(book_club, book, user, "Cafe", days_ago=5)
+        MeetingPlaceRating.objects.create(meeting=meeting, user=user, rating=2)
+
+        places = MeetingPlaceRating.objects.club_places(book_club, user)
+
+        assert len(places) == 1
+        assert places[0].club_average is None
+        assert places[0].your_rating == 2
+
+    def test_place_one_other_member_rated_is_hidden(self, user, other_user, book_club, book, other_membership):
+        """A place only one other member rated is left out, so their rating can't be read off it."""
+        meeting = _past_meeting(book_club, book, user, "Cafe", days_ago=5)
+        MeetingPlaceRating.objects.create(meeting=meeting, user=other_user, rating=2)
+
+        assert MeetingPlaceRating.objects.club_places(book_club, user) == []
+
+    def test_one_member_rating_many_meetings_still_one_rater(self, user, other_user, book_club, book, other_membership):
+        """One member rating a place at three meetings still counts as one rater."""
+        for days_ago in (5, 30, 60):
+            meeting = _past_meeting(book_club, book, user, "Cafe", days_ago=days_ago)
+            MeetingPlaceRating.objects.create(meeting=meeting, user=other_user, rating=5)
+
+        assert MeetingPlaceRating.objects.club_places(book_club, user) == []
+
+    def test_sorted_by_club_average_then_name_then_places_without_one(
+        self, user, other_user, book_club, book, other_membership
+    ):
+        """Places with a club average come first, best first then by name; the rest after."""
+        for location, mine, theirs in [("Cafe B", 3, 3), ("Cafe A", 3, 3), ("Park", 5, 5), ("Alley", 1, None)]:
             meeting = _past_meeting(book_club, book, user, location, days_ago=10)
-            MeetingPlaceRating.objects.create(meeting=meeting, user=user, rating=stars)
+            MeetingPlaceRating.objects.create(meeting=meeting, user=user, rating=mine)
+            if theirs is not None:
+                MeetingPlaceRating.objects.create(meeting=meeting, user=other_user, rating=theirs)
 
-        names = [place.name for place in MeetingPlaceRating.objects.places_for_user(user, book_club)]
+        names = [place.name for place in MeetingPlaceRating.objects.club_places(book_club, user)]
 
-        assert names == ["Park", "Cafe A", "Cafe B"]
+        assert names == ["Park", "Cafe A", "Cafe B", "Alley"]
 
-    def test_only_includes_own_ratings_in_this_club(self, user, other_user, book_club, book, other_membership):
-        """Only includes own ratings in this club."""
-        mine = _past_meeting(book_club, book, user, "Mine", days_ago=5)
-        theirs = _past_meeting(book_club, book, user, "Theirs", days_ago=6)
-        MeetingPlaceRating.objects.create(meeting=mine, user=user, rating=4)
-        MeetingPlaceRating.objects.create(meeting=theirs, user=other_user, rating=5)
-
+    def test_only_includes_this_club(self, user, other_user, book_club, book, other_membership):
+        """Ratings from another club's meetings are left out."""
         other_club = book_club.__class__.objects.create_with_admin(name="Other Club", admin_user=user)
         elsewhere = _past_meeting(other_club, book, user, "Elsewhere", days_ago=5)
         MeetingPlaceRating.objects.create(meeting=elsewhere, user=user, rating=5)
+        MeetingPlaceRating.objects.create(meeting=elsewhere, user=other_user, rating=5)
 
-        names = [place.name for place in MeetingPlaceRating.objects.places_for_user(user, book_club)]
-
-        assert names == ["Mine"]
+        assert MeetingPlaceRating.objects.club_places(book_club, user) == []
 
     def test_rating_must_be_between_one_and_five(self, user, meeting):
         """Rating must be between one and five."""
@@ -168,7 +208,7 @@ class TestMeetingHistoryPage:
         content = response.content.decode()
         assert _rate_url(book_club, meeting) in content
         assert "Rate this place" in content
-        assert "Places you've rated" not in content
+        assert "Where the club liked meeting" not in content
 
     def test_no_rating_form_for_meeting_without_place(self, client, user, book_club, book):
         """No rating form for meeting without place."""
@@ -189,16 +229,32 @@ class TestMeetingHistoryPage:
         assert "Your rating of this place" in content
         assert "checked" in content.split('aria-label="4 stars"')[1].split(">")[0]
         assert "checked" not in content.split('aria-label="5 stars"')[1].split(">")[0]
-        assert "Places you've rated" in content
-        assert response.context["rated_places"][0].average_rating == 4
+        assert "Where the club liked meeting" in content
+        place = response.context["club_places"][0]
+        assert place.club_average == 2.5
+        assert place.your_rating == 4
 
     def test_other_members_do_not_see_your_rating(self, client, user, other_user, book_club, meeting, other_membership):
-        """Other members do not see your rating."""
+        """Other members do not see your rating when you're the only one who rated."""
         MeetingPlaceRating.objects.create(meeting=meeting, user=user, rating=4)
         client.force_login(other_user)
         response = client.get(_history_url(book_club))
 
         content = response.content.decode()
         assert "Rate this place" in content
-        assert "Places you've rated" not in content
-        assert response.context["rated_places"] == []
+        assert "Where the club liked meeting" not in content
+        assert response.context["club_places"] == []
+
+    def test_club_sees_average_not_who_gave_what(self, client, user, other_user, book_club, meeting, other_membership):
+        """With two raters, each sees the club average and their own stars, never the other's."""
+        MeetingPlaceRating.objects.create(meeting=meeting, user=user, rating=5)
+        MeetingPlaceRating.objects.create(meeting=meeting, user=other_user, rating=2)
+        client.force_login(other_user)
+        response = client.get(_history_url(book_club))
+
+        content = response.content.decode()
+        assert "Where the club liked meeting" in content
+        assert "3.5" in content
+        assert "2 members" in content
+        assert "You: 2" in content
+        assert "You: 5" not in content
