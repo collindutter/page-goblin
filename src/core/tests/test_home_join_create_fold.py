@@ -19,16 +19,17 @@ def _fold(html: str) -> list[dict[str, str | None]]:
 
 @pytest.mark.django_db
 class TestHomeJoinCreateFold:
-    """Club members get one closed line; people with no club get the full cards up top."""
+    """Club members get one closed bar with a button; people with no club get the full cards up top."""
 
     def test_member_sees_one_closed_line(self, client, user, book_club):
-        """In a club, Join and Create sit behind a closed "Join or start another club" line."""
+        """In a club, Join and Create sit behind a closed slim bar with a "Join or start a club" button."""
         client.force_login(user)
         html = _home_html(client)
         fold = _fold(html)
         assert len(fold) == 1
         assert "open" not in fold[0]
-        assert "Join or start another club" in html
+        assert "data-join-or-start-button" in html
+        assert "Join or start a club" in html
         # The cards are still there inside the fold, so joining with a code still works
         assert html.index("data-join-or-start") < html.index("pg-dashboard-onboarding")
         assert f'action="{reverse("book_club_join")}"' in html
@@ -39,6 +40,14 @@ class TestHomeJoinCreateFold:
         client.force_login(loner)
         html = _home_html(client)
         assert _fold(html) == []
-        assert "Join or start another club" not in html
+        assert "data-join-or-start-button" not in html
         assert html.count("pg-dashboard-onboarding") == 1
         assert "Enter a 6-character code to join an existing club" in html
+
+    def test_bar_button_is_a_real_button_style(self, client, user, book_club):
+        """Joining or starting a club is a call to action, so the bar shows a filled button, not a text link."""
+        client.force_login(user)
+        html = _home_html(client)
+        button = html.split("data-join-or-start-button", 1)[0].rsplit("<span", 1)[1]
+        assert "pg-btn" in button
+        assert "pg-btn-primary" in button

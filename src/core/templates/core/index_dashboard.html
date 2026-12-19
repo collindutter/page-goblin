@@ -49,13 +49,20 @@
             </section>
         {% endif %}
     </div>
-    {# Already in a club: Join and Create fold into one line; the full cards are for people with no club #}
+    {# Already in a club: Join and Create fold into one slim bar with a button; the full cards are for people with no club #}
     {% if user_clubs %}
         <details class="pg-dashboard-section group" data-join-or-start>
-            <summary class="inline-flex gap-2 items-center cursor-pointer list-none [&::-webkit-details-marker]:hidden pg-link pg-link-primary">
-                <i class="fa-solid fa-plus fa-sm" aria-hidden="true"></i>
-                Join or start another club
-                <i class="opacity-60 transition-transform fa-solid fa-chevron-down fa-xs group-open:rotate-180" aria-hidden="true"></i>
+            <summary class="flex flex-wrap gap-y-2 gap-x-4 justify-between items-center py-3 px-4 rounded-lg border shadow-sm cursor-pointer list-none bg-base-100 border-base-300 [&::-webkit-details-marker]:hidden">
+                <span class="flex flex-col">
+                    <span class="font-medium">Another book club?</span>
+                    <span class="text-xs opacity-70">Join with a code or start your own</span>
+                </span>
+                <span class="pg-btn pg-btn-primary pg-btn-sm" data-join-or-start-button>
+                    <i class="fa-solid fa-plus fa-sm group-open:hidden" aria-hidden="true"></i>
+                    <i class="hidden fa-solid fa-chevron-up fa-sm group-open:inline" aria-hidden="true"></i>
+                    <span class="group-open:hidden">Join or start a club</span>
+                    <span class="hidden group-open:inline">Close</span>
+                </span>
             </summary>
             <div class="mt-4"><c-dashboard-onboarding /></div>
         </details>
