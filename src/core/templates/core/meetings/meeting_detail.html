@@ -13,6 +13,9 @@
                 {% if meeting.meeting_location %}<div><i class="fa-solid fa-location-dot fa-sm"></i> {{ meeting.meeting_location }}</div>{% endif %}
                 <div><i class="fa-solid fa-user fa-sm"></i> Led by <c-user-link :user="meeting.in_charge_user" from_page="meetings" :club_id="book_club.id" /></div>
             </div>
+            {% if not meeting.is_past %}
+                {% include "core/meetings/_rsvp_form.html" with meeting=meeting book_club=book_club rsvp_from="meeting" %}
+            {% endif %}
             <div class="justify-end pg-card-actions">
                 <c-calendar-menu :meeting="meeting" :book_club="book_club" />
             </div>

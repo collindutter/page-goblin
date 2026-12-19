@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from django.contrib import admin, messages
+from django.db.models import Exists, OuterRef
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -324,7 +325,7 @@ class BookClubPollVoteAdmin(admin.ModelAdmin):
     list_display = ["poll", "user", "created_at"]
     list_filter = ["poll__book_club", "created_at"]
     search_fields = ["user__username", "poll__book_club__name"]
-    autocomplete_fields = ["poll", "user"]
+    autocomplete_fields = ["poll", "user", "promise"]
     readonly_fields = ["created_at"]
     inlines = [BookClubPollVoteOptionInline]
 
@@ -391,6 +392,30 @@ class BookClubRatingAdmin(admin.ModelAdmin):
     search_fields = ["rated_by_user__username", "book__title", "book_club__name"]
     autocomplete_fields = ["book_club", "book", "rated_by_user"]
     readonly_fields = ["created_at"]
+
+
+@admin.register(models.CurrentBookPromise)
+class CurrentBookPromiseAdmin(admin.ModelAdmin):
+    """Admin interface for CurrentBookPromise model."""
+
+    list_display = ["user", "book", "book_club", "get_rated", "created_at"]
+    list_filter = ["book_club", "created_at"]
+    search_fields = ["user__username", "book__title", "book_club__name"]
+    autocomplete_fields = ["book_club", "book", "user"]
+    readonly_fields = ["created_at"]
+    date_hierarchy = "created_at"
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[models.CurrentBookPromise]:
+        """Annotate each promise with whether the member has since rated the book."""
+        rated = models.BookClubRating.objects.filter(
+            book_club=OuterRef("book_club"), book=OuterRef("book"), rated_by_user=OuterRef("user")
+        )
+        return super().get_queryset(request).select_related("user", "book", "book_club").annotate(rated=Exists(rated))
+
+    @admin.display(description="Rated since", boolean=True, ordering="rated")
+    def get_rated(self, obj: models.CurrentBookPromise) -> bool:
+        """Whether the member has rated the book they promised to finish."""
+        return bool(getattr(obj, "rated", False))
 
 
 @admin.register(models.UserFeedback)
