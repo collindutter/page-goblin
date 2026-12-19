@@ -451,7 +451,11 @@ class TestSuggesterSelectionNamesLink:
         )
 
     def test_eligible_and_excluded_members_link(self, client, user, other_user, third_user, book_club, pick_x_poll):
-        """The eligible list and the excluded badges both link, with a back link to the Books tab."""
+        """The excluded badges link, with a back link to the Books tab.
+
+        The random-mode eligible list is a tick list since issue #440, so its names stay plain
+        like the manual list's: tapping a name ticks the box instead of leaving the page.
+        """
         client.force_login(user)
 
         content = client.get(
@@ -460,7 +464,7 @@ class TestSuggesterSelectionNamesLink:
 
         back = f"?from=books&club_id={book_club.id}"
         random_list = content[content.index('id="random-interface"') : content.index('id="manual-interface"')]
-        assert f'href="{_profile_url(other_user)}{back}"' in random_list
+        assert _profile_url(other_user) not in random_list
         assert f'href="{_profile_url(third_user)}{back}" class="pg-user-link pg-badge pg-badge-error' in content
 
     def test_manual_checkbox_rows_stay_plain(self, client, user, other_user, book_club, pick_x_poll):
