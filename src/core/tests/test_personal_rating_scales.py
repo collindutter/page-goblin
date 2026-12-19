@@ -1653,7 +1653,7 @@ class TestDeploySafety:
     def test_new_user_setting_has_a_database_default(self, db):
         """Old code still serving during a deploy inserts users without the new column; the database fills in "club"."""
         assert User.rating_scale_preference.field.db_default == "club"
-        migration = importlib.import_module("core.migrations.0091_personal_rating_scales").Migration
+        migration = importlib.import_module("core.migrations.0092_personal_rating_scales").Migration
         (add_field,) = [
             op
             for op in migration.operations
@@ -1669,14 +1669,14 @@ class TestMigrationUndo:
     Tests run without migrations, so these call the guard migration's undo step directly.
     """
 
-    guard = importlib.import_module("core.migrations.0092_block_undo_with_word_ratings")
+    guard = importlib.import_module("core.migrations.0093_block_undo_with_word_ratings")
 
     def test_guard_is_the_undo_step(self):
         """The guard runs when the migration is undone, and does nothing going forward."""
         (operation,) = self.guard.Migration.operations
         assert operation.reverse_code is self.guard.refuse_undo_while_word_ratings_exist
         assert operation.code is migrations.RunPython.noop
-        assert self.guard.Migration.dependencies == [("core", "0091_personal_rating_scales")]
+        assert self.guard.Migration.dependencies == [("core", "0092_personal_rating_scales")]
 
     def test_undo_refused_with_word_ratings(self, five_club, novel, bob):
         """With a word rating stored, the undo raises and the rating is untouched."""
