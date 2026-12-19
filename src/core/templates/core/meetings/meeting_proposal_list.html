@@ -21,7 +21,7 @@
                                 </div>
                                 <div>
                                     <div class="text-xs opacity-60">Created By</div>
-                                    <div class="text-sm font-semibold">{{ proposal.created_by.username }}</div>
+                                    <div class="text-sm font-semibold"><c-user-link :user="proposal.created_by" from_page="meetings" :club_id="book_club.id" /></div>
                                 </div>
                             </div>
                         </div>

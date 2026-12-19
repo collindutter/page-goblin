@@ -122,6 +122,6 @@
             <a href="{% url 'activity_list' book_club.id %}"
                class="text-sm pg-link pg-link-primary">See all</a>
         </div>
-        <c-activity-feed :activities="recent_activities" :show_club_name="False" />
+        <c-activity-feed :activities="recent_activities" :show_club_name="False" from_page="overview" :club_id="book_club.id" />
     </div>
 </div>

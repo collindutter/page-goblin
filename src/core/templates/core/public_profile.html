@@ -53,6 +53,56 @@
         {% else %}
             </div>
         {% endif %}
+        {# What you share with this member (signed-in members viewing someone else) #}
+        {% if is_other_member %}
+            <section class="flex flex-col gap-3 w-full max-w-xl text-left" aria-labelledby="clubs-in-common">
+                <h2 id="clubs-in-common" class="heading-subsection">Clubs in common</h2>
+                {% if shared_clubs %}
+                    <ul class="pg-list bg-base-100 rounded-box">
+                        {% for club in shared_clubs %}
+                            <li class="pg-list-row">
+                                <a href="{% url 'book_club_detail' club.id %}" class="font-medium pg-link pg-link-hover">{{ club.name }}</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-sm pg-muted-copy">You aren't in any clubs together yet.</p>
+                {% endif %}
+            </section>
+            {% if shared_clubs %}
+                <section class="flex flex-col gap-3 w-full max-w-xl text-left" aria-labelledby="read-together">
+                    <h2 id="read-together" class="heading-subsection">Books you've read together</h2>
+                    {% if shared_reads %}
+                        <ul class="pg-list bg-base-100 rounded-box">
+                            {% for read in shared_reads %}
+                                <li class="gap-3 pg-list-row">
+                                    <c-book-cover :book="read.book" size="small" />
+                                    <div class="flex-1 min-w-0">
+                                        <a href="{% url 'book_detail' read.book_club.id read.book.id %}" class="font-medium break-words pg-link pg-link-hover">{{ read.book.title }}</a>
+                                        <div class="text-xs pg-muted-copy">{{ read.book_club.name }}</div>
+                                    </div>
+                                    <dl class="grid grid-cols-[auto_auto] gap-x-2 text-sm text-right shrink-0">
+                                        <dt class="pg-muted-copy">You</dt>
+                                        <dd class="font-semibold {% if read.viewer_rating.rating is None %}opacity-60{% else %}text-primary{% endif %}">{{ read.viewer_rating.rating_display }}</dd>
+                                        <dt class="truncate pg-muted-copy max-w-24">{{ profile_user.username }}</dt>
+                                        {% if read.other_rating_visible %}
+                                            <dd class="font-semibold {% if read.other_rating.rating is None %}opacity-60{% else %}text-primary{% endif %}">{{ read.other_rating.rating_display }}</dd>
+                                        {% else %}
+                                            <dd class="opacity-60" title="Ratings are hidden until the book closes or the meeting occurs">
+                                                <i class="fa-solid fa-lock fa-xs" aria-hidden="true"></i>
+                                                Hidden
+                                            </dd>
+                                        {% endif %}
+                                    </dl>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="text-sm pg-muted-copy">No books you've both rated yet.</p>
+                    {% endif %}
+                </section>
+            {% endif %}
+        {% endif %}
         {# Link to edit profile if viewing own page #}
         {% if user.is_authenticated and user.id == profile_user.id %}
             <a href="{% url 'account_profile' %}" class="pg-btn pg-btn-outline pg-btn-sm">

@@ -208,6 +208,18 @@ class BookClubQuerySet(models.QuerySet):
         """Eagerly load current book."""
         return self.select_related("current_book")
 
+    def shared_by(self, user: User, other: User) -> Self:
+        """Filter to clubs that both users are members of.
+
+        Args:
+            user: One of the two users.
+            other: The other user.
+
+        Returns:
+            Clubs with a membership for each user, ordered by name.
+        """
+        return self.filter(memberships__user=user).filter(memberships__user=other).distinct().order_by(Lower("name"))
+
 
 class BookClubManager(models.Manager["BookClub"]):
     """Custom manager for BookClub."""
@@ -227,6 +239,10 @@ class BookClubManager(models.Manager["BookClub"]):
     def with_current_book(self) -> BookClubQuerySet:
         """Get queryset with current book eagerly loaded."""
         return self.get_queryset().with_current_book()
+
+    def shared_by(self, user: User, other: User) -> BookClubQuerySet:
+        """Get clubs that both users are members of."""
+        return self.get_queryset().shared_by(user, other)
 
     def create_with_admin(
         self,
@@ -5727,8 +5743,86 @@ class MeetingAvailability(models.Model):
         return f"{self.user.username} - {self.get_availability_level_display()} at {self.datetime}"
 
 
+class SharedRead(NamedTuple):
+    """A book two members both rated in a club they share.
+
+    other_rating_visible is False when the club hides ratings until the book closes
+    (show_ratings_before_closed off) and the book is still open, so the other
+    member's rating must not be shown to the viewer.
+    """
+
+    book_club: BookClub
+    book: Book
+    viewer_rating: BookClubRating
+    other_rating: BookClubRating
+    other_rating_visible: bool
+
+
 class BookClubRatingManager(models.Manager["BookClubRating"]):
     """Custom manager for BookClubRating."""
+
+    def read_together(self, viewer: User, other: User) -> list[SharedRead]:
+        """List books both users rated in clubs they both belong to, newest first.
+
+        A pair where both users marked "didn't read" is left out. The other user's
+        rating follows the same spoiler rule as the book page: since the viewer has
+        rated the book, it is visible once the club allows ratings to be seen
+        (show_ratings_before_closed, the book closed, or a meeting on it took place).
+
+        Args:
+            viewer: The user looking at the profile.
+            other: The user whose profile is being viewed.
+
+        Returns:
+            One SharedRead per (club, book) pair, most recently rated first.
+        """
+        shared_clubs = BookClub.objects.shared_by(viewer, other)
+        other_ratings = {
+            (r.book_club_id, r.book_id): r for r in self.filter(rated_by_user=other, book_club__in=shared_clubs)
+        }
+        pairs: list[tuple[BookClubRating, BookClubRating]] = []
+        for mine in self.filter(rated_by_user=viewer, book_club__in=shared_clubs).select_related(
+            "book", "book_club", "book_club__configuration"
+        ):
+            theirs = other_ratings.get((mine.book_club_id, mine.book_id))
+            if theirs is not None and not (mine.rating is None and theirs.rating is None):
+                pairs.append((mine, theirs))
+        if not pairs:
+            return []
+
+        # Batch the "book closed" and "meeting happened" checks that
+        # BookClubConfiguration.are_ratings_visible_for_book would otherwise run per book.
+        club_ids = {mine.book_club_id for mine, _ in pairs}
+        book_ids = {mine.book_id for mine, _ in pairs}
+        closed = set(
+            BookClubCurrentBookHistory.objects.filter(
+                book_club_id__in=club_ids, book_id__in=book_ids, closed_at__isnull=False
+            ).values_list("book_club_id", "book_id")
+        )
+        met = set(
+            Meeting.objects.filter(
+                book_club_id__in=club_ids, book_id__in=book_ids, meeting_at__lt=timezone.now()
+            ).values_list("book_club_id", "book_id")
+        )
+
+        def visible(rating: BookClubRating) -> bool:
+            config = rating.book_club.get_configuration()
+            if config is None or config.show_ratings_before_closed:
+                return True
+            key = (rating.book_club_id, rating.book_id)
+            return key in closed or key in met
+
+        pairs.sort(key=lambda pair: max(pair[0].created_at, pair[1].created_at), reverse=True)
+        return [
+            SharedRead(
+                book_club=mine.book_club,
+                book=mine.book,
+                viewer_rating=mine,
+                other_rating=theirs,
+                other_rating_visible=visible(mine),
+            )
+            for mine, theirs in pairs
+        ]
 
     def create_or_update_rating(  # noqa: PLR0913
         self,

@@ -73,7 +73,7 @@
                     {% endif %}
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    {% for suggester in selected_suggesters %}<span class="pg-badge pg-badge-lg">{{ suggester.username }}</span>{% endfor %}
+                    {% for suggester in selected_suggesters %}<c-user-link :user="suggester" from_page="books" :club_id="book_club.id" class="pg-badge pg-badge-lg" />{% endfor %}
                 </div>
                 {% if suggestions_per_member > 1 %}
                     <div class="text-sm opacity-70">Each member can suggest up to {{ suggestions_per_member }} books.</div>

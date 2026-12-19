@@ -56,7 +56,7 @@
                 <p class="mt-2 text-sm">
                     <span class="font-medium">{{ eligible_members|length }} eligible member{{ eligible_members|length|pluralize }}:</span>
                     {% for member in eligible_members %}
-                        {{ member.username }}
+                        <c-user-link :user="member" from_page="books" :club_id="book_club.id" />
                         {% if not forloop.last %},{% endif %}
                     {% endfor %}
                 </p>

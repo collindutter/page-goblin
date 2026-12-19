@@ -24,7 +24,7 @@
                     <div class="text-sm opacity-70">
                         <div>{{ meeting.meeting_at|date:"l, F d, Y - g:i A" }}</div>
                         {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
-                        <div>👤 Led by {{ meeting.in_charge_user.username }}</div>
+                        <div>👤 Led by <c-user-link :user="meeting.in_charge_user" from_page="meetings" :club_id="book_club.id" /></div>
                     </div>
                     <div class="justify-end pg-card-actions">
                         <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meetings"
@@ -77,7 +77,7 @@
                     <div class="text-xs opacity-70">
                         <div>{{ proposal.dates_display_short }}</div>
                         <div>{{ proposal.time_start|time:"g:i A" }} - {{ proposal.time_end|time:"g:i A" }}</div>
-                        <div>Created by {{ proposal.created_by.username }}</div>
+                        <div>Created by <c-user-link :user="proposal.created_by" from_page="meetings" :club_id="book_club.id" /></div>
                     </div>
                     <div class="justify-end pg-card-actions">
                         <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}?from=meetings"
