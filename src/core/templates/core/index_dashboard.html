@@ -49,5 +49,15 @@
             </section>
         {% endif %}
     </div>
-    {% if user_clubs %}<c-dashboard-onboarding />{% endif %}
+    {# Already in a club: Join and Create fold into one line; the full cards are for people with no club #}
+    {% if user_clubs %}
+        <details class="pg-dashboard-section group" data-join-or-start>
+            <summary class="inline-flex gap-2 items-center cursor-pointer list-none [&::-webkit-details-marker]:hidden pg-link pg-link-primary">
+                <i class="fa-solid fa-plus fa-sm" aria-hidden="true"></i>
+                Join or start another club
+                <i class="opacity-60 transition-transform fa-solid fa-chevron-down fa-xs group-open:rotate-180" aria-hidden="true"></i>
+            </summary>
+            <div class="mt-4"><c-dashboard-onboarding /></div>
+        </details>
+    {% endif %}
 {% endblock content %}
