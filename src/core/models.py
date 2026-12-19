@@ -1734,11 +1734,77 @@ class BookClub(TimestampedModel):
 
         return {"rating_max": rating_max, "suggesters": suggesters}
 
-    def can_user_vote(self, user: User) -> tuple[bool, str]:  # noqa: C901, PLR0911, PLR0912, PLR0915
+    def has_promised_current_book(self, user: User) -> bool:
+        """Check if a user has promised to finish this club's current book.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the club has a current book and the user promised to finish it.
+        """
+        if not self.current_book:
+            return False
+        return CurrentBookPromise.objects.filter(book_club=self, book=self.current_book, user=user).exists()
+
+    def can_user_vote_with_promise(self, user: User) -> bool:
+        """Check if a promise to finish the current book is what stands between a user and voting.
+
+        Args:
+            user: The user to check.
+
+        Returns:
+            True if the user can't vote now but could after promising to finish the current book.
+        """
+        if not self.current_book or self.can_user_vote(user)[0]:
+            return False
+        return self.can_user_vote(user, assume_promise=True)[0]
+
+    def get_promise_backing_vote(self, user: User) -> CurrentBookPromise | None:
+        """Get the promise a user's eligibility to vote rests on, if any.
+
+        Args:
+            user: The member about to vote.
+
+        Returns:
+            The user's promise to finish the current book when they could not vote without it, else None.
+        """
+        if not self.current_book or self.can_user_vote(user, ignore_promise=True)[0]:
+            return None
+        return CurrentBookPromise.objects.filter(book_club=self, book=self.current_book, user=user).first()
+
+    def promise_to_finish_current_book(self, user: User) -> CurrentBookPromise:
+        """Record a user's promise to finish this club's current book.
+
+        Args:
+            user: The member making the promise.
+
+        Returns:
+            The promise, existing or new.
+
+        Raises:
+            ValueError: If the club has no current book.
+        """
+        if not self.current_book:
+            msg = "This book club has no current book to promise to finish."
+            raise ValueError(msg)
+        promise, _ = CurrentBookPromise.objects.get_or_create(book_club=self, book=self.current_book, user=user)
+        return promise
+
+    def can_user_vote(  # noqa: C901, PLR0911, PLR0912, PLR0915
+        self, user: User, *, assume_promise: bool = False, ignore_promise: bool = False
+    ) -> tuple[bool, str]:
         """Check if a user is eligible to vote based on voting permission configuration.
+
+        A promise to finish the current book (see CurrentBookPromise) stands in for a rating of the
+        current book wherever the rules require one. It never changes any other rule.
 
         Args:
             user: The user to check voting eligibility for.
+            assume_promise: Treat the user as having promised to finish the current book. Used to ask
+                "would a promise let this member vote?" before they have made one.
+            ignore_promise: Leave out any promise the user made. Used to ask "does this member's vote
+                rest on their promise?".
 
         Returns:
             Tuple of (can_vote, reason) where can_vote is True if eligible,
@@ -1767,18 +1833,21 @@ class BookClub(TimestampedModel):
         if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.FREE:
             return (True, "")
 
+        def promised() -> bool:
+            return assume_promise or (not ignore_promise and self.has_promised_current_book(user))
+
         # Must have rated current book
         if config.voting_permission_type == BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK:
             if not self.current_book:
                 # No current book set, allow voting
                 return (True, "")
 
-            # Check if user has rated the current book (indicating they've read it)
+            # Check if user has rated the current book (indicating they've read it), or promised to finish it
             has_rated = BookClubRating.objects.filter(
                 book_club=self, book=self.current_book, rated_by_user=user
             ).exists()
 
-            if has_rated:
+            if has_rated or promised():
                 return (True, "")
             return (
                 False,
@@ -1846,8 +1915,10 @@ class BookClub(TimestampedModel):
             has_rated_current = BookClubRating.objects.filter(
                 book_club=self, book=self.current_book, rated_by_user=user
             ).exists()
+            # A promise to finish the current book stands in for its rating, here and in the count below
+            promised_current = not has_rated_current and promised()
 
-            if not has_rated_current:
+            if not has_rated_current and not promised_current:
                 return (False, f"You must rate '{self.current_book.title}' before voting.")
 
             # Second check: Must have rated X of Y most recent books (including current)
@@ -1872,6 +1943,8 @@ class BookClub(TimestampedModel):
             books_rated = BookClubRating.objects.filter(
                 book_club=self, book_id__in=book_ids, rated_by_user=user, is_historical=False
             ).count()
+            if promised_current:
+                books_rated += 1
 
             if books_rated >= required_books:
                 return (True, "")
@@ -4414,6 +4487,31 @@ class BookClubPoll(TimestampedModel):
         """
         return self.votes.filter(user=user).exists()
 
+    def get_promised_votes(self) -> list[PromisedVote]:
+        """Get the votes in this poll that rest on a promise to finish the current book.
+
+        Shown to the club so members can check that people who voted on a promise go on to rate the book.
+
+        Returns:
+            One entry per such vote, oldest first, saying whether the member has since rated the book.
+        """
+        votes = list(
+            self.votes.filter(promise__isnull=False).select_related("user", "promise__book").order_by("created_at")
+        )
+        rated = set(
+            BookClubRating.objects.filter(
+                book_club=self.book_club,
+                rated_by_user__in=[vote.user for vote in votes],
+                book__in=[vote.promise.book for vote in votes if vote.promise],
+                rating__isnull=False,
+            ).values_list("rated_by_user_id", "book_id")
+        )
+        return [
+            PromisedVote(user=vote.user, book=vote.promise.book, kept=(vote.user.id, vote.promise.book.id) in rated)
+            for vote in votes
+            if vote.promise
+        ]
+
     def get_user_vote(self, user: User) -> BookClubPollVote | None:
         """Get the user's vote for this poll.
 
@@ -5273,8 +5371,8 @@ class BookClubPollVoteManager(models.Manager["BookClubPollVote"]):
             # Delete existing vote if it exists
             self.filter(poll=poll, user=user).delete()
 
-            # Create new vote
-            vote = self.create(poll=poll, user=user)
+            # Create new vote, marked when it rests on a promise to finish the current book
+            vote = self.create(poll=poll, user=user, promise=poll.book_club.get_promise_backing_vote(user))
 
             # Create vote options with ranks
             vote_options = [
@@ -5303,6 +5401,14 @@ class BookClubPollVote(models.Model):
         User,
         on_delete=models.CASCADE,
         related_name="poll_votes",
+    )
+    promise = models.ForeignKey(
+        "CurrentBookPromise",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="votes",
+        help_text="Set when the member could only vote because they promised to finish the current book",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -6039,6 +6145,17 @@ class MeetingRSVP(TimestampedModel):
         return f"{self.user.username} - {self.get_response_display()} for {self.meeting}"
 
 
+class PromisedVote(NamedTuple):
+    """A poll vote cast on a promise to finish the club's current book.
+
+    kept is True once the member has rated that book.
+    """
+
+    user: User
+    book: Book
+    kept: bool
+
+
 class SharedRead(NamedTuple):
     """A book two members both rated in a club they share.
 
@@ -6373,6 +6490,42 @@ class BookClubRating(models.Model):
             if is_ten_point and (self.rating < self.TEN_POINT_MIN or self.rating > self.TEN_POINT_MAX):
                 msg = "Rating must be between 0 and 10 for 10-point scale."
                 raise ValidationError({"rating": msg})
+
+
+class CurrentBookPromise(models.Model):
+    """A member's promise to finish a club's current book.
+
+    Clubs can require members to rate the current book before voting. Polls held before the
+    meeting would lock out everyone still reading, so a member can promise to finish the book
+    instead. The promise counts as a rating of that book for voting eligibility only, and only
+    while the book is current. It never counts as a rating anywhere else.
+    """
+
+    book_club = models.ForeignKey(
+        "BookClub",
+        on_delete=models.CASCADE,
+        related_name="current_book_promises",
+    )
+    book = models.ForeignKey(
+        "Book",
+        on_delete=models.CASCADE,
+        related_name="finish_promises",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="current_book_promises",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        """Meta options."""
+
+        unique_together: ClassVar = [["book_club", "book", "user"]]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username} promised to finish {self.book.title} ({self.book_club.name})"
 
 
 class RemoveRankingResult(NamedTuple):
