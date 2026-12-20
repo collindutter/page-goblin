@@ -230,6 +230,7 @@ def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
                 timezone=scheduler_timezone,
                 proposal=None,  # Direct meeting, no proposal
             )
+            meeting.log_scheduled(membership.user)
 
             # Send push notification about scheduled meeting
             notify_book_club(
@@ -1054,6 +1055,7 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: UUID, pro
             timezone=scheduler_timezone,
             proposal=proposal,
         )
+        meeting.log_scheduled(request.user)  # type: ignore[arg-type]
 
         # Track meeting scheduled
         with posthog.new_context():
