@@ -15,12 +15,10 @@
         </div>
         {% if wrapped.suggesters|length > 1 %}
         <div class="pg-wr-col">
-            <ul class="pg-wr-picks pg-wr-reveal" style="--d: 5" aria-label="How the club rated each member's picks, best first">
-                {% for suggester in wrapped.suggesters_shown %}
-                    {% if suggester.hidden_count %}
-                    <li class="pg-wr-more">… {{ suggester.hidden_count }} more</li>
-                    {% else %}
-                    <li>
+            <ul class="pg-wr-picks pg-wr-reveal{% if wrapped.suggesters_crowded %} is-crowded{% endif %}" style="--d: 5; --n: {{ wrapped.suggesters|length }}"
+            {% if wrapped.suggesters_crowded %}data-init="if (el.scrollHeight <= el.clientHeight + 1) return; el.classList.add('is-scrolling'); const you = el.querySelector('.is-you'); if (you) el.scrollTop = you.offsetTop - (el.clientHeight - you.offsetHeight) / 2; el.classList.toggle('at-top', el.scrollTop < 2); el.classList.toggle('at-end', el.scrollTop + el.clientHeight > el.scrollHeight - 2)" data-on:scroll__passive="el.classList.toggle('at-top', el.scrollTop < 2); el.classList.toggle('at-end', el.scrollTop + el.clientHeight > el.scrollHeight - 2)"{% endif %} aria-label="How the club rated each member's picks, best first">
+                {% for suggester in wrapped.suggesters_by_average %}
+                    <li{% if suggester.user == request.user %} class="is-you"{% endif %}>
                         <span>{% if suggester.user == request.user %}You{% else %}{{ suggester.user|wr_name:wrapped }}{% endif %}</span>
                         <span>
                             {% if suggester.average is None %}
@@ -31,7 +29,6 @@
                             {% if suggester.books > 1 %}<span class="pg-wr-picks-note">· {{ suggester.books }} picks</span>{% endif %}
                         </span>
                     </li>
-                    {% endif %}
                 {% endfor %}
             </ul>
         </div>

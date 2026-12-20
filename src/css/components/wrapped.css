@@ -239,7 +239,8 @@
 
   .pg-wr-critics { display: grid; gap: clamp(.3rem, 1.1svh, .55rem); margin: .25rem 0 0; padding: 0; list-style: none; }
   .pg-wr-critic { display: grid; grid-template-columns: 6.25rem 1fr 2.5rem; grid-template-areas: "name track value" ". title ."; column-gap: .6rem; align-items: center; font-size: .9rem; }
-  .pg-wr-critic-name { grid-area: name; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  /* Long names wrap to a second line before they're cut */
+  .pg-wr-critic-name { grid-area: name; display: -webkit-box; overflow: hidden; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .pg-wr-critic-track { grid-area: track; position: relative; height: 1.1rem; }
   .pg-wr-critic-track::before { content: ""; position: absolute; top: -.2rem; bottom: -.2rem; left: 50%; width: 2px; background: rgb(255 245 208 / .35); }
   .pg-wr-critic-bar { position: absolute; top: 0; height: 100%; width: calc(var(--w) / 2); border-radius: 4px; }
@@ -250,9 +251,19 @@
   .pg-wr-critic.is-you .pg-wr-critic-name { color: var(--pg-logo-coral); }
   /* Your row sits on a soft panel, so nothing crosses its title */
   .pg-wr-critic.is-you { margin-inline: -.5rem; padding: .2rem .5rem; border-radius: .6rem; background: rgb(255 245 208 / .1); }
-  /* "... N more" where a long list leaves members out */
-  .pg-wr-more { margin: 0; font-size: .8rem; font-weight: 600; color: var(--wr-soft); text-align: center; }
-  .pg-wr-picks .pg-wr-more { display: block; font-weight: 500; }
+  /* Past six members every row is one line, and only your row keeps its title, so the
+     whole club fits. When the slide runs out of room, the list shrinks into the space left
+     and scrolls inside itself instead of leaving anyone out (it opens on your row). */
+  .pg-wr-critics.is-crowded { position: relative; flex: 0 1 auto; min-height: 6rem; gap: clamp(.15rem, .5svh, .3rem); margin-inline: -.5rem; padding-inline: .5rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .pg-wr-critics.is-crowded .pg-wr-critic { font-size: .85rem; }
+  .pg-wr-critics.is-crowded .pg-wr-critic-track { height: .85rem; }
+  .pg-wr-critics.is-crowded .pg-wr-critic:not(.is-you) .pg-wr-critic-title { display: none; }
+  /* A list that fills the slide stops short of the nav buttons */
+  .pg-wrapped-slide-inner:has(.pg-wr-critics.is-crowded, .pg-wr-picks.is-crowded) { padding-bottom: calc(var(--wr-bottom) + 1rem); }
+  /* When a list does scroll, its edges fade so it reads as "there's more" */
+  .pg-wr-critics.is-scrolling, .pg-wr-picks.is-scrolling { --fade-top: 1.25rem; --fade-end: 1.25rem; mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-end)), transparent); }
+  .pg-wr-critics.at-top, .pg-wr-picks.at-top { --fade-top: 0rem; }
+  .pg-wr-critics.at-end, .pg-wr-picks.at-end { --fade-end: 0rem; }
   .pg-wr-critic-legend { display: flex; justify-content: space-between; padding-inline: 6.85rem 3.1rem; font-size: .75rem; font-weight: 700; color: var(--wr-soft); }
 
   .pg-wr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 1.6svh, .75rem); }
@@ -270,6 +281,9 @@
   .pg-wr-picks li { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; }
   .pg-wr-picks li > span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pg-wr-picks-note { font-weight: 500; opacity: .7; }
+  .pg-wr-picks li.is-you { margin-inline: -.5rem; padding-inline: .5rem; border-radius: .5rem; background: rgb(0 0 0 / .08); font-weight: 800; }
+  /* Past six picks the rows tighten, and a very big club scrolls inside the panel */
+  .pg-wr-picks.is-crowded { position: relative; flex: 0 1 auto; min-height: 6rem; gap: clamp(.1rem, .5svh, .25rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; font-size: .95rem; }
 
   .pg-wr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(.5rem, 1.6svh, .75rem); margin-top: clamp(0rem, 2svh, 1rem); }
   .pg-wr-button { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .65rem 1.25rem; border: 2px solid var(--pg-logo-coral); border-radius: 999px; background: var(--pg-logo-coral); color: var(--pg-logo-black); font-weight: 700; text-decoration: none; cursor: pointer; }
@@ -330,11 +344,7 @@
     .pg-wr-critics-note { font-size: .78rem; line-height: 1.3; }
     .pg-wr-critics { gap: .25rem; }
     .pg-wr-critic.is-you { padding-block: .1rem; }
-    .pg-wr-more { font-size: .75rem; line-height: 1.1; }
     .pg-wr-body { line-height: 1.38; }
-  }
-  @media (max-height: 760px) {
-    .pg-wr-critics.is-crowded .pg-wr-critic:not(.is-you) .pg-wr-critic-title { display: none; }
   }
 
   /* Phones held sideways: two columns side by side (what the slide is about on the left,
@@ -369,6 +379,9 @@
     .pg-wr-critic { font-size: .85rem; }
     .pg-wr-critic-title { font-size: .62rem; }
     .pg-wr-picks { margin-top: 0; }
+    /* A crowded list's column fills the slide's height, so the list can shrink and scroll */
+    .pg-wrapped-slide-inner:has(.pg-wr-critics.is-crowded, .pg-wr-picks.is-crowded) { grid-template-rows: minmax(0, 1fr); }
+    .pg-wr-col:has(> .pg-wr-critics.is-crowded, > .pg-wr-picks.is-crowded) { max-height: 100%; min-height: 0; }
   }
 
   /* Tablets and computers: a slightly wider column and a touch more type, still phone-shaped */
