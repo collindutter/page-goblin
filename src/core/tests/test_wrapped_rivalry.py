@@ -139,6 +139,44 @@ class TestRivalryRule:
 
         assert book_club.get_wrapped(YEAR, user).rivalry is None
 
+    def _regulars_and_a_dropper_in(self, book_club, trio, books: int) -> None:
+        """Two regulars rate every book a star apart; third_user rates the first three, 3 stars off."""
+        user, other_user, third_user = trio
+        for i in range(books):
+            ratings = [(user, 4.0), (other_user, 3.0)]
+            if i < 3:
+                ratings.append((third_user, 1.0))
+            _read(book_club, user, f"Book {i}", ratings)
+
+    def test_needs_to_have_read_half_the_books(self, book_club, trio):
+        """A member who rated under half the year's books can't be a rival, however far off they were."""
+        user, other_user, _ = trio
+        self._regulars_and_a_dropper_in(book_club, trio, books=7)  # 3 of 7 is under half
+
+        rivalry = book_club.get_wrapped(YEAR, user).rivalry
+
+        assert {rivalry.left, rivalry.right} == {user, other_user}
+
+    def test_exactly_half_counts(self, book_club, trio):
+        """Rating exactly half the year's books is enough."""
+        user, _, third_user = trio
+        self._regulars_and_a_dropper_in(book_club, trio, books=6)  # 3 of 6
+
+        rivalry = book_club.get_wrapped(YEAR, user).rivalry
+
+        assert {rivalry.left, rivalry.right} == {user, third_user}
+
+    def test_hidden_when_only_drop_ins_disagree(self, book_club, trio):
+        """When the only pair far enough apart includes a drop-in, there's no rivalry."""
+        user, other_user, third_user = trio
+        for i in range(8):
+            ratings = [(user, 4.0), (other_user, 4.0)]
+            if i < 3:
+                ratings.append((third_user, 1.0))
+            _read(book_club, user, f"Book {i}", ratings)
+
+        assert book_club.get_wrapped(YEAR, user).rivalry is None
+
     def test_tie_goes_to_more_shared_books(self, book_club, trio):
         """Equal gaps: the pair with more books in common wins."""
         user, other_user, third_user = trio
