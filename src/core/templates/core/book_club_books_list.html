@@ -1,44 +1,46 @@
 {% extends "base.html" %}
 
+{% block head_title %}Reading history - Page Goblin{% endblock %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Reading History" subtitle="Books your club has read with member ratings" />
     {% if reading_history %}
         <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-2">
                 {% for entry in reading_history %}
-                    <div class="shadow card card-border bg-base-100">
-                        <div class="card-body">
+                    <div class="pg-history-entry pg-card pg-card-border bg-base-100">
+                        <div class="pg-card-body">
                             <div>
                                 <div class="font-semibold">{{ entry.book.title }}</div>
-                                {% if entry.book.author %}<div class="text-sm opacity-70">by {{ entry.book.author }}</div>{% endif %}
+                                {% if entry.book.author %}<div class="text-sm text-muted">by {{ entry.book.author }}</div>{% endif %}
+                                {% if entry.book.id in noted_book_ids %}<div class="mt-1"><c-notes-badge /></div>{% endif %}
                             </div>
                             <div class="flex flex-col gap-1 text-sm opacity-70">
-                                <div>📅 {{ entry.closed_at|date:"M d, Y" }}</div>
+                                <div><i class="fa-regular fa-calendar fa-sm text-primary" aria-hidden="true"></i> {{ entry.closed_at|date:"M d, Y" }}</div>
                                 {% if entry.average_rating %}
                                     <div class="flex gap-1 items-center">
                                         <i class="fa-solid fa-star fa-sm"></i>
-                                        <span class="font-semibold">{{ entry.user_rating_display|default:"—" }}</span>
+                                        <span class="font-semibold">{{ entry.user_rating_display|default:"—" }}{% if entry.user_rating_is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}</span>
                                         <span>({{ entry.average_rating|floatformat:1 }}/{{ entry.max_rating_value }} avg)</span>
                                     </div>
                                 {% else %}
                                     <div class="opacity-60">No ratings</div>
                                 {% endif %}
                             </div>
-                            <div class="justify-end card-actions">
+                            <div class="justify-end pg-card-actions">
                                 <a href="{% url 'book_detail' book_club.id entry.book.id %}?from=history"
-                                   class="btn btn-outline btn-sm">View Book</a>
+                                   class="pg-btn pg-btn-outline pg-btn-sm">View Book</a>
                             </div>
                         </div>
                     </div>
                 {% endfor %}
             </div>
+            {% if has_historical_ratings %}<p class="text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
         </div>
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <h3 class="heading-card">No reading history yet</h3>
-                <p>No books have been read yet</p>
-            </div>
+        <div class="pg-content-empty">
+            <h2 class="heading-item">No reading history yet</h2>
+            <p>No books have been read yet</p>
         </div>
     {% endif %}
 {% endblock content %}

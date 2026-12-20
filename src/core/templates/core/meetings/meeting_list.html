@@ -1,37 +1,75 @@
 {% extends "base.html" %}
 
+{% block head_title %}Meeting history - Page Goblin{% endblock %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Meeting History" subtitle="Past meetings for {{ book_club.name }}" />
     {% if meetings %}
-        <div class="flex flex-col gap-3">
-            <div class="flex flex-col gap-2">
-                {% for meeting in meetings %}
-                    <div class="shadow card card-border bg-base-100">
-                        <div class="card-body">
-                            <div>
-                                <div class="font-semibold">{{ meeting.book.title }}</div>
-                                {% if meeting.book.author %}<div class="text-sm opacity-70">by {{ meeting.book.author }}</div>{% endif %}
-                            </div>
-                            <div class="flex flex-col gap-1 text-sm opacity-70">
-                                <div>📅 {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
-                                {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
-                                <div>👤 {{ meeting.in_charge_user.username }}</div>
-                            </div>
-                            <div class="justify-end card-actions">
-                                <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meeting-history"
-                                   class="btn btn-outline btn-sm">View Book</a>
-                            </div>
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
-        </div>
+        {# One short row per meeting; the meeting's page holds the details, notes and place rating #}
+        <ul class="pg-list pg-meeting-history pg-card-border bg-base-100 rounded-box"
+            aria-label="Past meetings">
+            {% for meeting in meetings %}
+                {% url 'meeting_detail' book_club.id meeting.id as meeting_url %}
+                <li class="pg-list-row pg-meeting-row" id="meeting-{{ meeting.id }}">
+                    <a href="{{ meeting_url }}?from=history"
+                       class="pg-meeting-row-link"
+                       data-testid="meeting-row-link">
+                        <span class="font-semibold break-words">{{ meeting.book.title }}</span>
+                        <span class="text-sm text-muted">
+                            {{ meeting.meeting_at|date:"M j, Y" }}{% if meeting.meeting_location %} · {{ meeting.meeting_location }}{% endif %}
+                        </span>
+                    </a>
+                    {% if meeting.user_place_rating %}
+                        <span class="text-sm whitespace-nowrap shrink-0" data-testid="your-place-rating">
+                            <span class="text-muted">You</span>
+                            <i class="fa-solid fa-star fa-sm text-secondary" aria-hidden="true"></i>
+                            <span class="font-semibold">{{ meeting.user_place_rating }}</span><span class="sr-only"> out of 5 stars for this place</span>
+                        </span>
+                    {% elif meeting.can_rate_place %}
+                        <a href="{{ meeting_url }}?from=history&amp;rate=1#place-rating"
+                           class="text-sm font-semibold whitespace-nowrap shrink-0 pg-link pg-meeting-row-rate"
+                           data-testid="rate-place-link">Rate<span class="sr-only"> {{ meeting.meeting_location }}</span></a>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
+        <div class="pg-history-entry pg-card pg-card-border bg-base-100">
+            <div class="pg-card-body">
                 <h3 class="heading-card">No meeting history yet</h3>
                 <p>No meetings have been held yet</p>
             </div>
         </div>
+    {% endif %}
+    {% if club_places %}
+        <section class="flex flex-col gap-3" aria-labelledby="club-places-heading">
+            <div class="flex flex-col gap-1">
+                <h2 id="club-places-heading" class="heading-subsection">Favorite places</h2>
+                <p class="text-sm text-muted">Club averages only. Nobody sees how you rated a place.</p>
+            </div>
+            <ul class="pg-rated-places pg-card pg-card-border bg-base-100">
+                {% for place in club_places %}
+                    <li class="pg-rated-place">
+                        <span class="flex flex-col min-w-0">
+                            <span class="font-semibold">{{ place.name }}</span>
+                            {% if place.your_rating is not None %}
+                                <span class="text-sm opacity-70">You: {{ place.your_rating|floatformat:"-1" }}<span class="sr-only"> out of 5 stars</span></span>
+                            {% endif %}
+                        </span>
+                        <span class="text-sm text-right">
+                            {% if place.club_average is not None %}
+                                <span class="whitespace-nowrap">
+                                    <i class="fa-solid fa-star fa-sm text-secondary" aria-hidden="true"></i>
+                                    <span class="font-semibold">{{ place.club_average|floatformat:"-1" }}</span><span class="sr-only"> out of 5 stars, club average</span>
+                                </span>
+                                <span class="block opacity-70 whitespace-nowrap">{{ place.rater_count }} member{{ place.rater_count|pluralize }}</span>
+                            {% else %}
+                                <span class="opacity-70 whitespace-nowrap">Not enough ratings yet</span>
+                            {% endif %}
+                        </span>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
     {% endif %}
 {% endblock content %}

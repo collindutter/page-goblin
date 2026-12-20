@@ -1,16 +1,16 @@
 {% load allauth %}
 {% setvar variant %}
 {% if "warning" in attrs.tags %}
-    badge-warning
+    pg-badge-warning
 {% elif "danger" in attrs.tags %}
-    badge-error
+    pg-badge-error
 {% elif "secondary" in attrs.tags %}
-    badge-ghost
+    pg-badge-ghost
 {% elif "success" in attrs.tags %}
-    badge-success
+    pg-badge-success
 {% else %}
-    badge-primary
+    pg-badge-primary
 {% endif %}
 {% endsetvar %}
 <span {% if attrs.title %}title="{{ attrs.title }}"{% endif %}
-      class="badge {{ variant }}">{% slot %}{% endslot %}</span>
+      class="pg-badge {{ variant }}">{% slot %}{% endslot %}</span>
