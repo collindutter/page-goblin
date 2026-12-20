@@ -214,6 +214,7 @@ TEMPLATES = [
                 "core.context_processors.theme_settings",
                 "core.context_processors.user_memberships",
                 "core.context_processors.app_version",
+                "core.context_processors.whats_new",
                 "core.context_processors.posthog_settings",
             ],
         },

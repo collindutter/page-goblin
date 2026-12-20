@@ -55,7 +55,15 @@
   .pg-history-entry { box-shadow: none; border-left: 3px solid var(--color-primary); }
   .pg-history-entry .pg-card-body { gap: .8rem; }
   .pg-history-entry .pg-card-actions { margin-top: .5rem; }
-  .pg-place-rating { display: flex; flex-direction: column; gap: .25rem; }
+  /* Meeting History rows: the whole row opens the meeting; the Rate link sits above that target */
+  .pg-meeting-row { position: relative; flex-wrap: nowrap; justify-content: space-between; }
+  .pg-meeting-row-link { display: flex; flex: 1 1 auto; flex-direction: column; gap: .15rem; min-width: 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+  .pg-meeting-row-link::after { content: ""; position: absolute; inset: 0; }
+  .pg-meeting-row-link:hover > :first-child { text-decoration: underline; text-underline-offset: .2em; }
+  .pg-meeting-row-rate { position: relative; z-index: 1; }
+  .pg-place-rate > summary { display: flex; width: fit-content; margin-left: auto; list-style: none; }
+  .pg-place-rate > summary::-webkit-details-marker { display: none; }
+  .pg-place-rating { display: flex; flex-direction: column; gap: .5rem; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--pg-line); }
   .pg-rated-places { padding: .25rem 1rem; }
   .pg-rated-place { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding-block: .7rem; overflow-wrap: anywhere; }
   .pg-rated-place + .pg-rated-place { border-top: 1px solid var(--pg-line); }
@@ -118,6 +126,17 @@
   .pg-meeting-feature .pg-card-title { font-family: var(--font-serif, "Fraunces", Georgia, serif); font-size: clamp(1.6rem, 3vw, 2.5rem); }
   .pg-meeting-meta { border-top: 1px solid var(--color-base-300); padding-top: 1rem; gap: .7rem; }
   .pg-meeting-meta i { width: 1.5rem; color: var(--color-primary); }
+
+  /* Meetings tab cards: the title link stretches over the card; links and controls inside sit above it. */
+  .pg-meeting-card { position: relative; }
+  .pg-meeting-card-link { color: inherit; text-decoration: none; }
+  .pg-meeting-card-chevron { font-size: .6em; vertical-align: .2em; color: var(--pg-muted); }
+  .pg-meeting-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .pg-meeting-card :is(a, button, summary, details):not(.pg-meeting-card-link) { position: relative; z-index: 1; }
+  .pg-meeting-card:has(.pg-meeting-card-link:hover) { border-color: var(--color-primary); }
+  .pg-meeting-card:has(.pg-meeting-card-link:hover) .pg-meeting-card-link { text-decoration: underline; text-underline-offset: 4px; }
+  .pg-meeting-card:has(.pg-meeting-card-link:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .pg-meeting-card-link:focus-visible { outline: none; }
 
   .pg-comparison-screen { padding-block: 1rem; }
   .pg-comparison-choice {

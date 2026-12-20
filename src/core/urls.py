@@ -81,6 +81,7 @@ from core.views.home import (
 from core.views.meetings import (
     meeting_create_view,
     meeting_detail_view,
+    meeting_edit_view,
     meeting_ics_download_view,
     meeting_list_view,
     meeting_place_rating_view,
@@ -113,6 +114,7 @@ from core.views.polls import (
     poll_vote_edit_view,
     poll_vote_view,
 )
+from core.views.whats_new import whats_new_view
 
 urlpatterns = [
     path("", index_view, name="index"),
@@ -130,6 +132,7 @@ urlpatterns = [
     path("activities/", global_activity_list_view, name="global_activity_list"),
     path("u/<str:username>/", public_profile_view, name="public_profile"),
     path("feedback/", feedback_view, name="feedback"),
+    path("whats-new/", whats_new_view, name="whats_new"),
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),
     path("book-clubs/join/", join_book_club_view, name="book_club_join"),
     path("book-clubs/join/<str:shortcode>/", join_book_club_link_view, name="book_club_join_link"),
@@ -297,6 +300,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/",
         meeting_detail_view,
         name="meeting_detail",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/edit/",
+        meeting_edit_view,
+        name="meeting_edit",
     ),
     path(
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/place-rating/",

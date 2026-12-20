@@ -330,7 +330,7 @@ def _rate_place_after_meeting(context: dict[str, Any]) -> NotificationMessage:
     return NotificationMessage(
         title=f"How was {meeting.meeting_location}? - {book_club.name}",
         body=f"Rate where you met for {meeting.book.title} so the club can see which places work.",
-        url=f"/book-clubs/{book_club.id}/meetings/#meeting-{meeting.id}",
+        url=f"/book-clubs/{book_club.id}/meetings/{meeting.id}/?rate=1#place-rating",
     )
 
 

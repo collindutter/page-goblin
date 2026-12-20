@@ -204,7 +204,7 @@ class DatastarRedirectMiddleware:
 
 
 class LastActiveMiddleware:
-    """Track user's last activity timestamp.
+    """Track user's last activity timestamp and the app version they're on.
 
     Updates the user's last_active field on authenticated requests,
     with throttling to avoid excessive database writes. Only updates
@@ -279,11 +279,15 @@ class LastActiveMiddleware:
         return last_updated_dt < threshold
 
     def _update_last_active(self, request: HttpRequest) -> None:
-        """Update the user's last_active timestamp if needed.
+        """Update the user's last_active timestamp and app version if needed.
 
         Args:
             request: The incoming HTTP request.
         """
+        if request.user.is_authenticated:
+            # One write per user per release, so it skips the last_active throttle.
+            cast("User", request.user).record_version_used()
+
         if not self._should_update(request):
             return
 

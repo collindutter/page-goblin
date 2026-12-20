@@ -31,6 +31,15 @@ All development commands use mise as the task runner:
 - `mise run bump:patch|minor|major` - Bump the version and commit. Pushing that commit to
   `main` releases to production; no tag push needed. See `docs/releasing.md`
 
+## What's New Notes
+
+Members see release notes on the What's new page (`/whats-new/`), read from
+`src/core/whats_new.md`. **Any PR with a change a member would notice adds one line under
+`## Unreleased`** in that file, in a `### Group` (Meetings, Voting, Books, Clubs...). Write it
+like a text to a friend: short, plain, no ticket numbers. Leave out CI, refactors, migration
+fixes, admin-only screens, and anything behind a feature flag that's still off.
+`mise run bump:*` stamps Unreleased with the new version and date.
+
 ## Architecture Patterns
 
 ### Django Models and Managers

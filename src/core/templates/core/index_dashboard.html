@@ -8,6 +8,7 @@
     {% endif %}
     {% if not ios_install_tip.is_iphone_safari %}<c-pwa-install-banner />{% endif %}
     <c-pwa-notification-banner />
+    {% if whats_new_unseen_count %}<c-whats-new-notice :count="whats_new_unseen_count" />{% endif %}
     <header class="pg-dashboard-heading">
         <h1 id="clubs-heading" class="heading-page">Your Book Clubs</h1>
         {% if user_clubs|length > 1 %}<a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Manage book club order" title="Manage book club order">
@@ -49,5 +50,17 @@
             </section>
         {% endif %}
     </div>
-    {% if user_clubs %}<c-dashboard-onboarding />{% endif %}
+    {# Already in a club: Join and Create fold into one slim bar with a button; the full cards are for people with no club #}
+    {% if user_clubs %}
+        <details class="pg-dashboard-section group" data-join-or-start>
+            <summary class="flex flex-wrap gap-y-2 gap-x-4 justify-between items-center py-3 px-4 rounded-lg border shadow-sm cursor-pointer list-none bg-base-100 border-base-300 [&::-webkit-details-marker]:hidden">
+                <span class="font-medium">Another book club?</span>
+                <span class="pg-btn pg-btn-primary pg-btn-sm" data-join-or-start-button>
+                    <span class="group-open:hidden"><i class="fa-solid fa-plus fa-sm" aria-hidden="true"></i> Join or start a club</span>
+                    <span class="hidden group-open:inline"><i class="fa-solid fa-chevron-up fa-sm" aria-hidden="true"></i> Close</span>
+                </span>
+            </summary>
+            <div class="mt-4"><c-dashboard-onboarding /></div>
+        </details>
+    {% endif %}
 {% endblock content %}

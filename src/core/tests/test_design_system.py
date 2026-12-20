@@ -231,7 +231,7 @@ def test_dashboard_and_club_restore_headings_without_slogans(client, user, book_
     club = client.get(reverse("book_club_detail", args=[book_club.id])).content.decode()
     for heading in ["Your Book Clubs", "Global Personal Ranking"]:
         assert heading in dashboard
-    for heading in ["Action Items", "Personal Ranking", "Club Statistics", "Current Book", "Active Book Polls"]:
+    for heading in ["Action Items", "Current Book", "Active Book Polls"]:
         assert heading in club
     for html in [dashboard, club]:
         for slogan in ["Your reading room", "Settle in.", "Your shelves", "The reading room", "On your agenda"]:

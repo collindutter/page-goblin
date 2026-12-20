@@ -17,43 +17,34 @@
     </div>
     {% if upcoming_meetings %}
         {% for meeting in upcoming_meetings %}
-            <div class="shadow pg-card pg-card-border bg-base-100">
+            {# The whole card opens the meeting page; the RSVP form, people and calendar menu sit above that link. #}
+            {# Muted text uses a color, not opacity: opacity would stack above the card link and swallow taps. #}
+            <article class="shadow pg-card pg-card-border bg-base-100 pg-meeting-card"
+                     data-testid="meeting-card">
                 <div class="pg-card-body">
-                    <h3 class="pg-card-title">{{ meeting.book.title }}</h3>
+                    <h3 class="pg-card-title">
+                        <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
+                           class="pg-meeting-card-link"
+                           data-testid="meeting-card-link">{{ meeting.book.title }} <i class="fa-solid fa-chevron-right pg-meeting-card-chevron" aria-hidden="true"></i></a>
+                    </h3>
                     {% if meeting.book.author %}<p class="text-sm text-muted">by {{ meeting.book.author }}</p>{% endif %}
-                    <div class="text-sm opacity-70">
+                    <div class="text-sm text-muted">
                         <div>{{ meeting.meeting_at|date:"l, F d, Y - g:i A" }}</div>
                         {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
                         <div>👤 Led by <c-user-link :user="meeting.in_charge_user" from_page="meetings" :club_id="book_club.id" /></div>
                     </div>
                     {% include "core/meetings/_rsvp_form.html" with meeting=meeting book_club=book_club rsvp_from="" %}
                     <div class="justify-end pg-card-actions">
-                        <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meetings"
-                           class="pg-btn pg-btn-sm pg-btn-outline">
-                            <i class="fa-solid fa-book fa-lg"></i>
-                            View Book
-                        </a>
                         <c-calendar-menu :meeting="meeting" :book_club="book_club" />
-                        <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meetings#my-notes"
-                           class="pg-btn pg-btn-sm pg-btn-outline"
-                           data-testid="meeting-notes-link">
-                            {% if meeting.book_id in noted_book_ids %}
-                                <i class="fa-solid fa-note-sticky fa-lg"></i>
-                                My notes
-                            {% else %}
-                                <i class="fa-solid fa-pen-to-square fa-lg"></i>
-                                Add notes
-                            {% endif %}
-                        </a>
                         <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
                            class="pg-btn pg-btn-sm pg-btn-outline"
-                           data-testid="meeting-details-link">
-                            <i class="fa-solid fa-circle-info fa-lg"></i>
-                            Details
+                           data-testid="meeting-view-link">
+                            View meeting
+                            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                         </a>
                     </div>
                 </div>
-            </div>
+            </article>
         {% endfor %}
     {% else %}
         <div class="shadow pg-card pg-card-border bg-base-100">
