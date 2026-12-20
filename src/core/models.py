@@ -25,7 +25,7 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import BooleanField, Case, Count, Exists, F, OuterRef, Q, Value, When
 from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
@@ -8931,6 +8931,75 @@ class MCPSpentRefreshToken(models.Model):
     def __str__(self) -> str:
         """Describe the record without displaying even the credential digest."""
         return f"Spent refresh token for grant {self.grant_id}"
+
+
+class WrappedViewManager(models.Manager["WrappedView"]):
+    """Record who has opened each club's Wrapped (#799)."""
+
+    def record_view(self, book_club: BookClub, user: User, year: int) -> None:
+        """Count one opening of a club's Wrapped for this member.
+
+        One UPDATE on every opening after the first, so the recap page stays cheap.
+        """
+        now = timezone.now()
+        updated = self.filter(book_club=book_club, user=user, year=year).update(
+            view_count=F("view_count") + 1, last_viewed_at=now
+        )
+        if not updated:
+            self._create_or_bump(book_club, user, year, now=now, view_count=1)
+
+    def record_share(self, book_club: BookClub, user: User, year: int) -> None:
+        """Count one tap on a Wrapped Share button for this member."""
+        now = timezone.now()
+        updated = self.filter(book_club=book_club, user=user, year=year).update(
+            share_count=F("share_count") + 1, last_shared_at=now
+        )
+        if not updated:
+            # Sharing means the recap was open, even if that view wasn't recorded.
+            self._create_or_bump(book_club, user, year, now=now, view_count=1, share_count=1, last_shared_at=now)
+
+    def _create_or_bump(
+        self, book_club: BookClub, user: User, year: int, *, now: datetime, **fields: int | datetime
+    ) -> None:
+        """Make the member's first record, or bump it if a parallel request made it first."""
+        try:
+            with transaction.atomic():
+                self.create(
+                    book_club=book_club, user=user, year=year, first_viewed_at=now, last_viewed_at=now, **fields
+                )
+        except IntegrityError:
+            bump: dict[str, object] = {"last_viewed_at": now}
+            if fields.get("share_count"):
+                bump |= {"share_count": F("share_count") + 1, "last_shared_at": now}
+            else:
+                bump["view_count"] = F("view_count") + 1
+            self.filter(book_club=book_club, user=user, year=year).update(**bump)
+
+
+class WrappedView(models.Model):
+    """One member's openings of one club's Wrapped for one year (#799)."""
+
+    book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE, related_name="wrapped_views")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="wrapped_views")
+    year = models.PositiveSmallIntegerField()
+    first_viewed_at = models.DateTimeField(default=timezone.now)
+    last_viewed_at = models.DateTimeField(default=timezone.now)
+    view_count = models.PositiveIntegerField(default=0)
+    share_count = models.PositiveIntegerField(default=0, help_text="Taps on a Share button in the recap")
+    last_shared_at = models.DateTimeField(null=True, blank=True)
+
+    objects = WrappedViewManager()
+
+    class Meta:
+        """One row per member, club and year."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["book_club", "user", "year"], name="wrapped_view_unique"),
+        ]
+
+    def __str__(self) -> str:
+        """Say who opened which club's Wrapped."""
+        return f"{self.user} - {self.book_club} {self.year} Wrapped"
 
 
 # Import notification models so Django can discover them
