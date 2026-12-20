@@ -430,8 +430,8 @@ class TestPromisedVotesShown:
         assert f"Rated {dateformat.format(timezone.localtime(rating.created_at), 'M j')}" in content
         assert "Rated after the club finished the book" not in content
 
-    def test_closed_results_open_with_promise_callout(self, client, club, admin, reader, poll):
-        """Closed results show who voted on a promise first, above the winner and the results table."""
+    def test_closed_results_say_promise_votes_right_under_winner(self, client, club, admin, reader, poll):
+        """Closed results lead with the winner, then one line naming who voted on a promise, above the table."""
         set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
         client.force_login(reader)
         self.vote(client, club, poll, promise=True)
@@ -441,27 +441,38 @@ class TestPromisedVotesShown:
         client.force_login(admin)
         content = self.detail(client, club, poll)
 
+        summary = content.index('id="promised-votes-summary"')
+        assert content.index("pg-poll-winner") < summary < content.index("All Results")
+        line = content[summary : content.index("</p>", summary)]
+        assert "1 vote rested on a promise:" in line
+        assert ">reader<" in line
+        assert "hasn&#x27;t rated yet" in line or "hasn't rated yet" in line
+        # The full list stays lower down, below the results
         assert content.count('id="promised-votes"') == 1
-        callout = content.index('id="promised-votes"')
-        assert "1 vote cast on a promise" in content
-        assert callout < content.index("pg-poll-winner")
-        assert callout < content.index("All Results")
-        assert ">reader<" in content[callout : content.index("pg-poll-winner")]
+        assert content.index('id="promised-votes"') > content.index("All Results")
+        assert "cast on a promise" not in content
 
-    def test_callout_counts_every_promised_vote(self, client, club, admin, reader, poll):
-        """With more than one vote on a promise, the callout gives the count."""
+    def test_summary_counts_every_promised_vote(self, client, club, admin, reader, poll, current_book):
+        """With more than one vote on a promise, the line gives the count and each member's status."""
         set_voting_rule(club, BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK)
         second = User.objects.create_user(username="second", email="second@example.com", password="testpass123")
         club.add_member(user=second, added_by_user=admin)
         for member in (reader, second):
             client.force_login(member)
             self.vote(client, club, poll, promise=True)
+        BookClubRating.objects.create(book_club=club, book=current_book, rated_by_user=second, rating=4)
         poll.status = BookClubPoll.Status.CLOSED
         poll.save()
 
         client.force_login(admin)
+        content = self.detail(client, club, poll)
 
-        assert "2 votes cast on a promise" in self.detail(client, club, poll)
+        summary = content.index('id="promised-votes-summary"')
+        line = content[summary : content.index("</p>", summary)]
+        assert "2 votes rested on a promise:" in line
+        # The kept promise shows the day it was rated, like the full list below the table
+        assert "(rated " in line
+        assert "(hasn't rated yet)" in line
 
     def test_open_poll_keeps_promise_list_below_ballot(self, client, club, admin, reader, poll):
         """While the poll is open, the list keeps its place at the bottom without the callout."""

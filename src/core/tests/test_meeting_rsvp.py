@@ -217,16 +217,39 @@ class TestMeetingPageRSVP:
 
 
 @pytest.mark.django_db
-class TestMeetingsTabDetailsLink:
-    """Every member can open a meeting's own page from the Meetings tab."""
+class TestMeetingsTabCard:
+    """Each upcoming meeting card opens the meeting page and keeps RSVP, Add to Calendar and a View meeting button."""
 
-    def test_regular_member_sees_details_link(self, client, other_user, other_membership, upcoming_meeting):
-        """A member without meeting rights gets a Details link to the meeting page."""
+    @staticmethod
+    def _card(content: str) -> str:
+        start = content.index('data-testid="meeting-card"')
+        return content[start : content.index("</article>", start)]
+
+    def test_card_title_links_to_meeting_page(self, client, other_user, other_membership, upcoming_meeting):
+        """The card's title is the link to the meeting page, for a member without meeting rights too."""
         client.force_login(other_user)
-        content = client.get(_club_url(upcoming_meeting.book_club)).content.decode()
-        link = content[content.index('data-testid="meeting-details-link"') - 200 :]
+        card = self._card(client.get(_club_url(upcoming_meeting.book_club)).content.decode())
+        link = card[card.index('data-testid="meeting-card-link"') - 200 :]
         assert _meeting_url(upcoming_meeting) in link[:300]
-        assert "Details" in link
+        assert upcoming_meeting.book.title in link[:400]
+
+    def test_card_has_visible_view_meeting_button(self, client, other_user, other_membership, upcoming_meeting):
+        """A visible View meeting button opens the meeting page, so the card tap isn't the only way in."""
+        client.force_login(other_user)
+        card = self._card(client.get(_club_url(upcoming_meeting.book_club)).content.decode())
+        button = card[card.index('data-testid="meeting-view-link"') - 200 :]
+        assert _meeting_url(upcoming_meeting) in button[:300]
+        assert "View meeting" in button[:400]
+
+    def test_card_keeps_only_rsvp_calendar_and_view(self, client, other_user, other_membership, upcoming_meeting):
+        """The card keeps RSVP, Add to Calendar and View meeting; Details, View Book and notes buttons are gone."""
+        client.force_login(other_user)
+        card = self._card(client.get(_club_url(upcoming_meeting.book_club)).content.decode())
+        assert f'id="rsvp-{upcoming_meeting.id}"' in card
+        assert "Add to Calendar" in card
+        assert 'data-testid="meeting-details-link"' not in card
+        assert 'data-testid="meeting-notes-link"' not in card
+        assert "View Book" not in card
 
     def test_regular_member_can_open_meeting_page(self, client, other_user, other_membership, upcoming_meeting):
         """The page the link opens loads for a regular member, without the edit sections."""

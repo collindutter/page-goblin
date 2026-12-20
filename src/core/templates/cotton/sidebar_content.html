@@ -55,6 +55,9 @@
                 <span class="pg-nav-name">{{ user.username }}</span>
                 <i class="fa-solid fa-arrow-up-right-from-square fa-xs" aria-hidden="true"></i>
             </a>
+            <a href="{% url 'account_profile' %}" class="pg-sidebar-settings" data-settings-link {% if request.path|slice:":10" == "/accounts/" %}aria-current="page"{% endif %}>
+                <i class="fa-solid fa-gear" aria-hidden="true"></i> Settings
+            </a>
             <form method="post" action="{% url 'account_logout' %}">
                 {% csrf_token %}
                 <button type="submit" class="pg-signout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign Out</button>
