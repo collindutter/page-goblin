@@ -79,10 +79,11 @@ ignore = [
   "FIX002", # line-contains-todo
   "COM812", # missing-trailing-comma
   "N814",   # camelcase-imported-as-constant (for datastar SSE)
+  "CPY001", # missing-copyright-notice (no per-file license headers in this project)
 ]
 [tool.ruff.lint.per-file-ignores]
 "src/**/migrations/*" = ["ALL"]
-"src/**/tests/*" = ["ANN001", "ANN201", "S101", "S106", "S311", "ARG001", "ARG002", "PLR2004", "PLR0913"]
+"src/**/tests/*" = ["ANN001", "ANN201", "S101", "S106", "S311", "ARG001", "ARG002", "PLR2004", "PLR0913", "PLR0917"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

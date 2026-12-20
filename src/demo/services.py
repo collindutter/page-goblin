@@ -472,6 +472,7 @@ class DemoDataGenerator:
         created_date: datetime,
         closes_date: datetime,
         voting_type: BookClubPoll.VotingType = BookClubPoll.VotingType.STANDARD,
+        *,
         min_books: int = 3,
     ) -> BookClubPoll:
         """Create a poll with book options.
