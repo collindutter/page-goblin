@@ -611,7 +611,9 @@ class ClubWrapped:
     @property
     def kingmaker(self) -> object | None:
         """Whose first choice won the most polls, for the "kingmaker" slide."""
-        return None
+        from core.services.wrapped_kingmaker import kingmaker_for  # noqa: PLC0415
+
+        return kingmaker_for(self)
 
     @property
     def club_personality(self) -> object | None:

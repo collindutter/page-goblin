@@ -1,0 +1,50 @@
+{% load wrapped_tags %}
+{# Whose first choice won the most of the year's polls. Closed polls already show every ballot under View Voters, so this tells members nothing new. #}
+{% with king=wrapped.kingmaker %}
+<section class="pg-wrapped-slide pg-wrapped-theme-ink" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
+    {% if king.viewer_is_leader %}
+        {% include "core/wrapped/_confetti.html" %}
+    {% endif %}
+    <div class="pg-wrapped-slide-inner pg-wr-center">
+        <div class="pg-wr-col">
+        <p class="pg-wr-kicker pg-wr-reveal">Kingmaker</p>
+        <div class="pg-wr-king-crown" style="--d: 1" aria-hidden="true"><i class="fa-solid fa-crown"></i></div>
+        <h2 class="pg-wr-headline pg-wr-slam" style="--d: 3">{{ king.names }}</h2>
+        <p class="pg-wr-body pg-wr-reveal" style="--d: 5">
+            {% if king.is_tie %}
+                {% if king.speaks_to_you %}Your{% else %}Their{% endif %} first choices each won <strong>{{ king.wins }} of {{ king.polls }}</strong> polls. A shared crown.
+            {% elif king.viewer_is_leader %}
+                Your first choice won <strong>{{ king.wins }} of {{ king.polls }}</strong> polls. The club reads what you want.
+            {% else %}
+                Their first choice won <strong>{{ king.wins }} of {{ king.polls }}</strong> polls. The club reads what {{ king.names }} wants.
+            {% endif %}
+        </p>
+        </div>
+        <div class="pg-wr-col">
+        {% if king.strip %}
+            <div class="pg-wr-king-polls">
+                <ol class="pg-wr-king-strip{% if king.strip|length > 12 %} is-crowded{% endif %}" aria-label="This year's polls, oldest first">
+                    {% for won in king.strip %}
+                        <li class="pg-wr-king-poll{% if won %} is-won{% endif %}" style="--i: {{ forloop.counter0 }}">
+                            {% if won %}<i class="fa-solid fa-crown" aria-hidden="true"></i>{% endif %}
+                            <span class="sr-only">Poll {{ forloop.counter }}: {% if won %}won{% else %}someone else's pick{% endif %}</span>
+                        </li>
+                    {% endfor %}
+                </ol>
+                <p class="pg-wr-footnote pg-wr-reveal" style="--d: 8">One square per poll. Crowns are {% if king.viewer_is_leader %}your{% else %}their{% endif %} wins.</p>
+            </div>
+        {% endif %}
+        <ul class="pg-wr-facts pg-wr-king-facts">
+            {% if king.show_viewer_line %}
+                <li class="pg-wr-reveal" style="--d: 9">
+                    <i class="fa-solid fa-check-to-slot" aria-hidden="true"></i> Your first choice won <strong>{{ king.viewer_wins }} of {{ king.polls }}</strong>.{% if not king.viewer_wins %} Next year's ballot is waiting.{% endif %}
+                </li>
+            {% endif %}
+            <li class="pg-wr-reveal" style="--d: 10">
+                <i class="fa-solid fa-square-poll-vertical" aria-hidden="true"></i> {{ king.polls }} polls, {{ king.ballots }} ballot{{ king.ballots|pluralize }} cast
+            </li>
+        </ul>
+        </div>
+    </div>
+</section>
+{% endwith %}
