@@ -3,18 +3,22 @@
 <section class="pg-wrapped-slide pg-wrapped-theme-coral" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     {% include "core/wrapped/_confetti.html" %}
     <div class="pg-wrapped-slide-inner pg-wr-center">
+        <div class="pg-wr-col">
         <p class="pg-wr-kicker pg-wr-reveal">The club's favorite</p>
         <div class="pg-wr-cover-wrap pg-wr-spin-in" style="--d: 1">
             <i class="fa-solid fa-crown pg-wr-crown" aria-hidden="true"></i>
             {% include "core/wrapped/_book_cover.html" with book=fav.book %}
         </div>
-        <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 3">{{ fav.book.title }}</h2>
+        </div>
+        <div class="pg-wr-col">
+        <h2 class="pg-wr-headline pg-wr-reveal pg-wr-book-title{% if fav.book.title|length > 48 %} is-long{% endif %}" style="--d: 3">{{ fav.book.title }}</h2>
         <p class="pg-wr-body pg-wr-reveal" style="--d: 4">{{ fav.book.author }}</p>
         <p class="pg-wr-score pg-wr-slam" style="--d: 5">{{ fav.average|floatformat:1 }}<span>/{{ wrapped.rating_max }}</span></p>
         <p class="pg-wr-body pg-wr-reveal" style="--d: 6">
             Average from {{ fav.ratings|length }} rating{{ fav.ratings|length|pluralize }}.
             {% if fav.suggested_by %}Suggested by <strong>{% if fav.suggested_by == request.user %}you{% else %}{{ fav.suggested_by|wr_name:wrapped }}{% endif %}</strong>.{% endif %}
         </p>
+        </div>
     </div>
 </section>
 {% endwith %}
