@@ -1,6 +1,6 @@
 [project]
 name = "page-goblin"
-version = "0.39.1"
+version = "0.39.2"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"

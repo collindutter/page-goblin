@@ -25,6 +25,7 @@ empty Unreleased section, so you never write version numbers by hand.
 
 ## Unreleased
 
+## 0.39.2 (December 19, 2026)
 ### Highlights
 - [fa-star-half-stroke] Rate in your own words: 5 stars, 10 points, or words like "gotta have it, love it, like it". Your club still sees every rating on its own scale. {try: rating-scale}
 - [fa-lightbulb] If you liked this, try that: Recommend a book from anything your club has read, and drop it straight into the next poll. {try: recommend}
