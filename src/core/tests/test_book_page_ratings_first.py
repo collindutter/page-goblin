@@ -61,3 +61,10 @@ class TestBookPageRatingsFirst:
         html = _book_html(client, book_club, book)
         assert 'data-testid="book-details"' in html
         assert html.index('id="my-notes"') < html.index('data-testid="book-details"')
+
+    def test_add_note_looks_like_a_button(self, client, user, book_club, book):
+        """Writing a note is a call to action, so the closed line shows as a small button, not a text link."""
+        client.force_login(user)
+        html = _book_html(client, book_club, book)
+        add = html.split("data-add-note", 1)[0].rsplit("<span", 1)[1]
+        assert "pg-btn" in add
