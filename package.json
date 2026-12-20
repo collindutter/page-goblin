@@ -19,13 +19,13 @@
     "test:ui": "playwright test"
   },
   "dependencies": {
-    "@fortawesome/fontawesome-free": "^7.2.0",
-    "@tailwindcss/cli": "^4.3.0",
-    "tailwindcss": "^4.1.16"
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "@tailwindcss/cli": "^4.3.3",
+    "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.63.0",
-    "rustywind": "^0.24.3"
+    "rustywind": "^0.28.0"
   }
 }

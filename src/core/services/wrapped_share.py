@@ -114,9 +114,10 @@ def _load(path: str, size: int, weight: int | None) -> ImageFont.FreeTypeFont:
     values = []
     for axis in axes:
         lowest, highest = axis["minimum"] or 0, axis["maximum"] or 0
-        if axis["name"] == b"Weight" and weight is not None:
+        name = axis.get("name")  # Pillow types the axis name as optional
+        if name == b"Weight" and weight is not None:
             values.append(max(lowest, min(highest, weight)))
-        elif axis["name"] == b"Optical Size":
+        elif name == b"Optical Size":
             values.append(min(SERIF_OPTICAL_SIZE, highest or SERIF_OPTICAL_SIZE))
         else:
             values.append(axis["default"])
