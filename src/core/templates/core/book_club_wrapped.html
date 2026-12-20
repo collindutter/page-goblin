@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block head_title %}{{ wrapped.year }} Wrapped - {{ book_club.name }} - PageGoblin.club{% endblock %}
 
@@ -54,3 +55,7 @@
         </div>
     {% endwith %}
 {% endblock content %}
+
+{% block extra_body %}
+    <script defer src="{% static 'src/wrapped-share.js' %}?v={{ APP_VERSION }}"></script>
+{% endblock extra_body %}

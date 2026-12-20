@@ -64,6 +64,7 @@ from core.models import (
     User,
 )
 from core.services.wrapped import default_wrapped_year, is_wrapped_season, is_wrapped_visible
+from core.services.wrapped_share import CARD_KINDS, render_card
 from core.utils import process_profile_image
 from core.views.navigation import resolve_back_navigation
 from demo.guards import DemoIsolationError, check_can_add_member, check_can_join_book_club
@@ -321,6 +322,25 @@ def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) 
         raise Http404
     wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
     return TemplateResponse(request, "core/book_club_wrapped.html", {"book_club": book_club, "wrapped": wrapped})
+
+
+@require_GET
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_wrapped_share_view(request: HttpRequest, book_club_id: UUID, year: int, kind: str) -> HttpResponse:
+    """Draw a shareable Wrapped picture (PNG, story-sized) for the club or for the viewer (#557)."""
+    if not is_wrapped_visible(request.user) or kind not in CARD_KINDS:
+        raise Http404
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+        raise Http404
+    wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
+    if not wrapped.has_data or (kind == "you" and wrapped.you is None):
+        raise Http404
+    response = HttpResponse(render_card(wrapped, kind, request.user.username), content_type="image/png")
+    response["Content-Disposition"] = f'inline; filename="pagegoblin-wrapped-{year}-{kind}.png"'
+    response["Cache-Control"] = "private, max-age=300"
+    return response
 
 
 def _apply_advanced_config(book_club: BookClub, cleaned_data: dict, admin_user: User) -> None:

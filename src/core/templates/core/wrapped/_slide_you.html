@@ -39,6 +39,9 @@
                 <li class="pg-wr-reveal" style="--d: 8"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Least alike: <strong>{{ you.opposite.user.username }}</strong>, {{ you.opposite.average_difference|floatformat:1 }} apart</li>
             {% endif %}
         </ul>
+        <div class="pg-wr-actions pg-wr-actions-start pg-wr-reveal" style="--d: 9">
+            {% include "core/wrapped/_share_button.html" with kind="you" label="Share my year" %}
+        </div>
     </div>
 </section>
 {% endwith %}
