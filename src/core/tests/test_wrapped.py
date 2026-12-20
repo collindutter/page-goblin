@@ -488,6 +488,7 @@ class TestClubLife:
             "you",
             "suggesters",
             "club_life",
+            "club_personality",
             "outro",
         ]
 
