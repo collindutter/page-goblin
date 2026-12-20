@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+
+## 0.39.8 (December 20, 2026)
 ### Highlights
 - [fa-gift] PageGoblin Wrapped: Your club's year in books, from the favorite pick to the toughest critic, with pictures to share. Open until January 20.
 
