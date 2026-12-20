@@ -11,7 +11,7 @@
         <div class="pg-wr-col">
         <h2 class="pg-wr-headline pg-wr-reveal pg-wr-book-title{% if flop.book.title|length > 48 %} is-long{% endif %}" style="--d: 3">{{ flop.book.title }}</h2>
         <p class="pg-wr-score pg-wr-slam" style="--d: 4">{{ flop.average|floatformat:1 }}<span>/{{ wrapped.rating_max }}</span></p>
-        <p class="pg-wr-body pg-wr-reveal" style="--d: 5">The club's lowest-rated read of {{ wrapped.year }}.{% if flop.highest and flop.highest.value > flop.average %} At least <strong>{% if flop.highest.user == request.user %}you{% else %}{{ flop.highest.user|wr_name:wrapped }}{% endif %}</strong> liked it ({{ flop.highest.value|floatformat:1 }}).{% endif %}</p>
+        <p class="pg-wr-body pg-wr-reveal" style="--d: 5">The club's lowest-rated read of {{ wrapped.year }}.{% with fan=wrapped.least_favorite_fan %}{% if fan %} At least <strong>{% if fan.user == request.user %}you{% else %}{{ fan.user|wr_name:wrapped }}{% endif %}</strong> liked it ({{ fan.value|floatformat:1 }}).{% endif %}{% endwith %}</p>
         </div>
     </div>
 </section>
