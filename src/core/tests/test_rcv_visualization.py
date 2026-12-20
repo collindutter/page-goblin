@@ -1003,3 +1003,105 @@ class TestCalculateWinnerAgreesWithRounds:
 
         book_club.refresh_from_db()
         assert book_club.current_book_id == displayed_winner.book_id
+
+
+def _closed_results_html(client, user, book_club, poll) -> str:
+    """Load the closed poll page as ``user`` and return its HTML."""
+    client.force_login(user)
+    url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+    response = client.get(url)
+    assert response.status_code == HTTPStatus.OK
+    return response.content.decode()
+
+
+@pytest.mark.django_db
+class TestClosedResultsSayWinnerOnce:
+    """Closed results lead with the winner once, with the extras kept out of the way."""
+
+    def test_single_round_win_is_said_once(
+        self, client, user, other_user, book_club, poll_with_four_options, other_membership
+    ):
+        """A 1-round win shows the hero only: no trophy row, no step-through, explainer behind a tap."""
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_four_options
+        options = list(poll.options.order_by("option_index"))
+        third_user = _create_test_user("third", poll, user)
+        poll.votes.create_vote(poll, user, {options[0].id: 1})
+        poll.votes.create_vote(poll, other_user, {options[0].id: 1})
+        poll.votes.create_vote(poll, third_user, {options[1].id: 1})
+        _close_poll(poll)
+
+        html = _closed_results_html(client, user, book_club, poll)
+
+        assert html.count("fa-trophy") == 1  # the winner card's, nowhere else
+        assert "bg-success/10" not in html
+        assert "Step Through the Voting Process" not in html
+        assert "wins with majority" not in html
+        assert "1 rounds" not in html
+        assert '<details id="ranked-choice-explainer"' in html
+        assert "How was this decided?" in html
+        assert "About Ranked-Choice Voting" not in html
+        assert "3 votes" in html
+        assert "&middot; ranked choice" in html
+        assert ">Closed</span>" not in html
+        assert ">Ranked Choice</span>" not in html
+
+    def test_multi_round_win_keeps_step_through(
+        self, client, user, other_user, book_club, poll_with_three_options, other_membership
+    ):
+        """With more than one round there is something to step through, so the panel stays."""
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_three_options
+        option_a, option_b, option_c = list(poll.options.order_by("option_index"))
+        _cast_three_round_exhaustion_votes(poll, option_a, option_b, option_c, user, other_user)
+        _close_poll(poll)
+
+        html = _closed_results_html(client, user, book_club, poll)
+
+        assert "Step Through the Voting Process" in html
+        assert f"{EXPECTED_THREE_ROUND_COUNT} rounds</span>" in html
+
+    def test_single_round_tie_break_keeps_step_through(
+        self, client, user, other_user, book_club, poll_with_two_options, other_membership
+    ):
+        """A 1-round win settled by tie-break keeps the panel for its points, with the singular label."""
+        _ = other_membership  # Required fixture for permissions
+        poll = poll_with_two_options
+        option_a, option_b = list(poll.options.order_by("option_index"))
+        third_user = _create_test_user("third", poll, user)
+        fourth_user = _create_test_user("fourth", poll, user)
+        poll.votes.create_vote(poll, user, {option_a.id: 1, option_b.id: 2})
+        poll.votes.create_vote(poll, other_user, {option_a.id: 1, option_b.id: 2})
+        poll.votes.create_vote(poll, third_user, {option_b.id: 1, option_a.id: 2})
+        poll.votes.create_vote(poll, fourth_user, {option_b.id: 1})
+        _close_poll(poll)
+
+        html = _closed_results_html(client, user, book_club, poll)
+
+        assert "Step Through the Voting Process" in html
+        assert "1 round</span>" in html
+
+    def test_standard_poll_meta_line_has_no_voting_type(self, client, user, book_club):
+        """A standard poll's results say only how many votes there were."""
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.STANDARD,
+            poll_opens_at=timezone.now() - timedelta(days=2),
+            poll_closes_at=timezone.now() + timedelta(days=1),
+            title="Standard Poll",
+        )
+        poll.status = BookClubPoll.Status.ACTIVE
+        poll.save()
+        book = Book.objects.create(title="Test Book", author="Test Author")
+        option = BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
+        poll.votes.create_vote(poll, user, {option.id: 1})
+        _close_poll(poll)
+
+        html = _closed_results_html(client, user, book_club, poll)
+
+        meta = html.split("All Results")[1].split("</p>")[0]
+        assert " ".join(meta.split()).endswith("1 vote")
+        assert "ranked choice" not in html.lower().split("all results")[1]
+        assert ">Standard</span>" not in html
+        assert "How was this decided?" not in html

@@ -1,84 +1,29 @@
-# MCP
-
-PageGoblin exposes poll and meeting management through the official Python
-`mcp==2.0.0` SDK. The server uses stdio, not HTTP, and has no built-in model,
-subscription credentials, messaging transport or public tunnel.
-
-## Run
-
-Install dependencies and migrate the database you intend to manage:
+# Connect Page Goblin to pi
 
 ```sh
-uv sync --all-groups --all-extras
-uv run python src/manage.py migrate
-uv run python src/manage.py mcp_server --username YOUR_USERNAME --club CLUB_UUID
+pi mcp add pagegoblin --url https://pagegoblin.club/mcp
+pi mcp login pagegoblin
 ```
 
-The MCP client launches this command; it is not an interactive terminal chat.
-The process binds to one existing active user and club. Tools cannot choose a
-different identity. Local process access is the trust boundary, so do not expose
-this command through an unauthenticated remote bridge.
+Sign in with your Page Goblin account, choose a club, and review the permissions requested by pi. One authorization is for one club. In an open pi session, use `/reload` to pick up a changed configuration, then `/mcp` to see the connection. Ask “What book is my club reading?” to check the connection without changing anything.
 
-Reads work by default. Set `MCP_WRITES_ENABLED=True` to allow direct mutations. Roles, membership and resource ownership are checked on each
-operation. A superuser flag does not bypass club roles.
+If you used the static token setup, remove the `Authorization` header from the `pagegoblin` entry in your pi `mcp.json`. Keep only the URL. A configured header tells pi not to start OAuth.
 
-Example client configuration:
+## Permissions
 
-```json
-{
-  "mcpServers": {
-    "pagegoblin": {
-      "command": "uv",
-      "args": [
-        "--directory", "/absolute/path/to/page-goblin",
-        "run", "python", "src/manage.py", "mcp_server",
-        "--username", "YOUR_USERNAME",
-        "--club", "CLUB_UUID"
-      ],
-      "env": {
-        "MCP_WRITES_ENABLED": "True",
-        "DATABASE_URL": "sqlite:////absolute/path/to/sandbox.sqlite3",
-        "UV_PROJECT_ENVIRONMENT": "/absolute/path/to/page-goblin/.agent/venv"
-      }
-    }
-  }
-}
-```
+`club:read` lets a client inspect the club, polls and meetings. `club:write` lets it act on your behalf, including voting, suggesting books and scheduling meetings. Neither scope grants a club role. Page Goblin checks membership, ownership and role permissions when a tool runs. A write does not trigger another consent screen. To withdraw access, open [Connected MCP clients](https://pagegoblin.club/accounts/mcp-clients/) in Page Goblin and choose **Revoke access**. This disconnects that client from all of your clubs without affecting other members.
 
-Use an isolated database for testing. In worktrees, check whether
-`src/db.sqlite3` and `.venv` are symlinks before using their defaults.
+Mutation tools take a fresh `request_key` per intended change. Retrying with the same key and arguments returns the original result. Scheduling requires an IANA time zone and offset-aware instants.
 
-## Tools
+## Deployment
 
-- `get_club_context`: current book and scoped club identity.
-- `inspect_polls`: polls, options, suggesters, own ballot and results.
-- `inspect_meetings`: meetings, proposals, availability, selectable books and calendar links.
-- `manage_poll`: directly create, edit, duplicate, nominate, edit/remove options,
-  select suggesters, open, close, cancel, finalize or cast your own vote.
-- `manage_meeting`: directly create/edit/delete meetings and proposals, record
-  your own availability or finalize a proposal.
+Run with `DEBUG=False` and a private Django `SECRET_KEY` in production. It signs the consent request; the checked-in development key is rejected. Serve the ASGI application with lifespan support. The container entrypoint runs migrations; for a manual deploy, run `uv run python src/manage.py migrate` first. Configure:
 
-Each mutation is one ordinary tool call. There is no server approval dialog,
-elicitation, confirmation token, or required preview step. A harness may add its
-own interaction policy, but none is required to use this server.
+- `MCP_PUBLIC_URL`: the public origin, not the endpoint path. In production use `https://pagegoblin.club` and include the hostname in `ALLOWED_HOSTS`. Issuer and resource metadata use this origin, not the request's Host header.
+- `MCP_PUBLIC_REGISTRATION`: defaults to `True`. This allows clients to register for browser login, not to access any club without consent. Registration attempts are limited to three per minute per transport peer. Behind a reverse proxy, users share that quota unless the proxy supplies a verified peer address.
+- `MCP_WRITES_ENABLED`: defaults to `False`. Set to `True` to allow mutation tools, subject to the user's grant and club permissions.
+- `MCP_ALLOWED_ORIGINS`: optional explicit browser origins. Non-browser clients omit `Origin`.
 
-Use a fresh `request_key` for each intended change. Retrying the same key and
-arguments returns the committed result without repeating the mutation. Reusing
-a key with different arguments is rejected. Failed operations roll back without
-reserving the key.
+Remove `MCP_BEARER_TOKEN`, `MCP_USERNAME` and `MCP_CLUB_ID` from the deployment. Clients authenticate as the person who approved access, not as a deployment-wide user.
 
-Scheduling requires explicit IANA zones and offset-aware instants. Ambiguous or
-nonexistent proposal slots around DST are rejected. Legacy proposals with no
-stored timezone use the application timezone.
-
-## Shared interface
-
-Pydantic commands in `core/poll_commands.py` and `core/meeting_commands.py`
-define inputs. Business rules live on `BookClubPoll.objects` and
-`Meeting.objects`, implemented by their manager mixins. `ManagementAction`
-stores atomic execution receipts for idempotent retries. MCP tools only bind
-identity and call these interfaces. The server contains no agent orchestration.
-
-Poll and proposal deadline transitions still use the application's scheduler.
-Running the stdio MCP server does not start background jobs or reminders.
-Existing push notifications are preserved; they run after successful commits.
+For local development, use `http://localhost:8000` as the origin and `http://localhost:8000/mcp` as the pi URL. Run the Compose stack or `uv run granian --interface asgi --host 127.0.0.1 --port 8000 page_goblin.asgi:application` from `src/`. Django's `runserver` does not run the MCP session manager.
