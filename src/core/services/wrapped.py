@@ -14,20 +14,28 @@ from __future__ import annotations
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
 from core.stickers import FIRST_RATING
 
 if TYPE_CHECKING:
-    from datetime import date, datetime
+    from datetime import date
 
     from core.models import Book, BookClub, BookClubCurrentBookHistory, BookClubRating, User
 
-# When more members than this tie for most pages, the page-turner line gives a count instead of names.
+# When more members than this tie for an award, the line gives a count instead of names.
 MAX_TIED_NAMES = 3
+# A book only counts as divisive when its highest and lowest ratings sit at least this
+# share of the scale apart: 1.5 stars on a 5-star scale, 3 points on a 10-point scale.
+DIVISIVE_GAP_SHARE = 0.3
+# Averages closer than this are the same number (they come from float division).
+SAME_AVERAGE = 1e-9
 
 # A member needs this many books where someone else also rated to get a critic title.
 MIN_CRITIC_BOOKS = 2
@@ -204,7 +212,8 @@ class ClubWrapped:
     you: WrappedYou | None = None
     meetings_held: int = 0
     stickers_earned: int = 0
-    first_to_rate_leader: tuple[User, int] | None = None
+    first_to_rate_leaders: list[User] = field(default_factory=list)
+    first_to_rate_most: int = 0
     viewer: User | None = None
     names: dict = field(default_factory=dict)
 
@@ -213,6 +222,24 @@ class ClubWrapped:
     def name_for(self, user: User) -> str:
         """What to call a member: first name, full name when two share one, else username."""
         return self.names.get(user.pk) or _display_name(user)
+
+    def _viewer_first(self, users: list[User]) -> list[User]:
+        """Order tied members for a line: the viewer first, then everyone else by name."""
+        viewer_pk = self.viewer.pk if self.viewer is not None else None
+        return sorted(users, key=lambda u: (u.pk != viewer_pk, self.name_for(u).lower()))
+
+    def names_phrase(self, users: list[User], you: str = "You") -> str:
+        """Name tied members as a phrase: "You", "You and Chelsea", "Chelsea, Ethan and Sam", or "4 of you".
+
+        Expects ``users`` already in display order (see ``_viewer_first``).
+        """
+        if len(users) > MAX_TIED_NAMES:
+            return f"{len(users)} of you"
+        viewer_pk = self.viewer.pk if self.viewer is not None else None
+        names = [you if u.pk == viewer_pk else self.name_for(u) for u in users]
+        if len(names) <= 1:
+            return "".join(names)
+        return f"{', '.join(names[:-1])} and {names[-1]}"
 
     # --- books -----------------------------------------------------------------
 
@@ -248,13 +275,17 @@ class ClubWrapped:
 
     @property
     def top_readers(self) -> list[WrappedReader]:
-        """Everyone tied for the most pages read, the viewer first."""
-        if not self.readers or not self.readers[0].books_read:
+        """Everyone tied for the most pages read among members who rated a book, the viewer first.
+
+        Someone with only reading progress (no ratings) can't be the page-turner, but they
+        don't hide the callout for everyone who did rate.
+        """
+        rated = [r for r in self.readers if r.books_read]
+        if not rated:
             return []
-        most = self.readers[0].pages_read
-        tied = [r for r in self.readers if r.pages_read == most and r.books_read]
-        viewer_pk = self.viewer.pk if self.viewer is not None else None
-        return sorted(tied, key=lambda r: (r.user.pk != viewer_pk, self.name_for(r.user).lower()))
+        most = max(r.pages_read for r in rated)
+        tied = {r.user.pk: r for r in rated if r.pages_read == most}
+        return [tied[u.pk] for u in self._viewer_first([r.user for r in tied.values()])]
 
     @property
     def top_reader(self) -> WrappedReader | None:
@@ -265,14 +296,7 @@ class ClubWrapped:
     @property
     def page_turner_names(self) -> str:
         """Who read the most pages, as a phrase: "You", "Chelsea and Ethan", or "5 of you"."""
-        top = self.top_readers
-        if len(top) > MAX_TIED_NAMES:
-            return f"{len(top)} of you"
-        viewer_pk = self.viewer.pk if self.viewer is not None else None
-        names = ["You" if r.user.pk == viewer_pk else self.name_for(r.user) for r in top]
-        if len(names) <= 1:
-            return "".join(names)
-        return f"{', '.join(names[:-1])} and {names[-1]}"
+        return self.names_phrase([r.user for r in self.top_readers])
 
     @property
     def rated_books(self) -> list[WrappedBook]:
@@ -295,16 +319,34 @@ class ClubWrapped:
 
     @property
     def least_favorite_book(self) -> WrappedBook | None:
-        """The club's lowest-rated book, when there were at least two to choose from."""
-        pool = self._ranked_pool()
-        if len(pool) < MIN_SHARED_BOOKS:
+        """The club's lowest-rated book other than the favorite, when it really rated lower.
+
+        None when every book tied with the favorite, so one book can't be both.
+        """
+        favorite = self.favorite_book
+        if favorite is None:
             return None
-        return min(pool, key=lambda b: (b.average or 0, -len(b.ratings)))
+        others = [b for b in self._ranked_pool() if b is not favorite]
+        if not others:
+            return None
+        flop = min(others, key=lambda b: (b.average or 0, -len(b.ratings)))
+        return flop if (flop.average or 0) < (favorite.average or 0) - SAME_AVERAGE else None
 
     @property
     def most_divisive_book(self) -> WrappedBook | None:
-        """The book whose ratings were spread the widest (needs real disagreement)."""
-        pool = [b for b in self.books if b.spread]
+        """The book whose ratings were spread the widest, when the club really disagreed.
+
+        The highest and lowest ratings must sit at least ``DIVISIVE_GAP_SHARE`` of the
+        scale apart. A book that isn't already the favorite or least favorite wins when
+        one qualifies, so the same book doesn't fill every slide.
+        """
+        gap = self.rating_max * DIVISIVE_GAP_SHARE - SAME_AVERAGE
+        pool = [
+            b for b in self.books if b.spread and b.highest and b.lowest and b.highest.value - b.lowest.value >= gap
+        ]
+        crowned = (self.favorite_book, self.least_favorite_book)
+        fresh = [b for b in pool if all(b is not c for c in crowned)]
+        pool = fresh or pool
         return max(pool, key=lambda b: b.spread or 0) if pool else None
 
     @property
@@ -325,19 +367,50 @@ class ClubWrapped:
 
     @property
     def harshest_critic(self) -> WrappedCritic | None:
-        """The member who rated furthest below the group, if anyone rated below it at all."""
-        return self.critics[0] if self.critics and self.critics[0].offset < 0 else None
+        """The member who rated furthest below the group, when they're a real Tough Critic."""
+        return self.critics[0] if self.critics and self.critics[0].title == CRITIC_TOUGH else None
 
     @property
     def biggest_fan(self) -> WrappedCritic | None:
-        """The member who rated furthest above the group, if anyone rated above it at all."""
-        return self.critics[-1] if self.critics and self.critics[-1].offset > 0 else None
+        """The member who rated furthest above the group, when they're a real Hype Goblin."""
+        return self.critics[-1] if self.critics and self.critics[-1].title == CRITIC_FAN else None
+
+    @property
+    def best_suggesters(self) -> list[WrappedSuggester]:
+        """Everyone tied for the best-rated picks, the viewer first."""
+        rated = [s for s in self.suggesters if s.average is not None]
+        if not rated:
+            return []
+        best = max(s.average or 0 for s in rated)
+        tied = {s.user.pk: s for s in rated if (s.average or 0) >= best - SAME_AVERAGE}
+        return [tied[u.pk] for u in self._viewer_first([s.user for s in tied.values()])]
 
     @property
     def best_suggester(self) -> WrappedSuggester | None:
-        """The member whose picks the club rated highest."""
-        rated = [s for s in self.suggesters if s.average is not None]
-        return max(rated, key=lambda s: (s.average or 0, s.books)) if rated else None
+        """The first of the members whose picks the club rated highest."""
+        best = self.best_suggesters
+        return best[0] if best else None
+
+    @property
+    def best_taste_names(self) -> str:
+        """Who won the best taste award, as a phrase: "You", "You and Chelsea", or "4 of you"."""
+        return self.names_phrase([s.user for s in self.best_suggesters])
+
+    @property
+    def fastest_raters(self) -> list[User]:
+        """Everyone tied for the most first-to-rate stickers on this year's books, the viewer first."""
+        return self._viewer_first(self.first_to_rate_leaders)
+
+    @property
+    def fastest_rater_names(self) -> str:
+        """Who was first to rate most often, mid-sentence: "you", "you and Chelsea", or "4 of you"."""
+        return self.names_phrase(self.fastest_raters, you="you")
+
+    @property
+    def first_to_rate_leader(self) -> tuple[User, int] | None:
+        """The first fastest rater and how many times they rated first."""
+        leaders = self.fastest_raters
+        return (leaders[0], self.first_to_rate_most) if leaders else None
 
     @property
     def suggesters_by_average(self) -> list[WrappedSuggester]:
@@ -438,13 +511,43 @@ def _display_names(users: list[User]) -> dict:
     return names
 
 
-def _finished_entries(book_club: BookClub, year: int) -> list[BookClubCurrentBookHistory]:
-    """Return one history entry per book the club finished in ``year``, oldest first.
+def club_time_zone(book_club: BookClub) -> ZoneInfo:
+    """The time zone a club's year runs in: the one its latest meeting was scheduled in.
+
+    Falls back to the site's time zone when the club has no meetings or the zone is unknown.
+    Every member sees the same recap this way, whatever their own browser's time zone.
+    """
+    from core.models import Meeting  # noqa: PLC0415
+
+    name = (
+        Meeting.objects.filter(book_club=book_club)
+        .exclude(timezone="")
+        .order_by("-meeting_at")
+        .values_list("timezone", flat=True)
+        .first()
+    )
+    if name:
+        try:
+            return ZoneInfo(name)
+        except ZoneInfoNotFoundError, ValueError:
+            pass
+    return ZoneInfo(settings.TIME_ZONE)
+
+
+def year_window(book_club: BookClub, year: int) -> tuple[datetime, datetime]:
+    """The start (inclusive) and end (exclusive) of ``year`` in the club's time zone."""
+    zone = club_time_zone(book_club)
+    return datetime(year, 1, 1, tzinfo=zone), datetime(year + 1, 1, 1, tzinfo=zone)
+
+
+def _finished_entries(book_club: BookClub, window: tuple[datetime, datetime]) -> list[BookClubCurrentBookHistory]:
+    """Return one history entry per book the club finished in the year ``window``, oldest first.
 
     A book read twice in the same year keeps its latest finish.
     """
+    start, end = window
     entries = (
-        book_club.current_book_history.filter(closed_at__isnull=False, closed_at__year=year)
+        book_club.current_book_history.filter(closed_at__isnull=False, closed_at__gte=start, closed_at__lt=end)
         .select_related("book", "suggested_by_user", "set_from_poll")
         .order_by("-closed_at")
     )
@@ -636,7 +739,7 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
 
     Args:
         book_club: The club.
-        year: Calendar year, in the site's time zone.
+        year: Calendar year, in the club's time zone (see ``club_time_zone``).
         viewer: The member looking at it, for the "your year" slide and highlights.
 
     Returns:
@@ -662,7 +765,8 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
         viewer=viewer,
     )
 
-    entries = _finished_entries(book_club, year)
+    window = year_window(book_club, year)
+    entries = _finished_entries(book_club, window)
     if not entries:
         return wrapped
 
@@ -698,26 +802,28 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
     wrapped.critics = _build_critics(wrapped.books, rating_max, viewer)
     wrapped.suggesters = _build_suggesters(wrapped.books)
 
-    now = timezone.now()
+    start, end = window
     wrapped.meetings_held = Meeting.objects.filter(
-        book_club=book_club, meeting_at__year=year, meeting_at__lte=now
+        book_club=book_club, meeting_at__gte=start, meeting_at__lt=end, meeting_at__lte=timezone.now()
     ).count()
-    stickers = UserSticker.objects.filter(book_club=book_club, awarded_at__year=year)
+    # Stickers for a book count when the book is in this recap, so "first to rate" never
+    # outnumbers the books. Stickers with no book (streaks) count by when they were earned.
+    stickers = UserSticker.objects.filter(book_club=book_club).filter(
+        Q(book_id__in=list(books_by_id)) | Q(book__isnull=True, awarded_at__gte=start, awarded_at__lt=end)
+    )
     wrapped.stickers_earned = stickers.count()
     first_to_rate = Counter(stickers.filter(sticker=FIRST_RATING).values_list("user_id", flat=True))
     if first_to_rate:
-        leader_id, leader_count = max(sorted(first_to_rate.items()), key=lambda kv: kv[1])
-        leader = User.objects.filter(pk=leader_id).first()
-        if leader is not None:
-            wrapped.first_to_rate_leader = (leader, leader_count)
+        wrapped.first_to_rate_most = max(first_to_rate.values())
+        leader_ids = [uid for uid, count in first_to_rate.items() if count == wrapped.first_to_rate_most]
+        wrapped.first_to_rate_leaders = list(User.objects.filter(pk__in=leader_ids))
 
     wrapped.you = _build_you(viewer, wrapped.books, wrapped.readers, wrapped.critics, first_to_rate)
 
     # Names: current members plus anyone who rated or suggested, so a shared first name is spotted.
     people = [*User.objects.filter(memberships__book_club=book_club), *members.values()]
     people += [b.suggested_by for b in wrapped.books if b.suggested_by is not None]
-    if wrapped.first_to_rate_leader is not None:
-        people.append(wrapped.first_to_rate_leader[0])
+    people += wrapped.first_to_rate_leaders
     if viewer is not None:
         people.append(viewer)
     wrapped.names = _display_names(people)

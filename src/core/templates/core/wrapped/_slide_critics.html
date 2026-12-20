@@ -4,11 +4,13 @@
         <p class="pg-wr-kicker pg-wr-reveal">Who's the toughest critic?</p>
         {% if wrapped.harshest_critic %}
             <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 1">{% if wrapped.harshest_critic.is_viewer %}It's you.{% else %}It's {{ wrapped.harshest_critic.user|wr_name:wrapped }}.{% endif %}</h2>
+        {% elif wrapped.biggest_fan %}
+            <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 1">Nobody, really.</h2>
         {% else %}
             <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 1">Nobody. You're a remarkably agreeable bunch.</h2>
         {% endif %}
         {% if wrapped.biggest_fan %}
-            <p class="pg-wr-body pg-wr-reveal" style="--d: 2">And the biggest fan? {% if wrapped.biggest_fan.is_viewer %}<strong>You</strong>, the club's hype goblin.{% else %}<strong>{{ wrapped.biggest_fan.user|wr_name:wrapped }}</strong>, who liked just about everything.{% endif %}</p>
+            <p class="pg-wr-body pg-wr-reveal" style="--d: 2">{% if wrapped.harshest_critic %}And{% else %}But{% endif %} the biggest fan? {% if wrapped.biggest_fan.is_viewer %}<strong>You</strong>, the club's hype goblin.{% else %}<strong>{{ wrapped.biggest_fan.user|wr_name:wrapped }}</strong>, who liked just about everything.{% endif %}</p>
         {% endif %}
         <p class="pg-wr-body pg-wr-reveal" style="--d: 3">How each of you rated compared with everyone else on the same books, in points on the {{ wrapped.rating_max }}-point scale.</p>
         <ul class="pg-wr-critics" aria-label="Each member's average gap from the group">
