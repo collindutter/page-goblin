@@ -426,6 +426,31 @@ class BookClubRatingAdmin(admin.ModelAdmin):
     readonly_fields = ["created_at"]
 
 
+@admin.register(models.WrappedView)
+class WrappedViewAdmin(admin.ModelAdmin):
+    """Who has opened each club's Wrapped (#799). Read only: the recap page writes these."""
+
+    list_display = ["user", "book_club", "year", "view_count", "first_viewed_at", "last_viewed_at", "share_count"]
+    list_filter = ["year", "book_club"]
+    search_fields = ["user__username", "book_club__name"]
+    list_select_related = ["user", "book_club"]
+    readonly_fields = [
+        "book_club",
+        "user",
+        "year",
+        "first_viewed_at",
+        "last_viewed_at",
+        "view_count",
+        "share_count",
+        "last_shared_at",
+    ]
+    ordering = ["-last_viewed_at"]
+
+    def has_add_permission(self, request: HttpRequest) -> bool:  # noqa: ARG002
+        """Views are recorded by the recap page, not added by hand."""
+        return False
+
+
 @admin.register(models.CurrentBookPromise)
 class CurrentBookPromiseAdmin(admin.ModelAdmin):
     """Admin interface for CurrentBookPromise model."""

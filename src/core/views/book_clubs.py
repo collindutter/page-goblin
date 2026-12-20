@@ -61,6 +61,7 @@ from core.models import (
     Meeting,
     MeetingProposal,
     User,
+    WrappedView,
 )
 from core.services.club_activity import club_actions
 from core.services.wrapped import (
@@ -329,7 +330,22 @@ def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) 
     if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
         raise Http404
     wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
+    WrappedView.objects.record_view(book_club, request.user, year)  # type: ignore[arg-type]
     return TemplateResponse(request, "core/book_club_wrapped.html", {"book_club": book_club, "wrapped": wrapped})
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_wrapped_shares_view(request: HttpRequest, book_club_id: UUID, year: int) -> HttpResponse:
+    """Count a tap on a Wrapped Share button, so the club can see who shared their year (#799)."""
+    if not can_open_wrapped(request.user, year):
+        raise Http404
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+        raise Http404
+    WrappedView.objects.record_share(book_club, request.user, year)  # type: ignore[arg-type]
+    return HttpResponse(status=204)
 
 
 @require_GET
