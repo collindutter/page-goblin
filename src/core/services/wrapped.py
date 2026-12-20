@@ -15,7 +15,7 @@ import math
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -27,7 +27,6 @@ from core.stickers import FIRST_RATING
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from datetime import date
 
     from core.models import Book, BookClub, BookClubCurrentBookHistory, BookClubRating, User
 
@@ -74,8 +73,8 @@ SPINE_DEFAULT_HEIGHT = 75
 # slide still fits a small phone. The full lists stay on ClubWrapped.critics/suggesters.
 MAX_LIST_ROWS = 6
 # In January the recap still shows the year that just ended.
-RECAP_MONTHS = (12, 1)
 JANUARY = 1
+DECEMBER = 12
 
 
 def feature_visible(flag_enabled: bool, user: object) -> bool:  # noqa: FBT001
@@ -92,16 +91,41 @@ def is_wrapped_visible(user: object) -> bool:
     return feature_visible(settings.WRAPPED_ENABLED, user)
 
 
+def wrapped_today() -> date:
+    """Today in the site's time zone, for deciding which recap is open (tests pin it)."""
+    return timezone.localdate()
+
+
 def default_wrapped_year(today: date | None = None) -> int:
     """Return the year a recap should show today: last year in January, else this year."""
-    today = today or timezone.localdate()
+    today = today or wrapped_today()
     return today.year - 1 if today.month == JANUARY else today.year
 
 
+def wrapped_closes_on(year: int) -> date:
+    """The last day members can see the recap of ``year``: ``WRAPPED_CLOSES_ON`` the next January."""
+    month, day = settings.WRAPPED_CLOSES_ON
+    return date(year + 1, month, day)
+
+
 def is_wrapped_season(today: date | None = None) -> bool:
-    """Return True in December and January, when the club page promotes the recap."""
-    today = today or timezone.localdate()
-    return today.month in RECAP_MONTHS
+    """Return True from December 1 through the closing day in January, when Wrapped is open."""
+    today = today or wrapped_today()
+    if today.month == DECEMBER:
+        return True
+    return today <= wrapped_closes_on(today.year - 1)
+
+
+def can_open_wrapped(user: object, year: int, today: date | None = None) -> bool:
+    """Return True when ``user`` may open the recap of ``year`` today.
+
+    Members get this season's recap only, from December 1 until it closes. Staff and
+    superusers can open any year at any time, so it can still be checked after it closes.
+    """
+    if getattr(user, "is_staff", False) or getattr(user, "is_superuser", False):
+        return True
+    today = today or wrapped_today()
+    return is_wrapped_visible(user) and is_wrapped_season(today) and year == default_wrapped_year(today)
 
 
 @dataclass(frozen=True)

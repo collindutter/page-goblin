@@ -112,6 +112,10 @@ MCP_ALLOWED_ORIGINS = env("MCP_ALLOWED_ORIGINS")
 # Feature flags: off until launch. Staff and superusers can always see a flagged feature,
 # so it can be checked on production before it's turned on for everyone.
 WRAPPED_ENABLED = env("WRAPPED_ENABLED")
+# Each year's Wrapped opens on December 1 and closes for members after this day the next
+# January (month, day). After it closes, members can't open it and the banners go away;
+# staff can still open it from its link.
+WRAPPED_CLOSES_ON = (1, 20)
 
 # Demo session settings
 DEMO_REDIS_URL = env("DEMO_REDIS_URL")

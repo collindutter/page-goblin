@@ -12,7 +12,7 @@ The flags are read in `src/page_goblin/settings.py`. A feature checks its flag w
 
 | Variable | Feature | Default |
 |----------|---------|---------|
-| `WRAPPED_ENABLED` | PageGoblin Wrapped: the club year-in-review recap (`/book-clubs/<id>/wrapped/`) and its Overview banner in December and January | `False` |
+| `WRAPPED_ENABLED` | PageGoblin Wrapped: the club year-in-review recap (`/book-clubs/<id>/wrapped/`) and its Overview banner, open December 1 through January 20 (`WRAPPED_CLOSES_ON` in `settings.py`) | `False` |
 
 ## Turning a flag on in production
 
@@ -35,9 +35,17 @@ To turn it off again, set it to `False` (or remove the line) and redeploy Web.
   ```
   It should print `True`.
 - In the app, signed in as a regular member (not staff): open a club that finished a
-  book this year. In December or January the "PageGoblin Wrapped" banner shows at
+  book this year. From December 1 through January 20 the "PageGoblin Wrapped" banner shows at
   the top of the Overview tab, and `https://pagegoblin.club/book-clubs/<club id>/wrapped/`
   opens the recap instead of a 404.
+
+## When Wrapped closes
+
+Each year's Wrapped closes for members after January 20 (`WRAPPED_CLOSES_ON = (1, 20)` in
+`settings.py`; change that one line to move it). After that day members get a 404 on the
+recap and its pictures, and the banners go away. Staff and superusers can still open any
+year's recap from its link. It opens again on December 1 for the new year, so the flag can
+stay on.
 
 ## Removing a flag after launch
 

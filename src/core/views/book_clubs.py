@@ -63,7 +63,13 @@ from core.models import (
     User,
 )
 from core.services.club_activity import club_actions
-from core.services.wrapped import default_wrapped_year, is_wrapped_season, is_wrapped_visible
+from core.services.wrapped import (
+    can_open_wrapped,
+    default_wrapped_year,
+    is_wrapped_season,
+    is_wrapped_visible,
+    wrapped_closes_on,
+)
 from core.services.wrapped_share import CARD_KINDS, render_card
 from core.utils import process_profile_image
 from core.views.navigation import resolve_back_navigation
@@ -109,6 +115,7 @@ def _build_full_page_context(
     wrapped_year = default_wrapped_year()
     show_wrapped = is_wrapped_visible(request.user) and is_wrapped_season() and book_club.has_wrapped(wrapped_year)
     context["wrapped_year"] = wrapped_year if show_wrapped else None
+    context["wrapped_closes_on"] = wrapped_closes_on(wrapped_year) if show_wrapped else None
 
     # Members tab context
     members = list(BookClubMembership.objects.for_book_club(book_club))
@@ -305,9 +312,10 @@ def book_club_stats_view(request: HttpRequest, book_club_id: UUID) -> TemplateRe
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Send members to this season's recap: last year in January, this year otherwise."""
-    if not is_wrapped_visible(request.user):
+    year = default_wrapped_year()
+    if not can_open_wrapped(request.user, year):
         raise Http404
-    return redirect("book_club_wrapped", book_club_id=book_club_id, year=default_wrapped_year())
+    return redirect("book_club_wrapped", book_club_id=book_club_id, year=year)
 
 
 @require_GET
@@ -315,7 +323,7 @@ def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) ->
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) -> TemplateResponse:
     """Render PageGoblin Wrapped: the club's year in review as tap-through slides (#288)."""
-    if not is_wrapped_visible(request.user):
+    if not can_open_wrapped(request.user, year):
         raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
     if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
@@ -329,7 +337,7 @@ def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) 
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_share_view(request: HttpRequest, book_club_id: UUID, year: int, kind: str) -> HttpResponse:
     """Draw a shareable Wrapped picture (PNG, story-sized) for the club or for the viewer (#557)."""
-    if not is_wrapped_visible(request.user) or kind not in CARD_KINDS:
+    if not can_open_wrapped(request.user, year) or kind not in CARD_KINDS:
         raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
     if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:

@@ -26,9 +26,11 @@ from core.services.wrapped import (
     CRITIC_FAN,
     CRITIC_STEADY,
     CRITIC_TOUGH,
+    can_open_wrapped,
     critic_title,
     default_wrapped_year,
     is_wrapped_season,
+    wrapped_closes_on,
 )
 from core.stickers import FIRST_RATING, streak_slug
 
@@ -115,11 +117,48 @@ class TestSeason:
 
     @pytest.mark.parametrize(
         ("today", "expected"),
-        [(date(2026, 12, 1), True), (date(2027, 1, 31), True), (date(2026, 11, 30), False), (date(2027, 2, 1), False)],
+        [
+            (date(2026, 11, 30), False),
+            (date(2026, 12, 1), True),
+            (date(2026, 12, 31), True),
+            (date(2027, 1, 20), True),
+            (date(2027, 1, 21), False),
+            (date(2027, 2, 1), False),
+            (date(2027, 6, 1), False),
+        ],
     )
-    def test_season(self, today, expected):
-        """Season."""
+    def test_season_runs_december_1_through_january_20(self, today, expected):
+        """Wrapped opens December 1 and closes for members after January 20."""
         assert is_wrapped_season(today) is expected
+
+    def test_closing_day_follows_the_setting(self, settings):
+        """The closing day comes from WRAPPED_CLOSES_ON, so it's one line to change."""
+        assert wrapped_closes_on(2026) == date(2027, 1, 20)
+        settings.WRAPPED_CLOSES_ON = (1, 31)
+        assert wrapped_closes_on(2026) == date(2027, 1, 31)
+        assert is_wrapped_season(date(2027, 1, 31)) is True
+
+    @pytest.mark.parametrize(
+        ("today", "year", "expected"),
+        [
+            (date(2026, 12, 20), 2026, True),
+            (date(2027, 1, 20), 2026, True),
+            (date(2027, 1, 21), 2026, False),
+            (date(2026, 12, 20), 2025, False),
+            (date(2026, 11, 30), 2026, False),
+        ],
+    )
+    def test_members_open_this_seasons_recap_only(self, settings, user, today, year, expected):
+        """Members can open the season's recap while it's open, and nothing else."""
+        settings.WRAPPED_ENABLED = True
+        assert can_open_wrapped(user, year, today) is expected
+
+    @pytest.mark.parametrize("role", ["is_staff", "is_superuser"])
+    def test_staff_can_open_any_year_after_it_closes(self, user, role):
+        """Staff can still check a recap after it closes, and older years too."""
+        setattr(user, role, True)
+        assert can_open_wrapped(user, 2026, date(2027, 3, 1)) is True
+        assert can_open_wrapped(user, 2025, date(2026, 12, 20)) is True
 
     @pytest.mark.parametrize(
         ("offset", "rating_max", "title"),
@@ -550,20 +589,49 @@ class TestWrappedViews:
     def test_redirect_goes_to_last_year_in_january(self, client, book_club, user, book_club_config):
         """Redirect goes to last year in january."""
         client.force_login(user)
-        with patch("core.services.wrapped.timezone.localdate", return_value=date(2027, 1, 10)):
+        with patch("core.services.wrapped.wrapped_today", return_value=date(2027, 1, 10)):
             response = client.get(reverse("book_club_wrapped_current", kwargs={"book_club_id": book_club.id}))
 
         assert response.status_code == HTTPStatus.FOUND
         assert response.url == reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": 2026})
 
-    @pytest.mark.parametrize(("today", "shown"), [(date(2026, 12, 19), True), (date(2026, 6, 1), False)])
+    def test_members_lose_it_after_it_closes(self, client, settings, book_club, user, book_club_config):
+        """After January 20 a member's recap page and pictures 404; staff can still open it."""
+        settings.WRAPPED_ENABLED = True
+        _finish(book_club, _book("Finished"), user)
+        client.force_login(user)
+        url = reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+        current = reverse("book_club_wrapped_current", kwargs={"book_club_id": book_club.id})
+
+        with patch("core.services.wrapped.wrapped_today", return_value=date(2027, 1, 20)):
+            assert client.get(url).status_code == HTTPStatus.OK
+        with patch("core.services.wrapped.wrapped_today", return_value=date(2027, 1, 21)):
+            assert client.get(url).status_code == HTTPStatus.NOT_FOUND
+            assert client.get(current).status_code == HTTPStatus.NOT_FOUND
+            user.is_staff = True
+            user.save()
+            assert client.get(url).status_code == HTTPStatus.OK
+
+    def test_banner_says_when_it_closes(self, client, book_club, user, book_club_config):
+        """The club banner says how long the recap stays open."""
+        _finish(book_club, _book("Finished"), user)
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id}))
+
+        assert "Open until Jan 20" in response.content.decode()
+
+    @pytest.mark.parametrize(
+        ("today", "shown"),
+        [(date(2026, 12, 19), True), (date(2027, 1, 20), True), (date(2027, 1, 21), False), (date(2026, 6, 1), False)],
+    )
     def test_overview_banner_only_in_season(self, client, book_club, user, book_club_config, today, shown):
         """Overview banner only in season."""
         b = _book("Finished")
         _finish(book_club, b, user)
         client.force_login(user)
 
-        with patch("core.services.wrapped.timezone.localdate", return_value=today):
+        with patch("core.services.wrapped.wrapped_today", return_value=today):
             response = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id}))
 
         assert response.status_code == HTTPStatus.OK
@@ -573,7 +641,7 @@ class TestWrappedViews:
         """Overview banner hidden without finished books."""
         client.force_login(user)
 
-        with patch("core.services.wrapped.timezone.localdate", return_value=date(2026, 12, 19)):
+        with patch("core.services.wrapped.wrapped_today", return_value=date(2026, 12, 19)):
             response = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id}))
 
         assert "pg-wrapped-banner" not in response.content.decode()
@@ -592,7 +660,7 @@ class TestWrappedFlag:
 
     def _get_all(self, client, book_club) -> tuple:
         """Fetch the recap, the redirect and the club page during December."""
-        with patch("core.services.wrapped.timezone.localdate", return_value=date(2026, 12, 19)):
+        with patch("core.services.wrapped.wrapped_today", return_value=date(2026, 12, 19)):
             recap = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
             redirect = client.get(reverse("book_club_wrapped_current", kwargs={"book_club_id": book_club.id}))
             club = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id}))
@@ -1418,6 +1486,9 @@ class TestFairerAwards:
 
     @staticmethod
     def _page(client, book_club, user, year: int = YEAR) -> str:
+        if year != YEAR:  # members only open this season's recap; staff can open older years
+            user.is_staff = True
+            user.save()
         client.force_login(user)
         url = reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": year})
         return client.get(url).content.decode()

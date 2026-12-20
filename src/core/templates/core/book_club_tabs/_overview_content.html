@@ -1,11 +1,12 @@
 <div class="pg-overview-screen pg-section-stack">
-    {# PageGoblin Wrapped: shown in December and January once the club finished a book that year #}
+    {# PageGoblin Wrapped: shown from December 1 until it closes in January, once the club finished a book that year #}
     {% if wrapped_year %}
         <a href="{% url 'book_club_wrapped' book_club.id wrapped_year %}" class="pg-wrapped-banner">
             <span class="pg-wrapped-banner-sparkles" aria-hidden="true"></span>
             <span class="pg-wrapped-banner-kicker">PageGoblin Wrapped</span>
             <span class="pg-wrapped-banner-title">Your club's {{ wrapped_year }} is in</span>
             <span class="pg-wrapped-banner-cta">See the recap <i class="fa-solid fa-arrow-right fa-sm" aria-hidden="true"></i></span>
+            {% if wrapped_closes_on %}<span class="pg-wrapped-banner-until">Open until {{ wrapped_closes_on|date:"M j" }}</span>{% endif %}
         </a>
     {% endif %}
     {# Current Book: rating and progress live in the card #}
