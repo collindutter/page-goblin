@@ -234,7 +234,7 @@ User Profile: {settings.SITE_URL}/admin/core/user/{feedback.user.id}/change/
     if feedback.screenshot:
         try:
             email.attach(
-                feedback.screenshot.name.split("/")[-1],
+                (feedback.screenshot.name or "screenshot.jpg").split("/")[-1],
                 feedback.screenshot.read(),
                 "image/jpeg",
             )

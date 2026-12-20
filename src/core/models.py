@@ -304,8 +304,6 @@ class BookClubQuerySet(models.QuerySet):
 
     def with_members(self) -> Self:
         """Eagerly load all members with optimized prefetch."""
-        from core.models import BookClubMembership  # noqa: PLC0415
-
         return self.prefetch_related(
             models.Prefetch(
                 "memberships",
@@ -2044,8 +2042,10 @@ class BookClub(TimestampedModel):
                 return (True, "")
             return (
                 False,
-                f"You must have rated at least {required_books} of the {actual_books_count} "
-                f"most recent books to vote. You've rated {books_rated}.",
+                (
+                    f"You must have rated at least {required_books} of the {actual_books_count} "
+                    f"most recent books to vote. You've rated {books_rated}."
+                ),
             )
 
         # Must have rated current book AND X of Y most recent books
@@ -2096,8 +2096,10 @@ class BookClub(TimestampedModel):
 
             return (
                 False,
-                f"You must have rated '{self.current_book.title}' AND at least {required_books} of the "
-                f"{actual_books_count} most recent books to vote. You've rated {books_rated}.",
+                (
+                    f"You must have rated '{self.current_book.title}' AND at least {required_books} of the "
+                    f"{actual_books_count} most recent books to vote. You've rated {books_rated}."
+                ),
             )
 
         # Unknown permission type, allow voting by default
@@ -2201,8 +2203,10 @@ class BookClub(TimestampedModel):
                 return (True, "")
             return (
                 False,
-                f"You must have rated at least {required_books} of the {actual_books_count} "
-                f"most recent books to suggest. You've rated {books_rated}.",
+                (
+                    f"You must have rated at least {required_books} of the {actual_books_count} "
+                    f"most recent books to suggest. You've rated {books_rated}."
+                ),
             )
 
         # Must have rated current book AND X of Y most recent books
@@ -2251,8 +2255,10 @@ class BookClub(TimestampedModel):
 
             return (
                 False,
-                f"You must have rated '{self.current_book.title}' AND at least {required_books} of the "
-                f"{actual_books_count} most recent books to suggest. You've rated {books_rated}.",
+                (
+                    f"You must have rated '{self.current_book.title}' AND at least {required_books} of the "
+                    f"{actual_books_count} most recent books to suggest. You've rated {books_rated}."
+                ),
             )
 
         # Unknown permission type, allow suggesting by default
@@ -4427,6 +4433,7 @@ class BookClubPollManager(PollManagementMixin, models.Manager["BookClubPoll"]):
         voting_type: str,
         poll_closes_at: models.DateTimeField,
         books_data: list[dict[str, Any]],
+        *,
         poll_opens_at: datetime | None = None,
     ) -> BookClubPoll:
         """Create a poll with associated books and poll options.
@@ -4609,6 +4616,7 @@ class BookClubPollManager(PollManagementMixin, models.Manager["BookClubPoll"]):
         voting_type: str,
         poll_opens_at: timezone.datetime,
         poll_closes_at: timezone.datetime,
+        *,
         title: str = "",
     ) -> BookClubPoll:
         """Create a new poll and log the activity.
@@ -4785,6 +4793,7 @@ class BookClubPoll(TimestampedModel):
         voting_type: str,
         poll_opens_at: timezone.datetime,
         poll_closes_at: timezone.datetime,
+        *,
         title: str = "",
     ) -> Self:
         """Create a new poll and log the activity.
@@ -6334,6 +6343,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
         created_by: User,
         title: str,
         selected_dates: list[str],
+        *,
         time_start: models.TimeField,
         time_end: models.TimeField,
         closes_at: models.DateTimeField,
