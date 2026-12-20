@@ -1,4 +1,4 @@
-{% load humanize %}
+{% load humanize wrapped_tags %}
 {% with you=wrapped.you %}
 <section class="pg-wrapped-slide pg-wrapped-theme-jade" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wrapped-slide-inner">
@@ -33,10 +33,10 @@
                 <li class="pg-wr-reveal" style="--d: 6"><i class="fa-solid fa-heart" aria-hidden="true"></i> Your favorite: <strong>{{ you.favorite.book.title }}</strong> ({{ you.favorite_rating|floatformat:1 }})</li>
             {% endif %}
             {% if you.taste_twin %}
-                <li class="pg-wr-reveal" style="--d: 7"><i class="fa-solid fa-people-arrows" aria-hidden="true"></i> Taste twin: <strong>{{ you.taste_twin.user.username }}</strong>, {{ you.taste_twin.average_difference|floatformat:1 }} apart on {{ you.taste_twin.shared_books }} books</li>
+                <li class="pg-wr-reveal" style="--d: 7"><i class="fa-solid fa-people-arrows" aria-hidden="true"></i> Taste twin: <strong>{{ you.taste_twin.user|wr_name:wrapped }}</strong>, {{ you.taste_twin.average_difference|floatformat:1 }} apart on {{ you.taste_twin.shared_books }} books</li>
             {% endif %}
             {% if you.opposite %}
-                <li class="pg-wr-reveal" style="--d: 8"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Least alike: <strong>{{ you.opposite.user.username }}</strong>, {{ you.opposite.average_difference|floatformat:1 }} apart</li>
+                <li class="pg-wr-reveal" style="--d: 8"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Least alike: <strong>{{ you.opposite.user|wr_name:wrapped }}</strong>, {{ you.opposite.average_difference|floatformat:1 }} apart</li>
             {% endif %}
         </ul>
         <div class="pg-wr-actions pg-wr-actions-start pg-wr-reveal" style="--d: 9">

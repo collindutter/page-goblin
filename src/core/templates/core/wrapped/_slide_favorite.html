@@ -1,3 +1,4 @@
+{% load wrapped_tags %}
 {% with fav=wrapped.favorite_book %}
 <section class="pg-wrapped-slide pg-wrapped-theme-coral" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     {% include "core/wrapped/_confetti.html" %}
@@ -12,7 +13,7 @@
         <p class="pg-wr-score pg-wr-slam" style="--d: 5">{{ fav.average|floatformat:1 }}<span>/{{ wrapped.rating_max }}</span></p>
         <p class="pg-wr-body pg-wr-reveal" style="--d: 6">
             Average from {{ fav.ratings|length }} rating{{ fav.ratings|length|pluralize }}.
-            {% if fav.suggested_by %}Suggested by <strong>{% if fav.suggested_by == request.user %}you{% else %}{{ fav.suggested_by.username }}{% endif %}</strong>.{% endif %}
+            {% if fav.suggested_by %}Suggested by <strong>{% if fav.suggested_by == request.user %}you{% else %}{{ fav.suggested_by|wr_name:wrapped }}{% endif %}</strong>.{% endif %}
         </p>
     </div>
 </section>

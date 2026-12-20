@@ -337,7 +337,8 @@ def book_club_wrapped_share_view(request: HttpRequest, book_club_id: UUID, year:
     wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
     if not wrapped.has_data or (kind == "you" and wrapped.you is None):
         raise Http404
-    response = HttpResponse(render_card(wrapped, kind, request.user.username), content_type="image/png")
+    name = wrapped.name_for(request.user)  # type: ignore[arg-type]
+    response = HttpResponse(render_card(wrapped, kind, name), content_type="image/png")
     response["Content-Disposition"] = f'inline; filename="pagegoblin-wrapped-{year}-{kind}.png"'
     response["Cache-Control"] = "private, max-age=300"
     return response

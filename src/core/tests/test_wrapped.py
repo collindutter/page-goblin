@@ -821,7 +821,7 @@ class TestBestTasteAndRealNumbers:
         assert "3.5/5" in picks
         assert "· 2 picks" in picks
         assert "1 pick" not in picks
-        assert picks.index(other_user.username) < picks.index(third_user.username)
+        assert picks.index(other_user.first_name) < picks.index(third_user.username)  # first name when set
         assert "Their pick averaged" in content
 
     def test_numbers_are_in_the_page_not_counted_up_from_zero(self, client, book_club, trio):
@@ -840,3 +840,112 @@ class TestBestTasteAndRealNumbers:
         assert "pg-wr-count" not in content
         assert "7,404" in content  # pages read together: 2 members x 3 books x 1,234
         assert "3,702" in content  # your pages
+
+
+@pytest.mark.smoke
+class TestPageTurnerTiesAndNames:
+    """Members tied for most pages are all named, and Wrapped uses first names (#723)."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    def _everyone_reads_everything(self, book_club, readers) -> None:
+        for title in ("First", "Second"):
+            book = _book(title, pages=300)
+            _finish(book_club, book, readers[0])
+            for reader in readers:
+                _rate(book_club, book, reader, 4.0)
+
+    def test_tie_names_everyone_viewer_first(self, client, book_club, trio):
+        """Two members with the same pages are both named, the viewer as "You"."""
+        user, other_user, _ = trio
+        other_user.first_name = "Chelsea"
+        other_user.save()
+        self._everyone_reads_everything(book_club, [other_user, user])
+        client.force_login(user)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        assert [r.user for r in wrapped.top_readers] == [user, other_user]
+        assert wrapped.page_turner_names == "You and Chelsea"
+        content = response.content.decode()
+        assert "Page-turners of the year" in content
+        assert "You and Chelsea, tied with 600 pages each" in content
+
+    def test_tie_seen_by_someone_else(self, book_club, trio):
+        """A member outside the tie sees both names, alphabetically."""
+        user, other_user, third_user = trio
+        user.first_name, other_user.first_name = "Ethan", "Chelsea"
+        user.save()
+        other_user.save()
+        self._everyone_reads_everything(book_club, [user, other_user])
+
+        wrapped = book_club.get_wrapped(YEAR, third_user)
+
+        assert wrapped.page_turner_names == "Chelsea and Ethan"
+
+    def test_big_tie_gives_a_count(self, book_club, trio):
+        """When more than three tie, the line says how many instead of listing names."""
+        user, other_user, third_user = trio
+        extra = [User.objects.create_user(username=f"reader{i}", password="testpass123") for i in range(2)]
+        for member in extra:
+            book_club.add_member(user=member, added_by_user=user)
+        self._everyone_reads_everything(book_club, [user, other_user, third_user, *extra])
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert len(wrapped.top_readers) == 5
+        assert wrapped.page_turner_names == "5 of you"
+
+    def test_single_page_turner(self, client, book_club, trio):
+        """No tie: one name and the singular label."""
+        user, other_user, _ = trio
+        other_user.first_name = "Chelsea"
+        other_user.save()
+        book = _book("Long", pages=500)
+        _finish(book_club, book, user)
+        _rate(book_club, book, other_user, 4.0)
+        client.force_login(user)
+
+        content = client.get(
+            reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+        ).content.decode()
+
+        assert "Page-turner of the year" in content
+        assert "Chelsea, with 500 pages" in content
+
+    def test_names_use_first_name_then_full_name_then_username(self, book_club, trio):
+        """First names when unique; full names when two share one; usernames when no name is set."""
+        user, other_user, third_user = trio
+        user.first_name, user.last_name = "Sam", "Lee"
+        other_user.first_name, other_user.last_name = "Sam", "Park"
+        user.save()
+        other_user.save()
+        self._everyone_reads_everything(book_club, [user, other_user, third_user])
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.name_for(user) == "Sam Lee"
+        assert wrapped.name_for(other_user) == "Sam Park"
+        assert wrapped.name_for(third_user) == third_user.username
+
+    def test_slides_show_first_names_not_usernames(self, client, book_club, trio):
+        """Other members appear by first name across the slides."""
+        user, other_user, _ = trio
+        other_user.first_name = "Chelsea"
+        other_user.save()
+        book = _book("Pick", pages=200)
+        _finish(book_club, book, user, suggested_by=other_user)
+        _rate(book_club, book, user, 4.0)
+        _rate(book_club, book, other_user, 5.0)
+        client.force_login(user)
+
+        content = client.get(
+            reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+        ).content.decode()
+
+        assert "Chelsea" in content
+        assert f">{other_user.username}<" not in content

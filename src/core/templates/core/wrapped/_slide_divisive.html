@@ -1,3 +1,4 @@
+{% load wrapped_tags %}
 {% with div=wrapped.most_divisive_book %}
 <section class="pg-wrapped-slide pg-wrapped-theme-split" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wrapped-slide-inner">
@@ -9,8 +10,8 @@
             <ul class="pg-wr-scale-dots" aria-label="Ratings, lowest first">
                 {% for rating, percent in div.rating_points %}
                     <li class="pg-wr-dot{% if rating.user == request.user %} is-you{% endif %}" style="--x: {{ percent }}%; --i: {{ forloop.counter0 }}">
-                        <span class="pg-wr-dot-mark" aria-hidden="true">{{ rating.user.username.0|upper }}</span>
-                        <span class="sr-only">{{ rating.user.username }}: {{ rating.value|floatformat:1 }}</span>
+                        <span class="pg-wr-dot-mark" aria-hidden="true">{{ rating.user|wr_name:wrapped|first|upper }}</span>
+                        <span class="sr-only">{{ rating.user|wr_name:wrapped }}: {{ rating.value|floatformat:1 }}</span>
                     </li>
                 {% endfor %}
             </ul>
@@ -19,12 +20,12 @@
         <div class="pg-wr-versus pg-wr-reveal" style="--d: 6">
             <div>
                 <p class="pg-wr-callout-label">Hated it</p>
-                <p class="pg-wr-callout-value"><span>{% if div.lowest.user == request.user %}You{% else %}{{ div.lowest.user.username }}{% endif %}</span><span class="pg-wr-versus-score">{{ div.lowest.value|floatformat:1 }}</span></p>
+                <p class="pg-wr-callout-value"><span>{% if div.lowest.user == request.user %}You{% else %}{{ div.lowest.user|wr_name:wrapped }}{% endif %}</span><span class="pg-wr-versus-score">{{ div.lowest.value|floatformat:1 }}</span></p>
             </div>
             <span class="pg-wr-vs" aria-hidden="true">VS</span>
             <div>
                 <p class="pg-wr-callout-label">Loved it</p>
-                <p class="pg-wr-callout-value"><span>{% if div.highest.user == request.user %}You{% else %}{{ div.highest.user.username }}{% endif %}</span><span class="pg-wr-versus-score">{{ div.highest.value|floatformat:1 }}</span></p>
+                <p class="pg-wr-callout-value"><span>{% if div.highest.user == request.user %}You{% else %}{{ div.highest.user|wr_name:wrapped }}{% endif %}</span><span class="pg-wr-versus-score">{{ div.highest.value|floatformat:1 }}</span></p>
             </div>
         </div>
     </div>

@@ -26,6 +26,9 @@ if TYPE_CHECKING:
 
     from core.models import Book, BookClub, BookClubCurrentBookHistory, BookClubRating, User
 
+# When more members than this tie for most pages, the page-turner line gives a count instead of names.
+MAX_TIED_NAMES = 3
+
 # A member needs this many books where someone else also rated to get a critic title.
 MIN_CRITIC_BOOKS = 2
 # Two members need this many books they both rated to count as taste twins (or opposites).
@@ -202,6 +205,14 @@ class ClubWrapped:
     meetings_held: int = 0
     stickers_earned: int = 0
     first_to_rate_leader: tuple[User, int] | None = None
+    viewer: User | None = None
+    names: dict = field(default_factory=dict)
+
+    # --- names -----------------------------------------------------------------
+
+    def name_for(self, user: User) -> str:
+        """What to call a member: first name, full name when two share one, else username."""
+        return self.names.get(user.pk) or _display_name(user)
 
     # --- books -----------------------------------------------------------------
 
@@ -236,9 +247,32 @@ class ClubWrapped:
         return self.club_pages_read * INCHES_PER_PAGE / INCHES_PER_FOOT
 
     @property
+    def top_readers(self) -> list[WrappedReader]:
+        """Everyone tied for the most pages read, the viewer first."""
+        if not self.readers or not self.readers[0].books_read:
+            return []
+        most = self.readers[0].pages_read
+        tied = [r for r in self.readers if r.pages_read == most and r.books_read]
+        viewer_pk = self.viewer.pk if self.viewer is not None else None
+        return sorted(tied, key=lambda r: (r.user.pk != viewer_pk, self.name_for(r.user).lower()))
+
+    @property
     def top_reader(self) -> WrappedReader | None:
-        """The member who read the most pages (books read breaks ties)."""
-        return self.readers[0] if self.readers and self.readers[0].books_read else None
+        """The first of the members who read the most pages."""
+        top = self.top_readers
+        return top[0] if top else None
+
+    @property
+    def page_turner_names(self) -> str:
+        """Who read the most pages, as a phrase: "You", "Chelsea and Ethan", or "5 of you"."""
+        top = self.top_readers
+        if len(top) > MAX_TIED_NAMES:
+            return f"{len(top)} of you"
+        viewer_pk = self.viewer.pk if self.viewer is not None else None
+        names = ["You" if r.user.pk == viewer_pk else self.name_for(r.user) for r in top]
+        if len(names) <= 1:
+            return "".join(names)
+        return f"{', '.join(names[:-1])} and {names[-1]}"
 
     @property
     def rated_books(self) -> list[WrappedBook]:
@@ -383,6 +417,25 @@ def critic_title(offset: float, rating_max: int) -> str:
     if offset >= threshold:
         return CRITIC_FAN
     return CRITIC_STEADY
+
+
+def _display_name(user: User) -> str:
+    """A member's first name, or their username when they haven't set one."""
+    return (user.first_name or "").strip() or user.username
+
+
+def _display_names(users: list[User]) -> dict:
+    """Map each user's id to a friendly name, using full names where first names clash."""
+    unique = {u.pk: u for u in users}.values()
+    firsts = Counter((u.first_name or "").strip().lower() for u in unique if (u.first_name or "").strip())
+    names: dict = {}
+    for user in unique:
+        first = (user.first_name or "").strip()
+        if first and firsts[first.lower()] == 1:
+            names[user.pk] = first
+        else:
+            names[user.pk] = user.get_full_name().strip() or user.username
+    return names
 
 
 def _finished_entries(book_club: BookClub, year: int) -> list[BookClubCurrentBookHistory]:
@@ -606,6 +659,7 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
         year=year,
         rating_max=rating_max,
         member_count=book_club.memberships.count(),
+        viewer=viewer,
     )
 
     entries = _finished_entries(book_club, year)
@@ -658,4 +712,13 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
             wrapped.first_to_rate_leader = (leader, leader_count)
 
     wrapped.you = _build_you(viewer, wrapped.books, wrapped.readers, wrapped.critics, first_to_rate)
+
+    # Names: current members plus anyone who rated or suggested, so a shared first name is spotted.
+    people = [*User.objects.filter(memberships__book_club=book_club), *members.values()]
+    people += [b.suggested_by for b in wrapped.books if b.suggested_by is not None]
+    if wrapped.first_to_rate_leader is not None:
+        people.append(wrapped.first_to_rate_leader[0])
+    if viewer is not None:
+        people.append(viewer)
+    wrapped.names = _display_names(people)
     return wrapped

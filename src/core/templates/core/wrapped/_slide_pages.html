@@ -1,4 +1,4 @@
-{% load humanize %}
+{% load humanize wrapped_tags %}
 <section class="pg-wrapped-slide pg-wrapped-theme-cream" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wr-stack" aria-hidden="true">{% for _ in "1234567890123456" %}<span style="--i: {{ forloop.counter0 }}"></span>{% endfor %}</div>
     <div class="pg-wrapped-slide-inner">
@@ -13,8 +13,10 @@
             <div class="pg-wr-callout pg-wr-reveal" style="--d: 6">
                 <i class="fa-solid fa-book-open-reader fa-xl" aria-hidden="true"></i>
                 <div>
-                    <p class="pg-wr-callout-label">Page-turner of the year</p>
-                    <p class="pg-wr-callout-value">{% if wrapped.top_reader.user == request.user %}You{% else %}{{ wrapped.top_reader.user.username }}{% endif %}, with {{ wrapped.top_reader.pages_read|intcomma }} pages</p>
+                    {% with tied=wrapped.top_readers|length %}
+                        <p class="pg-wr-callout-label">Page-turner{{ tied|pluralize }} of the year</p>
+                        <p class="pg-wr-callout-value">{{ wrapped.page_turner_names }}, {% if tied > 1 %}tied with {{ wrapped.top_reader.pages_read|intcomma }} pages each{% else %}with {{ wrapped.top_reader.pages_read|intcomma }} pages{% endif %}</p>
+                    {% endwith %}
                 </div>
             </div>
         {% endif %}
