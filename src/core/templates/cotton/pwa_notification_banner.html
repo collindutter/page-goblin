@@ -1,6 +1,6 @@
 {# PWA Notification Banner - shows in PWA mode when notifications not enabled #}
 <div id="pwa-notification-banner"
-     class="hidden shadow-sm alert alert-info">
+     class="hidden shadow-sm pg-alert pg-alert-info">
     <i class="fa-solid fa-bell fa-xl shrink-0"></i>
     <div class="flex-1 min-w-0">
         <div class="font-semibold">Enable Notifications</div>
@@ -8,9 +8,10 @@
     </div>
     <div class="flex gap-2 items-center">
         <a href="{% url 'account_notifications' %}"
-           class="btn btn-primary btn-sm">Enable</a>
+           class="pg-btn pg-btn-primary pg-btn-sm">Enable</a>
         <button type="button"
-                class="btn btn-ghost btn-sm btn-circle"
+                class="pg-btn pg-btn-ghost pg-btn-sm pg-btn-circle"
+                aria-label="Dismiss notification banner"
                 onclick="showNotificationDismissModal()">
             <i class="fa-solid fa-xmark"></i>
         </button>

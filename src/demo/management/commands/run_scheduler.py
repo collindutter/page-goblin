@@ -14,6 +14,8 @@ from django.utils import timezone
 from django_apscheduler.jobstores import DjangoJobStore
 from django_apscheduler.models import DjangoJobExecution
 
+from core.mcp_oauth_cleanup import cleanup_expired_oauth_grants
+
 logger = logging.getLogger(__name__)
 
 # Schedule intervals
@@ -149,6 +151,14 @@ class Command(BaseCommand):
             replace_existing=True,
         )
 
+        scheduler.add_job(
+            cleanup_expired_oauth_grants,
+            trigger=IntervalTrigger(minutes=CLEANUP_INTERVAL_MINUTES),
+            id="cleanup_expired_oauth_grants",
+            name="Clean up expired OAuth tokens and inactive club grants",
+            replace_existing=True,
+        )
+
         # Schedule reminder notifications every minute
         scheduler.add_job(
             trigger_reminders_task,
@@ -201,6 +211,7 @@ class Command(BaseCommand):
         self.stdout.write("")
         self.stdout.write("Scheduled jobs:")
         self.stdout.write(f"  - cleanup_demo_sessions: every {CLEANUP_INTERVAL_MINUTES} minute(s)")
+        self.stdout.write(f"  - cleanup_expired_oauth_grants: every {CLEANUP_INTERVAL_MINUTES} minute(s)")
         self.stdout.write(f"  - process_reminders: every {REMINDER_INTERVAL_MINUTES} minute(s)")
         self.stdout.write(f"  - process_polls: every {POLLS_INTERVAL_MINUTES} minute(s)")
         self.stdout.write(f"  - process_proposals: every {PROPOSALS_INTERVAL_MINUTES} minute(s)")

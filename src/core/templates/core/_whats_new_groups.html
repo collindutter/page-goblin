@@ -1,0 +1,10 @@
+<div class="flex flex-col gap-3 break-words">
+    {% for group in groups %}
+        <div class="pg-markdown">
+            {% if group.name %}<h3>{{ group.name }}</h3>{% endif %}
+            <ul>
+                {% for note in group.notes %}<li>{{ note }}</li>{% endfor %}
+            </ul>
+        </div>
+    {% endfor %}
+</div>

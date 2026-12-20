@@ -5,21 +5,94 @@
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Club Statistics" />
     {% if club_stats.total_completed_books == 0 %}
-        <div class="shadow-sm alert bg-base-100">
+        <div class="shadow-sm pg-alert bg-base-100">
             <i class="opacity-50 fa-solid fa-chart-bar fa-xl shrink-0"></i>
             <span>No completed books yet. Stats will appear after your first book is finished.</span>
         </div>
     {% else %}
         {# Summary Stats Card #}
-        <div class="shadow stats bg-base-100">
-            <div class="stat">
-                <div class="stat-title">Completed Books</div>
-                <div class="stat-value">{{ club_stats.total_completed_books }}</div>
+        <div class="pg-stats bg-base-100">
+            <div class="pg-stat">
+                <div class="pg-stat-title">Completed Books</div>
+                <div class="pg-stat-value">{{ club_stats.total_completed_books }}</div>
             </div>
-            <div class="stat">
-                <div class="stat-title">Members</div>
-                <div class="stat-value">{{ club_stats.total_members }}</div>
+            <div class="pg-stat">
+                <div class="pg-stat-title">Members</div>
+                <div class="pg-stat-value">{{ club_stats.total_members }}</div>
             </div>
+        </div>
+        {# Your Ranking by Suggester #}
+        <div class="flex flex-col gap-2">
+            <h2 class="heading-item">
+                <i class="fa-solid fa-ranking-star fa-sm text-primary"></i>
+                Your Ranking by Suggester
+            </h2>
+            <p class="text-sm opacity-70">How you rated each member's picks, best first. Expand a member to see their books</p>
+            {% if user_ranking_by_suggester.suggesters %}
+                <div class="shadow pg-list bg-base-100 rounded-box">
+                    {% for suggester in user_ranking_by_suggester.suggesters %}
+                        <details class="group">
+                            <summary class="cursor-pointer pg-list-row [&::-webkit-details-marker]:hidden">
+                                <div class="min-w-0 pg-list-col-grow">
+                                    <c-member-badge :user="suggester.user" size="sm" from_page="stats" :club_id="book_club.id" />
+                                </div>
+                                <div class="text-right">
+                                    {% if suggester.average_rating is not None %}
+                                        <div class="font-medium">{{ suggester.average_rating|floatformat:1 }}/{{ user_ranking_by_suggester.rating_max }} avg</div>
+                                        <div class="text-xs opacity-70">{{ suggester.books_rated }} rated of {{ suggester.books|length }}</div>
+                                    {% else %}
+                                        <div class="text-xs opacity-70">{{ suggester.books|length }} book{{ suggester.books|length|pluralize }}, none rated</div>
+                                    {% endif %}
+                                </div>
+                                <div class="self-center">
+                                    <i class="opacity-50 transition-transform fa-solid fa-chevron-down fa-sm group-open:rotate-180"></i>
+                                </div>
+                            </summary>
+                            <ul class="pg-list">
+                                {% for entry in suggester.books %}
+                                    <li class="pg-list-row">
+                                        <div>
+                                            {% if entry.rating is not None %}
+                                                {% if forloop.counter == 1 %}
+                                                    <i class="fa-solid fa-trophy text-warning"></i>
+                                                {% elif forloop.counter == 2 %}
+                                                    <i class="text-gray-400 fa-solid fa-medal"></i>
+                                                {% elif forloop.counter == 3 %}
+                                                    <i class="text-amber-600 fa-solid fa-award"></i>
+                                                {% else %}
+                                                    #{{ forloop.counter }}
+                                                {% endif %}
+                                            {% else %}
+                                                <span class="opacity-50">&mdash;</span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="min-w-0 pg-list-col-grow">
+                                            <a href="{% url 'book_detail' book_club.id entry.book.id %}?from=stats" class="pg-link pg-link-hover pg-link-primary">
+                                                <div class="font-medium break-words">{{ entry.book.title }}</div>
+                                                {% if entry.book.author %}<div class="text-sm text-muted">by {{ entry.book.author }}</div>{% endif %}
+                                            </a>
+                                        </div>
+                                        <div class="text-right">
+                                            {% if entry.rating is not None %}
+                                                <div class="font-medium">{{ entry.rating|floatformat:1 }}/{{ user_ranking_by_suggester.rating_max }}</div>
+                                                {% if entry.position is not None %}
+                                                    <div class="text-xs opacity-70">#{{ entry.position }} in your ranking</div>
+                                                {% else %}
+                                                    <a href="{% url 'comparison' book_club.id %}" class="text-xs pg-link pg-link-hover">Not ranked yet</a>
+                                                {% endif %}
+                                            {% else %}
+                                                <div class="text-xs opacity-70">Not rated</div>
+                                            {% endif %}
+                                        </div>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </details>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-sm opacity-70">No completed books with known suggesters yet</p>
+            {% endif %}
         </div>
         {# Section 1: Average Rating Per User #}
         <div class="flex flex-col gap-2">
@@ -29,10 +102,10 @@
             </h2>
             <p class="text-sm opacity-70">How each member rates books on average</p>
             {% if club_stats.average_rating_per_user %}
-                <ul class="shadow list bg-base-100 rounded-box">
+                <ul class="shadow pg-list bg-base-100 rounded-box">
                     {% for stat in club_stats.average_rating_per_user %}
-                        <li class="list-row">
-                            <div class="list-col-grow">
+                        <li class="pg-list-row">
+                            <div class="pg-list-col-grow">
                                 <c-member-badge :user="stat.user" size="sm" from_page="stats" :club_id="book_club.id" />
                             </div>
                             <div class="flex gap-4 items-center">
@@ -56,10 +129,10 @@
             </h2>
             <p class="text-sm opacity-70">How books suggested by each member are rated by the club</p>
             {% if club_stats.average_rating_per_suggester %}
-                <ul class="shadow list bg-base-100 rounded-box">
+                <ul class="shadow pg-list bg-base-100 rounded-box">
                     {% for stat in club_stats.average_rating_per_suggester %}
-                        <li class="list-row">
-                            <div class="list-col-grow">
+                        <li class="pg-list-row">
+                            <div class="pg-list-col-grow">
                                 <c-member-badge :user="stat.user" size="sm" from_page="stats" :club_id="book_club.id" />
                             </div>
                             <div class="flex gap-4 items-center">
@@ -83,10 +156,10 @@
             </h2>
             <p class="text-sm opacity-70">How many members rated the books each person suggested</p>
             {% if club_stats.participation_per_suggester %}
-                <ul class="shadow list bg-base-100 rounded-box">
+                <ul class="shadow pg-list bg-base-100 rounded-box">
                     {% for stat in club_stats.participation_per_suggester %}
-                        <li class="list-row">
-                            <div class="list-col-grow">
+                        <li class="pg-list-row">
+                            <div class="pg-list-col-grow">
                                 <c-member-badge :user="stat.user" size="sm" from_page="stats" :club_id="book_club.id" />
                             </div>
                             <div class="flex gap-4 items-center">
