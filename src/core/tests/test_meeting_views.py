@@ -1,6 +1,6 @@
 """Smoke tests for meeting views."""
 
-import datetime
+import datetime as dt
 import json
 import zoneinfo
 from http import HTTPStatus
@@ -115,7 +115,7 @@ class TestMeetingDeleteNotification:
 
     # 2026-01-15 04:30 UTC is 2026-01-14 08:30 PM PST - a different date *and* time,
     # so a UTC-formatted message cannot accidentally match the expected local string.
-    MEETING_AT_UTC = datetime.datetime(2026, 1, 15, 4, 30, tzinfo=datetime.UTC)
+    MEETING_AT_UTC = dt.datetime(2026, 1, 15, 4, 30, tzinfo=dt.UTC)
     MEETING_TZ = "America/Los_Angeles"
 
     def _delete_meeting(self, client, user, book_club, book) -> list[str]:
@@ -246,7 +246,7 @@ class TestMeetingEditView:
         """Saving updates the meeting and goes back to its page."""
         book_club.set_current_book(book, set_by_user=user)
         client.force_login(user)
-        new_time = (upcoming_meeting.meeting_at + datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
+        new_time = (upcoming_meeting.meeting_at + dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
         with patch("core.notifications.send_notification", return_value=True):
             response = client.post(
                 _meeting_edit_url(upcoming_meeting),
@@ -318,7 +318,7 @@ class TestMeetingProposalHistoryRows:
             book_club=book_club,
             book=book,
             in_charge_user=user,
-            meeting_at=datetime.datetime(2027, 1, 8, 19, 0, tzinfo=datetime.UTC),
+            meeting_at=dt.datetime(2027, 1, 8, 19, 0, tzinfo=dt.UTC),
             proposal=meeting_proposal,
         )
         for title, status in (
@@ -330,9 +330,9 @@ class TestMeetingProposalHistoryRows:
                 created_by=user,
                 title=title,
                 selected_dates=["2027-01-08"],
-                time_start=datetime.time(19, 0),
-                time_end=datetime.time(21, 0),
-                closes_at=datetime.datetime(2027, 1, 1, tzinfo=datetime.UTC),
+                time_start=dt.time(19, 0),
+                time_end=dt.time(21, 0),
+                closes_at=dt.datetime(2027, 1, 1, tzinfo=dt.UTC),
                 status=status,
             )
         client.force_login(user)

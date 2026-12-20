@@ -6,6 +6,7 @@ from unittest import mock
 
 import pytest
 from django.core import mail
+from django.core.files.base import ContentFile
 from django.utils import timezone
 from PIL import Image
 
@@ -47,7 +48,7 @@ def feedback_with_screenshot(user):
         feedback_type="idea",
         description="This is a test idea with a screenshot.",
     )
-    feedback.screenshot.save("test_screenshot.jpg", image_file, save=True)
+    feedback.screenshot.save("test_screenshot.jpg", ContentFile(image_file.getvalue()), save=True)
     return feedback
 
 

@@ -658,7 +658,7 @@ def feedback_view(request: HttpRequest) -> TemplateResponse:
                     form.cleaned_data["screenshot"],
                     max_size=(800, 800),  # Smaller than profile pics for email
                 )
-                feedback.screenshot.save(processed_image.name, processed_image, save=False)
+                feedback.screenshot.save(processed_image.name or "screenshot.jpg", processed_image, save=False)
 
             # Save to database first
             feedback.save()
