@@ -630,8 +630,13 @@ class ClubWrapped:
 
     @property
     def hot_take(self) -> object | None:
-        """The rating that stood furthest from everyone else's, for the "hot take" slide."""
-        return None
+        """The rating that stood furthest from everyone else's, for the "hot take" slide.
+
+        A ``WrappedHotTake`` or None; the rule is in ``core.services.wrapped_hot_take``.
+        """
+        from core.services.wrapped_hot_take import find_hot_take  # noqa: PLC0415
+
+        return find_hot_take(self)
 
     @property
     def rivalry(self) -> object | None:
