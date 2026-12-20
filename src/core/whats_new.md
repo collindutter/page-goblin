@@ -26,6 +26,8 @@ empty Unreleased section, so you never write version numbers by hand.
 ## Unreleased
 ### Clubs
 - Recent activity on your club's Overview now shows what members are up to, like ratings, stickers and new meetings, with repeats rolled into one line such as "Ana and 3 others rated Dune". Admin changes stay on the full activity page for admins.
+### On your phone
+- Poll and meeting deadlines use the same calendar as picking meeting dates, now with a time row, instead of your phone's own date picker.
 
 ## 0.39.2 (December 19, 2026)
 ### Highlights

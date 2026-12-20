@@ -1,5 +1,11 @@
 {% extends "base.html" %}
 
+{% block extra_head %}
+    {% if is_accepting_suggestions %}
+        {% include "core/_datetime_picker_assets.html" %}
+    {% endif %}
+{% endblock extra_head %}
+
 {% block content %}
     <div class="flex justify-between items-center pg-screen-heading">
         <c-page-header back_url="{% url 'poll_detail' book_club.id poll.id %}" back_text="Poll" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
