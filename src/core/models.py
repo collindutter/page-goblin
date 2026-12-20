@@ -6807,7 +6807,7 @@ class CustomRatingScaleVersionManager(models.Manager["CustomRatingScaleVersion"]
         """
         with transaction.atomic():
             # Lock the member's row first, so two saves at once wait in turn instead of both taking one number
-            User.objects.select_for_update().filter(pk=user.pk).first()
+            User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
             current = self.filter(user=user).order_by("-version").first()
             if current is not None and current.words == words:
                 return current, False
@@ -6870,14 +6870,25 @@ class CustomRatingScaleVersion(models.Model):
             raise ValidationError({"words": "Each word can only be used once."})
 
     @staticmethod
-    def comparable(word: str) -> str:
-        """The form two words are compared in to catch repeats: NFKC, no invisible characters, any case."""
-        normalized = unicodedata.normalize("NFKC", word)
-        return "".join(char for char in normalized if unicodedata.category(char) != "Cf").strip().casefold()
+    def tidy(word: str) -> str:
+        """Normalize a typed word: invisible and control characters removed, then NFKC, then trimmed.
+
+        Removing first and normalizing last means tidying twice gives the same word as tidying once.
+        """
+        # Line breaks stay, so the settings page can ask for one word per row instead of joining two words
+        kept = "".join(char for char in word if char in "\r\n" or unicodedata.category(char) not in {"Cf", "Cc"})
+        return unicodedata.normalize("NFKC", kept).strip()
+
+    @classmethod
+    def comparable(cls, word: str) -> str:
+        """The form two words are compared in to catch repeats: tidied, in any case."""
+        return cls.tidy(word).casefold()
 
     @staticmethod
     def is_visible(word: str) -> bool:
-        """Whether a word has at least one character you can see (not only spaces, marks or invisible ones)."""
+        """Whether a word has a character you can see and no control characters (which databases can refuse)."""
+        if any(unicodedata.category(char) == "Cc" for char in word):
+            return False
         return any(unicodedata.category(char)[0] in "LNPS" for char in word)
 
     @property

@@ -973,6 +973,29 @@ class TestWordReviewFixes:
         self.save(client, ["cafe\u0301\u200b", "ok"])
         assert CustomRatingScaleVersion.objects.current_for(alice).words == ["ok", "caf\u00e9"]
 
+    @pytest.mark.parametrize("word", ["cafe\u200b\u0301", "cafe\u0301", "  \uff47ood ", "a\x00b", "caf\u00e9"])
+    def test_tidying_twice_gives_the_same_word(self, word):
+        """A tidied word is already in its final form, so re-saving unchanged words makes no new version."""
+        once = CustomRatingScaleVersion.tidy(word)
+        assert CustomRatingScaleVersion.tidy(once) == once
+
+    def test_resaving_words_typed_with_invisible_characters_adds_no_version(self, client, alice):
+        """Saving the words the page shows back unchanged keeps the same version."""
+        client.force_login(alice)
+        self.save(client, ["cafe\u200b\u0301", "ok"])
+        assert CustomRatingScaleVersion.objects.current_for(alice).words == ["ok", "caf\u00e9"]
+        shown = client.get(self.url).context["form"].initial["words"]
+        self.save(client, shown)
+        assert CustomRatingScaleVersion.objects.filter(user=alice).count() == 1
+
+    def test_control_characters_are_removed_or_refused(self, client, alice):
+        """A NUL typed into a word is removed on the page and refused by the model."""
+        client.force_login(alice)
+        self.save(client, ["a\x00b", "ok"])
+        assert CustomRatingScaleVersion.objects.current_for(alice).words == ["ok", "ab"]
+        with pytest.raises(ValidationError):
+            CustomRatingScaleVersion.objects.save_words(make_user("eve"), ["a\x00b", "ok"])
+
     def test_a_very_long_word_is_cut_short_in_the_error(self, client, alice):
         """The error quotes only the start of a too-long word."""
         client.force_login(alice)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import unicodedata
 import uuid as uuid_lib
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -1658,12 +1657,6 @@ def get_rating_form_class(rating_scale_type: str | RatingScaleSpec) -> type[form
     return RateBookForm
 
 
-def tidy_word(word: str) -> str:
-    """Normalize a typed word: NFKC (so look-alike forms match), invisible format characters removed, trimmed."""
-    normalized = unicodedata.normalize("NFKC", word)
-    return "".join(char for char in normalized if unicodedata.category(char) != "Cf").strip()
-
-
 class WordListField(forms.Field):
     """A list of rating words, one per row, best first. Empty rows are dropped, each word is trimmed."""
 
@@ -1686,7 +1679,7 @@ class WordListField(forms.Field):
         if value in (None, ""):
             return []
         items = [value] if isinstance(value, str) else list(value)  # type: ignore[arg-type]
-        words = (tidy_word(str(item)) for item in items)
+        words = (CustomRatingScaleVersion.tidy(str(item)) for item in items)
         return [word for word in words if word]
 
 
