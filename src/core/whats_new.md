@@ -24,6 +24,11 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Highlights
+- [fa-gift] PageGoblin Wrapped: Your club's year in books, from the favorite pick to the toughest critic, with pictures to share. Open until January 20.
+
+### Clubs
+- PageGoblin Wrapped is here: tap through your club's 2026 in books, from the books and pages to awards and your own year. Open it from your home screen or your club's Overview until January 20.
 
 ## 0.39.5 (December 20, 2026)
 ### Clubs
