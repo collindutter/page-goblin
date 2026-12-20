@@ -26,9 +26,6 @@ from core.services.wrapped import (
     CRITIC_FAN,
     CRITIC_STEADY,
     CRITIC_TOUGH,
-    WrappedCritic,
-    WrappedGap,
-    WrappedSuggester,
     critic_title,
     default_wrapped_year,
     is_wrapped_season,
@@ -1277,8 +1274,8 @@ class TestCrowdedListsAndFit:
         _finish(book_club, book, user)
         return book
 
-    def test_short_lists_come_back_whole(self, book_club, trio):
-        """Up to six members, every row shows and nothing says "more"."""
+    def test_short_lists_are_not_crowded(self, book_club, trio):
+        """Up to six members, the lists keep their roomy rows."""
         user, other_user, third_user = trio
         book = _book("Shared")
         _finish(book_club, book, user)
@@ -1288,58 +1285,11 @@ class TestCrowdedListsAndFit:
 
         wrapped = book_club.get_wrapped(YEAR, user)
 
-        assert wrapped.critics_shown == wrapped.critics
         assert not wrapped.critics_crowded
+        assert not wrapped.suggesters_crowded
 
-    def test_long_critics_list_keeps_top_bottom_and_viewer(self, book_club, user, big_club):
-        """Past six rows: the top three, the bottom three and you, with a count for the rest."""
-        wrapped = book_club.get_wrapped(YEAR, user)
-
-        assert len(wrapped.critics) == 13  # the full list is still there
-        assert wrapped.critics_crowded
-        shown = wrapped.critics_shown
-        rows = [row for row in shown if isinstance(row, WrappedCritic)]
-        gaps = [row for row in shown if isinstance(row, WrappedGap)]
-        assert rows[:3] == wrapped.critics[:3]
-        assert rows[-3:] == wrapped.critics[-3:]
-        assert [row.is_viewer for row in rows].count(True) == 1
-        assert len(rows) == 7
-        assert sum(gap.hidden_count for gap in gaps) == 6
-        assert all(isinstance(row, WrappedGap) for row in (shown[3], shown[5]))
-
-    def test_viewer_near_the_top_gets_one_gap(self, book_club, big_club):
-        """When you're already in the top three, one "more" line covers the middle."""
-        harshest = big_club[0]
-
-        wrapped = book_club.get_wrapped(YEAR, harshest)
-
-        shown = wrapped.critics_shown
-        assert len(shown) == 7
-        assert shown[3] == WrappedGap(hidden_count=7)
-        assert any(getattr(row, "is_viewer", False) for row in shown[:3])
-
-    def test_long_best_taste_list_keeps_viewer(self, book_club, user, big_club):
-        """The best-taste list is trimmed the same way and always keeps your row."""
-        for index, member in enumerate(big_club):
-            book = _book(f"Pick {index}")
-            _finish(book_club, book, user, suggested_by=member)
-            _rate(book_club, book, user, 1.0 + index * 0.3)
-        mine = _book("My pick")
-        _finish(book_club, mine, user, suggested_by=user)
-        _rate(book_club, mine, big_club[0], 2.6)
-
-        wrapped = book_club.get_wrapped(YEAR, user)
-
-        shown = wrapped.suggesters_shown
-        rows = [row for row in shown if isinstance(row, WrappedSuggester)]
-        assert len(wrapped.suggesters) == 13
-        assert rows[:3] == wrapped.suggesters_by_average[:3]
-        assert rows[-3:] == wrapped.suggesters_by_average[-3:]
-        assert user in [row.user for row in rows]
-        assert sum(row.hidden_count for row in shown if isinstance(row, WrappedGap)) == 13 - len(rows)
-
-    def test_crowded_slides_render_more_lines(self, client, book_club, user, big_club):
-        """The critics slide marks a crowded list and says how many members it leaves out."""
+    def test_big_club_shows_every_critic(self, client, book_club, user, big_club):
+        """Past six members the list is marked crowded but still shows every member, with no "more" line."""
         client.force_login(user)
 
         response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
@@ -1348,8 +1298,35 @@ class TestCrowdedListsAndFit:
         critics = content[content.index('class="pg-wr-critics') :]
         critics = critics[: critics.index("</ul>")]
         assert "pg-wr-critics is-crowded" in critics
-        assert critics.count('class="pg-wr-critic ') + critics.count('class="pg-wr-critic"') == 7
-        assert critics.count("more</li>") == 2
+        assert critics.count('class="pg-wr-critic ') + critics.count('class="pg-wr-critic"') == 13
+        assert critics.count("pg-wr-critic is-you") == 1
+        assert "more</li>" not in critics
+        # A list too tall for the screen scrolls to your row when the page loads
+        assert "data-init=" in critics
+
+    def test_big_club_shows_every_pick(self, client, book_club, user, big_club):
+        """The best-taste list shows every member who suggested a book, with your row marked."""
+        for index, member in enumerate(big_club):
+            book = _book(f"Pick {index}")
+            _finish(book_club, book, user, suggested_by=member)
+            _rate(book_club, book, user, 1.0 + index * 0.3)
+        mine = _book("My pick")
+        _finish(book_club, mine, user, suggested_by=user)
+        _rate(book_club, mine, big_club[0], 2.6)
+        client.force_login(user)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        assert len(wrapped.suggesters) == 13
+        assert wrapped.suggesters_crowded
+        content = response.content.decode()
+        picks = content[content.index('class="pg-wr-picks') :]
+        picks = picks[: picks.index("</ul>")]
+        assert "pg-wr-picks pg-wr-reveal is-crowded" in picks
+        assert picks.count("<li") == 13
+        assert picks.count('class="is-you"') == 1
+        assert "more</li>" not in picks
 
     def test_big_shelf_hides_spine_titles_and_shortens_the_stagger(self, client, book_club, user, book_club_config):
         """Past twenty books the shelf is marked crowded and knows its size for the drop-in timing."""

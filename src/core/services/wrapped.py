@@ -70,7 +70,6 @@ SPINE_DEFAULT_HEIGHT = 75
 # show the top and bottom few plus the viewer, with a "N more" line for the rest, so the
 # slide still fits a small phone. The full lists stay on ClubWrapped.critics/suggesters.
 MAX_LIST_ROWS = 6
-LIST_EDGE_ROWS = 3
 # In January the recap still shows the year that just ended.
 RECAP_MONTHS = (12, 1)
 JANUARY = 1
@@ -211,13 +210,6 @@ class WrappedSuggester:
     user: User
     books: int
     average: float | None
-
-
-@dataclass(frozen=True)
-class WrappedGap:
-    """A "... N more" line standing in for the members a long list leaves out."""
-
-    hidden_count: int
 
 
 @dataclass(frozen=True)
@@ -568,20 +560,14 @@ class ClubWrapped:
         )
 
     @property
-    def critics_shown(self) -> list[WrappedCritic | WrappedGap]:
-        """The critics list as the slide shows it: short lists whole, long ones trimmed."""
-        return _trim_rows(self.critics, lambda c: c.is_viewer)
-
-    @property
     def critics_crowded(self) -> bool:
-        """True when the critics list is too long to show every member."""
+        """True when the critics list is long enough for one-line rows (every member still shows)."""
         return len(self.critics) > MAX_LIST_ROWS
 
     @property
-    def suggesters_shown(self) -> list[WrappedSuggester | WrappedGap]:
-        """The best-taste list as the slide shows it: short lists whole, long ones trimmed."""
-        viewer_pk = self.viewer.pk if self.viewer is not None else None
-        return _trim_rows(self.suggesters_by_average, lambda s: s.user.pk == viewer_pk)
+    def suggesters_crowded(self) -> bool:
+        """True when the best-taste list is long enough for tighter rows (every member still shows)."""
+        return len(self.suggesters) > MAX_LIST_ROWS
 
     # --- presentation helpers -------------------------------------------------
 
@@ -683,28 +669,6 @@ class ClubWrapped:
             ("outro", True),
         ]
         return [name for name, show in wanted if show]
-
-
-def _trim_rows[T](rows: list[T], is_viewer: Callable[[T], bool]) -> list[T | WrappedGap]:
-    """Keep the first and last few rows and the viewer's, with a gap line for each run left out.
-
-    Lists of up to MAX_LIST_ROWS come back whole.
-    """
-    if len(rows) <= MAX_LIST_ROWS:
-        return list(rows)
-    keep = set(range(LIST_EDGE_ROWS)) | set(range(len(rows) - LIST_EDGE_ROWS, len(rows)))
-    keep |= {index for index, row in enumerate(rows) if is_viewer(row)}
-    shown: list[T | WrappedGap] = []
-    skipped = 0
-    for index, row in enumerate(rows):
-        if index not in keep:
-            skipped += 1
-            continue
-        if skipped:
-            shown.append(WrappedGap(hidden_count=skipped))
-            skipped = 0
-        shown.append(row)
-    return shown
 
 
 CRITIC_TOUGH = "Tough Critic"
