@@ -1,0 +1,8 @@
+{% load static %}
+{# The app's date picker for deadline fields (DateTimePickerWidget). Pages that already load flatpickr pass flatpickr_loaded=True. #}
+{% if not flatpickr_loaded %}
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+{% endif %}
+<script defer src="{% static 'src/datetime-picker.js' %}?v={{ APP_VERSION }}"></script>
