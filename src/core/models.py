@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import random
 import secrets
+import unicodedata
 import urllib.parse
 import uuid
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Self
 from uuid import UUID
@@ -43,6 +47,8 @@ if TYPE_CHECKING:
 
     from django.http import HttpRequest
     from django.utils.safestring import SafeString
+
+logger = logging.getLogger(__name__)
 
 # Maximum number of recent activities to display
 MAX_RECENT_ACTIVITIES = 5
@@ -193,6 +199,58 @@ class User(AbstractUser):
         default=True,
         help_text="Send a push notification when someone RSVPs to a meeting the user leads",
     )
+
+    class RatingScalePreference(models.TextChoices):
+        """Which scale a member rates books on."""
+
+        CLUB = "club", "Use each club's scale"
+        FIVE_STAR = "five_star", "5 stars"
+        TEN_POINT = "ten_point", "10 points"
+        CUSTOM = "custom", "My own words"
+
+    rating_scale_preference = models.CharField(
+        max_length=20,
+        choices=RatingScalePreference.choices,
+        default=RatingScalePreference.CLUB,
+        db_default=RatingScalePreference.CLUB,
+        help_text="The scale this member rates books on. Clubs convert every rating to their own scale.",
+    )
+
+    def get_rating_scale_for(
+        self,
+        book_club: BookClub,
+        existing_rating: BookClubRating | None = None,
+    ) -> RatingScaleSpec:
+        """Return the scale this member rates on in a club.
+
+        A member who picked a personal scale always rates on it; with their own words, that is the
+        newest version of those words. A member who follows the club rates on the club's scale, except
+        that passing their existing 5-star or 10-point rating keeps the form on that rating's scale,
+        so the current book card still shows a rating made before the club changed its scale.
+
+        Args:
+            book_club: The club the rating is for.
+            existing_rating: The member's rating for the book, when the form should keep its scale.
+
+        Returns:
+            The scale to show the rating form in and to save the rating on.
+        """
+        preference = self.rating_scale_preference
+        if preference == self.RatingScalePreference.FIVE_STAR:
+            return RatingScaleSpec(BookClubRating.RatingScale.FIVE_STAR)
+        if preference == self.RatingScalePreference.TEN_POINT:
+            return RatingScaleSpec(BookClubRating.RatingScale.TEN_POINT)
+        if preference == self.RatingScalePreference.CUSTOM:
+            version = CustomRatingScaleVersion.objects.current_for(self)
+            if version is not None:
+                return RatingScaleSpec(BookClubRating.RatingScale.CUSTOM, version)
+        if (
+            existing_rating is not None
+            and existing_rating.rating is not None
+            and existing_rating.rating_scale != BookClubRating.RatingScale.CUSTOM
+        ):
+            return RatingScaleSpec(existing_rating.rating_scale)
+        return RatingScaleSpec.for_club(book_club)
 
     def get_profile_picture_url(self) -> str | None:
         """Get the URL for the user's profile picture.
@@ -1070,7 +1128,8 @@ class BookClub(TimestampedModel):
                 - closed_at: datetime when the book stopped being current (most recent)
                 - set_at: datetime when the book became current (most recent period)
                 - ratings: List of dicts with 'user', 'rating' (None if not rated),
-                  'rating_display' and 'is_historical' keys
+                  'rating_display' (on the club's scale), 'own_rating_display' (as the member
+                  entered it) and 'is_historical' keys
                 - average_rating: Average of all ratings normalized to current scale (None if no ratings)
                 - max_rating_value: Maximum rating value based on current club scale (5 or 10)
         """
@@ -1111,7 +1170,8 @@ class BookClub(TimestampedModel):
                 {
                     "user": rating.rated_by_user,
                     "rating": rating.rating,
-                    "rating_display": rating.rating_display,
+                    "rating_display": rating.display_on_scale(current_scale),
+                    "own_rating_display": rating.rating_display,
                     "is_historical": rating.is_historical,
                 }
                 for rating in book_ratings
@@ -1340,19 +1400,18 @@ class BookClub(TimestampedModel):
                 rating__isnull=False,
             ).count()
 
-        # Initialize forms for rating based on user's existing rating scale, or club config if no rating
+        # Initialize the rating form on the member's scale: their personal scale if they picked one,
+        # else the scale of their existing rating (preserves its original context), else the club's.
         rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
-        # Use the scale from when the user rated (preserves their original context)
-        if user_rating:
-            user_rating_scale_type = (
-                BookClubConfiguration.RatingScaleType.TEN_POINT
-                if user_rating.rating_scale == BookClubRating.RatingScale.TEN_POINT
-                else BookClubConfiguration.RatingScaleType.FIVE_STAR
-            )
-        else:
-            user_rating_scale_type = rating_scale_type
-        form_class = get_rating_form_class(user_rating_scale_type)
-        initial_rating = user_rating.rating if user_rating else None
+        user_rating_scale = request.user.get_rating_scale_for(book_club_with_config, user_rating)  # type: ignore[union-attr]
+        user_rating_scale_type = user_rating_scale.kind
+        form_class = get_rating_form_class(user_rating_scale)
+        # Prefill only a rating made on this same scale; a rating on another scale or older words is
+        # shown as a note on the card instead of a wrong pick in the form.
+        user_rating_on_other_scale = user_rating is not None and not user_rating_scale.matches(user_rating)
+        initial_rating = user_rating.rating if user_rating and not user_rating_on_other_scale else None
+        if initial_rating is not None and user_rating_scale.is_custom:
+            initial_rating = int(initial_rating)
         # The card saves on tap and has its own Clear, so leave the browser's required check off.
         rate_form = form_class(initial={"rating": initial_rating}, use_required_attribute=False)
         progress_form = CurrentBookProgressForm(initial={"progress": user_progress})
@@ -1484,6 +1543,8 @@ class BookClub(TimestampedModel):
             "current_book_meeting": current_book_meeting,
             "user_rating": user_rating,
             "user_rating_scale_type": user_rating_scale_type,
+            "user_rating_on_other_scale": user_rating_on_other_scale,
+            "user_rating_scale_token": user_rating_scale.token,
             "current_book_rating_count": current_book_rating_count,
             "rate_form": rate_form,
             "user_progress": user_progress,
@@ -6718,6 +6779,199 @@ class PromisedVote(NamedTuple):
     late: bool = False
 
 
+def format_rating_number(value: float) -> str:
+    """Format a rating number with at most one decimal, rounding halves up (3.75 -> "3.8", 4.0 -> "4")."""
+    rounded = Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return str(rounded.quantize(Decimal(1))) if rounded == rounded.to_integral_value() else str(rounded)
+
+
+class CustomRatingScaleVersionManager(models.Manager["CustomRatingScaleVersion"]):
+    """Custom manager for CustomRatingScaleVersion."""
+
+    def current_for(self, user: User) -> CustomRatingScaleVersion | None:
+        """Return the newest version of the user's own words, or None if they never made any."""
+        return self.filter(user=user).order_by("-version").first()
+
+    def save_words(self, user: User, words: list[str]) -> tuple[CustomRatingScaleVersion, bool]:
+        """Save the user's words as their current scale.
+
+        Versions are never edited: changed words make a new version, so ratings made on an older
+        version keep the meaning they had. Saving the same words as the current version adds nothing.
+
+        Args:
+            user: The member whose scale this is.
+            words: The words from worst to best.
+
+        Returns:
+            Tuple of (version, created).
+        """
+        with transaction.atomic():
+            # Lock the member's row first, so two saves at once wait in turn instead of both taking one number
+            User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
+            current = self.filter(user=user).order_by("-version").first()
+            if current is not None and current.words == words:
+                return current, False
+            number = current.version + 1 if current is not None else 1
+            return self.create(user=user, version=number, words=words), True
+
+
+class CustomRatingScaleVersion(models.Model):
+    """One saved version of a member's own rating words, worst first.
+
+    Word number k of n converts to k/n of any other scale: with bad, okay, good, great,
+    "good" is 3/4, so 3.75 of 5 stars or 7.5 of 10 points.
+    """
+
+    MIN_WORDS = 2
+    MAX_WORDS = 10
+    MAX_WORD_LENGTH = 30
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="custom_rating_scale_versions",
+    )
+    version = models.PositiveIntegerField(help_text="1 for the first words saved, then one more for each change")
+    words = models.JSONField(help_text="The words from worst to best")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = CustomRatingScaleVersionManager()
+
+    class Meta:
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["user", "version"], name="unique_custom_rating_scale_version"),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username}'s words v{self.version}: {', '.join(self.words_best_first)}"
+
+    def save(self, *args: object, **kwargs: object) -> None:  # type: ignore[override]
+        """Check the words before every save, so no code path can store a scale that clubs can't read."""
+        self.clean()
+        super().save(*args, **kwargs)  # type: ignore[arg-type]
+
+    def clean(self) -> None:
+        """Check the words: 2 to 10 of them, each non-empty text up to 30 characters, no repeats (any case)."""
+        super().clean()
+        words = self.words
+        if not isinstance(words, list) or not all(isinstance(word, str) for word in words):
+            raise ValidationError({"words": "Words must be a list of text."})
+        if not self.MIN_WORDS <= len(words) <= self.MAX_WORDS:
+            raise ValidationError({"words": f"Use {self.MIN_WORDS} to {self.MAX_WORDS} words."})
+        if any(not word.strip() or len(word) > self.MAX_WORD_LENGTH for word in words):
+            raise ValidationError({"words": f"Each word must be 1 to {self.MAX_WORD_LENGTH} characters."})
+        if not all(self.is_visible(word) for word in words):
+            raise ValidationError({"words": "Each word needs at least one letter, number or symbol you can see."})
+        if len({self.comparable(word) for word in words}) != len(words):
+            raise ValidationError({"words": "Each word can only be used once."})
+
+    @staticmethod
+    def tidy(word: str) -> str:
+        """Normalize a typed word: invisible and control characters removed, then NFKC, then trimmed.
+
+        Removing first and normalizing last means tidying twice gives the same word as tidying once.
+        """
+        # Line breaks stay, so the settings page can ask for one word per row instead of joining two words
+        kept = "".join(char for char in word if char in "\r\n" or unicodedata.category(char) not in {"Cf", "Cc"})
+        return unicodedata.normalize("NFKC", kept).strip()
+
+    @classmethod
+    def comparable(cls, word: str) -> str:
+        """The form two words are compared in to catch repeats: tidied, in any case."""
+        return cls.tidy(word).casefold()
+
+    @staticmethod
+    def is_visible(word: str) -> bool:
+        """Whether a word has a character you can see and no control characters (which databases can refuse)."""
+        if any(unicodedata.category(char) == "Cc" for char in word):
+            return False
+        return any(unicodedata.category(char)[0] in "LNPS" for char in word)
+
+    @property
+    def words_best_first(self) -> list[str]:
+        """The words in the order members see and enter them: best first.
+
+        Storage stays worst first, so word k of n (k counted from the worst) converts to k/n of a club's scale.
+        """
+        return list(reversed(self.words))
+
+    def conversions(self, max_value: int) -> list[tuple[str, str]]:
+        """Return each word with what it converts to on a club scale of max_value (e.g. ("good", "3.8"))."""
+        count = len(self.words)
+        return [(word, format_rating_number(step / count * max_value)) for step, word in enumerate(self.words, 1)]
+
+
+@dataclass(frozen=True)
+class RatingScaleSpec:
+    """The scale a rating is made on: 5 stars, 10 points, or one version of a member's own words."""
+
+    kind: str
+    custom_version: CustomRatingScaleVersion | None = None
+
+    @classmethod
+    def for_club(cls, book_club: BookClub) -> RatingScaleSpec:
+        """Return the club's own scale (5 stars unless the club picked 10 points)."""
+        config = book_club.get_configuration()
+        if config is not None and config.rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT:
+            return cls(BookClubRating.RatingScale.TEN_POINT)
+        return cls(BookClubRating.RatingScale.FIVE_STAR)
+
+    @property
+    def is_custom(self) -> bool:
+        """Whether this is a member's own words."""
+        return self.kind == BookClubRating.RatingScale.CUSTOM
+
+    @property
+    def words(self) -> list[str]:
+        """The words from worst to best, or an empty list for a number scale."""
+        return list(self.custom_version.words) if self.custom_version is not None else []
+
+    @property
+    def max_value(self) -> int:
+        """The top of the scale: 5, 10, or the number of words."""
+        if self.is_custom:
+            if self.custom_version is None:
+                msg = "A custom rating scale needs a version."
+                raise ValueError(msg)
+            return len(self.custom_version.words)
+        return 10 if self.kind == BookClubRating.RatingScale.TEN_POINT else 5
+
+    def format_value(self, value: float) -> str:
+        """Show a value made on this scale: the word for own words, else "4.5/5" or "7/10"."""
+        if self.is_custom:
+            # Never index with 0 or a negative number (Python would wrap around to the last word)
+            return self.words[int(value) - 1] if self.is_valid_value(value) else "?"
+        number = int(value) if value == int(value) else value
+        return f"{number}/{self.max_value}"
+
+    @property
+    def token(self) -> str:
+        """A short name for exactly this scale, sent with each rating so a stale page can't save on another scale.
+
+        "five_star" or "ten_point" for numbers, "custom:<version id>" for one version of a member's words.
+        """
+        if self.is_custom and self.custom_version is not None:
+            return f"{self.kind}:{self.custom_version.pk}"
+        return self.kind
+
+    def is_valid_value(self, value: float) -> bool:
+        """Whether a stored value can be read on this scale (for words: a whole word number from 1 to n)."""
+        if not self.is_custom:
+            return True
+        if self.custom_version is None or value != int(value):
+            return False
+        return 1 <= int(value) <= len(self.custom_version.words)
+
+    def matches(self, rating: BookClubRating) -> bool:
+        """Whether a rating was made on exactly this scale (and, for own words, this version)."""
+        version_id = self.custom_version.pk if self.custom_version is not None else None
+        return rating.rating_scale == self.kind and rating.custom_scale_version_id == version_id
+
+
 class SharedRead(NamedTuple):
     """A book two members both rated in a club they share.
 
@@ -6735,6 +6989,10 @@ class SharedRead(NamedTuple):
 
 class BookClubRatingManager(models.Manager["BookClubRating"]):
     """Custom manager for BookClubRating."""
+
+    def get_queryset(self) -> models.QuerySet[BookClubRating]:
+        """Load each rating's own-words version with it, since converting a rating needs its word count."""
+        return super().get_queryset().select_related("custom_scale_version")
 
     def read_together(self, viewer: User, other: User) -> list[SharedRead]:
         """List books both users rated in clubs they both belong to, newest first.
@@ -6808,22 +7066,37 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         rating_scale: str,
         *,
         is_historical: bool = False,
+        custom_scale_version: CustomRatingScaleVersion | None = None,
     ) -> tuple[BookClubRating, bool, bool]:
         """Create or update a rating for a book.
+
+        The value is saved exactly as entered, with the scale (and, for a member's own words, the
+        version of those words) it was made on. Clubs convert it when they show it.
 
         Args:
             book: The book to rate.
             book_club: The book club context.
             user: The user providing the rating.
-            rating_value: The rating value.
-            rating_scale: The rating scale used (five_star or ten_point).
+            rating_value: The rating value (for own words, the word's number from 1, worst first).
+            rating_scale: The rating scale used (five_star, ten_point or custom).
             is_historical: Whether the rating was added after the book's rating window closed.
+            custom_scale_version: The version of the member's own words, for a custom rating.
 
         Returns:
             Tuple of (rating, created, changed) where:
             - created is True if a new rating was created
             - changed is True if the rating value was modified (False if unchanged)
         """
+        is_custom = rating_scale == BookClubRating.RatingScale.CUSTOM
+        spec = RatingScaleSpec(rating_scale, custom_scale_version if is_custom else None)
+        if is_custom:
+            count = spec.max_value  # raises when the version is missing
+            if custom_scale_version is not None and custom_scale_version.user_id != user.pk:
+                msg = "A rating can only use the rater's own words."
+                raise ValidationError({"custom_scale_version": msg})
+            if rating_value != int(rating_value) or not 1 <= int(rating_value) <= count:
+                msg = f"Rating must be one of the {count} words."
+                raise ValidationError({"rating": msg})
         existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
 
         if existing:
@@ -6832,12 +7105,13 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             same_rating = existing.rating is not None and round(float(existing.rating), 1) == round(
                 float(rating_value), 1
             )
-            if same_rating and existing.rating_scale == rating_scale and existing.is_historical == is_historical:
+            if same_rating and spec.matches(existing) and existing.is_historical == is_historical:
                 return (existing, False, False)
 
             newly_rated = existing.rating is None
             existing.rating = rating_value
             existing.rating_scale = rating_scale
+            existing.custom_scale_version = spec.custom_version
             existing.is_historical = is_historical
             if newly_rated:
                 # created_at can't stand in for this: a progress-only update creates the row first.
@@ -6861,6 +7135,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             rated_by_user=user,
             rating=rating_value,
             rating_scale=rating_scale,
+            custom_scale_version=spec.custom_version,
             is_historical=is_historical,
             rated_at=timezone.now(),
         )
@@ -6928,6 +7203,7 @@ class BookClubRating(models.Model):
 
         FIVE_STAR = "five_star", "5-Star Scale"
         TEN_POINT = "ten_point", "10-Point Scale"
+        CUSTOM = "custom", "Own Words"
 
     # Rating range constants
     FIVE_STAR_MIN = 0.5
@@ -6960,6 +7236,14 @@ class BookClubRating(models.Model):
         default=RatingScale.FIVE_STAR,
         help_text="The scale used for this rating",
     )
+    custom_scale_version = models.ForeignKey(
+        CustomRatingScaleVersion,
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="ratings",
+        help_text="For a rating in the member's own words, the version of those words it was made on",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     rated_at = models.DateTimeField(
         null=True,
@@ -6986,34 +7270,63 @@ class BookClubRating(models.Model):
         """Meta options."""
 
         unique_together: ClassVar = [["book_club", "book", "rated_by_user"]]
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=(Q(rating_scale="custom") & Q(custom_scale_version__isnull=False))
+                | (~Q(rating_scale="custom") & Q(custom_scale_version__isnull=True)),
+                name="rating_custom_scale_has_version",
+            ),
+        ]
 
     def __str__(self) -> str:
         """Return string representation."""
         if self.rating is None:
             return f"{self.rated_by_user.username} didn't read"
-        max_val = 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
-        return f"{self.rated_by_user.username}'s rating: {self.rating}/{max_val}"
+        return f"{self.rated_by_user.username}'s rating: {self.rating_display}"
+
+    @property
+    def scale(self) -> RatingScaleSpec:
+        """The scale this rating was made on."""
+        return RatingScaleSpec(self.rating_scale, self.custom_scale_version)
 
     @property
     def rating_display(self) -> str:
-        """Return formatted rating with scale (e.g., '4.5/5' or '8.2/10')."""
+        """Return the rating as the member entered it (e.g. '4.5/5', '8.2/10' or 'good')."""
         if self.rating is None:
             return "Didn't read"
-        max_val = 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
-        # Remove .0 for whole numbers
-        rating_value = int(self.rating) if self.rating == int(self.rating) else self.rating
-        return f"{rating_value}/{max_val}"
+        return self.scale.format_value(self.rating)
 
     @property
     def max_rating(self) -> int:
-        """Return the maximum rating value based on scale."""
-        return 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
+        """Return the maximum rating value based on scale (5, 10 or the number of words)."""
+        return self.scale.max_value
+
+    def is_on_scale(self, target_scale: str) -> bool:
+        """Whether this rating was made on the given club scale ("five_star" or "ten_point")."""
+        return self.rating_scale == target_scale
+
+    def display_on_scale(self, target_scale: str) -> str:
+        """Return the rating as a club on target_scale shows it.
+
+        A rating made on the club's scale shows as entered. Any other rating shows converted,
+        rounded to one decimal for display only (e.g. 'good' of four words -> '3.8/5').
+        """
+        if self.rating is None:
+            return "Didn't read"
+        if self.is_on_scale(target_scale):
+            return self.rating_display
+        normalized = self.normalize_rating(target_scale)
+        if normalized is None:
+            return "?"
+        target_max = 10 if target_scale == self.RatingScale.TEN_POINT else 5
+        return f"{format_rating_number(normalized)}/{target_max}"
 
     def normalize_rating(self, target_scale: str) -> float | None:
         """Normalize this rating to the target scale.
 
         Converts the rating to an equivalent value on the target scale.
-        For example, a 4/5 (five_star) becomes 8/10 (ten_point).
+        For example, a 4/5 (five_star) becomes 8/10 (ten_point), and word 3 of a member's
+        four words becomes 3.75/5. The result is exact; only display rounds it.
 
         Args:
             target_scale: The target scale ("five_star" or "ten_point").
@@ -7023,6 +7336,10 @@ class BookClubRating(models.Model):
             The normalized rating value, or None if the original rating is None.
         """
         if self.rating is None:
+            return None
+        if not self.scale.is_valid_value(self.rating):
+            # A word number outside its words can't be converted; leave it out rather than guess
+            logger.warning("Rating %s has word number %s outside its words; left out of averages", self.pk, self.rating)
             return None
 
         source_max = self.max_rating
@@ -7040,6 +7357,16 @@ class BookClubRating(models.Model):
                 decimal_places = len(rating_str.split(".")[1])
                 if decimal_places > 1:
                     msg = "Rating must have at most one decimal place."
+                    raise ValidationError({"rating": msg})
+
+            if self.rating_scale == self.RatingScale.CUSTOM:
+                if self.custom_scale_version is None:
+                    raise ValidationError({"custom_scale_version": "A rating in your own words needs its words."})
+                if self.custom_scale_version.user_id != self.rated_by_user_id:
+                    raise ValidationError({"custom_scale_version": "A rating can only use the rater's own words."})
+                count = len(self.custom_scale_version.words)
+                if self.rating != int(self.rating) or not 1 <= self.rating <= count:
+                    msg = f"Rating must be one of the {count} words."
                     raise ValidationError({"rating": msg})
 
             # Validate range based on scale

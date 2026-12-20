@@ -20,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from core.forms import NotificationPreferencesForm, UserFeedbackForm, UserProfileForm
+from core.forms import NotificationPreferencesForm, RatingScalePreferenceForm, UserFeedbackForm, UserProfileForm
 from core.install_tip import ios_install_tip
 from core.models import (
     BookClub,
@@ -29,6 +29,7 @@ from core.models import (
     BookClubPollVote,
     BookClubRating,
     BookRecommendation,
+    CustomRatingScaleVersion,
     GlobalBookRanking,
     GoblinFedBook,
     GoblinProfile,
@@ -733,6 +734,64 @@ def notification_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
         request,
         "core/notification_settings.html",
         {"vapid_public_key": vapid_public_key, "preferences_form": preferences_form},
+    )
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
+    """Pick the scale you rate books on: each club's, 5 stars, 10 points, or your own words.
+
+    GET: Shows the choice, the current words and what each word converts to in a club.
+    POST: Saves the choice. Changed words become a new version, so books already rated
+    keep the words (and meaning) they were rated with.
+    """
+    user: User = request.user  # type: ignore[assignment]
+    current_version = CustomRatingScaleVersion.objects.current_for(user)
+    if request.method == "POST":
+        form = RatingScalePreferenceForm(request.POST)
+        if form.is_valid():
+            preference = form.cleaned_data["preference"]
+            message = f"Saved. You'll rate books on {User.RatingScalePreference(preference).label.lower()}."
+            if preference == User.RatingScalePreference.CUSTOM:
+                version, created = CustomRatingScaleVersion.objects.save_words(user, form.words_worst_first())
+                message = "Saved your words."
+                has_older_ratings = (
+                    BookClubRating.objects.filter(rated_by_user=user, rating_scale=BookClubRating.RatingScale.CUSTOM)
+                    .exclude(custom_scale_version=version)
+                    .exists()
+                )
+                if created and has_older_ratings:
+                    message = "Saved your new words. Books you already rated keep the words you used then."
+            user.rating_scale_preference = preference
+            user.save(update_fields=["rating_scale_preference"])
+            messages.success(request, message)
+            return redirect("account_rating_scale")
+    else:
+        form = RatingScalePreferenceForm(
+            initial={
+                "preference": user.rating_scale_preference,
+                "words": current_version.words_best_first if current_version else [],
+            }
+        )
+
+    return TemplateResponse(
+        request,
+        "core/rating_scale_settings.html",
+        {
+            "form": form,
+            "current_version": current_version,
+            # Best word first, the same order the member enters them.
+            "conversions": [
+                (word, five, ten)
+                for (word, five), (_, ten) in reversed(
+                    list(zip(current_version.conversions(5), current_version.conversions(10), strict=True))
+                )
+            ]
+            if current_version
+            else [],
+            "custom_preference": User.RatingScalePreference.CUSTOM,
+        },
     )
 
 

@@ -1,6 +1,5 @@
 {% extends "base.html" %}
-
-{% load widget_tweaks %}
+{% load rating_tags widget_tweaks %}
 
 {% block content %}
     <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ book.title }}" />
@@ -53,8 +52,8 @@
                 </p>
             {% endif %}
             {% if is_ratable or can_rate_historically %}
-                {% if rating_scale_type == "five_star" %}
-                    {# 5-star: tap a star to save, tap your rating again to clear it (same as the current book card) #}
+                {% if rating_scale_type == "five_star" or rating_scale_type == "custom" %}
+                    {# 5-star or own words: tap to save, tap your rating again to clear it (same as the current book card) #}
                     {% url 'rate_book' book_club.id book.id as rate_url %}
                     {% include "core/partials/clear_rating_if_same_script.html" %}
                     <div class="p-4 rounded-lg border bg-base-200 border-base-300" id="book-rating">
@@ -73,10 +72,12 @@
                         <form method="post"
                               action="{{ rate_url }}"
                               data-signals:rating="{{ rate_form.initial.rating|default:'' }}"
+                              data-signals:scale="'{{ rating_scale_token }}'"
                               data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{{ rate_url }}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
                               data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{{ rate_url }}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
                               class="flex gap-2 items-center">
                             {% csrf_token %}
+                            <input type="hidden" name="scale" value="{{ rating_scale_token }}">
                             {{ rate_form.rating }}
                         </form>
                         {% if user_rating.rating %}
@@ -106,6 +107,7 @@
                                 {% csrf_token %}
                                 <h3 class="text-sm heading-label">Change your rating</h3>
                                 <div class="flex flex-wrap gap-2 items-center">
+                                    <input type="hidden" name="scale" value="{{ rating_scale_token }}">
                                     {{ rate_form.rating }}
                                     <button type="submit" class="shrink-0 pg-btn pg-btn-primary pg-btn-sm">Save rating</button>
                                     <button type="button"
@@ -142,6 +144,7 @@
                                   class="flex flex-col gap-2">
                                 {% csrf_token %}
                                 <div class="flex flex-wrap gap-2 items-center">
+                                    <input type="hidden" name="scale" value="{{ rating_scale_token }}">
                                     {{ rate_form.rating }}
                                     <button type="submit" class="shrink-0 pg-btn pg-btn-primary pg-btn-sm">Submit Rating</button>
                                 </div>
@@ -184,8 +187,9 @@
                                 <div class="flex flex-col gap-1 items-end">
                                     {% if rating.rating %}
                                         <span class="font-semibold text-primary">
-                                            {{ rating.rating_display }}{% if rating.is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}
+                                            {{ rating|on_scale:club_scale }}{% if rating.is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}
                                         </span>
+                                        {% if not rating|is_on_scale:club_scale %}<span class="text-xs text-muted" title="What they entered on their own scale">{{ rating.rating_display }}</span>{% endif %}
                                     {% else %}
                                         <span class="text-sm opacity-60">{{ rating.rating_display }}</span>
                                     {% endif %}

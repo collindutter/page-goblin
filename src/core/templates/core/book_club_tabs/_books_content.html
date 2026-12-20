@@ -16,7 +16,7 @@
                         <p class="text-base opacity-90">by {{ previous_book.author }}</p>
                         <p class="text-sm opacity-60">{{ previous_book_rating_count }} rating{{ previous_book_rating_count|pluralize }}</p>
                         {% if previous_book_user_rating %}
-                            <p class="text-sm opacity-60">Your rating: {{ previous_book_user_rating.rating }}</p>
+                            <p class="text-sm opacity-60">Your rating: {{ previous_book_user_rating.rating_display }}</p>
                         {% else %}
                             <p class="text-sm font-medium text-success">Open for rating</p>
                         {% endif %}

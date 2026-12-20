@@ -25,6 +25,7 @@ from core.models import (
     BookClubRotation,
     BookClubRotationHistory,
     BookClubRotationMembership,
+    CustomRatingScaleVersion,
     Meeting,
     MeetingAvailability,
     MeetingProposal,
@@ -80,6 +81,52 @@ def _round_rating_to_half_star(value: float) -> float:
     rounded = round(value * 2) / 2
     # Clamp to valid range
     return max(0.5, min(5.0, rounded))
+
+
+def give_member_own_words(book_club: BookClub, superuser: User | None) -> User | None:
+    """Switch one member (not the superuser) to their own rating words.
+
+    Their words are "like it, love it, gotta have it". Their older ratings in the club are on an
+    earlier version with just "like it, love it", so pages show both versions side by side.
+    Each seeded star value maps to the nearest word.
+
+    Args:
+        book_club: The club whose ratings to convert.
+        superuser: The superuser, who keeps the club's scale.
+
+    Returns:
+        The member now rating in words, or None if the club has no other rater.
+    """
+    ratings = BookClubRating.objects.filter(book_club=book_club, rating__isnull=False)
+    if superuser:
+        ratings = ratings.exclude(rated_by_user=superuser)
+    first = ratings.order_by("rated_by_user__username").first()
+    if first is None:
+        return None
+    member = first.rated_by_user
+    first_words = ["like it", "love it"]
+    second_words = [*first_words, "gotta have it"]
+    first_version, _ = CustomRatingScaleVersion.objects.save_words(member, first_words)
+    second_version, _ = CustomRatingScaleVersion.objects.save_words(member, second_words)
+
+    closed_order = list(
+        book_club.current_book_history.filter(closed_at__isnull=False)
+        .order_by("closed_at")
+        .values_list("book_id", flat=True)
+    )
+    midpoint = len(closed_order) // 2
+    newer_books = set(closed_order[midpoint:])
+    for rating in BookClubRating.objects.filter(book_club=book_club, rated_by_user=member, rating__isnull=False):
+        version = second_version if rating.book_id in newer_books else first_version
+        count = len(version.words)
+        rating.rating = max(1, min(count, round(float(rating.rating or 0) / 5 * count)))
+        rating.rating_scale = BookClubRating.RatingScale.CUSTOM
+        rating.custom_scale_version = version
+        rating.save(update_fields=["rating", "rating_scale", "custom_scale_version"])
+
+    member.rating_scale_preference = User.RatingScalePreference.CUSTOM
+    member.save(update_fields=["rating_scale_preference"])
+    return member
 
 
 class Command(BaseCommand):
@@ -223,6 +270,13 @@ class Command(BaseCommand):
                         f"Created {attention_items} attention items for '{superuser.username}' "
                         f"(polls, meeting proposals, unrated books)"
                     )
+                )
+
+            # Give one member of the extensive club their own rating words, changed once over time
+            word_member = give_member_own_words(extensive_club, superuser)
+            if word_member:
+                self.stdout.write(
+                    self.style.SUCCESS(f"Gave '{word_member.username}' their own rating words (2 versions)")
                 )
 
         self.stdout.write(self.style.SUCCESS("\nDatabase seeding completed successfully!"))

@@ -12,6 +12,7 @@ import posthog
 if TYPE_CHECKING:
     from uuid import UUID
 
+
 from datetime import timedelta
 
 from actstream import action
@@ -926,7 +927,7 @@ def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> Templ
         # Extract the rating value (may be None for "didn't read")
         entry["user_rating"] = user_rating_obj["rating"] if user_rating_obj else None
         # Extract rating display with correct scale
-        entry["user_rating_display"] = user_rating_obj["rating_display"] if user_rating_obj else None
+        entry["user_rating_display"] = user_rating_obj["own_rating_display"] if user_rating_obj else None
         entry["user_rating_is_historical"] = bool(user_rating_obj and user_rating_obj["is_historical"])
 
     return TemplateResponse(
@@ -1011,7 +1012,6 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     )
 
     # Get all ratings for this book in this club
-    # Order by rating descending with nulls (didn't read) at the end
     all_ratings = (
         BookClubRating.objects.filter(
             book_club=book_club,
@@ -1026,8 +1026,13 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     current_scale = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
     max_rating_value = 5 if current_scale == BookClubConfiguration.RatingScaleType.FIVE_STAR else 10
 
+    # Members rate on different scales, so order by each rating converted to the club's scale,
+    # highest first, with "didn't read" at the end (newest first within a tie)
+    ratings_in_order = sorted(all_ratings, key=lambda r: r.created_at, reverse=True)
+    ratings_in_order.sort(key=lambda r: (r.rating is None, -(r.normalize_rating(current_scale) or 0)))
+
     # Calculate average rating normalized to current scale
-    ratings_with_values = [r for r in all_ratings if r.rating is not None]
+    ratings_with_values = [r for r in ratings_in_order if r.rating is not None]
     average_rating = None
     if ratings_with_values:
         normalized_ratings = [
@@ -1063,7 +1068,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     )
 
     if ratings_visible:
-        visible_all_ratings = all_ratings
+        visible_all_ratings = ratings_in_order
         visible_average_rating = average_rating
         visible_ratings_count = len(ratings_with_values)
     else:
@@ -1075,22 +1080,16 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
     # Every poll this book was suggested in (and any pick made without a poll), newest first
     suggestion_history = book_club.get_book_suggestion_history(book)
 
-    # Get rating scale from configuration for the form
+    # The form is on the member's scale: their personal scale if they picked one, else the club's
     # Provide the form when the book is current
-    config = book_club.get_configuration()
-    rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
-    form_class = get_rating_form_class(rating_scale_type)
+    member_scale = request.user.get_rating_scale_for(book_club)  # type: ignore[union-attr]
+    form_class = get_rating_form_class(member_scale)
     rate_form = None
     if is_ratable or can_rate_historically:
-        # Prefill the edit form with the member's rating when it was made on the club's current scale
-        rating_scale = (
-            BookClubRating.RatingScale.TEN_POINT
-            if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT
-            else BookClubRating.RatingScale.FIVE_STAR
-        )
+        # Prefill the edit form with the member's rating when it was made on this same scale (and words)
         initial = {}
-        if user_rating is not None and user_rating.rating is not None and user_rating.rating_scale == rating_scale:
-            initial["rating"] = user_rating.rating
+        if user_rating is not None and user_rating.rating is not None and member_scale.matches(user_rating):
+            initial["rating"] = int(user_rating.rating) if member_scale.is_custom else user_rating.rating
         rate_form = form_class(initial=initial)
 
     # Get user's ranking position for this book (if ranked)
@@ -1140,12 +1139,14 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
             "all_ratings": visible_all_ratings,
             "average_rating": visible_average_rating,
             "max_rating_value": max_rating_value,
+            "club_scale": current_scale,
             "ratings_count": visible_ratings_count,
             "user_rating": user_rating,
             "user_has_rated": user_has_rated,
             "suggestion_history": suggestion_history,
             "rate_form": rate_form,
-            "rating_scale_type": str(rating_scale_type),
+            "rating_scale_type": str(member_scale.kind),
+            "rating_scale_token": member_scale.token,
             "user_ranking": user_ranking,
             "book_history_entries": book_history_entries,
             "note": note,
@@ -1239,9 +1240,27 @@ def _handle_rating_save(
         messages.error(request, "Invalid request data.")
         return
 
-    config = book_club.get_configuration()
-    rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
-    form = get_rating_form_class(rating_scale_type)(data)
+    # Rate on the member's scale: their personal scale if they picked one, else the club's. The current
+    # book card (?view=overview) also keeps the scale of their existing rating, as the card shows it that way.
+    existing_rating = None
+    if request.GET.get("view") == "overview":
+        existing_rating = BookClubRating.objects.filter(
+            book=book, book_club=book_club, rated_by_user=request.user
+        ).first()
+    scale = request.user.get_rating_scale_for(book_club, existing_rating)  # type: ignore[union-attr]
+
+    # Rating pages send the scale they were drawn on. If it changed since (words edited or another
+    # scale picked in another tab), the number means something else now, so save nothing.
+    sent_scale = data.get("scale") or None
+    uses_personal_scale = request.user.rating_scale_preference != User.RatingScalePreference.CLUB  # type: ignore[union-attr]
+    if (sent_scale is None and uses_personal_scale) or (sent_scale is not None and sent_scale != scale.token):
+        messages.error(
+            request,
+            "Your rating scale changed, so nothing was saved. Please pick your rating again.",
+        )
+        return
+
+    form = get_rating_form_class(scale)(data)
     if not form.is_valid():
         for errors in form.errors.values():
             for error in errors:
@@ -1249,20 +1268,18 @@ def _handle_rating_save(
         return
 
     rating_value = form.cleaned_data["rating"]
-    rating_scale = (
-        BookClubRating.RatingScale.TEN_POINT
-        if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT
-        else BookClubRating.RatingScale.FIVE_STAR
-    )
-    max_val = 10 if rating_scale == BookClubRating.RatingScale.TEN_POINT else 5
+    rating_scale = scale.kind
+    max_val = scale.max_value
 
+    # Create or update the rating, saved exactly as entered with the scale it was made on
     _rating, created, changed = BookClubRating.objects.create_or_update_rating(
         book=book,
         book_club=book_club,
         user=request.user,  # type: ignore[arg-type]
         rating_value=rating_value,
-        rating_scale=rating_scale,
+        rating_scale=scale.kind,
         is_historical=is_historical,
+        custom_scale_version=scale.custom_version,
     )
 
     if created or changed:
@@ -1283,14 +1300,15 @@ def _handle_rating_save(
                 },
             )
 
-    # Format rating for display (remove .0 for whole numbers)
-    rating_display = int(rating_value) if rating_value == int(rating_value) else rating_value
+    rating_display = scale.format_value(rating_value)
     if created:
-        messages.success(request, f"Rated '{book.title}' {rating_display}/{max_val}!")
+        messages.success(request, f"Rated '{book.title}' {rating_display}!")
     elif changed:
-        messages.success(request, f"Updated your rating for '{book.title}' to {rating_display}/{max_val}!")
+        messages.success(request, f"Updated your rating for '{book.title}' to {rating_display}!")
     else:
-        messages.info(request, f"Your rating for '{book.title}' is already {rating_display}")
+        # Numbers keep the short form here ("already 4"); words read as themselves
+        already = rating_display if scale.is_custom else rating_display.split("/", 1)[0]
+        messages.info(request, f"Your rating for '{book.title}' is already {already}")
 
 
 @require_http_methods(["POST", "PATCH", "DELETE"])

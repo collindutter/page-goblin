@@ -1,0 +1,17 @@
+<div class="flex flex-col gap-1">
+    <div class="pg-word-rating" role="radiogroup" aria-label="Your rating">
+        {% for option in widget.word_options %}
+            <label class="pg-word-rating-option">
+                <input type="radio"
+                       name="{{ widget.name }}"
+                       value="{{ option.value }}"
+                       {% if option.checked %}checked{% endif %}>
+                <span>{{ option.label }}</span>
+            </label>
+        {% endfor %}
+    </div>
+    <div class="flex gap-1 items-center">
+        <i class="opacity-70 fa-solid fa-circle-info fa-xs"></i>
+        <p class="text-xs opacity-70">Your own words. <a href="{% url 'account_rating_scale' %}" class="pg-link">Change them</a></p>
+    </div>
+</div>

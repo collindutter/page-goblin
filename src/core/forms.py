@@ -28,6 +28,8 @@ from core.models import (
     BookClubPollOption,
     BookNote,
     BookRecommendation,
+    CustomRatingScaleVersion,
+    RatingScaleSpec,
     User,
 )
 from core.utils import validate_image_file
@@ -1611,18 +1613,117 @@ class CurrentBookProgressForm(forms.Form):
     )
 
 
-def get_rating_form_class(rating_scale_type: str) -> type[forms.Form]:
+def word_rating_form_class(words: list[str], *, required: bool) -> type[forms.Form]:
+    """Build a rating form whose choices are a member's own words, worst first.
+
+    The submitted value is the word's number from 1, which is what the rating stores.
+
+    Args:
+        words: The member's words from worst to best.
+        required: Whether a rating must be picked.
+
+    Returns:
+        A form class with a single "rating" field.
+    """
+    field = forms.TypedChoiceField(
+        choices=[(str(number), word) for number, word in enumerate(words, 1)],
+        coerce=int,
+        empty_value=None,
+        required=required,
+        error_messages={
+            "required": "Rating is required.",
+            "invalid_choice": "Please pick one of your words.",
+        },
+        widget=widgets.WordRatingWidget(words),
+    )
+    return type("WordRatingForm", (forms.Form,), {"rating": field})
+
+
+def get_rating_form_class(rating_scale_type: str | RatingScaleSpec) -> type[forms.Form]:
     """Return appropriate rating form class based on scale type.
 
     Args:
-        rating_scale_type: The rating scale type from BookClubConfiguration.
+        rating_scale_type: The rating scale type from BookClubConfiguration, or a member's scale.
 
     Returns:
         The appropriate form class for the rating scale.
     """
+    if isinstance(rating_scale_type, RatingScaleSpec):
+        if rating_scale_type.is_custom:
+            return word_rating_form_class(rating_scale_type.words, required=True)
+        rating_scale_type = rating_scale_type.kind
     if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT:
         return TenPointRateBookForm
     return RateBookForm
+
+
+class WordListField(forms.Field):
+    """A list of rating words, one per row, best first. Empty rows are dropped, each word is trimmed."""
+
+    widget = widgets.WordListWidget
+
+    def __init__(self, **kwargs: object) -> None:
+        """Set up the field with the word limits from CustomRatingScaleVersion."""
+        kwargs.setdefault(
+            "widget",
+            widgets.WordListWidget(
+                min_words=CustomRatingScaleVersion.MIN_WORDS,
+                max_words=CustomRatingScaleVersion.MAX_WORDS,
+                max_length=CustomRatingScaleVersion.MAX_WORD_LENGTH,
+            ),
+        )
+        super().__init__(**kwargs)  # type: ignore[arg-type]
+
+    def to_python(self, value: object) -> list[str]:
+        """Turn the submitted rows into a list of trimmed words, skipping empty rows."""
+        if value in (None, ""):
+            return []
+        items = [value] if isinstance(value, str) else list(value)  # type: ignore[arg-type]
+        words = (CustomRatingScaleVersion.tidy(str(item)) for item in items)
+        return [word for word in words if word]
+
+
+class RatingScalePreferenceForm(forms.Form):
+    """Pick the scale you rate books on, or write your own words.
+
+    Words are entered best first, one per row. They're stored worst first, so the top word
+    converts to the top of every club's scale. Clubs convert every rating to their own scale.
+    """
+
+    preference = forms.ChoiceField(
+        choices=User.RatingScalePreference.choices,
+        widget=forms.RadioSelect(),
+        label="Rate books on",
+    )
+    words = WordListField(
+        required=False,
+        label="Your words",
+        help_text="Put your best word at the top",
+    )
+
+    def clean(self) -> dict[str, Any]:
+        """Check the words when the member picked their own words."""
+        cleaned = super().clean() or {}
+        if cleaned.get("preference") != User.RatingScalePreference.CUSTOM:
+            return cleaned
+        words = cleaned.get("words") or []
+        low, high = CustomRatingScaleVersion.MIN_WORDS, CustomRatingScaleVersion.MAX_WORDS
+        if not low <= len(words) <= high:
+            self.add_error("words", f"Use {low} to {high} words.")
+        elif any("\n" in word or "\r" in word for word in words):
+            self.add_error("words", "Put one word in each row.")
+        elif too_long := [w for w in words if len(w) > CustomRatingScaleVersion.MAX_WORD_LENGTH]:
+            limit = CustomRatingScaleVersion.MAX_WORD_LENGTH
+            self.add_error("words", f'Keep each word to {limit} characters ("{too_long[0][:limit]}…" is longer).')
+        elif not all(CustomRatingScaleVersion.is_visible(w) for w in words):
+            self.add_error("words", "Each word needs at least one letter, number or symbol you can see.")
+        elif len({CustomRatingScaleVersion.comparable(w) for w in words}) != len(words):
+            self.add_error("words", "Each word can only be used once.")
+        return cleaned
+
+    def words_worst_first(self) -> list[str]:
+        """Return the cleaned words in storage order, worst first (the form takes them best first)."""
+        return list(reversed(self.cleaned_data.get("words") or []))
 
 
 class UserProfileForm(forms.Form):
