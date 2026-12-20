@@ -1,6 +1,7 @@
 """Tests for PageGoblin Wrapped, the club's year in review (#288)."""
 
 import io
+import itertools
 from datetime import date, datetime, timedelta
 from http import HTTPStatus
 from typing import TYPE_CHECKING
@@ -949,3 +950,176 @@ class TestPageTurnerTiesAndNames:
 
         assert "Chelsea" in content
         assert f">{other_user.username}<" not in content
+
+
+# ============================================================================
+# Divisive slide: every rating visible (#731)
+# ============================================================================
+
+
+class TestDivisiveEveryRating:
+    """The divisive slide shows every rating: close ones stack, the viewer says "You", ties are all named."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    def _members(self, book_club, admin, names: list[tuple[str, str]]) -> list:
+        """Add members with the given (first, last) names."""
+        members = []
+        for i, (first, last) in enumerate(names):
+            member = User.objects.create_user(
+                username=f"member{i}", password="testpass123", first_name=first, last_name=last
+            )
+            book_club.add_member(user=member, added_by_user=admin)
+            members.append(member)
+        return members
+
+    def _divisive(self, book_club, ratings: list[tuple]) -> None:
+        book = _book("Split", pages=200)
+        _finish(book_club, book, ratings[0][0])
+        for member, value in ratings:
+            _rate(book_club, book, member, value)
+
+    def _url(self, book_club) -> str:
+        return reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+
+    def test_equal_ratings_share_a_column_with_the_viewer_on_top(self, book_club, trio):
+        """Two 4.5s stack in one column instead of drawing over each other; the viewer is the top dot."""
+        user, other_user, third_user = trio
+        self._divisive(book_club, [(user, 4.5), (other_user, 4.5), (third_user, 1.5)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert scale is not None
+        assert [len(c.dots) for c in scale.columns] == [1, 2]
+        top = scale.columns[1]
+        assert top.dots[-1].user == user
+        assert top.dots[-1].is_you
+        assert top.dots[-1].label == "You"
+        assert top.percent == 90
+        assert scale.stack_height == 2
+
+    def test_close_ratings_share_a_column_far_ones_do_not(self, book_club, trio):
+        """Ratings within a dot's width of each other stack; ones further apart get their own spot."""
+        user, other_user, third_user = trio
+        self._divisive(book_club, [(user, 1.0), (other_user, 4.6), (third_user, 4.9)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert [[d.user for d in c.dots] for c in scale.columns] == [[user], [other_user, third_user]]
+
+    def test_every_rating_is_counted(self, book_club, trio):
+        """However the dots group, the slide accounts for every rating."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(f"Name{i}", "") for i in range(11)])
+        self._divisive(book_club, [(user, 0.5), *((m, 5.0 if i % 2 else 1.0) for i, m in enumerate(members))])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert sum(len(c.dots) for c in scale.columns) == 12
+        assert sum(len(c.shown) + c.hidden_count for c in scale.columns) == 12
+
+    def test_ends_stay_on_the_track(self, book_club, trio):
+        """A 0 or a top-of-scale rating sits just inside the track instead of hanging past it."""
+        user, other_user, _ = trio
+        self._divisive(book_club, [(user, 0.0), (other_user, 5.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert [c.percent for c in scale.columns] == [4, 96]
+
+    def test_columns_never_overlap(self, book_club, trio):
+        """Column centers stay at least a dot apart, even with twelve evenly spread ratings."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(chr(ord("A") + i) + "name", "") for i in range(11)])
+        values = [0.5 + 0.4 * i for i in range(12)]
+        self._divisive(book_club, list(zip([user, *members], values, strict=True)))
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert scale.small
+        centers = [c.percent for c in scale.columns]
+        assert all(b - a >= 7 for a, b in itertools.pairwise(centers))
+
+    def test_tall_columns_fold_into_a_count(self, book_club, trio):
+        """Past four in one spot the stack shows three dots (the viewer on top) and a "+N" mark."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(f"Name{i}", "") for i in range(6)])
+        self._divisive(book_club, [(user, 5.0), *((m, 5.0) for m in members[:5]), (members[5], 1.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        full = scale.columns[-1]
+        assert len(full.dots) == 6
+        assert len(full.shown) == 3
+        assert full.hidden_count == 3
+        assert full.shown[-1].user == user
+        assert full.height == 4
+
+    def test_clashing_initials_use_two_letters(self, book_club, trio):
+        """Members who share an initial get two letters; one with a unique initial keeps one."""
+        user, *_ = trio
+        joshua, jane, robert = self._members(book_club, user, [("Joshua", "Park"), ("Jane", "Ng"), ("Robert", "")])
+        self._divisive(book_club, [(user, 3.0), (joshua, 1.0), (jane, 2.0), (robert, 5.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+        labels = {d.user: d.label for c in scale.columns for d in c.dots}
+
+        assert labels == {joshua: "Jo", jane: "Ja", robert: "R", user: "You"}
+
+    def test_same_first_two_letters_use_first_and_last_initials(self, book_club, trio):
+        """Joshua Park and Joseph Lee both start "Jo", so they show "JP" and "JL"."""
+        user, *_ = trio
+        joshua, joseph = self._members(book_club, user, [("Joshua", "Park"), ("Joseph", "Lee")])
+        self._divisive(book_club, [(user, 3.0), (joshua, 1.0), (joseph, 5.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+        labels = {d.user: d.label for c in scale.columns for d in c.dots}
+
+        assert labels[joshua] == "JP"
+        assert labels[joseph] == "JL"
+
+    def test_ties_at_both_ends_name_everyone(self, client, book_club, trio):
+        """5, 2, 5, 2 with the viewer at 5: "Loved it" is "You and Robert", "Hated it" names both others."""
+        user, *_ = trio
+        joshua, robert, patricia = self._members(book_club, user, [("Joshua", ""), ("Robert", ""), ("Patricia", "")])
+        self._divisive(book_club, [(user, 5.0), (joshua, 2.0), (robert, 5.0), (patricia, 2.0)])
+        client.force_login(user)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        content = client.get(self._url(book_club)).content.decode()
+
+        assert wrapped.divisive_high_names == "You and Robert"
+        assert wrapped.divisive_low_names == "Joshua and Patricia"
+        assert "<span>You and Robert</span>" in content
+        assert "<span>Joshua and Patricia</span>" in content
+        assert "You: 5.0, Robert: 5.0" not in content  # viewer is last (on top) in its column
+        assert "Robert: 5.0, You: 5.0" in content
+
+    def test_big_tie_gives_a_count(self, book_club, trio):
+        """When more than three share the top rating, "Loved it" says how many."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(f"Name{i}", "") for i in range(5)])
+        self._divisive(book_club, [(user, 1.0), *((m, 5.0) for m in members)])
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.divisive_high_names == "5 of you"
+        assert wrapped.divisive_low_names == "You"
+
+    def test_slide_renders_you_and_screen_reader_names(self, client, book_club, trio):
+        """The viewer's dot reads "You" and every rating is in the screen-reader text."""
+        user, other_user, third_user = trio
+        other_user.first_name, third_user.first_name = "Chelsea", "Robert"
+        other_user.save()
+        third_user.save()
+        self._divisive(book_club, [(user, 4.5), (other_user, 4.5), (third_user, 1.5)])
+        client.force_login(user)
+
+        content = client.get(self._url(book_club)).content.decode()
+
+        assert '<span class="pg-wr-dot-mark is-you">You</span>' in content
+        assert "Robert: 1.5" in content
+        assert "Chelsea: 4.5, You: 4.5" in content
