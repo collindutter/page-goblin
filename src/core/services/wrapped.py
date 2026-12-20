@@ -596,7 +596,9 @@ class ClubWrapped:
     @property
     def persona(self) -> object | None:
         """The viewer's reader persona, for the "your reader persona" slide and share picture."""
-        return None
+        from core.services.wrapped_persona import persona_for  # noqa: PLC0415
+
+        return persona_for(self)
 
     @property
     def hot_take(self) -> object | None:
