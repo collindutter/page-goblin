@@ -1,56 +1,36 @@
-{# Join Code Section - visible to those who can manage members #}
 {% if can_manage_members %}
-    <div class="shadow-sm alert alert-info">
-        <i class="fa-solid fa-key fa-xl shrink-0"></i>
-        <div class="flex-1 min-w-0">
-            <div class="font-semibold">Book Club Join Code</div>
-            <div class="text-sm opacity-80">Share this link with others to invite them to join</div>
+    <div class="pg-alert pg-alert-info pg-join-code-banner">
+        <i class="fa-solid fa-key fa-xl shrink-0" aria-hidden="true"></i>
+        <div class="pg-join-code-copy">
+            <strong>Book Club Join Code</strong>
+            <p class="text-sm opacity-80">Share this link with others to invite them to join</p>
         </div>
-        <div class="dropdown dropdown-end">
-            <div tabindex="0"
-                 role="button"
-                 class="gap-2 font-mono text-lg btn btn-outline">
-                <span>{{ book_club.shortcode }}</span>
-                <i class="fa-solid fa-chevron-down fa-sm"></i>
+        <details class="pg-join-code-menu" data-signals="{copiedLink: false, copiedCode: false}">
+            <summary class="pg-btn pg-btn-outline"><span class="font-mono">{{ book_club.shortcode }}</span> <i class="fa-solid fa-chevron-down fa-sm" aria-hidden="true"></i></summary>
+            <div class="pg-join-code-options">
+                <button type="button"
+                        data-on:click="copyToClipboard(el, '{{ request.scheme }}://{{ request.get_host }}{% url 'book_club_join_link' book_club.shortcode %}', 'link')"
+                        data-on:copied-link="$copiedLink=true" data-on:reset-link="$copiedLink=false"
+                        data-class="{'text-success': $copiedLink}">
+                    <i class="fa-solid fa-link" aria-hidden="true"></i>
+                    <span data-text="$copiedLink ? 'Copied!' : 'Copy Join Link'">Copy Join Link</span>
+                </button>
+                <button type="button"
+                        data-on:click="copyToClipboard(el, '{{ book_club.shortcode }}', 'code')"
+                        data-on:copied-code="$copiedCode=true" data-on:reset-code="$copiedCode=false"
+                        data-class="{'text-success': $copiedCode}">
+                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                    <span data-text="$copiedCode ? 'Copied!' : 'Copy Join Code'">Copy Join Code</span>
+                </button>
             </div>
-            <ul tabindex="0"
-                class="p-2 w-48 shadow dropdown-content menu bg-base-100 rounded-box z-1"
-                data-signals="{copiedLink: false, copiedCode: false}">
-                <li>
-                    <button type="button"
-                            data-on:click="copyToClipboard(el, '{{ request.scheme }}://{{ request.get_host }}{% url 'book_club_join_link' book_club.shortcode %}', 'link')"
-                            data-on:copied-link="$copiedLink=true"
-                            data-on:reset-link="$copiedLink=false"
-                            data-class="{'text-success': $copiedLink}">
-                        <i class="fa-solid fa-link fa-lg"></i>
-                        <span data-text="$copiedLink ? 'Copied!' : 'Copy Join Link'">Copy Join Link</span>
-                    </button>
-                </li>
-                <li>
-                    <button type="button"
-                            data-on:click="copyToClipboard(el, '{{ book_club.shortcode }}', 'code')"
-                            data-on:copied-code="$copiedCode=true"
-                            data-on:reset-code="$copiedCode=false"
-                            data-class="{'text-success': $copiedCode}">
-                        <i class="fa-regular fa-copy fa-lg"></i>
-                        <span data-text="$copiedCode ? 'Copied!' : 'Copy Join Code'">Copy Join Code</span>
-                    </button>
-                </li>
-            </ul>
-        </div>
+        </details>
     </div>
     <script>
         function copyToClipboard(element, text, type) {
-            // Clear any existing timeout to restart the timer
-            if (element._resetTimeout) {
-                clearTimeout(element._resetTimeout);
-            }
-
+            if (element._resetTimeout) clearTimeout(element._resetTimeout);
             navigator.clipboard.writeText(text)
                 .then(() => {
                     element.dispatchEvent(new CustomEvent(`copied-${type}`));
-
-                    // Reset after 2 seconds
                     element._resetTimeout = setTimeout(() => {
                         element.dispatchEvent(new CustomEvent(`reset-${type}`));
                         element._resetTimeout = null;

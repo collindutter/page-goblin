@@ -23,12 +23,30 @@ from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import permission_required
-from core.forms import MeetingEditForm, MeetingForm, MeetingProposalEditForm, MeetingProposalForm
-from core.models import Book, BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal, User
+from core.forms import (
+    MeetingEditForm,
+    MeetingForm,
+    MeetingPlaceRatingForm,
+    MeetingProposalEditForm,
+    MeetingProposalForm,
+)
+from core.models import (
+    Book,
+    BookClub,
+    BookClubMembership,
+    BookNote,
+    Meeting,
+    MeetingAvailability,
+    MeetingPlaceRating,
+    MeetingProposal,
+    MeetingRSVP,
+    User,
+)
 from core.notifications import NotificationType, notify_book_club
 from core.views.navigation import resolve_back_navigation
 
@@ -40,6 +58,12 @@ MEETING_PROPOSAL_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] =
     "overview": ("{club_name}", "book_club_detail", True, ""),
     "meetings": ("{club_name}", "book_club_detail", True, "#meetings"),
     "history": ("Proposal History", "meeting_proposal_list", True, ""),
+}
+
+# Back navigation mapping for meeting_detail_view: Meeting History rows link with ?from=history
+MEETING_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
+    "meetings": ("{club_name}", "book_club_detail", True, "#meetings"),
+    "history": ("Meeting History", "meeting_list", True, ""),
 }
 
 if TYPE_CHECKING:
@@ -85,7 +109,7 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> Temp
 
     # Get completed/closed proposals (scheduled, canceled, or closed), ordered by most recent first
     proposals = (
-        book_club.meeting_proposals.select_related("created_by")
+        book_club.meeting_proposals.select_related("meeting")
         .filter(
             status__in=[
                 MeetingProposal.Status.SCHEDULED,
@@ -110,19 +134,23 @@ def meeting_proposal_list_view(request: HttpRequest, book_club_id: UUID) -> Temp
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def meeting_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
-    """Render the meeting history page showing past meetings.
+    """Render the meeting history page: one short row per past meeting, then the club's favorite places.
 
-    Shows past meetings for a book club, ordered by most recent first.
-    Only book club members can view this page.
+    Each row links to the meeting's page, where members rate the place. Rows show the viewer's own
+    place rating (never anyone else's). Only book club members can view this page.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
     # Get past meetings only, ordered by most recent first
     meetings = (
         Meeting.objects.filter(book_club=book_club, meeting_at__lt=timezone.now())
-        .select_related("book", "in_charge_user")
+        .select_related("book")
         .order_by("-meeting_at")
     )
+
+    place_ratings = MeetingPlaceRating.objects.ratings_by_meeting(request.user, meetings)
+    for meeting in meetings:
+        meeting.user_place_rating = place_ratings.get(meeting.id)
 
     return TemplateResponse(
         request,
@@ -130,8 +158,53 @@ def meeting_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateRespo
         {
             "book_club": book_club,
             "meetings": meetings,
+            "club_places": MeetingPlaceRating.objects.club_places(book_club, request.user),
         },
     )
+
+
+@require_http_methods(["POST", "DELETE"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_place_rating_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
+    """Save or remove the member's 1-5 star rating of where a past meeting was held.
+
+    POST saves the rating; posting again changes it. DELETE removes the member's own rating.
+    Only meetings that have happened and have a location can be rated. Both return to the
+    meeting's page, where the rating form lives; ``from=history`` keeps its back link to Meeting History.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    meeting_url = reverse("meeting_detail", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
+    query = "?from=history" if request.POST.get("from") == "history" else ""
+    done_url = f"{meeting_url}{query}#place-rating"
+
+    if request.method == "DELETE":
+        deleted, _ = MeetingPlaceRating.objects.filter(meeting=meeting, user=request.user).delete()
+        if deleted:
+            messages.success(request, f"Removed your rating of {meeting.meeting_location}.")
+        else:
+            messages.info(request, "You haven't rated this place.")
+        return redirect(done_url)
+
+    if not meeting.can_rate_place:
+        messages.error(request, "You can rate a meeting's place once the meeting has happened.")
+        return redirect(done_url)
+
+    form = MeetingPlaceRatingForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Pick 1 to 5 stars to rate this place.")
+        retry_query = f"{query}&rate=1" if query else "?rate=1"
+        return redirect(f"{meeting_url}{retry_query}#place-rating")
+
+    rating = form.cleaned_data["rating"]
+    MeetingPlaceRating.objects.update_or_create(
+        meeting=meeting,
+        user=request.user,
+        defaults={"rating": rating},
+    )
+    messages.success(request, f"You rated {meeting.meeting_location} {rating} star{'s' if rating != 1 else ''}.")
+    return redirect(done_url)
 
 
 @require_http_methods(["GET", "POST"])
@@ -157,6 +230,7 @@ def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
                 timezone=scheduler_timezone,
                 proposal=None,  # Direct meeting, no proposal
             )
+            meeting.log_scheduled(membership.user)
 
             # Send push notification about scheduled meeting
             notify_book_club(
@@ -181,18 +255,59 @@ def meeting_create_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
     )
 
 
-@require_http_methods(["GET", "POST", "DELETE"])
+@require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
-    """View, edit, or delete a meeting.
+    """Show a meeting's details to any member.
 
-    GET: Shows meeting details with edit form (for managers).
-    POST: Updates the meeting (managers only).
-    DELETE: Deletes the meeting (managers only).
+    Admins and managers also get a gear link to the meeting's edit page, where editing and cancelling live.
+    ``?from=history`` points the back link at Meeting History; ``?rate=1`` opens the place-rating form.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    back_url, back_text = resolve_back_navigation(
+        request, book_club, book_club_id, MEETING_DETAIL_BACK_NAVIGATION, "meetings"
+    )
+    meeting = get_object_or_404(
+        Meeting.objects.select_related("book", "in_charge_user").prefetch_related("rsvps__user"),
+        id=meeting_id,
+        book_club=book_club,
+    )
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+    meeting.my_rsvp = meeting.rsvp_for(membership.user)  # type: ignore[attr-defined]
+
+    return TemplateResponse(
+        request,
+        "core/meetings/meeting_detail.html",
+        {
+            "book_club": book_club,
+            "meeting": meeting,
+            "can_manage": membership.is_admin or membership.is_manager,
+            "my_book_note": BookNote.objects.note_for(book_club, meeting.book, membership.user),
+            "place_summary": MeetingPlaceRating.objects.summaries_for_meetings(
+                book_club, membership.user, [meeting]
+            ).get(meeting.pk),
+            "open_place_rating": request.GET.get("rate") == "1",
+            "star_choices": range(1, 6),
+            "back_url": back_url,
+            "back_text": back_text,
+            "from_history": request.GET.get("from") == "history",
+        },
+    )
+
+
+@require_http_methods(["GET", "POST", "DELETE"])
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_edit_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
+    """Edit or cancel a meeting (admins and managers only).
+
+    GET: Shows the edit form and the cancel button.
+    POST: Updates the meeting and goes back to its page.
+    DELETE: Cancels (deletes) the meeting and goes to the club's Meetings tab.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting.objects.select_related("book"), id=meeting_id, book_club=book_club)
     membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
     can_manage = membership.is_admin or membership.is_manager
 
@@ -221,7 +336,7 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
         )
 
         messages.success(request, f"Meeting for {book_title} has been cancelled.")
-        return redirect("book_club_detail", book_club_id=book_club.id)
+        return redirect(f"{reverse('book_club_detail', kwargs={'book_club_id': book_club.id})}#meetings")
 
     if request.method == "POST":
         if not can_manage:
@@ -244,6 +359,10 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
             messages.success(request, "Meeting updated successfully.")
             return redirect("meeting_detail", book_club_id=book_club.id, meeting_id=meeting.id)
     else:
+        if not can_manage:
+            messages.error(request, "You don't have permission to edit this meeting.")
+            return redirect("meeting_detail", book_club_id=book_club.id, meeting_id=meeting.id)
+
         form = MeetingEditForm(
             book_club,
             initial={
@@ -255,14 +374,40 @@ def meeting_detail_view(request: HttpRequest, book_club_id: UUID, meeting_id: UU
 
     return TemplateResponse(
         request,
-        "core/meetings/meeting_detail.html",
+        "core/meetings/meeting_edit.html",
         {
             "book_club": book_club,
             "meeting": meeting,
             "form": form,
-            "can_manage": can_manage,
         },
     )
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def meeting_rsvp_view(request: HttpRequest, book_club_id: UUID, meeting_id: UUID) -> HttpResponse:
+    """Record the current member's RSVP (going, maybe, can't go) for an upcoming meeting.
+
+    POST: Saves the answer from the ``response`` field and redirects back to where it was given:
+    the meeting's own page when ``from`` is "meeting", otherwise the Meetings tab.
+    """
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    meeting = get_object_or_404(Meeting, id=meeting_id, book_club=book_club)
+    membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
+
+    response = request.POST.get("response", "")
+    if response not in MeetingRSVP.Response.values:
+        return HttpResponse("Invalid RSVP response.", status=400)
+    if meeting.meeting_at < timezone.now():
+        messages.error(request, "This meeting has already happened.")
+    else:
+        MeetingRSVP.objects.set_response(meeting, membership.user, response)
+
+    if request.POST.get("from") == "meeting":
+        meeting_url = reverse("meeting_detail", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
+        return redirect(f"{meeting_url}#rsvp-{meeting.id}")
+    return redirect(f"{reverse('book_club_detail', kwargs={'book_club_id': book_club.id})}#meetings")
 
 
 @require_http_methods(["GET", "POST"])
@@ -910,6 +1055,7 @@ def meeting_proposal_finalize_view(request: HttpRequest, book_club_id: UUID, pro
             timezone=scheduler_timezone,
             proposal=proposal,
         )
+        meeting.log_scheduled(request.user)  # type: ignore[arg-type]
 
         # Track meeting scheduled
         with posthog.new_context():

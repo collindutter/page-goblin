@@ -1,17 +1,18 @@
 {# PWA Install Banner - shows on mobile when not installed #}
-<div id="pwa-install-banner" class="hidden shadow-sm alert alert-info">
+<div id="pwa-install-banner" class="hidden shadow-sm pg-alert pg-alert-info pg-install-banner">
     <i class="fa-solid fa-mobile-screen fa-xl shrink-0"></i>
-    <div class="flex-1 min-w-0">
+    <div class="min-w-0 pg-install-copy">
         <div class="font-semibold">Install Page Goblin</div>
         <div class="text-sm opacity-80">Add to your home screen for the best experience</div>
     </div>
     <div class="flex gap-2 items-center">
         <button type="button"
                 id="pwa-install-btn"
-                class="btn btn-primary btn-sm"
+                class="pg-btn pg-btn-primary pg-btn-sm"
                 onclick="handleBannerInstall()">Install</button>
         <button type="button"
-                class="btn btn-ghost btn-sm btn-circle"
+                class="pg-btn pg-btn-ghost pg-btn-sm pg-btn-circle"
+                aria-label="Dismiss install banner"
                 onclick="dismissPWABanner()">
             <i class="fa-solid fa-xmark"></i>
         </button>

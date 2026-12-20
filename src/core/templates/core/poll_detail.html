@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <div class="flex justify-between items-center">
+    <div class="flex justify-between items-center pg-screen-heading">
         <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ poll.display_title|default:'Book Poll' }}" subtitle="
         {% if is_accepting_suggestions %}
             Add book suggestions
@@ -14,7 +14,7 @@
             <c-share-button share_text='Poll: "{{ poll.display_title|default:"Book Poll"|safe }}" - Vote for the next book in {{ book_club.name|safe }}!' share_url="{{ request.build_absolute_uri }}" />
             {% if not poll.is_canceled and not poll.is_closed and can_manage %}
                 <a href="{% url 'poll_manage' book_club.id poll.id %}"
-                   class="btn btn-outline btn-sm"
+                   class="pg-btn pg-btn-outline pg-btn-sm"
                    title="Manage Book Poll">
                     <i class="fa-solid fa-gear fa-lg"></i>
                     <span class="hidden sm:inline">Manage</span>
@@ -26,12 +26,12 @@
     {% if is_closed and not poll.is_canceled %}
         <div class="flex flex-col gap-3">
             {% if winner %}
-                <div class="p-6 text-center bg-gradient-to-br rounded-xl border-2 from-success/20 to-success/5 border-success/30">
+                <div class="p-6 text-center pg-poll-winner">
                     {# Trophy Icon #}
                     <i class="block mb-2 fa-solid fa-trophy fa-3x text-success"></i>
                     {# Winner Badge #}
                     <div class="inline-flex gap-2 justify-center items-center">
-                        <div class="gap-2 badge badge-success">
+                        <div class="gap-2 pg-badge pg-badge-success">
                             <i class="fa-solid fa-circle-check fa-sm"></i>
                             Winner
                         </div>
@@ -45,7 +45,7 @@
                         <h3 class="heading-section">{{ winner.book.title }}</h3>
                         {% if winner.book.author %}<p class="text-base opacity-80">by {{ winner.book.author }}</p>{% endif %}
                         {% if winner.added_by_user %}
-                            <p class="text-sm opacity-70">Suggested by {{ winner.added_by_user.username }}</p>
+                            <p class="text-sm opacity-70">Suggested by <c-user-link :user="winner.added_by_user" from_page="books" :club_id="book_club.id" /></p>
                         {% endif %}
                         {% if winner_rationale %}
                             <p class="mt-1 text-sm opacity-70">
@@ -61,41 +61,45 @@
                         <a href="{{ winner.book.url }}"
                            target="_blank"
                            rel="noopener noreferrer"
-                           class="gap-2 btn btn-success btn-outline">
+                           class="gap-2 pg-btn pg-btn-success pg-btn-outline">
                             View on {{ winner.book.url_site_name }}
                             <i class="fa-solid fa-arrow-up-right-from-square fa-sm"></i>
                         </a>
                     {% endif %}
                 </div>
             {% else %}
-                <div class="p-6 text-center alert alert-warning">
+                <div class="p-6 text-center pg-alert pg-alert-warning">
                     <span>No votes were cast in this book poll</span>
                 </div>
+            {% endif %}
+            {# One line right under the winner, so votes cast on a promise are on the first screen of a phone #}
+            {% if promised_votes %}
+                {% include "core/partials/promised_votes.html" with summary=True %}
             {% endif %}
             {# Admin Controls - Set Current Book and Promote Suggester #}
             {% if can_manage and winner %}
                 {% if not poll.is_canceled %}
                     <div class="flex flex-wrap gap-2">
                         {% if book_club.current_book and winner.book.id == book_club.current_book.id %}
-                            <button type="button" class="btn btn-primary" disabled>Already Current Book</button>
+                            <button type="button" class="pg-btn pg-btn-primary" disabled>Already Current Book</button>
                         {% else %}
                             <form method="post"
                                   action="{% url 'poll_finalize' book_club.id poll.id %}"
                                   class="inline"
-                                  onsubmit="{% if book_pending_rating_closure %}if (!confirm('Setting \'{{ winner.book.title|escapejs }}\' as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?')) return false;{% endif %}this.querySelector('button').disabled = true; this.querySelector('.loading').classList.remove('hidden');">
+                                  onsubmit="{% if book_pending_rating_closure %}if (!confirm('Setting \'{{ winner.book.title|escapejs }}\' as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?')) return false;{% endif %}this.querySelector('button').disabled = true; this.querySelector('.pg-loading').classList.remove('hidden');">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-primary">
-                                    <span class="hidden loading loading-spinner"></span>
+                                <button type="submit" class="pg-btn pg-btn-primary">
+                                    <span class="hidden pg-loading pg-loading-spinner"></span>
                                     Set as Current Book
                                 </button>
                             </form>
                         {% endif %}
                         {% if suggester_membership and membership.is_admin %}
                             {% if suggester_membership.is_manager or suggester_membership.is_admin %}
-                                <button type="button" class="btn btn-secondary" disabled>Already Promoted to Manager</button>
+                                <button type="button" class="pg-btn pg-btn-secondary" disabled>Already Promoted to Manager</button>
                             {% else %}
                                 <button type="button"
-                                        class="btn btn-secondary"
+                                        class="pg-btn pg-btn-secondary"
                                         data-on:click="if (confirm('Promote {{ winner.added_by_user.username }} to Manager?')) { @patch('{% url 'make_manager' book_club.id suggester_membership.id %}?next={% url 'poll_detail' book_club.id poll.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
                                     Promote {{ winner.added_by_user.username }} to Manager
                                 </button>
@@ -109,16 +113,15 @@
         {% if is_closed and not poll.is_canceled and option_stats %}
             <div class="flex flex-col gap-3">
                 <div class="flex flex-wrap gap-2 justify-between items-center">
-                    <h2 class="heading-section">All Results</h2>
-                    <div class="flex flex-wrap gap-1.5">
-                        <span class="badge badge-neutral">{{ poll.get_voting_type_display }}</span>
-                        <span class="badge badge-info">Closed</span>
-                        <span class="badge badge-neutral">{{ total_votes }} vote{{ total_votes|pluralize }}</span>
-                    </div>
+                    <div class="pg-screen-section-heading"><h2 class="heading-section">All Results</h2></div>
+                    <p class="text-sm text-muted">
+                        {{ total_votes }} vote{{ total_votes|pluralize }}
+                        {% if poll.voting_type == "ranked_choice" %}&middot; ranked choice{% endif %}
+                    </p>
                 </div>
                 {# Results Table #}
-                <div class="overflow-x-auto">
-                    <table class="table table-zebra">
+                <div class="overflow-x-auto @container">
+                    <table class="pg-table pg-table-zebra">
                         <thead>
                             <tr>
                                 <th>Book</th>
@@ -135,20 +138,19 @@
                         <tbody>
                             {% for stat in option_stats %}
                                 {# Main row #}
-                                <tr class="{% if stat.is_winner %}bg-success/10{% endif %}">
+                                <tr>
                                     <td>
                                         <div class="flex gap-3 items-center">
                                             <c-book-cover :book="stat.option.book" size="small" />
                                             <div>
-                                                {% if stat.is_winner %}<i class="fa-solid fa-trophy fa-lg text-success"></i>{% endif %}
                                                 <div class="font-semibold">{{ stat.option.book.title }}</div>
-                                                {% if stat.option.book.author %}<div class="text-sm opacity-70">by {{ stat.option.book.author }}</div>{% endif %}
+                                                {% if stat.option.book.author %}<div class="text-sm text-muted">by {{ stat.option.book.author }}</div>{% endif %}
                                             </div>
                                         </div>
                                     </td>
                                     <td class="text-center">
                                         {% if stat.option.added_by_user %}
-                                            {{ stat.option.added_by_user.username }}
+                                            <c-user-link :user="stat.option.added_by_user" from_page="books" :club_id="book_club.id" />
                                         {% else %}
                                             <span class="opacity-50">-</span>
                                         {% endif %}
@@ -184,7 +186,7 @@
                                         {% if stat.vote_breakdown %}
                                             <button type="button"
                                                     onclick="document.getElementById('voters-{{ stat.option.id }}').classList.toggle('hidden'); this.textContent = this.textContent === 'View Voters' ? 'Hide Voters' : 'View Voters';"
-                                                    class="btn btn-ghost btn-xs">View Voters</button>
+                                                    class="pg-btn pg-btn-ghost pg-btn-xs">View Voters</button>
                                         {% else %}
                                             <span class="text-sm opacity-50">No votes</span>
                                         {% endif %}
@@ -195,7 +197,8 @@
                                     <tr id="voters-{{ stat.option.id }}" class="hidden">
                                         <td colspan="5"
                                             class="bg-base-200">
-                                            <div class="flex flex-col gap-2 py-2">
+                                            {# Held to the visible width so voter names wrap on a phone instead of running into the sideways scroll #}
+                                            <div class="flex sticky left-0 flex-col gap-2 py-2 max-w-[calc(100cqw-1.6rem)]">
                                                 {% for rank, voters in stat.vote_breakdown.items %}
                                                     <div>
                                                         <span class="text-sm font-semibold">
@@ -215,7 +218,18 @@
                                                             {% endif %}
                                                         </span>
                                                         <div class="inline-flex flex-wrap gap-1 ml-2">
-                                                            {% for voter in voters %}<span class="badge badge-sm">{{ voter.username }}</span>{% endfor %}
+                                                            {% for voter in voters %}
+                                                                {% if voter.id in promised_voter_ids %}
+                                                                    <span class="gap-1 pg-badge pg-badge-sm pg-badge-warning"
+                                                                          title="Voted on a promise to finish the current book">
+                                                                        <c-user-link :user="voter" from_page="books" :club_id="book_club.id" />
+                                                                        <i class="fa-solid fa-handshake fa-xs" aria-hidden="true"></i>
+                                                                        <span class="sr-only">voted on a promise</span>
+                                                                    </span>
+                                                                {% else %}
+                                                                    <c-user-link :user="voter" from_page="books" :club_id="book_club.id" class="pg-badge pg-badge-sm" />
+                                                                {% endif %}
+                                                            {% endfor %}
                                                         </div>
                                                     </div>
                                                 {% endfor %}
@@ -227,20 +241,22 @@
                         </tbody>
                     </table>
                 </div>
-                {# Ranked-choice explanation #}
+                {# Ranked-choice explanation, behind a tap #}
                 {% if poll.voting_type == "ranked_choice" %}
-                    <div class="alert alert-info">
-                        <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                        <div>
-                            <span class="font-semibold">About Ranked-Choice Voting</span>
-                            <p class="text-sm">
-                                This book poll used instant-runoff voting. The winner was determined by counting first-choice votes, eliminating the option with the fewest votes, and transferring those votes to the next choice on each ballot. This process repeated until one option had a majority. The table shows the final vote distribution across all ranks.
-                            </p>
-                        </div>
-                    </div>
+                    <details id="ranked-choice-explainer" class="group">
+                        <summary class="flex gap-2 items-center w-fit text-sm font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                            <i class="opacity-70 fa-solid fa-circle-question" aria-hidden="true"></i>
+                            How was this decided?
+                            <i class="opacity-50 transition-transform fa-solid fa-chevron-down fa-xs group-open:rotate-180"
+                               aria-hidden="true"></i>
+                        </summary>
+                        <p class="mt-2 text-sm text-muted">
+                            This book poll used instant-runoff voting. The winner was determined by counting first-choice votes, eliminating the option with the fewest votes, and transferring those votes to the next choice on each ballot. This process repeated until one option had a majority. The table shows the final vote distribution across all ranks.
+                        </p>
+                    </details>
                 {% endif %}
-                {# Interactive RCV Visualization #}
-                {% if rcv_rounds_data and rcv_rounds_data.total_rounds >= 1 %}
+                {# Interactive RCV Visualization: only when there is more than one step to show, or a tie-break to explain #}
+                {% if rcv_rounds_data and rcv_rounds_data.total_rounds > 1 or rcv_rounds_data and rcv_rounds_data.rounds.0.is_tie_break %}
                     <div class="flex flex-col gap-3"
                          data-signals="{rcvExpanded: true, currentRound: {{ rcv_rounds_data.total_rounds }}}">
                         {# Expandable Header #}
@@ -250,7 +266,7 @@
                             <div class="flex gap-2 items-center">
                                 <i class="fa-solid fa-chart-line fa-lg text-primary"></i>
                                 <span class="font-semibold">Step Through the Voting Process</span>
-                                <span class="badge badge-neutral badge-sm shrink-0">{{ rcv_rounds_data.total_rounds }} rounds</span>
+                                <span class="pg-badge pg-badge-neutral pg-badge-sm shrink-0">{{ rcv_rounds_data.total_rounds }} round{{ rcv_rounds_data.total_rounds|pluralize }}</span>
                             </div>
                             <i class="transition-transform duration-200 fa-solid fa-chevron-down"
                                data-class="{'fa-chevron-down': !$rcvExpanded, 'fa-chevron-up': $rcvExpanded, 'rotate-180': $rcvExpanded}"></i>
@@ -284,9 +300,9 @@
                                         {# Round Header #}
                                         <h4 class="text-center heading-label">
                                             Round {{ round.round_number }}
-                                            {% if round.winner_option %}<span class="badge badge-success">Winner Found!</span>{% endif %}
+                                            {% if round.winner_option %}<span class="pg-badge pg-badge-success">Winner Found!</span>{% endif %}
                                             {% if round.is_tie_break and not round.winner_option %}
-                                                <span class="badge badge-warning tooltip tooltip-bottom"
+                                                <span class="pg-badge pg-badge-warning pg-tooltip pg-tooltip-bottom"
                                                       data-tip="Multiple books had equal votes">Tie-break</span>
                                             {% endif %}
                                         </h4>
@@ -317,10 +333,10 @@
                                                         <i class="fa-solid fa-circle-xmark text-error"></i>
                                                         <span class="text-sm">
                                                             <strong>{{ round.eliminated_option.book.title }}</strong> eliminated
-                                                            {% if round.is_tie_break %}<span class="ml-1 badge badge-xs badge-warning">via tie-break</span>{% endif %}
+                                                            {% if round.is_tie_break %}<span class="ml-1 pg-badge pg-badge-xs pg-badge-warning">via tie-break</span>{% endif %}
                                                         </span>
                                                     </div>
-                                                    {% if round.tie_break_context %}<p class="ml-6 text-xs opacity-70">{{ round.tie_break_context }}</p>{% endif %}
+                                                    {% if round.tie_break_context %}<p class="ml-6 text-xs">{{ round.tie_break_context }}</p>{% endif %}
                                                     {% if round.borda_points %}
                                                         <div class="p-2 mt-2 ml-6 rounded bg-base-100">
                                                             <p class="mb-1 text-xs font-semibold">Points Breakdown (1st = {{ round.borda_points.total_books }} pts)</p>
@@ -370,10 +386,10 @@
                                                             {% else %}
                                                                 wins with majority!
                                                             {% endif %}
-                                                            {% if round.is_tie_break %}<span class="ml-1 badge badge-xs badge-warning">via tie-break</span>{% endif %}
+                                                            {% if round.is_tie_break %}<span class="ml-1 pg-badge pg-badge-xs pg-badge-warning">via tie-break</span>{% endif %}
                                                         </span>
                                                     </div>
-                                                    {% if round.tie_break_context %}<p class="ml-6 text-xs opacity-70">{{ round.tie_break_context }}</p>{% endif %}
+                                                    {% if round.tie_break_context %}<p class="ml-6 text-xs">{{ round.tie_break_context }}</p>{% endif %}
                                                     {% if round.borda_points %}
                                                         <div class="p-2 mt-2 ml-6 rounded bg-base-100">
                                                             <p class="mb-1 text-xs font-semibold">Points Breakdown (1st = {{ round.borda_points.total_books }} pts)</p>
@@ -397,21 +413,21 @@
                             {# Navigation Controls #}
                             <div class="flex gap-2 justify-center">
                                 <button type="button"
-                                        class="btn btn-outline btn-sm"
+                                        class="pg-btn pg-btn-outline pg-btn-sm"
                                         data-attr-disabled="$currentRound === 0"
                                         data-on:click="$currentRound = Math.max(0, $currentRound - 1)">
                                     <i class="fa-solid fa-chevron-left fa-sm"></i>
                                     Previous
                                 </button>
                                 <button type="button"
-                                        class="btn btn-primary btn-sm"
+                                        class="pg-btn pg-btn-primary pg-btn-sm"
                                         data-show="$currentRound < {{ rcv_rounds_data.total_rounds }}"
                                         data-on:click="$currentRound = $currentRound + 1">
                                     Next Round
                                     <i class="fa-solid fa-chevron-right fa-sm"></i>
                                 </button>
                                 <button type="button"
-                                        class="btn btn-ghost btn-sm"
+                                        class="pg-btn pg-btn-ghost pg-btn-sm"
                                         data-show="$currentRound === {{ rcv_rounds_data.total_rounds }}"
                                         data-on:click="$currentRound = 0">
                                     <i class="fa-solid fa-rotate-left fa-sm"></i>
@@ -432,38 +448,39 @@
         {% endif %}
     {% elif poll.is_canceled %}
         {# Poll Canceled - No Options #}
-        <div class="alert alert-warning">
+        <div class="pg-alert pg-alert-warning">
             <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
             <span>This book poll was canceled because no book options were submitted before voting was scheduled to begin.</span>
         </div>
     {% else %}
         {# Poll Active - Show Options and Voting #}
         <div class="flex flex-wrap gap-1.5">
-            <span class="badge badge-neutral">{{ poll.get_voting_type_display }}</span>
+            <span class="pg-badge pg-badge-neutral">{{ poll.get_voting_type_display }}</span>
             {% if is_accepting_suggestions %}
-                <span class="badge badge-warning">Accepting Suggestions</span>
+                <span class="pg-badge pg-badge-warning">Accepting Suggestions</span>
             {% elif is_active %}
-                <span class="badge badge-success">Voting Open</span>
+                <span class="pg-badge pg-badge-success">Voting Open</span>
             {% endif %}
             <span class="text-sm opacity-70">Suggestions close {{ poll.poll_opens_at|date:"M d, g:i A" }} • Voting ends {{ poll.poll_closes_at|date:"M d, g:i A, Y" }}</span>
         </div>
         {# User Has Already Voted and Not Editing #}
         {% if has_voted and not is_editing %}
-            <ul class="shadow list bg-base-100 rounded-box">
+            <ul class="shadow pg-list bg-base-100 rounded-box">
                 {% for option in user_ranked_options %}
-                    <li class="list-row">
-                        <div class="flex gap-3 items-center list-col-grow">
-                            <div class="badge badge-primary">{{ forloop.counter }}</div>
+                    <li class="pg-list-row">
+                        <div class="flex gap-3 items-center pg-list-col-grow">
+                            <div class="pg-badge pg-badge-primary">{{ forloop.counter }}</div>
                             <c-book-cover :book="option.book" size="small" />
                             <div class="flex-1">
                                 <h3 class="heading-item">{{ option.book.title }}</h3>
-                                {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
+                                {% if option.book.author %}<p class="text-sm text-muted">by {{ option.book.author }}</p>{% endif %}
                                 {% if option.book.url %}
                                     <a href="{{ option.book.url }}"
                                        target="_blank"
                                        rel="noopener noreferrer"
-                                       class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
+                                       class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
                                 {% endif %}
+                                {% include "core/partials/poll_option_note.html" %}
                             </div>
                             <i class="opacity-0 fa-solid fa-grip-lines fa-lg"></i>
                         </div>
@@ -473,13 +490,13 @@
             <div class="justify-end">
                 <div class="flex justify-end">
                     <a href="{% url 'poll_vote_edit' book_club.id poll.id %}"
-                       class="btn btn-warning">Change Vote</a>
+                       class="pg-btn pg-btn-warning">Change Vote</a>
                 </div>
             </div>
         {% endif %}
         {# Not Eligible to Vote - Show Warning #}
-        {% if not can_vote and not has_voted %}
-            <div class="p-4 rounded-lg alert alert-warning">
+        {% if not can_vote and not can_promise and not has_voted %}
+            <div class="p-4 rounded-lg pg-alert pg-alert-warning">
                 <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                 <div>
                     <span class="font-semibold">You are not eligible to vote in this book poll</span>
@@ -488,20 +505,21 @@
             </div>
             {# Show poll options in read-only mode #}
             <h2 class="heading-section">Book Poll Options</h2>
-            <ul class="shadow list bg-base-100 rounded-box">
+            <ul class="shadow pg-list bg-base-100 rounded-box">
                 {% for option in poll.options.all %}
-                    <li class="list-row">
-                        <div class="flex gap-3 items-center list-col-grow">
+                    <li class="pg-list-row">
+                        <div class="flex gap-3 items-center pg-list-col-grow">
                             <c-book-cover :book="option.book" size="small" />
                             <div class="flex-1">
                                 <h3 class="heading-item">{{ option.book.title }}</h3>
-                                {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
+                                {% if option.book.author %}<p class="text-sm text-muted">by {{ option.book.author }}</p>{% endif %}
                                 {% if option.book.url %}
                                     <a href="{{ option.book.url }}"
                                        target="_blank"
                                        rel="noopener noreferrer"
-                                       class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
+                                       class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
                                 {% endif %}
+                                {% include "core/partials/poll_option_note.html" %}
                             </div>
                         </div>
                     </li>
@@ -510,6 +528,18 @@
         {% endif %}
         {# User Hasn't Voted OR Is Editing - Show Voting Form #}
         {% if vote_form %}
+            {# Still reading the current book - can vote by promising to finish it #}
+            {% if can_promise %}
+                <div class="p-4 rounded-lg pg-alert pg-alert-info">
+                    <i class="fa-solid fa-book-open fa-xl shrink-0"></i>
+                    <div>
+                        <span class="font-semibold">Still reading {{ book_club.current_book.title }}?</span>
+                        <p class="text-sm">
+                            This club asks members to rate the current book before voting. You can vote now if you promise to finish it.
+                        </p>
+                    </div>
+                </div>
+            {% endif %}
             {# Voting Form #}
             <form method="post"
                   action="{% url 'poll_vote' book_club.id poll.id %}"
@@ -517,26 +547,27 @@
                 {% csrf_token %}
                 {# Standard Voting #}
                 {% if poll.voting_type == "standard" %}
-                    <ul class="shadow list bg-base-100 rounded-box">
+                    <ul class="shadow pg-list bg-base-100 rounded-box">
                         {% for option in poll.options.all %}
-                            <li class="list-row">
-                                <label class="flex gap-3 items-center cursor-pointer list-col-grow">
+                            <li class="pg-list-row">
+                                <label class="flex gap-3 items-center cursor-pointer pg-list-col-grow">
                                     <input type="radio"
                                            name="option"
                                            value="{{ option.id }}"
-                                           class="radio radio-primary"
+                                           class="pg-radio pg-radio-primary"
                                            {% if is_editing and user_ranked_options.0.id == option.id %}checked{% endif %}
                                            required />
                                     <c-book-cover :book="option.book" size="small" />
                                     <div>
                                         <h3 class="heading-item">{{ option.book.title }}</h3>
-                                        {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
+                                        {% if option.book.author %}<p class="text-sm text-muted">by {{ option.book.author }}</p>{% endif %}
                                         {% if option.book.url %}
                                             <a href="{{ option.book.url }}"
                                                target="_blank"
                                                rel="noopener noreferrer"
-                                               class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
+                                               class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
                                         {% endif %}
+                                        {% include "core/partials/poll_option_note.html" %}
                                     </div>
                                 </label>
                             </li>
@@ -544,7 +575,8 @@
                     </ul>
                     {# Ranked Choice Voting #}
                 {% elif poll.voting_type == "ranked_choice" %}
-                    <ul id="sortable-options" class="shadow list bg-base-100 rounded-box" data-signals="{optionOrder: [
+                    <p id="ballot-help" class="text-sm text-muted">Drag books into order, favorite first. Use the arrow keys on a drag handle to reorder with a keyboard.</p>
+                    <ul id="sortable-options" class="shadow pg-list bg-base-100 rounded-box" data-signals="{optionOrder: [
                         {% if is_editing %}
                             {% for option in user_ranked_options %}
                                 '{{ option.id }}'
@@ -556,74 +588,44 @@
                                 {% if not forloop.last %},{% endif %}
                             {% endfor %}
                         {% endif %}
-                        ]}" data-on:sorted="$optionOrder = event.detail.optionOrder">
+                        ]}" data-on:sorted="$optionOrder = evt.detail.optionOrder"
+                        data-on:keydown="if (!evt.target.closest('.pg-drag-handle') || !['ArrowUp', 'ArrowDown'].includes(evt.key)) return; evt.preventDefault(); const item = evt.target.closest('[data-option-id]'); if (evt.key === 'ArrowUp' &amp;&amp; item.previousElementSibling) el.insertBefore(item, item.previousElementSibling); else if (evt.key === 'ArrowDown' &amp;&amp; item.nextElementSibling) el.insertBefore(item.nextElementSibling, item); evt.target.focus(); $optionOrder = [...el.querySelectorAll('[data-option-id]')].map(item => item.dataset.optionId)">
                         {% if is_editing %}
-                            {# Show options in user's previous ranking order #}
-                            {% for option in user_ranked_options %}
-                                <li class="list-row" data-option-id="{{ option.id }}">
-                                    <div class="flex gap-3 items-center cursor-move list-col-grow">
-                                        <div class="badge badge-primary"
-                                             data-text="$optionOrder.indexOf('{{ option.id }}') + 1"></div>
-                                        <c-book-cover :book="option.book" size="small" />
-                                        <div class="flex-1">
-                                            <h3 class="heading-item">{{ option.book.title }}</h3>
-                                            {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
-                                            {% if option.book.url %}
-                                                <a href="{{ option.book.url }}"
-                                                   target="_blank"
-                                                   rel="noopener noreferrer"
-                                                   class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
-                                            {% endif %}
-                                        </div>
-                                        <i class="opacity-50 fa-solid fa-grip-lines fa-lg"></i>
-                                    </div>
-                                </li>
-                            {% endfor %}
+                            {% for option in user_ranked_options %}{% include "core/partials/ranked_poll_option.html" %}{% endfor %}
                         {% else %}
-                            {# Show options in default order #}
-                            {% for option in poll.options.all %}
-                                <li class="list-row" data-option-id="{{ option.id }}">
-                                    <div class="flex gap-3 items-center cursor-move list-col-grow">
-                                        <div class="badge badge-primary"
-                                             data-text="$optionOrder.indexOf('{{ option.id }}') + 1"></div>
-                                        <c-book-cover :book="option.book" size="small" />
-                                        <div class="flex-1">
-                                            <h3 class="heading-item">{{ option.book.title }}</h3>
-                                            {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
-                                            {% if option.book.url %}
-                                                <a href="{{ option.book.url }}"
-                                                   target="_blank"
-                                                   rel="noopener noreferrer"
-                                                   class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
-                                            {% endif %}
-                                        </div>
-                                        <i class="opacity-50 fa-solid fa-grip-lines fa-lg"></i>
-                                    </div>
-                                </li>
-                            {% endfor %}
+                            {% for option in poll.options.all %}{% include "core/partials/ranked_poll_option.html" %}{% endfor %}
                         {% endif %}
                     </ul>
                     <input type="hidden"
                            name="ranked_options"
                            data-attr:value="JSON.stringify($optionOrder.map((id, i) => ({option_id: id, rank: i + 1})))" />
                 {% endif %}
+                {% if can_promise %}
+                    <label class="mt-4 pg-choice-label">
+                        <input type="checkbox"
+                               name="promise_to_finish"
+                               class="pg-checkbox pg-checkbox-primary"
+                               required />
+                        <span>I promise to finish <strong>{{ book_club.current_book.title }}</strong></span>
+                    </label>
+                {% endif %}
             </form>
             {% if is_editing %}
                 <div class="flex justify-between">
                     <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                       class="btn btn-ghost">Cancel</a>
-                    <button type="submit" form="vote-form" class="btn btn-primary">Update Vote</button>
+                       class="pg-btn pg-btn-ghost">Cancel</a>
+                    <button type="submit" form="vote-form" class="pg-btn pg-btn-primary">Update Vote</button>
                 </div>
             {% else %}
                 <div class="flex justify-end">
-                    <button type="submit" form="vote-form" class="btn btn-primary">Submit Vote</button>
+                    <button type="submit" form="vote-form" class="pg-btn pg-btn-primary">Submit Vote</button>
                 </div>
             {% endif %}
         {% endif %}
         {# Suggestion Counter for PICK_X polls - show for selected suggesters #}
         {% if is_accepting_suggestions and config.poll_suggestor_type == "pick_x" %}
             {% if can_add_option or user_suggestions %}
-                <div class="p-4 rounded-lg alert alert-info">
+                <div class="p-4 rounded-lg pg-alert pg-alert-info">
                     <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
                     <div>
                         <span class="font-semibold">Your Suggestion Progress</span>
@@ -638,10 +640,10 @@
         {# User's Suggestions - show during suggestion phase #}
         {% if is_accepting_suggestions and suggestions_with_forms %}
             <h2 class="heading-section">Your Book Suggestions</h2>
-            <ul class="shadow list bg-base-100 rounded-box"
+            <ul class="shadow pg-list bg-base-100 rounded-box"
                 data-signals="{editStates: {}}">
                 {% for suggestion, suggestion_form in suggestions_with_forms %}
-                    {% include "core/partials/poll_option_item.html" with option=suggestion option_form=suggestion_form show_delete=True show_suggester=False is_closed=False %}
+                    {% include "core/partials/poll_option_item.html" with option=suggestion option_form=suggestion_form show_delete=True show_suggester=False is_closed=False embedded=True %}
                 {% endfor %}
             </ul>
         {% endif %}
@@ -649,7 +651,7 @@
         {% if is_accepting_suggestions and not can_add_option %}
             {% if config.poll_suggestor_type == "pick_x" and user_suggestions %}
                 {# Success message for pick_x completed suggesters #}
-                <div class="p-4 rounded-lg alert alert-success">
+                <div class="p-4 rounded-lg pg-alert pg-alert-success">
                     <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
                     <div>
                         <span class="font-semibold">You cannot suggest more books for this book poll</span>
@@ -660,7 +662,7 @@
                 </div>
             {% elif config.poll_suggestor_type == "one_per_member" and user_suggestions %}
                 {# Success message for one_per_member completed suggesters #}
-                <div class="p-4 rounded-lg alert alert-success">
+                <div class="p-4 rounded-lg pg-alert pg-alert-success">
                     <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
                     <div>
                         <span class="font-semibold">You have submitted your book suggestion</span>
@@ -669,17 +671,18 @@
                         </p>
                     </div>
                 </div>
+            {% elif config.poll_suggestor_type == "admin_controlled" %}
+                {# Normal state, not a problem: say who adds the books in one plain line #}
+                <p id="suggester-note" class="text-sm text-muted">Admins and managers add the books for this poll.</p>
             {% else %}
                 {# Warning message for other cases #}
-                <div class="p-4 rounded-lg alert alert-warning">
+                <div class="p-4 rounded-lg pg-alert pg-alert-warning">
                     <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                     <div>
                         <span class="font-semibold">You cannot suggest books for this book poll</span>
                         <p class="text-sm">
                             {% if config.restrict_suggesting_bad_standing and membership.status == status_choices.BAD %}
                                 You are in bad standing and cannot suggest books.
-                            {% elif config.poll_suggestor_type == "admin_controlled" %}
-                                Only admins and managers can suggest books for this book poll.
                             {% elif config.poll_suggestor_type == "pick_x" %}
                                 You were not selected to suggest books for this book poll.
                             {% elif config.poll_suggestor_type == "one_per_member" %}
@@ -720,10 +723,15 @@
                     {{ option_form.page_count }}
                     {{ option_form.first_publish_year }}
                     </c-book-search>
-                    <button type="submit" class="btn btn-primary">Add Book Option</button>
+                    {% if config.allow_suggestion_notes %}{{ option_form.note.as_field_group }}{% endif %}
+                    <button type="submit" class="pg-btn pg-btn-primary">Add Book Option</button>
                 </form>
             </div>
         {% endif %}
+    {% endif %}
+    {# Votes cast on a promise to finish the current book, so members can check them (closed results also say it in one line under the winner) #}
+    {% if promised_votes and not poll.is_canceled %}
+        {% include "core/partials/promised_votes.html" %}
     {% endif %}
 {% endblock content %}
 
@@ -735,7 +743,8 @@
             if (sortableEl) {
                 new Sortable(sortableEl, {
                     animation: 150,
-                    handle: '.cursor-move',
+                    forceFallback: true,
+                    handle: '.pg-drag-handle',
                     ghostClass: 'opacity-50',
                     onEnd: function () {
                         const items = sortableEl.querySelectorAll('[data-option-id]');
