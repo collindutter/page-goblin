@@ -305,6 +305,14 @@ class ClubWrapped:
         rated = [s for s in self.suggesters if s.average is not None]
         return max(rated, key=lambda s: (s.average or 0, s.books)) if rated else None
 
+    @property
+    def suggesters_by_average(self) -> list[WrappedSuggester]:
+        """Members whose picks the club read, best-rated picks first; unrated picks last."""
+        return sorted(
+            self.suggesters,
+            key=lambda s: (s.average is None, -(s.average or 0), -s.books, s.user.username.lower()),
+        )
+
     # --- presentation helpers -------------------------------------------------
 
     @property
