@@ -1,0 +1,29 @@
+{% with p=wrapped.club_personality %}
+<section class="pg-wrapped-slide pg-wrapped-theme-jade" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
+    <div class="pg-wr-cp-rays" aria-hidden="true"></div>
+    {% include "core/wrapped/_confetti.html" %}
+    <div class="pg-wrapped-slide-inner pg-wr-center">
+        <div class="pg-wr-col">
+        <p class="pg-wr-kicker pg-wr-reveal">Your club's personality</p>
+        <div class="pg-wr-cp-seal pg-wr-spin-in" style="--d: 1"><i class="fa-solid {{ p.icon }}" aria-hidden="true"></i></div>
+        <h2 class="pg-wr-cp-heading">
+            <span class="pg-wr-cp-club pg-wr-reveal" style="--d: 2">{{ p.club_name }} is</span>
+            <span class="pg-wr-cp-title pg-wr-slam" style="--d: 3">{% for word in p.title_words %}<span class="pg-wr-cp-word">{{ word }}{% if forloop.last %}.{% endif %}</span>{% if not forloop.last %} {% endif %}{% endfor %}</span>
+        </h2>
+        </div>
+        <div class="pg-wr-col">
+        <p class="pg-wr-body pg-wr-reveal" style="--d: 5">{{ p.line }}</p>
+        <div class="pg-wr-cp-stat pg-wr-pop" style="--d: 6">
+            <p class="pg-wr-cp-stat-value">{{ p.stat_value }}</p>
+            <p class="pg-wr-cp-stat-label">{{ p.stat_label }}</p>
+        </div>
+        {% if p.also %}
+            <p class="pg-wr-cp-also pg-wr-reveal" style="--d: 8">
+                <span class="pg-wr-cp-also-label">Also a bit of</span>
+                {% for trait in p.also %}<span class="pg-wr-cp-chip"><i class="fa-solid {{ trait.icon }}" aria-hidden="true"></i> {{ trait.name }}</span>{% endfor %}
+            </p>
+        {% endif %}
+        </div>
+    </div>
+</section>
+{% endwith %}

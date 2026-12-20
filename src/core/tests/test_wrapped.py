@@ -485,9 +485,11 @@ class TestClubLife:
             "divisive",
             "critics",
             "rivalry",
+            "persona",
             "you",
             "suggesters",
             "club_life",
+            "club_personality",
             "outro",
         ]
 
