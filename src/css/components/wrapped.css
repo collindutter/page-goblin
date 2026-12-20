@@ -189,6 +189,8 @@
   .pg-wr-callout { display: flex; gap: .9rem; align-items: center; padding: .9rem 1rem; border-radius: var(--radius-box); background: var(--wr-panel); }
   .pg-wr-callout-label { margin: 0; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
   .pg-wr-callout-value { margin: 0; font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
+  /* A quieter second line under the value, like "Tied with 2,951 pages each" */
+  .pg-wr-callout-note { margin: .15rem 0 0; font-size: .9rem; font-weight: 500; opacity: .75; }
 
   .pg-wr-cover-wrap { position: relative; margin-top: calc(var(--wr-cover-h) * .1); }
   /* Covers shrink with the screen's height; everything on a made-up cover scales with it */

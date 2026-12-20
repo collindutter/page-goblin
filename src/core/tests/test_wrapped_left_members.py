@@ -172,7 +172,7 @@ class TestAfterLeaving:
         assert leaver in [r.user for r in wrapped.readers]
 
     def test_page_turner_count_leaves_her_out(self, book_club, trio, leaver):
-        """A big tie counts only the members who are still here ("4 of you", not "5 of you")."""
+        """A big tie names only the members who are still here."""
         user, other_user, third_user = trio
         fourth = User.objects.create_user(username="fourth", email="fourth@example.com", password="x")
         book_club.add_member(user=fourth, added_by_user=user)
@@ -181,9 +181,9 @@ class TestAfterLeaving:
         for who in (user, other_user, third_user, fourth, leaver):
             _rate(book_club, book, who, 4)
 
-        assert _wrapped(book_club, user).page_turner_names == "5 of you"
+        assert _wrapped(book_club, user).page_turner_names == "You, fourth, Leona and 2 others"
         _leave(book_club, leaver)
-        assert _wrapped(book_club, user).page_turner_names == "4 of you"
+        assert _wrapped(book_club, user).page_turner_names == "You, fourth, Other and thirduser"
 
     def test_best_taste_leaves_her_out(self, book_club, leaver_year, leaver):
         """Best taste leaves her out."""
