@@ -14,7 +14,7 @@ from guardian.shortcuts import remove_perm
 from pydantic import ValidationError as CommandValidationError
 
 from core.meeting_commands import MeetingCommand
-from core.models import BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal
+from core.models import BookClub, BookClubMembership, Meeting, MeetingAvailability, MeetingProposal, MeetingRSVP
 
 pytestmark = pytest.mark.django_db
 
@@ -710,3 +710,65 @@ def test_manage_permission_required_even_with_admin_role(actor_scope, request_da
     with pytest.raises(PermissionDenied, match="role cannot manage"):
         Meeting.objects.execute_agent_change(actor_scope.book_club, actor_scope.user, command)
     assert not Meeting.objects.exists()
+
+
+def _rsvp(meeting, response) -> MeetingCommand:
+    return MeetingCommand.model_validate({"operation": "set_rsvp", "meeting_id": meeting.pk, "rsvp": response})
+
+
+def test_rsvp_sets_only_own_answer_and_shows_in_reads(actor_scope, upcoming_meeting, other_membership):
+    """set_rsvp replaces only the actor's answer; reads list everyone's answers by username."""
+    MeetingRSVP.objects.set_response(upcoming_meeting, other_membership.user, "maybe")
+    preview = Meeting.objects.preview_agent_change(
+        actor_scope.book_club, actor_scope.user, _rsvp(upcoming_meeting, "going")
+    )
+    assert "Only your own RSVP changes" in preview["summary"]
+    result = Meeting.objects.execute_agent_change(
+        actor_scope.book_club, actor_scope.user, _rsvp(upcoming_meeting, "going")
+    )
+    assert result["your_rsvp"] == "going"
+    Meeting.objects.execute_agent_change(actor_scope.book_club, actor_scope.user, _rsvp(upcoming_meeting, "not_going"))
+    assert MeetingRSVP.objects.get(user=actor_scope.user).response == "not_going"
+    assert MeetingRSVP.objects.get(user=other_membership.user).response == "maybe"
+    assert MeetingRSVP.objects.count() == 2
+    detail = Meeting.objects.inspect_for_agent(actor_scope.book_club, actor_scope.user, meeting_id=upcoming_meeting.pk)
+    assert detail["rsvps"] == {"going": [], "maybe": ["otheruser"], "not_going": ["testuser"]}
+    assert detail["your_rsvp"] == "not_going"
+    listing = Meeting.objects.inspect_for_agent(actor_scope.book_club, other_membership.user)
+    assert listing["meetings"][0]["your_rsvp"] == "maybe"
+    json.dumps(detail)
+    json.dumps(listing)
+
+
+def test_rsvp_changes_fingerprint(actor_scope, upcoming_meeting, other_membership):
+    """Another member's new answer changes the meeting's version."""
+    command = _rsvp(upcoming_meeting, "going")
+    before = Meeting.objects.preview_agent_change(actor_scope.book_club, actor_scope.user, command)["version"]
+    MeetingRSVP.objects.set_response(upcoming_meeting, other_membership.user, "going")
+    assert Meeting.objects.preview_agent_change(actor_scope.book_club, actor_scope.user, command)["version"] != before
+
+
+def test_regular_member_can_rsvp_but_not_manage(actor_scope, upcoming_meeting, other_membership, request_data):
+    """RSVP is open to every member, while meeting changes still need a manager."""
+    member = other_membership.user
+    with pytest.raises(PermissionDenied, match="role cannot manage"):
+        Meeting.objects.execute_agent_change(actor_scope.book_club, member, MeetingCommand(**request_data))
+    Meeting.objects.execute_agent_change(actor_scope.book_club, member, _rsvp(upcoming_meeting, "maybe"))
+    assert MeetingRSVP.objects.get().user == member
+
+
+def test_rsvp_rejects_past_foreign_and_bad_input(actor_scope, meeting, other_user):
+    """Past meetings, other clubs' meetings, missing answers and unknown answers are refused."""
+    with pytest.raises(ValidationError, match="already happened"):
+        Meeting.objects.execute_agent_change(actor_scope.book_club, actor_scope.user, _rsvp(meeting, "going"))
+    other_club = BookClub.objects.create_with_admin(name="Other club", admin_user=other_user)
+    Meeting.objects.filter(pk=meeting.pk).update(book_club=other_club, meeting_at=timezone.now() + timedelta(days=3))
+    with pytest.raises(ValidationError, match="not found in your club"):
+        Meeting.objects.execute_agent_change(actor_scope.book_club, actor_scope.user, _rsvp(meeting, "going"))
+    with pytest.raises(CommandValidationError):
+        MeetingCommand.model_validate({"operation": "set_rsvp", "meeting_id": meeting.pk})
+    with pytest.raises(CommandValidationError):
+        _rsvp(meeting, "definitely")
+    with pytest.raises(CommandValidationError):
+        MeetingCommand.model_validate({"operation": "set_rsvp", "meeting_id": meeting.pk, "rsvp": "going", "slots": []})
+    assert not MeetingRSVP.objects.exists()

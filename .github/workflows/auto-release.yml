@@ -1,0 +1,109 @@
+name: Auto Release
+
+# Releases a version as soon as its bump commit lands on main, so nobody has to push a
+# tag by hand. `mise run bump:<level>` makes that commit; pushing it to main is the
+# release trigger.
+#
+# Why the deploy runs here instead of on the tag: a tag pushed with GITHUB_TOKEN does not
+# start other workflows, so "Deploy to Production" would never see it. This workflow
+# creates the tag and then calls the deploy (and release notes) workflows directly.
+#
+# The manual way still works: push a vX.Y.Z tag and "Deploy to Production" runs on it.
+# The two paths cannot both deploy the same version, because the tag is the lock:
+#   - tag already on GitHub (you pushed it)  -> this workflow skips
+#   - this workflow created it first          -> your later push of the same tag is a
+#                                                no-op or is rejected, so no tag event
+# See docs/releasing.md.
+
+on:
+  push:
+    branches: [main]
+    paths: [pyproject.toml]
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # create the tag and the GitHub Release
+  packages: write # push the image to ghcr.io (Deploy to Production)
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Detect version change
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          read_version() {
+            python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["project"]["version"])'
+          }
+
+          new=$(read_version < pyproject.toml)
+
+          if ! git fetch --quiet --depth=1 origin "$BEFORE" 2>/dev/null; then
+            echo "::notice::Could not fetch the previous commit ($BEFORE), so cannot tell whether the version changed. Not releasing."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          old=$(git show FETCH_HEAD:pyproject.toml | read_version)
+
+          echo "Version before: $old, after: $new"
+          if [ "$old" = "$new" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! [[ "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version '$new' is not X.Y.Z, refusing to release it"
+            exit 1
+          fi
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "tag=v$new" >> "$GITHUB_OUTPUT"
+
+      - name: Create tag
+        id: tag
+        if: steps.version.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Creating the ref is atomic: if the tag already exists GitHub answers 422 and we
+          # leave the release to whoever made the tag (a manual push runs its own deploy).
+          if gh api "repos/$REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$SHA" > /dev/null 2> err.txt; then
+            echo "Created $TAG at $SHA"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          elif gh api "repos/$REPO/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            echo "::notice::$TAG already exists, so it was released by a tag push. Not deploying again."
+          else
+            cat err.txt
+            echo "::error::Could not create $TAG"
+            exit 1
+          fi
+
+  release-notes:
+    needs: [tag]
+    if: needs.tag.outputs.tag != ''
+    uses: ./.github/workflows/create-release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+
+  deploy:
+    needs: [tag]
+    if: needs.tag.outputs.tag != ''
+    uses: ./.github/workflows/deploy-prod.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    secrets: inherit

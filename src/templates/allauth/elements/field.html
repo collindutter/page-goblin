@@ -1,9 +1,9 @@
 {% load allauth %}
 {% if attrs.type == "checkbox" or attrs.type == "radio" %}
-    <label class="justify-start cursor-pointer label">
+    <label class="justify-start cursor-pointer pg-label">
         <input {% if attrs.required %}required{% endif %}
                name="{{ attrs.name }}"
-               class="{% if attrs.type == 'checkbox' %}checkbox{% else %}radio{% endif %}"
+               class="{% if attrs.type == 'checkbox' %}pg-checkbox{% else %}pg-radio{% endif %}"
                id="{{ attrs.id }}"
                {% if attrs.value is not None %}value="{{ attrs.value }}"{% endif %}
                {% if attrs.disabled %}disabled{% endif %}
@@ -11,13 +11,13 @@
         <span>{% slot label %}{% endslot %}</span>
     </label>
     {% if slots.help_text %}
-        <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
+        <p class="break-words pg-label">{% slot help_text %}{% endslot | safe %}</p>
     {% endif %}
 {% elif attrs.type == "textarea" %}
-    <label class="floating-label {% if attrs.errors %}validator{% endif %}">
+    <label class="pg-floating-label {% if attrs.errors %}pg-validator{% endif %}">
         <textarea {% if attrs.required %}required{% endif %}
                   {% if attrs.rows %}rows="{{ attrs.rows }}"{% endif %}
-                  class="w-full textarea"
+                  class="w-full pg-textarea"
                   name="{{ attrs.name }}"
                   {% if attrs.readonly %}readonly{% endif %}
                   id="{{ attrs.id }}"
@@ -28,7 +28,7 @@
         {% for error in attrs.errors %}<div class="text-sm text-error" role="alert">{{ error }}</div>{% endfor %}
     {% endif %}
     {% if slots.help_text %}
-        <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
+        <p class="break-words pg-label">{% slot help_text %}{% endslot | safe %}</p>
     {% endif %}
 {% elif attrs.type == "hidden" %}
     <input {% if attrs.required %}required{% endif %}
@@ -37,8 +37,8 @@
            {% if attrs.value is not None %}value="{{ attrs.value }}"{% endif %}
            type="hidden">
 {% elif attrs.type == "select" %}
-    <label class="floating-label {% if attrs.errors %}validator{% endif %}">
-        <select id="{{ attrs.id }}" name="{{ attrs.name }}" class="w-full select">
+    <label class="pg-floating-label {% if attrs.errors %}pg-validator{% endif %}">
+        <select id="{{ attrs.id }}" name="{{ attrs.name }}" class="w-full pg-select">
             {% for option in attrs.choices %}
                 <option {% if option.0 == attrs.value %}selected{% endif %}
                         value="{{ option.0 }}">{{ option.1 }}</option>
@@ -50,14 +50,14 @@
         {% for error in attrs.errors %}<div class="text-sm text-error" role="alert">{{ error }}</div>{% endfor %}
     {% endif %}
     {% if slots.help_text %}
-        <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
+        <p class="break-words pg-label">{% slot help_text %}{% endslot | safe %}</p>
     {% endif %}
 {% else %}
-    <label class="floating-label {% if attrs.errors %}validator{% endif %}">
+    <label class="pg-floating-label {% if attrs.errors %}pg-validator{% endif %}">
         <input {% if attrs.required %}required{% endif %}
                name="{{ attrs.name }}"
                {% if attrs.placeholder %}placeholder="{{ attrs.placeholder }}"{% endif %}
-               class="w-full input"
+               class="w-full pg-input"
                id="{{ attrs.id }}"
                {% if attrs.readonly %}readonly{% endif %}
                {% if attrs.disabled %}disabled{% endif %}
@@ -72,12 +72,12 @@
         {% for error in attrs.errors %}<div class="text-sm text-error" role="alert">{{ error }}</div>{% endfor %}
     {% endif %}
     {% if slots.help_text and attrs.type != "password" %}
-        <p class="break-words label">{% slot help_text %}{% endslot | safe %}</p>
+        <p class="break-words pg-label">{% slot help_text %}{% endslot | safe %}</p>
     {% elif attrs.name == "password" %}
         {% comment %} while checking for the `password` attr name may seem sketchy as a way to only display this on the login page, it's actually legit because other pages use `password1` {% endcomment %}
         <p class="text-right">
             <a href="{% url 'account_reset_password' %}"
-               class="text-sm link link-hover">Forgot password?</a>
+               class="text-sm pg-link pg-link-hover">Forgot password?</a>
         </p>
     {% endif %}
 {% endif %}

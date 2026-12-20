@@ -1,0 +1,19 @@
+/* flatpickr theme. Unlayered with a :root prefix so it beats the flatpickr CDN stylesheet, which loads after this file. */
+:root .flatpickr-calendar { background: var(--pg-surface); border: 1px solid var(--pg-line); border-radius: var(--radius-box); box-shadow: 0 12px 32px #0002; color: var(--pg-ink); font-family: var(--font-sans); }
+:root .flatpickr-calendar.arrowTop::before { border-bottom-color: var(--pg-line); }
+:root .flatpickr-calendar.arrowTop::after { border-bottom-color: var(--pg-surface); }
+:root .flatpickr-calendar.arrowBottom::before { border-top-color: var(--pg-line); }
+:root .flatpickr-calendar.arrowBottom::after { border-top-color: var(--pg-surface); }
+:root .flatpickr-months .flatpickr-month, :root .flatpickr-current-month .flatpickr-monthDropdown-months, :root .flatpickr-current-month input.cur-year { background: transparent; color: var(--pg-ink); fill: var(--pg-ink); }
+:root .flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month { background: var(--pg-surface); color: var(--pg-ink); }
+:root .flatpickr-months .flatpickr-prev-month, :root .flatpickr-months .flatpickr-next-month { color: var(--pg-ink); fill: var(--pg-ink); }
+:root .flatpickr-months .flatpickr-prev-month:hover svg, :root .flatpickr-months .flatpickr-next-month:hover svg { fill: var(--pg-primary); }
+:root span.flatpickr-weekday { color: var(--pg-muted); font-weight: 600; }
+:root .flatpickr-day { color: var(--pg-ink); border-radius: 999px; }
+:root .flatpickr-day:is(:hover, :focus), :root .flatpickr-day:is(.prevMonthDay, .nextMonthDay):is(:hover, :focus) { background: var(--pg-surface-muted); border-color: var(--pg-surface-muted); color: var(--pg-ink); }
+:root .flatpickr-day.today { border-color: var(--pg-primary); }
+:root .flatpickr-day.today:is(:hover, :focus) { background: var(--pg-surface-muted); border-color: var(--pg-primary); color: var(--pg-ink); }
+:root .flatpickr-day:is(.selected, .startRange, .endRange), :root .flatpickr-day:is(.selected, .startRange, .endRange):is(:hover, :focus, .inRange, .prevMonthDay, .nextMonthDay) { background: var(--pg-action-fill); border-color: var(--pg-action-fill); color: var(--pg-action-ink); font-weight: 600; }
+:root .flatpickr-day:is(.prevMonthDay, .nextMonthDay), :root .flatpickr-day:is(.flatpickr-disabled, .notAllowed), :root .flatpickr-day:is(.flatpickr-disabled, .notAllowed):hover { color: color-mix(in srgb, var(--pg-muted) 55%, transparent); }
+:root .flatpickr-day.flatpickr-disabled:hover { background: transparent; border-color: transparent; }
+:root .flatpickr-day:focus-visible { outline: 2px solid var(--pg-focus); outline-offset: 1px; }
