@@ -210,6 +210,20 @@ class TestThresholds:
 
         assert _king(book_club, user) is None
 
+    def test_needs_a_third_of_the_polls(self, book_club, club):
+        """Two wins of seven polls isn't enough; two of six is (a third)."""
+        user, other, third, _ = club
+        for winner in (0, 0, 3, 3, 3, 3):
+            _poll(book_club, user, {user: 0, other: 1, third: 2}, winner=winner, options=4)
+
+        king = _king(book_club, user)
+        assert king is not None
+        assert king.wins == 2
+
+        _poll(book_club, user, {user: 0, other: 1, third: 2}, winner=3, options=4)
+
+        assert _king(book_club, user) is None
+
     def test_club_without_polls_hides_the_slide(self, book_club, club):
         """Clubs where admins pick the books never see it."""
         wrapped = book_club.get_wrapped(YEAR, club[0])

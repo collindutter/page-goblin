@@ -20,8 +20,10 @@ if TYPE_CHECKING:
 
 # The club needs this many closed polls with ballots in the year before anyone is crowned.
 MIN_KINGMAKER_POLLS = 3
-# And the kingmaker's first choice has to have won at least this many of them.
+# And the kingmaker's first choice has to have won at least this many of them...
 MIN_KINGMAKER_WINS = 2
+# ...and at least this share of them, so "2 of 20" doesn't crown anyone.
+MIN_KINGMAKER_WIN_SHARE = 1 / 3
 # The row of one square per poll shows up to this many polls; past that it's left out.
 MAX_STRIP_POLLS = 24
 
@@ -107,7 +109,8 @@ def build_kingmaker(wrapped: ClubWrapped) -> WrappedKingmaker | None:
 
     Returns:
         None when the club held fewer than ``MIN_KINGMAKER_POLLS`` such polls, or no current
-        member's first choice won at least ``MIN_KINGMAKER_WINS`` of them.
+        member's first choice won at least ``MIN_KINGMAKER_WINS`` of them and at least
+        ``MIN_KINGMAKER_WIN_SHARE`` of them.
     """
     from core.models import BookClubPoll, BookClubPollVote, BookClubPollVoteOption, User  # noqa: PLC0415
 
@@ -147,7 +150,7 @@ def build_kingmaker(wrapped: ClubWrapped) -> WrappedKingmaker | None:
     users = User.objects.in_bulk(list(wins))
     eligible = {uid: count for uid, count in wins.items() if uid in users and wrapped.is_current_member(users[uid])}
     most = max(eligible.values(), default=0)
-    if most < MIN_KINGMAKER_WINS:
+    if most < MIN_KINGMAKER_WINS or most < len(polls) * MIN_KINGMAKER_WIN_SHARE:
         return None
     viewer = wrapped.viewer
     viewer_pk = viewer.pk if viewer is not None else None
