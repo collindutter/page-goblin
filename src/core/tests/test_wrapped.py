@@ -484,6 +484,7 @@ class TestClubLife:
             "least_favorite",
             "divisive",
             "critics",
+            "rivalry",
             "persona",
             "you",
             "suggesters",

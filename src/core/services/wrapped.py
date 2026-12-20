@@ -636,7 +636,9 @@ class ClubWrapped:
     @property
     def rivalry(self) -> object | None:
         """The two members who rated furthest apart, for the "rivalry of the year" slide."""
-        return None
+        from core.services.wrapped_rivalry import build_rivalry  # noqa: PLC0415
+
+        return build_rivalry(self)
 
     @property
     def kingmaker(self) -> object | None:
