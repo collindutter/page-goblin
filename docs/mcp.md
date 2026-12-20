@@ -1,109 +1,29 @@
-# MCP
-
-PageGoblin serves `/mcp` over Streamable HTTP using the official Python
-`mcp==2.0.0` SDK. Local and production deployments use the same ASGI application,
-authentication and tools. There is no stdio server or built-in agent.
-
-## Server configuration
-
-Set these environment variables in either environment:
-
-```dotenv
-MCP_BEARER_TOKEN=YOUR_RANDOM_TOKEN
-MCP_USERNAME=YOUR_USERNAME
-MCP_CLUB_ID=CLUB_UUID
-MCP_WRITES_ENABLED=True
-ALLOWED_HOSTS=localhost,127.0.0.1
-```
-
-Generate a token with `python -c 'import secrets; print(secrets.token_urlsafe(32))'`.
-Store it as a secret, not in source control. Empty or short tokens deny access.
-The token grants access only as the configured active club member; tools cannot
-choose another identity. Roles and resource ownership are rechecked on each
-call. A superuser flag does not bypass club roles.
-
-For production, set `ALLOWED_HOSTS` to explicit public hostnames such as
-`pagegoblin.club`, configure the production user/club, and use HTTPS.
-Wildcard-only host configuration does not enable MCP access. Use different
-tokens for local and production databases.
-
-Non-browser MCP clients omit `Origin`. Browser origins must be explicitly listed
-in `MCP_ALLOWED_ORIGINS`, for example `https://pagegoblin.club`. Cookies and query
-parameters cannot authenticate MCP requests.
-
-## Run
+# Connect Page Goblin to pi
 
 ```sh
-uv sync --all-groups --all-extras
-uv run python src/manage.py migrate
-cd src
-uv run granian --interface asgi --host 127.0.0.1 --port 8000 page_goblin.asgi:application
+pi mcp add pagegoblin --url https://pagegoblin.club/mcp
+pi mcp login pagegoblin
 ```
 
-Local Compose and mise development tasks use this ASGI entry point too.
-Production's Docker command uses the same application with lifespan enabled.
-Do not use Django's `runserver` or Granian's `asginl` interface for MCP:
-the SDK's HTTP session manager needs startup/shutdown events.
+Sign in with your Page Goblin account, choose a club, and review the permissions requested by pi. One authorization is for one club. In an open pi session, use `/reload` to pick up a changed configuration, then `/mcp` to see the connection. Ask “What book is my club reading?” to check the connection without changing anything.
 
-The website keeps its normal routes. MCP requires a bearer token even with
-`DEBUG=True`; deployment without MCP credentials leaves the endpoint closed.
-HTTP requests are stateless, so workers do not need sticky sessions.
+If you used the static token setup, remove the `Authorization` header from the `pagegoblin` entry in your pi `mcp.json`. Keep only the URL. A configured header tells pi not to start OAuth.
 
-Use an isolated database for testing. In worktrees, check whether
-`src/db.sqlite3` and `.venv` are symlinks before using their defaults.
+## Permissions
 
-## Client configuration
+`club:read` lets a client inspect the club, polls and meetings. `club:write` lets it act on your behalf, including voting, suggesting books and scheduling meetings. Neither scope grants a club role. Page Goblin checks membership, ownership and role permissions when a tool runs. A write does not trigger another consent screen. To withdraw access, open [Connected MCP clients](https://pagegoblin.club/accounts/mcp-clients/) in Page Goblin and choose **Revoke access**. This disconnects that client from all of your clubs without affecting other members.
 
-Point any HTTP MCP client at the running application:
+Mutation tools take a fresh `request_key` per intended change. Retrying with the same key and arguments returns the original result. Scheduling requires an IANA time zone and offset-aware instants.
 
-```json
-{
-  "mcpServers": {
-    "pagegoblin": {
-      "url": "http://localhost:8000/mcp",
-      "headers": {
-        "Authorization": "Bearer ${PAGEGOBLIN_MCP_TOKEN}"
-      }
-    }
-  }
-}
-```
+## Deployment
 
-Set `PAGEGOBLIN_MCP_TOKEN` in the client's environment to the server's token.
-Environment interpolation syntax depends on the client; Pi supports this form.
+Run with `DEBUG=False` and a private Django `SECRET_KEY` in production. It signs the consent request; the checked-in development key is rejected. Serve the ASGI application with lifespan support. The container entrypoint runs migrations; for a manual deploy, run `uv run python src/manage.py migrate` first. Configure:
 
-For production, change the URL to `https://pagegoblin.club/mcp` and use the
-production token. No command, Python installation, local database, or model
-credentials belong in the client configuration.
+- `MCP_PUBLIC_URL`: the public origin, not the endpoint path. In production use `https://pagegoblin.club` and include the hostname in `ALLOWED_HOSTS`. Issuer and resource metadata use this origin, not the request's Host header.
+- `MCP_PUBLIC_REGISTRATION`: defaults to `True`. This allows clients to register for browser login, not to access any club without consent. Registration attempts are limited to three per minute per transport peer. Behind a reverse proxy, users share that quota unless the proxy supplies a verified peer address.
+- `MCP_WRITES_ENABLED`: defaults to `False`. Set to `True` to allow mutation tools, subject to the user's grant and club permissions.
+- `MCP_ALLOWED_ORIGINS`: optional explicit browser origins. Non-browser clients omit `Origin`.
 
-## Tools
+Remove `MCP_BEARER_TOKEN`, `MCP_USERNAME` and `MCP_CLUB_ID` from the deployment. Clients authenticate as the person who approved access, not as a deployment-wide user.
 
-- `get_club_context`: current book and scoped club identity.
-- `inspect_polls`: polls, options, suggesters, own ballot and results.
-- `inspect_meetings`: meetings, proposals, availability, selectable books and calendar links.
-- `manage_poll`: directly create, edit, duplicate, nominate, edit/remove options,
-  select suggesters, open, close, cancel, finalize or cast your own vote.
-- `manage_meeting`: directly create/edit/delete meetings and proposals, record
-  your own availability or finalize a proposal.
-
-Each mutation is one ordinary tool call. No approval dialog, elicitation,
-confirmation token or required preview step. A harness may add its own policy.
-
-Use a fresh `request_key` for each intended change. Retrying the same key and
-arguments returns the committed result without repeating the mutation. Reusing
-a key with different arguments is rejected. Failed operations roll back without
-reserving the key.
-
-Scheduling requires explicit IANA zones and offset-aware instants. Ambiguous or
-nonexistent proposal slots around DST are rejected. Legacy proposals with no
-stored timezone use the application timezone.
-
-## Shared domain
-
-Pydantic commands in `core/poll_commands.py` and `core/meeting_commands.py`
-define inputs. Business rules live on `BookClubPoll.objects` and
-`Meeting.objects`, implemented by their manager mixins. `ManagementAction`
-stores atomic execution receipts. MCP tools only bind identity and delegate.
-
-Poll/proposal deadline transitions and reminders use the application's scheduler,
-not the MCP transport. Existing push notifications run after successful commits.
+For local development, use `http://localhost:8000` as the origin and `http://localhost:8000/mcp` as the pi URL. Run the Compose stack or `uv run granian --interface asgi --host 127.0.0.1 --port 8000 page_goblin.asgi:application` from `src/`. Django's `runserver` does not run the MCP session manager.

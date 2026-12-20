@@ -5,6 +5,18 @@ on:
     tags:
       - '*'
   workflow_dispatch:
+  # Called by auto-release.yml when a version bump lands on main. A tag pushed with
+  # GITHUB_TOKEN does not trigger this workflow, so the caller passes the tag instead.
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag being deployed (e.g. v1.2.3)
+        required: true
+        type: string
+
+env:
+  # The tag on a tag push; the caller's tag when called from auto-release.yml.
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   checks:
@@ -13,6 +25,11 @@ jobs:
   deploy-prod:
     needs: [checks]
     runs-on: ubuntu-latest
+    # One production deploy at a time, whichever path started it. Never cancel one
+    # mid-flight: a half-finished Dokploy rollout is worse than a queued one.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
 
     steps:
       - name: Checkout repository
@@ -31,8 +48,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=${{ env.RELEASE_TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE_TAG }}
             type=sha
             type=raw,value=latest
 
@@ -60,7 +77,7 @@ jobs:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           APP_ID: ${{ secrets.DOKPLOY_APP_ID }}
-          DESCRIPTION: "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"
+          DESCRIPTION: "Production release: ${{ env.RELEASE_TAG }} @ ${{ github.sha }}"
         run: |
           set -euo pipefail
           body=$(mktemp)
@@ -91,7 +108,7 @@ jobs:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           APP_ID: ${{ secrets.DOKPLOY_WORKER_APP_ID }}
-          DESCRIPTION: "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"
+          DESCRIPTION: "Production release: ${{ env.RELEASE_TAG }} @ ${{ github.sha }}"
         run: |
           set -euo pipefail
           body=$(mktemp)
@@ -122,7 +139,7 @@ jobs:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           APP_ID: ${{ secrets.DOKPLOY_SCHEDULER_APP_ID }}
-          DESCRIPTION: "Production release: ${{ github.ref_name }} @ ${{ github.sha }}"
+          DESCRIPTION: "Production release: ${{ env.RELEASE_TAG }} @ ${{ github.sha }}"
         run: |
           set -euo pipefail
           body=$(mktemp)
@@ -210,7 +227,7 @@ jobs:
         run: |
           echo "## Production Deployment Complete" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Version:** ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Version:** ${{ env.RELEASE_TAG }}" >> $GITHUB_STEP_SUMMARY
           echo "**Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
           echo "**Deployed by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY

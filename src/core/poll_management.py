@@ -52,6 +52,10 @@ class PollManagementMixin:
             and membership.can_manage_polls
         )
 
+    def _notes_allowed(self, club: domain.BookClub) -> bool:
+        config = club.get_configuration()
+        return bool(config and config.allow_suggestion_notes)
+
     def _context(
         self, book_club: domain.BookClub, actor: domain.User, poll_id: uuid.UUID | None, *, lock: bool = False
     ) -> _Context:
@@ -157,6 +161,9 @@ class PollManagementMixin:
             forms = self._forms()
             form_type = forms.PollOptionEditForm if command.operation == "edit_option" else forms.PollOptionForm
             self._valid(form_type(command.book.model_dump()))
+            if command.book.note and not self._notes_allowed(context.club):
+                msg = "This club doesn't allow suggestion notes."
+                raise ValidationError(msg)
 
     def _validate_selection(self, context: _Context, command: PollCommand, poll: domain.BookClubPoll) -> None:
         self._draft(poll)
@@ -184,7 +191,13 @@ class PollManagementMixin:
             raise ValidationError(msg)
         allowed, reason = context.club.can_user_vote(context.actor)
         if not allowed:
-            raise PermissionDenied(reason)
+            # A member held back only by "rate the current book" can vote by promising to finish it
+            if not context.club.can_user_vote_with_promise(context.actor):
+                raise PermissionDenied(reason)
+            if not command.promise_to_finish:
+                title = context.club.current_book.title if context.club.current_book else "the current book"
+                msg = f"{reason} To vote now, promise to finish '{title}' by setting promise_to_finish to true."
+                raise PermissionDenied(msg)
         if poll.voting_type == domain.BookClubPoll.VotingType.STANDARD:
             if len(command.ballot) != 1:
                 msg = "Standard ballots require exactly one option."
@@ -199,6 +212,10 @@ class PollManagementMixin:
         form = self._forms().VoteForm(data, poll=poll, user=context.actor)
         self._valid(form)
         return form
+
+    def _needs_promise(self, context: _Context, command: PollCommand) -> bool:
+        """Whether this vote makes a promise to finish the current book: asked for, and needed to vote."""
+        return command.promise_to_finish and context.club.can_user_vote_with_promise(context.actor)
 
     def _validate_lifecycle(self, context: _Context, command: PollCommand, poll: domain.BookClubPoll) -> None:
         if command.operation == "open":
@@ -315,6 +332,7 @@ class PollManagementMixin:
                     "book__cover_id",
                     "book__page_count",
                     "book__first_publish_year",
+                    "note",
                 )
             )
             if poll
@@ -332,7 +350,9 @@ class PollManagementMixin:
         return hashlib.sha256(self._json(state).encode()).hexdigest()
 
     def _describe_fields(self, context: _Context, command: PollCommand) -> str:
-        fields = command.model_dump(mode="json", exclude_unset=True, exclude={"operation", "poll_id", "option_id"})
+        fields = command.model_dump(
+            mode="json", exclude_unset=True, exclude={"operation", "poll_id", "option_id", "promise_to_finish"}
+        )
         labels = {
             "title": "Title",
             "voting_type": "Voting",
@@ -367,6 +387,11 @@ class PollManagementMixin:
             summary += f" Affects '{option.book.title}' by {option.book.author}; shared book metadata is preserved."
         if command.operation == "vote":
             summary += " Cast or replace only your own ballot, in the displayed rank order."
+            if self._needs_promise(context, command) and context.club.current_book:
+                summary += (
+                    f" You promise to finish '{context.club.current_book.title}'; the club sees that your vote"
+                    " rests on this promise."
+                )
         if command.operation == "create":
             summary += " Eligible members may be notified of the suggestion window after commit."
         if command.operation == "duplicate":
@@ -418,6 +443,7 @@ class PollManagementMixin:
             book=replacement,
             added_by_user=user,
             option_index=last.option_index + 1 if last else 1,
+            note=(data["note"] or "").strip() if self._notes_allowed(poll.book_club) else "",
         )
 
     def _execute_settings(self, context: _Context, command: PollCommand) -> domain.BookClubPoll:
@@ -472,8 +498,13 @@ class PollManagementMixin:
             return {"removed_option_id": str(command.option_id)}
         if command.book:
             data = self._valid(self._forms().PollOptionEditForm(command.book.model_dump())).cleaned_data
-            option.book = domain.Book.objects.create(**data)
-            option.save(update_fields=["book"])
+            option.book = domain.Book.objects.create(title=data["title"], author=data["author"], url=data["url"])
+            update_fields = ["book"]
+            # Leaving the note out keeps it; notes only change while the club allows them (same as the web form)
+            if command.book.note is not None and self._notes_allowed(context.club):
+                option.note = (data["note"] or "").strip()
+                update_fields.append("note")
+            option.save(update_fields=update_fields)
         return {"option_id": str(option.pk), "book_id": str(option.book_id)}
 
     def _execute_existing(
@@ -483,10 +514,13 @@ class PollManagementMixin:
         if command.operation in {"add_option", "edit_option", "remove_option"}:
             return self._execute_option(context, command, poll)
         if command.operation == "vote":
-            vote = domain.BookClubPollVote.objects.create_vote(
-                poll, user, self._vote_form(context, command, poll).get_option_ranks()
-            )
-            return {"vote_id": str(vote.pk)}
+            form = self._vote_form(context, command, poll)
+            # Save the promise first so the vote is marked as resting on it
+            promised = self._needs_promise(context, command)
+            if promised:
+                context.club.promise_to_finish_current_book(user)
+            vote = domain.BookClubPollVote.objects.create_vote(poll, user, form.get_option_ranks())
+            return {"vote_id": str(vote.pk), "promised_to_finish": promised}
         if command.operation == "select_suggesters":
             selected = [member for member in self._eligible(context.club) if member.pk in command.member_ids]
             poll.selected_suggestors.set(selected)
@@ -533,6 +567,7 @@ class PollManagementMixin:
         return {"summary": summary, "poll_id": str(poll.pk), **result}
 
     def _poll_detail(self, context: _Context, poll: domain.BookClubPoll) -> dict[str, object]:
+        notes_allowed = self._notes_allowed(context.club)
         options = [
             {
                 "id": str(option.pk),
@@ -541,6 +576,8 @@ class PollManagementMixin:
                 "title": option.book.title,
                 "author": option.book.author,
                 "url": option.book.url,
+                # Hidden notes stay hidden, as on the ballot when the club turns notes off
+                "note": option.note if notes_allowed else "",
                 "added_by_user_id": option.added_by_user_id,
                 "total_votes": option.get_total_votes(),
                 "first_choice_votes": option.vote_options.filter(rank=1).count(),
@@ -570,6 +607,7 @@ class PollManagementMixin:
             "your_ballot": [str(option.pk) for option in own_vote.get_ranked_options()] if own_vote else [],
             "selected_member_ids": list(poll.selected_suggestors.order_by("pk").values_list("pk", flat=True)),
             "suggestions_per_member": poll.get_suggestions_per_member(),
+            "suggestion_notes_allowed": notes_allowed,
             "winner_option_id": str(winner.pk) if winner else None,
             "finalized": finalized is not None,
             "result_note": "Recorded winner" if finalized else "Provisional canonical result; RCV ties may vary.",
@@ -611,4 +649,5 @@ class PollManagementMixin:
             if self._can_manage(context)
             else [],
             "can_manage_polls": self._can_manage(context),
+            "can_vote_by_promising": club.can_user_vote_with_promise(context.actor),
         }

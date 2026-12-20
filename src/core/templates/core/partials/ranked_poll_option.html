@@ -1,0 +1,16 @@
+<li class="pg-list-row" data-option-id="{{ option.id }}">
+    <div class="flex gap-3 items-center pg-list-col-grow">
+        <span class="pg-badge pg-badge-primary" data-text="$optionOrder.indexOf('{{ option.id }}') + 1">{{ forloop.counter }}</span>
+        <c-book-cover :book="option.book" size="small" />
+        <div class="flex-1 min-w-0">
+            <h3 class="heading-item">{{ option.book.title }}</h3>
+            {% if option.book.author %}<p class="text-sm text-muted">by {{ option.book.author }}</p>{% endif %}
+            {% if option.book.url %}<a href="{{ option.book.url }}" target="_blank" rel="noopener noreferrer" class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>{% endif %}
+            {% include "core/partials/poll_option_note.html" %}
+        </div>
+        <button type="button" class="pg-drag-handle" aria-label="Reorder {{ option.book.title }}" aria-describedby="ballot-help"
+                data-attr:aria-label="'Reorder {{ option.book.title|escapejs }}, position ' + ($optionOrder.indexOf('{{ option.id }}') + 1)">
+            <i class="fa-solid fa-grip-lines fa-lg" aria-hidden="true"></i>
+        </button>
+    </div>
+</li>

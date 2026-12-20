@@ -1,0 +1,106 @@
+<div class="pg-section-stack pg-choose-screen">
+    {# Active Book Polls Section #}
+    <div class="pg-section-row">
+        <div class="pg-screen-section-heading"><h2 class="heading-subsection">Active Book Polls</h2></div>
+        <div class="flex gap-2">
+            <a href="{% url 'poll_list' book_club.id %}"
+               class="pg-btn pg-btn-outline pg-btn-sm"
+               title="View Poll History"
+               aria-label="View Poll History">
+                <i class="fa-solid fa-clock fa-lg"></i>
+            </a>
+            {% if can_manage_polls %}
+                <a href="{% url 'poll_create' book_club.id %}"
+                   class="pg-btn pg-btn-outline pg-btn-sm">Create Poll</a>
+            {% endif %}
+        </div>
+    </div>
+    {# Recently Closed Poll - View Results #}
+    {% if most_recent_closed_poll %}
+        <div class="shadow pg-card pg-card-border bg-base-100 border-info">
+            <div class="pg-card-body">
+                <div class="flex gap-4 justify-between items-center">
+                    <div>
+                        <h3 class="heading-card">{{ most_recent_closed_poll.title|default:"Book Poll" }}</h3>
+                        <p class="text-sm text-info">Results available</p>
+                    </div>
+                    <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}?from=books"
+                       class="pg-btn pg-btn-outline pg-btn-sm">View Results</a>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+    {% if active_polls %}
+        {% for poll in active_polls %}
+            <div class="shadow pg-card pg-card-border bg-base-100">
+                <div class="pg-card-body">
+                    <div class="grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                            <div class="text-xs opacity-70">Voting Type</div>
+                            <div class="font-medium">{{ poll.get_voting_type_display }}</div>
+                        </div>
+                        <div>
+                            <div class="text-xs opacity-70">Number of Books</div>
+                            <div class="font-medium">{{ poll.options.all|length }}</div>
+                        </div>
+                    </div>
+                    {% if poll.is_accepting_suggestions %}
+                        <div>
+                            <div class="text-xs opacity-70">Suggestions Close</div>
+                            <div class="text-sm font-medium">{{ poll.poll_opens_at|date:"M d, Y g:i A" }}</div>
+                        </div>
+                        <div>
+                            <div class="text-xs opacity-70">Book Poll Closes</div>
+                            <div class="text-sm font-medium">{{ poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
+                        </div>
+                    {% else %}
+                        <div>
+                            <div class="text-xs opacity-70">Book Poll Closes</div>
+                            <div class="text-sm font-medium">{{ poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
+                        </div>
+                    {% endif %}
+                    {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggesterType.PICK_X %}
+                        <div>
+                            <div class="text-xs opacity-70">Selected Suggesters</div>
+                            {% with selected=poll.selected_suggestors.all %}
+                                {% if selected %}
+                                    <div class="flex flex-wrap gap-1">
+                                        {% for suggester in selected %}<c-user-link :user="suggester" from_page="books" :club_id="book_club.id" class="pg-badge pg-badge-xs" />{% endfor %}
+                                    </div>
+                                {% else %}
+                                    <div class="text-sm font-medium text-warning">Not yet selected</div>
+                                {% endif %}
+                            {% endwith %}
+                        </div>
+                    {% endif %}
+                    <div class="justify-end pg-card-actions">
+                        {% if poll.is_accepting_suggestions %}
+                            {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggesterType.PICK_X and not poll.selected_suggestors.exists and can_manage_polls %}
+                                <a href="{% url 'poll_select_suggesters' book_club.id poll.id %}"
+                                   class="pg-btn pg-btn-primary pg-btn-sm">Pick Suggesters</a>
+                            {% else %}
+                                <a href="{% url 'poll_detail' book_club.id poll.id %}"
+                                   class="pg-btn pg-btn-primary pg-btn-sm">Suggest Books</a>
+                            {% endif %}
+                        {% else %}
+                            {% if poll.user_has_voted %}
+                                <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
+                                   class="pg-btn pg-btn-outline pg-btn-sm">View Poll</a>
+                            {% else %}
+                                <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
+                                   class="pg-btn pg-btn-primary pg-btn-sm">Vote Now</a>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <div class="shadow pg-card pg-card-border bg-base-100">
+            <div class="pg-card-body">
+                <h3 class="heading-card">No active polls</h3>
+                <p>No book polls are currently open</p>
+            </div>
+        </div>
+    {% endif %}
+</div>
