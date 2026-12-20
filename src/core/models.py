@@ -36,6 +36,7 @@ from core.notifications import NotificationType, notify_book_club, notify_user
 from core.notifications.models import SentReminderRecord
 from core.poll_management import PollManagementMixin
 from core.recommendation_management import RecommendationManagementMixin
+from core.services.club_activity import recent_member_activity
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
 from core.services.wrapped import ClubWrapped, build_club_wrapped
 from core.stickers import FIRST_RATING, STICKER_CHOICES, STREAK_TIERS, StickerDefinition, get_sticker, streak_slug
@@ -1432,12 +1433,8 @@ class BookClub(TimestampedModel):
         available_books = self.get_available_books_for_override() if can_set_current_book else []
 
         # Get recent activities for this book club
-        recent_activities = (
-            Action.objects.filter(action_object_object_id=str(self.id))
-            .select_related("actor_content_type", "target_content_type", "action_object_content_type")
-            .prefetch_related("actor", "target", "action_object")
-            .order_by("-timestamp")[:MAX_RECENT_ACTIVITIES]
-        )
+        # Only member moments, with repeats merged; the full log is on the activity page
+        recent_activities = recent_member_activity(self, MAX_RECENT_ACTIVITIES)
 
         # Get rotation data if enabled
         active_rotation = None
@@ -5907,6 +5904,19 @@ class Meeting(models.Model):
     def __str__(self) -> str:
         """Return string representation."""
         return f"{self.book_club.name} - {self.book.title} on {self.meeting_at}"
+
+    def log_scheduled(self, scheduled_by: User) -> None:
+        """Add "<member> scheduled a meeting for <book>" to the club feed.
+
+        Args:
+            scheduled_by: The member who scheduled the meeting.
+        """
+        action.send(
+            scheduled_by,
+            verb="scheduled a meeting for",
+            target=self.book,
+            action_object=self.book_club,
+        )
 
     def generate_ics(self) -> str:
         """Generate ICS calendar file content for this meeting.

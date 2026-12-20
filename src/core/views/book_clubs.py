@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 from datetime import timedelta
 
 from actstream import action
-from actstream.models import Action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -63,6 +62,7 @@ from core.models import (
     MeetingProposal,
     User,
 )
+from core.services.club_activity import club_actions
 from core.services.wrapped import default_wrapped_year, is_wrapped_season, is_wrapped_visible
 from core.services.wrapped_share import CARD_KINDS, render_card
 from core.utils import process_profile_image
@@ -2111,6 +2111,8 @@ def get_visible_page_numbers(current_page: int, total_pages: int) -> list[int | 
 def activity_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
     """Render the full activity list page with numbered pagination.
 
+    Admins see the full log, housekeeping included. Everyone else sees the member moments.
+
     GET: Returns full page with paginated activities.
          Accepts ?page=N query param for page navigation.
          When fetched via Datastar, returns partial HTML fragment for merging.
@@ -2118,12 +2120,8 @@ def activity_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResp
     book_club = get_object_or_404(BookClub, id=book_club_id)
     page_number = request.GET.get("page", 1)
 
-    activities_qs = (
-        Action.objects.filter(action_object_object_id=str(book_club.id))
-        .select_related("actor_content_type", "target_content_type", "action_object_content_type")
-        .prefetch_related("actor", "target", "action_object")
-        .order_by("-timestamp")
-    )
+    show_full_log = book_club.is_admin(request.user)  # type: ignore[arg-type]
+    activities_qs = club_actions(book_club, members_only=not show_full_log)
 
     paginator = Paginator(activities_qs, ACTIVITIES_PER_PAGE)
     page_obj = paginator.get_page(page_number)
@@ -2134,6 +2132,7 @@ def activity_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResp
         "activities": page_obj.object_list,
         "page_obj": page_obj,
         "page_numbers": page_numbers,
+        "show_full_log": show_full_log,
     }
 
     if request.headers.get("datastar-request"):
