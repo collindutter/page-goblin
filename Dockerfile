@@ -9,7 +9,7 @@ RUN groupadd --system --gid 1000 appgroup \
 # server (core/services/wrapped_share.py). Only bold sans is used, so the other faces go.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends fonts-noto-cjk && \
-    find /usr/share/fonts -name 'NotoSerifCJK*' -delete && \
+    find /usr/share/fonts \( -name 'NotoSerifCJK*' -o -name 'NotoSansMonoCJK*' \) -delete && \
     if [ -e /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc ]; then \
     rm -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc; fi && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
