@@ -5,18 +5,22 @@
         <div class="pg-wr-col">
         <p class="pg-wr-kicker pg-wr-reveal">Your {{ wrapped.year }}</p>
         <div class="pg-wr-tiles">
-            <div class="pg-wr-tile pg-wr-pop" style="--d: 1">
-                <p class="pg-wr-tile-value">{% include "core/wrapped/_count.html" with value=you.books_read %}</p>
-                <p class="pg-wr-tile-label">book{{ you.books_read|pluralize }} read</p>
-            </div>
-            <div class="pg-wr-tile pg-wr-pop" style="--d: 2">
-                <p class="pg-wr-tile-value">{% include "core/wrapped/_count.html" with value=you.pages_read %}</p>
-                <p class="pg-wr-tile-label">pages</p>
-            </div>
+            {% if you.books_read %}
+                <div class="pg-wr-tile pg-wr-pop" style="--d: 1">
+                    <p class="pg-wr-tile-value">{% include "core/wrapped/_count.html" with value=you.books_read %}</p>
+                    <p class="pg-wr-tile-label">book{{ you.books_read|pluralize }} read</p>
+                </div>
+            {% endif %}
+            {% if you.pages_read %}
+                <div class="pg-wr-tile pg-wr-pop" style="--d: 2">
+                    <p class="pg-wr-tile-value">{% include "core/wrapped/_count.html" with value=you.pages_read %}</p>
+                    <p class="pg-wr-tile-label">pages</p>
+                </div>
+            {% endif %}
             {% if you.average is not None %}
                 <div class="pg-wr-tile pg-wr-pop" style="--d: 3">
                     <p class="pg-wr-tile-value">{{ you.average|floatformat:1 }}</p>
-                    <p class="pg-wr-tile-label">your average</p>
+                    <p class="pg-wr-tile-label">your average (of {{ wrapped.rating_max }})</p>
                 </div>
             {% endif %}
             {% if you.first_to_rate %}

@@ -1,7 +1,8 @@
 """Tests for PageGoblin Wrapped, the club's year in review (#288)."""
 
 import io
-from datetime import date, datetime, timedelta
+import itertools
+from datetime import UTC, date, datetime, timedelta
 from http import HTTPStatus
 from typing import TYPE_CHECKING
 from unittest.mock import patch
@@ -1116,3 +1117,604 @@ class TestCrowdedListsAndFit:
         content = response.content.decode()
         assert "Tap or swipe to start" in content
         assert "Click or press → to start" in content
+
+
+# ============================================================================
+# Fairer awards when ratings tie or barely differ (#730)
+# ============================================================================
+
+
+class TestFairerAwards:
+    """Awards only go out for real differences, ties name everyone, and one year for the whole club."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    @staticmethod
+    def _page(client, book_club, user, year: int = YEAR) -> str:
+        client.force_login(user)
+        url = reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": year})
+        return client.get(url).content.decode()
+
+    @staticmethod
+    def _rate_all(book_club, book, members, values) -> None:
+        for member, value in zip(members, values, strict=True):
+            _rate(book_club, book, member, value)
+
+    # --- favorite, least favorite, most divisive -------------------------------
+
+    def test_tie_for_favorite_means_no_least_favorite(self, book_club, trio):
+        """Two books with the same average: one favorite, and no "lowest-rated" slide for the other."""
+        user, other_user, third_user = trio
+        x, y = _book("Book X"), _book("Book Y")
+        _finish(book_club, x, user, finished=_at(3))
+        _finish(book_club, y, user, finished=_at(5))
+        self._rate_all(book_club, x, trio, (4.0, 4.0, 4.0))
+        self._rate_all(book_club, y, (user, other_user), (4.0, 4.0))
+
+        wrapped = book_club.get_wrapped(YEAR, third_user)
+
+        assert wrapped.favorite_book.book == x
+        assert wrapped.least_favorite_book is None
+        assert "favorite" in wrapped.slides
+        assert "least_favorite" not in wrapped.slides
+
+    def test_least_favorite_comes_from_the_other_books(self, book_club, trio):
+        """With a tie at the top, the least favorite is the lower book, never the favorite."""
+        user, _, _ = trio
+        top_a, top_b, low = _book("Top A"), _book("Top B"), _book("Low")
+        for book, value in ((top_a, 4.0), (top_b, 4.0), (low, 3.0)):
+            _finish(book_club, book, user)
+            self._rate_all(book_club, book, trio, (value, value, value))
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.favorite_book.book in {top_a, top_b}
+        assert wrapped.least_favorite_book.book == low
+
+    def test_single_rated_book_has_no_least_favorite(self, book_club, trio):
+        """One rated book is the favorite and nothing else."""
+        user, other_user, _ = trio
+        only = _book("Only")
+        _finish(book_club, only, user)
+        self._rate_all(book_club, only, (user, other_user), (2.0, 5.0))
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.favorite_book.book == only
+        assert wrapped.least_favorite_book is None
+
+    @pytest.mark.parametrize(
+        ("low", "high", "divisive"),
+        [(4.5, 5.0, False), (3.6, 5.0, False), (3.5, 5.0, True), (1.0, 5.0, True)],
+    )
+    def test_divisive_needs_a_real_gap_on_five_stars(self, book_club, trio, low, high, divisive):
+        """Most divisive needs at least 1.5 stars between the highest and lowest rating."""
+        user, other_user, _ = trio
+        book = _book("Maybe split")
+        _finish(book_club, book, user)
+        self._rate_all(book_club, book, (user, other_user), (low, high))
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert (wrapped.most_divisive_book is not None) is divisive
+        assert ("divisive" in wrapped.slides) is divisive
+
+    @pytest.mark.parametrize(("low", "divisive"), [(7.5, False), (7.0, True)])
+    def test_divisive_gap_scales_with_ten_point_clubs(self, book_club, trio, book_club_config, low, divisive):
+        """On a 10-point scale the gap is 3 points."""
+        user, other_user, _ = trio
+        book_club_config.rating_scale_type = BookClubConfiguration.RatingScaleType.TEN_POINT
+        book_club_config.save()
+        book_club.refresh_from_db()
+        book = _book("Ten split")
+        _finish(book_club, book, user)
+        _rate(book_club, book, user, low, scale=TEN)
+        _rate(book_club, book, other_user, 10.0, scale=TEN)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert (wrapped.most_divisive_book is not None) is divisive
+
+    def test_divisive_prefers_a_book_without_another_award(self, book_club, trio):
+        """When the favorite is also the most split, a different split book gets the divisive slide."""
+        user, _, _ = trio
+        loved, meh, split = _book("Loved"), _book("Meh"), _book("Split")
+        for book in (loved, meh, split):
+            _finish(book_club, book, user)
+        self._rate_all(book_club, loved, trio, (5.0, 5.0, 2.5))  # widest spread, but the favorite
+        self._rate_all(book_club, meh, trio, (2.0, 2.0, 2.0))
+        self._rate_all(book_club, split, trio, (4.0, 2.5, 3.0))  # 1.5 apart: still a real split
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.favorite_book.book == loved
+        assert wrapped.least_favorite_book.book == meh
+        assert wrapped.most_divisive_book.book == split
+
+    def test_divisive_can_still_be_the_favorite_when_nothing_else_qualifies(self, book_club, trio):
+        """If only the favorite was split, it still gets the divisive slide."""
+        user, _, _ = trio
+        loved, meh = _book("Loved"), _book("Meh")
+        for book in (loved, meh):
+            _finish(book_club, book, user)
+        self._rate_all(book_club, loved, trio, (5.0, 5.0, 2.5))
+        self._rate_all(book_club, meh, trio, (2.0, 2.0, 2.5))
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.most_divisive_book.book == loved
+
+    # --- critics ---------------------------------------------------------------
+
+    def test_nobody_crowned_when_everyone_is_right_on_the_pulse(self, client, book_club, trio):
+        """Tiny gaps don't make a toughest critic or a biggest fan."""
+        user, other_user, third_user = trio
+        for i in range(2):
+            book = _book(f"Agreed {i}")
+            _finish(book_club, book, user)
+            self._rate_all(book_club, book, trio, (4.0, 4.0, 4.1))
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        content = self._page(client, book_club, user)
+
+        assert {c.title for c in wrapped.critics} == {CRITIC_STEADY}
+        assert wrapped.harshest_critic is None
+        assert wrapped.biggest_fan is None
+        assert "Nobody. You're a remarkably agreeable bunch." in content
+        assert "biggest fan?" not in content
+        headline = content.split("Who's the toughest critic?")[1].split("</h2>")[0]
+        assert other_user.first_name not in headline
+        assert third_user.username not in headline
+
+    def test_two_member_club_with_a_small_gap_crowns_nobody(self, book_club, user, other_user, other_membership):
+        """In a two-member club every gap mirrors, so a small one used to crown both people."""
+        BookClubConfiguration.objects.get_or_create(book_club=book_club)
+        for i in range(2):
+            book = _book(f"Pair {i}")
+            _finish(book_club, book, user)
+            self._rate_all(book_club, book, (user, other_user), (4.0, 4.2))
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert len(wrapped.critics) == 2
+        assert wrapped.harshest_critic is None
+        assert wrapped.biggest_fan is None
+
+    def test_fan_without_a_tough_critic(self, client, book_club, trio):
+        """A real Hype Goblin is named even when nobody is a Tough Critic, and the copy reads right."""
+        user, other_user, third_user = trio
+        fourth = User.objects.create_user(username="fourthuser", password="testpass123")
+        book_club.add_member(user=fourth, added_by_user=user)
+        other_user.first_name = "Chelsea"
+        other_user.save()
+        members = (user, third_user, fourth, other_user)
+        for i in range(2):
+            book = _book(f"Hyped {i}")
+            _finish(book_club, book, user)
+            self._rate_all(book_club, book, members, (4.0, 4.0, 4.0, 4.6))
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        content = self._page(client, book_club, user)
+
+        assert wrapped.harshest_critic is None
+        assert wrapped.biggest_fan.user == other_user
+        assert "Nobody, really." in content
+        assert "But the biggest fan? <strong>Chelsea</strong>" in content
+
+    def test_tough_critic_and_fan_both_named(self, client, book_club, trio):
+        """Real titles on both ends keep the original copy."""
+        user, other_user, third_user = trio
+        other_user.first_name = "Chelsea"
+        other_user.save()
+        for i in range(2):
+            book = _book(f"Mixed {i}")
+            _finish(book_club, book, user)
+            self._rate_all(book_club, book, (user, other_user, third_user), (2.0, 5.0, 3.5))
+
+        wrapped = book_club.get_wrapped(YEAR, third_user)
+        content = self._page(client, book_club, user)
+
+        assert wrapped.harshest_critic.user == user
+        assert wrapped.biggest_fan.user == other_user
+        assert "It's you." in content
+        assert "And the biggest fan? <strong>Chelsea</strong>" in content
+
+    # --- page-turner -----------------------------------------------------------
+
+    def test_page_turner_skips_a_progress_only_reader(self, book_club, trio):
+        """The callout stays when the most pages belong to someone who never rated."""
+        user, other_user, third_user = trio
+        other_user.first_name = "Chelsea"
+        other_user.save()
+        huge, small = _book("Huge", 1000), _book("Small", 100)
+        _finish(book_club, huge, user, finished=_at(3))
+        _finish(book_club, small, user, finished=_at(4))
+        _rate(book_club, huge, third_user, None, progress=90)  # 900 pages, never rated
+        _rate(book_club, small, user, 4.0)
+        _rate(book_club, small, other_user, 4.0)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.readers[0].user == third_user
+        assert [r.user for r in wrapped.top_readers] == [user, other_user]
+        assert wrapped.page_turner_names == "You and Chelsea"
+
+    # --- ties named ------------------------------------------------------------
+
+    def _tied_picks(self, book_club, trio) -> None:
+        user, other_user, _ = trio
+        mine, theirs = _book("My pick"), _book("Their pick")
+        _finish(book_club, mine, user, suggested_by=user)
+        _finish(book_club, theirs, user, suggested_by=other_user)
+        self._rate_all(book_club, mine, trio, (4.0, 4.0, 4.0))
+        self._rate_all(book_club, theirs, trio, (4.0, 4.0, 4.0))
+
+    def test_best_taste_tie_names_everyone(self, client, book_club, trio):
+        """Two members whose picks averaged the same both win best taste."""
+        user, other_user, third_user = trio
+        user.first_name, other_user.first_name = "Ethan", "Chelsea"
+        user.save()
+        other_user.save()
+        self._tied_picks(book_club, trio)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        content = self._page(client, book_club, user)
+
+        assert [s.user for s in wrapped.best_suggesters] == [user, other_user]
+        assert wrapped.best_taste_names == "You and Chelsea"
+        assert ">You and Chelsea</h2>" in content
+        assert "A tie! Their picks each averaged <strong>4.0/5</strong>" in content
+        assert book_club.get_wrapped(YEAR, third_user).best_taste_names == "Chelsea and Ethan"
+
+    def test_best_taste_single_winner_unchanged(self, client, book_club, trio):
+        """A clear winner still gets the singular line."""
+        user, other_user, _ = trio
+        mine, theirs = _book("My pick"), _book("Their pick")
+        _finish(book_club, mine, user, suggested_by=user)
+        _finish(book_club, theirs, user, suggested_by=other_user)
+        self._rate_all(book_club, mine, trio, (4.0, 4.0, 4.0))
+        self._rate_all(book_club, theirs, trio, (3.0, 3.0, 3.0))
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        content = self._page(client, book_club, user)
+
+        assert [s.user for s in wrapped.best_suggesters] == [user]
+        assert ">You</h2>" in content
+        assert "Your pick averaged <strong>4.0/5</strong>" in content
+        assert "A tie!" not in content
+
+    def test_fastest_rater_tie_names_everyone(self, client, book_club, trio):
+        """Members tied for most first-to-rate stickers are all named, with plural wording."""
+        user, other_user, _ = trio
+        other_user.first_name = "Chelsea"
+        other_user.save()
+        books = [_book(f"Race {i}") for i in range(2)]
+        for i, (book, who) in enumerate(zip(books, (user, other_user), strict=True)):
+            _finish(book_club, book, user)
+            _rate(book_club, book, who, 4.0)
+            UserSticker.objects.create(
+                user=who, sticker=FIRST_RATING, book_club=book_club, book=book, awarded_at=_at(6), dedupe_key=f"r{i}"
+            )
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        content = self._page(client, book_club, user)
+
+        assert wrapped.fastest_raters == [user, other_user]
+        assert wrapped.first_to_rate_most == 1
+        assert "Fastest raters: <strong>you and Chelsea</strong>, first to rate 1 time each" in content
+
+    def test_fastest_rater_alone(self, client, book_club, trio):
+        """One leader keeps the singular line."""
+        user, other_user, _ = trio
+        other_user.first_name = "Chelsea"
+        other_user.save()
+        book = _book("Race")
+        _finish(book_club, book, user)
+        _rate(book_club, book, other_user, 4.0)
+        UserSticker.objects.create(
+            user=other_user, sticker=FIRST_RATING, book_club=book_club, book=book, awarded_at=_at(6), dedupe_key="r"
+        )
+
+        content = self._page(client, book_club, user)
+
+        assert "Fastest rater: <strong>Chelsea</strong>, first to rate 1 time<" in content
+
+    # --- stickers --------------------------------------------------------------
+
+    def test_stickers_only_count_books_in_this_recap(self, book_club, trio):
+        """First-to-rate stickers for books outside the recap don't count; streaks count by year."""
+        user, other_user, _ = trio
+        in_recap, last_year, still_reading = _book("In recap"), _book("Last year"), _book("Still reading")
+        _finish(book_club, in_recap, user, finished=_at(6))
+        _finish(book_club, last_year, user, finished=_at(11, 1, YEAR - 1))
+        _rate(book_club, in_recap, user, 4.0)
+        stickers = [
+            (user, FIRST_RATING, in_recap, _at(6)),
+            (user, FIRST_RATING, last_year, _at(1, 5)),  # earned this year, but the book closed last year
+            (user, FIRST_RATING, still_reading, _at(7)),  # not finished, so not in the recap
+            (other_user, streak_slug(5), None, _at(8)),
+            (other_user, streak_slug(10), None, _at(8, 1, YEAR - 1)),
+        ]
+        for i, (who, slug, book, when) in enumerate(stickers):
+            UserSticker.objects.create(
+                user=who, sticker=slug, book_club=book_club, book=book, awarded_at=when, dedupe_key=f"s{i}"
+            )
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.stickers_earned == 2
+        assert wrapped.first_to_rate_leader == (user, 1)
+        assert wrapped.you.first_to_rate == 1
+        assert wrapped.you.first_to_rate <= wrapped.you.books_read
+
+    # --- one year for the whole club ------------------------------------------
+
+    def _new_years_eve(self, book_club, user, zone: str | None) -> Book:
+        book = _book("New Year's Eve Book", 300)
+        if zone is not None:
+            Meeting.objects.create(
+                book_club=book_club, book=book, in_charge_user=user, meeting_at=_at(12, 20, YEAR - 1), timezone=zone
+            )
+        # 7 PM Dec 31 in Los Angeles is 3 AM Jan 1 in UTC.
+        _finish(book_club, book, user, finished=datetime(YEAR, 1, 1, 3, 0, tzinfo=UTC))
+        _rate(book_club, book, user, 4.0)
+        return book
+
+    def test_year_follows_the_clubs_meeting_time_zone(self, client, book_club, trio):
+        """Every member sees the same recap, whatever their own time zone cookie says."""
+        user, _, _ = trio
+        self._new_years_eve(book_club, user, "America/Los_Angeles")
+
+        utc_last = self._page(client, book_club, user, YEAR - 1)
+        utc_this = self._page(client, book_club, user, YEAR)
+        client.cookies["django_timezone"] = "Asia/Tokyo"
+        tokyo_last = self._page(client, book_club, user, YEAR - 1)
+
+        assert "New Year&#x27;s Eve Book" in utc_last
+        assert "New Year&#x27;s Eve Book" in tokyo_last
+        assert "New Year&#x27;s Eve Book" not in utc_this
+        assert book_club.has_wrapped(YEAR - 1)
+        assert not book_club.has_wrapped(YEAR)
+
+    def test_latest_meeting_sets_the_zone(self, book_club, trio):
+        """When meetings used different zones, the most recent one wins."""
+        user, _, _ = trio
+        book = self._new_years_eve(book_club, user, "America/Los_Angeles")
+        Meeting.objects.create(
+            book_club=book_club, book=book, in_charge_user=user, meeting_at=_at(3), timezone="Europe/London"
+        )
+
+        assert book_club.get_wrapped(YEAR, user).has_data
+        assert not book_club.get_wrapped(YEAR - 1, user).has_data
+
+    @pytest.mark.parametrize("zone", [None, "Not/AZone"])
+    def test_falls_back_to_the_site_time_zone(self, book_club, trio, zone):
+        """No meetings (or an unknown zone) means the site's time zone, which is UTC."""
+        user, _, _ = trio
+        self._new_years_eve(book_club, user, zone)
+
+        assert book_club.has_wrapped(YEAR)
+        assert book_club.get_wrapped(YEAR, user).has_data
+        assert not book_club.has_wrapped(YEAR - 1)
+
+    def test_meetings_held_use_the_club_year(self, book_club, trio):
+        """A meeting on New Year's Eve evening in the club's zone counts toward that year."""
+        user, _, _ = trio
+        book = self._new_years_eve(book_club, user, "America/Los_Angeles")
+        Meeting.objects.create(
+            book_club=book_club,
+            book=book,
+            in_charge_user=user,
+            meeting_at=datetime(YEAR, 1, 1, 4, 0, tzinfo=UTC),
+            timezone="America/Los_Angeles",
+        )
+
+        assert book_club.get_wrapped(YEAR - 1, user).meetings_held == 2
+
+    # --- small wording ---------------------------------------------------------
+
+    def test_books_slide_names_the_year_and_average_shows_its_scale(self, client, book_club, trio):
+        """Past recaps don't say "this year", and your average says what it's out of."""
+        user, _, _ = trio
+        book = _book("Old favorite", 200)
+        _finish(book_club, book, user, finished=_at(6, 15, YEAR - 1))
+        _rate(book_club, book, user, 4.0)
+
+        content = self._page(client, book_club, user, YEAR - 1)
+
+        assert f"In {YEAR - 1} you finished" in content
+        assert "This year you finished" not in content
+        assert "your average (of 5)" in content
+
+    def test_your_year_hides_zero_tiles(self, client, book_club, trio):
+        """No "0 books read" tile for a progress-only member, no "0 pages" tile without page counts."""
+        user, other_user, _ = trio
+        no_pages, with_pages = _book("No page count"), _book("Has pages", 400)
+        _finish(book_club, no_pages, user)
+        _finish(book_club, with_pages, user)
+        _rate(book_club, no_pages, user, 4.0)  # rated, but the book has no page count
+        _rate(book_club, with_pages, other_user, None, progress=50)  # progress only
+
+        rated_content = self._page(client, book_club, user)
+        progress_content = self._page(client, book_club, other_user)
+
+        assert '<p class="pg-wr-tile-label">book read</p>' in rated_content
+        assert '<p class="pg-wr-tile-label">pages</p>' not in rated_content
+        assert '<p class="pg-wr-tile-label">pages</p>' in progress_content
+        assert "books read</p>" not in progress_content
+
+
+# ============================================================================
+# Divisive slide: every rating visible (#731)
+# ============================================================================
+
+
+class TestDivisiveEveryRating:
+    """The divisive slide shows every rating: close ones stack, the viewer says "You", ties are all named."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    def _members(self, book_club, admin, names: list[tuple[str, str]]) -> list:
+        """Add members with the given (first, last) names."""
+        members = []
+        for i, (first, last) in enumerate(names):
+            member = User.objects.create_user(
+                username=f"member{i}", password="testpass123", first_name=first, last_name=last
+            )
+            book_club.add_member(user=member, added_by_user=admin)
+            members.append(member)
+        return members
+
+    def _divisive(self, book_club, ratings: list[tuple]) -> None:
+        book = _book("Split", pages=200)
+        _finish(book_club, book, ratings[0][0])
+        for member, value in ratings:
+            _rate(book_club, book, member, value)
+
+    def _url(self, book_club) -> str:
+        return reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+
+    def test_equal_ratings_share_a_column_with_the_viewer_on_top(self, book_club, trio):
+        """Two 4.5s stack in one column instead of drawing over each other; the viewer is the top dot."""
+        user, other_user, third_user = trio
+        self._divisive(book_club, [(user, 4.5), (other_user, 4.5), (third_user, 1.5)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert scale is not None
+        assert [len(c.dots) for c in scale.columns] == [1, 2]
+        top = scale.columns[1]
+        assert top.dots[-1].user == user
+        assert top.dots[-1].is_you
+        assert top.dots[-1].label == "You"
+        assert top.percent == 90
+        assert scale.stack_height == 2
+
+    def test_close_ratings_share_a_column_far_ones_do_not(self, book_club, trio):
+        """Ratings within a dot's width of each other stack; ones further apart get their own spot."""
+        user, other_user, third_user = trio
+        self._divisive(book_club, [(user, 1.0), (other_user, 4.6), (third_user, 4.9)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert [[d.user for d in c.dots] for c in scale.columns] == [[user], [other_user, third_user]]
+
+    def test_every_rating_is_counted(self, book_club, trio):
+        """However the dots group, the slide accounts for every rating."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(f"Name{i}", "") for i in range(11)])
+        self._divisive(book_club, [(user, 0.5), *((m, 5.0 if i % 2 else 1.0) for i, m in enumerate(members))])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert sum(len(c.dots) for c in scale.columns) == 12
+        assert sum(len(c.shown) + c.hidden_count for c in scale.columns) == 12
+
+    def test_ends_stay_on_the_track(self, book_club, trio):
+        """A 0 or a top-of-scale rating sits just inside the track instead of hanging past it."""
+        user, other_user, _ = trio
+        self._divisive(book_club, [(user, 0.0), (other_user, 5.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert [c.percent for c in scale.columns] == [4, 96]
+
+    def test_columns_never_overlap(self, book_club, trio):
+        """Column centers stay at least a dot apart, even with twelve evenly spread ratings."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(chr(ord("A") + i) + "name", "") for i in range(11)])
+        values = [0.5 + 0.4 * i for i in range(12)]
+        self._divisive(book_club, list(zip([user, *members], values, strict=True)))
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert scale.small
+        centers = [c.percent for c in scale.columns]
+        assert all(b - a >= 7 for a, b in itertools.pairwise(centers))
+
+    def test_tall_columns_fold_into_a_count(self, book_club, trio):
+        """Past four in one spot the stack shows three dots (the viewer on top) and a "+N" mark."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(f"Name{i}", "") for i in range(6)])
+        self._divisive(book_club, [(user, 5.0), *((m, 5.0) for m in members[:5]), (members[5], 1.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        full = scale.columns[-1]
+        assert len(full.dots) == 6
+        assert len(full.shown) == 3
+        assert full.hidden_count == 3
+        assert full.shown[-1].user == user
+        assert full.height == 4
+
+    def test_clashing_initials_use_two_letters(self, book_club, trio):
+        """Members who share an initial get two letters; one with a unique initial keeps one."""
+        user, *_ = trio
+        joshua, jane, robert = self._members(book_club, user, [("Joshua", "Park"), ("Jane", "Ng"), ("Robert", "")])
+        self._divisive(book_club, [(user, 3.0), (joshua, 1.0), (jane, 2.0), (robert, 5.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+        labels = {d.user: d.label for c in scale.columns for d in c.dots}
+
+        assert labels == {joshua: "Jo", jane: "Ja", robert: "R", user: "You"}
+
+    def test_same_first_two_letters_use_first_and_last_initials(self, book_club, trio):
+        """Joshua Park and Joseph Lee both start "Jo", so they show "JP" and "JL"."""
+        user, *_ = trio
+        joshua, joseph = self._members(book_club, user, [("Joshua", "Park"), ("Joseph", "Lee")])
+        self._divisive(book_club, [(user, 3.0), (joshua, 1.0), (joseph, 5.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+        labels = {d.user: d.label for c in scale.columns for d in c.dots}
+
+        assert labels[joshua] == "JP"
+        assert labels[joseph] == "JL"
+
+    def test_ties_at_both_ends_name_everyone(self, client, book_club, trio):
+        """5, 2, 5, 2 with the viewer at 5: "Loved it" is "You and Robert", "Hated it" names both others."""
+        user, *_ = trio
+        joshua, robert, patricia = self._members(book_club, user, [("Joshua", ""), ("Robert", ""), ("Patricia", "")])
+        self._divisive(book_club, [(user, 5.0), (joshua, 2.0), (robert, 5.0), (patricia, 2.0)])
+        client.force_login(user)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        content = client.get(self._url(book_club)).content.decode()
+
+        assert wrapped.divisive_high_names == "You and Robert"
+        assert wrapped.divisive_low_names == "Joshua and Patricia"
+        assert "<span>You and Robert</span>" in content
+        assert "<span>Joshua and Patricia</span>" in content
+        assert "You: 5.0, Robert: 5.0" not in content  # viewer is last (on top) in its column
+        assert "Robert: 5.0, You: 5.0" in content
+
+    def test_big_tie_gives_a_count(self, book_club, trio):
+        """When more than three share the top rating, "Loved it" says how many."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(f"Name{i}", "") for i in range(5)])
+        self._divisive(book_club, [(user, 1.0), *((m, 5.0) for m in members)])
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.divisive_high_names == "5 of you"
+        assert wrapped.divisive_low_names == "You"
+
+    def test_slide_renders_you_and_screen_reader_names(self, client, book_club, trio):
+        """The viewer's dot reads "You" and every rating is in the screen-reader text."""
+        user, other_user, third_user = trio
+        other_user.first_name, third_user.first_name = "Chelsea", "Robert"
+        other_user.save()
+        third_user.save()
+        self._divisive(book_club, [(user, 4.5), (other_user, 4.5), (third_user, 1.5)])
+        client.force_login(user)
+
+        content = client.get(self._url(book_club)).content.decode()
+
+        assert '<span class="pg-wr-dot-mark is-you">You</span>' in content
+        assert "Robert: 1.5" in content
+        assert "Chelsea: 4.5, You: 4.5" in content

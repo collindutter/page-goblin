@@ -1,7 +1,7 @@
 <section class="pg-wrapped-slide pg-wrapped-theme-jade" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wrapped-slide-inner">
         <div class="pg-wr-col">
-        <p class="pg-wr-kicker pg-wr-reveal">This year you finished</p>
+        <p class="pg-wr-kicker pg-wr-reveal">In {{ wrapped.year }} you finished</p>
         <p class="pg-wr-big pg-wr-slam" style="--d: 1">{% include "core/wrapped/_count.html" with value=wrapped.books|length %}</p>
         <p class="pg-wr-headline pg-wr-reveal" style="--d: 3">book{{ wrapped.books|length|pluralize }} together</p>
         </div>
