@@ -64,7 +64,7 @@
     (function() {
         // Configuration from Django settings
         const VAPID_PUBLIC_KEY = '{{ vapid_public_key }}';
-        const SAVE_URL = '{% url "save_webpush_info" %}';
+        const SAVE_URL = '{% url "save_push_subscription" %}';
         const SERVICE_WORKER_URL = '{% url "serviceworker" %}';
         const CSRF_TOKEN = '{{ csrf_token }}';
 

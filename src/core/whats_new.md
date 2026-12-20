@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Notifications
+- Fixed notifications sometimes showing up twice on the same phone.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights

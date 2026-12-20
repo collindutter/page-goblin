@@ -14,6 +14,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Value, When
 from django.db.models.functions import Lower
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -40,6 +41,7 @@ from core.models import (
     UserFeedback,
     UserSticker,
 )
+from core.notifications.subscriptions import remove_push_subscription, save_push_subscription
 from core.services.wrapped import clubs_with_wrapped_ready, default_wrapped_year, wrapped_closes_on
 from core.utils import process_profile_image, send_feedback_email
 from core.views.navigation import resolve_profile_back_navigation
@@ -743,6 +745,43 @@ def notification_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
         "core/notification_settings.html",
         {"vapid_public_key": vapid_public_key, "preferences_form": preferences_form},
     )
+
+
+@require_POST
+def save_push_subscription_view(request: HttpRequest) -> HttpResponse:
+    """Save or remove this device's push sign-up for the signed-in member.
+
+    Takes the same JSON the browser sent to django-webpush (status_type, subscription,
+    browser, user_agent) but keeps one row per device, so pushes don't arrive twice.
+    """
+    if not request.user.is_authenticated:
+        return HttpResponse(status=403)
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+        subscription = data["subscription"]
+        endpoint = subscription["endpoint"]
+        keys = subscription.get("keys") or {}
+        status_type = data["status_type"]
+    except ValueError, KeyError, TypeError, AttributeError:
+        return HttpResponse(status=400)
+    if not isinstance(endpoint, str) or not endpoint.startswith("https://") or len(endpoint) > 500:  # noqa: PLR2004
+        return HttpResponse(status=400)
+
+    user: User = request.user  # type: ignore[assignment]
+    if status_type == "unsubscribe":
+        remove_push_subscription(user, endpoint=endpoint)
+        return HttpResponse(status=202)
+    if status_type != "subscribe" or not keys.get("auth") or not keys.get("p256dh"):
+        return HttpResponse(status=400)
+    save_push_subscription(
+        user,
+        endpoint=endpoint,
+        auth=str(keys["auth"])[:100],
+        p256dh=str(keys["p256dh"])[:100],
+        browser=str(data.get("browser") or "unknown")[:100],
+        user_agent=str(data.get("user_agent") or ""),
+    )
+    return HttpResponse(status=201)
 
 
 @require_http_methods(["GET", "POST"])

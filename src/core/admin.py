@@ -16,10 +16,10 @@ if TYPE_CHECKING:
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
-from webpush import send_user_notification
 from webpush.models import PushInformation
 
 from . import models
+from .notifications.sender import send_to_user_devices
 
 
 @admin.register(models.BookClub)
@@ -101,7 +101,7 @@ class UserAdmin(admin.ModelAdmin):
                     skip_count += 1
                     continue
                 try:
-                    send_user_notification(user=user, payload=payload, ttl=86400)
+                    send_to_user_devices(user, payload)
                     success_count += 1
                 except Exception as e:  # noqa: BLE001
                     messages.warning(request, f"Failed to send to {user.username}: {e}")
