@@ -7,6 +7,7 @@ import logging
 import math
 import random
 import secrets
+import unicodedata
 import urllib.parse
 import uuid
 from collections import defaultdict
@@ -6809,9 +6810,15 @@ class CustomRatingScaleVersionManager(models.Manager["CustomRatingScaleVersion"]
             Tuple of (version, created).
         """
         with transaction.atomic():
-            current = self.select_for_update().filter(user=user).order_by("-version").first()
-            if current is not None and current.words == words and current.values == values:
-                return current, False
+            # Lock the member's row first, so two saves at once wait in turn instead of both taking one number
+            User.objects.select_for_update().filter(pk=user.pk).first()
+            current = self.filter(user=user).order_by("-version").first()
+            if current is not None and current.words == words:
+                if current.values is None and values == self.model.even_star_values(len(words)):
+                    # The editor shows evenly spaced words as rounded half stars; saving them unchanged keeps them exact
+                    values = None
+                if current.values == values:
+                    return current, False
             number = current.version + 1 if current is not None else 1
             return self.create(user=user, version=number, words=words, values=values), True
 
@@ -6875,9 +6882,22 @@ class CustomRatingScaleVersion(models.Model):
             raise ValidationError({"words": f"Use {self.MIN_WORDS} to {self.MAX_WORDS} words."})
         if any(not word.strip() or len(word) > self.MAX_WORD_LENGTH for word in words):
             raise ValidationError({"words": f"Each word must be 1 to {self.MAX_WORD_LENGTH} characters."})
-        if len({word.casefold() for word in words}) != len(words):
+        if not all(self.is_visible(word) for word in words):
+            raise ValidationError({"words": "Each word needs at least one letter, number or symbol you can see."})
+        if len({self.comparable(word) for word in words}) != len(words):
             raise ValidationError({"words": "Each word can only be used once."})
         self._check_values(len(words))
+
+    @staticmethod
+    def comparable(word: str) -> str:
+        """The form two words are compared in to catch repeats: NFKC, no invisible characters, any case."""
+        normalized = unicodedata.normalize("NFKC", word)
+        return "".join(char for char in normalized if unicodedata.category(char) != "Cf").strip().casefold()
+
+    @staticmethod
+    def is_visible(word: str) -> bool:
+        """Whether a word has at least one character you can see (not only spaces, marks or invisible ones)."""
+        return any(unicodedata.category(char)[0] in "LNPS" for char in word)
 
     def _check_values(self, count: int) -> None:
         """Check the star values: none (even spacing), or one number per word, each above 0 and at most 5, rising."""
@@ -6890,8 +6910,8 @@ class CustomRatingScaleVersion(models.Model):
             or not all(isinstance(value, int | float) and not isinstance(value, bool) for value in values)
         ):
             raise ValidationError({"values": "Give one star value for each word."})
-        if not all(0 < value <= self.TOP_VALUE for value in values):
-            raise ValidationError({"values": f"Star values must be above 0 and at most {self.TOP_VALUE}."})
+        if not all(0 < value <= self.TOP_VALUE and value * 2 == int(value * 2) for value in values):
+            raise ValidationError({"values": f"Star values must be half stars from 0.5 to {self.TOP_VALUE}."})
         if any(lower >= higher for lower, higher in itertools.pairwise(values)):
             raise ValidationError({"values": "Each word needs more stars than the word below it."})
 
@@ -6908,15 +6928,29 @@ class CustomRatingScaleVersion(models.Model):
 
         Words saved without values show evenly spaced half stars, the editor's starting point.
         """
-        values = self.values if self.values is not None else self.even_star_values(len(self.words))
+        values = self.values if self.values_are_usable() else self.even_star_values(len(self.words))
         return list(reversed(list(zip(self.words, values, strict=True))))
+
+    def values_are_usable(self) -> bool:
+        """Whether this version has star values that match its words (saves check this; bulk updates skip it)."""
+        values = self.values
+        if values is None:
+            return False
+        usable = (
+            isinstance(values, list)
+            and len(values) == len(self.words)
+            and all(isinstance(v, int | float) and not isinstance(v, bool) and 0 < v <= self.TOP_VALUE for v in values)
+        )
+        if not usable:
+            logger.warning("Rating words %s have unusable star values; using even spacing", self.pk)
+        return usable
 
     def share_of_top(self, number: int) -> float:
         """How far up any scale word number `number` (1 = worst) sits, from just above 0 to 1 for the top.
 
         Uses the word's star value, or k/n when this version has no values.
         """
-        if self.values is None:
+        if not self.values_are_usable():
             return number / len(self.words)
         return self.values[number - 1] / self.TOP_VALUE
 

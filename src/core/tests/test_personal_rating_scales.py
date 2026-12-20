@@ -9,6 +9,7 @@ import importlib
 import itertools
 import json
 import re
+import time
 from datetime import timedelta
 from http import HTTPStatus
 
@@ -1128,6 +1129,111 @@ class TestStarValuesPerWord:
         client.force_login(alice)
         html = self.save(client, ["love it", "like it"], ["3", "5"]).content.decode().split("<template", 1)[0]
         assert re.findall(r'<option value="([\d.]+)" selected>', html) == ["3", "5"]
+
+
+class TestStarValueReviewFixes:
+    """Fixes from the two data-safety reviews of star values."""
+
+    url = "/accounts/rating-scale/"
+
+    def save(self, client, words, values):
+        """Post words and star values best first, as the editor does."""
+        return client.post(self.url, {"preference": "custom", "words": words, "words_values": values})
+
+    @pytest.mark.parametrize("value", ["1e999999999", "1e999999", "1e-999999999", "9" * 5000, "0.5" + "0" * 50])
+    def test_odd_numbers_are_refused_quickly_without_an_error_page(self, client, alice, value):
+        """Huge or tiny exponents can't crash the page or tie it up; they're refused like any bad value."""
+        client.force_login(alice)
+        started = time.monotonic()
+        response = self.save(client, ["love it", "like it"], ["5", value])
+        assert time.monotonic() - started < 5
+        assert response.status_code == HTTPStatus.OK
+        assert "half a star to 5 stars" in response.content.decode()
+        assert not CustomRatingScaleVersion.objects.filter(user=alice).exists()
+
+    def test_saving_evenly_spaced_words_unchanged_keeps_them_exact(self, client, alice):
+        """Posting the editor back as shown (rounded half stars) doesn't turn even spacing into new values."""
+        v1 = use_words(alice, WORDS_4)
+        client.force_login(alice)
+        page = client.get(self.url)
+        rows = page.context["form"].initial["words"]
+        response = self.save(client, [word for word, _ in rows], [str(stars) for _, stars in rows])
+        assert messages_of(response)[-1] == "Saved your words."
+        assert CustomRatingScaleVersion.objects.current_for(alice) == v1
+        assert CustomRatingScaleVersion.objects.current_for(alice).values is None
+
+    def test_evenly_spaced_words_get_a_note_on_the_settings_page(self, client, alice):
+        """The page explains why the table can show values between half stars."""
+        use_words(alice, WORDS_4)
+        client.force_login(alice)
+        assert "Your saved words are spaced evenly" in client.get(self.url).content.decode()
+
+    @pytest.mark.parametrize(
+        "words",
+        [
+            ["good", "good\u200b"],
+            ["Good", "\uff47\uff4f\uff4f\uff44"],
+            ["caf\u00e9", "cafe\u0301"],
+        ],
+    )
+    def test_look_alike_words_count_as_repeats(self, client, alice, words):
+        """Words that only differ by invisible characters or another form of the same letters are repeats."""
+        client.force_login(alice)
+        response = self.save(client, words, ["5", "3"])
+        assert "only be used once" in response.content.decode()
+        assert not CustomRatingScaleVersion.objects.filter(user=alice).exists()
+
+    @pytest.mark.parametrize("word", ["\u200b", "\u0301", "\u200b\u0301 "])
+    def test_words_you_cant_see_are_refused(self, client, alice, word):
+        """A word made only of invisible characters or accent marks would leave a blank rating button."""
+        client.force_login(alice)
+        response = self.save(client, ["love it", word], ["5", "3"])
+        assert response.status_code == HTTPStatus.OK
+        assert not CustomRatingScaleVersion.objects.filter(user=alice).exists()
+
+    def test_the_model_refuses_invisible_and_look_alike_words(self, alice):
+        """The same checks hold for every code path, not only the settings page."""
+        with pytest.raises(ValidationError):
+            CustomRatingScaleVersion.objects.save_words(alice, ["\u200b", "x"])
+        with pytest.raises(ValidationError):
+            CustomRatingScaleVersion.objects.save_words(alice, ["good", "good\u200b"])
+
+    def test_words_are_stored_in_one_normal_form(self, client, alice):
+        """A word typed with a decomposed accent is stored in its composed form, without invisible characters."""
+        client.force_login(alice)
+        self.save(client, ["cafe\u0301\u200b", "ok"], ["5", "3"])
+        assert CustomRatingScaleVersion.objects.current_for(alice).words == ["ok", "caf\u00e9"]
+
+    def test_a_very_long_word_is_cut_short_in_the_error(self, client, alice):
+        """The error quotes only the start of a too-long word."""
+        client.force_login(alice)
+        html = self.save(client, ["x" * 5000, "ok"], ["5", "3"]).content.decode()
+        error = re.search(r'role="alert">([^<]*Keep each word[^<]*)<', html)
+        assert error
+        assert "x" * 31 not in error.group(1)
+
+    def test_the_model_refuses_values_between_half_stars(self, alice):
+        """Only half stars can be saved, from any code path."""
+        with pytest.raises(ValidationError):
+            CustomRatingScaleVersion.objects.save_words(alice, ["like it", "love it"], [3.3, 5])
+
+    def test_bad_stored_values_fall_back_to_even_spacing(self, five_club, novel, alice):
+        """Values a bulk update left unusable can't break club pages: the words convert as evenly spaced."""
+        version = use_words(alice, WORDS_4)
+        rating = word_rating(five_club, novel, alice, "good", version)
+        CustomRatingScaleVersion.objects.filter(pk=version.pk).update(values=[1, 2])
+        rating = BookClubRating.objects.get(pk=rating.pk)
+        assert rating.normalize_rating(FIVE) == 3 / 4 * 5
+        assert rating.custom_scale_version.rows_best_first()[0] == ("great", 5.0)
+
+    def test_a_row_without_a_value_comes_back_as_pick(self, client, alice):
+        """Without JavaScript, a word left without a value comes back asking for one, not set to 5 stars."""
+        client.force_login(alice)
+        page = self.save(client, ["love it", "like it"], ["5", ""]).content.decode()
+        assert "half a star to 5 stars" in page
+        html = page.split("<template", 1)[0]
+        second = re.findall(r'<select name="words_values".*?</select>', html, re.DOTALL)[1]
+        assert '<option value="" selected>Pick</option>' in second
 
 
 class TestRatingOnTheBookPage:

@@ -4,28 +4,16 @@ from __future__ import annotations
 
 import itertools
 import math
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
 from django import forms
-
-
-class WordScaleLimits(Protocol):
-    """What the word list editor needs to know about a word scale."""
-
-    MIN_WORDS: int
-    MAX_WORDS: int
-    MAX_WORD_LENGTH: int
-    TOP_VALUE: int
-
-    def even_star_values(self, count: int) -> list[float]:
-        """Evenly spaced star values, worst first."""
-        ...
-
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from django.core.files import File
+
+    from core.models import CustomRatingScaleVersion
 
 
 class StarRatingWidget(forms.NumberInput):
@@ -237,7 +225,7 @@ class WordListWidget(forms.Widget):
     EXAMPLES = ("gotta have it", "love it", "like it")
     VALUES_SUFFIX = "_values"
 
-    def __init__(self, *, limits: WordScaleLimits, attrs: dict | None = None) -> None:
+    def __init__(self, *, limits: type[CustomRatingScaleVersion], attrs: dict | None = None) -> None:
         """Initialize the widget with the limits it shows and enforces in the browser.
 
         Args:

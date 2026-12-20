@@ -793,6 +793,7 @@ def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
             if current_version
             else [],
             "custom_preference": User.RatingScalePreference.CUSTOM,
+            "evenly_spaced": current_version is not None and current_version.values is None,
         },
     )
 

@@ -45,7 +45,7 @@
                         <select name="{{ widget.values_name }}"
                                 class="pg-select pg-select-bordered"
                                 aria-label="Stars for word {{ forloop.counter }}">
-                            {% if row.spare %}<option value="" selected>Pick</option>{% endif %}
+                            {% if not row.stars %}<option value="" selected>Pick</option>{% endif %}
                             {% for option in widget.star_options %}
                                 <option value="{{ option }}" {% if option == row.stars %}selected{% endif %}>{{ option }} ★</option>
                             {% endfor %}
@@ -121,7 +121,8 @@
         const top = Number(editor.dataset.top);
         const form = editor.closest('form');
         const ownWords = form && form.querySelector('input[name="preference"][value="custom"]');
-        // Until the member picks a value themselves, values stay evenly spaced as rows come and go.
+        // Values stay evenly spaced as rows come and go, until the member has values of their own
+        // (saved or picked). Saved values that aren't an even spread are never re-spread.
         let valuesTouched = false;
 
         editor.querySelectorAll('[data-js-only]').forEach((el) => { el.hidden = false; });
@@ -134,13 +135,11 @@
         const word = (row) => row.querySelector('input');
         const stars = (row) => row.querySelector('select');
         const shown = (number) => String(Math.round(number * 10) / 10);
+        const evenValue = (index, total) => String(Math.round((total - index) * top * 2 / total) / 2);
 
         function spreadEvenly() {
             const all = rows();
-            all.forEach((row, index) => {
-                const fromBottom = all.length - index;
-                stars(row).value = String(Math.round(fromBottom * top * 2 / all.length) / 2);
-            });
+            all.forEach((row, index) => { stars(row).value = evenValue(index, all.length); });
         }
 
         function validate() {
@@ -227,6 +226,9 @@
             refresh();
             word(rows().at(-1)).focus();
         });
+
+        const startRows = rows();
+        valuesTouched = startRows.some((row, index) => stars(row).value && stars(row).value !== evenValue(index, startRows.length));
 
         list.addEventListener('input', validate);
         list.addEventListener('change', (event) => {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import unicodedata
 import uuid as uuid_lib
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -1659,6 +1660,15 @@ def get_rating_form_class(rating_scale_type: str | RatingScaleSpec) -> type[form
     return RateBookForm
 
 
+MAX_STAR_VALUE_LENGTH = 8
+
+
+def tidy_word(word: str) -> str:
+    """Normalize a typed word: NFKC (so look-alike forms match), invisible format characters removed, trimmed."""
+    normalized = unicodedata.normalize("NFKC", word)
+    return "".join(char for char in normalized if unicodedata.category(char) != "Cf").strip()
+
+
 class WordListField(forms.Field):
     """Rating words with their star values, one row per word, best first.
 
@@ -1677,8 +1687,9 @@ class WordListField(forms.Field):
         pairs = []
         for item in value if isinstance(value, list | tuple) else [value]:  # type: ignore[union-attr]
             word, stars = item if isinstance(item, list | tuple) else (item, "")
-            if str(word).strip():
-                pairs.append((str(word).strip(), str(stars or "").strip()))
+            text = tidy_word(str(word))
+            if text:
+                pairs.append((text, str(stars or "").strip()))
         return pairs
 
 
@@ -1715,8 +1726,10 @@ class RatingScalePreferenceForm(forms.Form):
             self.add_error("words", "Put one word in each row.")
         elif too_long := [w for w in words if len(w) > CustomRatingScaleVersion.MAX_WORD_LENGTH]:
             limit = CustomRatingScaleVersion.MAX_WORD_LENGTH
-            self.add_error("words", f'Keep each word to {limit} characters ("{too_long[0]}" is longer).')
-        elif len({w.casefold() for w in words}) != len(words):
+            self.add_error("words", f'Keep each word to {limit} characters ("{too_long[0][:limit]}…" is longer).')
+        elif not all(CustomRatingScaleVersion.is_visible(w) for w in words):
+            self.add_error("words", "Each word needs at least one letter, number or symbol you can see.")
+        elif len({CustomRatingScaleVersion.comparable(w) for w in words}) != len(words):
             self.add_error("words", "Each word can only be used once.")
         else:
             self._clean_values([stars for _, stars in pairs])
@@ -1730,18 +1743,29 @@ class RatingScalePreferenceForm(forms.Form):
         top = CustomRatingScaleVersion.TOP_VALUE
         values: list[float] = []
         for text in raw:
-            try:
-                number = Decimal(text)
-            except InvalidOperation:
-                number = Decimal(-1)
-            if not number.is_finite() or number * 2 != int(number * 2) or not 0 < number <= top:
+            number = self._half_stars(text, top)
+            if number is None:
                 self.add_error("words", f"Give every word a star value from half a star to {top} stars.")
                 return
-            values.append(float(number))
+            values.append(number)
         if any(upper <= lower for upper, lower in itertools.pairwise(values)):
             self.add_error("words", "Give each word more stars than the word below it.")
             return
         self.cleaned_data["word_values"] = values
+
+    @staticmethod
+    def _half_stars(text: str, top: int) -> float | None:
+        """Read a star value: a half star from 0.5 to top, or None. Range is checked before any arithmetic."""
+        if len(text) > MAX_STAR_VALUE_LENGTH:
+            return None
+        try:
+            number = Decimal(text)
+        except InvalidOperation:
+            return None
+        if not number.is_finite() or not 0 < number <= top:
+            return None
+        doubled = number * 2
+        return float(number) if doubled == doubled.to_integral_value() else None
 
     def words_worst_first(self) -> list[str]:
         """Return the cleaned words in storage order, worst first (the form takes them best first)."""
