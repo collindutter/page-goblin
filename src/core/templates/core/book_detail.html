@@ -1,33 +1,36 @@
 {% extends "base.html" %}
+{% load rating_tags widget_tweaks %}
 
 {% block content %}
     <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ book.title }}" />
-    <div class="flex gap-4 justify-between items-start">
-        <div>
-            {% if book.author %}<p class="text-sm opacity-70">by {{ book.author }}</p>{% endif %}
-            <div class="flex gap-1 mt-2">
-                {% if book.first_publish_year %}
-                    <span class="badge badge-ghost badge-sm">{{ book.first_publish_year }}</span>
-                {% endif %}
-                {% if book.page_count %}<span class="badge badge-ghost badge-sm">{{ book.page_count }} pages</span>{% endif %}
+    <div class="grid gap-6 pg-book-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-signals="{showDetails: true}">
+        <div class="flex flex-col gap-4 pg-book-info">
+            <div class="flex gap-4 justify-between items-start pg-book-masthead">
+                <div class="pg-book-masthead-copy">
+                    {% if book.author %}<p class="pg-book-byline">by {{ book.author }}</p>{% endif %}
+                    <div class="flex gap-1 mt-2">
+                        {% if book.first_publish_year %}
+                            <span class="pg-badge pg-badge-ghost pg-badge-sm">{{ book.first_publish_year }}</span>
+                        {% endif %}
+                        {% if book.page_count %}<span class="pg-badge pg-badge-ghost pg-badge-sm">{{ book.page_count }} pages</span>{% endif %}
+                    </div>
+                </div>
+                {% if book.cover_id %}<c-book-cover :book="book" size="large" />{% endif %}
             </div>
+            {% if book.url %}
+                <div>
+                    <a href="{{ book.url }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="gap-2 pg-btn pg-btn-outline pg-btn-sm">
+                        View on {{ book.url_site_name }}
+                        <i class="fa-solid fa-arrow-up-right-from-square fa-sm"></i>
+                    </a>
+                </div>
+            {% endif %}
         </div>
-        {% if book.cover_id %}<c-book-cover :book="book" size="large" />{% endif %}
-    </div>
-    <div class="flex flex-col gap-3" data-signals="{showDetails: false}">
-        {% if book.url %}
-            <div>
-                <a href="{{ book.url }}"
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   class="gap-2 btn btn-outline btn-sm">
-                    View on {{ book.url_site_name }}
-                    <i class="fa-solid fa-arrow-up-right-from-square fa-sm"></i>
-                </a>
-            </div>
-        {% endif %}
-        <div class="flex flex-col gap-3">
-            <h2 class="heading-subsection">Member Ratings</h2>
+        <div class="flex flex-col gap-3 pg-book-ratings">
+            <div class="pg-screen-section-heading"><h2 class="heading-subsection">Member Ratings</h2></div>
             {% if not ratings_visible %}
                 {# Spoiler protection: Ratings hidden until book closes or meeting occurs #}
                 <div class="p-4 rounded-lg border bg-warning/10 border-warning/30">
@@ -45,40 +48,115 @@
             {% else %}
                 <p class="text-sm opacity-70">
                     No ratings
-                    {% if is_ratable %}yet{% endif %}
+                    {% if is_ratable or can_rate_historically %}yet{% endif %}
                 </p>
             {% endif %}
-            {% if is_ratable %}
-                {% if user_rating.rating %}
-                    {# State: User has a rating #}
-                    <div class="flex flex-col gap-2">
-                        <div class="p-4 rounded-lg border bg-success/10 border-success/30">
-                            <div class="flex gap-2 items-center">
-                                <i class="fa-solid fa-circle-check fa-lg text-success"></i>
-                                <span class="text-sm">You rated this book <strong>{{ user_rating.rating_display }}</strong></span>
-                            </div>
-                        </div>
-                        <button type="button"
-                                class="self-start btn btn-error btn-outline btn-sm"
-                                data-on:click="if (confirm('Remove your rating? You will no longer see what others rated.')) { @delete('{% url 'rate_book' book_club.id book.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
-                            <i class="fa-solid fa-trash fa-sm"></i>
-                            Remove rating
-                        </button>
+            {% if is_ratable or can_rate_historically %}
+                {% if rating_scale_type == "five_star" or rating_scale_type == "custom" %}
+                    {# 5-star or own words: tap to save, tap your rating again to clear it (same as the current book card) #}
+                    {% url 'rate_book' book_club.id book.id as rate_url %}
+                    {% include "core/partials/clear_rating_if_same_script.html" %}
+                    <div class="p-4 rounded-lg border bg-base-200 border-base-300" id="book-rating">
+                        <h3 class="mb-2 text-sm heading-label">
+                            {% if user_rating.rating %}
+                                Your rating
+                            {% else %}
+                                Rate this book
+                            {% endif %}
+                        </h3>
+                        {% if can_rate_historically and not user_rating.rating %}
+                            <p class="mb-2 text-sm opacity-70">
+                                The club has finished this book, but you can still add your rating. It will show with an asterisk (*).
+                            </p>
+                        {% endif %}
+                        <form method="post"
+                              action="{{ rate_url }}"
+                              data-signals:rating="{{ rate_form.initial.rating|default:'' }}"
+                              data-signals:scale="'{{ rating_scale_token }}'"
+                              data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{{ rate_url }}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
+                              data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{{ rate_url }}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
+                              class="flex gap-2 items-center">
+                            {% csrf_token %}
+                            <input type="hidden" name="scale" value="{{ rating_scale_token }}">
+                            {{ rate_form.rating }}
+                        </form>
+                        <c-rate-in-words-link />
+                        {% if user_rating.rating %}
+                            <p class="mt-2 text-sm">
+                                You rated this book <strong>{{ user_rating.rating_display }}{% if user_rating.is_historical %}*{% endif %}</strong>
+                            </p>
+                            {% if user_rating.is_historical %}<p class="mt-1 text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
+                        {% endif %}
                     </div>
                 {% else %}
-                    {# State: No rating yet - show rating form #}
-                    <div class="p-4 rounded-lg border bg-base-200 border-base-300">
-                        <h3 class="mb-2 text-sm heading-label">Rate this book</h3>
-                        <form method="post"
-                              action="{% url 'rate_book' book_club.id book.id %}"
-                              class="flex flex-col gap-2">
-                            {% csrf_token %}
-                            <div class="flex gap-2 items-center">
-                                {{ rate_form.rating }}
-                                <button type="submit" class="btn btn-primary btn-sm">Submit Rating</button>
+                    {% if user_rating.rating %}
+                        {# State: User has a rating #}
+                        <div class="flex flex-col gap-2" data-signals="{editingRating: false}">
+                            <div class="p-4 rounded-lg border bg-success/10 border-success/30">
+                                <div class="flex gap-2 items-center">
+                                    <i class="fa-solid fa-circle-check fa-lg text-success"></i>
+                                    <span class="text-sm">You rated this book <strong>{{ user_rating.rating_display }}{% if user_rating.is_historical %}*{% endif %}</strong></span>
+                                </div>
+                                {% if user_rating.is_historical %}<p class="mt-2 text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
                             </div>
-                        </form>
-                    </div>
+                            <form method="post"
+                                  action="{% url 'rate_book' book_club.id book.id %}"
+                                  data-show="$editingRating"
+                                  style="display: none"
+                                  class="flex flex-col gap-2 p-4 rounded-lg border bg-base-200 border-base-300"
+                                  data-edit-rating>
+                                {% csrf_token %}
+                                <h3 class="text-sm heading-label">Change your rating</h3>
+                                <div class="flex flex-wrap gap-2 items-center">
+                                    <input type="hidden" name="scale" value="{{ rating_scale_token }}">
+                                    {{ rate_form.rating }}
+                                    {# Save and Cancel wrap together, so Cancel never sits alone on its own line #}
+                                    <div class="flex gap-2 items-center shrink-0">
+                                        <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">Save rating</button>
+                                        <button type="button"
+                                                class="pg-btn pg-btn-ghost pg-btn-sm"
+                                                data-on:click="$editingRating = false">Cancel</button>
+                                    </div>
+                                </div>
+                                <c-rate-in-words-link />
+                            </form>
+                            <div class="flex flex-wrap gap-2" data-show="!$editingRating">
+                                <button type="button"
+                                        class="pg-btn pg-btn-outline pg-btn-sm"
+                                        data-on:click="$editingRating = true">
+                                    <i class="fa-solid fa-pen-to-square fa-sm"></i>
+                                    Edit rating
+                                </button>
+                                <button type="button"
+                                        class="pg-btn pg-btn-error pg-btn-outline pg-btn-sm"
+                                        data-on:click="if (confirm('{% if can_rate_historically %}Remove your rating?{% else %}Remove your rating? You will no longer see what others rated.{% endif %}')) { @delete('{% url 'rate_book' book_club.id book.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
+                                    <i class="fa-solid fa-trash fa-sm"></i>
+                                    Remove rating
+                                </button>
+                            </div>
+                        </div>
+                    {% else %}
+                        {# State: No rating yet - show rating form #}
+                        <div class="p-4 rounded-lg border bg-base-200 border-base-300">
+                            <h3 class="mb-2 text-sm heading-label">Rate this book</h3>
+                            {% if can_rate_historically %}
+                                <p class="mb-2 text-sm opacity-70">
+                                    The club has finished this book, but you can still add your rating. It will show with an asterisk (*).
+                                </p>
+                            {% endif %}
+                            <form method="post"
+                                  action="{% url 'rate_book' book_club.id book.id %}"
+                                  class="flex flex-col gap-2">
+                                {% csrf_token %}
+                                <div class="flex flex-wrap gap-2 items-center">
+                                    <input type="hidden" name="scale" value="{{ rating_scale_token }}">
+                                    {{ rate_form.rating }}
+                                    <button type="submit" class="shrink-0 pg-btn pg-btn-primary pg-btn-sm">Submit Rating</button>
+                                </div>
+                            </form>
+                            <c-rate-in-words-link />
+                        </div>
+                    {% endif %}
                 {% endif %}
             {% else %}
                 {# Book is not ratable - rating closed #}
@@ -98,38 +176,42 @@
                     </div>
                 {% endif %}
             {% endif %}
+            {# While ratings are hidden, the banner above already says so; no second notice here #}
+            {% if ratings_visible %}
             <div>
                 <h3 class="mb-2 text-sm opacity-80 heading-label">All Ratings</h3>
-                {% if not ratings_visible %}
-                    {# Spoiler protection: Hide individual ratings #}
-                    <p class="text-sm opacity-70">Ratings are hidden until the book closes or the meeting occurs</p>
-                {% elif all_ratings %}
-                    <ul class="shadow list bg-base-100 rounded-box">
+                {% if all_ratings %}
+                    <ul class="pg-rating-ledger pg-list bg-base-100 rounded-box">
                         {% for rating in all_ratings %}
-                            <li class="list-row">
+                            <li class="pg-list-row">
                                 <div>
-                                    <div class="font-medium {% if not rating.rating %}opacity-60{% endif %}">{{ rating.rated_by_user.username }}</div>
+                                    <div class="font-medium {% if not rating.rating %}opacity-60{% endif %}"><c-user-link :user="rating.rated_by_user" from_page="books" :club_id="book_club.id" /></div>
                                     {% if rating.rated_by_user.first_name or rating.rated_by_user.last_name %}
                                         <div class="text-xs opacity-60">{{ rating.rated_by_user.first_name }} {{ rating.rated_by_user.last_name }}</div>
                                     {% endif %}
                                 </div>
                                 <div class="flex flex-col gap-1 items-end">
                                     {% if rating.rating %}
-                                        <span class="font-semibold text-primary">{{ rating.rating_display }}</span>
+                                        <span class="font-semibold text-primary">
+                                            {{ rating|on_scale:club_scale }}{% if rating.is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}
+                                        </span>
+                                        {% if not rating|is_on_scale:club_scale %}<span class="text-xs text-muted" title="What they entered on their own scale">{{ rating.rating_display }}</span>{% endif %}
                                     {% else %}
                                         <span class="text-sm opacity-60">{{ rating.rating_display }}</span>
                                     {% endif %}
                                     {% if rating.reading_progress is not None %}
-                                        <span class="badge badge-ghost badge-sm">{% if rating.reading_progress == 0 %}Not started{% elif rating.reading_progress == 100 %}Finished{% else %}{{ rating.reading_progress }}%{% endif %}</span>
+                                        <span class="pg-badge pg-badge-ghost pg-badge-sm">{% if rating.reading_progress == 0 %}Not started{% elif rating.reading_progress == 100 %}Finished{% else %}{{ rating.reading_progress }}%{% endif %}</span>
                                     {% endif %}
                                 </div>
                             </li>
                         {% endfor %}
                     </ul>
+                    {% if has_historical_ratings %}<p class="mt-2 text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
                 {% else %}
                     <p class="text-sm opacity-70">No members have rated this book yet</p>
                 {% endif %}
             </div>
+            {% endif %}
             {# User's pairwise ranking position #}
             {% if user_ranking %}
                 <div class="flex flex-col gap-2">
@@ -140,49 +222,230 @@
                             <span class="opacity-70">in your personal ranking</span>
                         </div>
                         <a href="{% url 'user_ranking' book_club.id %}"
-                           class="mt-2 text-sm link link-primary">View Full Ranking</a>
+                           class="mt-2 text-sm pg-link pg-link-primary">View Full Ranking</a>
                     </div>
                 </div>
             {% endif %}
-            {% with poll_option=poll_options.first %}
-                {% if poll_option or most_recent_meeting or book_history_entries %}
-                    <button type="button"
-                            class="self-start btn btn-ghost btn-sm"
-                            data-on:click="$showDetails = !$showDetails">
-                        <i class="fa-solid fa-chevron-down"
-                           data-class="{'fa-chevron-down': !$showDetails, 'fa-chevron-up': $showDetails}"></i>
-                        <span data-text="$showDetails ? 'Hide Details' : 'Show Details'">Show Details</span>
-                    </button>
-                    <div data-class="{'hidden': !$showDetails}"
-                         class="flex hidden flex-col gap-2 p-4 rounded-lg bg-base-200">
-                        {% if most_recent_meeting %}
-                            <div class="text-sm">
-                                <span class="opacity-70">Meeting:</span>
-                                {{ most_recent_meeting.meeting_at|date:"M d, Y" }} at {{ most_recent_meeting.meeting_at|time:"g:i A" }}
-                            </div>
-                            <div class="text-sm">
-                                <span class="opacity-70">Led by:</span>
-                                {{ most_recent_meeting.in_charge_user.username }}
-                            </div>
-                        {% endif %}
-                        {% if book_history_entries %}
-                            <div class="flex flex-col gap-1">
-                                <span class="text-xs font-semibold opacity-70">Reading Periods</span>
-                                {% for history in book_history_entries %}
-                                    <div class="text-sm">{{ history.set_at|date:"M d, Y" }} — {{ history.closed_at|date:"M d, Y" }}</div>
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                        {% if poll_option %}
-                            <div class="flex gap-2 justify-between items-center{% if most_recent_meeting %} pt-2{% endif %}">
-                                <span class="text-sm opacity-70">{{ poll_option.poll.display_title }}</span>
-                                <a href="{% url 'poll_detail' book_club.id poll_option.poll.id %}?from=book-detail"
-                                   class="btn btn-outline btn-xs">View Poll</a>
-                            </div>
-                        {% endif %}
+            {# Private notes: only the signed-in member's own note is ever loaded here #}
+            {# They sit under your rating and above the book's details, so writing one stays the clear next step #}
+            {# With no note yet they fold to one "Add a private note" line #}
+            <details id="my-notes"
+                     class="group"
+                     {% if note or note_form.errors %}open{% endif %}>
+                <summary class="flex flex-col gap-1 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                    {% if note %}
+                        <h2 class="heading-subsection">My Notes</h2>
+                    {% else %}
+                        <h2 class="hidden group-open:block heading-subsection">My Notes</h2>
+                        <span class="self-start group-open:hidden pg-btn pg-btn-outline pg-btn-sm"
+                              data-add-note>
+                            <i class="fa-solid fa-plus fa-sm" aria-hidden="true"></i>
+                            Add a private note
+                        </span>
+                    {% endif %}
+                    <p class="text-sm text-muted">
+                        <i class="fa-solid fa-lock fa-sm" aria-hidden="true"></i>
+                        Only you can see these. Jot down anything you want to bring up at the meeting.
+                    </p>
+                </summary>
+                <form method="post"
+                      action="{% url 'book_note' book_club.id book.id %}"
+                      class="flex flex-col gap-3 mt-3">
+                    {% csrf_token %}
+                    {% if from_page %}<input type="hidden" name="from" value="{{ from_page }}">{% endif %}
+                    <label for="{{ note_form.body.id_for_label }}" class="sr-only">My notes</label>
+                    {{ note_form.body|add_class:"pg-textarea w-full" }}
+                    <div class="flex gap-3 justify-between items-center">
+                        <p class="text-xs text-muted">
+                            {% if note %}Last saved {{ note.updated_at|date:"M d, Y g:i A" }}{% endif %}
+                        </p>
+                        <button type="submit" class="pg-btn pg-btn-primary">Save notes</button>
                     </div>
-                {% endif %}
-            {% endwith %}
+                </form>
+            </details>
+            {% if meetings or book_history_entries or suggestion_history %}
+                <button type="button"
+                        class="self-start pg-btn pg-btn-ghost pg-btn-sm"
+                        data-on:click="$showDetails = !$showDetails">
+                    <i class="fa-solid fa-chevron-up"
+                       data-class="{'fa-chevron-down': !$showDetails, 'fa-chevron-up': $showDetails}"></i>
+                    <span data-text="$showDetails ? 'Hide Details' : 'Show Details'">Hide Details</span>
+                </button>
+                <div data-class="{'hidden': !$showDetails}"
+                     data-testid="book-details"
+                     class="flex flex-col gap-4 p-4 rounded-lg bg-base-200">
+                    {% if meetings %}
+                        <div class="flex flex-col gap-1" data-testid="book-meetings">
+                            <span class="text-xs font-semibold opacity-70">Meetings</span>
+                            {% for meeting in meetings %}
+                                <div class="text-sm">
+                                    <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
+                                       class="pg-link pg-link-primary">{{ meeting.meeting_at|date:"M d, Y" }} at {{ meeting.meeting_at|time:"g:i A" }}</a>
+                                    {% if meeting.in_charge_user %}
+                                        <span class="opacity-70">· Led by</span>
+                                        <c-user-link :user="meeting.in_charge_user" from_page="books" :club_id="book_club.id" />
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    {% if book_history_entries %}
+                        <div class="flex flex-col gap-1">
+                            <span class="text-xs font-semibold opacity-70">Reading Periods</span>
+                            {% for history in book_history_entries %}
+                                <div class="text-sm">{{ history.set_at|date:"M d, Y" }} — {{ history.closed_at|date:"M d, Y" }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    {% if suggestion_history %}
+                        <div class="flex flex-col gap-2" data-testid="book-suggestions">
+                            <span class="text-xs font-semibold opacity-70">Suggested In</span>
+                            {% for entry in suggestion_history %}
+                                <div class="flex gap-2 justify-between items-center">
+                                    <div class="flex flex-col min-w-0 text-sm">
+                                        <div class="flex flex-wrap gap-x-2 items-center">
+                                            {% if entry.poll %}
+                                                <span class="font-medium">{{ entry.poll.display_title|default:"Book Poll" }} · {{ entry.poll.poll_closes_at|date:"M Y" }}</span>
+                                            {% else %}
+                                                <span class="font-medium">Picked without a poll · {{ entry.suggested_at|date:"M Y" }}</span>
+                                            {% endif %}
+                                            {% if entry.status == "picked" %}
+                                                <span class="pg-badge pg-badge-success pg-badge-xs">Picked</span>
+                                            {% elif entry.status == "open" %}
+                                                <span class="pg-badge pg-badge-ghost pg-badge-xs">Open</span>
+                                            {% elif entry.status == "canceled" %}
+                                                <span class="pg-badge pg-badge-ghost pg-badge-xs">Canceled</span>
+                                            {% else %}
+                                                <span class="pg-badge pg-badge-ghost pg-badge-xs">Not picked</span>
+                                            {% endif %}
+                                        </div>
+                                        {% if entry.suggested_by %}
+                                            <span class="opacity-70">Suggested by <c-user-link :user="entry.suggested_by" from_page="books" :club_id="book_club.id" /> in {{ entry.suggested_at|date:"M Y" }}</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if entry.poll %}
+                                        <a href="{% url 'poll_detail' book_club.id entry.poll.id %}?from=book-detail"
+                                           class="shrink-0 pg-btn pg-btn-outline pg-btn-xs">View Poll</a>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
         </div>
     </div>
+    {# "If you liked this, try that": members recommend outside books based on this club read #}
+    {% if can_recommend %}
+        <section id="recommendations"
+                 class="flex flex-col gap-3 scroll-mt-4 pg-book-recommendations"
+                 data-signals="{showRecommendForm: false}">
+            <div class="pg-screen-section-heading">
+                <h2 class="heading-subsection">If you liked this, try…</h2>
+                <p class="text-sm opacity-70">Books members think go well with {{ book.title }}</p>
+            </div>
+            {% if recommendations %}
+                <ul class="pg-list bg-base-100 rounded-box" data-recommendations>
+                    {% for recommendation in recommendations %}
+                        {% with rec_book=recommendation.recommended_book %}
+                            <li class="flex-nowrap items-start pg-list-row" data-recommendation>
+                                {% if rec_book.cover_id %}<c-book-cover :book="rec_book" size="small" />{% endif %}
+                                <div class="flex flex-col flex-1 gap-1 min-w-0">
+                                    <div>
+                                        {% if rec_book.url %}
+                                            <a href="{{ rec_book.url }}"
+                                               target="_blank"
+                                               rel="noopener noreferrer"
+                                               class="font-semibold pg-link pg-link-primary">{{ rec_book.title }}</a>
+                                        {% else %}
+                                            <span class="font-semibold">{{ rec_book.title }}</span>
+                                        {% endif %}
+                                        <div class="text-sm opacity-70">
+                                            {% if rec_book.author %}by {{ rec_book.author }}{% endif %}
+                                            {% if rec_book.first_publish_year %}· {{ rec_book.first_publish_year }}{% endif %}
+                                        </div>
+                                    </div>
+                                    {% if recommendation.reason %}<p class="text-sm italic">“{{ recommendation.reason }}”</p>{% endif %}
+                                    <p class="text-xs opacity-70">
+                                        Recommended by <c-user-link :user="recommendation.recommended_by_user" from_page="books" :club_id="book_club.id" />
+                                        · {{ recommendation.created_at|date:"M j, Y" }}
+                                    </p>
+                                    {% for target in recommendation.suggest_targets %}
+                                        {% if target.already_in_poll %}
+                                            <a href="{% url 'poll_detail' book_club.id target.poll.id %}?from=book-detail"
+                                               class="self-start text-xs pg-link pg-link-primary"
+                                               data-in-poll>
+                                                <i class="fa-solid fa-check-to-slot fa-sm" aria-hidden="true"></i>
+                                                In {{ target.poll.display_title|default:"the book poll" }}
+                                            </a>
+                                        {% else %}
+                                            <form method="post"
+                                                  action="{% url 'add_poll_option' book_club.id target.poll.id %}"
+                                                  class="self-start"
+                                                  data-suggest-in-poll>
+                                                {% csrf_token %}
+                                                <input type="hidden" name="title" value="{{ rec_book.title }}">
+                                                <input type="hidden" name="author" value="{{ rec_book.author }}">
+                                                <input type="hidden" name="url" value="{{ rec_book.url }}">
+                                                <input type="hidden" name="open_library_key" value="{{ rec_book.open_library_key }}">
+                                                <input type="hidden" name="cover_id" value="{{ rec_book.cover_id|default_if_none:'' }}">
+                                                <input type="hidden" name="page_count" value="{{ rec_book.page_count|default_if_none:'' }}">
+                                                <input type="hidden" name="first_publish_year" value="{{ rec_book.first_publish_year|default_if_none:'' }}">
+                                                {# A small text link, not a button, so a list of recommendations stays quiet #}
+                                                <button type="submit"
+                                                        class="inline-flex gap-1 items-center p-0 text-xs bg-transparent border-0 cursor-pointer pg-link pg-link-primary">
+                                                    <i class="fa-solid fa-square-poll-vertical fa-sm" aria-hidden="true"></i>
+                                                    Suggest in {{ target.poll.display_title|default:"the book poll" }}
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                                {% if recommendation.id in removable_recommendation_ids %}
+                                    <button type="button"
+                                            class="p-2 -m-1 bg-transparent border-0 opacity-40 cursor-pointer shrink-0 hover:opacity-80 focus-visible:opacity-80"
+                                            aria-label="Remove recommendation for {{ rec_book.title }}"
+                                            title="Remove recommendation"
+                                            data-on:click="if (confirm('Remove this recommendation?')) { @delete('{% url 'book_recommendation' book_club.id book.id recommendation.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
+                                        <i class="fa-solid fa-trash fa-xs" aria-hidden="true"></i>
+                                    </button>
+                                {% endif %}
+                            </li>
+                        {% endwith %}
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="text-sm opacity-70">No recommendations yet. Read something that reminds you of this one?</p>
+            {% endif %}
+            <div data-show="!$showRecommendForm">
+                <button type="button"
+                        class="pg-btn pg-btn-outline pg-btn-sm"
+                        data-on:click="$showRecommendForm = true">
+                    <i class="fa-solid fa-plus fa-sm"></i>
+                    Recommend a book
+                </button>
+            </div>
+            <form method="post"
+                  action="{% url 'book_recommendations' book_club.id book.id %}"
+                  class="flex flex-col gap-3 p-4 rounded-lg border bg-base-200 border-base-300"
+                  data-show="$showRecommendForm"
+                  style="display: none"
+                  data-recommend-form>
+                {% csrf_token %}
+                <h3 class="text-sm heading-label">If you liked {{ book.title }}, try…</h3>
+                <c-book-search title_input_id="id_rec_title" author_input_id="id_rec_author" url_input_id="id_rec_url" open_library_key_input_id="id_rec_open_library_key" cover_id_input_id="id_rec_cover_id" page_count_input_id="id_rec_page_count" first_publish_year_input_id="id_rec_first_publish_year">
+                {{ recommend_form.title.as_field_group }}
+                {{ recommend_form.author.as_field_group }}
+                {{ recommend_form.url.as_field_group }}
+                </c-book-search>
+                {{ recommend_form.reason.as_field_group }}
+                <div class="flex flex-wrap gap-2 justify-end">
+                    <button type="button"
+                            class="pg-btn pg-btn-ghost pg-btn-sm"
+                            data-on:click="$showRecommendForm = false">Cancel</button>
+                    <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">Recommend</button>
+                </div>
+            </form>
+        </section>
+    {% endif %}
 {% endblock content %}

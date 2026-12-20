@@ -1,31 +1,22 @@
-<div class="flex flex-col gap-3">
-    {# Current Book #}
-    <div class="flex justify-between items-center">
-        <h2 class="heading-subsection">Current Book</h2>
-        <div class="flex gap-2">
-            <a href="{% url 'book_club_books_list' book_club.id %}"
-               class="btn btn-outline btn-sm"
-               title="View Book History">
-                <i class="fa-solid fa-clock fa-lg"></i>
-            </a>
-            {% if can_set_current_book %}
-                <a href="{% url 'book_add' book_club.id %}"
-                   class="btn btn-primary btn-sm">Add Book</a>
-            {% endif %}
+<div class="pg-section-stack pg-library-screen">
+    <div class="pg-section-row">
+        <h2 class="heading-subsection">Books</h2>
+        <div class="pg-club-section-actions">
+            <a href="{% url 'book_club_books_list' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Reading History</a>
+            {% if can_set_current_book %}<a href="{% url 'book_add' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Add Book</a>{% endif %}
         </div>
     </div>
-    <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" :user_progress="user_progress" :progress_form="progress_form" />
     {% if previous_book %}
-        <h2 class="heading-subsection">Previous Book</h2>
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
+        <div class="pg-screen-section-heading"><h2 class="heading-subsection">Previous Book</h2></div>
+        <div class="shadow pg-card pg-card-border bg-base-100">
+            <div class="pg-card-body">
                 <div class="flex gap-4 justify-between items-start">
                     <div>
                         <h3 class="heading-card">{{ previous_book.title }}</h3>
                         <p class="text-base opacity-90">by {{ previous_book.author }}</p>
                         <p class="text-sm opacity-60">{{ previous_book_rating_count }} rating{{ previous_book_rating_count|pluralize }}</p>
                         {% if previous_book_user_rating %}
-                            <p class="text-sm opacity-60">Your rating: {{ previous_book_user_rating.rating }}</p>
+                            <p class="text-sm opacity-60">Your rating: {{ previous_book_user_rating.rating_display }}</p>
                         {% else %}
                             <p class="text-sm font-medium text-success">Open for rating</p>
                         {% endif %}
@@ -38,114 +29,33 @@
                         Meeting {{ previous_book_meeting.meeting_at|date:"M d, Y g:i A" }}
                     </div>
                 {% endif %}
-                <div class="justify-end card-actions">
+                <div class="justify-end pg-card-actions">
                     <a href="{% url 'book_detail' book_club.id previous_book.id %}?from=books"
-                       class="btn btn-outline btn-sm">View Book</a>
+                       class="pg-btn pg-btn-outline pg-btn-sm">View Book</a>
                 </div>
             </div>
         </div>
     {% endif %}
-    {# Active Book Polls Section #}
-    <div class="flex justify-between items-center">
-        <h2 class="heading-subsection">Active Book Polls</h2>
-        <div class="flex gap-2">
-            <a href="{% url 'poll_list' book_club.id %}"
-               class="btn btn-outline btn-sm"
-               title="View Poll History">
-                <i class="fa-solid fa-clock fa-lg"></i>
-            </a>
-            {% if can_manage_polls %}
-                <a href="{% url 'poll_create' book_club.id %}"
-                   class="btn btn-primary btn-sm">Create</a>
-            {% endif %}
-        </div>
-    </div>
-    {# Recently Closed Poll - View Results #}
-    {% if most_recent_closed_poll %}
-        <div class="shadow card card-border bg-base-100 border-info">
-            <div class="card-body">
-                <div class="flex gap-4 justify-between items-center">
-                    <div>
-                        <h3 class="heading-card">{{ most_recent_closed_poll.title|default:"Book Poll" }}</h3>
-                        <p class="text-sm text-info">Results available</p>
-                    </div>
-                    <a href="{% url 'poll_detail' book_club.id most_recent_closed_poll.id %}?from=books"
-                       class="btn btn-info btn-sm">View Results</a>
-                </div>
-            </div>
-        </div>
-    {% endif %}
-    {% if active_polls %}
-        {% for poll in active_polls %}
-            <div class="shadow card card-border bg-base-100">
-                <div class="card-body">
-                    <div class="grid grid-cols-2 gap-2 text-sm">
-                        <div>
-                            <div class="text-xs opacity-70">Voting Type</div>
-                            <div class="font-medium">{{ poll.get_voting_type_display }}</div>
-                        </div>
-                        <div>
-                            <div class="text-xs opacity-70">Number of Books</div>
-                            <div class="font-medium">{{ poll.options.all|length }}</div>
-                        </div>
-                    </div>
-                    {% if poll.is_accepting_suggestions %}
-                        <div>
-                            <div class="text-xs opacity-70">Suggestions Close</div>
-                            <div class="text-sm font-medium">{{ poll.poll_opens_at|date:"M d, Y g:i A" }}</div>
-                        </div>
-                        <div>
-                            <div class="text-xs opacity-70">Book Poll Closes</div>
-                            <div class="text-sm font-medium">{{ poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
-                        </div>
-                    {% else %}
-                        <div>
-                            <div class="text-xs opacity-70">Book Poll Closes</div>
-                            <div class="text-sm font-medium">{{ poll.poll_closes_at|date:"M d, Y g:i A" }}</div>
-                        </div>
-                    {% endif %}
-                    {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggesterType.PICK_X %}
-                        <div>
-                            <div class="text-xs opacity-70">Selected Suggesters</div>
-                            {% with selected=poll.selected_suggestors.all %}
-                                {% if selected %}
-                                    <div class="flex flex-wrap gap-1">
-                                        {% for suggester in selected %}<span class="badge badge-xs">{{ suggester.username }}</span>{% endfor %}
-                                    </div>
-                                {% else %}
-                                    <div class="text-sm font-medium text-warning">Not yet selected</div>
-                                {% endif %}
-                            {% endwith %}
-                        </div>
-                    {% endif %}
-                    <div class="justify-end card-actions">
-                        {% if poll.is_accepting_suggestions %}
-                            {% if configuration and configuration.poll_suggestor_type == configuration.PollSuggesterType.PICK_X and not poll.selected_suggestors.exists and can_manage_polls %}
-                                <a href="{% url 'poll_select_suggesters' book_club.id poll.id %}"
-                                   class="btn btn-primary btn-xs">Pick Suggesters</a>
-                            {% else %}
-                                <a href="{% url 'poll_detail' book_club.id poll.id %}"
-                                   class="btn btn-primary btn-xs">Suggest Books</a>
-                            {% endif %}
-                        {% else %}
-                            {% if poll.user_has_voted %}
-                                <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
-                                   class="btn btn-primary btn-xs">View Poll</a>
-                            {% else %}
-                                <a href="{% url 'poll_detail' book_club.id poll.id %}?from=books"
-                                   class="btn btn-primary btn-xs">View Book Poll & Vote</a>
-                            {% endif %}
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
+
+    {# Active Book Polls #}
+    {% include "core/book_club_tabs/_choose_content.html" %}
+
+    <div class="pg-screen-section-heading"><h2 class="heading-subsection">All Books</h2></div>
+    <ul class="pg-book-shelf">
+        {% for book in all_books %}
+            <li class="pg-shelf-book">
+                <a href="{% url 'book_detail' book_club.id book.id %}?from=books" class="pg-shelf-link">
+                    {% if book.cover_id %}<c-book-cover :book="book" size="large" />{% else %}<span class="pg-cover-placeholder" aria-hidden="true"><i class="fa-solid fa-book fa-2x"></i></span>{% endif %}
+                    <span><strong class="heading-card">{{ book.title }}</strong><span class="block text-sm text-muted">{{ book.author }}</span></span>
+                </a>
+                {% if book.id == current_book.id %}<span class="pg-badge pg-badge-primary">Current Book</span>{% endif %}
+                {% if book.id in noted_book_ids %}<c-notes-badge />{% endif %}
+            </li>
+        {% empty %}
+            <li class="pg-content-empty pg-shelf-empty">
+                <h3 class="heading-item">No books available</h3>
+                <p>Books added to the club will appear here.</p>
+            </li>
         {% endfor %}
-    {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <h3 class="heading-card">No active polls</h3>
-                <p>No book polls are currently open</p>
-            </div>
-        </div>
-    {% endif %}
+    </ul>
 </div>
