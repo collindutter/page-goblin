@@ -1,6 +1,7 @@
 """Tests for PageGoblin Wrapped, the club's year in review (#288)."""
 
 import io
+import itertools
 from datetime import UTC, date, datetime, timedelta
 from http import HTTPStatus
 from typing import TYPE_CHECKING
@@ -25,6 +26,9 @@ from core.services.wrapped import (
     CRITIC_FAN,
     CRITIC_STEADY,
     CRITIC_TOUGH,
+    WrappedCritic,
+    WrappedGap,
+    WrappedSuggester,
     critic_title,
     default_wrapped_year,
     is_wrapped_season,
@@ -951,6 +955,446 @@ class TestPageTurnerTiesAndNames:
         assert f">{other_user.username}<" not in content
 
 
+class TestSharePicturesAnyLanguageAndFit:
+    """Share pictures draw any language, use singular words and always keep the favorite (#734)."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    def _tiles_drawn(self, wrapped, kind: str, name: str = "Test") -> list[tuple[str, str]]:
+        """Render a card and return the stat tiles it drew."""
+        from core.services import wrapped_share  # noqa: PLC0415
+
+        drawn: list[tuple[str, str]] = []
+        original = wrapped_share.Card.tiles
+
+        def spy(card, tiles, *args, **kwargs) -> None:  # noqa: ANN002, ANN003
+            drawn[:] = list(tiles)
+            return original(card, tiles, *args, **kwargs)
+
+        with patch.object(wrapped_share.Card, "tiles", spy):
+            wrapped_share.render_card(wrapped, kind, name)
+        return drawn
+
+    @pytest.mark.parametrize(
+        "text",
+        ["Łódź Żółć", "Příliš žluťoučký kůň", "Kenzaburō Ōe", "Ψυχή και Ἔρως", "Привет", "Tiếng Việt", "📚❤️👩‍👩‍👧"],
+    )
+    def test_every_character_has_a_glyph(self, text):
+        """Polish, Czech, macrons, Greek, Cyrillic, Vietnamese and emoji all have a font to draw them."""
+        from core.services.wrapped_share import sans, serif  # noqa: PLC0415
+
+        for face in (serif(68, 700), sans(34, 500)):
+            assert all(face.covers(char) for char in text if not char.isspace())
+            assert "".join(chunk for chunk, _ in face.runs(text)) == text
+
+    def test_chinese_japanese_and_korean_have_a_glyph(self):
+        """With a CJK font installed (the Docker image installs Noto Sans CJK), these draw too."""
+        from core.services.wrapped_share import cjk_font_path, serif  # noqa: PLC0415
+
+        if cjk_font_path() is None:
+            pytest.skip("no Chinese, Japanese and Korean font on this machine")
+        assert all(serif(68, 700).covers(char) for char in "読書会ノルウェイの森李한국어")
+
+    def test_fallback_text_is_not_drawn_as_empty_boxes(self):
+        """A Greek title draws with real letters, not the main font's missing-letter box."""
+        from PIL import Image, ImageDraw, ImageFont  # noqa: PLC0415
+
+        from core.services.wrapped_share import FAMILY_FILES, font_dir, serif  # noqa: PLC0415
+
+        latin_only = ImageFont.truetype(str(font_dir() / FAMILY_FILES["fraunces"][0]), 68)
+        tofu, fixed = Image.new("RGB", (600, 120)), Image.new("RGB", (600, 120))
+        ImageDraw.Draw(tofu).text((10, 10), "ΨΨ", font=latin_only, fill=(255, 255, 255))
+        serif(68).draw(ImageDraw.Draw(fixed), (10, 10), "ΨΨ", (255, 255, 255))
+
+        assert fixed.getbbox() is not None
+        assert fixed.tobytes() != tofu.tobytes()
+
+    def test_characters_no_font_has_are_left_out(self):
+        """Something none of the fonts can draw is skipped rather than drawn as a box."""
+        from core.services.wrapped_share import serif  # noqa: PLC0415
+
+        face = serif(68)
+
+        assert "".join(chunk for chunk, _ in face.runs("Ann\ue000a")) == "Anna"
+        assert face.getlength("Ann\ue000a") == face.getlength("Anna")
+
+    def test_singular_labels(self, book_club, trio):
+        """One of something reads "1 book", "1 time first to rate", "1 sticker earned"."""
+        user, _, _ = trio
+        book = _book("One Page", pages=1)
+        _finish(book_club, book, user, finished=_at(3))
+        _rate(book_club, book, user, 4.0)
+        UserSticker.objects.create(
+            user=user, book_club=book_club, sticker=FIRST_RATING, awarded_at=_at(3), dedupe_key="first:one"
+        )
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert self._tiles_drawn(wrapped, "you") == [
+            ("1", "book read"),
+            ("1", "page"),
+            ("4.0", "my average (of 5)"),
+            ("1", "time first to rate"),
+        ]
+        assert self._tiles_drawn(wrapped, "club") == [
+            ("1", "book together"),
+            ("1", "page read"),
+            ("1", "sticker earned"),
+        ]
+
+    def test_plural_labels(self, book_club, trio):
+        """More than one keeps the plural words."""
+        user, _, _ = trio
+        for i in range(2):
+            book = _book(f"Book {i}", pages=150)
+            _finish(book_club, book, user, finished=_at(3 + i))
+            _rate(book_club, book, user, 4.0)
+            UserSticker.objects.create(
+                user=user, book_club=book_club, sticker=FIRST_RATING, awarded_at=_at(3 + i), dedupe_key=f"first:{i}"
+            )
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        labels = [label for _, label in self._tiles_drawn(wrapped, "you")]
+        assert labels == ["books read", "pages", "my average (of 5)", "times first to rate"]
+        assert [label for _, label in self._tiles_drawn(wrapped, "club")] == [
+            "books together",
+            "pages read",
+            "stickers earned",
+        ]
+
+    def test_zero_pages_tile_is_hidden(self, book_club, trio):
+        """No page counts means no "0 pages" tile, on either card."""
+        user, _, _ = trio
+        book = _book("No Page Count")
+        _finish(book_club, book, user, finished=_at(3))
+        _rate(book_club, book, user, 4.0)
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert [label for _, label in self._tiles_drawn(wrapped, "you")] == ["book read", "my average (of 5)"]
+        assert [label for _, label in self._tiles_drawn(wrapped, "club")] == ["book together"]
+
+    def test_zero_books_tile_is_hidden_for_progress_only_member(self, book_club, trio):
+        """Someone who only logged progress gets no "0 books read" tile."""
+        user, other_user, _ = trio
+        book = _book("Halfway", pages=400)
+        _finish(book_club, book, user, finished=_at(3))
+        _rate(book_club, book, user, 4.0)
+        _rate(book_club, book, other_user, None, progress=50)
+        wrapped = book_club.get_wrapped(YEAR, other_user)
+
+        assert wrapped.you is not None
+        assert wrapped.you.books_read == 0
+        assert self._tiles_drawn(wrapped, "you") == [("200", "pages")]
+
+    def test_favorite_always_fits(self, book_club, trio):
+        """A two-line club name, four tiles and a critic badge still leave room for "My favorite"."""
+        from core.services import wrapped_share  # noqa: PLC0415
+
+        user, other_user, third_user = trio
+        book_club.name = "The Extraordinarily Long-Named Society of Midnight Readers and Tea Drinkers"
+        book_club.save()
+        for i in range(4):
+            book = _book(f"The Remarkably Long Title of Favorite Book Number {i} Of The Year", pages=300)
+            _finish(book_club, book, user, finished=_at(2 + i))
+            _rate(book_club, book, user, 5.0 - i / 4)
+            _rate(book_club, book, other_user, 2.0)
+            _rate(book_club, book, third_user, 2.5)
+            UserSticker.objects.create(
+                user=user, book_club=book_club, sticker=FIRST_RATING, awarded_at=_at(2 + i), dedupe_key=f"first:{i}"
+            )
+        wrapped = book_club.get_wrapped(YEAR, user)
+        you = wrapped.you
+        assert you is not None
+        assert you.critic is not None
+        assert you.favorite is not None
+
+        attempts: list[tuple[int, bool, int]] = []
+        original = wrapped_share.draw_you_card
+
+        def spy(wrapped, you, username, squeeze):  # noqa: ANN202
+            card, fits = original(wrapped, you, username, squeeze)
+            attempts.append((squeeze, fits, card.y))
+            return card, fits
+
+        drawn = self._tiles_drawn(wrapped, "you", "Maximiliana-Theodora")
+        with patch.object(wrapped_share, "draw_you_card", spy):
+            wrapped_share.render_card(wrapped, "you", "Maximiliana-Theodora")
+
+        assert len(drawn) == 4
+        assert attempts[0][1] is False  # the roomy layout doesn't fit...
+        _, fits, bottom = attempts[-1]
+        assert fits  # ...so a tighter one keeps the favorite
+        assert bottom <= wrapped_share.SAFE_BOTTOM + 48  # the last block's trailing gap may cross the line
+
+    def test_long_single_word_is_cut_with_ellipsis(self):
+        """A title that's one very long word ends with "…" instead of just stopping."""
+        from core.services.wrapped_share import serif, wrap_text  # noqa: PLC0415
+
+        font = serif(68, 700)
+        lines = wrap_text("Supercalifragilisticexpialidocious and more", font, 500, 2)
+
+        assert lines == [lines[0]]
+        assert lines[0].endswith("…")
+        assert font.getlength(lines[0]) <= 500
+
+    def test_chinese_japanese_korean_titles_break_between_characters(self):
+        """Without spaces to break at, a long CJK title wraps between characters."""
+        from core.services.wrapped_share import cjk_font_path, serif, wrap_text  # noqa: PLC0415
+
+        if cjk_font_path() is None:
+            pytest.skip("no Chinese, Japanese and Korean font on this machine")
+        font = serif(68, 700)
+        lines = wrap_text("ノルウェイの森ノルウェイの森ノルウェイの森", font, 500, 2)
+
+        assert len(lines) == 2
+        assert lines[0].startswith("ノルウェイ")
+        assert lines[-1].endswith("…")
+
+    def test_background_is_drawn_once(self):
+        """The blurred background is cached, and each card draws on its own copy."""
+        from core.services import wrapped_share  # noqa: PLC0415
+
+        wrapped_share.card_background.cache_clear()
+        first = wrapped_share.Card(wrapped_share.INK, blobs=True)
+        first.draw.rectangle((0, 0, 500, 500), fill=(255, 0, 0))
+        second = wrapped_share.Card(wrapped_share.INK, blobs=True)
+
+        info = wrapped_share.card_background.cache_info()
+        assert (info.misses, info.hits) == (1, 1)
+        assert second.image.getpixel((10, 10)) != (255, 0, 0)
+
+
+# ============================================================================
+# Navigation (#733)
+# ============================================================================
+
+
+class TestWrappedNavigation:
+    """Quick taps and keys each count, Space presses buttons, and focus stays in the recap (#733).
+
+    The behaviour runs in the browser; these check the page carries it. The Playwright check in the
+    PR covers it end to end.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    @pytest.fixture
+    def content(self, client, book_club, trio) -> str:
+        """The recap page for a year with one book, as its viewer sees it."""
+        user, other_user, _ = trio
+        book = _book("Pick", pages=200)
+        _finish(book_club, book, user, suggested_by=other_user)
+        _rate(book_club, book, user, 4.0)
+        _rate(book_club, book, other_user, 5.0)
+        client.force_login(user)
+        return client.get(
+            reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+        ).content.decode()
+
+    def test_taps_keys_and_buttons_move_at_once(self, content):
+        """Every way of moving sets the slide straight away, with the track scrolling after it."""
+        assert "to: -1}" in content
+        assert content.count("$to = $slide = Math.min($slide + 1, $total - 1)") >= 2  # Arrow/Space and Next
+        assert content.count("$to = $slide = Math.max($slide - 1, 0)") >= 2  # ArrowLeft and Previous
+        assert "back ? Math.max($slide - 1, 0) : Math.min($slide + 1, $total - 1)" in content  # tap zones
+        assert 'data-effect="if ($to >= 0) el.scrollTo(' in content
+        # The scroll handler only takes over $slide once no tap or key is still scrolling the track.
+        assert "if ($to >= 0) { if (Math.abs(at - $to) < 0.02) $to = -1; return } $slide = Math.round(at)" in content
+        assert 'data-on:touchmove__passive="' in content
+
+    def test_space_moves_only_when_not_on_a_button(self, content):
+        """Space next-slides only when focus isn't on something it would press."""
+        assert "evt.target.closest?.('a, button, input, select, textarea, summary, [contenteditable]')" in content
+        assert "(evt.key === ' ' && !pressable)" in content
+        assert "evt.altKey || evt.ctrlKey || evt.metaKey" in content
+
+    def test_page_behind_and_hidden_slides_cannot_take_focus(self, content):
+        """The page under the recap and every slide but the showing one are inert."""
+        assert "other.inert = true" in content
+        assert "slide.inert = slide !== current" in content
+        assert 'id="wrapped-next"' in content
+
+    def test_nav_buttons_stay_focusable_at_the_ends(self, content):
+        """Previous and Next are marked unavailable rather than disabled, so focus isn't dropped."""
+        assert "data-attr:aria-disabled=" in content
+        assert "{disabled:" not in content
+
+    def test_closing_replaces_history(self, content):
+        """The X, Escape and "Back to the club" replace the recap in history, so Back doesn't reopen it."""
+        assert content.count("location.replace(el.href)") == 2  # X and Back to the club
+        assert "location.replace(" in content.split("data-on:keydown__window=", 1)[1].split('"', 2)[1]
+        assert "history.replaceState(" in content  # remembers the slide as #slide-N
+
+
+# ============================================================================
+# Fit on small, sideways and crowded screens (#732)
+# ============================================================================
+
+
+class TestCrowdedListsAndFit:
+    """Long member lists are trimmed so the slides fit a small phone; the full data stays."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    @pytest.fixture
+    def big_club(self, book_club, user, book_club_config) -> list:
+        """Twelve members besides the viewer, who all rate the same two books.
+
+        Each member's ratings are spread so the critics list orders them a, b, c, ... and
+        the viewer lands in the middle with ratings of 3.
+        """
+        members = []
+        for index in range(12):
+            member = User.objects.create_user(username=f"member{index:02d}", email=f"m{index}@example.com")
+            book_club.add_member(user=member, added_by_user=user)
+            members.append(member)
+        books = [_book("First"), _book("Second")]
+        for book in books:
+            _finish(book_club, book, user)
+            _rate(book_club, book, user, 3.0)
+            for index, member in enumerate(members):
+                # member00..05 rate below the viewer, member06..11 above
+                value = 1.0 + index * 0.35 + (0.2 if index >= 6 else 0)
+                _rate(book_club, book, member, round(value * 2) / 2)
+        return members
+
+    @pytest.fixture
+    def finished_book(self, book_club, user, book_club_config) -> Book:
+        """A book the club finished this year, so there's something to show."""
+        book = _book("Finished")
+        _finish(book_club, book, user)
+        return book
+
+    def test_short_lists_come_back_whole(self, book_club, trio):
+        """Up to six members, every row shows and nothing says "more"."""
+        user, other_user, third_user = trio
+        book = _book("Shared")
+        _finish(book_club, book, user)
+        _rate(book_club, book, user, 2.0)
+        _rate(book_club, book, other_user, 4.0)
+        _rate(book_club, book, third_user, 3.0)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.critics_shown == wrapped.critics
+        assert not wrapped.critics_crowded
+
+    def test_long_critics_list_keeps_top_bottom_and_viewer(self, book_club, user, big_club):
+        """Past six rows: the top three, the bottom three and you, with a count for the rest."""
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert len(wrapped.critics) == 13  # the full list is still there
+        assert wrapped.critics_crowded
+        shown = wrapped.critics_shown
+        rows = [row for row in shown if isinstance(row, WrappedCritic)]
+        gaps = [row for row in shown if isinstance(row, WrappedGap)]
+        assert rows[:3] == wrapped.critics[:3]
+        assert rows[-3:] == wrapped.critics[-3:]
+        assert [row.is_viewer for row in rows].count(True) == 1
+        assert len(rows) == 7
+        assert sum(gap.hidden_count for gap in gaps) == 6
+        assert all(isinstance(row, WrappedGap) for row in (shown[3], shown[5]))
+
+    def test_viewer_near_the_top_gets_one_gap(self, book_club, big_club):
+        """When you're already in the top three, one "more" line covers the middle."""
+        harshest = big_club[0]
+
+        wrapped = book_club.get_wrapped(YEAR, harshest)
+
+        shown = wrapped.critics_shown
+        assert len(shown) == 7
+        assert shown[3] == WrappedGap(hidden_count=7)
+        assert any(getattr(row, "is_viewer", False) for row in shown[:3])
+
+    def test_long_best_taste_list_keeps_viewer(self, book_club, user, big_club):
+        """The best-taste list is trimmed the same way and always keeps your row."""
+        for index, member in enumerate(big_club):
+            book = _book(f"Pick {index}")
+            _finish(book_club, book, user, suggested_by=member)
+            _rate(book_club, book, user, 1.0 + index * 0.3)
+        mine = _book("My pick")
+        _finish(book_club, mine, user, suggested_by=user)
+        _rate(book_club, mine, big_club[0], 2.6)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        shown = wrapped.suggesters_shown
+        rows = [row for row in shown if isinstance(row, WrappedSuggester)]
+        assert len(wrapped.suggesters) == 13
+        assert rows[:3] == wrapped.suggesters_by_average[:3]
+        assert rows[-3:] == wrapped.suggesters_by_average[-3:]
+        assert user in [row.user for row in rows]
+        assert sum(row.hidden_count for row in shown if isinstance(row, WrappedGap)) == 13 - len(rows)
+
+    def test_crowded_slides_render_more_lines(self, client, book_club, user, big_club):
+        """The critics slide marks a crowded list and says how many members it leaves out."""
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        content = response.content.decode()
+        critics = content[content.index('class="pg-wr-critics') :]
+        critics = critics[: critics.index("</ul>")]
+        assert "pg-wr-critics is-crowded" in critics
+        assert critics.count('class="pg-wr-critic ') + critics.count('class="pg-wr-critic"') == 7
+        assert critics.count("more</li>") == 2
+
+    def test_big_shelf_hides_spine_titles_and_shortens_the_stagger(self, client, book_club, user, book_club_config):
+        """Past twenty books the shelf is marked crowded and knows its size for the drop-in timing."""
+        for index in range(25):
+            _finish(book_club, _book(f"Book {index}"), user, finished=_at(1 + index % 12, 1 + index))
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        content = response.content.decode()
+        assert 'class="pg-wr-shelf is-crowded" style="--n: 25"' in content
+
+    def test_small_shelf_keeps_titles(self, client, book_club, user, finished_book):
+        """A normal year's shelf isn't marked crowded."""
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        content = response.content.decode()
+        assert 'class="pg-wr-shelf" style="--n: 1"' in content
+
+    def test_long_titles_are_marked_for_smaller_type(self, client, book_club, trio):
+        """Book-title headlines over 48 characters get the smaller, clamped style."""
+        user, other_user, _ = trio
+        long_title = "The Extraordinarily Long and Winding Chronicle of Somebody Important"
+        long_book, short_book = _book(long_title), _book("Dune")
+        for book, value in ((long_book, 4.5), (short_book, 2.0)):
+            _finish(book_club, book, user)
+            _rate(book_club, book, user, value)
+            _rate(book_club, book, other_user, value)
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        content = response.content.decode()
+        assert f'pg-wr-book-title is-long" style="--d: 3">{long_title}</h2>' in content
+        assert 'pg-wr-book-title" style="--d: 3">Dune</h2>' in content
+
+    def test_start_hint_has_touch_and_mouse_wording(self, client, book_club, user, finished_book):
+        """The intro's hint carries both wordings; CSS shows the one that fits the device."""
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        content = response.content.decode()
+        assert "Tap or swipe to start" in content
+        assert "Click or press → to start" in content
+
+
 # ============================================================================
 # Fairer awards when ratings tie or barely differ (#730)
 # ============================================================================
@@ -1377,3 +1821,176 @@ class TestFairerAwards:
         assert '<p class="pg-wr-tile-label">pages</p>' not in rated_content
         assert '<p class="pg-wr-tile-label">pages</p>' in progress_content
         assert "books read</p>" not in progress_content
+
+
+# ============================================================================
+# Divisive slide: every rating visible (#731)
+# ============================================================================
+
+
+class TestDivisiveEveryRating:
+    """The divisive slide shows every rating: close ones stack, the viewer says "You", ties are all named."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    def _members(self, book_club, admin, names: list[tuple[str, str]]) -> list:
+        """Add members with the given (first, last) names."""
+        members = []
+        for i, (first, last) in enumerate(names):
+            member = User.objects.create_user(
+                username=f"member{i}", password="testpass123", first_name=first, last_name=last
+            )
+            book_club.add_member(user=member, added_by_user=admin)
+            members.append(member)
+        return members
+
+    def _divisive(self, book_club, ratings: list[tuple]) -> None:
+        book = _book("Split", pages=200)
+        _finish(book_club, book, ratings[0][0])
+        for member, value in ratings:
+            _rate(book_club, book, member, value)
+
+    def _url(self, book_club) -> str:
+        return reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+
+    def test_equal_ratings_share_a_column_with_the_viewer_on_top(self, book_club, trio):
+        """Two 4.5s stack in one column instead of drawing over each other; the viewer is the top dot."""
+        user, other_user, third_user = trio
+        self._divisive(book_club, [(user, 4.5), (other_user, 4.5), (third_user, 1.5)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert scale is not None
+        assert [len(c.dots) for c in scale.columns] == [1, 2]
+        top = scale.columns[1]
+        assert top.dots[-1].user == user
+        assert top.dots[-1].is_you
+        assert top.dots[-1].label == "You"
+        assert top.percent == 90
+        assert scale.stack_height == 2
+
+    def test_close_ratings_share_a_column_far_ones_do_not(self, book_club, trio):
+        """Ratings within a dot's width of each other stack; ones further apart get their own spot."""
+        user, other_user, third_user = trio
+        self._divisive(book_club, [(user, 1.0), (other_user, 4.6), (third_user, 4.9)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert [[d.user for d in c.dots] for c in scale.columns] == [[user], [other_user, third_user]]
+
+    def test_every_rating_is_counted(self, book_club, trio):
+        """However the dots group, the slide accounts for every rating."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(f"Name{i}", "") for i in range(11)])
+        self._divisive(book_club, [(user, 0.5), *((m, 5.0 if i % 2 else 1.0) for i, m in enumerate(members))])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert sum(len(c.dots) for c in scale.columns) == 12
+        assert sum(len(c.shown) + c.hidden_count for c in scale.columns) == 12
+
+    def test_ends_stay_on_the_track(self, book_club, trio):
+        """A 0 or a top-of-scale rating sits just inside the track instead of hanging past it."""
+        user, other_user, _ = trio
+        self._divisive(book_club, [(user, 0.0), (other_user, 5.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert [c.percent for c in scale.columns] == [4, 96]
+
+    def test_columns_never_overlap(self, book_club, trio):
+        """Column centers stay at least a dot apart, even with twelve evenly spread ratings."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(chr(ord("A") + i) + "name", "") for i in range(11)])
+        values = [0.5 + 0.4 * i for i in range(12)]
+        self._divisive(book_club, list(zip([user, *members], values, strict=True)))
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        assert scale.small
+        centers = [c.percent for c in scale.columns]
+        assert all(b - a >= 7 for a, b in itertools.pairwise(centers))
+
+    def test_tall_columns_fold_into_a_count(self, book_club, trio):
+        """Past four in one spot the stack shows three dots (the viewer on top) and a "+N" mark."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(f"Name{i}", "") for i in range(6)])
+        self._divisive(book_club, [(user, 5.0), *((m, 5.0) for m in members[:5]), (members[5], 1.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+
+        full = scale.columns[-1]
+        assert len(full.dots) == 6
+        assert len(full.shown) == 3
+        assert full.hidden_count == 3
+        assert full.shown[-1].user == user
+        assert full.height == 4
+
+    def test_clashing_initials_use_two_letters(self, book_club, trio):
+        """Members who share an initial get two letters; one with a unique initial keeps one."""
+        user, *_ = trio
+        joshua, jane, robert = self._members(book_club, user, [("Joshua", "Park"), ("Jane", "Ng"), ("Robert", "")])
+        self._divisive(book_club, [(user, 3.0), (joshua, 1.0), (jane, 2.0), (robert, 5.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+        labels = {d.user: d.label for c in scale.columns for d in c.dots}
+
+        assert labels == {joshua: "Jo", jane: "Ja", robert: "R", user: "You"}
+
+    def test_same_first_two_letters_use_first_and_last_initials(self, book_club, trio):
+        """Joshua Park and Joseph Lee both start "Jo", so they show "JP" and "JL"."""
+        user, *_ = trio
+        joshua, joseph = self._members(book_club, user, [("Joshua", "Park"), ("Joseph", "Lee")])
+        self._divisive(book_club, [(user, 3.0), (joshua, 1.0), (joseph, 5.0)])
+
+        scale = book_club.get_wrapped(YEAR, user).divisive_scale
+        labels = {d.user: d.label for c in scale.columns for d in c.dots}
+
+        assert labels[joshua] == "JP"
+        assert labels[joseph] == "JL"
+
+    def test_ties_at_both_ends_name_everyone(self, client, book_club, trio):
+        """5, 2, 5, 2 with the viewer at 5: "Loved it" is "You and Robert", "Hated it" names both others."""
+        user, *_ = trio
+        joshua, robert, patricia = self._members(book_club, user, [("Joshua", ""), ("Robert", ""), ("Patricia", "")])
+        self._divisive(book_club, [(user, 5.0), (joshua, 2.0), (robert, 5.0), (patricia, 2.0)])
+        client.force_login(user)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        content = client.get(self._url(book_club)).content.decode()
+
+        assert wrapped.divisive_high_names == "You and Robert"
+        assert wrapped.divisive_low_names == "Joshua and Patricia"
+        assert "<span>You and Robert</span>" in content
+        assert "<span>Joshua and Patricia</span>" in content
+        assert "You: 5.0, Robert: 5.0" not in content  # viewer is last (on top) in its column
+        assert "Robert: 5.0, You: 5.0" in content
+
+    def test_big_tie_gives_a_count(self, book_club, trio):
+        """When more than three share the top rating, "Loved it" says how many."""
+        user, *_ = trio
+        members = self._members(book_club, user, [(f"Name{i}", "") for i in range(5)])
+        self._divisive(book_club, [(user, 1.0), *((m, 5.0) for m in members)])
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert wrapped.divisive_high_names == "5 of you"
+        assert wrapped.divisive_low_names == "You"
+
+    def test_slide_renders_you_and_screen_reader_names(self, client, book_club, trio):
+        """The viewer's dot reads "You" and every rating is in the screen-reader text."""
+        user, other_user, third_user = trio
+        other_user.first_name, third_user.first_name = "Chelsea", "Robert"
+        other_user.save()
+        third_user.save()
+        self._divisive(book_club, [(user, 4.5), (other_user, 4.5), (third_user, 1.5)])
+        client.force_login(user)
+
+        content = client.get(self._url(book_club)).content.decode()
+
+        assert '<span class="pg-wr-dot-mark is-you">You</span>' in content
+        assert "Robert: 1.5" in content
+        assert "Chelsea: 4.5, You: 4.5" in content

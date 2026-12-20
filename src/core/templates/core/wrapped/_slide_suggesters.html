@@ -3,6 +3,7 @@
 <section class="pg-wrapped-slide pg-wrapped-theme-coral" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     {% include "core/wrapped/_confetti.html" %}
     <div class="pg-wrapped-slide-inner pg-wr-center">
+        <div class="pg-wr-col">
         <p class="pg-wr-kicker pg-wr-reveal">Best taste award</p>
         <div class="pg-wr-trophy pg-wr-spin-in" style="--d: 1"><i class="fa-solid fa-trophy" aria-hidden="true"></i></div>
         <h2 class="pg-wr-headline pg-wr-slam" style="--d: 2">{{ wrapped.best_taste_names }}</h2>
@@ -11,9 +12,14 @@
         {% else %}
             <p class="pg-wr-body pg-wr-reveal" style="--d: 4">{% if best.user == request.user %}Your{% else %}Their{% endif %} {% if best.books > 1 %}{{ best.books }} picks{% else %}pick{% endif %} averaged <strong>{{ best.average|floatformat:1 }}/{{ wrapped.rating_max }}</strong> with the club.</p>
         {% endif %}
+        </div>
         {% if wrapped.suggesters|length > 1 %}
+        <div class="pg-wr-col">
             <ul class="pg-wr-picks pg-wr-reveal" style="--d: 5" aria-label="How the club rated each member's picks, best first">
-                {% for suggester in wrapped.suggesters_by_average %}
+                {% for suggester in wrapped.suggesters_shown %}
+                    {% if suggester.hidden_count %}
+                    <li class="pg-wr-more">… {{ suggester.hidden_count }} more</li>
+                    {% else %}
                     <li>
                         <span>{% if suggester.user == request.user %}You{% else %}{{ suggester.user|wr_name:wrapped }}{% endif %}</span>
                         <span>
@@ -25,8 +31,10 @@
                             {% if suggester.books > 1 %}<span class="pg-wr-picks-note">· {{ suggester.books }} picks</span>{% endif %}
                         </span>
                     </li>
+                    {% endif %}
                 {% endfor %}
             </ul>
+        </div>
         {% endif %}
     </div>
 </section>

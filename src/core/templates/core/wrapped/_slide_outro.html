@@ -7,8 +7,8 @@
         <p class="pg-wr-headline pg-wr-reveal" style="--d: 3">See you on the next page.</p>
         <div class="pg-wr-actions pg-wr-reveal" style="--d: 5">
             {% include "core/wrapped/_share_button.html" with kind="club" label="Share our year" %}
-            <a href="{% url 'book_club_detail' book_club.id %}" class="pg-wr-button">Back to the club</a>
-            <button type="button" class="pg-wr-button pg-wr-button-ghost" data-on:click="document.getElementById('wrapped-track').scrollTo({left: 0})">
+            <a href="{% url 'book_club_detail' book_club.id %}" class="pg-wr-button" data-on:click="if (!evt.metaKey && !evt.ctrlKey && !evt.shiftKey) { evt.preventDefault(); location.replace(el.href) }">Back to the club</a>
+            <button type="button" class="pg-wr-button pg-wr-button-ghost" data-on:click="$to = $slide = 0">
                 <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Watch again
             </button>
         </div>
