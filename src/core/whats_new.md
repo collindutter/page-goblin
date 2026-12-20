@@ -26,6 +26,8 @@ empty Unreleased section, so you never write version numbers by hand.
 ## Unreleased
 ### Clubs
 - Recent activity on your club's Overview now shows what members are up to, like ratings, stickers and new meetings, with repeats rolled into one line such as "Ana and 3 others rated Dune". Admin changes stay on the full activity page for admins.
+### On your phone
+- Changing a 10-point rating keeps Save and Cancel side by side instead of dropping Cancel onto its own line.
 
 ## 0.39.2 (December 19, 2026)
 ### Highlights

@@ -18,7 +18,9 @@
         </div>
         <ul class="pg-wr-facts">
             {% if wrapped.first_to_rate_leader %}
-                <li class="pg-wr-reveal" style="--d: 4"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Fastest rater: <strong>{% if wrapped.first_to_rate_leader.0 == request.user %}you{% else %}{{ wrapped.first_to_rate_leader.0|wr_name:wrapped }}{% endif %}</strong>, first to rate {{ wrapped.first_to_rate_leader.1 }} time{{ wrapped.first_to_rate_leader.1|pluralize }}</li>
+                {% with tied=wrapped.fastest_raters|length most=wrapped.first_to_rate_most %}
+                    <li class="pg-wr-reveal" style="--d: 4"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Fastest rater{{ tied|pluralize }}: <strong>{{ wrapped.fastest_rater_names }}</strong>, first to rate {{ most }} time{{ most|pluralize }}{% if tied > 1 %} each{% endif %}</li>
+                {% endwith %}
             {% endif %}
             {% if wrapped.longest_read %}
                 <li class="pg-wr-reveal" style="--d: 5"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Longest read: <strong>{{ wrapped.longest_read.book.title }}</strong>, {{ wrapped.longest_read.days_reading }} day{{ wrapped.longest_read.days_reading|pluralize }}</li>

@@ -110,10 +110,13 @@
                                 <div class="flex flex-wrap gap-2 items-center">
                                     <input type="hidden" name="scale" value="{{ rating_scale_token }}">
                                     {{ rate_form.rating }}
-                                    <button type="submit" class="shrink-0 pg-btn pg-btn-primary pg-btn-sm">Save rating</button>
-                                    <button type="button"
-                                            class="shrink-0 pg-btn pg-btn-ghost pg-btn-sm"
-                                            data-on:click="$editingRating = false">Cancel</button>
+                                    {# Save and Cancel wrap together, so Cancel never sits alone on its own line #}
+                                    <div class="flex gap-2 items-center shrink-0">
+                                        <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">Save rating</button>
+                                        <button type="button"
+                                                class="pg-btn pg-btn-ghost pg-btn-sm"
+                                                data-on:click="$editingRating = false">Cancel</button>
+                                    </div>
                                 </div>
                                 <c-rate-in-words-link />
                             </form>
