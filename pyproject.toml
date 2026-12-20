@@ -42,7 +42,7 @@ dependencies = [
   "django-apscheduler>=0.7.0",
   "posthog>=7.20.1",
   "django-debug-toolbar>=4.0",
-  "mcp==2.2.0",
+  "mcp==2.3.0",
   "pydantic>=2,<3",
   "starlette>=1,<2",
   "markdown>=3.7",
