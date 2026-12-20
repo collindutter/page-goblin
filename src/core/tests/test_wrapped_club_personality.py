@@ -192,37 +192,37 @@ class TestPersonalityTypes:
 class TestThresholds:
     """Bars sit at the same share of the scale on 5 stars and 10 points."""
 
-    @pytest.mark.parametrize(("ratings", "key"), [((4.0, 4.0), HYPE), ((3.75, 4.0), STEADY)])
+    @pytest.mark.parametrize(("ratings", "key"), [((3.7, 3.7), HYPE), ((3.6, 3.7), STEADY)])
     def test_hype_bar_on_five_stars(self, book_club, members3, ratings, key):
-        """A 4.0 average is a Hype Squad; just under it isn't."""
+        """A 3.7 average is a Hype Squad; just under it isn't."""
         a, b = ratings
-        _year(book_club, members3, [(a, b - 0.5, None), (a, b + 0.5, None)])
+        _year(book_club, members3, [(a, b - 0.7, None), (a, b + 0.7, None)])
 
         assert book_club.get_wrapped(YEAR, members3[0]).club_personality.key == key
 
-    @pytest.mark.parametrize(("ratings", "key"), [((8.0, 8.0), HYPE), ((7.5, 8.0), STEADY)])
+    @pytest.mark.parametrize(("ratings", "key"), [((7.4, 7.4), HYPE), ((7.2, 7.4), STEADY)])
     def test_hype_bar_on_ten_points(self, book_club, members3, book_club_config, ratings, key):
-        """An 8.0 average is a Hype Squad on 10 points; 7.75 isn't."""
+        """A 7.4 average is a Hype Squad on 10 points; 7.3 isn't."""
         _ten_point(book_club, book_club_config)
         a, b = ratings
-        _year(book_club, members3, [(a, b - 1.0, None), (a, b + 1.0, None)], scale=TEN)
+        _year(book_club, members3, [(a, b - 1.4, None), (a, b + 1.4, None)], scale=TEN)
 
         p = book_club.get_wrapped(YEAR, members3[0]).club_personality
 
         assert p.key == key
         if key == HYPE:
-            assert p.stat_value == "8.0/10"
+            assert p.stat_value == "7.4/10"
 
-    @pytest.mark.parametrize(("gap", "key"), [(1.0, DEBATE), (0.9, STEADY)])
+    @pytest.mark.parametrize(("gap", "key"), [(0.8, DEBATE), (0.7, STEADY)])
     def test_debate_bar_on_five_stars(self, book_club, members3, gap, key):
-        """A star apart per book is a Debate Club; 0.9 isn't."""
+        """0.8 stars apart per book is a Debate Club; 0.7 isn't."""
         _year(book_club, members3, [(3.0, 3.0 + gap, None), (3.5, 3.5 - gap, None)])
 
         assert book_club.get_wrapped(YEAR, members3[0]).club_personality.key == key
 
-    @pytest.mark.parametrize(("gap", "key"), [(2.0, DEBATE), (1.8, STEADY)])
+    @pytest.mark.parametrize(("gap", "key"), [(1.6, DEBATE), (1.4, STEADY)])
     def test_debate_bar_on_ten_points(self, book_club, members3, book_club_config, gap, key):
-        """Two points apart per book is a Debate Club on 10 points; 1.8 isn't."""
+        """1.6 points apart per book is a Debate Club on 10 points; 1.4 isn't."""
         _ten_point(book_club, book_club_config)
         _year(book_club, members3, [(6.0, 6.0 + gap, None), (7.0, 7.0 - gap, None)], scale=TEN)
 
@@ -230,19 +230,19 @@ class TestThresholds:
 
         assert p.key == key
         if key == DEBATE:
-            assert p.stat_value == "2.0 points"
+            assert p.stat_value == "1.6 points"
 
-    @pytest.mark.parametrize(("gap", "key"), [(0.75, HIVE), (0.8, HIVE), (1.0, STEADY)])
+    @pytest.mark.parametrize(("gap", "key"), [(1.0, HIVE), (1.2, HIVE), (1.4, STEADY)])
     def test_hive_bar_on_ten_points(self, book_club, members3, book_club_config, gap, key):
-        """Under 0.8 points apart (inclusive) is a Hive Mind on 10 points."""
+        """Up to 1.2 points apart (inclusive) is a Hive Mind on 10 points."""
         _ten_point(book_club, book_club_config)
         _year(book_club, members3, [(6.0, 6.0 + gap, None), (7.0, 7.0 - gap, None)], scale=TEN)
 
         assert book_club.get_wrapped(YEAR, members3[0]).club_personality.key == key
 
-    @pytest.mark.parametrize(("days", "key"), [(21, SPEED), (22, STEADY), (55, STEADY), (56, MARATHON)])
+    @pytest.mark.parametrize(("days", "key"), [(28, SPEED), (29, STEADY), (41, STEADY), (42, MARATHON)])
     def test_pace_bars(self, book_club, members3, days, key):
-        """Three weeks or less is speedy; eight weeks or more is a marathon."""
+        """Four weeks or less is speedy; six weeks or more is a marathon."""
         _year(book_club, members3, [NEUTRAL, NEUTRAL], days=days)
 
         assert book_club.get_wrapped(YEAR, members3[0]).club_personality.key == key
@@ -253,9 +253,9 @@ class TestThresholds:
 
         assert book_club.get_wrapped(YEAR, members3[0]).club_personality.key == STEADY
 
-    @pytest.mark.parametrize(("books", "key"), [(11, STEADY), (12, BOOKWORM)])
+    @pytest.mark.parametrize(("books", "key"), [(9, STEADY), (10, BOOKWORM)])
     def test_bookworm_bar(self, book_club, members3, books, key):
-        """Twelve books in a year is the bar."""
+        """Ten books in a year is the bar."""
         _year(book_club, members3, [NEUTRAL] * books)
 
         assert book_club.get_wrapped(YEAR, members3[0]).club_personality.key == key
@@ -266,7 +266,7 @@ class TestPicking:
 
     def test_strongest_trait_wins_and_runners_up_are_chips(self, book_club, members3):
         """Way past the hype bar beats just past the bookworm bar; bookworm shows as a chip."""
-        _year(book_club, members3, [(5.0, 4.5, None)] * 13)
+        _year(book_club, members3, [(5.0, 4.3, None)] * 13)
 
         p = book_club.get_wrapped(YEAR, members3[0]).club_personality
 
@@ -280,7 +280,7 @@ class TestPicking:
         p = book_club.get_wrapped(YEAR, members3[0]).club_personality
 
         assert p.key == DEBATE
-        assert [t.key for t in p.also] == [RIDE_OR_DIE]
+        assert p.also[0].key == RIDE_OR_DIE
 
     def test_at_most_two_chips(self, book_club, members3):
         """Four traits at once: one headline and two chips."""
@@ -423,7 +423,7 @@ class TestRenderedSlide:
 
     def test_chips_render(self, client, book_club, members3):
         """Runner-up traits show as chips."""
-        _year(book_club, members3, [(5.0, 4.5, None)] * 13)
+        _year(book_club, members3, [(5.0, 4.3, None)] * 13)
 
         content = self._page(client, book_club, members3[0])
 

@@ -32,21 +32,21 @@ MIN_PARTICIPATION_MEMBERS = 3
 MIN_PACED_BOOKS = 2
 # A book set and closed within a day was most likely logged after the club read it.
 MIN_READING_DAYS = 2
-# Shares of the scale: 4.0 stars (8 points) and up is a Hype Squad; 2.8 stars and down, the Tribunal.
-HYPE_BAR, HYPE_FULL = 0.80, 0.92
-TRIBUNAL_BAR, TRIBUNAL_FULL = 0.56, 0.40
-# Shares of the scale: any two members a star (2 points) apart per book or more is a Debate
-# Club; under 0.4 stars (0.8 points) is a Hive Mind.
-DEBATE_BAR, DEBATE_FULL = 0.20, 0.40
-HIVE_BAR, HIVE_FULL = 0.08, 0.0
+# Shares of the scale: 3.7 stars (7.4 points) and up is a Hype Squad; 3.1 stars and down, the Tribunal.
+HYPE_BAR, HYPE_FULL = 0.74, 0.90
+TRIBUNAL_BAR, TRIBUNAL_FULL = 0.62, 0.44
+# Shares of the scale: any two members 0.8 stars (1.6 points) apart per book or more is a Debate
+# Club; 0.6 stars (1.2 points) or less is a Hive Mind.
+DEBATE_BAR, DEBATE_FULL = 0.16, 0.36
+HIVE_BAR, HIVE_FULL = 0.12, 0.0
 # Share of the club that rated each book, on average.
-RIDE_OR_DIE_BAR, RIDE_OR_DIE_FULL = 0.90, 1.0
-FREE_RANGE_BAR, FREE_RANGE_FULL = 0.50, 0.25
+RIDE_OR_DIE_BAR, RIDE_OR_DIE_FULL = 0.80, 1.0
+FREE_RANGE_BAR, FREE_RANGE_FULL = 0.60, 0.30
 # Median days from setting a book to finishing it.
-SPEED_BAR, SPEED_FULL = 21, 7
-MARATHON_BAR, MARATHON_FULL = 56, 120
+SPEED_BAR, SPEED_FULL = 28, 10
+MARATHON_BAR, MARATHON_FULL = 42, 100
 # Books finished in the year.
-BOOKWORM_BAR, BOOKWORM_FULL = 12, 24
+BOOKWORM_BAR, BOOKWORM_FULL = 10, 20
 # Club names longer than this are cut at a word, so "is" always shows after them.
 MAX_CLUB_NAME = 60
 # Runner-up traits shown as "Also" chips.
