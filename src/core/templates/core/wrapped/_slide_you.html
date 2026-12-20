@@ -2,6 +2,7 @@
 {% with you=wrapped.you %}
 <section class="pg-wrapped-slide pg-wrapped-theme-jade" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wrapped-slide-inner">
+        <div class="pg-wr-col">
         <p class="pg-wr-kicker pg-wr-reveal">Your {{ wrapped.year }}</p>
         <div class="pg-wr-tiles">
             <div class="pg-wr-tile pg-wr-pop" style="--d: 1">
@@ -25,6 +26,8 @@
                 </div>
             {% endif %}
         </div>
+        </div>
+        <div class="pg-wr-col">
         {% if you.critic %}
             <p class="pg-wr-badge pg-wr-slam" style="--d: 5">{{ you.critic.title }}</p>
         {% endif %}
@@ -41,6 +44,7 @@
         </ul>
         <div class="pg-wr-actions pg-wr-actions-start pg-wr-reveal" style="--d: 9">
             {% include "core/wrapped/_share_button.html" with kind="you" label="Share my year" %}
+        </div>
         </div>
     </div>
 </section>

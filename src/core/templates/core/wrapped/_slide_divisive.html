@@ -2,9 +2,12 @@
 {% with div=wrapped.most_divisive_book %}
 <section class="pg-wrapped-slide pg-wrapped-theme-split" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wrapped-slide-inner">
+        <div class="pg-wr-col">
         <p class="pg-wr-kicker pg-wr-reveal">Most divisive book</p>
-        <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 1">{{ div.book.title }}</h2>
+        <h2 class="pg-wr-headline pg-wr-reveal pg-wr-book-title{% if div.book.title|length > 48 %} is-long{% endif %}" style="--d: 1">{{ div.book.title }}</h2>
         <p class="pg-wr-body pg-wr-reveal" style="--d: 2">The group couldn't agree on this one. Here's every rating:</p>
+        </div>
+        <div class="pg-wr-col">
         <div class="pg-wr-scale pg-wr-reveal" style="--d: 3">
             <div class="pg-wr-scale-line" aria-hidden="true"></div>
             <ul class="pg-wr-scale-dots" aria-label="Ratings, lowest first">
@@ -27,6 +30,7 @@
                 <p class="pg-wr-callout-label">Loved it</p>
                 <p class="pg-wr-callout-value"><span>{% if div.highest.user == request.user %}You{% else %}{{ div.highest.user|wr_name:wrapped }}{% endif %}</span><span class="pg-wr-versus-score">{{ div.highest.value|floatformat:1 }}</span></p>
             </div>
+        </div>
         </div>
     </div>
 </section>

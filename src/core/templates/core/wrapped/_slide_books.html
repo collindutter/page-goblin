@@ -1,9 +1,12 @@
 <section class="pg-wrapped-slide pg-wrapped-theme-jade" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wrapped-slide-inner">
+        <div class="pg-wr-col">
         <p class="pg-wr-kicker pg-wr-reveal">This year you finished</p>
         <p class="pg-wr-big pg-wr-slam" style="--d: 1">{% include "core/wrapped/_count.html" with value=wrapped.books|length %}</p>
         <p class="pg-wr-headline pg-wr-reveal" style="--d: 3">book{{ wrapped.books|length|pluralize }} together</p>
-        <ol class="pg-wr-shelf" aria-label="Books finished in {{ wrapped.year }}, in order">
+        </div>
+        <div class="pg-wr-col">
+        <ol class="pg-wr-shelf{% if wrapped.books|length > 20 %} is-crowded{% endif %}" style="--n: {{ wrapped.books|length }}" aria-label="Books finished in {{ wrapped.year }}, in order">
             {% for entry, height in wrapped.shelf %}
                 <li class="pg-wr-spine" style="--h: {{ height }}%; --i: {{ forloop.counter0 }}">
                     <span class="pg-wr-spine-title">{{ entry.book.title }}</span>
@@ -11,5 +14,6 @@
             {% endfor %}
         </ol>
         <p class="pg-wr-body pg-wr-reveal" style="--d: 8">From <strong>{{ wrapped.books.0.book.title }}</strong>{% if wrapped.books|length > 1 %}{% with last=wrapped.books|last %} to <strong>{{ last.book.title }}</strong>{% endwith %}{% endif %}.</p>
+        </div>
     </div>
 </section>
