@@ -12,6 +12,22 @@
             <c-share-button share_text="What's new in Page Goblin" share_url="{{ share_url }}" />
         </header>
 
+        {% if highlights %}
+            <section id="whats-new-highlights" aria-labelledby="whats-new-highlights-heading" class="flex flex-col gap-3">
+                <h2 id="whats-new-highlights-heading" class="heading-section">Highlights</h2>
+                <ul class="grid gap-3 sm:grid-cols-2">
+                    {% for highlight in highlights %}
+                        <li class="flex flex-row gap-3 items-start shadow-sm pg-card pg-card-border bg-base-100 pg-card-body">
+                            <span class="pg-highlight-icon" aria-hidden="true"><i class="fa-solid {{ highlight.icon }}"></i></span>
+                            <span class="flex flex-col gap-1 min-w-0">
+                                <span class="heading-item">{{ highlight.title }}</span>
+                                {% if highlight.text %}<span class="text-sm text-base-content/70">{{ highlight.text }}</span>{% endif %}
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
         {% if new_releases %}
             <section id="whats-new-since" aria-labelledby="whats-new-since-heading" class="shadow-sm pg-card pg-card-border bg-base-100">
                 <div class="flex flex-col gap-3 pg-card-body">

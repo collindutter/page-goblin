@@ -11,11 +11,21 @@ How to add a note:
 - Put it under a "### Group" heading (Meetings, Voting, Books, Clubs, On your phone...).
   Reuse a group that already exists in Unreleased before adding a new one.
 
+Highlights:
+- A release with a big new feature can list a few under "### Highlights", first in the
+  release. They show as cards at the top of the page. Keep them to the 1 to 3 best per release.
+- Write each as "- [fa-icon-name] Short title: One plain line." The icon is a Font Awesome solid
+  icon and is optional. The feature still gets its normal line in a group below.
+
 `mise run bump:*` turns "## Unreleased" into "## <new version> (<date>)" and starts a new,
 empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+
+### Highlights
+- [fa-star-half-stroke] Rate in your own words: 5 stars, 10 points, or words like "gotta have it, love it, like it". Your club still sees every rating on its own scale.
+- [fa-lightbulb] If you liked this, try that: Recommend a book from anything your club has read, and drop it straight into the next poll.
 
 ### Catching up
 - A What's new page (this one!) shows everything that changed since your last visit.
@@ -72,6 +82,11 @@ empty Unreleased section, so you never write version numbers by hand.
 
 ## 0.39.1 (December 19, 2026)
 
+### Highlights
+- [fa-calendar-check] RSVP to meetings: Tap Going, Maybe or Can't go, and see who's coming.
+- [fa-handshake] Vote on a promise: Still reading the current book? Promise to finish it and vote anyway.
+- [fa-lock] Private book notes: Jot down what you want to bring up at book club. Only you can see them.
+
 ### Meetings
 - RSVP to upcoming meetings with Going, Maybe or Can't go, and see who's coming.
 - Rate the places past meetings were held, from 1 to 5 stars.
@@ -104,6 +119,9 @@ empty Unreleased section, so you never write version numbers by hand.
 - The email settings page is tidier on phones.
 
 ## 0.38.0 (December 19, 2026)
+
+### Highlights
+- [fa-award] Stickers: Earn them for being first to rate a book and for club rating streaks.
 
 ### Books
 - Joined late or missed the window? Add a late rating to books the club already read. Late ratings get a small *.

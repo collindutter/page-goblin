@@ -54,4 +54,5 @@
   .pg-avatar > div { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: inherit; }
   .pg-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .pg-avatar-placeholder { background: var(--pg-surface-muted); color: var(--pg-ink); }
+  .pg-highlight-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: 999px; background: color-mix(in srgb, var(--color-primary) 14%, transparent); color: var(--color-primary); font-size: 1.1rem; }
 }

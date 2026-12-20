@@ -11,9 +11,14 @@ from django.urls import reverse
 from core import whats_new
 from core.models import User
 from core.whats_new import (
+    DEFAULT_HIGHLIGHT_ICON,
+    MAX_HIGHLIGHTS,
     NOTES_PATH,
     UNRELEASED,
+    Highlight,
     combine_releases,
+    highlights_for,
+    parse_highlight,
     parse_notes,
     published_releases,
     releases_since,
@@ -34,6 +39,10 @@ NOTES = """# What's new
 
 ## 0.10.0 (December 20, 2026)
 
+### Highlights
+- [fa-calendar-check] RSVP from anywhere: Answer from the meeting page too.
+- Book notes
+
 ### Meetings
 - RSVP from the meeting page.
 
@@ -41,6 +50,9 @@ NOTES = """# What's new
 - Notes on books.
 
 ## 0.9.1 (December 19, 2026)
+
+### Highlights
+- [fa-handshake] Promise votes: Vote while you're still reading.
 
 ### Meetings
 - RSVP to meetings.
@@ -128,6 +140,44 @@ class TestPublishedReleases:
         ]
 
 
+class TestHighlights:
+    """Headline features are written per release and lead the page."""
+
+    def test_parsed_apart_from_notes(self):
+        """Highlights don't become a group and don't count as notes."""
+        newest = parse_notes(NOTES)[1]
+        assert newest.highlights == [
+            Highlight("RSVP from anywhere", "Answer from the meeting page too.", "fa-calendar-check"),
+            Highlight("Book notes", "", DEFAULT_HIGHLIGHT_ICON),
+        ]
+        assert "Highlights" not in [g.name for g in newest.groups]
+        assert newest.note_count == 2
+
+    def test_parse_highlight(self):
+        """The icon is optional, only the first colon splits, and a bad icon stays text."""
+        assert parse_highlight("Votes: Vote now: really") == Highlight(
+            "Votes", "Vote now: really", DEFAULT_HIGHLIGHT_ICON
+        )
+        assert parse_highlight("[fa-lock] Notes") == Highlight("Notes", "", "fa-lock")
+        assert parse_highlight("[<b>] Notes: x").icon == DEFAULT_HIGHLIGHT_ICON
+
+    def test_behind_sees_every_missed_release(self, notes_file):
+        """Someone behind gets the highlights of each release they missed, newest first."""
+        titles = [h.title for h in highlights_for(releases_since("0.9.0"), published_releases())]
+        assert titles == ["RSVP from anywhere", "Book notes", "Promise votes"]
+
+    def test_caught_up_sees_newest(self, notes_file):
+        """Someone caught up still sees the newest release's highlights."""
+        titles = [h.title for h in highlights_for([], published_releases())]
+        assert titles == ["RSVP from anywhere", "Book notes"]
+
+    def test_capped(self, notes_file):
+        """However many releases were missed, the page shows at most MAX_HIGHLIGHTS."""
+        release = parse_notes(NOTES)[1]
+        many = [release] * (MAX_HIGHLIGHTS + 2)
+        assert len(highlights_for(many, published_releases())) == MAX_HIGHLIGHTS
+
+
 class TestStampUnreleased:
     """The bump task turns Unreleased into the new version."""
 
@@ -160,6 +210,15 @@ class TestRealNotesFile:
         published = [r for r in releases if r.version != UNRELEASED]
         assert published
         assert all(r.date and r.note_count for r in published)
+
+    def test_highlights_have_titles_and_icons(self):
+        """Every highlight in the real file has a title, a line and an icon, at most 3 per release."""
+        for release in parse_notes(NOTES_PATH.read_text(encoding="utf-8")):
+            assert len(release.highlights) <= 3
+            for highlight in release.highlights:
+                assert highlight.title
+                assert highlight.text
+                assert highlight.icon.startswith("fa-")
 
     def test_nothing_newer_than_the_running_version(self):
         """A released version newer than pyproject's would never be shown, so it's a mistake."""
@@ -239,6 +298,17 @@ class TestWhatsNewPage:
         assert "RSVP from the meeting page." in summary
         assert "Vote by promising." in summary
         assert "A note with no group." not in summary
+
+    def test_highlights_lead_the_page(self, client, behind_user):
+        """Highlights come before the summary, with their titles and lines."""
+        client.force_login(behind_user)
+        content = _page(client.get(reverse("whats_new")))
+        assert content.index('id="whats-new-highlights"') < content.index('id="whats-new-since"')
+        highlights = content.split('id="whats-new-highlights"')[1].split('id="whats-new-since"')[0]
+        assert "RSVP from anywhere" in highlights
+        assert "Promise votes" in highlights
+        assert "Answer from the meeting page too." in highlights
+        assert "fa-calendar-check" in highlights
 
     def test_history_lists_every_release(self, client, behind_user):
         """The full history shows every released version and nothing unreleased."""

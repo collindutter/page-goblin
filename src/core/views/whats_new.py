@@ -10,7 +10,7 @@ from django.http import HttpResponse
 from django.template.response import TemplateResponse
 from django.views.decorators.http import require_http_methods
 
-from core.whats_new import combine_releases, published_releases, releases_since
+from core.whats_new import combine_releases, highlights_for, published_releases, releases_since
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -36,6 +36,7 @@ def whats_new_view(request: HttpRequest) -> TemplateResponse | HttpResponse:
     new_releases = releases_since(seen_version, releases)
     context = {
         "new_releases": new_releases,
+        "highlights": highlights_for(new_releases, releases),
         "new_groups": combine_releases(new_releases),
         "new_note_count": sum(release.note_count for release in new_releases),
         "seen_version": seen_version,
