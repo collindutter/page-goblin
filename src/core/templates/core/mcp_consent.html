@@ -1,0 +1,44 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="referrer" content="same-origin" />
+        <title>Connect a book club · Page Goblin</title>
+        <link rel="stylesheet" href="{% static 'src/output.css' %}?v={{ APP_VERSION }}" />
+    </head>
+    <body class="pg-site-body">
+        <main class="p-4 mx-auto max-w-2xl pg-content-wrap">
+            <h1 class="heading-page">Connect a book club</h1>
+            <p><strong>{{ client.name|default:"This application" }}</strong> is requesting access to one of your book clubs.</p>
+            <p>Allowing access returns you to <code>{{ redirect_uri }}</code>.</p>
+            <form method="post" action="{% url 'idp:oidc:authorization' %}" class="flex flex-col gap-3">
+                {% csrf_token %}
+                {{ form.request }}
+                {{ form.non_field_errors }}
+                <div class="flex flex-col gap-2">
+                    {{ form.club_id.label_tag }}
+                    {% if form.club_id.field.queryset %}
+                        {{ form.club_id }}
+                    {% else %}
+                        <p>You do not have an eligible book club to share.</p>
+                    {% endif %}
+                    {{ form.club_id.errors }}
+                </div>
+                <fieldset class="flex flex-col gap-2">
+                    <legend class="heading-label">Choose permissions</legend>
+                    {{ form.scopes }}
+                    {{ form.scopes.errors }}
+                </fieldset>
+                <p>Only the selected club and permissions will be shared. Your normal club permissions still apply.</p>
+                <div class="flex gap-2">
+                    {% if form.club_id.field.queryset %}
+                        <button class="pg-btn pg-btn-primary" type="submit" name="action" value="grant">Allow access</button>
+                    {% endif %}
+                    <button class="pg-btn" type="submit" name="action" value="cancel" formnovalidate>Cancel</button>
+                </div>
+            </form>
+        </main>
+    </body>
+</html>

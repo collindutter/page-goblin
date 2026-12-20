@@ -1,59 +1,16 @@
 @import "tailwindcss";
+@import "./tokens.css";
+@import "./base.css";
+@import "./components/controls.css";
+@import "./components/forms.css";
+@import "./components/navigation.css";
+@import "./components/feedback.css";
+@import "./components/content.css";
+@import "./components/shell.css";
+@import "./components/screens.css";
+@import "./components/club-cycle.css";
+@import "./components/datepicker.css";
+@import "./components/wrapped.css";
+
 @source "../**/*.html";
 @source "../**/*.py";
-@plugin "daisyui" {
-  /* Theme names must match THEME_DEFAULT and THEME_DARK in src/page_goblin/settings.py */
-  themes: emerald --default, light, dim;
-}
-
-@layer components {
-  #content a:not(.btn) {
-    @apply link;
-  }
-
-  /* Typography Scale */
-  .heading-page {
-    @apply text-2xl font-bold md:text-4xl;
-  }
-
-  .heading-section {
-    @apply text-2xl font-bold;
-  }
-
-  .heading-subsection {
-    @apply text-xl font-semibold;
-  }
-
-  .heading-card {
-    @apply text-lg font-bold;
-  }
-
-  .heading-item {
-    @apply text-lg font-semibold;
-  }
-
-  .heading-label {
-    @apply font-semibold;
-  }
-
-  /* Theme-aware visibility utilities */
-  .theme-light-only {
-    display: block;
-  }
-  .theme-dark-only {
-    display: none;
-  }
-  [data-theme="dim"] .theme-light-only {
-    display: none;
-  }
-  [data-theme="dim"] .theme-dark-only {
-    display: block;
-  }
-}
-
-@layer base {
-  /* Remove default margins within flex containers to prevent double spacing with gap */
-  .flex h1, .flex h2, .flex h3, .flex h4, .flex h5, .flex h6 {
-    @apply mb-0;
-  }
-}
