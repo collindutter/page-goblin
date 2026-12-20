@@ -11,23 +11,45 @@ stats page does it, so members who rate on a different scale compare fairly.
 
 from __future__ import annotations
 
+import math
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
 from core.stickers import FIRST_RATING
 
 if TYPE_CHECKING:
-    from datetime import date, datetime
+    from collections.abc import Callable
+    from datetime import date
 
     from core.models import Book, BookClub, BookClubCurrentBookHistory, BookClubRating, User
 
-# When more members than this tie for most pages, the page-turner line gives a count instead of names.
+# When more members than this tie for an award, the line gives a count instead of names.
 MAX_TIED_NAMES = 3
+# A book only counts as divisive when its highest and lowest ratings sit at least this
+# share of the scale apart: 1.5 stars on a 5-star scale, 3 points on a 10-point scale.
+DIVISIVE_GAP_SHARE = 0.3
+# Averages closer than this are the same number (they come from float division).
+SAME_AVERAGE = 1e-9
+
+# Divisive slide: ratings whose dots would overlap share one stacked column, so every
+# rating stays visible. The gaps are shares of the track, a little over one dot's width
+# on a 375pt phone (2rem dots, or 1.6rem once there are more than MAX_FULL_SIZE_DOTS).
+DOT_COLUMN_GAP = 10.0
+SMALL_DOT_COLUMN_GAP = 8.0
+MAX_FULL_SIZE_DOTS = 6
+# A column shows at most this many marks; past it, the rest fold into one "+N" mark.
+MAX_STACKED_DOTS = 4
+# Dots sit between these percents of the track so the ends don't hang past its edges.
+DOT_MIN_PERCENT = 4.0
+DOT_MAX_PERCENT = 96.0
 
 # A member needs this many books where someone else also rated to get a critic title.
 MIN_CRITIC_BOOKS = 2
@@ -44,6 +66,11 @@ GOBLIN_HEIGHT_FEET = 3
 # Spine heights on the bookshelf slide, as percents of the tallest spine.
 SPINE_MIN_HEIGHT = 55
 SPINE_DEFAULT_HEIGHT = 75
+# The critics and best-taste lists show every member up to this many rows. Longer lists
+# show the top and bottom few plus the viewer, with a "N more" line for the rest, so the
+# slide still fits a small phone. The full lists stay on ClubWrapped.critics/suggesters.
+MAX_LIST_ROWS = 6
+LIST_EDGE_ROWS = 3
 # In January the recap still shows the year that just ended.
 RECAP_MONTHS = (12, 1)
 JANUARY = 1
@@ -119,6 +146,18 @@ class WrappedBook:
         return min(self.ratings, key=lambda r: r.value) if self.ratings else None
 
     @property
+    def lowest_ratings(self) -> list[WrappedRating]:
+        """Every rating tied for the lowest."""
+        low = self.lowest
+        return [r for r in self.ratings if low and math.isclose(r.value, low.value)]
+
+    @property
+    def highest_ratings(self) -> list[WrappedRating]:
+        """Every rating tied for the highest."""
+        high = self.highest
+        return [r for r in self.ratings if high and math.isclose(r.value, high.value)]
+
+    @property
     def rating_points(self) -> list[tuple[WrappedRating, int]]:
         """Each rating with its position along the scale as a whole percent, lowest first."""
         return [(r, round(r.value / self.rating_max * 100)) for r in sorted(self.ratings, key=lambda r: r.value)]
@@ -175,6 +214,13 @@ class WrappedSuggester:
 
 
 @dataclass(frozen=True)
+class WrappedGap:
+    """A "... N more" line standing in for the members a long list leaves out."""
+
+    hidden_count: int
+
+
+@dataclass(frozen=True)
 class WrappedYou:
     """The viewer's own year in the club."""
 
@@ -187,6 +233,59 @@ class WrappedYou:
     taste_twin: WrappedMatch | None
     opposite: WrappedMatch | None
     first_to_rate: int
+
+
+@dataclass(frozen=True)
+class WrappedDot:
+    """One rating drawn on the divisive slide's scale."""
+
+    user: User
+    value: float
+    name: str
+    label: str
+    is_you: bool
+
+
+@dataclass(frozen=True)
+class WrappedDotColumn:
+    """Ratings close enough to share one spot on the scale, stacked bottom to top.
+
+    The viewer's dot is always last, so it sits on top. ``shown`` is what fits in the
+    stack; ``hidden_count`` ratings fold into a "+N" mark (they stay in screen-reader text).
+    """
+
+    percent: int
+    dots: list[WrappedDot]
+
+    @property
+    def shown(self) -> list[WrappedDot]:
+        """The dots drawn in the stack, viewer last."""
+        if len(self.dots) <= MAX_STACKED_DOTS:
+            return self.dots
+        return self.dots[-(MAX_STACKED_DOTS - 1) :]
+
+    @property
+    def hidden_count(self) -> int:
+        """How many ratings the "+N" mark stands for."""
+        return len(self.dots) - len(self.shown)
+
+    @property
+    def height(self) -> int:
+        """Marks in the stack, counting the "+N" mark."""
+        return len(self.shown) + (1 if self.hidden_count else 0)
+
+
+@dataclass(frozen=True)
+class WrappedScale:
+    """Every rating of the divisive book, grouped into columns along the scale."""
+
+    columns: list[WrappedDotColumn]
+    small: bool
+
+    @property
+    def stack_height(self) -> int:
+        """The tallest column, in marks."""
+        return max((c.height for c in self.columns), default=0)
 
 
 @dataclass
@@ -204,7 +303,8 @@ class ClubWrapped:
     you: WrappedYou | None = None
     meetings_held: int = 0
     stickers_earned: int = 0
-    first_to_rate_leader: tuple[User, int] | None = None
+    first_to_rate_leaders: list[User] = field(default_factory=list)
+    first_to_rate_most: int = 0
     viewer: User | None = None
     names: dict = field(default_factory=dict)
 
@@ -213,6 +313,24 @@ class ClubWrapped:
     def name_for(self, user: User) -> str:
         """What to call a member: first name, full name when two share one, else username."""
         return self.names.get(user.pk) or _display_name(user)
+
+    def _viewer_first(self, users: list[User]) -> list[User]:
+        """Order tied members for a line: the viewer first, then everyone else by name."""
+        viewer_pk = self.viewer.pk if self.viewer is not None else None
+        return sorted(users, key=lambda u: (u.pk != viewer_pk, self.name_for(u).lower()))
+
+    def names_phrase(self, users: list[User], you: str = "You") -> str:
+        """Name tied members as a phrase: "You", "You and Chelsea", "Chelsea, Ethan and Sam", or "4 of you".
+
+        The viewer comes first, then everyone else by name (see ``_viewer_first``).
+        """
+        if len(users) > MAX_TIED_NAMES:
+            return f"{len(users)} of you"
+        viewer_pk = self.viewer.pk if self.viewer is not None else None
+        names = [you if u.pk == viewer_pk else self.name_for(u) for u in self._viewer_first(users)]
+        if len(names) <= 1:
+            return "".join(names)
+        return f"{', '.join(names[:-1])} and {names[-1]}"
 
     # --- books -----------------------------------------------------------------
 
@@ -248,13 +366,17 @@ class ClubWrapped:
 
     @property
     def top_readers(self) -> list[WrappedReader]:
-        """Everyone tied for the most pages read, the viewer first."""
-        if not self.readers or not self.readers[0].books_read:
+        """Everyone tied for the most pages read among members who rated a book, the viewer first.
+
+        Someone with only reading progress (no ratings) can't be the page-turner, but they
+        don't hide the callout for everyone who did rate.
+        """
+        rated = [r for r in self.readers if r.books_read]
+        if not rated:
             return []
-        most = self.readers[0].pages_read
-        tied = [r for r in self.readers if r.pages_read == most and r.books_read]
-        viewer_pk = self.viewer.pk if self.viewer is not None else None
-        return sorted(tied, key=lambda r: (r.user.pk != viewer_pk, self.name_for(r.user).lower()))
+        most = max(r.pages_read for r in rated)
+        tied = {r.user.pk: r for r in rated if r.pages_read == most}
+        return [tied[u.pk] for u in self._viewer_first([r.user for r in tied.values()])]
 
     @property
     def top_reader(self) -> WrappedReader | None:
@@ -265,14 +387,27 @@ class ClubWrapped:
     @property
     def page_turner_names(self) -> str:
         """Who read the most pages, as a phrase: "You", "Chelsea and Ethan", or "5 of you"."""
-        top = self.top_readers
-        if len(top) > MAX_TIED_NAMES:
-            return f"{len(top)} of you"
-        viewer_pk = self.viewer.pk if self.viewer is not None else None
-        names = ["You" if r.user.pk == viewer_pk else self.name_for(r.user) for r in top]
-        if len(names) <= 1:
-            return "".join(names)
-        return f"{', '.join(names[:-1])} and {names[-1]}"
+        return self.names_phrase([r.user for r in self.top_readers])
+
+    @property
+    def divisive_low_names(self) -> str:
+        """Everyone who gave the divisive book its lowest rating ("Hated it")."""
+        book = self.most_divisive_book
+        return self.names_phrase([r.user for r in book.lowest_ratings]) if book else ""
+
+    @property
+    def divisive_high_names(self) -> str:
+        """Everyone who gave the divisive book its highest rating ("Loved it")."""
+        book = self.most_divisive_book
+        return self.names_phrase([r.user for r in book.highest_ratings]) if book else ""
+
+    @property
+    def divisive_scale(self) -> WrappedScale | None:
+        """Every rating of the divisive book, laid out so no dot hides another."""
+        book = self.most_divisive_book
+        if book is None:
+            return None
+        return build_scale(book.ratings, book.rating_max, self.viewer, self.name_for)
 
     @property
     def rated_books(self) -> list[WrappedBook]:
@@ -295,16 +430,34 @@ class ClubWrapped:
 
     @property
     def least_favorite_book(self) -> WrappedBook | None:
-        """The club's lowest-rated book, when there were at least two to choose from."""
-        pool = self._ranked_pool()
-        if len(pool) < MIN_SHARED_BOOKS:
+        """The club's lowest-rated book other than the favorite, when it really rated lower.
+
+        None when every book tied with the favorite, so one book can't be both.
+        """
+        favorite = self.favorite_book
+        if favorite is None:
             return None
-        return min(pool, key=lambda b: (b.average or 0, -len(b.ratings)))
+        others = [b for b in self._ranked_pool() if b is not favorite]
+        if not others:
+            return None
+        flop = min(others, key=lambda b: (b.average or 0, -len(b.ratings)))
+        return flop if (flop.average or 0) < (favorite.average or 0) - SAME_AVERAGE else None
 
     @property
     def most_divisive_book(self) -> WrappedBook | None:
-        """The book whose ratings were spread the widest (needs real disagreement)."""
-        pool = [b for b in self.books if b.spread]
+        """The book whose ratings were spread the widest, when the club really disagreed.
+
+        The highest and lowest ratings must sit at least ``DIVISIVE_GAP_SHARE`` of the
+        scale apart. A book that isn't already the favorite or least favorite wins when
+        one qualifies, so the same book doesn't fill every slide.
+        """
+        gap = self.rating_max * DIVISIVE_GAP_SHARE - SAME_AVERAGE
+        pool = [
+            b for b in self.books if b.spread and b.highest and b.lowest and b.highest.value - b.lowest.value >= gap
+        ]
+        crowned = (self.favorite_book, self.least_favorite_book)
+        fresh = [b for b in pool if all(b is not c for c in crowned)]
+        pool = fresh or pool
         return max(pool, key=lambda b: b.spread or 0) if pool else None
 
     @property
@@ -325,19 +478,50 @@ class ClubWrapped:
 
     @property
     def harshest_critic(self) -> WrappedCritic | None:
-        """The member who rated furthest below the group, if anyone rated below it at all."""
-        return self.critics[0] if self.critics and self.critics[0].offset < 0 else None
+        """The member who rated furthest below the group, when they're a real Tough Critic."""
+        return self.critics[0] if self.critics and self.critics[0].title == CRITIC_TOUGH else None
 
     @property
     def biggest_fan(self) -> WrappedCritic | None:
-        """The member who rated furthest above the group, if anyone rated above it at all."""
-        return self.critics[-1] if self.critics and self.critics[-1].offset > 0 else None
+        """The member who rated furthest above the group, when they're a real Hype Goblin."""
+        return self.critics[-1] if self.critics and self.critics[-1].title == CRITIC_FAN else None
+
+    @property
+    def best_suggesters(self) -> list[WrappedSuggester]:
+        """Everyone tied for the best-rated picks, the viewer first."""
+        rated = [s for s in self.suggesters if s.average is not None]
+        if not rated:
+            return []
+        best = max(s.average or 0 for s in rated)
+        tied = {s.user.pk: s for s in rated if (s.average or 0) >= best - SAME_AVERAGE}
+        return [tied[u.pk] for u in self._viewer_first([s.user for s in tied.values()])]
 
     @property
     def best_suggester(self) -> WrappedSuggester | None:
-        """The member whose picks the club rated highest."""
-        rated = [s for s in self.suggesters if s.average is not None]
-        return max(rated, key=lambda s: (s.average or 0, s.books)) if rated else None
+        """The first of the members whose picks the club rated highest."""
+        best = self.best_suggesters
+        return best[0] if best else None
+
+    @property
+    def best_taste_names(self) -> str:
+        """Who won the best taste award, as a phrase: "You", "You and Chelsea", or "4 of you"."""
+        return self.names_phrase([s.user for s in self.best_suggesters])
+
+    @property
+    def fastest_raters(self) -> list[User]:
+        """Everyone tied for the most first-to-rate stickers on this year's books, the viewer first."""
+        return self._viewer_first(self.first_to_rate_leaders)
+
+    @property
+    def fastest_rater_names(self) -> str:
+        """Who was first to rate most often, mid-sentence: "you", "you and Chelsea", or "4 of you"."""
+        return self.names_phrase(self.fastest_raters, you="you")
+
+    @property
+    def first_to_rate_leader(self) -> tuple[User, int] | None:
+        """The first fastest rater and how many times they rated first."""
+        leaders = self.fastest_raters
+        return (leaders[0], self.first_to_rate_most) if leaders else None
 
     @property
     def suggesters_by_average(self) -> list[WrappedSuggester]:
@@ -346,6 +530,22 @@ class ClubWrapped:
             self.suggesters,
             key=lambda s: (s.average is None, -(s.average or 0), -s.books, s.user.username.lower()),
         )
+
+    @property
+    def critics_shown(self) -> list[WrappedCritic | WrappedGap]:
+        """The critics list as the slide shows it: short lists whole, long ones trimmed."""
+        return _trim_rows(self.critics, lambda c: c.is_viewer)
+
+    @property
+    def critics_crowded(self) -> bool:
+        """True when the critics list is too long to show every member."""
+        return len(self.critics) > MAX_LIST_ROWS
+
+    @property
+    def suggesters_shown(self) -> list[WrappedSuggester | WrappedGap]:
+        """The best-taste list as the slide shows it: short lists whole, long ones trimmed."""
+        viewer_pk = self.viewer.pk if self.viewer is not None else None
+        return _trim_rows(self.suggesters_by_average, lambda s: s.user.pk == viewer_pk)
 
     # --- presentation helpers -------------------------------------------------
 
@@ -404,6 +604,28 @@ class ClubWrapped:
         return [name for name, show in wanted if show]
 
 
+def _trim_rows[T](rows: list[T], is_viewer: Callable[[T], bool]) -> list[T | WrappedGap]:
+    """Keep the first and last few rows and the viewer's, with a gap line for each run left out.
+
+    Lists of up to MAX_LIST_ROWS come back whole.
+    """
+    if len(rows) <= MAX_LIST_ROWS:
+        return list(rows)
+    keep = set(range(LIST_EDGE_ROWS)) | set(range(len(rows) - LIST_EDGE_ROWS, len(rows)))
+    keep |= {index for index, row in enumerate(rows) if is_viewer(row)}
+    shown: list[T | WrappedGap] = []
+    skipped = 0
+    for index, row in enumerate(rows):
+        if index not in keep:
+            skipped += 1
+            continue
+        if skipped:
+            shown.append(WrappedGap(hidden_count=skipped))
+            skipped = 0
+        shown.append(row)
+    return shown
+
+
 CRITIC_TOUGH = "Tough Critic"
 CRITIC_FAN = "Hype Goblin"
 CRITIC_STEADY = "Right on the Pulse"
@@ -438,13 +660,132 @@ def _display_names(users: list[User]) -> dict:
     return names
 
 
-def _finished_entries(book_club: BookClub, year: int) -> list[BookClubCurrentBookHistory]:
-    """Return one history entry per book the club finished in ``year``, oldest first.
+def club_time_zone(book_club: BookClub) -> ZoneInfo:
+    """The time zone a club's year runs in: the one its latest meeting was scheduled in.
+
+    Falls back to the site's time zone when the club has no meetings or the zone is unknown.
+    Every member sees the same recap this way, whatever their own browser's time zone.
+    """
+    from core.models import Meeting  # noqa: PLC0415
+
+    name = (
+        Meeting.objects.filter(book_club=book_club)
+        .exclude(timezone="")
+        .order_by("-meeting_at")
+        .values_list("timezone", flat=True)
+        .first()
+    )
+    if name:
+        try:
+            return ZoneInfo(name)
+        except ZoneInfoNotFoundError, ValueError:
+            pass
+    return ZoneInfo(settings.TIME_ZONE)
+
+
+def year_window(book_club: BookClub, year: int) -> tuple[datetime, datetime]:
+    """The start (inclusive) and end (exclusive) of ``year`` in the club's time zone."""
+    zone = club_time_zone(book_club)
+    return datetime(year, 1, 1, tzinfo=zone), datetime(year + 1, 1, 1, tzinfo=zone)
+
+
+def _dot_percent(value: float, rating_max: int) -> float:
+    """Where a rating sits along the track, kept clear of the ends."""
+    percent = round(value / rating_max * 100, 2) if rating_max else 0
+    return min(max(percent, DOT_MIN_PERCENT), DOT_MAX_PERCENT)
+
+
+def _group_columns(points: list[tuple[WrappedRating, float]], gap: float) -> list[list[tuple[WrappedRating, float]]]:
+    """Group sorted (rating, percent) points so column centers sit at least ``gap`` apart."""
+    groups: list[list[tuple[WrappedRating, float]]] = []
+    for point in points:
+        if groups and point[1] - groups[-1][0][1] < gap:
+            groups[-1].append(point)
+        else:
+            groups.append([point])
+
+    def center(group: list[tuple[WrappedRating, float]]) -> float:
+        return statistics.fmean(p for _, p in group)
+
+    # Averaging can pull two neighbours back within a dot of each other; merge those.
+    while len(groups) > 1:
+        gaps = [center(groups[i + 1]) - center(groups[i]) for i in range(len(groups) - 1)]
+        closest = min(range(len(gaps)), key=gaps.__getitem__)
+        if gaps[closest] >= gap:
+            break
+        groups[closest : closest + 2] = [groups[closest] + groups[closest + 1]]
+    return groups
+
+
+def _initial_labels(names: dict) -> dict:
+    """Short labels for dots: one initial, or two letters where initials clash.
+
+    ``names`` maps a key to (display name, last name). Clashing members get the first
+    two letters of their first name ("Jo"), then first and last initials ("JS").
+    """
+
+    def first_word(name: str) -> str:
+        return (name.split() or ["?"])[0]
+
+    def two_letters(name: str) -> str:
+        return first_word(name)[:2].capitalize()
+
+    def first_last(name: str, last_name: str) -> str:
+        words = name.split()
+        last = (last_name or "").strip() or (words[-1] if len(words) > 1 else "")
+        return (first_word(name)[:1] + last[:1]).upper() if last else two_letters(name)
+
+    labels = {key: first_word(name)[:1].upper() for key, (name, _) in names.items()}
+    for make in (lambda n, _l: two_letters(n), first_last):
+        counts = Counter(labels.values())
+        clashing = [key for key, label in labels.items() if counts[label] > 1]
+        if not clashing:
+            break
+        for key in clashing:
+            labels[key] = make(*names[key])
+    return labels
+
+
+def build_scale(
+    ratings: list[WrappedRating], rating_max: int, viewer: User | None, name_for: Callable[[User], str]
+) -> WrappedScale:
+    """Lay out ratings as columns along a 0..rating_max track, the viewer on top of theirs."""
+    small = len(ratings) > MAX_FULL_SIZE_DOTS
+    gap = SMALL_DOT_COLUMN_GAP if small else DOT_COLUMN_GAP
+    viewer_pk = viewer.pk if viewer is not None else None
+    others = {r.user.pk: (name_for(r.user), r.user.last_name) for r in ratings if r.user.pk != viewer_pk}
+    labels = _initial_labels(others)
+
+    points = sorted(
+        ((r, _dot_percent(r.value, rating_max)) for r in ratings),
+        key=lambda p: (p[1], p[0].value, name_for(p[0].user).lower()),
+    )
+    columns = []
+    for group in _group_columns(points, gap):
+        dots = [
+            WrappedDot(
+                user=r.user,
+                value=r.value,
+                name="You" if r.user.pk == viewer_pk else name_for(r.user),
+                label="You" if r.user.pk == viewer_pk else labels[r.user.pk],
+                is_you=r.user.pk == viewer_pk,
+            )
+            for r, _ in group
+        ]
+        dots.sort(key=lambda d: d.is_you)
+        percent = round(statistics.fmean(p for _, p in group))
+        columns.append(WrappedDotColumn(percent=percent, dots=dots))
+    return WrappedScale(columns=columns, small=small)
+
+
+def _finished_entries(book_club: BookClub, window: tuple[datetime, datetime]) -> list[BookClubCurrentBookHistory]:
+    """Return one history entry per book the club finished in the year ``window``, oldest first.
 
     A book read twice in the same year keeps its latest finish.
     """
+    start, end = window
     entries = (
-        book_club.current_book_history.filter(closed_at__isnull=False, closed_at__year=year)
+        book_club.current_book_history.filter(closed_at__isnull=False, closed_at__gte=start, closed_at__lt=end)
         .select_related("book", "suggested_by_user", "set_from_poll")
         .order_by("-closed_at")
     )
@@ -636,7 +977,7 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
 
     Args:
         book_club: The club.
-        year: Calendar year, in the site's time zone.
+        year: Calendar year, in the club's time zone (see ``club_time_zone``).
         viewer: The member looking at it, for the "your year" slide and highlights.
 
     Returns:
@@ -662,7 +1003,8 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
         viewer=viewer,
     )
 
-    entries = _finished_entries(book_club, year)
+    window = year_window(book_club, year)
+    entries = _finished_entries(book_club, window)
     if not entries:
         return wrapped
 
@@ -698,26 +1040,28 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
     wrapped.critics = _build_critics(wrapped.books, rating_max, viewer)
     wrapped.suggesters = _build_suggesters(wrapped.books)
 
-    now = timezone.now()
+    start, end = window
     wrapped.meetings_held = Meeting.objects.filter(
-        book_club=book_club, meeting_at__year=year, meeting_at__lte=now
+        book_club=book_club, meeting_at__gte=start, meeting_at__lt=end, meeting_at__lte=timezone.now()
     ).count()
-    stickers = UserSticker.objects.filter(book_club=book_club, awarded_at__year=year)
+    # Stickers for a book count when the book is in this recap, so "first to rate" never
+    # outnumbers the books. Stickers with no book (streaks) count by when they were earned.
+    stickers = UserSticker.objects.filter(book_club=book_club).filter(
+        Q(book_id__in=list(books_by_id)) | Q(book__isnull=True, awarded_at__gte=start, awarded_at__lt=end)
+    )
     wrapped.stickers_earned = stickers.count()
     first_to_rate = Counter(stickers.filter(sticker=FIRST_RATING).values_list("user_id", flat=True))
     if first_to_rate:
-        leader_id, leader_count = max(sorted(first_to_rate.items()), key=lambda kv: kv[1])
-        leader = User.objects.filter(pk=leader_id).first()
-        if leader is not None:
-            wrapped.first_to_rate_leader = (leader, leader_count)
+        wrapped.first_to_rate_most = max(first_to_rate.values())
+        leader_ids = [uid for uid, count in first_to_rate.items() if count == wrapped.first_to_rate_most]
+        wrapped.first_to_rate_leaders = list(User.objects.filter(pk__in=leader_ids))
 
     wrapped.you = _build_you(viewer, wrapped.books, wrapped.readers, wrapped.critics, first_to_rate)
 
     # Names: current members plus anyone who rated or suggested, so a shared first name is spotted.
     people = [*User.objects.filter(memberships__book_club=book_club), *members.values()]
     people += [b.suggested_by for b in wrapped.books if b.suggested_by is not None]
-    if wrapped.first_to_rate_leader is not None:
-        people.append(wrapped.first_to_rate_leader[0])
+    people += wrapped.first_to_rate_leaders
     if viewer is not None:
         people.append(viewer)
     wrapped.names = _display_names(people)

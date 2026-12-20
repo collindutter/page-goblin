@@ -40,6 +40,14 @@
     position: fixed;
     inset: 0;
     z-index: 60;
+    /* Room the slides keep clear for the progress bar and close button (top) and the
+       nav pill (bottom). Type and spacing below shrink with the screen's height as well as
+       its width (svh: the height with the browser's toolbars showing), so short phones,
+       phones in Safari and phones held sideways fit without scrolling under the nav. */
+    --wr-top: calc(3.75rem + env(safe-area-inset-top));
+    --wr-bottom: calc(5rem + env(safe-area-inset-bottom));
+    --wr-gap: clamp(.45rem, 2svh, 1rem);
+    --wr-cover-h: clamp(6.5rem, 25svh, 12rem);
     background: #0b0d0c;
     color: var(--pg-logo-cream);
     font-family: var(--font-sans);
@@ -72,15 +80,18 @@
     display: flex;
     flex-direction: column;
     justify-content: safe center;
-    gap: 1rem;
+    gap: var(--wr-gap);
     width: min(100%, 30rem);
     height: 100%;
     margin-inline: auto;
-    padding: calc(4.25rem + env(safe-area-inset-top)) 1.5rem calc(5rem + env(safe-area-inset-bottom));
+    padding: var(--wr-top) calc(1.5rem + env(safe-area-inset-right)) var(--wr-bottom) calc(1.5rem + env(safe-area-inset-left));
     overflow-y: auto;
     scrollbar-width: none;
   }
   .pg-wr-center { align-items: center; text-align: center; }
+  /* Groups of a slide's pieces. On a phone held upright they don't change the layout;
+     on a phone held sideways they become the slide's two columns. */
+  .pg-wr-col { display: contents; }
 
   .pg-wrapped-progress {
     position: absolute;
@@ -119,10 +130,10 @@
     backdrop-filter: blur(6px);
     cursor: pointer;
   }
-  .pg-wrapped-close { position: absolute; z-index: 6; top: calc(.25rem + env(safe-area-inset-top)); right: .5rem; text-decoration: none; }
+  .pg-wrapped-close { position: absolute; z-index: 6; top: calc(.25rem + env(safe-area-inset-top)); right: calc(.5rem + env(safe-area-inset-right)); text-decoration: none; }
   .pg-wrapped-close:focus-visible,
   .pg-wrapped-nav-btn:focus-visible { outline: 3px solid var(--pg-logo-coral); outline-offset: 2px; }
-  .pg-wrapped-nav-btn:disabled { opacity: .35; cursor: default; }
+  .pg-wrapped-nav-btn[aria-disabled="true"] { opacity: .35; cursor: default; }
   .pg-wrapped-nav {
     position: absolute;
     z-index: 6;
@@ -149,52 +160,73 @@
 
   /* --- Type ----------------------------------------------------------------- */
   .pg-wr-kicker { margin: 0; font-size: .8rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--wr-soft); }
-  .pg-wr-headline { margin: 0; font: 700 clamp(1.6rem, 7.5vw, 2.4rem)/1.1 var(--font-serif); overflow-wrap: anywhere; }
-  .pg-wr-body { margin: 0; font-size: 1.05rem; line-height: 1.45; color: var(--wr-soft); }
+  .pg-wr-headline { margin: 0; font: 700 clamp(1.3rem, min(7.5vw, 5.2svh), 2.4rem)/1.1 var(--font-serif); overflow-wrap: anywhere; }
+  /* Book titles as headlines: long ones get smaller, and any title stops at three lines so the score below always fits */
+  .pg-wr-book-title { display: -webkit-box; overflow: hidden; overflow-wrap: break-word; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .pg-wr-book-title.is-long { font-size: clamp(1.15rem, min(6vw, 4.2svh), 1.9rem); }
+  .pg-wr-body { margin: 0; font-size: clamp(.92rem, 2.9svh, 1.05rem); line-height: 1.45; color: var(--wr-soft); }
   .pg-wr-body strong { color: var(--wr-strong); }
   .pg-wr-footnote { margin: 0; font-size: .8rem; color: var(--wr-soft); }
-  .pg-wr-hint { margin-top: 1.5rem; font-size: .9rem; color: var(--wr-soft); }
-  .pg-wr-big { margin: 0; font: 800 clamp(5rem, 30vw, 9rem)/.9 var(--font-serif); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+  .pg-wr-hint { margin: clamp(0rem, 3svh - 1rem, 1.5rem) 0 0; font-size: .9rem; color: var(--wr-soft); }
+  /* The start hint names a tap and a swipe on touch screens, a click or the arrow key with a mouse */
+  .pg-wr-hint-mouse { display: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .pg-wr-hint-touch { display: none; }
+    .pg-wr-hint-mouse { display: inline; }
+  }
+  .pg-wr-big { margin: 0; font: 800 clamp(3.5rem, min(30vw, 21svh), 9rem)/.9 var(--font-serif); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
   /* Big numbers stay on one line: each one shrinks to fit the slide's width by its character count
      (about .6em per digit or comma in Fraunces, plus a little room). Slides and tiles are size containers for this. */
   .pg-wr-num { white-space: nowrap; }
   .pg-wr-big .pg-wr-num,
   .pg-wr-tile-value .pg-wr-num { font-size: min(1em, calc(100cqi / (var(--chars, 1) * .66))); }
-  .pg-wr-year { margin: 0; font: 800 clamp(5.5rem, 34vw, 10rem)/.85 var(--font-serif); letter-spacing: -.05em; color: var(--wr-accent); text-shadow: 0 0 40px rgb(255 111 89 / .45); }
-  .pg-wr-score { margin: 0; font: 800 clamp(3.5rem, 18vw, 5.5rem)/1 var(--font-serif); }
+  .pg-wr-year { margin: 0; font: 800 clamp(4rem, min(34vw, 21svh), 10rem)/.85 var(--font-serif); letter-spacing: -.05em; color: var(--wr-accent); text-shadow: 0 0 40px rgb(255 111 89 / .45); }
+  .pg-wr-score { margin: 0; font: 800 clamp(2.5rem, min(18vw, 10svh), 5.5rem)/1 var(--font-serif); }
   .pg-wr-score span { font-size: .4em; opacity: .7; }
-  .pg-wr-logo { width: 6.5rem; height: 6.5rem; object-fit: contain; filter: drop-shadow(0 8px 18px rgb(0 0 0 / .4)); }
+  .pg-wr-logo { width: clamp(3rem, 13svh, 6.5rem); height: clamp(3rem, 13svh, 6.5rem); object-fit: contain; filter: drop-shadow(0 8px 18px rgb(0 0 0 / .4)); }
 
   /* --- Pieces --------------------------------------------------------------- */
   .pg-wr-callout { display: flex; gap: .9rem; align-items: center; padding: .9rem 1rem; border-radius: var(--radius-box); background: var(--wr-panel); }
   .pg-wr-callout-label { margin: 0; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
   .pg-wr-callout-value { margin: 0; font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
 
-  .pg-wr-cover-wrap { position: relative; margin-top: 1.25rem; }
-  .pg-wr-cover { display: block; width: 8rem; height: 12rem; border-radius: 4px 10px 10px 4px; object-fit: cover; box-shadow: 0 18px 40px rgb(0 0 0 / .35), inset 6px 0 0 rgb(0 0 0 / .15); }
-  .pg-wr-cover-made { display: flex; flex-direction: column; justify-content: space-between; padding: .9rem .75rem; background: linear-gradient(160deg, #1a1d1c, #2f3a36); color: var(--pg-logo-cream); text-align: left; }
+  .pg-wr-cover-wrap { position: relative; margin-top: calc(var(--wr-cover-h) * .1); }
+  /* Covers shrink with the screen's height; everything on a made-up cover scales with it */
+  .pg-wr-cover { display: block; width: calc(var(--wr-cover-h) * 2 / 3); height: var(--wr-cover-h); border-radius: 4px 10px 10px 4px; object-fit: cover; box-shadow: 0 18px 40px rgb(0 0 0 / .35), inset 6px 0 0 rgb(0 0 0 / .15); }
+  .pg-wr-cover-made { display: flex; flex-direction: column; justify-content: space-between; gap: .4em; padding: calc(var(--wr-cover-h) * .075) calc(var(--wr-cover-h) * .0625); font-size: calc(var(--wr-cover-h) / 12); background: linear-gradient(160deg, #1a1d1c, #2f3a36); color: var(--pg-logo-cream); text-align: left; }
   .pg-wrapped-theme-ink .pg-wr-cover-made { background: linear-gradient(160deg, var(--pg-logo-jade), #2a7a63); color: var(--pg-logo-black); }
-  .pg-wr-cover-title { font: 700 1rem/1.15 var(--font-serif); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-  .pg-wr-cover-author { font-size: .7rem; opacity: .8; }
-  .pg-wr-crown { position: absolute; top: -1.6rem; left: 50%; font-size: 2.2rem; color: var(--pg-logo-cream); filter: drop-shadow(0 4px 6px rgb(0 0 0 / .3)); transform: translateX(-50%) rotate(-8deg); }
+  /* Long titles end in an ellipsis after five lines; words only break when one word alone is too wide */
+  .pg-wr-cover-title { display: -webkit-box; overflow: hidden; font: 700 1em/1.15 var(--font-serif); overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; -webkit-line-clamp: 5; -webkit-box-orient: vertical; }
+  /* Author names wrap only between words */
+  .pg-wr-cover-author { display: -webkit-box; flex-shrink: 0; overflow: hidden; font-size: .7em; line-height: 1.25; opacity: .8; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pg-wr-crown { position: absolute; top: calc(var(--wr-cover-h) * -.133); left: 50%; font-size: calc(var(--wr-cover-h) * .183); color: var(--pg-logo-cream); filter: drop-shadow(0 4px 6px rgb(0 0 0 / .3)); transform: translateX(-50%) rotate(-8deg); }
 
-  .pg-wr-shelf { display: flex; align-items: flex-end; gap: 4px; height: 11rem; margin: .5rem 0 0; padding: 0 0 6px; list-style: none; border-bottom: 6px solid rgb(0 0 0 / .65); }
+  .pg-wr-shelf { display: flex; align-items: flex-end; gap: 4px; height: clamp(6rem, 25svh, 11rem); margin: .5rem 0 0; padding: 0 0 6px; list-style: none; border-bottom: 6px solid rgb(0 0 0 / .65); }
   .pg-wr-spine { --c: var(--pg-logo-cream); display: flex; align-items: center; justify-content: center; flex: 1 1 0; max-width: 2.6rem; height: var(--h); min-width: 0; overflow: hidden; border-radius: 3px 3px 0 0; background: var(--c); box-shadow: inset -3px 0 0 rgb(0 0 0 / .18); }
   .pg-wr-spine:nth-child(5n + 2) { --c: var(--pg-logo-coral); }
   .pg-wr-spine:nth-child(5n + 3) { --c: #1a1d1c; color: var(--pg-logo-cream); }
   .pg-wr-spine:nth-child(5n + 4) { --c: #f6c453; }
   .pg-wr-spine:nth-child(5n + 5) { --c: #2d6a8a; color: var(--pg-logo-cream); }
+  /* Past about twenty books the spines are too thin for titles: a packed shelf of plain spines */
+  .pg-wr-shelf.is-crowded { gap: 2px; }
+  .pg-wr-shelf.is-crowded .pg-wr-spine-title { display: none; }
   .pg-wr-spine-title { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 92%; overflow: hidden; font: 700 .7rem/1 var(--font-sans); white-space: nowrap; text-overflow: ellipsis; }
 
   .pg-wr-stack { position: absolute; right: -10%; bottom: 8%; z-index: 1; width: 55%; height: 40%; opacity: .5; }
   .pg-wr-stack span { position: absolute; left: calc(var(--i) * 1.3%); bottom: calc(var(--i) * 7px); width: 100%; height: 6px; border-radius: 2px; background: #fff; box-shadow: 0 1px 0 rgb(0 0 0 / .25); }
 
-  .pg-wr-scale { position: relative; padding: 2.4rem 0 .25rem; }
+  /* Ratings that would overlap share a column and stack upward (--stack = tallest column, in marks). */
+  .pg-wr-scale { --dot: 2rem; --dot-border: 3px; --dot-step: calc(var(--dot) * .72); --scale-top: calc(2.4rem + (var(--stack, 1) - 1) * var(--dot-step)); position: relative; padding: var(--scale-top) 0 .25rem; }
+  .pg-wr-scale.is-small { --dot: 1.6rem; --dot-border: 2px; }
   .pg-wr-scale-line { height: 6px; border-radius: 6px; background: linear-gradient(90deg, #1a1d1c, var(--pg-logo-cream)); }
-  .pg-wr-scale-dots { position: absolute; inset: 0 0 auto; height: 2.4rem; margin: 0; padding: 0; list-style: none; }
-  .pg-wr-dot { position: absolute; bottom: -.9rem; left: var(--x); transform: translateX(-50%); }
-  .pg-wr-dot-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border: 3px solid var(--pg-logo-black); border-radius: 999px; background: var(--pg-logo-cream); color: var(--pg-logo-black); font-weight: 800; font-size: .85rem; }
-  .pg-wr-dot.is-you .pg-wr-dot-mark { background: var(--pg-logo-black); color: var(--pg-logo-cream); }
+  .pg-wr-scale-dots { position: absolute; inset: 0 0 auto; height: var(--scale-top); margin: 0; padding: 0; list-style: none; }
+  .pg-wr-dot { position: absolute; bottom: calc(var(--dot) / -2 + 3px); left: var(--x); width: max-content; transform: translateX(-50%); white-space: nowrap; }
+  .pg-wr-dot:has(.is-you) { z-index: 1; }
+  .pg-wr-dot-stack { display: flex; flex-direction: column-reverse; align-items: center; }
+  .pg-wr-dot-mark { display: grid; place-items: center; flex: none; min-width: var(--dot); height: var(--dot); border: var(--dot-border) solid var(--pg-logo-black); border-radius: 999px; background: var(--pg-logo-cream); color: var(--pg-logo-black); font-weight: 800; font-size: calc(var(--dot) * .4); line-height: 1; }
+  .pg-wr-dot-mark + .pg-wr-dot-mark { margin-bottom: calc(var(--dot-step) - var(--dot)); }
+  .pg-wr-dot-mark.is-you { padding: 0 .3rem; background: var(--pg-logo-black); color: var(--pg-logo-cream); }
+  .pg-wr-dot-mark.is-more { background: var(--pg-logo-coral); }
   .pg-wr-scale-ends { display: flex; justify-content: space-between; margin-top: 1.2rem; font-size: .8rem; font-weight: 700; }
   .pg-wr-versus { display: grid; grid-template-columns: 1fr auto 1fr; gap: .75rem; align-items: center; padding: .9rem 1rem; border-radius: var(--radius-box); background: var(--wr-panel); }
   .pg-wr-versus > div:last-child { text-align: right; }
@@ -203,7 +235,7 @@
   .pg-wr-versus-score { font: 800 1.6rem/1.1 var(--font-serif); }
   .pg-wr-vs { font: 800 1.4rem/1 var(--font-serif); color: var(--pg-logo-coral); -webkit-text-stroke: 1px var(--pg-logo-black); }
 
-  .pg-wr-critics { display: grid; gap: .55rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+  .pg-wr-critics { display: grid; gap: clamp(.3rem, 1.1svh, .55rem); margin: .25rem 0 0; padding: 0; list-style: none; }
   .pg-wr-critic { display: grid; grid-template-columns: 6.25rem 1fr 2.5rem; grid-template-areas: "name track value" ". title ."; column-gap: .6rem; align-items: center; font-size: .9rem; }
   .pg-wr-critic-name { grid-area: name; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .pg-wr-critic-track { grid-area: track; position: relative; height: 1.1rem; }
@@ -212,27 +244,32 @@
   .pg-wr-critic-bar.is-harsh { right: 50%; background: var(--pg-logo-coral); transform-origin: right; }
   .pg-wr-critic-bar.is-kind { left: 50%; background: var(--pg-logo-jade); transform-origin: left; }
   .pg-wr-critic-value { grid-area: value; font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
-  .pg-wr-critic-title { grid-area: title; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--wr-soft); text-align: center; }
+  .pg-wr-critic-title { grid-area: title; font-size: .7rem; line-height: 1.15; letter-spacing: .06em; text-transform: uppercase; color: var(--wr-soft); text-align: center; }
   .pg-wr-critic.is-you .pg-wr-critic-name { color: var(--pg-logo-coral); }
-  .pg-wr-critic.is-you .pg-wr-critic-track { outline: 2px dashed rgb(255 245 208 / .45); outline-offset: 3px; border-radius: 4px; }
+  /* Your row sits on a soft panel, so nothing crosses its title */
+  .pg-wr-critic.is-you { margin-inline: -.5rem; padding: .2rem .5rem; border-radius: .6rem; background: rgb(255 245 208 / .1); }
+  /* "... N more" where a long list leaves members out */
+  .pg-wr-more { margin: 0; font-size: .8rem; font-weight: 600; color: var(--wr-soft); text-align: center; }
+  .pg-wr-picks .pg-wr-more { display: block; font-weight: 500; }
   .pg-wr-critic-legend { display: flex; justify-content: space-between; padding-inline: 6.85rem 3.1rem; font-size: .75rem; font-weight: 700; color: var(--wr-soft); }
 
-  .pg-wr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-  .pg-wr-tile { container-type: inline-size; min-width: 0; padding: .8rem 1rem; border-radius: var(--radius-box); background: var(--wr-panel); }
-  .pg-wr-tile-value { margin: 0; font: 800 2.2rem/1 var(--font-serif); font-variant-numeric: tabular-nums; }
+  .pg-wr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 1.6svh, .75rem); }
+  .pg-wr-tile { container-type: inline-size; min-width: 0; padding: clamp(.5rem, 1.6svh, .8rem) 1rem; border-radius: var(--radius-box); background: var(--wr-panel); }
+  .pg-wr-tile-value { margin: 0; font: 800 clamp(1.6rem, 5.5svh, 2.2rem)/1 var(--font-serif); font-variant-numeric: tabular-nums; }
   .pg-wr-tile-label { margin: .3rem 0 0; font-size: .85rem; font-weight: 600; color: var(--wr-soft); }
   .pg-wr-badge { align-self: flex-start; margin: 0; padding: .45rem 1rem; border: 3px solid currentColor; border-radius: 999px; font: 800 1.2rem/1 var(--font-serif); transform: rotate(-3deg); background: var(--pg-logo-cream); }
-  .pg-wr-facts { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; font-size: 1rem; line-height: 1.35; }
+  .pg-wr-facts { display: grid; gap: clamp(.35rem, 1.2svh, .6rem); margin: 0; padding: 0; list-style: none; font-size: 1rem; line-height: 1.35; }
   .pg-wr-facts li { position: relative; padding-left: 1.85rem; overflow-wrap: anywhere; }
   .pg-wr-facts i { position: absolute; top: .2rem; left: 0; width: 1.3rem; text-align: center; }
 
-  .pg-wr-trophy { display: grid; place-items: center; width: 7rem; height: 7rem; border-radius: 999px; background: var(--pg-logo-cream); font-size: 3.4rem; color: #d99a1e; box-shadow: 0 0 0 10px rgb(255 245 208 / .35); }
-  .pg-wr-picks { display: grid; gap: .35rem; width: 100%; margin: .5rem 0 0; padding: .75rem 1rem; list-style: none; border-radius: var(--radius-box); background: var(--wr-panel); }
+  /* The trophy keeps its circle: it shrinks with short screens but never squashes in a crowded slide */
+  .pg-wr-trophy { --t: clamp(3.5rem, 15svh, 7rem); display: grid; flex-shrink: 0; place-items: center; width: var(--t); height: var(--t); border-radius: 999px; background: var(--pg-logo-cream); font-size: calc(var(--t) * .486); color: #d99a1e; box-shadow: 0 0 0 calc(var(--t) * .09) rgb(255 245 208 / .35); }
+  .pg-wr-picks { display: grid; gap: clamp(.2rem, .9svh, .35rem); width: 100%; margin: .5rem 0 0; padding: clamp(.5rem, 1.6svh, .75rem) 1rem; list-style: none; border-radius: var(--radius-box); background: var(--wr-panel); }
   .pg-wr-picks li { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; }
   .pg-wr-picks li > span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pg-wr-picks-note { font-weight: 500; opacity: .7; }
 
-  .pg-wr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1rem; }
+  .pg-wr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(.5rem, 1.6svh, .75rem); margin-top: clamp(0rem, 2svh, 1rem); }
   .pg-wr-button { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .65rem 1.25rem; border: 2px solid var(--pg-logo-coral); border-radius: 999px; background: var(--pg-logo-coral); color: var(--pg-logo-black); font-weight: 700; text-decoration: none; cursor: pointer; }
   .pg-wr-button-ghost { background: transparent; color: var(--pg-logo-cream); border-color: rgb(255 245 208 / .5); }
   .pg-wr-button-share { background: var(--pg-logo-cream); border-color: var(--pg-logo-black); color: var(--pg-logo-black); }
@@ -272,6 +309,76 @@
   .pg-wr-confetti span:nth-child(17) { --x: -26vw; --y: -6vh; --r: 70deg; }
   .pg-wr-confetti span:nth-child(18) { --x: 46vw; --y: -26vh; --r: -300deg; }
 
+  /* --- Fit: short screens, sideways phones, big screens ------------------------ */
+  /* Short screens (an iPhone SE inside Safari's toolbars): the nav sits a little lower and
+     the slides keep a little less room around it. */
+  @media (max-height: 620px) {
+    .pg-wrapped { --wr-top: calc(3.5rem + env(safe-area-inset-top)); --wr-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+    .pg-wrapped-nav { bottom: calc(.6rem + env(safe-area-inset-bottom)); }
+    .pg-wr-kicker { font-size: .72rem; }
+    .pg-wr-critic { font-size: .85rem; }
+    .pg-wr-critic-title { font-size: .62rem; }
+    .pg-wr-facts { font-size: .92rem; }
+    .pg-wr-shelf { height: clamp(6rem, 23svh, 11rem); }
+  }
+  /* Where the critics list would run under the nav (short screens, or a big club on a
+     smaller phone or sideways), each row is one line and only your row keeps its title. */
+  @media (max-height: 620px) {
+    .pg-wr-critic:not(.is-you) .pg-wr-critic-title { display: none; }
+    .pg-wr-critics-note { font-size: .78rem; line-height: 1.3; }
+    .pg-wr-critics { gap: .25rem; }
+    .pg-wr-critic.is-you { padding-block: .1rem; }
+    .pg-wr-more { font-size: .75rem; line-height: 1.1; }
+    .pg-wr-body { line-height: 1.38; }
+  }
+  @media (max-height: 760px) {
+    .pg-wr-critics.is-crowded .pg-wr-critic:not(.is-you) .pg-wr-critic-title { display: none; }
+  }
+
+  /* Phones held sideways: two columns side by side (what the slide is about on the left,
+     the details on the right), smaller type, and a slimmer nav. Slides with one short
+     column (the intro and the outro) stay centered. */
+  @media (orientation: landscape) and (max-height: 540px) {
+    .pg-wrapped {
+      --wr-top: calc(3.1rem + env(safe-area-inset-top));
+      --wr-bottom: calc(3.75rem + env(safe-area-inset-bottom));
+      --wr-gap: clamp(.35rem, 2svh, .75rem);
+      --wr-cover-h: clamp(6rem, 52svh, 12rem);
+    }
+    .pg-wrapped-nav { bottom: calc(.4rem + env(safe-area-inset-bottom)); padding: 0; }
+    .pg-wrapped-slide-inner { width: min(100%, 60rem); padding-inline: calc(2rem + env(safe-area-inset-left)) calc(2rem + env(safe-area-inset-right)); }
+    .pg-wrapped-slide-inner:has(> .pg-wr-col) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: safe center; align-items: center; column-gap: clamp(1.5rem, 5vw, 3.5rem); }
+    .pg-wr-col { container-type: inline-size; display: flex; flex-direction: column; justify-content: center; gap: var(--wr-gap); min-width: 0; }
+    .pg-wr-center .pg-wr-col { align-items: center; }
+    /* Book pages: the cover on the left, the title and score on the right */
+    .pg-wr-center .pg-wr-col:last-child { align-items: flex-start; text-align: left; }
+    .pg-wr-col:only-child { grid-column: 1 / -1; }
+    .pg-wr-headline { font-size: clamp(1.2rem, 7svh, 2.1rem); }
+    .pg-wr-book-title.is-long { font-size: clamp(1.05rem, 5.5svh, 1.6rem); }
+    .pg-wr-big { font-size: clamp(3rem, 26svh, 8rem); }
+    .pg-wr-year { font-size: clamp(3.5rem, 24svh, 8rem); }
+    .pg-wr-score { font-size: clamp(2.25rem, 14svh, 4.5rem); }
+    .pg-wr-logo { width: clamp(2.5rem, 12svh, 4.5rem); height: clamp(2.5rem, 12svh, 4.5rem); }
+    .pg-wr-body { font-size: clamp(.88rem, 3.8svh, 1.05rem); line-height: 1.4; }
+    .pg-wr-kicker { font-size: .72rem; }
+    .pg-wr-shelf { height: clamp(6rem, 42svh, 11rem); }
+    .pg-wr-trophy { --t: clamp(3.5rem, 22svh, 7rem); }
+    .pg-wr-tile-value { font-size: clamp(1.5rem, 8svh, 2.2rem); }
+    .pg-wr-critic { font-size: .85rem; }
+    .pg-wr-critic-title { font-size: .62rem; }
+    .pg-wr-picks { margin-top: 0; }
+  }
+
+  /* Tablets and computers: a slightly wider column and a touch more type, still phone-shaped */
+  @media (min-width: 768px) and (min-height: 700px) {
+    .pg-wrapped-slide-inner { width: min(100%, 34rem); }
+    .pg-wr-headline { font-size: clamp(1.3rem, 5.2svh, 2.7rem); }
+    .pg-wr-body { font-size: 1.1rem; }
+  }
+
+  /* On cream slides the nav and close button turn dark so they stand out */
+  .pg-wrapped:has(.pg-wrapped-slide.is-active.pg-wrapped-theme-cream) :is(.pg-wrapped-nav, .pg-wrapped-close) { background: rgb(26 29 28 / .82); }
+
   /* --- Motion: hidden "before" states only once Datastar is running ---------- */
   .pg-wrapped-live .pg-wr-reveal,
   .pg-wrapped-live .pg-wr-slam,
@@ -301,7 +408,7 @@
   .pg-wrapped-live .pg-wrapped-slide.is-active .pg-wr-pop { transition: opacity .25s ease, transform .5s cubic-bezier(.34, 1.8, .64, 1); transition-delay: calc(var(--d, 0) * 80ms + 60ms); }
   .pg-wrapped-live .pg-wrapped-slide.is-active .pg-wr-spin-in { transition: opacity .3s ease, transform .8s cubic-bezier(.34, 1.56, .64, 1); transition-delay: calc(var(--d, 0) * 80ms + 60ms); }
   .pg-wrapped-live .pg-wrapped-slide.is-active .pg-wr-flop { transition: opacity .3s ease, transform .5s ease; transition-delay: calc(var(--d, 0) * 80ms + 60ms); animation: pg-wr-sag 1.2s 1s ease-in-out forwards; }
-  .pg-wrapped-live .pg-wrapped-slide.is-active .pg-wr-spine { transition: opacity .2s ease, transform .55s cubic-bezier(.3, 1.4, .5, 1); transition-delay: calc(var(--i) * 70ms + 450ms); }
+  .pg-wrapped-live .pg-wrapped-slide.is-active .pg-wr-spine { transition: opacity .2s ease, transform .55s cubic-bezier(.3, 1.4, .5, 1); transition-delay: calc(var(--i) * min(70ms, 1500ms / var(--n, 1)) + 450ms); }
   .pg-wrapped-live .pg-wrapped-slide.is-active .pg-wr-critic { transition: opacity .35s ease, transform .45s ease; transition-delay: calc(var(--i) * 90ms + 350ms); }
   .pg-wrapped-live .pg-wrapped-slide.is-active .pg-wr-critic-bar { transition: transform .7s cubic-bezier(.34, 1.4, .64, 1); transition-delay: calc(var(--i) * 90ms + 550ms); }
   .pg-wrapped-live .pg-wrapped-slide.is-active .pg-wr-dot { transition: left .9s cubic-bezier(.34, 1.3, .64, 1), opacity .3s ease; transition-delay: calc(var(--i) * 80ms + 500ms); }

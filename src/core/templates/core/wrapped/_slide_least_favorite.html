@@ -2,13 +2,17 @@
 {% with flop=wrapped.least_favorite_book %}
 <section class="pg-wrapped-slide pg-wrapped-theme-ink" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wrapped-slide-inner pg-wr-center">
+        <div class="pg-wr-col">
         <p class="pg-wr-kicker pg-wr-reveal">And then there was this one</p>
         <div class="pg-wr-cover-wrap pg-wr-flop" style="--d: 1">
             {% include "core/wrapped/_book_cover.html" with book=flop.book %}
         </div>
-        <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 3">{{ flop.book.title }}</h2>
+        </div>
+        <div class="pg-wr-col">
+        <h2 class="pg-wr-headline pg-wr-reveal pg-wr-book-title{% if flop.book.title|length > 48 %} is-long{% endif %}" style="--d: 3">{{ flop.book.title }}</h2>
         <p class="pg-wr-score pg-wr-slam" style="--d: 4">{{ flop.average|floatformat:1 }}<span>/{{ wrapped.rating_max }}</span></p>
         <p class="pg-wr-body pg-wr-reveal" style="--d: 5">The club's lowest-rated read of {{ wrapped.year }}.{% if flop.highest and flop.highest.value > flop.average %} At least <strong>{% if flop.highest.user == request.user %}you{% else %}{{ flop.highest.user|wr_name:wrapped }}{% endif %}</strong> liked it ({{ flop.highest.value|floatformat:1 }}).{% endif %}</p>
+        </div>
     </div>
 </section>
 {% endwith %}
