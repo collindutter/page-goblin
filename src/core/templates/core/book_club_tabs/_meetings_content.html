@@ -1,118 +1,89 @@
-<div class="flex flex-col gap-3">
+<div class="flex flex-col pg-library-screen">
     {# Upcoming Meetings Section #}
-    <div class="flex justify-between items-center">
+    <div class="pg-section-row">
         <h2 class="heading-subsection">Upcoming Meetings</h2>
         <div class="flex gap-2">
             <a href="{% url 'meeting_list' book_club.id %}"
-               class="btn btn-outline btn-sm"
-               title="View All Meetings">
+               class="pg-btn pg-btn-outline pg-btn-sm"
+               title="View All Meetings"
+               aria-label="View All Meetings">
                 <i class="fa-solid fa-clock fa-lg"></i>
             </a>
             {% if can_manage_meetings %}
                 <a href="{% url 'meeting_create' book_club.id %}"
-                   class="btn btn-primary btn-sm">Schedule</a>
+                   class="pg-btn pg-btn-outline pg-btn-sm">Schedule</a>
             {% endif %}
         </div>
     </div>
     {% if upcoming_meetings %}
         {% for meeting in upcoming_meetings %}
-            <div class="shadow card card-border bg-base-100">
-                <div class="card-body">
-                    <h3 class="card-title">{{ meeting.book.title }}</h3>
-                    {% if meeting.book.author %}<p class="text-sm opacity-70">by {{ meeting.book.author }}</p>{% endif %}
-                    <div class="text-sm opacity-70">
+            {# The whole card opens the meeting page; the RSVP form, people and calendar menu sit above that link. #}
+            {# Muted text uses a color, not opacity: opacity would stack above the card link and swallow taps. #}
+            <article class="shadow pg-card pg-card-border bg-base-100 pg-meeting-card"
+                     data-testid="meeting-card">
+                <div class="pg-card-body">
+                    <h3 class="pg-card-title">
+                        <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
+                           class="pg-meeting-card-link"
+                           data-testid="meeting-card-link">{{ meeting.book.title }} <i class="fa-solid fa-chevron-right pg-meeting-card-chevron" aria-hidden="true"></i></a>
+                    </h3>
+                    {% if meeting.book.author %}<p class="text-sm text-muted">by {{ meeting.book.author }}</p>{% endif %}
+                    <div class="text-sm text-muted">
                         <div>{{ meeting.meeting_at|date:"l, F d, Y - g:i A" }}</div>
                         {% if meeting.meeting_location %}<div>📍 {{ meeting.meeting_location }}</div>{% endif %}
-                        <div>👤 Led by {{ meeting.in_charge_user.username }}</div>
+                        <div>👤 Led by <c-user-link :user="meeting.in_charge_user" from_page="meetings" :club_id="book_club.id" /></div>
                     </div>
-                    <div class="justify-end card-actions">
-                        <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meetings"
-                           class="btn btn-sm btn-outline">
-                            <i class="fa-solid fa-book fa-lg"></i>
-                            View Book
+                    {% include "core/meetings/_rsvp_form.html" with meeting=meeting book_club=book_club rsvp_from="" %}
+                    <div class="justify-end pg-card-actions">
+                        <c-calendar-menu :meeting="meeting" :book_club="book_club" />
+                        <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
+                           class="pg-btn pg-btn-sm pg-btn-outline"
+                           data-testid="meeting-view-link">
+                            View meeting
+                            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                         </a>
-                        <div class="dropdown dropdown-end">
-                            <label tabindex="0" class="btn btn-sm btn-outline">
-                                <i class="fa-regular fa-calendar-plus fa-lg"></i>
-                                Add to Calendar
-                            </label>
-                            <ul tabindex="0"
-                                class="p-2 w-52 shadow dropdown-content menu bg-base-100 rounded-box">
-                                {% with calendar_links=meeting.generate_calendar_links %}
-                                    <li>
-                                        <a href="{{ calendar_links.google }}"
-                                           target="_blank"
-                                           rel="noopener noreferrer">Google Calendar</a>
-                                    </li>
-                                    <li>
-                                        <a href="{{ calendar_links.outlook }}"
-                                           target="_blank"
-                                           rel="noopener noreferrer">Outlook</a>
-                                    </li>
-                                    <li>
-                                        <a href="{{ calendar_links.office365 }}"
-                                           target="_blank"
-                                           rel="noopener noreferrer">Office 365</a>
-                                    </li>
-                                    <li>
-                                        <a href="{{ calendar_links.yahoo }}"
-                                           target="_blank"
-                                           rel="noopener noreferrer">Yahoo</a>
-                                    </li>
-                                    <li>
-                                        <a href="{% url 'meeting_ics_download' book_club.id meeting.id %}">Download ICS</a>
-                                    </li>
-                                {% endwith %}
-                            </ul>
-                        </div>
-                        {% if can_manage_meetings %}
-                            <a href="{% url 'meeting_detail' book_club.id meeting.id %}"
-                               class="btn btn-sm btn-outline"
-                               title="Manage Meeting">
-                                <i class="fa-solid fa-gear fa-lg"></i>
-                            </a>
-                        {% endif %}
                     </div>
                 </div>
-            </div>
+            </article>
         {% endfor %}
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
+        <div class="shadow pg-card pg-card-border bg-base-100">
+            <div class="pg-card-body">
                 <h3 class="heading-card">No upcoming meetings</h3>
                 <p>No meetings have been scheduled yet</p>
             </div>
         </div>
     {% endif %}
     {# Open Proposals Section #}
-    <div class="flex justify-between items-center">
+    <div class="pg-section-row">
         <h2 class="heading-subsection">Meeting Proposals</h2>
         <div class="flex gap-2">
             <a href="{% url 'meeting_proposal_list' book_club.id %}"
-               class="btn btn-outline btn-sm"
-               title="View All Proposals">
+               class="pg-btn pg-btn-outline pg-btn-sm"
+               title="View All Proposals"
+               aria-label="View All Proposals">
                 <i class="fa-solid fa-clock fa-lg"></i>
             </a>
             {% if can_manage_meetings %}
                 <a href="{% url 'meeting_proposal_create' book_club.id %}"
-                   class="btn btn-primary btn-sm">Propose</a>
+                   class="pg-btn pg-btn-outline pg-btn-sm">Propose</a>
             {% endif %}
         </div>
     </div>
     {% if proposals %}
         {% for proposal in proposals %}
-            <div class="shadow card card-border bg-base-100">
-                <div class="card-body">
-                    <h4 class="card-title">{{ proposal.title }}</h4>
+            <div class="shadow pg-card pg-card-border bg-base-100">
+                <div class="pg-card-body">
+                    <h4 class="pg-card-title">{{ proposal.title }}</h4>
                     <p class="text-sm opacity-70">Respond by {{ proposal.closes_at|date:"M d, Y g:i A" }}</p>
                     <div class="text-xs opacity-70">
                         <div>{{ proposal.dates_display_short }}</div>
                         <div>{{ proposal.time_start|time:"g:i A" }} - {{ proposal.time_end|time:"g:i A" }}</div>
-                        <div>Created by {{ proposal.created_by.username }}</div>
+                        <div>Created by <c-user-link :user="proposal.created_by" from_page="meetings" :club_id="book_club.id" /></div>
                     </div>
-                    <div class="justify-end card-actions">
+                    <div class="justify-end pg-card-actions">
                         <a href="{% url 'meeting_proposal_detail' book_club.id proposal.id %}?from=meetings"
-                           class="btn btn-xs btn-primary">
+                           class="pg-btn pg-btn-sm {% if proposal.is_accepting_availability %}pg-btn-primary{% else %}pg-btn-outline{% endif %}">
                             {% if proposal.is_accepting_availability %}
                                 Mark Availability
                             {% elif proposal.status == 'closed' %}
@@ -126,8 +97,8 @@
             </div>
         {% endfor %}
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
+        <div class="shadow pg-card pg-card-border bg-base-100">
+            <div class="pg-card-body">
                 <h3 class="heading-card">No open proposals</h3>
                 <p>No meeting proposals have been created yet</p>
             </div>

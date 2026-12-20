@@ -1,7 +1,20 @@
 # ========================
 #  Builder Stage
 # ========================
-FROM debian:13-slim AS builder
+FROM debian:13-slim AS base
+RUN groupadd --system --gid 1000 appgroup \
+    && useradd --system --uid 1000 --gid appgroup appuser
+
+# Chinese, Japanese and Korean letters for the Wrapped share pictures, which Pillow draws on the
+# server (core/services/wrapped_share.py). Only bold sans is used, so the other faces go.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends fonts-noto-cjk && \
+    find /usr/share/fonts \( -name 'NotoSerifCJK*' -o -name 'NotoSansMonoCJK*' \) -delete && \
+    if [ -e /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc ]; then \
+    rm -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc; fi && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
+FROM base AS builder
 
 ENV APP_DIR=/app
 WORKDIR $APP_DIR
@@ -50,27 +63,26 @@ COPY . $APP_DIR
 
 # Compile static assets at build time
 RUN ./node_modules/.bin/tailwindcss -i src/css/input.css -o ./src/static/src/output.css --minify
-RUN ./.venv/bin/python src/manage.py compress --force
 RUN ./.venv/bin/python src/manage.py collectstatic --noinput
-
-# Remove node_modules (no longer needed at runtime)
-RUN rm -rf node_modules
 
 # Copy entrypoint script and make it executable
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
+FROM builder AS development
+USER appuser
+ENTRYPOINT ["/entrypoint.sh"]
+
+FROM builder AS runtime-assets
+RUN rm -rf node_modules
+
 # ========================
 #  Final Stage
 # ========================
-FROM debian:13-slim
+FROM base
 
 ENV APP_DIR=/app
 WORKDIR $APP_DIR
-
-# Create the 'appuser' user
-RUN groupadd --system --gid 1000 appgroup \
-    && useradd --system --uid 1000 --gid appgroup appuser
 
 # Install runtime dependencies
 RUN apt-get update && \
@@ -87,8 +99,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-COPY --from=builder --chown=appuser:appuser /app /app
-COPY --from=builder /entrypoint.sh /entrypoint.sh
+COPY --from=runtime-assets --chown=appuser:appgroup /app /app
+COPY --from=runtime-assets /entrypoint.sh /entrypoint.sh
 
 # Create django static and media directories
 RUN mkdir -p /app/staticfiles /app/media
@@ -100,4 +112,4 @@ USER appuser
 ENTRYPOINT ["/entrypoint.sh"]
 
 # Start production ASGI server
-CMD ["sh", "-c", "cd src && ../.venv/bin/granian --interface asginl --host 0.0.0.0 --port 8000 page_goblin.asgi:application"]
+CMD ["sh", "-c", "cd src && ../.venv/bin/granian --interface asgi --host 0.0.0.0 --port 8000 page_goblin.asgi:application"]

@@ -1,0 +1,12 @@
+{# Shared by the star ratings that save on tap: tapping your current rating again clears it. #}
+<script>
+function clearRatingIfSame(evt, currentRating) {
+    // Parse as floats for comparison (evt.target.value is string, currentRating is number)
+    if (evt.target.type === 'radio' && parseFloat(evt.target.value) === parseFloat(currentRating)) {
+        evt.preventDefault();
+        evt.target.checked = false;
+        return true; // Signal to delete
+    }
+    return false; // Let change event handle
+}
+</script>

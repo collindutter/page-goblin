@@ -1,6 +1,6 @@
 [project]
 name = "page-goblin"
-version = "0.34.2"
+version = "0.39.5"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -12,7 +12,7 @@ dependencies = [
   "dj-database-url>=3.0.1",
   "django>=6.0.0",
   "django-activity-stream>=2.0.0",
-  "django-allauth[socialaccount]>=65.12.1",
+  "django-allauth[idp-oidc,socialaccount]>=65.23.0",
   "django-anymail[mailgun]>=13.1",
   "django-browser-reload>=1.21.0",
   "django-compressor>=4.6.0",
@@ -44,6 +44,9 @@ dependencies = [
   "django-debug-toolbar>=4.0",
   "mcp==2.0.0",
   "pydantic>=2,<3",
+  "starlette>=1,<2",
+  "markdown>=3.7",
+  "nh3>=0.2.20",
 ]
 
 

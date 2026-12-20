@@ -1,0 +1,6 @@
+{# Points members on the default scale at Rating Scale settings, where they can rate in their own words. #}
+{% if request.user.rating_scale_preference == "club" %}
+    <a href="{% url 'account_rating_scale' %}" class="inline-flex gap-1 items-center text-sm pg-link pg-link-primary">
+        <i class="fa-solid fa-pen-nib fa-xs" aria-hidden="true"></i> Rate in your own words
+    </a>
+{% endif %}
