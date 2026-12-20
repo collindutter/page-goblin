@@ -1,0 +1,90 @@
+{% extends "core/base_manage_profile.html" %}
+
+{% block head_title %}Rating Scale - Page Goblin{% endblock %}
+
+{% block content %}
+    <div class="flex flex-col gap-6">
+        <div class="flex flex-col gap-3">
+            <h2 class="heading-section">Rating Scale</h2>
+            <p class="text-base-content/70">
+                Rate books on the scale that feels right to you. Each club still shows every rating on its own scale, so your ratings convert when the club looks at them.
+            </p>
+        </div>
+        <div class="pg-card bg-base-200">
+            <form method="post"
+                  class="pg-card-body"
+                  data-signals="{preference: '{{ form.preference.value|default:"club" }}'}">
+                {% csrf_token %}
+                <fieldset class="pg-form-control">
+                    <legend class="pg-label">{{ form.preference.label }}</legend>
+                    <div class="flex flex-col gap-2">
+                        {% for value, label in form.preference.field.choices %}
+                            <label class="pg-choice-label">
+                                <input type="radio"
+                                       name="{{ form.preference.name }}"
+                                       value="{{ value }}"
+                                       class="pg-radio pg-radio-primary"
+                                       data-on:change="$preference = '{{ value }}'"
+                                       {% if form.preference.value == value %}checked{% endif %} />
+                                <div>
+                                    <span class="font-medium">{{ label }}</span>
+                                    {% if value == "club" %}
+                                        <p class="pg-field-help">Rate in stars or points, whichever each club uses.</p>
+                                    {% elif value == "five_star" %}
+                                        <p class="pg-field-help">Rate from 0.5 to 5 stars in every club.</p>
+                                    {% elif value == "ten_point" %}
+                                        <p class="pg-field-help">Rate from 0 to 10 in every club.</p>
+                                    {% elif value == "custom" %}
+                                        <p class="pg-field-help">Rate with words you choose, like “gotta have it, love it, like it.”</p>
+                                    {% endif %}
+                                </div>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    {% if form.preference.errors %}
+                        <div class="break-words pg-validator-hint" role="alert">{{ form.preference.errors.0 }}</div>
+                    {% endif %}
+                </fieldset>
+                <div class="flex flex-col gap-2"
+                     data-show="$preference === '{{ custom_preference }}'"
+                     {% if form.preference.value != custom_preference %}style="display: none"{% endif %}>
+                    <p class="pg-label" id="rating-words-label">{{ form.words.label }}</p>
+                    <p class="pg-field-help">{{ form.words.help_text }}. Use 2 to 10 words.</p>
+                    {{ form.words }}
+                    {% if form.words.errors %}
+                        <div class="break-words pg-validator-hint" role="alert">{{ form.words.errors.0 }}</div>
+                    {% endif %}
+                    {% if current_version %}
+                        <div class="flex flex-col gap-2 mt-2">
+                            <h3 class="heading-label">How clubs see your words</h3>
+                            <table class="pg-table pg-table-compact min-w-0">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Word</th>
+                                        <th scope="col">5-star club</th>
+                                        <th scope="col">10-point club</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for word, five, ten in conversions %}
+                                        <tr>
+                                            <td class="font-medium">{{ word }}</td>
+                                            <td>{{ five }}/5</td>
+                                            <td>{{ ten }}/10</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                            <p class="pg-field-help">
+                                Changing your words won't change books you already rated. They keep the words you used then, and new ratings use your new words.
+                            </p>
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="mt-4 pg-card-actions">
+                    <button type="submit" class="pg-btn pg-btn-primary">Save rating scale</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock content %}

@@ -1,5 +1,5 @@
 {% load allauth %}
 <div role="alert"
-     class="alert {% if attrs.level == "error" %}alert-warning{% else %}alert-info{% endif %}">
+     class="pg-alert {% if attrs.level == "error" %}pg-alert-warning{% else %}pg-alert-info{% endif %}">
     {% slot message %}{% endslot %}
 </div>

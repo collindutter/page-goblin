@@ -3,9 +3,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: development
     # Override production CMD with development setup
     command: >
-      sh -c "./.venv/bin/python src/manage.py runserver 0.0.0.0:8000 &
+      sh -c "PYTHONPATH=src ./.venv/bin/granian --interface asgi --reload --host 0.0.0.0 --port 8000 page_goblin.asgi:application &
       ./node_modules/.bin/tailwindcss -i src/css/input.css -o ./src/static/src/output.css --watch=always"
     ports:
       - "8000:8000"
@@ -29,13 +30,14 @@ services:
     environment:
       - DEMO_REDIS_URL=redis://redis:6379/0
       - CACHE_REDIS_URL=redis://redis:6379/2
+      - DRAMATIQ_REDIS_URL=redis://redis:6379/1
 
   dramatiq-worker:
     build:
       context: .
       dockerfile: Dockerfile
     command: >
-      sh -c "cd src && ../.venv/bin/python manage.py rundramatiq --threads 2 --processes 1"
+      ./.venv/bin/python src/manage.py rundramatiq --threads 2 --processes 1 --path /app/src
     volumes:
       - ./src:/app/src
     depends_on:
@@ -50,7 +52,7 @@ services:
       context: .
       dockerfile: Dockerfile
     command: >
-      sh -c "cd src && ../.venv/bin/python manage.py run_scheduler"
+      ./.venv/bin/python src/manage.py run_scheduler
     volumes:
       - ./src:/app/src
     depends_on:

@@ -10,7 +10,7 @@ This is a Book Club Management System built with Django 5.2.7 and Python 3.12+. 
 
 - **Backend**: Django 5.2.7 with async view support, Uvicorn ASGI server
 - **Database**: SQLite (development), models use UUID primary keys
-- **Frontend**: Tailwind CSS v4 (standalone CLI), Django templates
+- **Frontend**: Tailwind CSS v4 utilities, owned layered CSS, Django Cotton components
 - **Package Management**: UV (Python), mise (task runner)
 - **Code Quality**: Ruff (with ALL rules enabled), Pyright, django-stubs, djlint
 - **Testing**: pytest with pytest-django
@@ -28,6 +28,17 @@ All development commands use mise as the task runner:
 - `mise run fix` - Auto-fix linting issues
 - `mise run check` - Run all checks (ruff + pyright)
 - `mise run test` - Run all tests
+- `mise run bump:patch|minor|major` - Bump the version and commit. Pushing that commit to
+  `main` releases to production; no tag push needed. See `docs/releasing.md`
+
+## What's New Notes
+
+Members see release notes on the What's new page (`/whats-new/`), read from
+`src/core/whats_new.md`. **Any PR with a change a member would notice adds one line under
+`## Unreleased`** in that file, in a `### Group` (Meetings, Voting, Books, Clubs...). Write it
+like a text to a friend: short, plain, no ticket numbers. Leave out CI, refactors, migration
+fixes, admin-only screens, and anything behind a feature flag that's still off.
+`mise run bump:*` stamps Unreleased with the new version and date.
 
 ## Architecture Patterns
 
@@ -98,14 +109,14 @@ The base pattern is “things that involve one model instance go on the model cl
 
     <div class="flex flex-col gap-3">
         <h2 class="heading-subsection">Sub Section</h2>
-        <div class="card">
+        <div class="pg-card">
             <h3 class="heading-card">Card Title</h3>
         </div>
     </div>
 {% endblock %}
 ```
 
-**Note:** Continue using DaisyUI's `card-title` class inside card body components for proper integration.
+Use `pg-card-title` inside `pg-card-body` components.
 
 ### Client-Side Interactivity
 
@@ -135,7 +146,7 @@ def resource_view(request, resource_id):
 ```html
 <!-- Template with Datastar -->
 <button
-    class="btn btn-error"
+    class="pg-btn pg-btn-error"
     data-on:click="if (confirm('Delete this?')) {
         @delete('{% url 'resource' id %}', {
             headers: {'X-CSRFToken': '{{ csrf_token }}'}
@@ -157,19 +168,27 @@ path("resources/<id>/delete/", delete_resource_view)
 - Collection operations (GET list, POST create): `resources/`
 - Special actions (if needed): `resources/<id>/archive/`
 
-### Styling with DaisyUI
+### UI principles
 
-**Always prefer DaisyUI semantic classes over custom Tailwind classes.**
+**Read `docs/ui-principles.md` before adding or changing anything people see**, and run its PR checklist. Short version: every new piece earns its space, show things only to the people they're for, show exceptions not the normal state, keep the main thing on the first phone screen, one place for each control, admin tools behind a gear, compact rows for lists, one helpful card for empty states. The Add to Home Screen tip is a deliberate exception and stays floating.
 
-- **Documentation**: https://daisyui.com/
-- Use DaisyUI components (btn, card, badge, alert, etc.) instead of building with raw Tailwind utilities
-- Only fall back to custom Tailwind when DaisyUI doesn't provide the needed component or styling
+### Styling
+
+Use owned `pg-*` components for controls and Tailwind utilities for layout. Do not add a UI framework.
+
+- Tokens and themes: `src/css/tokens.css`
+- Base styles: `src/css/base.css`
+- Components: `src/css/components/`, imported by `src/css/input.css`
+- Reusable markup: `src/core/templates/cotton/`
+- Architecture and conventions: `docs/frontend.md`
+
+Keep component CSS in `@layer components` so utilities can override it. Prefer native HTML controls, dialogs and disclosures; use Datastar when server-driven interaction needs it.
 
 ### Notification Badges
 
 **Use the `<c-notification-indicator>` component for displaying count badges on containers.**
 
-This component wraps content with a DaisyUI indicator and displays a badge showing a count (capped at "5+").
+This component displays a count badge, capped at "5+", on a shared surface.
 
 **Usage:**
 ```html
@@ -178,7 +197,7 @@ This component wraps content with a DaisyUI indicator and displays a badge showi
         <p class="font-medium">Title</p>
         <p class="text-sm opacity-70">Description</p>
     </div>
-    <a href="..." class="btn btn-primary btn-sm">Action</a>
+    <a href="..." class="pg-btn pg-btn-primary pg-btn-sm">Action</a>
 </c-notification-indicator>
 ```
 
@@ -208,13 +227,13 @@ This component wraps content with a DaisyUI indicator and displays a badge showi
 **Example usage:**
 ```html
 <!-- Button with icon -->
-<button class="btn btn-primary">
+<button class="pg-btn pg-btn-primary">
     <i class="fa-solid fa-plus fa-sm"></i>
     Add Item
 </button>
 
 <!-- Alert with icon -->
-<div class="alert alert-info">
+<div class="pg-alert pg-alert-info">
     <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
     <span>Information message</span>
 </div>
@@ -232,7 +251,8 @@ This component wraps content with a DaisyUI indicator and displays a badge showi
 
 ### Static Files
 
-- Tailwind source: `src/static/src/input.css`
+- CSS entry point: `src/css/input.css`
+- Generated CSS: `src/static/src/output.css`, do not edit by hand.
 
 ### Code Quality Standards
 
@@ -253,7 +273,8 @@ src/
 ├── page_goblin/       # Django project config
 ├── core/              # Main app (models, views, templates)
 ├── templates/         # Project-level templates (base.html)
-└── static/src/        # Tailwind source files
+├── css/               # Tokens, base styles and component modules
+└── static/src/        # Compiled CSS and browser scripts
 ```
 
 
@@ -344,12 +365,16 @@ Operational docs live in `docs/`:
 
 | Doc | When to read it |
 |-----|-----------------|
+| `releasing.md` | **Shipping a release.** A version bump pushed to `main` tags and deploys on its own; pushing a tag by hand still works |
 | `deploy-troubleshooting.md` | **A deploy failed.** Start here - triage runbook, decision table, and incident log |
 | `prod-database-access.md` | **Cannot reach prod Postgres / prod SSH times out.** Access chain, SSH tunnel for TablePlus, why 5432 stays closed |
 | `incidents/` | **Historical write-ups, one file per incident.** Read `incidents/README.md` for the index. History, not triage - start from a runbook above when something is broken now |
 | `datastar-stale-form-state.md` | **A form field still shows or still submits a value the user already cleared.** Datastar patches the DOM instead of reloading, so file inputs keep their selection and silently re-upload on a later save. Includes the audit of every file input in the project |
+| `ci.md` | **Pushing to a PR or opening many PRs.** What a push costs in Actions minutes and the habits that keep it low (push once when green, drafts skip CI, don't rebase every branch after each merge) |
+| `ui-principles.md` | **Adding or changing any UI.** The rules that keep pages uncluttered, plus a PR checklist |
 | `database_model.md` | Data model overview |
 | `load-testing.md` | Load testing setup |
+| `feature-flags.md` | **Turning an unreleased feature on or off** (e.g. `WRAPPED_ENABLED`). Which variable, where to set it in Dokploy, how to check it's live |
 | `post-migration.md` / `squash-migrations.md` | Migration workflows |
 
 Note that a green "Deploy to Production" Action does **not** mean the release reached prod -
@@ -411,5 +436,4 @@ Two traps it documents, because they will eat a test run in a fresh worktree:
 ## Notes
 
 - ALWAYS check with me before adding a noqa to suppress a linting error
-- Never start the static server yourself.
 - Never manually write database migrations.
