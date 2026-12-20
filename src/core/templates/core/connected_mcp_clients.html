@@ -1,0 +1,28 @@
+{% extends "core/base_manage_profile.html" %}
+
+{% block head_title %}Connected MCP Clients - Page Goblin{% endblock %}
+
+{% block content %}
+    <div class="flex flex-col gap-3">
+        <h1 class="heading-page">Connected MCP clients</h1>
+        <p>Revoking a client removes its access to all clubs you connected with that client. It won't affect other members or your other clients.</p>
+        {% for client in clients %}
+            <div class="pg-card">
+                <div class="pg-card-body">
+                    <h2 class="pg-card-title">{{ client.name }}</h2>
+                    <p class="text-sm break-all">Client ID: {{ client.pk }}</p>
+                    <form method="post" action="{% url 'account_revoke_mcp_client' client.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="pg-btn pg-btn-error">Revoke access</button>
+                    </form>
+                </div>
+            </div>
+        {% empty %}
+            <p>No MCP clients are connected to your account.</p>
+        {% endfor %}
+        <h2 class="heading-section">Connect pi</h2>
+        <pre class="overflow-x-auto"><code>pi mcp add pagegoblin --url {{ mcp_url }}
+pi mcp login pagegoblin</code></pre>
+        <p>Follow the browser prompt to sign in, choose a club, and review the permissions pi requests.</p>
+    </div>
+{% endblock content %}

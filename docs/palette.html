@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page Goblin brand palette</title>
+<link rel="stylesheet" href="../src/css/tokens.css">
+<style>
+  body { max-width: 56rem; margin: auto; padding: 1rem; background: var(--pg-page); color: var(--pg-ink); font: 1rem/1.5 system-ui; }
+  table { width: 100%; border-spacing: .4rem; text-align: left; }
+  td { width: 35%; border-radius: .4rem; height: 2.4rem; background: var(--swatch); }
+  caption { text-align: left; } code { white-space: nowrap; }
+</style>
+<h1>Page Goblin brand palette</h1>
+<p>Jade <code>#43AA8B</code> and coral <code>#FF6F59</code> come from the logo. The 500 row is the original color. Lower numbers mix it with white; higher numbers mix it with black.</p>
+<table>
+<caption>Swatches use the live variables from <a href="../src/css/tokens.css">tokens.css</a>. For example, jade at 700 is <code>--pg-jade-700</code>.</caption>
+<thead><tr><th scope="col">Step</th><th scope="col">Jade</th><th scope="col">Coral</th></tr></thead>
+<tbody>
+<tr><th scope="row">100</th><td style="--swatch:var(--pg-jade-100)"></td><td style="--swatch:var(--pg-coral-100)"></td></tr>
+<tr><th scope="row">300</th><td style="--swatch:var(--pg-jade-300)"></td><td style="--swatch:var(--pg-coral-300)"></td></tr>
+<tr><th scope="row">500</th><td style="--swatch:var(--pg-jade-500)"></td><td style="--swatch:var(--pg-coral-500)"></td></tr>
+<tr><th scope="row">600</th><td style="--swatch:var(--pg-jade-600)"></td><td style="--swatch:var(--pg-coral-600)"></td></tr>
+<tr><th scope="row">650</th><td style="--swatch:var(--pg-jade-650)"></td><td style="--swatch:var(--pg-coral-650)"></td></tr>
+<tr><th scope="row">700</th><td style="--swatch:var(--pg-jade-700)"></td><td style="--swatch:var(--pg-coral-700)"></td></tr>
+<tr><th scope="row">900</th><td style="--swatch:var(--pg-jade-900)"></td><td style="--swatch:var(--pg-coral-900)"></td></tr>
+</tbody></table>
+<h2>Choosing a shade</h2>
+<ul>
+<li>Filled primary buttons use jade 500 in both themes, 600 on hover and 650 when pressed. Keep the dark label in every state.</li>
+<li>On ordinary page surfaces, primary links use jade 700 on paper and 300 on ink. Secondary actions use the corresponding coral shades.</li>
+<li>Logo cream <code>#FFF5D0</code> is a highlight for dark reading surfaces, not a label color on jade buttons.</li>
+<li>Use semantic tokens in components. Check text against its actual background: aim for at least 4.5:1 for normal text, including hover and pressed states.</li>
+</ul>
+</html>

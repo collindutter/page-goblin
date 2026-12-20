@@ -8,7 +8,7 @@
             <c-share-button share_text="Meeting Proposal: '{{ proposal.title|safe }}' - Mark your availability for {{ book_club.name|safe }}'s upcoming meeting!" share_url="{{ request.build_absolute_uri }}" />
             {% if can_manage and proposal.status in 'draft,open' %}
                 <a href="{% url 'meeting_proposal_manage' book_club.id proposal.id %}"
-                   class="btn btn-outline btn-sm"
+                   class="pg-btn pg-btn-outline pg-btn-sm"
                    title="Manage Proposal">
                     <i class="fa-solid fa-gear fa-lg"></i>
                     <span class="hidden sm:inline">Manage</span>
@@ -25,13 +25,13 @@
     {% endif %}
     {# Closed Alert - proposal closed but not yet scheduled #}
     {% if is_closed %}
-        <div class="alert alert-info">
+        <div class="pg-alert pg-alert-info">
             <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
             <span>Responses closed on {{ proposal.closes_at|date:"M d, Y g:i A" }}. Waiting for admin to schedule the meeting.</span>
         </div>
     {% endif %}
     {% if proposal.status == 'scheduled' and proposal.meeting %}
-        <div class="alert alert-success">
+        <div class="pg-alert pg-alert-success">
             <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
             <div class="flex-1">
                 <h3 class="heading-label">Meeting Scheduled!</h3>
@@ -43,7 +43,7 @@
                         <strong>Location:</strong> {{ proposal.meeting.meeting_location }}
                     </p>
                     <p>
-                        <strong>Organized by:</strong> {{ proposal.meeting.in_charge_user.username }}
+                        <strong>Organized by:</strong> <c-user-link :user="proposal.meeting.in_charge_user" from_page="meetings" :club_id="book_club.id" />
                     </p>
                 </div>
             </div>
@@ -53,57 +53,24 @@
          data-init="@get('{% url 'meeting_proposal_updates' book_club.id proposal.id %}')">
         {# Availability Grid #}
         {% include 'core/meetings/_availability_grid.html' %}
-        {# Finalize Meeting Form - show for both OPEN and CLOSED proposals #}
-        {% if can_manage and proposal.status in 'open,closed' %}
-            <div class="flex flex-col gap-4">
+        {# Finalize: once responses close it's the main action, so it shows open; while members are still responding it waits behind one button #}
+        {% if can_manage and proposal.status == 'closed' %}
+            <div class="flex flex-col gap-4" id="finalize-meeting">
                 <h3 class="heading-item">Finalize Meeting</h3>
-                <form method="post"
-                      action="{% url 'meeting_proposal_finalize' book_club.id proposal.id %}"
-                      class="flex flex-col gap-4">
-                    {% csrf_token %}
-                    <div class="form-control">
-                        <label class="label">
-                            <span class="label-text">Book</span>
-                        </label>
-                        <select name="book_id" class="w-full select select-bordered" required>
-                            {% if book_club.current_book %}
-                                <option value="{{ book_club.current_book.id }}" selected>{{ book_club.current_book.title }}</option>
-                            {% else %}
-                                <option value="">Select a book...</option>
-                            {% endif %}
-                            {% for book in available_books %}
-                                {% if not book_club.current_book or book.id != book_club.current_book.id %}
-                                    <option value="{{ book.id }}">{{ book.title }}</option>
-                                {% endif %}
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="form-control">
-                        <label class="label">
-                            <span class="label-text">Select Date/Time</span>
-                            {% comment %} <span class="label-text-alt">Numbers show how many members are available</span> {% endcomment %}
-                        </label>
-                        <select name="selected_datetime"
-                                class="w-full select select-bordered"
-                                required>
-                            <option value="">Choose a time...</option>
-                            {% for time in best_times %}
-                                <option value="{{ time.slot.isoformat }}">{{ time.slot|date:"D, M d g:i A" }} ({{ time.available }})</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="form-control">
-                        <label class="label">
-                            <span class="label-text">Meeting Location (Optional)</span>
-                        </label>
-                        <input type="text"
-                               name="meeting_location"
-                               class="w-full input input-bordered"
-                               placeholder="e.g., Central Library, Room 204" />
-                    </div>
-                    <button type="submit" class="w-full btn btn-primary">Schedule Meeting</button>
-                </form>
+                {% include "core/meetings/_finalize_form.html" %}
             </div>
+        {% elif can_manage and proposal.status == 'open' %}
+            <details id="finalize-meeting">
+                <summary class="w-full pg-btn pg-btn-outline list-none [&::-webkit-details-marker]:hidden"
+                         data-testid="finalize-toggle">
+                    <i class="fa-solid fa-calendar-check fa-sm" aria-hidden="true"></i>
+                    Pick the time
+                </summary>
+                <div class="flex flex-col gap-4 mt-4">
+                    <p class="text-sm text-muted">Scheduling now ends responses early.</p>
+                    {% include "core/meetings/_finalize_form.html" %}
+                </div>
+            </details>
         {% endif %}
     </div>
 {% endblock content %}
