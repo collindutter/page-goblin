@@ -10,17 +10,26 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.utils.text import normalize_newlines
 
 if TYPE_CHECKING:
     from django.core.files.uploadedfile import UploadedFile
 
+    from core.models import Book
+
 from core import widgets
 from core.models import (
+    BYLAWS_MAX_LENGTH,
+    SUGGESTION_NOTE_MAX_LENGTH,
     BookClub,
     BookClubConfiguration,
     BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
+    BookNote,
+    BookRecommendation,
+    CustomRatingScaleVersion,
+    RatingScaleSpec,
     User,
 )
 from core.utils import validate_image_file
@@ -76,7 +85,7 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
             "invalid_image": "Please upload a valid image file.",
         },
         widget=forms.FileInput(
-            attrs={"accept": "image/png,image/jpeg", "class": "file-input file-input-bordered w-full"}
+            attrs={"accept": "image/png,image/jpeg", "class": "pg-file-input pg-file-input-bordered w-full"}
         ),
     )
 
@@ -97,7 +106,9 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
             "min_value": "Must be at least 1.",
             "invalid": "Please enter a valid number.",
         },
-        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1", "class": "input input-bordered w-24"}),
+        widget=forms.NumberInput(
+            attrs={"placeholder": "e.g., 2", "min": "1", "class": "pg-input pg-input-bordered w-24"}
+        ),
         help_text="Number of books that must be read",
     )
     voting_permission_y = forms.IntegerField(
@@ -112,7 +123,7 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
-                "class": "input input-bordered w-24",
+                "class": "pg-input pg-input-bordered w-24",
             }
         ),
         help_text="Total number of recent books to consider",
@@ -137,7 +148,7 @@ class BookClubCreateAdvancedForm(BookClubCreateForm):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
-                "class": "input input-bordered w-24",
+                "class": "pg-input pg-input-bordered w-24",
             }
         ),
     )
@@ -238,7 +249,7 @@ class BookClubMetadataForm(forms.Form):
             "required": "Book club name is required.",
             "max_length": "Book club name cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(attrs={"class": "input input-bordered w-full"}),
+        widget=forms.TextInput(attrs={"class": "pg-input pg-input-bordered w-full"}),
     )
 
     def clean_name(self) -> str:
@@ -257,6 +268,34 @@ class BookClubMetadataForm(forms.Form):
         return name
 
 
+class BookClubBylawsForm(forms.Form):
+    """Form for updating a book club's freeform bylaws."""
+
+    bylaws = forms.CharField(
+        required=False,
+        max_length=BYLAWS_MAX_LENGTH,
+        label="Bylaws",
+        error_messages={
+            "max_length": f"Bylaws cannot exceed {BYLAWS_MAX_LENGTH:,} characters.",
+        },
+        widget=forms.Textarea(
+            attrs={
+                "rows": 8,
+                "placeholder": "e.g. Finish the book before the meeting. No spoilers in the group chat.",
+            }
+        ),
+        help_text="You can use Markdown: **bold**, *italics*, lists starting with - or 1., and [links](https://…).",
+    )
+
+    def clean_bylaws(self) -> str:
+        """Normalize line endings so the saved text matches what members see.
+
+        Returns:
+            The bylaws with Unix line endings and no surrounding whitespace.
+        """
+        return normalize_newlines(self.cleaned_data["bylaws"]).strip()
+
+
 class BookClubPictureForm(forms.Form):
     """Form for updating book club picture.
 
@@ -273,7 +312,7 @@ class BookClubPictureForm(forms.Form):
         widget=forms.FileInput(
             attrs={
                 "accept": "image/png,image/jpeg",
-                "class": "file-input file-input-bordered w-full",
+                "class": "pg-file-input pg-file-input-bordered w-full",
                 # Datastar's @post({contentType: 'form'}) patches the DOM instead of
                 # reloading the page, so this <input type="file"> survives a submit and
                 # keeps its selected file. Without this, a later, unrelated submit of the
@@ -287,7 +326,7 @@ class BookClubPictureForm(forms.Form):
     )
     remove_club_picture = forms.BooleanField(
         required=False,
-        widget=forms.CheckboxInput(attrs={"class": "checkbox checkbox-primary"}),
+        widget=forms.CheckboxInput(attrs={"class": "pg-checkbox pg-checkbox-primary"}),
         label="Remove current club picture",
     )
 
@@ -384,7 +423,7 @@ class JoinBookClubForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 "placeholder": "ABC123",
-                "class": "input input-sm input-bordered w-full font-mono uppercase",
+                "class": "pg-input pg-input-sm pg-input-bordered w-full font-mono uppercase",
                 "maxlength": "6",
                 "pattern": "[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}",
             }
@@ -487,7 +526,7 @@ class PollCreateForm(forms.Form):
             "required": "Poll open date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        widget=widgets.DateTimePickerWidget(),
         help_text="Suggestions end and voting starts at this time",
     )
     poll_closes_at = forms.DateTimeField(
@@ -497,7 +536,7 @@ class PollCreateForm(forms.Form):
             "required": "Poll close date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        widget=widgets.DateTimePickerWidget(),
         help_text="Voting ends at this time",
     )
 
@@ -585,11 +624,7 @@ class PollUpdateTimesForm(forms.Form):
             "required": "Book poll open date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
-        widget=forms.DateTimeInput(
-            attrs={
-                "type": "datetime-local",
-            }
-        ),
+        widget=widgets.DateTimePickerWidget(),
         help_text="Suggestions end and voting starts at this time",
     )
     poll_closes_at = forms.DateTimeField(
@@ -599,11 +634,7 @@ class PollUpdateTimesForm(forms.Form):
             "required": "Book poll close date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
-        widget=forms.DateTimeInput(
-            attrs={
-                "type": "datetime-local",
-            }
-        ),
+        widget=widgets.DateTimePickerWidget(),
         help_text="Voting ends at this time",
     )
 
@@ -713,9 +744,26 @@ class PollOptionForm(forms.Form):
         widget=forms.URLInput(attrs={"placeholder": "Book URL (optional)"}),
         help_text=(
             "<a data-attr:href=\"'https://www.goodreads.com/search?q=' + encodeURIComponent($bookTitle || '')\" "
-            'target="_blank" rel="noopener noreferrer" class="link link-primary" '
+            'target="_blank" rel="noopener noreferrer" class="pg-link pg-link-primary" '
             "data-text=\"$bookTitle ? `Search for \\'${$bookTitle}\\' on Goodreads` : 'Search on Goodreads'\"></a>"
         ),
+    )
+
+    note = forms.CharField(
+        max_length=SUGGESTION_NOTE_MAX_LENGTH,
+        required=False,
+        label="Why this book? (optional)",
+        error_messages={
+            "max_length": f"Keep your note to {SUGGESTION_NOTE_MAX_LENGTH} characters or fewer.",
+        },
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "maxlength": str(SUGGESTION_NOTE_MAX_LENGTH),
+                "placeholder": "A line or two on why you picked it",
+            }
+        ),
+        help_text=f"Voters see this next to your suggestion. Up to {SUGGESTION_NOTE_MAX_LENGTH} characters.",
     )
 
     # Open Library metadata fields (hidden, populated by autocomplete)
@@ -738,7 +786,9 @@ class PollOptionEditForm(forms.Form):
             "required": "Book title is required.",
             "max_length": "Title cannot exceed 500 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Book title", "class": "input input-sm input-bordered w-full"}),
+        widget=forms.TextInput(
+            attrs={"placeholder": "Book title", "class": "pg-input pg-input-sm pg-input-bordered w-full"}
+        ),
     )
     author = forms.CharField(
         max_length=255,
@@ -747,7 +797,9 @@ class PollOptionEditForm(forms.Form):
             "required": "Author name is required.",
             "max_length": "Author name cannot exceed 255 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Author name", "class": "input input-sm input-bordered w-full"}),
+        widget=forms.TextInput(
+            attrs={"placeholder": "Author name", "class": "pg-input pg-input-sm pg-input-bordered w-full"}
+        ),
     )
     url = forms.URLField(
         max_length=500,
@@ -757,8 +809,26 @@ class PollOptionEditForm(forms.Form):
             "max_length": "URL cannot exceed 500 characters.",
         },
         widget=forms.URLInput(
-            attrs={"placeholder": "Book URL (optional)", "class": "input input-sm input-bordered w-full"}
+            attrs={"placeholder": "Book URL (optional)", "class": "pg-input pg-input-sm pg-input-bordered w-full"}
         ),
+    )
+
+    note = forms.CharField(
+        max_length=SUGGESTION_NOTE_MAX_LENGTH,
+        required=False,
+        label="Why this book? (optional)",
+        error_messages={
+            "max_length": f"Keep your note to {SUGGESTION_NOTE_MAX_LENGTH} characters or fewer.",
+        },
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "maxlength": str(SUGGESTION_NOTE_MAX_LENGTH),
+                "placeholder": "A line or two on why you picked it",
+                "class": "w-full",
+            }
+        ),
+        help_text=f"Voters see this next to your suggestion. Up to {SUGGESTION_NOTE_MAX_LENGTH} characters.",
     )
 
 
@@ -795,7 +865,7 @@ class BookForm(forms.Form):
             if existing_books.exists():
                 msg = (
                     f"A book titled '{title}' already exists in this club. "
-                    "If you want to set it as the current book, use the Admin tab."
+                    "If you want to set it as the current book, use the Organize tab."
                 )
                 raise ValidationError(msg)
 
@@ -811,7 +881,7 @@ class BookForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 "placeholder": "Book title",
-                "class": "input input-bordered w-full",
+                "class": "pg-input pg-input-bordered w-full",
                 "data-bind:book-title": "",
             },
         ),
@@ -826,7 +896,7 @@ class BookForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 "placeholder": "Author name",
-                "class": "input input-bordered w-full",
+                "class": "pg-input pg-input-bordered w-full",
             },
         ),
     )
@@ -840,12 +910,12 @@ class BookForm(forms.Form):
         widget=forms.URLInput(
             attrs={
                 "placeholder": "Book URL (optional)",
-                "class": "input input-bordered w-full",
+                "class": "pg-input pg-input-bordered w-full",
             },
         ),
         help_text=(
             "<a data-attr:href=\"'https://www.goodreads.com/search?q=' + encodeURIComponent($bookTitle || '')\" "
-            'target="_blank" rel="noopener noreferrer" class="link link-primary" '
+            'target="_blank" rel="noopener noreferrer" class="pg-link pg-link-primary" '
             "data-text=\"$bookTitle ? `Search for \\'${$bookTitle}\\' on Goodreads` : 'Search on Goodreads'\"></a>"
         ),
     )
@@ -855,6 +925,81 @@ class BookForm(forms.Form):
     cover_id = forms.IntegerField(required=False, widget=forms.HiddenInput())
     page_count = forms.IntegerField(required=False, widget=forms.HiddenInput())
     first_publish_year = forms.IntegerField(required=False, widget=forms.HiddenInput())
+
+
+class BookRecommendationForm(BookForm):
+    """Form for recommending a book to readers who liked a club book.
+
+    Uses the same book fields as BookForm (filled by the Open Library search or by hand),
+    plus an optional short reason. Instead of checking the club library for duplicates,
+    it stops a member from recommending the same title twice for the same club book.
+    """
+
+    def __init__(
+        self,
+        *args: object,
+        book_club: BookClub | None = None,
+        source_book: Book | None = None,
+        user: User | None = None,
+        **kwargs: object,
+    ) -> None:
+        """Initialize the form with the club book and member it is for.
+
+        Args:
+            book_club: The club the recommendation belongs to.
+            source_book: The club book it is based on.
+            user: The member making the recommendation.
+            *args: Variable length argument list.
+            **kwargs: Arbitrary keyword arguments.
+        """
+        super().__init__(*args, book_club=book_club, **kwargs)
+        self.source_book = source_book
+        self.user = user
+
+    reason = forms.CharField(
+        max_length=BookRecommendation.REASON_MAX_LENGTH,
+        required=False,
+        label="Why? (optional)",
+        error_messages={
+            "max_length": f"Keep the reason under {BookRecommendation.REASON_MAX_LENGTH} characters.",
+        },
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "Same slow-burn mystery, but funnier",
+                "class": "pg-input pg-input-bordered w-full",
+                "maxlength": BookRecommendation.REASON_MAX_LENGTH,
+            },
+        ),
+    )
+
+    def clean_title(self) -> str:
+        """Validate the title and stop repeat recommendations.
+
+        Returns:
+            The cleaned title.
+
+        Raises:
+            ValidationError: If the title is the club book itself, or the member already
+                recommended a book with this title for it.
+        """
+        title = self.cleaned_data["title"].strip()
+        if self.source_book and title.casefold() == self.source_book.title.casefold():
+            msg = "Pick a different book than the one you're recommending from."
+            raise ValidationError(msg)
+        if (
+            self.book_club
+            and self.source_book
+            and self.user
+            and BookRecommendation.objects.filter(
+                book_club=self.book_club,
+                source_book=self.source_book,
+                recommended_by_user=self.user,
+                recommended_book__title__iexact=title,
+            ).exists()
+        ):
+            msg = f"You already recommended '{title}' for this book."
+            raise ValidationError(msg)
+        return title
 
 
 class MeetingForm(forms.Form):
@@ -868,7 +1013,7 @@ class MeetingForm(forms.Form):
         },
         widget=forms.Select(
             attrs={
-                "class": "select select-bordered w-full",
+                "class": "pg-select pg-select-bordered w-full",
             }
         ),
         empty_label="Select a book",
@@ -882,7 +1027,7 @@ class MeetingForm(forms.Form):
         widget=forms.DateTimeInput(
             attrs={
                 "type": "datetime-local",
-                "class": "input input-bordered w-full",
+                "class": "pg-input pg-input-bordered w-full",
             }
         ),
     )
@@ -892,7 +1037,7 @@ class MeetingForm(forms.Form):
         widget=forms.TextInput(
             attrs={
                 "placeholder": "Meeting location (optional)",
-                "class": "input input-bordered w-full",
+                "class": "pg-input pg-input-bordered w-full",
             }
         ),
     )
@@ -928,6 +1073,36 @@ class MeetingEditForm(MeetingForm):
     def clean_meeting_at(self) -> datetime:
         """Allow any valid datetime when editing."""
         return self.cleaned_data["meeting_at"]
+
+
+class BookNoteForm(forms.Form):
+    """A member's private notes on a club book. Blank text clears the notes."""
+
+    body = forms.CharField(
+        max_length=BookNote.MAX_LENGTH,
+        required=False,
+        strip=False,
+        label="My notes",
+        widget=forms.Textarea(
+            attrs={
+                "rows": 6,
+                "placeholder": "Things you want to bring up, questions, favorite lines...",
+            }
+        ),
+    )
+
+
+class MeetingPlaceRatingForm(forms.Form):
+    """Form for rating a past meeting's location with 1 to 5 whole stars."""
+
+    rating = forms.TypedChoiceField(
+        choices=[(stars, stars) for stars in range(1, 6)],
+        coerce=int,
+        error_messages={
+            "required": "Pick 1 to 5 stars.",
+            "invalid_choice": "Pick 1 to 5 stars.",
+        },
+    )
 
 
 class VoteForm(forms.Form):
@@ -1080,7 +1255,7 @@ class MultiDatePickerWidget(forms.TextInput):
             attrs: Optional dictionary of HTML attributes.
         """
         default_attrs = {
-            "class": "input input-bordered w-full",
+            "class": "pg-input pg-input-bordered w-full",
             "placeholder": "Select dates...",
         }
         if attrs:
@@ -1221,7 +1396,7 @@ class MeetingProposalForm(forms.Form):
             "required": "Response deadline is required.",
             "invalid": "Please enter a valid date and time.",
         },
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        widget=widgets.DateTimePickerWidget(),
         help_text="When availability responses close",
     )
 
@@ -1391,27 +1566,6 @@ class RateBookForm(forms.Form):
     )
 
 
-class CurrentBookStatusForm(forms.Form):
-    """Form for updating current book rating.
-
-    This form handles rating books. Users can set a rating value between 0.5 and 5.0.
-    """
-
-    rating = forms.DecimalField(
-        max_digits=2,
-        decimal_places=1,
-        min_value=0.5,
-        max_value=5.0,
-        required=False,
-        error_messages={
-            "min_value": "Rating must be at least 0.5.",
-            "max_value": "Rating cannot exceed 5.0.",
-            "invalid": "Please enter a valid rating (e.g., 3.5).",
-        },
-        widget=widgets.StarRatingWidget(),
-    )
-
-
 class TenPointRateBookForm(forms.Form):
     """Form for rating a book on a scale of 0 to 10.
 
@@ -1427,27 +1581,6 @@ class TenPointRateBookForm(forms.Form):
         required=True,
         error_messages={
             "required": "Rating is required.",
-            "min_value": "Rating must be at least 0.",
-            "max_value": "Rating cannot exceed 10.",
-            "invalid": "Please enter a valid rating (e.g., 7.5).",
-        },
-        widget=widgets.NumericRatingWidget(),
-    )
-
-
-class TenPointCurrentBookStatusForm(forms.Form):
-    """Form for updating current book rating on a 0-10 scale.
-
-    This form handles rating books. Users can set a rating value between 0 and 10.
-    """
-
-    rating = forms.DecimalField(
-        max_digits=3,
-        decimal_places=1,
-        min_value=0,
-        max_value=10.0,
-        required=False,
-        error_messages={
             "min_value": "Rating must be at least 0.",
             "max_value": "Rating cannot exceed 10.",
             "invalid": "Please enter a valid rating (e.g., 7.5).",
@@ -1472,32 +1605,117 @@ class CurrentBookProgressForm(forms.Form):
     )
 
 
-def get_rating_form_class(rating_scale_type: str) -> type[forms.Form]:
+def word_rating_form_class(words: list[str], *, required: bool) -> type[forms.Form]:
+    """Build a rating form whose choices are a member's own words, worst first.
+
+    The submitted value is the word's number from 1, which is what the rating stores.
+
+    Args:
+        words: The member's words from worst to best.
+        required: Whether a rating must be picked.
+
+    Returns:
+        A form class with a single "rating" field.
+    """
+    field = forms.TypedChoiceField(
+        choices=[(str(number), word) for number, word in enumerate(words, 1)],
+        coerce=int,
+        empty_value=None,
+        required=required,
+        error_messages={
+            "required": "Rating is required.",
+            "invalid_choice": "Please pick one of your words.",
+        },
+        widget=widgets.WordRatingWidget(words),
+    )
+    return type("WordRatingForm", (forms.Form,), {"rating": field})
+
+
+def get_rating_form_class(rating_scale_type: str | RatingScaleSpec) -> type[forms.Form]:
     """Return appropriate rating form class based on scale type.
 
     Args:
-        rating_scale_type: The rating scale type from BookClubConfiguration.
+        rating_scale_type: The rating scale type from BookClubConfiguration, or a member's scale.
 
     Returns:
         The appropriate form class for the rating scale.
     """
+    if isinstance(rating_scale_type, RatingScaleSpec):
+        if rating_scale_type.is_custom:
+            return word_rating_form_class(rating_scale_type.words, required=True)
+        rating_scale_type = rating_scale_type.kind
     if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT:
         return TenPointRateBookForm
     return RateBookForm
 
 
-def get_current_book_status_form_class(rating_scale_type: str) -> type[forms.Form]:
-    """Return appropriate current book status form class based on scale type.
+class WordListField(forms.Field):
+    """A list of rating words, one per row, best first. Empty rows are dropped, each word is trimmed."""
 
-    Args:
-        rating_scale_type: The rating scale type from BookClubConfiguration.
+    widget = widgets.WordListWidget
 
-    Returns:
-        The appropriate form class for the rating scale.
+    def __init__(self, **kwargs: object) -> None:
+        """Set up the field with the word limits from CustomRatingScaleVersion."""
+        kwargs.setdefault(
+            "widget",
+            widgets.WordListWidget(
+                min_words=CustomRatingScaleVersion.MIN_WORDS,
+                max_words=CustomRatingScaleVersion.MAX_WORDS,
+                max_length=CustomRatingScaleVersion.MAX_WORD_LENGTH,
+            ),
+        )
+        super().__init__(**kwargs)  # type: ignore[arg-type]
+
+    def to_python(self, value: object) -> list[str]:
+        """Turn the submitted rows into a list of trimmed words, skipping empty rows."""
+        if value in (None, ""):
+            return []
+        items = [value] if isinstance(value, str) else list(value)  # type: ignore[arg-type]
+        words = (CustomRatingScaleVersion.tidy(str(item)) for item in items)
+        return [word for word in words if word]
+
+
+class RatingScalePreferenceForm(forms.Form):
+    """Pick the scale you rate books on, or write your own words.
+
+    Words are entered best first, one per row. They're stored worst first, so the top word
+    converts to the top of every club's scale. Clubs convert every rating to their own scale.
     """
-    if rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT:
-        return TenPointCurrentBookStatusForm
-    return CurrentBookStatusForm
+
+    preference = forms.ChoiceField(
+        choices=User.RatingScalePreference.choices,
+        widget=forms.RadioSelect(),
+        label="Rate books on",
+    )
+    words = WordListField(
+        required=False,
+        label="Your words",
+        help_text="Put your best word at the top",
+    )
+
+    def clean(self) -> dict[str, Any]:
+        """Check the words when the member picked their own words."""
+        cleaned = super().clean() or {}
+        if cleaned.get("preference") != User.RatingScalePreference.CUSTOM:
+            return cleaned
+        words = cleaned.get("words") or []
+        low, high = CustomRatingScaleVersion.MIN_WORDS, CustomRatingScaleVersion.MAX_WORDS
+        if not low <= len(words) <= high:
+            self.add_error("words", f"Use {low} to {high} words.")
+        elif any("\n" in word or "\r" in word for word in words):
+            self.add_error("words", "Put one word in each row.")
+        elif too_long := [w for w in words if len(w) > CustomRatingScaleVersion.MAX_WORD_LENGTH]:
+            limit = CustomRatingScaleVersion.MAX_WORD_LENGTH
+            self.add_error("words", f'Keep each word to {limit} characters ("{too_long[0][:limit]}…" is longer).')
+        elif not all(CustomRatingScaleVersion.is_visible(w) for w in words):
+            self.add_error("words", "Each word needs at least one letter, number or symbol you can see.")
+        elif len({CustomRatingScaleVersion.comparable(w) for w in words}) != len(words):
+            self.add_error("words", "Each word can only be used once.")
+        return cleaned
+
+    def words_worst_first(self) -> list[str]:
+        """Return the cleaned words in storage order, worst first (the form takes them best first)."""
+        return list(reversed(self.cleaned_data.get("words") or []))
 
 
 class UserProfileForm(forms.Form):
@@ -1515,7 +1733,7 @@ class UserProfileForm(forms.Form):
             "required": "Username is required.",
             "max_length": "Username cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Username", "class": "input input-bordered w-full"}),
+        widget=forms.TextInput(attrs={"placeholder": "Username", "class": "pg-input pg-input-bordered w-full"}),
     )
     first_name = forms.CharField(
         max_length=150,
@@ -1523,7 +1741,7 @@ class UserProfileForm(forms.Form):
         error_messages={
             "max_length": "First name cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "First name", "class": "input input-bordered w-full"}),
+        widget=forms.TextInput(attrs={"placeholder": "First name", "class": "pg-input pg-input-bordered w-full"}),
     )
     last_name = forms.CharField(
         max_length=150,
@@ -1531,7 +1749,7 @@ class UserProfileForm(forms.Form):
         error_messages={
             "max_length": "Last name cannot exceed 150 characters.",
         },
-        widget=forms.TextInput(attrs={"placeholder": "Last name", "class": "input input-bordered w-full"}),
+        widget=forms.TextInput(attrs={"placeholder": "Last name", "class": "pg-input pg-input-bordered w-full"}),
     )
     goodreads_profile = forms.URLField(
         max_length=500,
@@ -1542,7 +1760,10 @@ class UserProfileForm(forms.Form):
             "invalid": "Please enter a valid URL.",
         },
         widget=forms.URLInput(
-            attrs={"placeholder": "https://www.goodreads.com/user/show/123456", "class": "input input-bordered w-full"}
+            attrs={
+                "placeholder": "https://www.goodreads.com/user/show/123456",
+                "class": "pg-input pg-input-bordered w-full",
+            }
         ),
     )
     profile_picture = forms.ImageField(
@@ -1554,7 +1775,7 @@ class UserProfileForm(forms.Form):
         widget=forms.FileInput(
             attrs={
                 "accept": "image/png,image/jpeg",
-                "class": "file-input file-input-bordered w-full",
+                "class": "pg-file-input pg-file-input-bordered w-full",
                 # Datastar's @post({contentType: 'form'}) patches the DOM instead of
                 # reloading the page, so this <input type="file"> survives a submit and
                 # keeps its selected file. Without this, a later, unrelated submit of the
@@ -1568,7 +1789,7 @@ class UserProfileForm(forms.Form):
     )
     remove_profile_picture = forms.BooleanField(
         required=False,
-        widget=forms.CheckboxInput(attrs={"class": "checkbox checkbox-primary"}),
+        widget=forms.CheckboxInput(attrs={"class": "pg-checkbox pg-checkbox-primary"}),
         label="Remove current profile picture",
     )
 
@@ -1611,7 +1832,9 @@ class VotingPollsConfigForm(forms.Form):
             "min_value": "Must be at least 1.",
             "invalid": "Please enter a valid number.",
         },
-        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1", "class": "input input-bordered w-24"}),
+        widget=forms.NumberInput(
+            attrs={"placeholder": "e.g., 2", "min": "1", "class": "pg-input pg-input-bordered w-24"}
+        ),
         help_text="Number of books that must be read",
     )
     voting_permission_y = forms.IntegerField(
@@ -1626,7 +1849,7 @@ class VotingPollsConfigForm(forms.Form):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
-                "class": "input input-bordered w-24",
+                "class": "pg-input pg-input-bordered w-24",
             }
         ),
         help_text="Total number of recent books to consider",
@@ -1651,7 +1874,7 @@ class VotingPollsConfigForm(forms.Form):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
-                "class": "input input-bordered w-24",
+                "class": "pg-input pg-input-bordered w-24",
             }
         ),
     )
@@ -1666,6 +1889,12 @@ class VotingPollsConfigForm(forms.Form):
         label="Restrict suggesting for bad standing members",
         widget=forms.CheckboxInput(attrs={}),
         help_text="Prevent members in bad standing from suggesting books for book polls",
+    )
+    allow_suggestion_notes = forms.BooleanField(
+        required=False,
+        label="Let suggesters add a note",
+        widget=forms.CheckboxInput(attrs={}),
+        help_text="Members can add a short note on why they picked a book. Voters see it on the poll.",
     )
     suggestor_permission_type = forms.ChoiceField(
         choices=BookClubConfiguration.SuggesterPermissionType.choices,
@@ -1683,7 +1912,9 @@ class VotingPollsConfigForm(forms.Form):
             "min_value": "Must be at least 1.",
             "invalid": "Please enter a valid number.",
         },
-        widget=forms.NumberInput(attrs={"placeholder": "e.g., 2", "min": "1", "class": "input input-bordered w-24"}),
+        widget=forms.NumberInput(
+            attrs={"placeholder": "e.g., 2", "min": "1", "class": "pg-input pg-input-bordered w-24"}
+        ),
         help_text="Number of books that must be read",
     )
     suggestor_permission_y = forms.IntegerField(
@@ -1698,7 +1929,7 @@ class VotingPollsConfigForm(forms.Form):
             attrs={
                 "placeholder": "e.g., 3",
                 "min": "1",
-                "class": "input input-bordered w-24",
+                "class": "pg-input pg-input-bordered w-24",
             }
         ),
         help_text="Total number of recent books to consider",
@@ -1911,3 +2142,22 @@ class UserFeedbackForm(forms.Form):
         if screenshot:
             validate_image_file(screenshot)
         return screenshot
+
+
+class NotificationPreferencesForm(forms.ModelForm):
+    """Per-type push notification preferences for the current user."""
+
+    class Meta:
+        """Meta options."""
+
+        model = User
+        fields: ClassVar = ["notify_sticker_awarded", "notify_meeting_rsvp"]
+        labels: ClassVar = {"notify_sticker_awarded": "Stickers", "notify_meeting_rsvp": "Meeting RSVPs"}
+        help_texts: ClassVar = {
+            "notify_sticker_awarded": "Tell me when I earn a sticker in one of my clubs.",
+            "notify_meeting_rsvp": "Tell me when someone says they're going, might go or can't go to a meeting I lead.",
+        }
+        widgets: ClassVar = {
+            "notify_sticker_awarded": forms.CheckboxInput(attrs={"class": "pg-toggle"}),
+            "notify_meeting_rsvp": forms.CheckboxInput(attrs={"class": "pg-toggle"}),
+        }

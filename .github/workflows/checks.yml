@@ -1,8 +1,15 @@
 name: Code Quality Checks
 
+# Two jobs on purpose. GitHub bills every job by the minute, rounded up, so many tiny
+# jobs cost far more than their run time: the old layout (four lint jobs plus five test
+# shards) billed about 17 minutes per push. One lint job and one test job bill about 3.
+# See docs/ci.md.
+
 on:
   pull_request:
     branches: ["main"]
+    # The defaults, plus ready_for_review so a draft PR is checked once it is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_call:
 
 concurrency:
@@ -10,8 +17,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  djade:
+  lint:
+    # Draft PRs skip the checks until they are marked ready. Calls from the deploy
+    # workflow are not pull requests, so they always run.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -20,69 +31,30 @@ jobs:
         uses: astral-sh/setup-uv@v7
 
       - name: Install Python dependencies
+        id: deps
         run: uv sync --all-groups --all-extras
 
-      - name: Run djade format check
-        run: git ls-files -z -- '*.html' | xargs -0 uv run djade --check
-
-  ruff:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-
-      - name: Install Python dependencies
-        run: uv sync --all-groups --all-extras
-
+      # Each check runs even if an earlier one failed, so one push shows every problem.
       - name: Run Ruff linting
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: uv run ruff check
 
-  pyright:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-
-      - name: Install Python dependencies
-        run: uv sync --all-groups --all-extras
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "20"
-
-      - name: Install Node.js dependencies
-        run: npm ci
-
-      - name: Run Pyright type checking
-        run: uv run pyright
-
-  migrations:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-
-      - name: Install Python dependencies
-        run: uv sync --all-groups --all-extras
+      - name: Run djade format check
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: git ls-files -z -- '*.html' | xargs -0 uv run djade --check
 
       - name: Check for missing migrations
-        run: uv run python src/manage.py makemigrations core --check --dry-run
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: uv run python src/manage.py makemigrations core demo --check --dry-run
+
+      - name: Run Pyright type checking
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: uv run pyright
 
   test:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        group: [1, 2, 3, 4, 5]
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -94,4 +66,4 @@ jobs:
         run: uv sync --all-groups --all-extras
 
       - name: Run tests
-        run: uv run pytest -n auto --splits 5 --group ${{ matrix.group }}
+        run: uv run pytest -n auto

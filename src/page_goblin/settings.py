@@ -19,7 +19,11 @@ import dj_database_url
 import django_stubs_ext
 import environ
 import sentry_sdk
+from django.core.exceptions import ImproperlyConfigured
 from django.forms.renderers import TemplatesSetting
+
+from page_goblin import sentry_filters
+from page_goblin.oauth_settings import canonical_origin
 
 # https://github.com/typeddjango/django-stubs/tree/master/ext
 django_stubs_ext.monkeypatch()
@@ -63,10 +67,9 @@ env = environ.Env(
     POSTHOG_HOST=(str, "https://t.pagegoblin.club"),
     POSTHOG_DISABLED=(bool, False),
     MCP_WRITES_ENABLED=(bool, False),
-    MCP_BEARER_TOKEN=(str, ""),
-    MCP_USERNAME=(str, ""),
-    MCP_CLUB_ID=(str, ""),
+    MCP_PUBLIC_REGISTRATION=(bool, True),
     MCP_ALLOWED_ORIGINS=(list, []),
+    WRAPPED_ENABLED=(bool, False),
 )
 
 # Read .env file
@@ -77,10 +80,13 @@ environ.Env.read_env(BASE_DIR.parent / ".env")
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env("SECRET_KEY")
+SECRET_KEY = env.str("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env("DEBUG")
+DEBUG = env.bool("DEBUG")
+if not DEBUG and (not SECRET_KEY or SECRET_KEY.startswith("django-insecure-")):
+    msg = "Set a private SECRET_KEY before running Page Goblin in production."
+    raise ImproperlyConfigured(msg)
 
 # Production always runs behind HTTPS, so cookies are marked Secure there.
 # USE_HTTPS_COOKIES opts local development in as well, which is needed when
@@ -98,10 +104,14 @@ ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
 MCP_WRITES_ENABLED = env("MCP_WRITES_ENABLED")
-MCP_BEARER_TOKEN = env("MCP_BEARER_TOKEN")
-MCP_USERNAME = env("MCP_USERNAME")
-MCP_CLUB_ID = env("MCP_CLUB_ID")
+MCP_PUBLIC_URL = canonical_origin(
+    env.str("MCP_PUBLIC_URL", default="http://localhost:8000" if DEBUG else "https://pagegoblin.club"), debug=DEBUG
+)
 MCP_ALLOWED_ORIGINS = env("MCP_ALLOWED_ORIGINS")
+
+# Feature flags: off until launch. Staff and superusers can always see a flagged feature,
+# so it can be checked on production before it's turned on for everyone.
+WRAPPED_ENABLED = env("WRAPPED_ENABLED")
 
 # Demo session settings
 DEMO_REDIS_URL = env("DEMO_REDIS_URL")
@@ -137,6 +147,8 @@ INSTALLED_APPS = [
     "storages",
     "allauth",
     "allauth.account",
+    "allauth.idp",
+    "allauth.idp.oidc",
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
     "django_watchfiles",
@@ -202,6 +214,7 @@ TEMPLATES = [
                 "core.context_processors.theme_settings",
                 "core.context_processors.user_memberships",
                 "core.context_processors.app_version",
+                "core.context_processors.whats_new",
                 "core.context_processors.posthog_settings",
             ],
         },
@@ -218,6 +231,11 @@ ASGI_APPLICATION = "page_goblin.asgi.application"
 DATABASES = {
     "default": dj_database_url.parse(cast("str", env("DATABASE_URL"))),
 }
+if DATABASES["default"].get("ENGINE") == "django.db.backends.sqlite3":
+    DATABASES["default"].setdefault("OPTIONS", {}).update(
+        timeout=30,
+        transaction_mode="IMMEDIATE",
+    )
 # dj-database-url doesn't support connection pooling args yet https://github.com/jazzband/dj-database-url/issues/263
 if "ENGINE" in DATABASES["default"] and "postgresql" in DATABASES["default"]["ENGINE"]:
     if "OPTIONS" not in DATABASES["default"]:
@@ -322,6 +340,16 @@ AUTH_USER_MODEL = "core.User"
 
 # Allauth
 
+IDP_OIDC_ADAPTER = "core.mcp_oauth.PageGoblinOIDCAdapter"
+IDP_OIDC_ACCESS_TOKEN_EXPIRES_IN = 3600
+IDP_OIDC_REFRESH_TOKEN_EXPIRES_IN = 7 * 24 * 60 * 60
+IDP_OIDC_ROTATE_REFRESH_TOKEN = True
+IDP_OIDC_AUTH_METHODS = ["none"]
+IDP_OIDC_DCR_ENABLED = env("MCP_PUBLIC_REGISTRATION")
+IDP_OIDC_DCR_REQUIRES_INITIAL_ACCESS_TOKEN = not IDP_OIDC_DCR_ENABLED
+IDP_OIDC_RATE_LIMITS = {"client_registration": "3/m/ip"}
+IDP_OIDC_CIMD_ENABLED = False
+
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = "http" if DEBUG else "https"
 
 # Require email address and username during signup
@@ -368,20 +396,19 @@ GUARDIAN_RENDER_404 = True
 # Form rendering
 
 
-class DaisyUiFormRenderer(TemplatesSetting):
-    """Custom form renderer for DaisyUI styling."""
+class ComponentFormRenderer(TemplatesSetting):
+    """Render forms with the project's component templates."""
 
     form_template_name = "forms/form.html"
     field_template_name = "forms/field.html"
 
 
-FORM_RENDERER = "page_goblin.settings.DaisyUiFormRenderer"
+FORM_RENDERER = "page_goblin.settings.ComponentFormRenderer"
 
 # Theme Configuration
-# DaisyUI theme names used throughout the application
-# These must match the themes defined in src/css/input.css
-THEME_DEFAULT = "emerald"
-THEME_DARK = "dim"
+# These must match the palettes defined in src/css/tokens.css.
+THEME_DEFAULT = "paper"
+THEME_DARK = "ink"
 
 # https://docs.djangoproject.com/en/5.1/topics/logging/#id4
 LOGGING = {
@@ -497,9 +524,10 @@ sentry_sdk.init(
     send_default_pii=True,
     # Enable sending logs to Sentry
     enable_logs=True,
-    # Set traces_sample_rate to 1.0 to capture 100%
-    # of transactions for tracing.
-    traces_sample_rate=1.0,
+    traces_sampler=sentry_filters.sample_trace,
+    before_send=sentry_filters.filter_event,
+    before_send_transaction=sentry_filters.filter_event,
+    before_send_log=sentry_filters.filter_log,
     # Set profile_session_sample_rate to 1.0 to profile 100%
     # of profile sessions.
     profile_session_sample_rate=1.0,
@@ -593,7 +621,7 @@ def _posthog_request_filter(request: HttpRequest) -> bool:
     Skip tracking for health checks, admin, and static file requests.
     """
     path = request.path
-    return not (path.startswith(("/health/", "/admin/", "/static/", "/__reload__/")))
+    return not path.startswith(("/health/", "/admin/", "/static/", "/__reload__/", "/accounts/", "/mcp", "/identity/"))
 
 
 POSTHOG_MW_REQUEST_FILTER = _posthog_request_filter
