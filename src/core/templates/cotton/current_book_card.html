@@ -72,6 +72,7 @@ Example usage:
                         {{ rate_form.rating }}
                     </form>
                 {% endif %}
+                <c-rate-in-words-link />
                 {% if user_rating_on_other_scale %}
                     <p class="text-sm text-muted">Your rating so far is “{{ user_rating.rating_display }}”, from your earlier scale. Pick again to change it.</p>
                 {% endif %}

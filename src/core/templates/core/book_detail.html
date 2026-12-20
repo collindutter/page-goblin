@@ -80,6 +80,7 @@
                             <input type="hidden" name="scale" value="{{ rating_scale_token }}">
                             {{ rate_form.rating }}
                         </form>
+                        <c-rate-in-words-link />
                         {% if user_rating.rating %}
                             <p class="mt-2 text-sm">
                                 You rated this book <strong>{{ user_rating.rating_display }}{% if user_rating.is_historical %}*{% endif %}</strong>
@@ -114,6 +115,7 @@
                                             class="shrink-0 pg-btn pg-btn-ghost pg-btn-sm"
                                             data-on:click="$editingRating = false">Cancel</button>
                                 </div>
+                                <c-rate-in-words-link />
                             </form>
                             <div class="flex flex-wrap gap-2" data-show="!$editingRating">
                                 <button type="button"
@@ -149,6 +151,7 @@
                                     <button type="submit" class="shrink-0 pg-btn pg-btn-primary pg-btn-sm">Submit Rating</button>
                                 </div>
                             </form>
+                            <c-rate-in-words-link />
                         </div>
                     {% endif %}
                 {% endif %}

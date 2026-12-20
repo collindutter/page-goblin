@@ -6,6 +6,11 @@ The notes live in ``whats_new.md`` next to this file. Its format is deliberately
 - ``## 0.39.1 (December 19, 2026)`` starts a released version.
 - ``### Meetings`` starts a group inside a version.
 - ``- Some change`` is one note.
+- ``### Highlights`` is special: each line is one of the release's headline features, shown as a
+  card at the top of the page, written ``- [fa-icon-name] Short title: One plain line. {try: key}``.
+  The icon (a Font Awesome solid icon name) and the ``{try: key}`` are optional; the key picks
+  where the card's Try it button goes (see ``core/whats_new_links.py``). Highlights don't count as notes, so each one
+  should also have its plain line in a normal group.
 
 Everything else (the title, HTML comments, blank lines) is ignored.
 
@@ -31,6 +36,12 @@ _VERSION_HEADING = re.compile(r"^##\s+(?P<version>[^\s(]+)\s*(?:\((?P<date>[^)]*
 _GROUP_HEADING = re.compile(r"^###\s+(?P<name>.+?)\s*$")
 _NOTE = re.compile(r"^[-*]\s+(?P<text>.+?)\s*$")
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+_TRY_IT = re.compile(r"\s*\{try:\s*(?P<key>[a-z0-9-]+)\s*\}\s*$")
+_HIGHLIGHT = re.compile(r"^(?:\[(?P<icon>fa-[a-z0-9-]+)\]\s+)?(?P<title>[^:]+?)(?::\s+(?P<text>.+))?$")
+
+HIGHLIGHTS = "Highlights"
+DEFAULT_HIGHLIGHT_ICON = "fa-star"
+MAX_HIGHLIGHTS = 6
 
 
 def version_key(version: str) -> tuple[int, ...]:
@@ -52,6 +63,34 @@ class NoteGroup:
     notes: list[str] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class Highlight:
+    """One headline feature: a short title, one plain line and an icon."""
+
+    title: str
+    text: str = ""
+    icon: str = DEFAULT_HIGHLIGHT_ICON
+    try_key: str = ""
+
+
+def parse_highlight(line: str) -> Highlight:
+    """Read ``[fa-icon] Title: text {try: key}`` into a Highlight. Only the title is required."""
+    line = line.strip()
+    try_key = ""
+    if try_match := _TRY_IT.search(line):
+        try_key = try_match["key"]
+        line = line[: try_match.start()].strip()
+    match = _HIGHLIGHT.match(line)
+    if match is None:  # Only an unusable icon in brackets can fail; keep the words as the title.
+        return Highlight(title=line, try_key=try_key)
+    return Highlight(
+        title=match["title"].strip(),
+        text=(match["text"] or "").strip(),
+        icon=match["icon"] or DEFAULT_HIGHLIGHT_ICON,
+        try_key=try_key,
+    )
+
+
 @dataclass
 class Release:
     """One version's notes."""
@@ -59,6 +98,7 @@ class Release:
     version: str
     date: str = ""
     groups: list[NoteGroup] = field(default_factory=list)
+    highlights: list[Highlight] = field(default_factory=list)
 
     @property
     def note_count(self) -> int:
@@ -66,7 +106,13 @@ class Release:
         return sum(len(group.notes) for group in self.groups)
 
     def add_note(self, group_name: str, text: str) -> None:
-        """Add a note under ``group_name``, creating the group if needed."""
+        """Add a note under ``group_name``, creating the group if needed.
+
+        Lines under the Highlights heading become highlights instead of notes.
+        """
+        if group_name == HIGHLIGHTS:
+            self.highlights.append(parse_highlight(text))
+            return
         for group in self.groups:
             if group.name == group_name:
                 group.notes.append(text)
@@ -124,6 +170,16 @@ def combine_releases(releases: list[Release]) -> list[NoteGroup]:
             for note in group.notes:
                 combined.add_note(group.name, note)
     return combined.groups
+
+
+def highlights_for(new_releases: list[Release], releases: tuple[Release, ...]) -> list[Highlight]:
+    """The highlights to lead the page with, newest first, at most MAX_HIGHLIGHTS.
+
+    Someone behind sees the highlights of every release they missed. Someone caught up sees
+    the newest release that has any, so a friend opening a shared link still gets them.
+    """
+    source = new_releases or next(([release] for release in releases if release.highlights), [])
+    return [highlight for release in source for highlight in release.highlights][:MAX_HIGHLIGHTS]
 
 
 def stamp_unreleased(text: str, version: str, date: str) -> str:
