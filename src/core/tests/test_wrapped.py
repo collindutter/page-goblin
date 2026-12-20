@@ -711,7 +711,7 @@ class TestWrappedOnHome:
 
 @pytest.mark.smoke
 class TestWrappedFlag:
-    """WRAPPED_ENABLED hides Wrapped from members until launch; staff can still see it."""
+    """WRAPPED_ENABLED=False hides Wrapped from members; staff can still see it."""
 
     @pytest.fixture
     def finished_book(self, book_club, user, book_club_config):
@@ -728,11 +728,11 @@ class TestWrappedFlag:
             club = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id}))
         return recap, redirect, club
 
-    def test_flag_defaults_off(self):
-        """Wrapped stays hidden unless the deployment turns it on."""
+    def test_flag_defaults_on(self):
+        """Wrapped launched, so it's on unless the deployment turns it off."""
         from django.conf import settings  # noqa: PLC0415
 
-        assert settings.WRAPPED_ENABLED is False
+        assert settings.WRAPPED_ENABLED is True
 
     def test_off_hides_everything_from_members(self, client, settings, book_club, user, finished_book):
         """With the flag off, a member gets 404s and no banner."""
