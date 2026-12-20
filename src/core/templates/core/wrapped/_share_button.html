@@ -1,0 +1,9 @@
+{# Share a story-sized picture of this recap (#557). The picture loads when its slide comes up, so a tap opens the share sheet at once. #}
+<button type="button"
+        class="pg-wr-button pg-wr-button-share"
+        data-share-url="{% url 'book_club_wrapped_share' book_club.id wrapped.year kind %}"
+        data-share-name="pagegoblin-wrapped-{{ wrapped.year }}-{{ kind }}.png"
+        data-effect="if ($slide >= {{ index }} - 1 && $slide <= {{ index }}) window.pgWrappedPrefetch?.(el.dataset.shareUrl)"
+        data-on:click="window.pgWrappedShare?.(el)">
+    <i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i> {{ label }}
+</button>

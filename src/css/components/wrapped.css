@@ -235,6 +235,9 @@
   .pg-wr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1rem; }
   .pg-wr-button { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .65rem 1.25rem; border: 2px solid var(--pg-logo-coral); border-radius: 999px; background: var(--pg-logo-coral); color: var(--pg-logo-black); font-weight: 700; text-decoration: none; cursor: pointer; }
   .pg-wr-button-ghost { background: transparent; color: var(--pg-logo-cream); border-color: rgb(255 245 208 / .5); }
+  .pg-wr-button-share { background: var(--pg-logo-cream); border-color: var(--pg-logo-black); color: var(--pg-logo-black); }
+  .pg-wr-button-share[aria-busy="true"] { opacity: .7; cursor: progress; }
+  .pg-wr-actions-start { justify-content: flex-start; margin-top: .25rem; }
   .pg-wr-button:focus-visible { outline: 3px solid var(--pg-logo-cream); outline-offset: 2px; }
 
   /* Drifting color blobs behind the intro and outro */

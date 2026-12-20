@@ -1,7 +1,9 @@
 """Tests for PageGoblin Wrapped, the club's year in review (#288)."""
 
+import io
 from datetime import date, datetime, timedelta
 from http import HTTPStatus
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pytest
@@ -28,6 +30,9 @@ from core.services.wrapped import (
     is_wrapped_season,
 )
 from core.stickers import FIRST_RATING, streak_slug
+
+if TYPE_CHECKING:
+    from django.http import HttpResponse
 
 User = get_user_model()
 FIVE = BookClubRating.RatingScale.FIVE_STAR
@@ -641,6 +646,129 @@ class TestWrappedFlag:
         response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
 
         assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+@pytest.mark.smoke
+class TestWrappedSharePictures:
+    """Story-sized share pictures for the club and for each member (#557)."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    @pytest.fixture
+    def year_of_books(self, book_club, trio) -> list[Book]:
+        """Three finished books, rated by two members."""
+        user, other_user, _ = trio
+        books = []
+        for i in range(3):
+            b = _book(f"A Very Long Book Title Number {i} That Needs Wrapping Onto Lines", pages=300)
+            _finish(book_club, b, user)
+            _rate(book_club, b, user, 4.0)
+            _rate(book_club, b, other_user, 2.5 + i)
+            books.append(b)
+        return books
+
+    def _get(self, client, book_club, kind: str, year: int = YEAR) -> "HttpResponse":  # noqa: UP037
+        """Fetch one share picture."""
+        url = reverse("book_club_wrapped_share", kwargs={"book_club_id": book_club.id, "year": year, "kind": kind})
+        return client.get(url)
+
+    @pytest.mark.parametrize("kind", ["club", "you"])
+    def test_returns_story_sized_png(self, client, book_club, user, year_of_books, kind):
+        """Each card is a 1080x1920 PNG with a file name for saving."""
+        from PIL import Image  # noqa: PLC0415
+
+        client.force_login(user)
+
+        response = self._get(client, book_club, kind)
+
+        assert response.status_code == HTTPStatus.OK
+        assert response["Content-Type"] == "image/png"
+        assert f"pagegoblin-wrapped-{YEAR}-{kind}.png" in response["Content-Disposition"]
+        assert "private" in response["Cache-Control"]
+        image = Image.open(io.BytesIO(response.content))
+        assert image.size == (1080, 1920)
+
+    def test_unknown_card_is_404(self, client, book_club, user, year_of_books):
+        """Only the club and you cards exist."""
+        client.force_login(user)
+
+        assert self._get(client, book_club, "everyone").status_code == HTTPStatus.NOT_FOUND
+
+    def test_you_card_is_404_when_viewer_read_nothing(self, client, book_club, trio, year_of_books):
+        """No personal card for someone with no year in the club; the club card still works."""
+        _, _, third_user = trio
+        client.force_login(third_user)
+
+        assert self._get(client, book_club, "you").status_code == HTTPStatus.NOT_FOUND
+        assert self._get(client, book_club, "club").status_code == HTTPStatus.OK
+
+    def test_empty_year_is_404(self, client, book_club, user, book_club_config):
+        """Nothing to share before the club finishes a book."""
+        client.force_login(user)
+
+        assert self._get(client, book_club, "club").status_code == HTTPStatus.NOT_FOUND
+
+    def test_hidden_by_flag_and_membership(self, client, settings, book_club, other_user, user, year_of_books):
+        """Same rules as the recap: members only, and only once the flag is on (staff before that)."""
+        client.force_login(user)
+        settings.WRAPPED_ENABLED = False
+        assert self._get(client, book_club, "club").status_code == HTTPStatus.NOT_FOUND
+        user.is_staff = True
+        user.save()
+        assert self._get(client, book_club, "club").status_code == HTTPStatus.OK
+
+        outsider = User.objects.create_user(username="outsider", password="testpass123")
+        client.force_login(outsider)
+        settings.WRAPPED_ENABLED = True
+        assert self._get(client, book_club, "club").status_code == HTTPStatus.NOT_FOUND
+
+    def test_pictures_leave_out_other_members_names(self, book_club, trio, year_of_books):
+        """The cards are drawn only from the club, the books and the viewer's own numbers."""
+        from core.services import wrapped_share  # noqa: PLC0415
+
+        user, other_user, _ = trio
+        drawn: list[str] = []
+        original = wrapped_share.Card.text
+
+        def spy(card, text, *args, **kwargs) -> None:  # noqa: ANN002, ANN003
+            drawn.append(text)
+            return original(card, text, *args, **kwargs)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+        with patch.object(wrapped_share.Card, "text", spy):
+            wrapped_share.render_card(wrapped, "club", user.username)
+            wrapped_share.render_card(wrapped, "you", user.username)
+
+        assert all(other_user.username not in text for text in drawn)
+        assert user.username in drawn  # the "you" card names the person sharing it
+
+    def test_long_titles_wrap_and_end_with_ellipsis(self):
+        """Titles too long for two lines are cut with an ellipsis, never drawn off the edge."""
+        from core.services.wrapped_share import CONTENT_WIDTH, serif, wrap_text  # noqa: PLC0415
+
+        font = serif(68, 700)
+        lines = wrap_text("The " + "Extraordinarily " * 12 + "Long Book", font, CONTENT_WIDTH, 2)
+
+        assert len(lines) == 2
+        assert lines[-1].endswith("…")
+        assert all(font.getlength(line) <= CONTENT_WIDTH for line in lines)
+
+    def test_share_buttons_on_your_year_and_outro(self, client, book_club, user, year_of_books):
+        """The Your year slide shares your card; the last slide shares the club's."""
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        content = response.content.decode()
+        for kind in ("you", "club"):
+            url = reverse("book_club_wrapped_share", kwargs={"book_club_id": book_club.id, "year": YEAR, "kind": kind})
+            assert f'data-share-url="{url}"' in content
+        assert "Share my year" in content
+        assert "Share our year" in content
+        assert "wrapped-share.js" in content
 
 
 @pytest.mark.smoke
