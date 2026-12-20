@@ -29,6 +29,7 @@ empty Unreleased section, so you never write version numbers by hand.
 ### On your phone
 - Changing a 10-point rating keeps Save and Cancel side by side instead of dropping Cancel onto its own line.
 - The meeting availability grid fits whole days across your phone instead of cutting one off at the edge.
+- Poll and meeting deadlines use the same calendar as picking meeting dates, now with a time row, instead of your phone's own date picker.
 
 ## 0.39.2 (December 19, 2026)
 ### Highlights

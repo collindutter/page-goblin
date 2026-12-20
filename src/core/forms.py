@@ -526,7 +526,7 @@ class PollCreateForm(forms.Form):
             "required": "Poll open date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        widget=widgets.DateTimePickerWidget(),
         help_text="Suggestions end and voting starts at this time",
     )
     poll_closes_at = forms.DateTimeField(
@@ -536,7 +536,7 @@ class PollCreateForm(forms.Form):
             "required": "Poll close date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        widget=widgets.DateTimePickerWidget(),
         help_text="Voting ends at this time",
     )
 
@@ -624,11 +624,7 @@ class PollUpdateTimesForm(forms.Form):
             "required": "Book poll open date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
-        widget=forms.DateTimeInput(
-            attrs={
-                "type": "datetime-local",
-            }
-        ),
+        widget=widgets.DateTimePickerWidget(),
         help_text="Suggestions end and voting starts at this time",
     )
     poll_closes_at = forms.DateTimeField(
@@ -638,11 +634,7 @@ class PollUpdateTimesForm(forms.Form):
             "required": "Book poll close date/time is required.",
             "invalid": "Please enter a valid date and time.",
         },
-        widget=forms.DateTimeInput(
-            attrs={
-                "type": "datetime-local",
-            }
-        ),
+        widget=widgets.DateTimePickerWidget(),
         help_text="Voting ends at this time",
     )
 
@@ -1404,7 +1396,7 @@ class MeetingProposalForm(forms.Form):
             "required": "Response deadline is required.",
             "invalid": "Please enter a valid date and time.",
         },
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        widget=widgets.DateTimePickerWidget(),
         help_text="When availability responses close",
     )
 

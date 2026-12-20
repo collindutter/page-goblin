@@ -284,3 +284,23 @@ class WordListWidget(forms.Widget):
         if value is None:
             return []
         return [value] if isinstance(value, str) else list(value)
+
+
+class DateTimePickerWidget(forms.DateTimeInput):
+    """A datetime-local input that the app's date picker takes over (static/src/datetime-picker.js).
+
+    The submitted value stays in datetime-local format, so forms parse it as before, and the
+    native input still works if the picker script does not load. Templates that use it include
+    core/_datetime_picker_assets.html.
+    """
+
+    input_type = "datetime-local"
+    format = "%Y-%m-%dT%H:%M"
+
+    def __init__(self, attrs: dict[str, str] | None = None) -> None:
+        """Mark the input for the date picker script.
+
+        Args:
+            attrs: Optional extra HTML attributes.
+        """
+        super().__init__(attrs={"data-datetime-picker": "", **(attrs or {})}, format=self.format)
