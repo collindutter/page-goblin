@@ -616,7 +616,9 @@ class ClubWrapped:
     @property
     def club_personality(self) -> object | None:
         """The club's personality, for the closing "club personality" slide."""
-        return None
+        from core.services.wrapped_club_personality import build_club_personality  # noqa: PLC0415
+
+        return build_club_personality(self)
 
     @property
     def slides(self) -> list[str]:
