@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import logging
 import math
 import random
@@ -6791,37 +6792,43 @@ class CustomRatingScaleVersionManager(models.Manager["CustomRatingScaleVersion"]
         """Return the newest version of the user's own words, or None if they never made any."""
         return self.filter(user=user).order_by("-version").first()
 
-    def save_words(self, user: User, words: list[str]) -> tuple[CustomRatingScaleVersion, bool]:
-        """Save the user's words as their current scale.
+    def save_words(
+        self, user: User, words: list[str], values: list[float] | None = None
+    ) -> tuple[CustomRatingScaleVersion, bool]:
+        """Save the user's words (and each word's star value) as their current scale.
 
-        Versions are never edited: changed words make a new version, so ratings made on an older
-        version keep the meaning they had. Saving the same words as the current version adds nothing.
+        Versions are never edited: changed words or values make a new version, so ratings made on an
+        older version keep the meaning they had. Saving the same words and values adds nothing.
 
         Args:
             user: The member whose scale this is.
             words: The words from worst to best.
+            values: Each word's value out of 5 stars, worst first, or None for even spacing.
 
         Returns:
             Tuple of (version, created).
         """
         with transaction.atomic():
             current = self.select_for_update().filter(user=user).order_by("-version").first()
-            if current is not None and current.words == words:
+            if current is not None and current.words == words and current.values == values:
                 return current, False
             number = current.version + 1 if current is not None else 1
-            return self.create(user=user, version=number, words=words), True
+            return self.create(user=user, version=number, words=words, values=values), True
 
 
 class CustomRatingScaleVersion(models.Model):
     """One saved version of a member's own rating words, worst first.
 
-    Word number k of n converts to k/n of any other scale: with bad, okay, good, great,
-    "good" is 3/4, so 3.75 of 5 stars or 7.5 of 10 points.
+    Each word has a value out of 5 stars that clubs convert from: "good" worth 4 stars is 4/5 in a
+    5-star club and 8/10 in a 10-point club. A version without values (every version saved before
+    members could set them) spaces its words evenly: word k of n is k/n of the scale, so with bad,
+    okay, good, great, "good" is 3.75 of 5 stars or 7.5 of 10 points.
     """
 
     MIN_WORDS = 2
     MAX_WORDS = 10
     MAX_WORD_LENGTH = 30
+    TOP_VALUE = 5
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
@@ -6831,6 +6838,13 @@ class CustomRatingScaleVersion(models.Model):
     )
     version = models.PositiveIntegerField(help_text="1 for the first words saved, then one more for each change")
     words = models.JSONField(help_text="The words from worst to best")
+    values = models.JSONField(
+        null=True,
+        blank=True,
+        help_text=(
+            "Each word's value out of 5 stars, worst first. Empty means evenly spaced: word k of n is k/n of 5 stars."
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = CustomRatingScaleVersionManager()
@@ -6863,6 +6877,23 @@ class CustomRatingScaleVersion(models.Model):
             raise ValidationError({"words": f"Each word must be 1 to {self.MAX_WORD_LENGTH} characters."})
         if len({word.casefold() for word in words}) != len(words):
             raise ValidationError({"words": "Each word can only be used once."})
+        self._check_values(len(words))
+
+    def _check_values(self, count: int) -> None:
+        """Check the star values: none (even spacing), or one number per word, each above 0 and at most 5, rising."""
+        values = self.values
+        if values is None:
+            return
+        if (
+            not isinstance(values, list)
+            or len(values) != count
+            or not all(isinstance(value, int | float) and not isinstance(value, bool) for value in values)
+        ):
+            raise ValidationError({"values": "Give one star value for each word."})
+        if not all(0 < value <= self.TOP_VALUE for value in values):
+            raise ValidationError({"values": f"Star values must be above 0 and at most {self.TOP_VALUE}."})
+        if any(lower >= higher for lower, higher in itertools.pairwise(values)):
+            raise ValidationError({"values": "Each word needs more stars than the word below it."})
 
     @property
     def words_best_first(self) -> list[str]:
@@ -6872,10 +6903,42 @@ class CustomRatingScaleVersion(models.Model):
         """
         return list(reversed(self.words))
 
+    def rows_best_first(self) -> list[tuple[str, float]]:
+        """Each word with its star value for the settings editor, best first.
+
+        Words saved without values show evenly spaced half stars, the editor's starting point.
+        """
+        values = self.values if self.values is not None else self.even_star_values(len(self.words))
+        return list(reversed(list(zip(self.words, values, strict=True))))
+
+    def share_of_top(self, number: int) -> float:
+        """How far up any scale word number `number` (1 = worst) sits, from just above 0 to 1 for the top.
+
+        Uses the word's star value, or k/n when this version has no values.
+        """
+        if self.values is None:
+            return number / len(self.words)
+        return self.values[number - 1] / self.TOP_VALUE
+
+    @property
+    def star_values(self) -> list[float]:
+        """Each word's value out of 5 stars, worst first (exact, so evenly spaced words can be 1.666...)."""
+        return [self.share_of_top(number) * self.TOP_VALUE for number in range(1, len(self.words) + 1)]
+
     def conversions(self, max_value: int) -> list[tuple[str, str]]:
         """Return each word with what it converts to on a club scale of max_value (e.g. ("good", "3.8"))."""
-        count = len(self.words)
-        return [(word, format_rating_number(step / count * max_value)) for step, word in enumerate(self.words, 1)]
+        return [
+            (word, format_rating_number(self.share_of_top(number) * max_value))
+            for number, word in enumerate(self.words, 1)
+        ]
+
+    @classmethod
+    def even_star_values(cls, count: int) -> list[float]:
+        """Evenly spaced half-star values for `count` words, worst first, to prefill the editor (3 -> 1.5, 3.5, 5)."""
+        return [
+            float((Decimal(number * cls.TOP_VALUE * 2) / count).quantize(Decimal(1), rounding=ROUND_HALF_UP) / 2)
+            for number in range(1, count + 1)
+        ]
 
 
 @dataclass(frozen=True)
@@ -7298,8 +7361,9 @@ class BookClubRating(models.Model):
         """Normalize this rating to the target scale.
 
         Converts the rating to an equivalent value on the target scale.
-        For example, a 4/5 (five_star) becomes 8/10 (ten_point), and word 3 of a member's
-        four words becomes 3.75/5. The result is exact; only display rounds it.
+        For example, a 4/5 (five_star) becomes 8/10 (ten_point), and a word worth 4 stars becomes 8/10.
+        Words saved without values are evenly spaced: word 3 of four becomes 3.75/5. The result is exact;
+        only display rounds it.
 
         Args:
             target_scale: The target scale ("five_star" or "ten_point").
@@ -7315,10 +7379,11 @@ class BookClubRating(models.Model):
             logger.warning("Rating %s has word number %s outside its words; left out of averages", self.pk, self.rating)
             return None
 
-        source_max = self.max_rating
         target_max = 5 if target_scale == self.RatingScale.FIVE_STAR else 10
+        if self.rating_scale == self.RatingScale.CUSTOM and self.custom_scale_version is not None:
+            return self.custom_scale_version.share_of_top(int(self.rating)) * target_max
 
-        return (self.rating / source_max) * target_max
+        return (self.rating / self.max_rating) * target_max
 
     def clean(self) -> None:
         """Validate the rating value based on scale."""

@@ -40,6 +40,7 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Books
 - A book's details (who suggested it, its polls and meetings) are open as soon as you land on its page.
 - You can tell at a glance which books you've already written notes on.
+- Rate books your way: 5 stars, 10 points, or your own words (like "gotta have it, love it, like it") with how many stars each word is worth. Your club still sees every rating on its own scale.
 
 ### Clubs
 - Bylaws can use bold, lists and links.

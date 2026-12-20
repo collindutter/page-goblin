@@ -1,22 +1,74 @@
 <div class="pg-word-list"
      data-word-list
      data-min="{{ widget.min_words }}"
-     data-max="{{ widget.max_words }}">
+     data-max="{{ widget.max_words }}"
+     data-top="{{ widget.top_value }}">
     <p class="pg-word-list-end" aria-hidden="true">
         <i class="fa-solid fa-arrow-up fa-xs"></i> Best
     </p>
     <ol class="pg-word-list-rows" data-word-rows aria-label="Your words, best first">
         {% for row in widget.rows %}
             <li class="pg-word-list-row" data-word-row {% if row.spare %}data-spare{% endif %}>
+                <div class="pg-word-list-line">
+                    <input type="text"
+                           name="{{ widget.name }}"
+                           value="{{ row.value }}"
+                           maxlength="{{ widget.max_length }}"
+                           placeholder="{{ row.placeholder }}"
+                           autocomplete="off"
+                           aria-label="Word {{ forloop.counter }}"
+                           class="pg-input pg-input-bordered">
+                    <div class="pg-word-list-actions" data-js-only hidden>
+                        <button type="button"
+                                class="pg-btn pg-btn-ghost pg-btn-square"
+                                data-move="up"
+                                aria-label="Move up">
+                            <i class="fa-solid fa-arrow-up"></i>
+                        </button>
+                        <button type="button"
+                                class="pg-btn pg-btn-ghost pg-btn-square"
+                                data-move="down"
+                                aria-label="Move down">
+                            <i class="fa-solid fa-arrow-down"></i>
+                        </button>
+                        <button type="button"
+                                class="pg-btn pg-btn-ghost pg-btn-square"
+                                data-remove
+                                aria-label="Remove word">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="pg-word-list-value">
+                    <label class="pg-word-list-value-label">
+                        Worth
+                        <select name="{{ widget.values_name }}"
+                                class="pg-select pg-select-bordered"
+                                aria-label="Stars for word {{ forloop.counter }}">
+                            {% if row.spare %}<option value="" selected>Pick</option>{% endif %}
+                            {% for option in widget.star_options %}
+                                <option value="{{ option }}" {% if option == row.stars %}selected{% endif %}>{{ option }} ★</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <span class="pg-field-help" data-ten-point></span>
+                </div>
+            </li>
+        {% endfor %}
+    </ol>
+    <p class="pg-word-list-end" aria-hidden="true">
+        <i class="fa-solid fa-arrow-down fa-xs"></i> Worst
+    </p>
+    <template data-word-row-template>
+        <li class="pg-word-list-row" data-word-row>
+            <div class="pg-word-list-line">
                 <input type="text"
                        name="{{ widget.name }}"
-                       value="{{ row.value }}"
+                       value=""
                        maxlength="{{ widget.max_length }}"
-                       placeholder="{{ row.placeholder }}"
                        autocomplete="off"
-                       aria-label="Word {{ forloop.counter }}"
                        class="pg-input pg-input-bordered">
-                <div class="pg-word-list-actions" data-js-only hidden>
+                <div class="pg-word-list-actions">
                     <button type="button"
                             class="pg-btn pg-btn-ghost pg-btn-square"
                             data-move="up"
@@ -36,39 +88,16 @@
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
-            </li>
-        {% endfor %}
-    </ol>
-    <p class="pg-word-list-end" aria-hidden="true">
-        <i class="fa-solid fa-arrow-down fa-xs"></i> Worst
-    </p>
-    <template data-word-row-template>
-        <li class="pg-word-list-row" data-word-row>
-            <input type="text"
-                   name="{{ widget.name }}"
-                   value=""
-                   maxlength="{{ widget.max_length }}"
-                   autocomplete="off"
-                   class="pg-input pg-input-bordered">
-            <div class="pg-word-list-actions">
-                <button type="button"
-                        class="pg-btn pg-btn-ghost pg-btn-square"
-                        data-move="up"
-                        aria-label="Move up">
-                    <i class="fa-solid fa-arrow-up"></i>
-                </button>
-                <button type="button"
-                        class="pg-btn pg-btn-ghost pg-btn-square"
-                        data-move="down"
-                        aria-label="Move down">
-                    <i class="fa-solid fa-arrow-down"></i>
-                </button>
-                <button type="button"
-                        class="pg-btn pg-btn-ghost pg-btn-square"
-                        data-remove
-                        aria-label="Remove word">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
+            </div>
+            <div class="pg-word-list-value">
+                <label class="pg-word-list-value-label">
+                    Worth
+                    <select name="{{ widget.values_name }}"
+                            class="pg-select pg-select-bordered">
+                        {% for option in widget.star_options %}<option value="{{ option }}">{{ option }} ★</option>{% endfor %}
+                    </select>
+                </label>
+                <span class="pg-field-help" data-ten-point></span>
             </div>
         </li>
     </template>
@@ -89,8 +118,11 @@
         const count = editor.querySelector('[data-word-count]');
         const min = Number(editor.dataset.min);
         const max = Number(editor.dataset.max);
+        const top = Number(editor.dataset.top);
         const form = editor.closest('form');
         const ownWords = form && form.querySelector('input[name="preference"][value="custom"]');
+        // Until the member picks a value themselves, values stay evenly spaced as rows come and go.
+        let valuesTouched = false;
 
         editor.querySelectorAll('[data-js-only]').forEach((el) => { el.hidden = false; });
         // The spare empty row is only there for browsers without JavaScript.
@@ -99,20 +131,45 @@
         });
 
         const rows = () => Array.from(list.querySelectorAll('[data-word-row]'));
+        const word = (row) => row.querySelector('input');
+        const stars = (row) => row.querySelector('select');
+        const shown = (number) => String(Math.round(number * 10) / 10);
+
+        function spreadEvenly() {
+            const all = rows();
+            all.forEach((row, index) => {
+                const fromBottom = all.length - index;
+                stars(row).value = String(Math.round(fromBottom * top * 2 / all.length) / 2);
+            });
+        }
 
         function validate() {
             const checking = !ownWords || ownWords.checked;
             const seen = new Set();
+            let above = Infinity;
             rows().forEach((row) => {
-                const input = row.querySelector('input');
-                const word = input.value.trim().toLocaleLowerCase();
+                const input = word(row);
+                const text = input.value.trim().toLocaleLowerCase();
                 let message = '';
                 if (checking) {
-                    if (!word) message = 'Type a word here, or remove this row.';
-                    else if (seen.has(word)) message = 'Each word can only be used once.';
+                    if (!text) message = 'Type a word here, or remove this row.';
+                    else if (seen.has(text)) message = 'Each word can only be used once.';
                 }
-                seen.add(word);
+                seen.add(text);
                 input.setCustomValidity(message);
+
+                const select = stars(row);
+                const value = Number(select.value);
+                let valueMessage = '';
+                if (checking) {
+                    if (!select.value) valueMessage = 'Pick how many stars this word is worth.';
+                    else if (value >= above) valueMessage = 'Give this word fewer stars than the word above it.';
+                }
+                if (select.value) above = value;
+                select.setCustomValidity(valueMessage);
+                row.querySelector('[data-ten-point]').textContent = select.value
+                    ? shown(value / top * 10) + '/10 in 10-point clubs'
+                    : '';
             });
         }
 
@@ -125,7 +182,8 @@
                 let label = 'Word ' + (index + 1) + ' of ' + all.length;
                 if (index === 0) label += ', best';
                 if (index === all.length - 1) label += ', worst';
-                row.querySelector('input').setAttribute('aria-label', label);
+                word(row).setAttribute('aria-label', label);
+                stars(row).setAttribute('aria-label', 'Stars for word ' + (index + 1));
             });
             addButton.disabled = all.length >= max;
             count.textContent = all.length >= max ? max + ' words is the most' : all.length + ' of ' + max + ' words';
@@ -136,29 +194,45 @@
             const button = event.target.closest('button');
             if (!button) return;
             const row = button.closest('[data-word-row]');
-            if (button.dataset.move === 'up' && row.previousElementSibling) {
-                row.previousElementSibling.before(row);
-            } else if (button.dataset.move === 'down' && row.nextElementSibling) {
-                row.nextElementSibling.after(row);
+            // Moving swaps the words; each place in the list keeps its star value.
+            const other = button.dataset.move === 'up' ? row.previousElementSibling
+                : button.dataset.move === 'down' ? row.nextElementSibling : null;
+            if (other) {
+                const text = word(row).value;
+                word(row).value = word(other).value;
+                word(other).value = text;
+                refresh();
+                const next = other.querySelector('[data-move="' + button.dataset.move + '"]');
+                (next.disabled ? button : next).focus();
             } else if (button.hasAttribute('data-remove') && rows().length > min) {
                 const neighbour = row.nextElementSibling || row.previousElementSibling;
                 row.remove();
+                if (!valuesTouched) spreadEvenly();
                 refresh();
-                if (neighbour) neighbour.querySelector('input').focus();
-                return;
+                if (neighbour) word(neighbour).focus();
             }
-            refresh();
-            if (!button.disabled) button.focus();
         });
 
         addButton.addEventListener('click', () => {
             if (rows().length >= max) return;
+            const last = rows().at(-1);
             list.append(template.content.cloneNode(true));
+            if (!valuesTouched) {
+                spreadEvenly();
+            } else {
+                // Start the new bottom word half a star under the word above it.
+                const below = last ? Math.max(0.5, Number(stars(last).value) - 0.5) : 0.5;
+                stars(rows().at(-1)).value = String(below);
+            }
             refresh();
-            rows().at(-1).querySelector('input').focus();
+            word(rows().at(-1)).focus();
         });
 
         list.addEventListener('input', validate);
+        list.addEventListener('change', (event) => {
+            if (event.target.matches('select')) valuesTouched = true;
+            validate();
+        });
         if (form) {
             form.querySelectorAll('input[name="preference"]').forEach((radio) => radio.addEventListener('change', validate));
         }

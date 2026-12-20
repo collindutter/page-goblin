@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import uuid as uuid_lib
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from django import forms
@@ -1658,35 +1660,34 @@ def get_rating_form_class(rating_scale_type: str | RatingScaleSpec) -> type[form
 
 
 class WordListField(forms.Field):
-    """A list of rating words, one per row, best first. Empty rows are dropped, each word is trimmed."""
+    """Rating words with their star values, one row per word, best first.
 
-    widget = widgets.WordListWidget
+    Cleans to a list of (word, star value text) pairs: rows without a word are dropped and each word is trimmed.
+    """
 
     def __init__(self, **kwargs: object) -> None:
-        """Set up the field with the word limits from CustomRatingScaleVersion."""
-        kwargs.setdefault(
-            "widget",
-            widgets.WordListWidget(
-                min_words=CustomRatingScaleVersion.MIN_WORDS,
-                max_words=CustomRatingScaleVersion.MAX_WORDS,
-                max_length=CustomRatingScaleVersion.MAX_WORD_LENGTH,
-            ),
-        )
+        """Set up the field with the limits from CustomRatingScaleVersion."""
+        kwargs.setdefault("widget", widgets.WordListWidget(limits=CustomRatingScaleVersion))
         super().__init__(**kwargs)  # type: ignore[arg-type]
 
-    def to_python(self, value: object) -> list[str]:
-        """Turn the submitted rows into a list of trimmed words, skipping empty rows."""
+    def to_python(self, value: object) -> list[tuple[str, str]]:
+        """Turn the submitted rows into (word, star value) pairs, skipping rows with no word."""
         if value in (None, ""):
             return []
-        items = [value] if isinstance(value, str) else list(value)  # type: ignore[arg-type]
-        return [str(item).strip() for item in items if str(item).strip()]
+        pairs = []
+        for item in value if isinstance(value, list | tuple) else [value]:  # type: ignore[union-attr]
+            word, stars = item if isinstance(item, list | tuple) else (item, "")
+            if str(word).strip():
+                pairs.append((str(word).strip(), str(stars or "").strip()))
+        return pairs
 
 
 class RatingScalePreferenceForm(forms.Form):
-    """Pick the scale you rate books on, or write your own words.
+    """Pick the scale you rate books on, or write your own words with what each is worth.
 
-    Words are entered best first, one per row. They're stored worst first, so the top word
-    converts to the top of every club's scale. Clubs convert every rating to their own scale.
+    Words are entered best first, one per row, each with a value from half a star to 5 stars.
+    They're stored worst first. Clubs convert every rating to their own scale with those values.
+    If no values are sent at all, the words are evenly spaced (word k of n is k/n of the scale).
     """
 
     preference = forms.ChoiceField(
@@ -1697,15 +1698,16 @@ class RatingScalePreferenceForm(forms.Form):
     words = WordListField(
         required=False,
         label="Your words",
-        help_text="Put your best word at the top",
+        help_text="Put your best word at the top, and pick how many stars each word is worth",
     )
 
     def clean(self) -> dict[str, Any]:
-        """Check the words when the member picked their own words."""
+        """Check the words and their values when the member picked their own words."""
         cleaned = super().clean() or {}
         if cleaned.get("preference") != User.RatingScalePreference.CUSTOM:
             return cleaned
-        words = cleaned.get("words") or []
+        pairs = cleaned.get("words") or []
+        words = [word for word, _ in pairs]
         low, high = CustomRatingScaleVersion.MIN_WORDS, CustomRatingScaleVersion.MAX_WORDS
         if not low <= len(words) <= high:
             self.add_error("words", f"Use {low} to {high} words.")
@@ -1716,11 +1718,39 @@ class RatingScalePreferenceForm(forms.Form):
             self.add_error("words", f'Keep each word to {limit} characters ("{too_long[0]}" is longer).')
         elif len({w.casefold() for w in words}) != len(words):
             self.add_error("words", "Each word can only be used once.")
+        else:
+            self._clean_values([stars for _, stars in pairs])
         return cleaned
+
+    def _clean_values(self, raw: list[str]) -> None:
+        """Check the star values (best first): all empty for even spacing, or half stars from 0.5 to 5, falling."""
+        if not any(raw):
+            self.cleaned_data["word_values"] = None
+            return
+        top = CustomRatingScaleVersion.TOP_VALUE
+        values: list[float] = []
+        for text in raw:
+            try:
+                number = Decimal(text)
+            except InvalidOperation:
+                number = Decimal(-1)
+            if not number.is_finite() or number * 2 != int(number * 2) or not 0 < number <= top:
+                self.add_error("words", f"Give every word a star value from half a star to {top} stars.")
+                return
+            values.append(float(number))
+        if any(upper <= lower for upper, lower in itertools.pairwise(values)):
+            self.add_error("words", "Give each word more stars than the word below it.")
+            return
+        self.cleaned_data["word_values"] = values
 
     def words_worst_first(self) -> list[str]:
         """Return the cleaned words in storage order, worst first (the form takes them best first)."""
-        return list(reversed(self.cleaned_data.get("words") or []))
+        return [word for word, _ in reversed(self.cleaned_data.get("words") or [])]
+
+    def values_worst_first(self) -> list[float] | None:
+        """Return the star values in storage order, worst first, or None for evenly spaced words."""
+        values = self.cleaned_data.get("word_values")
+        return None if values is None else list(reversed(values))
 
 
 class UserProfileForm(forms.Form):
