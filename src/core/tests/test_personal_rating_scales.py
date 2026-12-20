@@ -6,10 +6,8 @@ the book page and the current book card, and how clubs show and average ratings 
 """
 
 import importlib
-import itertools
 import json
 import re
-import time
 from datetime import timedelta
 from http import HTTPStatus
 
@@ -771,8 +769,7 @@ class TestRatingScaleSettings:
         client.force_login(alice)
         response = client.get(self.url)
         html = response.content.decode()
-        # Words saved without values start the editor at evenly spaced half stars
-        assert response.context["form"].initial["words"] == [("great", 5.0), ("good", 4.0), ("okay", 2.5), ("bad", 1.5)]
+        assert response.context["form"].initial["words"] == ["great", "good", "okay", "bad"]
         assert response.context["conversions"] == [
             ("great", "5", "10"),
             ("good", "3.8", "7.5"),
@@ -781,7 +778,7 @@ class TestRatingScaleSettings:
         ]
         rows = editor_rows(html)
         assert rows[:4] == ["great", "good", "okay", "bad"]
-        assert "How clubs see your saved words" in html
+        assert "How clubs see your words" in html
         assert "3.8/5" in html
         assert "7.5/10" in html
         assert html.index(">great<") < html.index(">bad<")
@@ -841,9 +838,7 @@ class TestRatingScaleSettings:
         word_rating(five_club, novel, alice, "good", v1)
         client.force_login(alice)
         response = client.post(self.url, {"preference": "custom", "words": best_first(WORDS_5)})
-        assert messages_of(response) == [
-            "Saved your new words. Books you already rated keep the words and values you used then."
-        ]
+        assert messages_of(response) == ["Saved your new words. Books you already rated keep the words you used then."]
         assert CustomRatingScaleVersion.objects.current_for(alice).version == 2
         assert CustomRatingScaleVersion.objects.current_for(alice).words == WORDS_5
 
@@ -916,9 +911,8 @@ class TestRatingScaleSettings:
         data.setlist("words", ["gotta have it", "love it", "like it"])
         form = RatingScalePreferenceForm(data)
         assert form.is_valid()
-        assert form.cleaned_data["words"] == [("gotta have it", ""), ("love it", ""), ("like it", "")]
+        assert form.cleaned_data["words"] == ["gotta have it", "love it", "like it"]
         assert form.words_worst_first() == ["like it", "love it", "gotta have it"]
-        assert form.values_worst_first() is None
 
     def test_unknown_choice_is_refused(self, client, alice):
         """Unknown choice is refused."""
@@ -934,239 +928,14 @@ class TestRatingScaleSettings:
 # ============================================================================
 
 
-class TestStarValuesPerWord:
-    """Members set what each word is worth in stars; clubs convert with those values."""
+class TestWordReviewFixes:
+    """Word fixes from the data-safety reviews: look-alike, invisible and very long words."""
 
     url = "/accounts/rating-scale/"
 
-    def save(self, client, words, values):
-        """Post words and star values best first, as the editor does."""
-        return client.post(self.url, {"preference": "custom", "words": words, "words_values": values})
-
-    def test_saved_values_are_stored_worst_first(self, client, alice):
-        """Values typed best first are stored worst first, next to their words."""
-        client.force_login(alice)
-        response = self.save(client, ["gotta have it", "love it", "like it"], ["5", "4", "3"])
-        assert response.status_code == HTTPStatus.FOUND
-        version = CustomRatingScaleVersion.objects.current_for(alice)
-        assert version.words == ["like it", "love it", "gotta have it"]
-        assert version.values == [3.0, 4.0, 5.0]
-        assert version.rows_best_first() == [("gotta have it", 5.0), ("love it", 4.0), ("like it", 3.0)]
-
-    @pytest.mark.parametrize(
-        ("word", "five", "ten"),
-        [("like it", "3/5", "6/10"), ("love it", "4/5", "8/10"), ("gotta have it", "5/5", "10/10")],
-    )
-    def test_clubs_convert_with_the_values(self, five_club, alice, novel, word, five, ten):
-        """A word shows as its star value in a 5-star club and twice that in a 10-point club."""
-        version, _ = CustomRatingScaleVersion.objects.save_words(
-            alice, ["like it", "love it", "gotta have it"], [3, 4, 5]
-        )
-        rating = word_rating(five_club, novel, alice, word, version)
-        assert rating.display_on_scale(FIVE) == five
-        assert rating.display_on_scale(TEN) == ten
-
-    def test_half_star_values_convert_exactly(self, five_club, alice, novel):
-        """Half stars stay exact: 4.5 stars is 9/10, and averages use the exact value."""
-        version, _ = CustomRatingScaleVersion.objects.save_words(alice, ["meh", "yes"], [2.5, 4.5])
-        rating = word_rating(five_club, novel, alice, "yes", version)
-        assert rating.normalize_rating(FIVE) == 4.5
-        assert rating.normalize_rating(TEN) == 9
-        assert word_rating(five_club, novel, make_user("dora"), "meh", version).normalize_rating(TEN) == 5
-
-    def test_club_average_uses_the_values(self, client, five_club, novel, alice, bob):
-        """The lowest word no longer drags the average down when the member says it's worth 4 stars."""
-        read_book(five_club, novel, alice)
-        number_rating(five_club, novel, alice, 3, FIVE)
-        version, _ = CustomRatingScaleVersion.objects.save_words(bob, ["like it", "love it"], [4, 5])
-        word_rating(five_club, novel, bob, "like it", version)
-        client.force_login(alice)
-        response = client.get(detail_url(five_club, novel))
-        assert response.context["average_rating"] == pytest.approx((3 + 4) / 2)
-        assert ("bob", "4/5", "like it") in ledger(response.content.decode())
-
-    def test_words_without_values_keep_exact_even_spacing(self, five_club, alice, novel):
-        """Words saved without values keep k/n exactly, so ratings made before values existed don't change."""
-        version = use_words(alice, ["like it", "love it", "gotta have it"])
-        assert version.values is None
-        rating = word_rating(five_club, novel, alice, "like it", version)
-        assert rating.normalize_rating(FIVE) == 1 / 3 * 5
-        assert rating.normalize_rating(TEN) == 1 / 3 * 10
-        assert rating.display_on_scale(FIVE) == "1.7/5"
-        assert version.star_values == pytest.approx([5 / 3, 10 / 3, 5])
-
-    def test_changing_a_value_is_a_new_version_and_old_ratings_keep_theirs(self, client, five_club, novel, alice):
-        """Changing only what a word is worth makes a new version; books already rated keep the old value."""
-        client.force_login(alice)
-        self.save(client, ["love it", "like it"], ["5", "3"])
-        v1 = CustomRatingScaleVersion.objects.current_for(alice)
-        old = word_rating(five_club, novel, alice, "like it", v1)
-        response = self.save(client, ["love it", "like it"], ["5", "4"])
-        assert messages_of(response)[-1] == (
-            "Saved your new words. Books you already rated keep the words and values you used then."
-        )
-        v2 = CustomRatingScaleVersion.objects.current_for(alice)
-        assert (v2.version, v2.values) == (2, [4.0, 5.0])
-        old.refresh_from_db()
-        assert old.custom_scale_version == v1
-        assert old.display_on_scale(FIVE) == "3/5"
-
-    def test_saving_the_same_values_adds_no_version(self, client, alice):
-        """Saving the same words and values again changes nothing."""
-        client.force_login(alice)
-        self.save(client, ["love it", "like it"], ["5", "3"])
-        self.save(client, ["love it", "like it"], ["5", "3.0"])
-        assert CustomRatingScaleVersion.objects.filter(user=alice).count() == 1
-
-    def test_setting_values_on_evenly_spaced_words_is_a_new_version(self, client, five_club, novel, alice):
-        """Words saved without values get a new version once values are set; their old ratings keep k/n."""
-        v1 = use_words(alice, ["like it", "love it", "gotta have it"])
-        old = word_rating(five_club, novel, alice, "like it", v1)
-        client.force_login(alice)
-        self.save(client, ["gotta have it", "love it", "like it"], ["5", "4", "3"])
-        assert CustomRatingScaleVersion.objects.current_for(alice).version == 2
-        old.refresh_from_db()
-        assert old.display_on_scale(FIVE) == "1.7/5"
-
-    def test_stale_page_after_a_value_change_saves_nothing(self, client, five_club, novel, alice, bob):
-        """A card drawn before a value change can't save on the new values."""
-        CustomRatingScaleVersion.objects.save_words(bob, ["like it", "love it"], [3, 5])
-        use_preference(bob, User.RatingScalePreference.CUSTOM)
-        five_club.set_current_book(book=novel, set_by_user=alice)
-        client.force_login(bob)
-        drawn_on = page_scale(bob, five_club, card=True)
-        CustomRatingScaleVersion.objects.save_words(bob, ["like it", "love it"], [4, 5])
-        patch_card(client, five_club, "1", drawn_on)
-        assert not BookClubRating.objects.filter(book=novel, rated_by_user=bob).exists()
-
-    @pytest.mark.parametrize(
-        ("values", "error"),
-        [
-            (["5", "3.3"], "half a star to 5 stars"),
-            (["5", "0"], "half a star to 5 stars"),
-            (["5.5", "3"], "half a star to 5 stars"),
-            (["5", "-1"], "half a star to 5 stars"),
-            (["5", "abc"], "half a star to 5 stars"),
-            (["5", "nan"], "half a star to 5 stars"),
-            (["inf", "3"], "half a star to 5 stars"),
-            (["5", ""], "half a star to 5 stars"),
-            (["3", "5"], "more stars than the word below it"),
-            (["4", "4"], "more stars than the word below it"),
-        ],
-    )
-    def test_bad_values_are_refused_and_nothing_changes(self, client, alice, values, error):
-        """Values must be half stars from 0.5 to 5, falling from the top word down."""
-        client.force_login(alice)
-        response = self.save(client, ["love it", "like it"], values)
-        assert response.status_code == HTTPStatus.OK
-        assert error in response.content.decode()
-        assert not CustomRatingScaleVersion.objects.filter(user=alice).exists()
-
-    def test_lowest_and_highest_values_are_allowed(self, client, alice):
-        """Half a star and 5 stars are both allowed, and ten words fit exactly."""
-        client.force_login(alice)
-        words = [f"w{n}" for n in range(10, 0, -1)]
-        values = [str(n / 2) for n in range(10, 0, -1)]
-        assert self.save(client, words, values).status_code == HTTPStatus.FOUND
-        assert CustomRatingScaleVersion.objects.current_for(alice).values == [n / 2 for n in range(1, 11)]
-
-    def test_a_values_row_without_a_word_is_ignored(self, client, alice):
-        """A spare row with a value but no word is dropped with its value."""
-        client.force_login(alice)
-        response = self.save(client, ["love it", "like it", ""], ["5", "3", "1"])
-        assert response.status_code == HTTPStatus.FOUND
-        assert CustomRatingScaleVersion.objects.current_for(alice).values == [3.0, 5.0]
-
-    @pytest.mark.parametrize(
-        "values",
-        [[3], [3, 4, 5], [0, 5], [3, 5.5], [5, 3], [4, 4], [True, 5], ["3", 5], [float("nan"), 5]],
-    )
-    def test_model_refuses_bad_values_from_any_code_path(self, alice, values):
-        """The model checks values on every save, not just the settings page."""
-        with pytest.raises(ValidationError):
-            CustomRatingScaleVersion.objects.save_words(alice, ["like it", "love it"], values)
-
-    @pytest.mark.parametrize("count", range(2, 11))
-    def test_even_prefill_is_half_stars_rising_to_five(self, count):
-        """The editor's starting values are half stars, rising, with the top word at 5."""
-        values = CustomRatingScaleVersion.even_star_values(count)
-        assert len(values) == count
-        assert values[-1] == 5
-        assert all(value * 2 == int(value * 2) and value > 0 for value in values)
-        assert all(lower < higher for lower, higher in itertools.pairwise(values))
-        assert CustomRatingScaleVersion(words=[f"w{n}" for n in range(count)], values=values, user=None).values
-
-    def test_even_prefill_for_the_demo_words(self):
-        """Three words start at 1.5, 3.5 and 5 stars; four at 1.5, 2.5, 4 and 5."""
-        assert CustomRatingScaleVersion.even_star_values(3) == [1.5, 3.5, 5.0]
-        assert CustomRatingScaleVersion.even_star_values(4) == [1.5, 2.5, 4.0, 5.0]
-
-    def test_editor_shows_each_words_value(self, client, alice):
-        """Each row's star picker has the word's value selected, with half-star options from 5 down."""
-        CustomRatingScaleVersion.objects.save_words(alice, ["like it", "love it", "gotta have it"], [3, 4, 5])
-        use_preference(alice, User.RatingScalePreference.CUSTOM)
-        client.force_login(alice)
-        page = client.get(self.url).content.decode()
-        html = page.split("<template", 1)[0]
-        assert re.findall(r'<option value="([\d.]+)" selected>', html) == ["5", "4", "3"]
-        first_select = re.search(r'<select name="words_values".*?</select>', html, re.DOTALL)
-        assert first_select
-        assert re.findall(r'<option value="([\d.]+)"', first_select.group(0)) == [
-            str(n / 2).removesuffix(".0") for n in range(10, 0, -1)
-        ]
-        assert "How clubs see your saved words" in page
-        assert "6/10" in page
-
-    def test_spare_row_has_no_value_until_picked(self, client, alice):
-        """Without JavaScript the spare row's picker starts empty, so it can't add a word by accident."""
-        CustomRatingScaleVersion.objects.save_words(alice, ["like it", "love it"], [3, 5])
-        client.force_login(alice)
-        html = client.get(self.url).content.decode().split("<template", 1)[0]
-        assert html.count('<option value="" selected>Pick</option>') == 1
-
-    def test_refused_values_come_back_as_picked(self, client, alice):
-        """When a save is refused, each row keeps the value the member picked."""
-        client.force_login(alice)
-        html = self.save(client, ["love it", "like it"], ["3", "5"]).content.decode().split("<template", 1)[0]
-        assert re.findall(r'<option value="([\d.]+)" selected>', html) == ["3", "5"]
-
-
-class TestStarValueReviewFixes:
-    """Fixes from the two data-safety reviews of star values."""
-
-    url = "/accounts/rating-scale/"
-
-    def save(self, client, words, values):
-        """Post words and star values best first, as the editor does."""
-        return client.post(self.url, {"preference": "custom", "words": words, "words_values": values})
-
-    @pytest.mark.parametrize("value", ["1e999999999", "1e999999", "1e-999999999", "9" * 5000, "0.5" + "0" * 50])
-    def test_odd_numbers_are_refused_quickly_without_an_error_page(self, client, alice, value):
-        """Huge or tiny exponents can't crash the page or tie it up; they're refused like any bad value."""
-        client.force_login(alice)
-        started = time.monotonic()
-        response = self.save(client, ["love it", "like it"], ["5", value])
-        assert time.monotonic() - started < 5
-        assert response.status_code == HTTPStatus.OK
-        assert "half a star to 5 stars" in response.content.decode()
-        assert not CustomRatingScaleVersion.objects.filter(user=alice).exists()
-
-    def test_saving_evenly_spaced_words_unchanged_keeps_them_exact(self, client, alice):
-        """Posting the editor back as shown (rounded half stars) doesn't turn even spacing into new values."""
-        v1 = use_words(alice, WORDS_4)
-        client.force_login(alice)
-        page = client.get(self.url)
-        rows = page.context["form"].initial["words"]
-        response = self.save(client, [word for word, _ in rows], [str(stars) for _, stars in rows])
-        assert messages_of(response)[-1] == "Saved your words."
-        assert CustomRatingScaleVersion.objects.current_for(alice) == v1
-        assert CustomRatingScaleVersion.objects.current_for(alice).values is None
-
-    def test_evenly_spaced_words_get_a_note_on_the_settings_page(self, client, alice):
-        """The page explains why the table can show values between half stars."""
-        use_words(alice, WORDS_4)
-        client.force_login(alice)
-        assert "Your saved words are spaced evenly" in client.get(self.url).content.decode()
+    def save(self, client, words):
+        """Post words best first, as the editor does."""
+        return client.post(self.url, {"preference": "custom", "words": words})
 
     @pytest.mark.parametrize(
         "words",
@@ -1179,7 +948,7 @@ class TestStarValueReviewFixes:
     def test_look_alike_words_count_as_repeats(self, client, alice, words):
         """Words that only differ by invisible characters or another form of the same letters are repeats."""
         client.force_login(alice)
-        response = self.save(client, words, ["5", "3"])
+        response = self.save(client, words)
         assert "only be used once" in response.content.decode()
         assert not CustomRatingScaleVersion.objects.filter(user=alice).exists()
 
@@ -1187,7 +956,7 @@ class TestStarValueReviewFixes:
     def test_words_you_cant_see_are_refused(self, client, alice, word):
         """A word made only of invisible characters or accent marks would leave a blank rating button."""
         client.force_login(alice)
-        response = self.save(client, ["love it", word], ["5", "3"])
+        response = self.save(client, ["love it", word])
         assert response.status_code == HTTPStatus.OK
         assert not CustomRatingScaleVersion.objects.filter(user=alice).exists()
 
@@ -1201,39 +970,16 @@ class TestStarValueReviewFixes:
     def test_words_are_stored_in_one_normal_form(self, client, alice):
         """A word typed with a decomposed accent is stored in its composed form, without invisible characters."""
         client.force_login(alice)
-        self.save(client, ["cafe\u0301\u200b", "ok"], ["5", "3"])
+        self.save(client, ["cafe\u0301\u200b", "ok"])
         assert CustomRatingScaleVersion.objects.current_for(alice).words == ["ok", "caf\u00e9"]
 
     def test_a_very_long_word_is_cut_short_in_the_error(self, client, alice):
         """The error quotes only the start of a too-long word."""
         client.force_login(alice)
-        html = self.save(client, ["x" * 5000, "ok"], ["5", "3"]).content.decode()
+        html = self.save(client, ["x" * 5000, "ok"]).content.decode()
         error = re.search(r'role="alert">([^<]*Keep each word[^<]*)<', html)
         assert error
         assert "x" * 31 not in error.group(1)
-
-    def test_the_model_refuses_values_between_half_stars(self, alice):
-        """Only half stars can be saved, from any code path."""
-        with pytest.raises(ValidationError):
-            CustomRatingScaleVersion.objects.save_words(alice, ["like it", "love it"], [3.3, 5])
-
-    def test_bad_stored_values_fall_back_to_even_spacing(self, five_club, novel, alice):
-        """Values a bulk update left unusable can't break club pages: the words convert as evenly spaced."""
-        version = use_words(alice, WORDS_4)
-        rating = word_rating(five_club, novel, alice, "good", version)
-        CustomRatingScaleVersion.objects.filter(pk=version.pk).update(values=[1, 2])
-        rating = BookClubRating.objects.get(pk=rating.pk)
-        assert rating.normalize_rating(FIVE) == 3 / 4 * 5
-        assert rating.custom_scale_version.rows_best_first()[0] == ("great", 5.0)
-
-    def test_a_row_without_a_value_comes_back_as_pick(self, client, alice):
-        """Without JavaScript, a word left without a value comes back asking for one, not set to 5 stars."""
-        client.force_login(alice)
-        page = self.save(client, ["love it", "like it"], ["5", ""]).content.decode()
-        assert "half a star to 5 stars" in page
-        html = page.split("<template", 1)[0]
-        second = re.findall(r'<select name="words_values".*?</select>', html, re.DOTALL)[1]
-        assert '<option value="" selected>Pick</option>' in second
 
 
 class TestRatingOnTheBookPage:
@@ -1771,7 +1517,6 @@ class TestSeedData:
         older = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         newer = BookClubRating.objects.get(book=memoir, rated_by_user=bob)
         assert CustomRatingScaleVersion.objects.current_for(bob).words == ["like it", "love it", "gotta have it"]
-        assert CustomRatingScaleVersion.objects.current_for(bob).values == [3.0, 4.0, 5.0]
         assert (older.custom_scale_version.version, older.rating_display) == (1, "like it")  # 2/5 -> 1 of 2 words
         assert (newer.custom_scale_version.version, newer.rating_display) == (2, "gotta have it")
         assert BookClubRating.objects.get(book=novel, rated_by_user=alice).rating_scale == FIVE

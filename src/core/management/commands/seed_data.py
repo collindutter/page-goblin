@@ -86,10 +86,9 @@ def _round_rating_to_half_star(value: float) -> float:
 def give_member_own_words(book_club: BookClub, superuser: User | None) -> User | None:
     """Switch one member (not the superuser) to their own rating words.
 
-    Their words, best first, are "gotta have it" (5 stars), "love it" (4) and "like it" (3). Their
-    older ratings in the club are on an earlier version with just "love it, like it", evenly spaced
-    (no star values), so pages show both versions side by side. Each seeded star value maps to the
-    nearest word.
+    Their words are "like it, love it, gotta have it". Their older ratings in the club are on an
+    earlier version with just "like it, love it", so pages show both versions side by side.
+    Each seeded star value maps to the nearest word.
 
     Args:
         book_club: The club whose ratings to convert.
@@ -108,7 +107,7 @@ def give_member_own_words(book_club: BookClub, superuser: User | None) -> User |
     first_words = ["like it", "love it"]
     second_words = [*first_words, "gotta have it"]
     first_version, _ = CustomRatingScaleVersion.objects.save_words(member, first_words)
-    second_version, _ = CustomRatingScaleVersion.objects.save_words(member, second_words, [3.0, 4.0, 5.0])
+    second_version, _ = CustomRatingScaleVersion.objects.save_words(member, second_words)
 
     closed_order = list(
         book_club.current_book_history.filter(closed_at__isnull=False)

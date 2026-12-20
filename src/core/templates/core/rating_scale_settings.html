@@ -51,17 +51,12 @@
                     <p class="pg-label" id="rating-words-label">{{ form.words.label }}</p>
                     <p class="pg-field-help">{{ form.words.help_text }}. Use 2 to 10 words.</p>
                     {{ form.words }}
-                    {% if evenly_spaced %}
-                        <p class="pg-field-help">
-                            Your saved words are spaced evenly, so the table below can show values between half stars. Saving without changing a star keeps them that way.
-                        </p>
-                    {% endif %}
                     {% if form.words.errors %}
                         <div class="break-words pg-validator-hint" role="alert">{{ form.words.errors.0 }}</div>
                     {% endif %}
                     {% if current_version %}
                         <div class="flex flex-col gap-2 mt-2">
-                            <h3 class="heading-label">How clubs see your saved words</h3>
+                            <h3 class="heading-label">How clubs see your words</h3>
                             <table class="pg-table pg-table-compact min-w-0">
                                 <thead>
                                     <tr>

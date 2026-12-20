@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import itertools
-import math
 from typing import TYPE_CHECKING
 
 from django import forms
@@ -12,8 +10,6 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from django.core.files import File
-
-    from core.models import CustomRatingScaleVersion
 
 
 class StarRatingWidget(forms.NumberInput):
@@ -214,89 +210,61 @@ class WordRatingWidget(forms.Widget):
 
 
 class WordListWidget(forms.Widget):
-    """An editable list of a member's rating words, best first: one row per word, each with its star value.
+    """An editable list of a member's rating words, one text box per word, best first.
 
-    With JavaScript each row gets move up, move down and remove buttons, plus an add button, and shows
-    what the word is worth in a 10-point club as the value changes. Without it the member still sees
-    their words plus one spare empty row to add a word.
+    With JavaScript each row gets move up, move down and remove buttons, plus an add button.
+    Without it the member still sees their words plus one spare empty row to add a word.
     """
 
     template_name = "widgets/word_list.html"
     EXAMPLES = ("gotta have it", "love it", "like it")
-    VALUES_SUFFIX = "_values"
 
-    def __init__(self, *, limits: type[CustomRatingScaleVersion], attrs: dict | None = None) -> None:
-        """Initialize the widget with the limits it shows and enforces in the browser.
+    def __init__(self, *, min_words: int, max_words: int, max_length: int, attrs: dict | None = None) -> None:
+        """Initialize the widget with the word limits it shows and enforces in the browser.
 
         Args:
-            limits: The word scale's limits (CustomRatingScaleVersion): MIN_WORDS, MAX_WORDS,
-                MAX_WORD_LENGTH, TOP_VALUE and even_star_values().
+            min_words: Fewest words allowed.
+            max_words: Most words allowed.
+            max_length: Longest word allowed.
             attrs: Additional HTML attributes
         """
         super().__init__(attrs)
-        self.min_words = limits.MIN_WORDS
-        self.max_words = limits.MAX_WORDS
-        self.max_length = limits.MAX_WORD_LENGTH
-        self.top_value = limits.TOP_VALUE
-        self.even_values = limits.even_star_values
+        self.min_words = min_words
+        self.max_words = max_words
+        self.max_length = max_length
 
-    @staticmethod
-    def star_text(value: object) -> str:
-        """Show a star value without a trailing .0 (4.0 -> "4", 3.5 -> "3.5"), or "" for none."""
-        if value in (None, ""):
-            return ""
-        try:
-            number = float(value)  # type: ignore[arg-type]
-        except ValueError, TypeError:
-            return str(value)
-        if not math.isfinite(number):
-            return str(value)
-        return str(int(number)) if number == int(number) else str(number)
-
-    def format_value(self, value: object) -> list[tuple[str, str]]:  # type: ignore[override]
-        """Return the rows as (word, star value) pairs, dropping rows with no word."""
+    def format_value(self, value: object) -> list[str]:  # type: ignore[override]
+        """Return the words as a list, dropping empty rows."""
         if value in (None, ""):
             return []
-        rows = []
-        for item in value if isinstance(value, list | tuple) else [value]:  # type: ignore[union-attr]
-            word, stars = item if isinstance(item, list | tuple) else (item, "")
-            if str(word).strip():
-                rows.append((str(word), self.star_text(stars)))
-        return rows
+        items = [value] if isinstance(value, str) else list(value)  # type: ignore[arg-type]
+        return [str(item) for item in items if str(item).strip()]
 
     def get_context(self, name: str, value: object, attrs: dict | None) -> dict:
-        """Build one row per word, with example words and evenly spaced values when there are none yet.
+        """Build one row per word, with example placeholders when there are no words yet.
 
         Args:
             name: The field name
-            value: (word, star value) pairs, best first
+            value: The words, best first
             attrs: Additional HTML attributes
 
         Returns:
             Context dictionary for template rendering
         """
         context = super().get_context(name, value, attrs)  # type: ignore[arg-type]
-        pairs = context["widget"]["value"]
-        if pairs:
-            rows = [{"value": word, "stars": stars, "placeholder": "", "spare": False} for word, stars in pairs]
+        words = context["widget"]["value"]
+        if words:
+            rows = [{"value": word, "placeholder": "", "spare": False} for word in words]
             if len(rows) < self.max_words:
-                rows.append({"value": "", "stars": "", "placeholder": "Add another word", "spare": True})
+                rows.append({"value": "", "placeholder": "Add another word", "spare": True})
         else:
-            even = [self.star_text(stars) for stars in reversed(self.even_values(len(self.EXAMPLES)))]
-            rows = [
-                {"value": "", "stars": stars, "placeholder": example, "spare": False}
-                for example, stars in zip(self.EXAMPLES, even, strict=True)
-            ]
-        steps = range(self.top_value * 2, 0, -1)
+            rows = [{"value": "", "placeholder": example, "spare": False} for example in self.EXAMPLES]
         context["widget"].update(
             {
                 "rows": rows,
-                "values_name": name + self.VALUES_SUFFIX,
-                "star_options": [self.star_text(step / 2) for step in steps],
                 "min_words": self.min_words,
                 "max_words": self.max_words,
                 "max_length": self.max_length,
-                "top_value": self.top_value,
             }
         )
         return context
@@ -306,19 +274,13 @@ class WordListWidget(forms.Widget):
         data: Mapping[str, str],
         files: Mapping[str, File],
         name: str,
-    ) -> list[tuple[str, str]]:
-        """Read every row top to bottom as a (word, star value) pair."""
+    ) -> list[str]:
+        """Read every row's text box, top to bottom."""
         del files  # Words never come with files.
-        words = self._getlist(data, name)
-        values = self._getlist(data, name + self.VALUES_SUFFIX)
-        return list(itertools.zip_longest(words, values, fillvalue=""))
-
-    @staticmethod
-    def _getlist(data: Mapping[str, str], key: str) -> list[str]:
         getlist = getattr(data, "getlist", None)
         if getlist is not None:
-            return list(getlist(key))
-        value = data.get(key)
+            return list(getlist(name))
+        value = data.get(name)
         if value is None:
             return []
         return [value] if isinstance(value, str) else list(value)

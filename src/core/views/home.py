@@ -754,9 +754,7 @@ def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
             preference = form.cleaned_data["preference"]
             message = f"Saved. You'll rate books on {User.RatingScalePreference(preference).label.lower()}."
             if preference == User.RatingScalePreference.CUSTOM:
-                version, created = CustomRatingScaleVersion.objects.save_words(
-                    user, form.words_worst_first(), form.values_worst_first()
-                )
+                version, created = CustomRatingScaleVersion.objects.save_words(user, form.words_worst_first())
                 message = "Saved your words."
                 has_older_ratings = (
                     BookClubRating.objects.filter(rated_by_user=user, rating_scale=BookClubRating.RatingScale.CUSTOM)
@@ -764,7 +762,7 @@ def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
                     .exists()
                 )
                 if created and has_older_ratings:
-                    message = "Saved your new words. Books you already rated keep the words and values you used then."
+                    message = "Saved your new words. Books you already rated keep the words you used then."
             user.rating_scale_preference = preference
             user.save(update_fields=["rating_scale_preference"])
             messages.success(request, message)
@@ -773,7 +771,7 @@ def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
         form = RatingScalePreferenceForm(
             initial={
                 "preference": user.rating_scale_preference,
-                "words": current_version.rows_best_first() if current_version else [],
+                "words": current_version.words_best_first if current_version else [],
             }
         )
 
@@ -793,7 +791,6 @@ def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
             if current_version
             else [],
             "custom_preference": User.RatingScalePreference.CUSTOM,
-            "evenly_spaced": current_version is not None and current_version.values is None,
         },
     )
 
