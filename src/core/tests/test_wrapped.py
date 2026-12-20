@@ -949,3 +949,63 @@ class TestPageTurnerTiesAndNames:
 
         assert "Chelsea" in content
         assert f">{other_user.username}<" not in content
+
+
+class TestWrappedNavigation:
+    """Quick taps and keys each count, Space presses buttons, and focus stays in the recap (#733).
+
+    The behaviour runs in the browser; these check the page carries it. The Playwright check in the
+    PR covers it end to end.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    @pytest.fixture
+    def content(self, client, book_club, trio) -> str:
+        """The recap page for a year with one book, as its viewer sees it."""
+        user, other_user, _ = trio
+        book = _book("Pick", pages=200)
+        _finish(book_club, book, user, suggested_by=other_user)
+        _rate(book_club, book, user, 4.0)
+        _rate(book_club, book, other_user, 5.0)
+        client.force_login(user)
+        return client.get(
+            reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+        ).content.decode()
+
+    def test_taps_keys_and_buttons_move_at_once(self, content):
+        """Every way of moving sets the slide straight away, with the track scrolling after it."""
+        assert "to: -1}" in content
+        assert content.count("$to = $slide = Math.min($slide + 1, $total - 1)") >= 2  # Arrow/Space and Next
+        assert content.count("$to = $slide = Math.max($slide - 1, 0)") >= 2  # ArrowLeft and Previous
+        assert "back ? Math.max($slide - 1, 0) : Math.min($slide + 1, $total - 1)" in content  # tap zones
+        assert 'data-effect="if ($to >= 0) el.scrollTo(' in content
+        # The scroll handler only takes over $slide once no tap or key is still scrolling the track.
+        assert "if ($to >= 0) { if (Math.abs(at - $to) < 0.02) $to = -1; return } $slide = Math.round(at)" in content
+        assert 'data-on:touchmove__passive="' in content
+
+    def test_space_moves_only_when_not_on_a_button(self, content):
+        """Space next-slides only when focus isn't on something it would press."""
+        assert "evt.target.closest?.('a, button, input, select, textarea, summary, [contenteditable]')" in content
+        assert "(evt.key === ' ' && !pressable)" in content
+        assert "evt.altKey || evt.ctrlKey || evt.metaKey" in content
+
+    def test_page_behind_and_hidden_slides_cannot_take_focus(self, content):
+        """The page under the recap and every slide but the showing one are inert."""
+        assert "other.inert = true" in content
+        assert "slide.inert = slide !== current" in content
+        assert 'id="wrapped-next"' in content
+
+    def test_nav_buttons_stay_focusable_at_the_ends(self, content):
+        """Previous and Next are marked unavailable rather than disabled, so focus isn't dropped."""
+        assert "data-attr:aria-disabled=" in content
+        assert "{disabled:" not in content
+
+    def test_closing_replaces_history(self, content):
+        """The X, Escape and "Back to the club" replace the recap in history, so Back doesn't reopen it."""
+        assert content.count("location.replace(el.href)") == 2  # X and Back to the club
+        assert "location.replace(" in content.split("data-on:keydown__window=", 1)[1].split('"', 2)[1]
+        assert "history.replaceState(" in content  # remembers the slide as #slide-N
