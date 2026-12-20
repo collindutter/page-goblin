@@ -2,6 +2,10 @@
 
 {% block head_title %}Create a book poll - Page Goblin{% endblock %}
 
+{% block extra_head %}
+    {% include "core/_datetime_picker_assets.html" %}
+{% endblock extra_head %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Create a Book Poll" subtitle="Set up a book poll to let members vote on the next book" />
     {# Duplicate Flow Information #}
