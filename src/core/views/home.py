@@ -20,25 +20,32 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from core.forms import UserFeedbackForm, UserProfileForm
+from core.forms import NotificationPreferencesForm, RatingScalePreferenceForm, UserFeedbackForm, UserProfileForm
+from core.install_tip import ios_install_tip
 from core.models import (
     BookClub,
     BookClubMembership,
     BookClubPoll,
     BookClubPollVote,
     BookClubRating,
+    BookRecommendation,
+    CustomRatingScaleVersion,
     GlobalBookRanking,
     GoblinFedBook,
     GoblinProfile,
+    Meeting,
     MeetingAvailability,
     MeetingProposal,
     User,
     UserFeedback,
+    UserSticker,
 )
 from core.utils import process_profile_image, send_feedback_email
 from core.views.navigation import resolve_profile_back_navigation
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from django.http import HttpRequest, HttpResponseRedirect
 
 # Maximum number of items to show in dashboard sections
@@ -116,163 +123,154 @@ def get_visible_page_numbers(current_page: int, total_pages: int) -> list[int | 
 
 
 @require_GET
-def index_view(request: HttpRequest) -> TemplateResponse:
-    """Render the main index page.
+def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
+    """Show the dashboard or send signed-out visitors to sign in."""
+    if not request.user.is_authenticated:
+        return redirect("account_login")
 
-    Shows landing page for unauthenticated users and dashboard for authenticated users.
-    For authenticated users, fetches:
-    - Book clubs the user is a member of
-    - Active polls the user hasn't voted on
-    - Upcoming meeting proposals
-    - Unrated books
-    - Recent activity across all clubs
-    """
-    context = {}
+    # Get user's book clubs in display order (custom or alphabetical)
+    user_clubs = _get_user_clubs_ordered(request.user)  # type: ignore[arg-type]
 
-    if request.user.is_authenticated:
-        # Get user's book clubs in display order (custom or alphabetical)
+    # Get club IDs for query limits (10 items per club per type)
+    user_club_ids = [club.id for club in user_clubs]
+    action_items_limit = ACTION_ITEMS_PER_CLUB * len(user_club_ids) if user_club_ids else ACTION_ITEMS_PER_CLUB
+
+    # Process poll status transitions for all user's book clubs
+    BookClubPoll.objects.filter(book_club__members=request.user).process_status_transitions()
+
+    # Get active and draft polls where user hasn't voted
+    user_votes_subquery = BookClubPollVote.objects.filter(
+        poll=OuterRef("pk"),
+        user=request.user,
+    )
+    now = timezone.now()
+    active_polls_queryset = (
+        BookClubPoll.objects.filter(book_club__members=request.user)
+        .filter(status__in=[BookClubPoll.Status.ACTIVE, BookClubPoll.Status.DRAFT])
+        .annotate(
+            user_has_voted=Exists(user_votes_subquery),
+            has_started=Case(
+                When(poll_opens_at__lte=now, then=Value(value=True)),
+                When(status=BookClubPoll.Status.ACTIVE, then=Value(value=True)),
+                default=Value(value=False),
+                output_field=BooleanField(),
+            ),
+        )
+        .filter(user_has_voted=False)
+        .select_related("book_club")
+        .prefetch_related("options")
+    )
+
+    # Filter and annotate polls for display
+    # Show polls that have started OR polls where user is a designated suggester
+    active_polls = []
+    for poll in active_polls_queryset:
         # Type assertion: we know user is User since is_authenticated check passed
-        user_clubs = _get_user_clubs_ordered(request.user)  # type: ignore[arg-type]
+        # Include poll if it has started (voting phase) or user is a suggester (suggestion phase)
+        if poll.has_started or poll.is_poll_suggester(request.user):  # type: ignore[arg-type]
+            active_polls.append(poll)
+            if len(active_polls) >= action_items_limit:
+                break
 
-        # Get club IDs for query limits (10 items per club per type)
-        user_club_ids = [club.id for club in user_clubs]
-        action_items_limit = ACTION_ITEMS_PER_CLUB * len(user_club_ids) if user_club_ids else ACTION_ITEMS_PER_CLUB
+    # Get upcoming meeting proposals and scheduled meetings
+    user_availability_subquery = MeetingAvailability.objects.filter(
+        proposal=OuterRef("pk"),
+        user=request.user,
+    )
 
-        # Process poll status transitions for all user's book clubs
-        BookClubPoll.objects.filter(book_club__members=request.user).process_status_transitions()
-
-        # Get active and draft polls where user hasn't voted
-        user_votes_subquery = BookClubPollVote.objects.filter(
-            poll=OuterRef("pk"),
-            user=request.user,
+    # Get scheduled meetings (via proposals with meetings) + open proposals
+    upcoming_meetings = (
+        MeetingProposal.objects.filter(
+            book_club__members=request.user,
         )
-        now = timezone.now()
-        active_polls_queryset = (
-            BookClubPoll.objects.filter(book_club__members=request.user)
-            .filter(status__in=[BookClubPoll.Status.ACTIVE, BookClubPoll.Status.DRAFT])
-            .annotate(
-                user_has_voted=Exists(user_votes_subquery),
-                has_started=Case(
-                    When(poll_opens_at__lte=now, then=Value(value=True)),
-                    When(status=BookClubPoll.Status.ACTIVE, then=Value(value=True)),
-                    default=Value(value=False),
-                    output_field=BooleanField(),
-                ),
-            )
-            .filter(user_has_voted=False)
-            .select_related("book_club")
-            .prefetch_related("options")
+        .filter(Q(status="scheduled") | Q(status="open"))
+        .annotate(user_has_responded=Exists(user_availability_subquery))
+        .select_related("book_club", "meeting")
+        .order_by("closes_at")[:action_items_limit]
+    )
+
+    # Get current books that user hasn't rated
+    # First, get all current book IDs from user's clubs
+    current_book_ids = [club.current_book_id for club in user_clubs if club.current_book_id]
+
+    # Query user's ratings for current books in their clubs
+    user_current_book_ratings = set(
+        BookClubRating.objects.filter(
+            rated_by_user=request.user,
+            book_club_id__in=user_club_ids,
+            book_id__in=current_book_ids,
+        ).values_list("book_club_id", flat=True)
+    )
+
+    # Build list of clubs with unrated current books
+    unrated_current_books = [
+        club for club in user_clubs if club.current_book_id and club.id not in user_current_book_ratings
+    ]
+
+    # Get recent activities across all user's book clubs
+    recent_activities = (
+        Action.objects.filter(action_object_object_id__in=[str(cid) for cid in user_club_ids])
+        .select_related("actor_content_type", "target_content_type", "action_object_content_type")
+        .prefetch_related("actor", "target", "action_object")
+        .order_by("-timestamp")[:MAX_DASHBOARD_ACTIVITIES]
+    )
+
+    # Organize action items by book club
+    club_actions: dict = {club.id: {"polls": [], "proposals": [], "unrated_books": []} for club in user_clubs}
+
+    for poll in active_polls:
+        club_actions[poll.book_club_id]["polls"].append(poll)
+
+    for proposal in upcoming_meetings:
+        if proposal.status == "open" and not proposal.user_has_responded:
+            club_actions[proposal.book_club_id]["proposals"].append(proposal)
+
+    for club in unrated_current_books:
+        club_actions[club.id]["unrated_books"].append(club)
+
+    # Each club's next meeting, with the user's own RSVP, for the card's "Next meeting" line
+    next_meetings = Meeting.objects.next_by_club(user_club_ids, request.user)  # type: ignore[arg-type]
+
+    # Attach action items to each club for easier template access
+    user_clubs_with_actions = []
+    for club in user_clubs:
+        club.next_meeting = next_meetings.get(club.id)
+        club.action_items = club_actions.get(club.id, {"polls": [], "proposals": [], "unrated_books": []})
+        # Calculate total actions count for easy access in template
+        club.total_actions = (
+            len(club.action_items["polls"])
+            + len(club.action_items["proposals"])
+            + len(club.action_items["unrated_books"])
         )
+        user_clubs_with_actions.append(club)
 
-        # Filter and annotate polls for display
-        # Show polls that have started OR polls where user is a designated suggester
-        active_polls = []
-        for poll in active_polls_queryset:
-            # Type assertion: we know user is User since is_authenticated check passed
-            # Include poll if it has started (voting phase) or user is a suggester (suggestion phase)
-            if poll.has_started or poll.is_poll_suggester(request.user):  # type: ignore[arg-type]
-                active_polls.append(poll)
-                if len(active_polls) >= action_items_limit:
-                    break
+    # Stats
+    total_clubs = len(user_clubs_with_actions)
+    active_polls_count = len(active_polls)
+    upcoming_meetings_count = upcoming_meetings.count()
 
-        # Get upcoming meeting proposals and scheduled meetings
-        user_availability_subquery = MeetingAvailability.objects.filter(
-            proposal=OuterRef("pk"),
-            user=request.user,
-        )
+    # Calculate global unranked books count for comparison badge
+    global_rated_book_ids = set(
+        BookClubRating.objects.filter(
+            rated_by_user=request.user,
+            rating__isnull=False,
+        ).values_list("book_id", flat=True)
+    )
+    global_ranked_book_ids = set(GlobalBookRanking.objects.filter(user=request.user).values_list("book_id", flat=True))
+    global_unranked_books_count = len(global_rated_book_ids - global_ranked_book_ids)
 
-        # Get scheduled meetings (via proposals with meetings) + open proposals
-        upcoming_meetings = (
-            MeetingProposal.objects.filter(
-                book_club__members=request.user,
-            )
-            .filter(Q(status="scheduled") | Q(status="open"))
-            .annotate(user_has_responded=Exists(user_availability_subquery))
-            .select_related("book_club", "meeting")
-            .order_by("closes_at")[:action_items_limit]
-        )
-
-        # Get current books that user hasn't rated
-        # First, get all current book IDs from user's clubs
-        current_book_ids = [club.current_book_id for club in user_clubs if club.current_book_id]
-
-        # Query user's ratings for current books in their clubs
-        user_current_book_ratings = set(
-            BookClubRating.objects.filter(
-                rated_by_user=request.user,
-                book_club_id__in=user_club_ids,
-                book_id__in=current_book_ids,
-            ).values_list("book_club_id", flat=True)
-        )
-
-        # Build list of clubs with unrated current books
-        unrated_current_books = [
-            club for club in user_clubs if club.current_book_id and club.id not in user_current_book_ratings
-        ]
-
-        # Get recent activities across all user's book clubs
-        recent_activities = (
-            Action.objects.filter(action_object_object_id__in=[str(cid) for cid in user_club_ids])
-            .select_related("actor_content_type", "target_content_type", "action_object_content_type")
-            .prefetch_related("actor", "target", "action_object")
-            .order_by("-timestamp")[:MAX_DASHBOARD_ACTIVITIES]
-        )
-
-        # Organize action items by book club
-        club_actions: dict = {club.id: {"polls": [], "proposals": [], "unrated_books": []} for club in user_clubs}
-
-        for poll in active_polls:
-            club_actions[poll.book_club_id]["polls"].append(poll)
-
-        for proposal in upcoming_meetings:
-            if proposal.status == "open" and not proposal.user_has_responded:
-                club_actions[proposal.book_club_id]["proposals"].append(proposal)
-
-        for club in unrated_current_books:
-            club_actions[club.id]["unrated_books"].append(club)
-
-        # Attach action items to each club for easier template access
-        user_clubs_with_actions = []
-        for club in user_clubs:
-            club.action_items = club_actions.get(club.id, {"polls": [], "proposals": [], "unrated_books": []})
-            # Calculate total actions count for easy access in template
-            club.total_actions = (
-                len(club.action_items["polls"])
-                + len(club.action_items["proposals"])
-                + len(club.action_items["unrated_books"])
-            )
-            user_clubs_with_actions.append(club)
-
-        # Stats
-        total_clubs = len(user_clubs_with_actions)
-        active_polls_count = len(active_polls)
-        upcoming_meetings_count = upcoming_meetings.count()
-
-        # Calculate global unranked books count for comparison badge
-        global_rated_book_ids = set(
-            BookClubRating.objects.filter(
-                rated_by_user=request.user,
-                rating__isnull=False,
-            ).values_list("book_id", flat=True)
-        )
-        global_ranked_book_ids = set(
-            GlobalBookRanking.objects.filter(user=request.user).values_list("book_id", flat=True)
-        )
-        global_unranked_books_count = len(global_rated_book_ids - global_ranked_book_ids)
-
-        context = {
-            "user_clubs": user_clubs_with_actions,
-            "recent_activities": recent_activities,
-            "global_unranked_books_count": global_unranked_books_count,
-            "stats": {
-                "total_clubs": total_clubs,
-                "active_polls": active_polls_count,
-                "upcoming_meetings": upcoming_meetings_count,
-            },
-        }
-
-    template = "core/index_dashboard.html" if request.user.is_authenticated else "core/index_landing.html"
-    return TemplateResponse(request, template, context)
+    context = {
+        "user_clubs": user_clubs_with_actions,
+        "recent_activities": recent_activities,
+        "global_unranked_books_count": global_unranked_books_count,
+        "ios_install_tip": ios_install_tip(request),
+        "stats": {
+            "total_clubs": total_clubs,
+            "active_polls": active_polls_count,
+            "upcoming_meetings": upcoming_meetings_count,
+        },
+    }
+    return TemplateResponse(request, "core/index_dashboard.html", context)
 
 
 def _handle_profile_picture_update(request: HttpRequest, form: UserProfileForm) -> str | None:
@@ -410,7 +408,34 @@ def profile_view(request: HttpRequest) -> TemplateResponse:
 _PUBLIC_PROFILE_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
     "members": ("{club_name}", "book_club_detail", True, "#members"),
     "stats": ("{club_name} Stats", "book_club_stats", True, ""),
+    "overview": ("{club_name}", "book_club_detail", True, "#overview"),
+    "books": ("{club_name}", "book_club_detail", True, "#books"),
+    "meetings": ("{club_name}", "book_club_detail", True, "#meetings"),
+    "activity": ("{club_name} Activity", "activity_list", True, ""),
 }
+
+
+def _sticker_shelf(profile_user: User, visible_club_ids: set[UUID] | None) -> list[dict[str, object]]:
+    """Build the sticker shelf for a public profile.
+
+    The profile page is public, so a sticker only names its club and book when the
+    viewer can see that club: the profile owner (``visible_club_ids`` is None) or a
+    member of a club they share. Everyone else sees the sticker and when it was earned.
+    """
+    stickers = UserSticker.objects.filter(user=profile_user).select_related("book", "book_club")
+
+    shelf = []
+    for sticker in stickers:
+        show_details = visible_club_ids is None or sticker.book_club_id in visible_club_ids
+        shelf.append(
+            {
+                "definition": sticker.definition,
+                "awarded_at": sticker.awarded_at,
+                "book_club_name": sticker.book_club.name if show_details else None,
+                "book_title": sticker.book.title if show_details and sticker.book else None,
+            }
+        )
+    return shelf
 
 
 @require_GET
@@ -418,7 +443,9 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     """Display a public user profile page.
 
     Shows the user's profile picture, username, and pet goblin level.
-    This page is publicly accessible (no login required).
+    This page is publicly accessible (no login required). A signed-in member
+    viewing someone else also sees the clubs they share and the books they
+    both rated in those clubs.
 
     Args:
         request: The HTTP request.
@@ -436,6 +463,22 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
     except GoblinProfile.DoesNotExist:
         goblin_name = "Goblin"
 
+    is_other_member = request.user.is_authenticated and request.user.pk != profile_user.pk
+    shared_clubs = list(BookClub.objects.shared_by(request.user, profile_user)) if is_other_member else []
+    shared_reads = BookClubRating.objects.read_together(request.user, profile_user) if shared_clubs else []
+    has_historical_ratings = any(
+        read.viewer_rating.is_historical or (read.other_rating_visible and read.other_rating.is_historical)
+        for read in shared_reads
+    )
+    is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
+    stickers = _sticker_shelf(profile_user, None if is_owner else {club.id for club in shared_clubs})
+    # Recommendations are club content: show the owner all of theirs, and others only those in clubs they share
+    recommendations = (
+        list(BookRecommendation.objects.made_by(profile_user, None if is_owner else {club.id for club in shared_clubs}))
+        if is_owner or shared_clubs
+        else []
+    )
+
     back_url, back_text = resolve_profile_back_navigation(
         request,
         _PUBLIC_PROFILE_BACK_NAVIGATION,
@@ -451,6 +494,12 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
             "books_eaten_count": books_eaten_count,
             "goblin_level": goblin_level,
             "goblin_name": goblin_name,
+            "is_other_member": is_other_member,
+            "shared_clubs": shared_clubs,
+            "shared_reads": shared_reads,
+            "has_historical_ratings": has_historical_ratings,
+            "stickers": stickers,
+            "recommendations": recommendations,
             "back_url": back_url,
             "back_text": back_text,
         },
@@ -479,6 +528,7 @@ def user_ratings_view(request: HttpRequest) -> TemplateResponse:
         "core/user_ratings.html",
         {
             "ratings": ratings,
+            "has_historical_ratings": ratings.filter(is_historical=True).exists(),
         },
     )
 
@@ -661,18 +711,87 @@ def feedback_view(request: HttpRequest) -> TemplateResponse:
     return TemplateResponse(request, "core/feedback.html", {"form": UserFeedbackForm()})
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 @login_required
-def notification_settings_view(request: HttpRequest) -> TemplateResponse:
+def notification_settings_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
     """Render the notification settings page for push notification subscription.
 
-    Displays the webpush subscription button and current subscription status.
+    GET: Displays the webpush subscription button, current subscription status and
+    per-type notification preferences.
+    POST: Saves the per-type notification preferences.
     """
+    if request.method == "POST":
+        preferences_form = NotificationPreferencesForm(request.POST, instance=request.user)
+        if preferences_form.is_valid():
+            preferences_form.save()
+            messages.success(request, "Notification preferences saved.")
+            return redirect("account_notifications")
+    else:
+        preferences_form = NotificationPreferencesForm(instance=request.user)
+
     vapid_public_key = django_settings.WEBPUSH_SETTINGS.get("VAPID_PUBLIC_KEY", "")
     return TemplateResponse(
         request,
         "core/notification_settings.html",
-        {"vapid_public_key": vapid_public_key},
+        {"vapid_public_key": vapid_public_key, "preferences_form": preferences_form},
+    )
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
+    """Pick the scale you rate books on: each club's, 5 stars, 10 points, or your own words.
+
+    GET: Shows the choice, the current words and what each word converts to in a club.
+    POST: Saves the choice. Changed words become a new version, so books already rated
+    keep the words (and meaning) they were rated with.
+    """
+    user: User = request.user  # type: ignore[assignment]
+    current_version = CustomRatingScaleVersion.objects.current_for(user)
+    if request.method == "POST":
+        form = RatingScalePreferenceForm(request.POST)
+        if form.is_valid():
+            preference = form.cleaned_data["preference"]
+            message = f"Saved. You'll rate books on {User.RatingScalePreference(preference).label.lower()}."
+            if preference == User.RatingScalePreference.CUSTOM:
+                version, created = CustomRatingScaleVersion.objects.save_words(user, form.words_worst_first())
+                message = "Saved your words."
+                has_older_ratings = (
+                    BookClubRating.objects.filter(rated_by_user=user, rating_scale=BookClubRating.RatingScale.CUSTOM)
+                    .exclude(custom_scale_version=version)
+                    .exists()
+                )
+                if created and has_older_ratings:
+                    message = "Saved your new words. Books you already rated keep the words you used then."
+            user.rating_scale_preference = preference
+            user.save(update_fields=["rating_scale_preference"])
+            messages.success(request, message)
+            return redirect("account_rating_scale")
+    else:
+        form = RatingScalePreferenceForm(
+            initial={
+                "preference": user.rating_scale_preference,
+                "words": current_version.words_best_first if current_version else [],
+            }
+        )
+
+    return TemplateResponse(
+        request,
+        "core/rating_scale_settings.html",
+        {
+            "form": form,
+            "current_version": current_version,
+            # Best word first, the same order the member enters them.
+            "conversions": [
+                (word, five, ten)
+                for (word, five), (_, ten) in reversed(
+                    list(zip(current_version.conversions(5), current_version.conversions(10), strict=True))
+                )
+            ]
+            if current_version
+            else [],
+            "custom_preference": User.RatingScalePreference.CUSTOM,
+        },
     )
 
 

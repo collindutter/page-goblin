@@ -14,9 +14,10 @@ class TestIndexView:
     """Tests for index_view."""
 
     def test_unauthenticated(self, client):
-        """Test index view shows landing page for anonymous users."""
+        """Signed-out visitors go directly to the sign-in form."""
         response = client.get(reverse("index"))
-        assert response.status_code == HTTPStatus.OK
+        assert response.status_code == HTTPStatus.FOUND
+        assert response.url == reverse("account_login")
 
     def test_authenticated(self, client, user):
         """Test index view shows dashboard for authenticated users."""

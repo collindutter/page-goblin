@@ -30,8 +30,8 @@ pushed*, and nothing whatsoever about whether it reached the server.
 Always confirm what is actually live before believing a release shipped:
 
 ```bash
-# From the prod server
-docker service ls | grep page-goblin        # shows the running image tag
+curl -sS https://pagegoblin.club/ht/version/; echo                 # commit and version live now
+ssh root@book-club-prod 'docker service ls | grep page-goblin'   # running image tag; needs prod on your tailnet
 ```
 
 An outage went unnoticed for ~2 weeks because of this. See the [2026-08-18 incident](incidents/2026-08-18-prod-port-22-firewalled.md).
@@ -76,6 +76,9 @@ CI, not that the deploy failed.**
 
 **Do this before forming any theory.** It is fast, it is read-only, and it distinguishes
 between every plausible cause at once. Every other diagnostic is downstream of it.
+
+Scan the **public IP**, not `book-club-prod`. Dokploy deploys over SSH to `5.78.77.216`,
+so the tailnet being healthy says nothing about whether Dokploy can get in.
 
 ```bash
 # From your Mac (macOS has no `timeout`; use nc)
@@ -170,7 +173,8 @@ way, via a failed version downgrade).
 ## Shipping without Dokploy
 
 If the image built but Dokploy cannot deploy it, the release is *already in ghcr* and only
-the trigger is broken. From the prod server:
+the trigger is broken. This needs a host shell on prod (`ssh root@book-club-prod`, which
+requires prod on your tailnet; see `prod-database-access.md`):
 
 ```bash
 docker service ls | grep page-goblin
@@ -194,18 +198,27 @@ docker service update --with-registry-auth \
 
 | Thing | Where | Notes |
 |---|---|---|
-| Prod server | `5.78.77.216` | Dokploy serverId `5gecyObMM-N8wUx9zcBMi` |
+| Prod server | Dokploy remote server **Book Club Prod**, public `5.78.77.216`; tailnet name `book-club-prod` when it is on your tailnet | Dokploy serverId `5gecyObMM-N8wUx9zcBMi`. Project **Page Goblin** → **production**: Web, Worker, Scheduler, Redis, Database |
 | ~~Dev server~~ | `5.78.191.224` | **Decommissioned 2026-08-19**; `deploy-dev.yml` removed in the same change (recoverable from git history if dev is rebuilt) |
-| Dokploy host | `dokploy.tail377a07.ts.net` / `100.114.107.61` | public `46.62.201.115` |
+| Dokploy host | `dokploy.tail377a07.ts.net` / `100.114.107.61` | public `46.62.201.115`. Control plane only; the app does not run here |
 
-- **The Dokploy host is only reachable over Tailscale** — that is why `deploy-prod.yml`
-  runs `tailscale/github-action` before calling the API. `tailscale status` to confirm
-  you are connected.
-- The node is owned by `collindutter@`. **Tailscale SSH is disabled**, so it needs a real
-  key. Enabling Tailscale SSH on it would remove this whole class of access problem.
+- **The Dokploy dashboard is the dependable way in.** Run management commands from the
+  Web service's terminal (see *Running a management command on prod* below).
+- **Direct SSH needs prod on your tailnet.** As of 2026-12-19 `book-club-prod` does not
+  resolve on Ethan's tailnet, so `ssh root@book-club-prod` fails until prod is added to
+  Tailscale. See *Prod dropped off the tailnet* in `prod-database-access.md`.
+- **The Dokploy host is only reachable over Tailscale**, which is why `deploy-prod.yml`
+  runs `tailscale/github-action` before calling the API.
+- Dokploy itself manages prod over SSH to the public IP, not over Tailscale. That is why
+  the Hetzner rule for 22 from `46.62.201.115` must stay.
 - Hetzner VNC console asks for an OS login. These servers were provisioned with SSH keys
-  and likely have **no root password at all**, so the console is a dead end. Fix access at
-  the panel/firewall layer instead.
+  and have **no root password**, so the console is a dead end. Fix access at the
+  panel/firewall layer instead.
+
+### Running a management command on prod
+
+From the Web service's terminal in Dokploy: `cd /app && ./.venv/bin/python src/manage.py <command>`.
+Details in [`prod-database-access.md`](prod-database-access.md#running-a-management-command-on-prod).
 
 ### Do not reboot prod to "fix" a deploy problem
 
@@ -236,7 +249,7 @@ Newest first. Add a line here when you add a file there.
       non-2xx, and poll deployment status instead of `sleep 60`.
 - [x] Add a post-deploy smoke check asserting the live version matches the tag.
       Done in `d1de60d0`, made trustworthy in `53888393` (2026-08-19 incident).
-- [ ] Ask Collin to enable Tailscale SSH on the Dokploy node.
+- [ ] Tailscale ACL so the CI node reaches only `dokploy`, not prod's Postgres and Redis.
 - [ ] Consider alerting on "prod version != latest tag".
 - [ ] Optional: exempt `/ht/version/` from the Cloudflare challenge. Only worth doing if
       the challenge is a WAF/managed rule; Bot Fight Mode cannot be scoped to a path.
