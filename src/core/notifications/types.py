@@ -20,8 +20,11 @@ class NotificationType(StrEnum):
     MEETING_SCHEDULED = "meeting_scheduled"
     MEETING_REMINDER = "meeting_reminder"
     RATE_BOOK_BEFORE_MEETING = "rate_book_before_meeting"
+    RATE_PLACE_AFTER_MEETING = "rate_place_after_meeting"
+    PROMISED_BOOK_NOT_RATED = "promised_book_not_rated"
     MEETING_EDITED = "meeting_edited"
     MEETING_DELETED = "meeting_deleted"
+    MEETING_RSVP = "meeting_rsvp"
 
     # Book club events
     NEW_CURRENT_BOOK = "new_current_book"
@@ -37,3 +40,6 @@ class NotificationType(StrEnum):
     ROLE_DEMOTED_FROM_ADMIN = "role_demoted_from_admin"
     STANDING_CHANGED_TO_BAD = "standing_changed_to_bad"
     STANDING_CHANGED_TO_GOOD = "standing_changed_to_good"
+
+    # Sticker events
+    STICKER_AWARDED = "sticker_awarded"

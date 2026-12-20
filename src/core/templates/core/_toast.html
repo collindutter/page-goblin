@@ -6,56 +6,60 @@ Context variables:
 - message: Django message object with .message, .level, and .tags attributes
 {% endcomment %}
 {% load static %}
-{% comment %}Map Django message levels to daisyUI alert classes{% endcomment %}
+
 {% if message.level == 40 %}
     {% comment %}ERROR{% endcomment %}
-    <div class="alert alert-error"
+    <div class="pg-alert pg-alert-error"
          role="alert"
          data-init__delay.5s="el.remove()">
         <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
         <span>{{ message.message }}</span>
         <button type="button"
-                class="btn btn-sm btn-circle btn-ghost"
-                data-on:click="el.closest('.alert').remove()">
+                class="pg-btn pg-btn-sm pg-btn-circle pg-btn-ghost"
+                aria-label="Dismiss"
+                data-on:click="el.closest('.pg-alert').remove()">
             <i class="fa-solid fa-xmark fa-sm"></i>
         </button>
     </div>
 {% elif message.level == 30 %}
     {% comment %}WARNING{% endcomment %}
-    <div class="alert alert-warning"
+    <div class="pg-alert pg-alert-warning"
          role="alert"
          data-init__delay.5s="el.remove()">
         <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
         <span>{{ message.message }}</span>
         <button type="button"
-                class="btn btn-sm btn-circle btn-ghost"
-                data-on:click="el.closest('.alert').remove()">
+                class="pg-btn pg-btn-sm pg-btn-circle pg-btn-ghost"
+                aria-label="Dismiss"
+                data-on:click="el.closest('.pg-alert').remove()">
             <i class="fa-solid fa-xmark fa-sm"></i>
         </button>
     </div>
 {% elif message.level == 25 %}
     {% comment %}SUCCESS{% endcomment %}
-    <div class="alert alert-success"
+    <div class="pg-alert pg-alert-success"
          role="alert"
          data-init__delay.5s="el.remove()">
         <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
         <span>{{ message.message }}</span>
         <button type="button"
-                class="btn btn-sm btn-circle btn-ghost"
-                data-on:click="el.closest('.alert').remove()">
+                class="pg-btn pg-btn-sm pg-btn-circle pg-btn-ghost"
+                aria-label="Dismiss"
+                data-on:click="el.closest('.pg-alert').remove()">
             <i class="fa-solid fa-xmark fa-sm"></i>
         </button>
     </div>
 {% else %}
     {% comment %}INFO, DEBUG, or default{% endcomment %}
-    <div class="alert alert-info"
+    <div class="pg-alert pg-alert-info"
          role="alert"
          data-init__delay.5s="el.remove()">
         <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
         <span>{{ message.message }}</span>
         <button type="button"
-                class="btn btn-sm btn-circle btn-ghost"
-                data-on:click="el.closest('.alert').remove()">
+                class="pg-btn pg-btn-sm pg-btn-circle pg-btn-ghost"
+                aria-label="Dismiss"
+                data-on:click="el.closest('.pg-alert').remove()">
             <i class="fa-solid fa-xmark fa-sm"></i>
         </button>
     </div>
