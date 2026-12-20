@@ -370,6 +370,7 @@ Operational docs live in `docs/`:
 | `prod-database-access.md` | **Cannot reach prod Postgres / prod SSH times out.** Access chain, SSH tunnel for TablePlus, why 5432 stays closed |
 | `incidents/` | **Historical write-ups, one file per incident.** Read `incidents/README.md` for the index. History, not triage - start from a runbook above when something is broken now |
 | `datastar-stale-form-state.md` | **A form field still shows or still submits a value the user already cleared.** Datastar patches the DOM instead of reloading, so file inputs keep their selection and silently re-upload on a later save. Includes the audit of every file input in the project |
+| `ci.md` | **Pushing to a PR or opening many PRs.** What a push costs in Actions minutes and the habits that keep it low (push once when green, drafts skip CI, don't rebase every branch after each merge) |
 | `ui-principles.md` | **Adding or changing any UI.** The rules that keep pages uncluttered, plus a PR checklist |
 | `database_model.md` | Data model overview |
 | `load-testing.md` | Load testing setup |
