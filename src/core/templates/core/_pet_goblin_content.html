@@ -1,7 +1,7 @@
 {% load static %}
 <div id="goblin-content"
      class="flex flex-col gap-6 items-center py-8 text-center"
-     data-signals="{editing: false, goblinname: '{{ goblin_profile.name|escapejs }}'}">
+     data-signals="{editing: false, goblinname: '{{ goblin_profile.name|escapejs }}', goblindraft: '{{ goblin_profile.name|escapejs }}'}">
     <div>
         <img src="{% static 'images/logo-icon.png' %}"
              alt="Page Goblin mascot"
@@ -9,31 +9,45 @@
     </div>
 
     <div class="flex flex-col gap-1 items-center">
-        <h2 data-show="!$editing"
-            data-on:click="$editing = true"
-            class="text-2xl font-bold cursor-pointer hover:opacity-80 text-primary">
-            <span data-text="$goblinname">{{ goblin_profile.name }}</span>
-            <i class="ml-1 opacity-50 fa-solid fa-pen-to-square fa-xs"></i>
+        <h2 data-show="!$editing" class="heading-section text-primary">
+            <button type="button"
+                    id="goblin-name-edit"
+                    class="text-2xl pg-btn pg-btn-ghost"
+                    aria-label="Rename goblin"
+                    data-on:click="$goblindraft = $goblinname; $editing = true"
+                    data-effect="$editing && requestAnimationFrame(() => document.getElementById('goblin-name-input').focus())">
+                <span data-text="$goblinname">{{ goblin_profile.name }}</span>
+                <i aria-hidden="true" class="ml-1 opacity-50 fa-solid fa-pen-to-square fa-xs"></i>
+            </button>
         </h2>
-        <div data-show="$editing" style="display: none" class="flex gap-2 items-center">
-            <input type="text"
-                   id="goblin-name-input"
-                   value="{{ goblin_profile.name }}"
-                   maxlength="50"
-                   class="w-40 text-center input input-bordered input-sm"
-                   data-on:keydown.enter="$goblinname = el.value; @patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: el.value}}); $editing = false"
-                   data-on:keydown.escape="el.value = $goblinname; $editing = false" />
-            <button type="button"
-                    class="btn btn-primary btn-sm"
-                    data-on:click="const v = document.getElementById('goblin-name-input').value; $goblinname = v; @patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}, body: {goblin_name: v}}); $editing = false">
-                <i class="fa-solid fa-check fa-sm"></i>
-            </button>
-            <button type="button"
-                    class="btn btn-ghost btn-sm"
-                    data-on:click="document.getElementById('goblin-name-input').value = $goblinname; $editing = false">
-                <i class="fa-solid fa-xmark fa-sm"></i>
-            </button>
-        </div>
+        <form data-show="$editing"
+              style="display: none"
+              class="flex flex-col gap-2 items-center"
+              data-on:submit__prevent="$goblinname = $goblindraft.trim(); @patch('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); $editing = false; requestAnimationFrame(() => document.getElementById('goblin-name-edit').focus())"
+              data-on:keydown="if (evt.key === 'Escape') { evt.preventDefault(); $goblindraft = $goblinname; $editing = false; requestAnimationFrame(() => document.getElementById('goblin-name-edit').focus()) }">
+            <label for="goblin-name-input" class="text-sm font-medium">Goblin name</label>
+            <div class="flex flex-wrap gap-2 justify-center items-center">
+                <input type="text"
+                       id="goblin-name-input"
+                       value="{{ goblin_profile.name }}"
+                       maxlength="50"
+                       required
+                       pattern=".*\S.*"
+                       class="w-40 text-center pg-input pg-input-bordered pg-input-sm"
+                       data-bind="goblindraft" />
+                <button type="submit"
+                        class="pg-btn pg-btn-primary pg-btn-sm"
+                        aria-label="Save goblin name">
+                    <i aria-hidden="true" class="fa-solid fa-check fa-sm"></i>
+                </button>
+                <button type="button"
+                        class="pg-btn pg-btn-ghost pg-btn-sm"
+                        aria-label="Cancel rename"
+                        data-on:click="$goblindraft = $goblinname; $editing = false; requestAnimationFrame(() => document.getElementById('goblin-name-edit').focus())">
+                    <i aria-hidden="true" class="fa-solid fa-xmark fa-sm"></i>
+                </button>
+            </div>
+        </form>
     </div>
 
     <div class="flex flex-col gap-2">
@@ -59,11 +73,11 @@
                 <p class="text-sm opacity-70">Next on the menu:</p>
                 <p class="font-semibold">{{ next_book_to_feed.title }}</p>
                 {% if next_book_to_feed.author %}
-                    <p class="text-sm opacity-70">by {{ next_book_to_feed.author }}</p>
+                    <p class="text-sm text-muted">by {{ next_book_to_feed.author }}</p>
                 {% endif %}
             </div>
             <button type="button"
-                    class="btn btn-primary btn-lg"
+                    class="pg-btn pg-btn-primary pg-btn-lg"
                     data-on:click="@post('{% url 'pet_goblin' %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                 <i class="fa-solid fa-utensils fa-sm"></i>
                 Feed to goblin
@@ -73,12 +87,12 @@
             {% endif %}
         </div>
     {% elif books_eaten_count == 0 %}
-        <a href="{% url 'index' %}" class="btn btn-primary">
+        <a href="{% url 'index' %}" class="pg-btn pg-btn-primary">
             <i class="fa-solid fa-book fa-sm"></i>
             Go to Dashboard
         </a>
     {% else %}
-        <a href="{% url 'user_ratings' %}" class="btn btn-outline btn-primary">
+        <a href="{% url 'user_ratings' %}" class="pg-btn pg-btn-outline pg-btn-primary">
             <i class="fa-solid fa-star fa-sm"></i>
             View My Ratings
         </a>

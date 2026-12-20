@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - 'v*'  # Triggers on tags starting with 'v' (e.g., v1.0.0, v0.2.0)
+  # Called by auto-release.yml, whose tag (made with GITHUB_TOKEN) fires no tag event.
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag (e.g. v1.2.3)
+        required: true
+        type: string
 
 permissions:
   contents: write  # Required to create releases
@@ -21,4 +28,5 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           generate_release_notes: true  # Autogenerate release notes

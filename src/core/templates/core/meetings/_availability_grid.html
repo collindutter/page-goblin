@@ -9,17 +9,17 @@
             {% endif %}
         </h2>
         {% if proposal.status == 'scheduled' %}
-            <span class="badge badge-info">Scheduled</span>
+            <span class="pg-badge pg-badge-info">Scheduled</span>
         {% elif proposal.status == 'open' %}
             {% if is_accepting_availability %}
-                <span class="badge badge-success">Open</span>
+                <span class="pg-badge pg-badge-success">Open</span>
             {% else %}
-                <span class="badge badge-warning">Closed</span>
+                <span class="pg-badge pg-badge-warning">Closed</span>
             {% endif %}
         {% elif proposal.status == 'closed' %}
-            <span class="badge badge-warning">Closed</span>
+            <span class="pg-badge pg-badge-warning">Closed</span>
         {% elif proposal.status == 'cancelled' %}
-            <span class="badge badge-error">Canceled</span>
+            <span class="pg-badge pg-badge-error">Canceled</span>
         {% endif %}
     </div>
     {% if is_accepting_availability %}
@@ -32,19 +32,22 @@
     {# Legend #}
     <div class="flex gap-4 items-center">
         <div class="flex gap-2 items-center">
-            <div class="w-6 h-6 bg-green-300 rounded"></div>
-            <span class="text-xs text-green-600">Available</span>
+            <div class="w-6 h-6 rounded pg-availability-selected"></div>
+            <span class="text-xs text-success">Available</span>
         </div>
         <div class="flex gap-2 items-center">
-            <div class="w-6 h-6 bg-white rounded border"></div>
+            <div class="w-6 h-6 rounded border pg-availability-unselected"></div>
             <span class="text-xs">Unavailable</span>
         </div>
     </div>
     {# Grid Container #}
     <div id="availability-grid"
-         class="overflow-x-auto overflow-y-auto flex-1 min-h-0 {% if not is_accepting_availability %}opacity-50{% endif %}">
+         class="pg-availability-scroll"
+         role="region"
+         aria-label="Availability"
+         tabindex="0">
         <div class="inline-block min-w-full select-none">
-            <table class="table w-full border-collapse table-compact" {% if is_accepting_availability %} data-signals="{dragging: false, datetimes: []}" data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []" data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
+            <table class="w-full border-collapse pg-table pg-table-compact" {% if is_accepting_availability %} data-signals="{dragging: false, datetimes: []}" data-on:mouseup="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []" data-on:mouseleave="if ($dragging && $datetimes && $datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); } $dragging = false; $datetimes = []"
             {% endif %}
             >
             <thead>
@@ -57,10 +60,10 @@
                                         data-date="{{ date|date:'Y-m-d' }}"
                                         data-on:click=" $datetimes = selectDaySlots(evt.target, evt.target.dataset.date); if ($datetimes.length > 0) { @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); $datetimes = []; } "
                                         class="py-1 px-2 w-full rounded transition-colors cursor-pointer hover:bg-base-200 active:bg-base-300">
-                                    {{ date|date:"D, M d" }}
+                                    {% include "core/meetings/_availability_day_label.html" %}
                                 </button>
                             {% else %}
-                                {{ date|date:"D, M d" }}
+                                {% include "core/meetings/_availability_day_label.html" %}
                             {% endif %}
                         </th>
                     {% endfor %}
@@ -86,14 +89,18 @@
                                 {% with cell_data=date_data|get_item:time %}
                                     {% if cell_data %}
                                         {% with slot=cell_data.slot user_level=cell_data.user_level summary=cell_data.summary %}
-                                            <td class="p-0 border border-base-300 {% if user_level == 0 %}bg-white{% elif user_level == 1 %}bg-green-300{% endif %}">
+                                            <td class="p-0 border border-base-300 {% if user_level == 1 %}pg-availability-selected{% else %}pg-availability-unselected{% endif %}">
                                                 {% if is_accepting_availability %}
                                                     <button type="button"
                                                             data-datetime="{{ slot.isoformat }}"
                                                             data-level="{{ user_level }}"
+                                                            aria-label="{{ slot|date:'D, M d g:i A' }}; Available: {{ summary.available }}"
+                                                            aria-pressed="{% if user_level == 1 %}true{% else %}false{% endif %}"
+                                                            data-on:keydown="if (evt.repeat && (evt.key === 'Enter' || evt.key === ' ')) { evt.preventDefault() }"
+                                                            data-on:click="if (evt.detail === 0) { $datetimes = [el.dataset.datetime]; @post('{% url 'meeting_proposal_availability_update' book_club.id proposal.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}); $datetimes = [] }"
                                                             data-on:mousedown="$dragging = true; $datetimes = [evt.target.dataset.datetime]"
                                                             data-on:mouseenter="$datetimes = addSlotIfDragging($dragging, $datetimes, evt.target.dataset.datetime)"
-                                                            data-class="{'shadow-[inset_0_0_0_2px_rgb(96_165_250)]': $datetimes.includes('{{ slot.isoformat }}')}"
+                                                            data-class="{'pg-availability-pending': $datetimes.includes('{{ slot.isoformat }}')}"
                                                             class="flex justify-center items-center w-full h-12 text-sm font-semibold transition-all cursor-pointer hover:opacity-80">
                                                         {% if summary.available > 0 %}{{ summary.available }}{% endif %}
                                                     </button>

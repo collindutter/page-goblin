@@ -1,67 +1,66 @@
 {% extends "base.html" %}
 {% load allauth humanize %}
+{% block head_title %}Your book clubs - Page Goblin{% endblock %}
+
 {% block content %}
-    {# PWA Banners #}
-    <c-pwa-install-banner />
+    {% if ios_install_tip.show %}
+        <c-ios-install-tip :uses_more_menu="ios_install_tip.uses_more_menu" :cookie_name="ios_install_tip.cookie_name" />
+    {% endif %}
+    {% if not ios_install_tip.is_iphone_safari %}<c-pwa-install-banner />{% endif %}
     <c-pwa-notification-banner />
-    {# Your Book Clubs #}
-    <div class="flex flex-col gap-3">
-        <div class="flex justify-between items-center">
-            <h2 class="heading-section">Your Book Clubs</h2>
-            <a href="{% url 'dashboard_manage' %}"
-               class="btn btn-outline btn-sm"
-               title="Manage book club order">
-                <i class="fa-solid fa-gear fa-lg"></i>
-            </a>
-        </div>
-        <div class="flex overflow-x-auto gap-4 p-2 pt-4 md:grid md:overflow-x-visible md:grid-cols-2 md:p-0 md:pt-4 lg:gap-4 snap-x snap-mandatory md:snap-none">
+    {% if whats_new_unseen_count %}<c-whats-new-notice :count="whats_new_unseen_count" />{% endif %}
+    <header class="pg-dashboard-heading">
+        <h1 id="clubs-heading" class="heading-page">Your Book Clubs</h1>
+        {% if user_clubs|length > 1 %}<a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Manage book club order" title="Manage book club order">
+            <i class="fa-solid fa-gear" aria-hidden="true"></i>
+        </a>{% endif %}
+    </header>
+    {% if not user_clubs %}<c-dashboard-onboarding />{% endif %}
+    {% if user_clubs %}
+    <section class="pg-dashboard-section" aria-labelledby="clubs-heading">
+        <div class="pg-club-grid">
             {% for club in user_clubs %}
-                <div class="min-w-[85%] snap-center md:min-w-0 overflow-visible">
-                    {% with is_admin=club.memberships.all.0.is_admin %}
-                        <c-book-club-card :book_club="club" :is_admin="is_admin" />
+                {% with is_admin=club.memberships.all.0.is_admin %}
+                    <c-book-club-card :book_club="club" :is_admin="is_admin" />
+                {% endwith %}
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+    <div class="pg-dashboard-lower">
+        <section class="pg-dashboard-section" aria-labelledby="ranking-heading">
+            <div class="pg-section-heading"><h2 id="ranking-heading" class="heading-section">Global Personal Ranking</h2></div>
+            <c-notification-indicator :count="global_unranked_books_count" label="books waiting to be ranked">
+                <div><p class="font-medium">Rank All Your Books</p><p class="text-sm opacity-70">Build a personal ranking of books across all clubs</p></div>
+                <a href="{% url 'global_comparison' %}" class="pg-btn {% if global_unranked_books_count %}pg-btn-primary{% else %}pg-btn-outline{% endif %} pg-btn-sm"><i class="fa-solid fa-scale-balanced fa-sm" aria-hidden="true"></i> {% if global_unranked_books_count %}Compare{% else %}View ranking{% endif %}</a>
+            </c-notification-indicator>
+        </section>
+        {% if recent_activities %}
+            <section class="pg-dashboard-section" aria-labelledby="activity-heading">
+                <div class="pg-section-heading">
+                    <h2 id="activity-heading" class="heading-section">Recent Activity</h2>
+                    <a href="{% url 'global_activity_list' %}" class="pg-link pg-link-primary">See all <span aria-hidden="true">↗</span></a>
+                </div>
+                <div class="md:hidden">
+                    {% with mobile_activities=recent_activities|slice:':2' %}
+                        <c-activity-feed :activities="mobile_activities" :show_empty="False" :show_club_name="True" />
                     {% endwith %}
                 </div>
-            {% endfor %}
-            <div class="min-w-[85%] snap-center md:min-w-0">
-                <c-join-club-card />
-            </div>
-            <div class="min-w-[85%] snap-center md:min-w-0">
-                <c-create-club-card />
-            </div>
-        </div>
+                <div class="hidden md:block"><c-activity-feed :activities="recent_activities" :show_empty="False" :show_club_name="True" /></div>
+            </section>
+        {% endif %}
     </div>
-    {# Global Personal Ranking #}
-    <div class="flex flex-col gap-3">
-        <h2 class="heading-section">Global Personal Ranking</h2>
-        <c-notification-indicator :count="global_unranked_books_count">
-        <div>
-            <p class="font-medium">Rank All Your Books</p>
-            <p class="text-sm opacity-70">Build a personal ranking of books across all clubs</p>
-        </div>
-        <a href="{% url 'global_comparison' %}" class="btn btn-primary btn-sm">
-            <i class="fa-solid fa-scale-balanced fa-sm"></i>
-            Compare
-        </a>
-        </c-notification-indicator>
-    </div>
-    {# Recent Activity #}
-    {% if recent_activities %}
-        <div class="flex flex-col gap-3">
-            <div class="flex justify-between items-center">
-                <h2 class="heading-section">Recent Activity</h2>
-                <a href="{% url 'global_activity_list' %}"
-                   class="text-sm link link-primary">See all</a>
-            </div>
-            {# Mobile: show top 2 #}
-            <div class="md:hidden">
-                {% with mobile_activities=recent_activities|slice:":2" %}
-                    <c-activity-feed :activities="mobile_activities" :show_empty="False" :show_club_name="True" />
-                {% endwith %}
-            </div>
-            {# Desktop: show all #}
-            <div class="hidden md:block">
-                <c-activity-feed :activities="recent_activities" :show_empty="False" :show_club_name="True" />
-            </div>
-        </div>
+    {# Already in a club: Join and Create fold into one slim bar with a button; the full cards are for people with no club #}
+    {% if user_clubs %}
+        <details class="pg-dashboard-section group" data-join-or-start>
+            <summary class="flex flex-wrap gap-y-2 gap-x-4 justify-between items-center py-3 px-4 rounded-lg border shadow-sm cursor-pointer list-none bg-base-100 border-base-300 [&::-webkit-details-marker]:hidden">
+                <span class="font-medium">Another book club?</span>
+                <span class="pg-btn pg-btn-primary pg-btn-sm" data-join-or-start-button>
+                    <span class="group-open:hidden"><i class="fa-solid fa-plus fa-sm" aria-hidden="true"></i> Join or start a club</span>
+                    <span class="hidden group-open:inline"><i class="fa-solid fa-chevron-up fa-sm" aria-hidden="true"></i> Close</span>
+                </span>
+            </summary>
+            <div class="mt-4"><c-dashboard-onboarding /></div>
+        </details>
     {% endif %}
 {% endblock content %}
