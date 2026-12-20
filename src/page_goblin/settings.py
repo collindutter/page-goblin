@@ -69,7 +69,7 @@ env = environ.Env(
     MCP_WRITES_ENABLED=(bool, False),
     MCP_PUBLIC_REGISTRATION=(bool, True),
     MCP_ALLOWED_ORIGINS=(list, []),
-    WRAPPED_ENABLED=(bool, False),
+    WRAPPED_ENABLED=(bool, True),
 )
 
 # Read .env file
@@ -109,8 +109,9 @@ MCP_PUBLIC_URL = canonical_origin(
 )
 MCP_ALLOWED_ORIGINS = env("MCP_ALLOWED_ORIGINS")
 
-# Feature flags: off until launch. Staff and superusers can always see a flagged feature,
-# so it can be checked on production before it's turned on for everyone.
+# Feature flags. Staff and superusers can always see a flagged feature, so it can be
+# checked on production while it's off for everyone else. Wrapped launched on Dec 20,
+# 2026, so it's on by default; set WRAPPED_ENABLED=False to hide it from members again.
 WRAPPED_ENABLED = env("WRAPPED_ENABLED")
 # Each year's Wrapped opens on December 1 and closes for members after this day the next
 # January (month, day). After it closes, members can't open it and the banners go away;
