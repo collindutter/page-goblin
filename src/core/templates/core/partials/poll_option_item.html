@@ -1,27 +1,30 @@
-{# Toast container for Datastar to merge messages #}
-<div id="toast-container" class="toast toast-bottom toast-center">
+{# Full pages already provide the toast target outside their native list. #}
+{% if not embedded %}
+<div id="toast-container" class="pg-toast pg-toast-bottom pg-toast-center">
     {% for message in messages %}
         {% include "core/_toast.html" %}
     {% endfor %}
 </div>
-<li class="list-row" id="option-{{ option.id }}">
-    <div class="list-col-grow">
+{% endif %}
+<li class="pg-list-row" id="option-{{ option.id }}">
+    <div class="pg-list-col-grow">
         <div class="flex-1">
             {# Display mode - default view #}
             <div id="option-display-{{ option.id }}"
                  class=""
                  data-class="{'hidden': $editStates['{{ option.id }}']}">
                 <h3 class="break-words heading-item">{{ option.book.title }}</h3>
-                {% if option.book.author %}<p class="text-sm opacity-70">by {{ option.book.author }}</p>{% endif %}
+                {% if option.book.author %}<p class="text-sm text-muted">by {{ option.book.author }}</p>{% endif %}
                 {% if show_suggester and option.added_by_user %}
-                    <p class="text-xs opacity-60">Suggested by {{ option.added_by_user.username }}</p>
+                    <p class="text-xs pg-muted-copy">Suggested by <c-user-link :user="option.added_by_user" from_page="books" :club_id="book_club.id" /></p>
                 {% endif %}
                 {% if option.book.url %}
                     <a href="{{ option.book.url }}"
                        target="_blank"
                        rel="noopener noreferrer"
-                       class="text-sm link link-primary">View on {{ option.book.url_site_name }} →</a>
+                       class="text-sm pg-link pg-link-primary">View on {{ option.book.url_site_name }} →</a>
                 {% endif %}
+                {% include "core/partials/poll_option_note.html" %}
             </div>
             {# Edit mode - hidden by default, use data-class instead of data-show to prevent FOUC #}
             <div id="option-edit-{{ option.id }}"
@@ -34,11 +37,12 @@
                     {{ option_form.title.as_field_group }}
                     {{ option_form.author.as_field_group }}
                     {{ option_form.url.as_field_group }}
+                    {% if config.allow_suggestion_notes %}{{ option_form.note.as_field_group }}{% endif %}
                     <div class="flex justify-between">
                         <button type="button"
-                                class="btn btn-xs btn-ghost"
+                                class="pg-btn pg-btn-xs pg-btn-ghost"
                                 data-on:click="$editStates['{{ option.id }}'] = false">Cancel</button>
-                        <button type="submit" class="btn btn-xs btn-primary">Save</button>
+                        <button type="submit" class="pg-btn pg-btn-xs pg-btn-primary">Save</button>
                     </div>
                 </form>
             </div>
@@ -48,7 +52,7 @@
     <div class="flex gap-2">
         {% if not is_closed %}
             <button type="button"
-                    class="btn btn-xs btn-outline"
+                    class="pg-btn pg-btn-xs pg-btn-outline"
                     data-class="{'hidden': $editStates['{{ option.id }}']}"
                     data-on:click="$editStates['{{ option.id }}'] = true">Edit</button>
         {% endif %}
@@ -59,7 +63,7 @@
                   class="inline">
                 {% csrf_token %}
                 <button type="submit"
-                        class="btn btn-xs btn-error btn-outline"
+                        class="pg-btn pg-btn-xs pg-btn-error pg-btn-outline"
                         data-class="{'hidden': $editStates['{{ option.id }}']}">Delete</button>
             </form>
         {% endif %}

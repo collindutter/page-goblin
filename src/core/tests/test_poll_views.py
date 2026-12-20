@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from http import HTTPStatus
+from typing import TYPE_CHECKING
 
 import pytest
 from django.urls import reverse
@@ -9,11 +10,18 @@ from django.utils import timezone
 from guardian.shortcuts import assign_perm
 
 from core.models import (
+    Book,
     BookClub,
     BookClubConfiguration,
     BookClubMembership,
     BookClubPoll,
+    BookClubPollOption,
+    BookClubPollVote,
+    User,
 )
+
+if TYPE_CHECKING:
+    from django.http import HttpResponse
 
 # ============================================================================
 # Poll Management
@@ -84,6 +92,52 @@ class TestPollListView:
         url = reverse("poll_list", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
         assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+class TestPollHistoryRows:
+    """Poll history lists each closed poll as one compact row."""
+
+    def _closed_poll(self, book_club, user, title: str, *, vote: bool) -> BookClubPoll:
+        poll = BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.STANDARD,
+            poll_opens_at=timezone.now() - timedelta(days=3),
+            poll_closes_at=timezone.now() - timedelta(days=1),
+            title=title,
+        )
+        poll.status = BookClubPoll.Status.ACTIVE
+        poll.save(update_fields=["status"])
+        if vote:
+            book = Book.objects.create(title=f"{title} winner", author="Someone")
+            option = BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
+            BookClubPollVote.objects.create_vote(poll=poll, user=user, option_ranks={option.id: 1})
+        poll.status = BookClubPoll.Status.CLOSED
+        poll.save(update_fields=["status"])
+        return poll
+
+    def test_row_shows_winner_date_and_vote_mark(self, client, user, book_club):
+        """A row shows the winner, the close date and a You voted mark, and links to the poll."""
+        poll = self._closed_poll(book_club, user, "Spring pick", vote=True)
+        client.force_login(user)
+        response = client.get(reverse("poll_list", kwargs={"book_club_id": book_club.id}))
+        content = response.content.decode()
+        assert content.count('data-testid="poll-history-row"') == 1
+        assert "Spring pick winner" in content
+        assert f"Closed {timezone.localtime(poll.poll_closes_at):%b} " in content
+        assert "You voted" in content
+        detail_url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        assert f'href="{detail_url}?from=history"' in content
+        assert "View Poll" not in content
+        assert "Voting Type" not in content
+
+    def test_row_without_votes_says_no_winner(self, client, other_user, other_membership, user, book_club):
+        """A poll nobody voted in reads No winner, and members who didn't vote see no mark."""
+        self._closed_poll(book_club, user, "Quiet pick", vote=False)
+        client.force_login(other_user)
+        content = client.get(reverse("poll_list", kwargs={"book_club_id": book_club.id})).content.decode()
+        assert "No winner" in content
+        assert "You voted" not in content
 
 
 @pytest.mark.smoke
@@ -549,6 +603,392 @@ class TestPollSelectSuggestersNoEligibleMembers:
         assert pick_x_poll.selected_suggestors.count() > 0
 
 
+class TestManualSuggesterSelectionScreen:
+    """The manual member selection step of a PICK_X poll (issue #541)."""
+
+    @pytest.fixture
+    def pick_x_poll(self, db, book_club, user, book_club_config, other_membership):
+        """A PICK_X poll with 2 eligible members ('user' and 'other_user') and a goal of 3."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        book_club_config.poll_suggestor_x = 3
+        book_club_config.save()
+        return BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=1),
+            title="Manual Pick Poll",
+        )
+
+    @staticmethod
+    def _set_manual_state(client, poll, selected_ids) -> None:
+        session = client.session
+        session[f"poll_{poll.id}_selection_mode"] = "manual"
+        session[f"poll_{poll.id}_selected_suggesters"] = [str(i) for i in selected_ids]
+        session.save()
+
+    @staticmethod
+    def _url(book_club, poll) -> str:
+        return reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+
+    @staticmethod
+    def _checkbox_attrs(html) -> list[str]:
+        """Return each checkbox's attributes, without its Datastar expression."""
+        return [chunk.split("data-on:change")[0] for chunk in html.split('type="checkbox"')[1:]]
+
+    def _manual_html(self, client, book_club, poll) -> str:
+        content = client.get(self._url(book_club, poll)).content.decode()
+        start = content.index('id="manual-interface"')
+        end = content.index("</form>", start)
+        return content[start:end]
+
+    def test_shortage_shows_one_notice_with_books_per_member(self, client, user, other_user, book_club, pick_x_poll):
+        """One notice covers both the shortage and how many books each member suggests."""
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [user.id, other_user.id])
+
+        html = self._manual_html(client, book_club, pick_x_poll)
+
+        assert html.count('class="pg-alert') == 1
+        assert "Only 2 members can suggest for a goal of 3 books." in html
+        assert "Each selected member will suggest 2 books." in html
+        assert "Not enough members for goal" not in html
+        assert "Manual Member Selection" not in html
+
+    def test_selected_list_is_labeled_and_panels_use_v4_opacity(self, client, user, other_user, book_club, pick_x_poll):
+        """The list shows a visible count label and no Tailwind v3 opacity classes."""
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [user.id, other_user.id])
+
+        html = self._manual_html(client, book_club, pick_x_poll)
+
+        assert "(2 of 2 selected)" in html
+        assert "bg-opacity-" not in html
+        assert "border-opacity-" not in html
+        assert "bg-success/10" in html
+
+    def test_single_list_with_checkboxes_and_no_empty_available_box(
+        self, client, user, other_user, book_club, pick_x_poll
+    ):
+        """Members appear once each, as checkboxes, with no per-row move buttons or empty column."""
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [user.id, other_user.id])
+
+        html = self._manual_html(client, book_club, pick_x_poll)
+
+        boxes = self._checkbox_attrs(html)
+        assert len(boxes) == 2
+        assert all("checked" in attrs for attrs in boxes)
+        assert "Available Members" not in html
+        assert "Select →" not in html
+        assert "← Remove" not in html
+
+    def test_helper_text_and_button_agree_on_zero(self, client, user, book_club, pick_x_poll):
+        """With nobody picked, the text asks for at least one and Confirm is disabled."""
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [])
+
+        html = self._manual_html(client, book_club, pick_x_poll)
+
+        assert "Tick 1 to 2 members" in html
+        assert "Select 0 to" not in html
+        confirm = html[html.index('type="submit"') : html.index("Confirm Selection")]
+        assert "disabled" in confirm
+
+    def test_cannot_change_warning_sits_by_confirm(self, client, user, book_club, pick_x_poll):
+        """The one-time warning appears right before the Confirm button."""
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [user.id])
+
+        html = self._manual_html(client, book_club, pick_x_poll)
+
+        warning = html.index("You can't change who suggests after you confirm.")
+        assert warning < html.index("Confirm Selection")
+        assert 'class="pg-alert' not in html[warning:]
+
+    def test_unpicked_members_are_disabled_at_the_limit(
+        self, client, user, other_user, book_club, book_club_config, pick_x_poll
+    ):
+        """Once the limit is reached, the remaining checkboxes are disabled."""
+        book_club_config.poll_suggestor_x = 1
+        book_club_config.save()
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [user.id])
+
+        html = self._manual_html(client, book_club, pick_x_poll)
+
+        assert 'class="pg-alert' not in html
+        assert "Tick the member who will suggest books." in html
+        rows = html.split('type="checkbox"')[1:]
+        assert len(rows) == 2
+        picked = next(r for r in rows if f">{user.username}<" in r).split("data-on:change")[0]
+        unpicked = next(r for r in rows if f">{other_user.username}<" in r).split("data-on:change")[0]
+        assert "checked" in picked
+        assert "disabled" not in picked
+        assert "disabled" in unpicked
+        assert "checked" not in unpicked
+
+    def test_post_manual_with_nobody_picked_is_rejected(self, client, user, book_club, pick_x_poll):
+        """Confirming a manual selection with zero members does nothing and returns to the screen."""
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [])
+
+        response = client.post(self._url(book_club, pick_x_poll), data={"confirm_selection": True})
+
+        assert response.status_code == HTTPStatus.FOUND
+        assert response.url == self._url(book_club, pick_x_poll)
+        pick_x_poll.refresh_from_db()
+        assert pick_x_poll.selected_suggestors.count() == 0
+
+    def test_post_manual_with_members_picked_selects_them(self, client, user, other_user, book_club, pick_x_poll):
+        """Confirming a manual selection stores the picked members."""
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [other_user.id])
+
+        response = client.post(self._url(book_club, pick_x_poll), data={"confirm_selection": True})
+
+        assert response.status_code == HTTPStatus.FOUND
+        pick_x_poll.refresh_from_db()
+        assert list(pick_x_poll.selected_suggestors.all()) == [other_user]
+
+    def test_toggle_response_keeps_wheel_script_valid(self, client, user, other_user, book_club, pick_x_poll):
+        """The patched page still has the members list, so the wheel script parses."""
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [])
+        url = reverse(
+            "poll_suggester_toggle",
+            kwargs={"book_club_id": book_club.id, "poll_id": pick_x_poll.id, "user_id": str(other_user.id)},
+        )
+
+        response = client.patch(url, data='{"selected": true}', content_type="application/json")
+
+        content = response.content.decode()
+        assert "members: ," not in content
+        assert f'"username": "{other_user.username}"' in content
+        assert "(1 of 2 selected)" in content
+
+    @staticmethod
+    def _selection_method_html(content) -> str:
+        start = content.index("Selection Method")
+        end = content.index('id="random-interface"', start)
+        return content[start:end]
+
+    @pytest.mark.parametrize("mode", ["random", "manual"])
+    def test_selection_methods_explain_what_they_do(self, client, user, book_club, pick_x_poll, mode):
+        """Each selection method has one line saying what it does, in either mode (issue #451)."""
+        client.force_login(user)
+        self._set_manual_state(client, pick_x_poll, [])
+        session = client.session
+        session[f"poll_{pick_x_poll.id}_selection_mode"] = mode
+        session.save()
+
+        html = self._selection_method_html(client.get(self._url(book_club, pick_x_poll)).content.decode())
+
+        assert html.count('class="pg-field-help"') == 2
+        assert "Let chance decide who suggests, by spinning a wheel or with one click." in html
+        assert "You pick exactly who suggests from the member list." in html
+
+    def test_toggle_response_keeps_selection_method_lines(self, client, user, book_club, pick_x_poll):
+        """Switching modes re-renders the page with both lines still there."""
+        client.force_login(user)
+        url = reverse("poll_toggle_selection_mode", kwargs={"book_club_id": book_club.id, "poll_id": pick_x_poll.id})
+
+        response = client.patch(url, data='{"mode": "manual"}', content_type="application/json")
+
+        html = self._selection_method_html(response.content.decode())
+        assert "Let chance decide who suggests" in html
+        assert "You pick exactly who suggests" in html
+
+
+class TestWheelDrawUntick:
+    """Taking members out of the random draw before spinning the wheel (issue #440)."""
+
+    @pytest.fixture
+    def pick_x_poll(self, db, book_club, user, book_club_config, other_membership):
+        """A PICK_X poll with 2 eligible members ('user' and 'other_user') and a goal of 1."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        book_club_config.poll_suggestor_x = 1
+        book_club_config.save()
+        return BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=1),
+            title="Wheel Poll",
+        )
+
+    @staticmethod
+    def _page_url(book_club, poll) -> str:
+        return reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+
+    @staticmethod
+    def _toggle(client, book_club, poll, member, *, included) -> HttpResponse:
+        url = reverse(
+            "poll_draw_toggle",
+            kwargs={"book_club_id": book_club.id, "poll_id": poll.id, "user_id": str(member.id)},
+        )
+        body = '{"included": true}' if included else '{"included": false}'
+        return client.patch(url, data=body, content_type="application/json")
+
+    @staticmethod
+    def _draw_html(content) -> str:
+        start = content.index('id="random-interface"')
+        end = content.index('id="manual-interface"', start)
+        return content[start:end]
+
+    @staticmethod
+    def _checkbox_for(html, member) -> str:
+        start = html.index(f'data-member-id="{member.id}"')
+        return html[html.rindex("<input", 0, start) : html.index("/>", start)]
+
+    def test_everyone_starts_in_the_draw(self, client, user, other_user, book_club, pick_x_poll):
+        """Every eligible member starts ticked."""
+        client.force_login(user)
+
+        html = self._draw_html(client.get(self._page_url(book_club, pick_x_poll)).content.decode())
+
+        assert "2 of 2 in the draw." in html
+        assert " checked" in self._checkbox_for(html, user)
+        assert " checked" in self._checkbox_for(html, other_user)
+
+    def test_untick_takes_member_off_the_wheel(self, client, user, other_user, book_club, pick_x_poll):
+        """Unticking a member leaves them unticked and off the wheel's list."""
+        client.force_login(user)
+
+        response = self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+
+        content = response.content.decode()
+        html = self._draw_html(content)
+        assert response.status_code == HTTPStatus.OK
+        assert "1 of 2 in the draw." in html
+        assert " checked" not in self._checkbox_for(html, other_user)
+        assert f'"username": "{other_user.username}"' not in content
+        assert f'"username": "{user.username}"' in content
+        assert client.session[f"poll_{pick_x_poll.id}_excluded_from_draw"] == [str(other_user.id)]
+
+    def test_tick_again_puts_member_back(self, client, user, other_user, book_club, pick_x_poll):
+        """Ticking a member again puts them back in the draw."""
+        client.force_login(user)
+        self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+
+        response = self._toggle(client, book_club, pick_x_poll, other_user, included=True)
+
+        assert "2 of 2 in the draw." in self._draw_html(response.content.decode())
+        assert client.session[f"poll_{pick_x_poll.id}_excluded_from_draw"] == []
+
+    def test_random_pick_leaves_out_unticked_members(self, client, user, other_user, book_club, pick_x_poll):
+        """The one-click random pick draws only from ticked members, then clears the draw."""
+        client.force_login(user)
+        self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+
+        response = client.post(self._page_url(book_club, pick_x_poll), data={"confirm_selection": True})
+
+        assert response.status_code == HTTPStatus.FOUND
+        pick_x_poll.refresh_from_db()
+        assert list(pick_x_poll.selected_suggestors.all()) == [user]
+        assert f"poll_{pick_x_poll.id}_excluded_from_draw" not in client.session
+
+    def test_random_pick_with_nobody_in_the_draw_is_refused(self, client, user, other_user, book_club, pick_x_poll):
+        """With everyone unticked, the buttons are off and a pick is refused."""
+        client.force_login(user)
+        self._toggle(client, book_club, pick_x_poll, user, included=False)
+        response = self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+        html = self._draw_html(response.content.decode())
+        assert "Tick at least one member to put in the draw." in html
+        assert html.count("disabled") == 2
+
+        response = client.post(self._page_url(book_club, pick_x_poll), data={"confirm_selection": True})
+
+        assert response.status_code == HTTPStatus.FOUND
+        assert response.url == self._page_url(book_club, pick_x_poll)
+        pick_x_poll.refresh_from_db()
+        assert pick_x_poll.selected_suggestors.count() == 0
+
+    def test_unticking_below_goal_shows_shortage(
+        self, client, user, other_user, book_club, book_club_config, pick_x_poll
+    ):
+        """When unticking leaves fewer members than the goal, the draw says so."""
+        book_club_config.poll_suggestor_x = 2
+        book_club_config.save()
+        client.force_login(user)
+
+        response = self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+
+        html = self._draw_html(response.content.decode())
+        assert "Only 1 member available." in html
+        assert "each can suggest 2 books" in html
+        # One notice only: the shortage warning, with no second box repeating it (issue #634)
+        assert html.count('class="pg-alert') == 1
+        assert "will be picked at random" not in html
+        assert "You can't change who suggests once they're picked." in html
+
+    def test_draw_summary_is_a_plain_line_by_the_buttons(self, client, user, book_club, pick_x_poll):
+        """Without a shortage, the draw shows no alert box, just plain lines next to Spin the Wheel (issue #678)."""
+        client.force_login(user)
+
+        html = self._draw_html(client.get(self._page_url(book_club, pick_x_poll)).content.decode())
+
+        assert 'class="pg-alert' not in html
+        assert "will be randomly selected" not in html
+        summary = html[html.index('id="draw-summary"') : html.index('id="open-wheel-btn"')]
+        assert "1 member will be picked at random, each adding 1 book." in summary
+        assert "You can't change who suggests once they're picked." in summary
+
+    def test_no_draw_summary_with_nobody_in_the_draw(self, client, user, other_user, book_club, pick_x_poll):
+        """With everyone unticked, only the 'tick at least one' warning shows."""
+        client.force_login(user)
+        self._toggle(client, book_club, pick_x_poll, user, included=False)
+
+        response = self._toggle(client, book_club, pick_x_poll, other_user, included=False)
+
+        html = self._draw_html(response.content.decode())
+        assert 'id="draw-summary"' not in html
+        assert html.count('class="pg-alert') == 1
+
+    def test_non_eligible_member_is_refused(self, client, user, book_club, pick_x_poll):
+        """A member who isn't eligible can't be put in or taken out of the draw."""
+        stranger = User.objects.create_user(username="stranger", email="stranger@example.com", password="x")
+        client.force_login(user)
+
+        self._toggle(client, book_club, pick_x_poll, stranger, included=False)
+
+        assert f"poll_{pick_x_poll.id}_excluded_from_draw" not in client.session
+
+    def test_non_admin_cannot_change_the_draw(self, client, user, other_user, book_club, pick_x_poll):
+        """Only club admins and managers can change who is in the draw (others get a 404, like the other toggles)."""
+        client.force_login(other_user)
+
+        response = self._toggle(client, book_club, pick_x_poll, user, included=False)
+
+        assert response.status_code == HTTPStatus.NOT_FOUND
+        assert f"poll_{pick_x_poll.id}_excluded_from_draw" not in client.session
+
+
+@pytest.mark.django_db
+def test_select_random_suggesters_skips_excluded_members(
+    user, other_user, book_club, book_club_config, other_membership
+):
+    """select_random_suggesters never picks a member passed in exclude_ids."""
+    book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+    book_club_config.poll_suggestor_x = 2
+    book_club_config.save()
+    poll = BookClubPoll.objects.create_poll(
+        book_club=book_club,
+        owned_by_user=user,
+        voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+        poll_opens_at=timezone.now() + timedelta(hours=1),
+        poll_closes_at=timezone.now() + timedelta(days=1),
+        title="Exclusion Poll",
+    )
+    poll = BookClubPoll.objects.get(id=poll.id)
+
+    selected = poll.select_random_suggesters(selected_by=user, exclude_ids=[str(other_user.id)])
+
+    assert selected == [user]
+
+
 @pytest.mark.smoke
 class TestPollCloseEarlyView:
     """Tests for poll_close_early_view."""
@@ -688,7 +1128,9 @@ class TestPollCreateViewEligibilityContext:
 
         assert response.status_code == HTTPStatus.OK
         content = response.content.decode()
-        assert "Only admins and managers can add book options to this poll" in content
+        note = content[content.index('id="suggester-note"') :]
+        assert note.index("Only admins and managers can add book options to this poll") < note.index("</p>")
+        assert "pg-alert-info" not in content[: content.index('id="poll-form"')]
 
     def test_template_shows_rotation_criteria(self, client, user, book_club, book_club_config):
         """Test that rotation criteria is shown when enabled."""
@@ -718,3 +1160,131 @@ class TestPollCreateViewEligibilityContext:
         # Should show "2 eligible members" (user and other_membership.user)
         assert "2 eligible members" in content
         assert other_membership.user.username in content
+
+
+class TestSelectSuggestersEligibilityBox:
+    """Eligibility rules show as plain text, and nothing shows when every member is eligible (issue #678)."""
+
+    @pytest.fixture
+    def pick_x_poll(self, db, book_club, user, book_club_config, other_membership):
+        """A PICK_X poll on a club with no eligibility rules."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        book_club_config.poll_suggestor_x = 1
+        book_club_config.rotation_enabled = False
+        book_club_config.restrict_suggesting_bad_standing = False
+        book_club_config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.FREE
+        book_club_config.save()
+        return BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(hours=1),
+            poll_closes_at=timezone.now() + timedelta(days=1),
+            title="Eligibility Poll",
+        )
+
+    @staticmethod
+    def _top_html(client, book_club, poll) -> str:
+        """Everything between the page header and the poll details."""
+        url = reverse("poll_select_suggesters", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        content = client.get(url).content.decode()
+        return content[content.index('id="main-content"') : content.index("Book Poll Details")]
+
+    def test_no_rules_shows_nothing(self, client, user, book_club, pick_x_poll):
+        """With no rules set, there is no eligibility box or line at all."""
+        client.force_login(user)
+        top = self._top_html(client, book_club, pick_x_poll)
+        assert "Eligibility Criteria" not in top
+        assert "Every member of the club is eligible." not in top
+        assert 'id="eligibility-rules"' not in top
+        assert "pg-alert" not in top
+
+    def test_rules_are_listed_as_plain_text(self, client, user, book_club, book_club_config, pick_x_poll):
+        """Each rule the club has set shows as its own line, outside any alert box."""
+        book_club_config.rotation_enabled = True
+        book_club_config.restrict_suggesting_bad_standing = True
+        book_club_config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
+        book_club_config.save()
+        client.force_login(user)
+        top = self._top_html(client, book_club, pick_x_poll)
+        assert "pg-alert" not in top
+        rules = top[top.index('id="eligibility-rules"') :]
+        assert "Members must meet all of these to be eligible:" in rules
+        assert "<li>Currently in rotation</li>" in rules
+        assert "<li>Not in bad standing</li>" in rules
+        assert "<li>Must have rated the current book</li>" in rules
+
+    def test_suggester_eligibility_rules(self, book_club_config):
+        """The model lists only the rules that are switched on."""
+        book_club_config.rotation_enabled = False
+        book_club_config.restrict_suggesting_bad_standing = True
+        book_club_config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.FREE
+        assert book_club_config.suggester_eligibility_rules() == ["Not in bad standing"]
+        book_club_config.restrict_suggesting_bad_standing = False
+        assert book_club_config.suggester_eligibility_rules() == []
+
+
+class TestSuggestionPhaseNotes:
+    """Normal suggestion-phase states read as plain lines; real problems stay as warnings (issue #678)."""
+
+    @pytest.fixture
+    def suggesting_poll(self, db, book_club, user, other_membership):
+        """A poll still taking suggestions."""
+        return BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(days=1),
+            poll_closes_at=timezone.now() + timedelta(days=2),
+            title="Suggesting Poll",
+        )
+
+    @staticmethod
+    def _page(client, book_club, poll) -> str:
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        return client.get(url).content.decode()
+
+    def test_admin_controlled_member_sees_a_plain_line(
+        self, client, other_user, book_club, book_club_config, suggesting_poll
+    ):
+        """A member of a club where admins add the books gets one muted line, not a warning box."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
+        book_club_config.save()
+        client.force_login(other_user)
+
+        content = self._page(client, book_club, suggesting_poll)
+
+        note = content[content.index('id="suggester-note"') :]
+        assert 'class="text-sm text-muted"' in note[: note.index(">")]
+        assert note.index("Admins and managers add the books for this poll.") < note.index("</p>")
+        assert "You cannot suggest books for this book poll" not in content
+        assert "pg-alert-warning" not in content
+
+    def test_admin_controlled_admin_sees_no_note(self, client, user, book_club, book_club_config, suggesting_poll):
+        """Admins can add books, so they get the form and no note."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
+        book_club_config.save()
+        client.force_login(user)
+
+        content = self._page(client, book_club, suggesting_poll)
+
+        assert 'id="suggester-note"' not in content
+        assert "You cannot suggest books for this book poll" not in content
+
+    def test_bad_standing_still_shows_a_warning(
+        self, client, other_user, other_membership, book_club, book_club_config, suggesting_poll
+    ):
+        """Being blocked for bad standing is a real problem and keeps its warning box."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.restrict_suggesting_bad_standing = True
+        book_club_config.save()
+        other_membership.status = BookClubMembership.Status.BAD
+        other_membership.save()
+        client.force_login(other_user)
+
+        content = self._page(client, book_club, suggesting_poll)
+
+        warning = content[content.index("You cannot suggest books for this book poll") :]
+        assert "You are in bad standing and cannot suggest books." in warning
+        assert 'id="suggester-note"' not in content
+        assert "pg-alert-warning" in content

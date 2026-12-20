@@ -28,7 +28,13 @@ from core.views.book_clubs import (
     book_club_detail_view,
     book_club_members_view,
     book_club_stats_view,
+    book_club_wrapped_redirect_view,
+    book_club_wrapped_share_view,
+    book_club_wrapped_view,
     book_detail_view,
+    book_note_view,
+    book_recommendation_view,
+    book_recommendations_view,
     current_book_progress_view,
     delete_book_club_view,
     demote_to_member_view,
@@ -43,7 +49,6 @@ from core.views.book_clubs import (
     rotation_membership_update_view,
     rotation_remove_member_view,
     rotation_reset_view,
-    update_current_book_status_view,
     update_member_status_view,
 )
 from core.views.comparisons import (
@@ -53,6 +58,7 @@ from core.views.comparisons import (
     start_comparison_session_view,
     user_ranking_view,
 )
+from core.views.connected_mcp_clients import connected_mcp_clients_view, revoke_mcp_client_view
 from core.views.global_comparisons import (
     cancel_global_comparison_session_view,
     global_comparison_view,
@@ -70,13 +76,16 @@ from core.views.home import (
     pet_goblin_view,
     profile_view,
     public_profile_view,
+    rating_scale_settings_view,
     user_ratings_view,
 )
 from core.views.meetings import (
     meeting_create_view,
     meeting_detail_view,
+    meeting_edit_view,
     meeting_ics_download_view,
     meeting_list_view,
+    meeting_place_rating_view,
     meeting_proposal_availability_update_view,
     meeting_proposal_create_view,
     meeting_proposal_detail_view,
@@ -84,6 +93,7 @@ from core.views.meetings import (
     meeting_proposal_list_view,
     meeting_proposal_manage_view,
     meeting_proposal_updates_stream,
+    meeting_rsvp_view,
 )
 from core.views.polls import (
     add_poll_option_view,
@@ -93,6 +103,7 @@ from core.views.polls import (
     poll_close_early_view,
     poll_create_view,
     poll_detail_view,
+    poll_draw_toggle_view,
     poll_finalize_view,
     poll_list_view,
     poll_manage_view,
@@ -104,6 +115,7 @@ from core.views.polls import (
     poll_vote_edit_view,
     poll_vote_view,
 )
+from core.views.whats_new import whats_new_view
 
 urlpatterns = [
     path("", index_view, name="index"),
@@ -113,28 +125,45 @@ urlpatterns = [
     path("dashboard/reset-order/", dashboard_reset_order_view, name="dashboard_reset_order"),
     path("accounts/profile/", profile_view, name="account_profile"),
     path("accounts/notifications/", notification_settings_view, name="account_notifications"),
+    path("accounts/rating-scale/", rating_scale_settings_view, name="account_rating_scale"),
+    path("accounts/mcp-clients/", connected_mcp_clients_view, name="account_mcp_clients"),
+    path("accounts/mcp-clients/<str:client_id>/", revoke_mcp_client_view, name="account_revoke_mcp_client"),
     path("my-ratings/", user_ratings_view, name="user_ratings"),
     path("pet-goblin/", pet_goblin_view, name="pet_goblin"),
     path("activities/", global_activity_list_view, name="global_activity_list"),
     path("u/<str:username>/", public_profile_view, name="public_profile"),
     path("feedback/", feedback_view, name="feedback"),
+    path("whats-new/", whats_new_view, name="whats_new"),
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),
     path("book-clubs/join/", join_book_club_view, name="book_club_join"),
     path("book-clubs/join/<str:shortcode>/", join_book_club_link_view, name="book_club_join_link"),
     path("book-clubs/<uuid:book_club_id>/", book_club_detail_view, name="book_club_detail"),
     path("book-clubs/<uuid:book_club_id>/stats/", book_club_stats_view, name="book_club_stats"),
+    path("book-clubs/<uuid:book_club_id>/wrapped/", book_club_wrapped_redirect_view, name="book_club_wrapped_current"),
+    path("book-clubs/<uuid:book_club_id>/wrapped/<int:year>/", book_club_wrapped_view, name="book_club_wrapped"),
+    path(
+        "book-clubs/<uuid:book_club_id>/wrapped/<int:year>/share/<slug:kind>.png",
+        book_club_wrapped_share_view,
+        name="book_club_wrapped_share",
+    ),
     path("book-clubs/<uuid:book_club_id>/activities/", activity_list_view, name="activity_list"),
     path("book-clubs/<uuid:book_club_id>/members/", book_club_members_view, name="book_club_members"),
     path("book-clubs/<uuid:book_club_id>/books/", book_club_books_list_view, name="book_club_books_list"),
     path("book-clubs/<uuid:book_club_id>/books/add/", book_add_view, name="book_add"),
     path("book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/", book_detail_view, name="book_detail"),
+    path("book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/notes/", book_note_view, name="book_note"),
+    path(
+        "book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/recommendations/",
+        book_recommendations_view,
+        name="book_recommendations",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/books/<uuid:book_id>/recommendations/<uuid:recommendation_id>/",
+        book_recommendation_view,
+        name="book_recommendation",
+    ),
     path("book-clubs/<uuid:book_club_id>/config/", book_club_config_view, name="book_club_config"),
     path("book-clubs/<uuid:book_club_id>/delete/", delete_book_club_view, name="delete_book_club"),
-    path(
-        "book-clubs/<uuid:book_club_id>/current-book-rating/",
-        update_current_book_status_view,
-        name="current_book_rating",
-    ),
     path(
         "book-clubs/<uuid:book_club_id>/current-book-progress/",
         current_book_progress_view,
@@ -179,6 +208,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/suggesters/<str:user_id>/",
         poll_suggester_toggle_view,
         name="poll_suggester_toggle",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/draw/<str:user_id>/",
+        poll_draw_toggle_view,
+        name="poll_draw_toggle",
     ),
     path("book-clubs/<uuid:book_club_id>/polls/<uuid:poll_id>/options/", add_poll_option_view, name="add_poll_option"),
     path(
@@ -272,6 +306,21 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/",
         meeting_detail_view,
         name="meeting_detail",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/edit/",
+        meeting_edit_view,
+        name="meeting_edit",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/place-rating/",
+        meeting_place_rating_view,
+        name="meeting_place_rating",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/rsvp/",
+        meeting_rsvp_view,
+        name="meeting_rsvp",
     ),
     # Meeting proposals
     path(

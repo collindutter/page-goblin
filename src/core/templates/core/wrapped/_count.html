@@ -1,0 +1,1 @@
+{% load humanize %}{# The real number, in the page from the first frame (it never counts up from 0). --chars lets CSS shrink long numbers to fit on one line. #}{% with text=value|intcomma %}<span class="pg-wr-num" style="--chars: {{ text|length }}">{{ text }}</span>{% endwith %}
