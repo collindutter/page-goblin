@@ -11,6 +11,11 @@
 @import "./components/club-cycle.css";
 @import "./components/datepicker.css";
 @import "./components/wrapped.css";
+@import "./components/wrapped-persona.css";
+@import "./components/wrapped-hot-take.css";
+@import "./components/wrapped-rivalry.css";
+@import "./components/wrapped-kingmaker.css";
+@import "./components/wrapped-club-personality.css";
 
 @source "../**/*.html";
 @source "../**/*.py";

@@ -307,8 +307,16 @@ class ClubWrapped:
     first_to_rate_most: int = 0
     viewer: User | None = None
     names: dict = field(default_factory=dict)
+    member_ids: set = field(default_factory=set)
 
     # --- names -----------------------------------------------------------------
+
+    def is_current_member(self, user: User) -> bool:
+        """True when ``user`` still belongs to the club.
+
+        Members who left keep counting in every average, but Wrapped doesn't name them as a winner.
+        """
+        return not self.member_ids or user.pk in self.member_ids
 
     def name_for(self, user: User) -> str:
         """What to call a member: first name, full name when two share one, else username."""
@@ -583,6 +591,33 @@ class ClubWrapped:
         """True when there's anything for the "club life" slide."""
         return bool(self.meetings_held or self.stickers_earned or self.longest_read)
 
+    # --- slides added Dec 20 (each one's logic lives in its own module) --------
+
+    @property
+    def persona(self) -> object | None:
+        """The viewer's reader persona, for the "your reader persona" slide and share picture."""
+        return None
+
+    @property
+    def hot_take(self) -> object | None:
+        """The rating that stood furthest from everyone else's, for the "hot take" slide."""
+        return None
+
+    @property
+    def rivalry(self) -> object | None:
+        """The two members who rated furthest apart, for the "rivalry of the year" slide."""
+        return None
+
+    @property
+    def kingmaker(self) -> object | None:
+        """Whose first choice won the most polls, for the "kingmaker" slide."""
+        return None
+
+    @property
+    def club_personality(self) -> object | None:
+        """The club's personality, for the closing "club personality" slide."""
+        return None
+
     @property
     def slides(self) -> list[str]:
         """The slides to show, in order. Slides without data are left out."""
@@ -595,10 +630,15 @@ class ClubWrapped:
             ("favorite", self.favorite_book is not None),
             ("least_favorite", self.least_favorite_book is not None),
             ("divisive", self.most_divisive_book is not None),
+            ("hot_take", self.hot_take is not None),
             ("critics", bool(self.critics)),
+            ("rivalry", self.rivalry is not None),
+            ("persona", self.persona is not None),
             ("you", self.you is not None),
             ("suggesters", self.best_suggester is not None),
+            ("kingmaker", self.kingmaker is not None),
             ("club_life", self.club_life),
+            ("club_personality", self.club_personality is not None),
             ("outro", True),
         ]
         return [name for name, show in wanted if show]
@@ -1059,7 +1099,9 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
     wrapped.you = _build_you(viewer, wrapped.books, wrapped.readers, wrapped.critics, first_to_rate)
 
     # Names: current members plus anyone who rated or suggested, so a shared first name is spotted.
-    people = [*User.objects.filter(memberships__book_club=book_club), *members.values()]
+    current_members = list(User.objects.filter(memberships__book_club=book_club))
+    wrapped.member_ids = {u.pk for u in current_members}
+    people = [*current_members, *members.values()]
     people += [b.suggested_by for b in wrapped.books if b.suggested_by is not None]
     people += wrapped.first_to_rate_leaders
     if viewer is not None:
