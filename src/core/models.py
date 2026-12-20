@@ -38,7 +38,7 @@ from core.poll_management import PollManagementMixin
 from core.recommendation_management import RecommendationManagementMixin
 from core.services.club_activity import recent_member_activity
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
-from core.services.wrapped import ClubWrapped, build_club_wrapped
+from core.services.wrapped import ClubWrapped, build_club_wrapped, year_window
 from core.stickers import FIRST_RATING, STICKER_CHOICES, STREAK_TIERS, StickerDefinition, get_sticker, streak_slug
 from core.utils import render_markdown
 from core.whats_new import Release, releases_since, version_key
@@ -1765,8 +1765,11 @@ class BookClub(TimestampedModel):
         return build_club_wrapped(self, year, viewer)
 
     def has_wrapped(self, year: int) -> bool:
-        """Return True when the club finished at least one book in ``year``."""
-        return self.current_book_history.filter(closed_at__isnull=False, closed_at__year=year).exists()
+        """Return True when the club finished at least one book in ``year`` (in the club's time zone)."""
+        start, end = year_window(self, year)
+        return self.current_book_history.filter(
+            closed_at__isnull=False, closed_at__gte=start, closed_at__lt=end
+        ).exists()
 
     def get_user_ranking_by_suggester(self, user: User) -> dict:
         """Build the viewer's personal ranking of completed books, grouped by suggester.
