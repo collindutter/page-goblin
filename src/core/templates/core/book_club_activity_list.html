@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load humanize %}
+{% block head_title %}Club activity - Page Goblin{% endblock %}
+
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#overview" back_text="{{ book_club.name }}" title="Activity" subtitle="All activity in your book club" />
+    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#overview" back_text="{{ book_club.name }}" title="Activity" subtitle="{% if show_full_log %}Everything that happens in your club, admin changes included{% else %}What members are up to in your club{% endif %}" />
     <div id="activity-container" class="flex flex-col gap-3">{% include "core/_activity_list_partial.html" %}</div>
 {% endblock content %}

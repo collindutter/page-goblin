@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
 {% block body %}
-    <div class="h-full hero">
-        <div class="text-center hero-content">
+    <div class="h-full pg-hero">
+        <div class="text-center pg-hero-content">
             <div class="max-w-md">
                 {% if not user.is_authenticated %}
                     <div class="flex gap-2 justify-center items-center mx-auto">
@@ -18,9 +18,9 @@
                     Oi! This page got snatched by a rival goblin gang. Or maybe it never existed. Either way, nothing to loot here!
                 </p>
                 {% if user.is_authenticated %}
-                    <a href="{% url 'index' %}" class="btn btn-primary">Back to the Hoard</a>
+                    <a href="{% url 'index' %}" class="pg-btn pg-btn-primary">Back to the Hoard</a>
                 {% else %}
-                    <a href="{% url 'index' %}" class="btn btn-primary">Scurry Home</a>
+                    <a href="{% url 'index' %}" class="pg-btn pg-btn-primary">Scurry Home</a>
                 {% endif %}
             </div>
         </div>

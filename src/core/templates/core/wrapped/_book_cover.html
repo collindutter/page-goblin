@@ -1,0 +1,9 @@
+{# A real cover when Open Library has one, otherwise a made-up cover with the title on it #}
+{% if book.cover_id %}
+    <img src="{{ book.cover_url_medium }}" alt="" class="pg-wr-cover" width="128" height="192" />
+{% else %}
+    <div class="pg-wr-cover pg-wr-cover-made" aria-hidden="true">
+        <span class="pg-wr-cover-title">{{ book.title }}</span>
+        <span class="pg-wr-cover-author">{{ book.author }}</span>
+    </div>
+{% endif %}

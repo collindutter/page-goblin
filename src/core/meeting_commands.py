@@ -17,6 +17,7 @@ Operation = Literal[
     "delete_proposal",
     "set_availability",
     "finalize_proposal",
+    "set_rsvp",
 ]
 _MEETING_FIELDS = {"book_id", "meeting_at", "meeting_location", "timezone"}
 _PROPOSAL_FIELDS = {"title", "description", "selected_dates", "time_start", "time_end", "closes_at", "timezone"}
@@ -29,6 +30,7 @@ COMMAND_FIELDS: dict[str, set[str]] = {
     "delete_proposal": {"proposal_id"},
     "set_availability": {"proposal_id", "slots", "availability_level"},
     "finalize_proposal": _MEETING_FIELDS | {"proposal_id"},
+    "set_rsvp": {"meeting_id", "rsvp"},
 }
 _OPTIONAL = {"description", "meeting_location"}
 
@@ -38,7 +40,8 @@ class MeetingCommand(BaseModel):
 
     Proposal dates use their persisted explicit IANA zone. Scheduling instants carry
     that zone's actual local offset, including DST. Availability updates only the
-    actor's listed slots, leaving other responses unchanged.
+    actor's listed slots, leaving other responses unchanged. RSVPs set only the actor's
+    own answer for an upcoming meeting.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
@@ -66,6 +69,9 @@ class MeetingCommand(BaseModel):
     )
     availability_level: Literal[0, 1] | None = Field(
         default=None, description="0 unavailable; 1 available, for actor only."
+    )
+    rsvp: Literal["going", "maybe", "not_going"] | None = Field(
+        default=None, description="Your own answer for an upcoming meeting; replaces any earlier answer."
     )
 
     @model_validator(mode="after")
