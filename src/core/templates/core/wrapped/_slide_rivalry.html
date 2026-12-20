@@ -1,0 +1,37 @@
+{% load wrapped_tags %}
+{% with rv=wrapped.rivalry %}
+<section class="pg-wrapped-slide pg-wrapped-theme-coral pg-wr-rivalry" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
+    <div class="pg-wr-rv-slash" aria-hidden="true"></div>
+    <div class="pg-wrapped-slide-inner pg-wr-center">
+        <div class="pg-wr-col">
+        <p class="pg-wr-kicker pg-wr-reveal">Rivalry of the year</p>
+        <h2 class="pg-wr-rv-fight">
+            <span class="pg-wr-rv-fighter is-left" style="--d: 1"><span class="pg-wr-rv-tag" aria-hidden="true">P1</span>{% with name=rv.left|wr_name:wrapped %}<span class="pg-wr-rv-name{% if not rv.left_is_viewer and name|length > 11 %} is-long{% endif %}">{% if rv.left_is_viewer %}You{% else %}{{ name }}{% endif %}</span>{% endwith %}</span>
+            <span class="pg-wr-rv-vs pg-wr-slam" style="--d: 4"><span aria-hidden="true">VS</span><span class="sr-only">versus</span></span>
+            <span class="pg-wr-rv-fighter is-right" style="--d: 2"><span class="pg-wr-rv-tag" aria-hidden="true">P2</span>{% with name=rv.right|wr_name:wrapped %}<span class="pg-wr-rv-name{% if not rv.right_is_viewer and name|length > 11 %} is-long{% endif %}">{% if rv.right_is_viewer %}You{% else %}{{ name }}{% endif %}</span>{% endwith %}</span>
+        </h2>
+        <p class="pg-wr-rv-gap pg-wr-slam" style="--d: 6">{{ rv.average_gap|floatformat:1 }} <span>{{ rv.unit }} apart</span></p>
+        <p class="pg-wr-body pg-wr-reveal" style="--d: 7">On average, across the {{ rv.shared_books }} books {% if rv.has_viewer %}you{% else %}they{% endif %} both rated. Book club would be boring without {% if rv.has_viewer %}you{% else %}these{% endif %} two.</p>
+        </div>
+        <div class="pg-wr-col">
+        <div class="pg-wr-rv-rounds">
+            <div class="pg-wr-rv-round pg-wr-reveal" style="--d: 8">
+                <p class="pg-wr-callout-label"><i class="fa-solid fa-burst" aria-hidden="true"></i> Biggest clash</p>
+                <p class="pg-wr-rv-book">{{ rv.clash.book.book.title }}</p>
+                <p class="pg-wr-rv-scores"><strong class="pg-wr-rv-score"><span class="sr-only">{% if rv.left_is_viewer %}You{% else %}{{ rv.left|wr_name:wrapped }}{% endif %}: </span>{{ rv.clash.left|floatformat:1 }}</strong> vs <strong class="pg-wr-rv-score is-right"><span class="sr-only">{% if rv.right_is_viewer %}You{% else %}{{ rv.right|wr_name:wrapped }}{% endif %}: </span>{{ rv.clash.right|floatformat:1 }}</strong> <span>out of {{ wrapped.rating_max }}</span></p>
+            </div>
+            <div class="pg-wr-rv-round pg-wr-reveal" style="--d: 9">
+                {% if rv.common_ground %}
+                    <p class="pg-wr-callout-label"><i class="fa-solid fa-dove" aria-hidden="true"></i> Agreed {{ rv.agreed_phrase }}</p>
+                    <p class="pg-wr-rv-book">{{ rv.common_ground.book.book.title }}</p>
+                    <p class="pg-wr-rv-scores">{% if rv.common_ground.same %}<strong class="pg-wr-rv-score">{{ rv.common_ground.left|floatformat:1 }}</strong> each{% else %}<strong class="pg-wr-rv-score"><span class="sr-only">{% if rv.left_is_viewer %}You{% else %}{{ rv.left|wr_name:wrapped }}{% endif %}: </span>{{ rv.common_ground.left|floatformat:1 }}</strong> and <strong class="pg-wr-rv-score is-right"><span class="sr-only">{% if rv.right_is_viewer %}You{% else %}{{ rv.right|wr_name:wrapped }}{% endif %}: </span>{{ rv.common_ground.right|floatformat:1 }}</strong>{% endif %} <span>out of {{ wrapped.rating_max }}</span></p>
+                {% else %}
+                    <p class="pg-wr-callout-label"><i class="fa-solid fa-dove" aria-hidden="true"></i> Common ground</p>
+                    <p class="pg-wr-rv-never">{% if rv.has_viewer %}You{% else %}They{% endif %} never agreed. Not once.</p>
+                {% endif %}
+            </div>
+        </div>
+        </div>
+    </div>
+</section>
+{% endwith %}
