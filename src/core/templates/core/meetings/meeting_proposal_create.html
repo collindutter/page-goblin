@@ -5,6 +5,7 @@
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    {% include "core/_datetime_picker_assets.html" with flatpickr_loaded=True %}
 {% endblock extra_head %}
 
 {% block content %}
@@ -12,7 +13,7 @@
     <h2 class="heading-subsection">Meeting Proposal Details</h2>
     <form method="post"
           action="{% url 'meeting_proposal_create' book_club.id %}"
-          class="flex flex-col gap-4">
+          class="pg-task-form">
         {% csrf_token %}
         {# Basic Information #}
         <h3 class="heading-item">Basic Information</h3>
@@ -32,14 +33,15 @@
         {{ form.closes_at.as_field_group }}
         {# Non-field errors #}
         {% if form.non_field_errors %}
-            <div class="alert alert-error">
+            <div class="pg-alert pg-alert-error">
                 <i class="fa-solid fa-circle-xmark fa-xl shrink-0"></i>
                 <span>{{ form.non_field_errors.0 }}</span>
             </div>
         {% endif %}
         {# Ready Section #}
-        <div class="flex justify-end">
-            <button type="submit" class="btn btn-primary">Create Meeting Proposal</button>
+        <div class="pg-form-actions">
+            <a href="{% url 'book_club_detail' book_club.id %}#meetings" class="pg-btn pg-btn-ghost">Cancel</a>
+            <button type="submit" class="pg-btn pg-btn-primary">Create Meeting Proposal</button>
         </div>
     </form>
     <script>

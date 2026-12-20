@@ -1,0 +1,82 @@
+{% load static %}
+<div class="pg-sidebar-inner">
+    <a href="{% url 'index' %}" class="pg-sidebar-brand" aria-label="Page Goblin, dashboard">
+        <img src="{% static 'images/logo-icon.png' %}" alt="" width="46" height="46" />
+        <c-wordmark />
+    </a>
+    <nav class="pg-sidebar-navigation" aria-label="Main navigation">
+        <div class="pg-sidebar-group">
+            <a href="{% url 'index' %}" class="pg-nav-link" {% if request.resolver_match.url_name == 'index' %}aria-current="page"{% endif %}>
+                <i class="fa-solid fa-house" aria-hidden="true"></i> Dashboard
+            </a>
+            <a href="{% url 'user_ratings' %}" class="pg-nav-link" {% if request.resolver_match.url_name == 'user_ratings' %}aria-current="page"{% endif %}>
+                <i class="fa-solid fa-star" aria-hidden="true"></i> My Ratings
+            </a>
+            <a href="{% url 'global_activity_list' %}" class="pg-nav-link" {% if request.resolver_match.url_name == 'global_activity_list' %}aria-current="page"{% endif %}>
+                <i class="fa-solid fa-bolt" aria-hidden="true"></i> Activity
+            </a>
+            <a href="{% url 'pet_goblin' %}" class="pg-nav-link" {% if request.resolver_match.url_name == 'pet_goblin' %}aria-current="page"{% endif %}>
+                <i class="fa-solid fa-hat-wizard" aria-hidden="true"></i> Pet Goblin
+            </a>
+        </div>
+        <div class="pg-sidebar-group pg-sidebar-clubs">
+            <div class="pg-sidebar-group-title">
+                <p class="pg-sidebar-heading">Your Book Clubs</p>
+                <a href="{% url 'dashboard_manage' %}" aria-label="Manage book clubs" title="Manage book clubs" class="pg-sidebar-manage"><i class="fa-solid fa-gear" aria-hidden="true"></i></a>
+            </div>
+            {% for membership in ordered_memberships %}
+                <a href="{% url 'book_club_detail' membership.book_club.id %}" class="pg-nav-link pg-nav-club" {% if request.resolver_match.kwargs.book_club_id == membership.book_club.id %}aria-current="page"{% endif %}>
+                    <span class="pg-club-mark" aria-hidden="true">{{ membership.book_club.name.0|upper }}</span>
+                    <span class="pg-nav-name">{{ membership.book_club.name }}</span>
+                </a>
+            {% empty %}
+                <p class="pg-sidebar-empty">No book clubs yet</p>
+            {% endfor %}
+        </div>
+    </nav>
+    <div class="pg-sidebar-footer">
+        <button type="button" class="pg-nav-link pg-theme-control" data-theme-toggle aria-pressed="false" data-on:click="updateTheme(document.documentElement.getAttribute('data-theme') !== '{{ THEME_DARK }}')">
+            <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
+            <span data-theme-label>Use ink theme</span>
+        </button>
+        <a href="{% url 'whats_new' %}" class="pg-nav-link" {% if request.resolver_match.url_name == 'whats_new' %}aria-current="page"{% endif %}>
+            <i class="fa-solid fa-gift" aria-hidden="true"></i> What's new
+            {% if whats_new_unseen_count %}<span class="pg-nav-dot" aria-label="New updates"></span>{% endif %}
+        </a>
+        <a href="{% url 'feedback' %}" class="pg-nav-link" {% if request.resolver_match.url_name == 'feedback' %}aria-current="page"{% endif %}>
+            <i class="fa-solid fa-comment" aria-hidden="true"></i> Feedback
+        </a>
+        <button type="button" data-pwa-install-link hidden class="pg-nav-link" data-on:click="handlePWAInstall()">
+            <i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> Install App
+        </button>
+        <div class="pg-sidebar-account">
+            <a href="{% url 'public_profile' user.username %}" class="pg-sidebar-person" {% if request.resolver_match.url_name == 'public_profile' and request.resolver_match.kwargs.username == user.username %}aria-current="page"{% endif %}>
+                <span class="pg-account-avatar">
+                    {% if user.get_profile_picture_url %}
+                        <img src="{{ user.get_profile_picture_url }}" alt="" width="40" height="40" />
+                    {% else %}{{ user.username.0|upper }}{% endif %}
+                </span>
+                <span class="pg-nav-name">{{ user.username }}</span>
+                <i class="fa-solid fa-arrow-up-right-from-square fa-xs" aria-hidden="true"></i>
+            </a>
+            <a href="{% url 'account_profile' %}" class="pg-sidebar-settings" data-settings-link {% if request.path|slice:":10" == "/accounts/" %}aria-current="page"{% endif %}>
+                <i class="fa-solid fa-gear" aria-hidden="true"></i> Settings
+            </a>
+            <form method="post" action="{% url 'account_logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="pg-signout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign Out</button>
+            </form>
+        </div>
+        <a href="{% url 'whats_new' %}" class="pg-version">v{{ APP_VERSION }}</a>
+    </div>
+</div>
+<script>
+    // Keep duplicate desktop/mobile controls in sync on first render.
+    (function () {
+        const dark = document.documentElement.getAttribute('data-theme') === '{{ THEME_DARK }}';
+        document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+            button.setAttribute('aria-pressed', String(dark));
+            button.querySelector('[data-theme-label]').textContent = dark ? 'Use paper theme' : 'Use ink theme';
+        });
+    })();
+</script>
