@@ -1,10 +1,16 @@
 {% extends "base.html" %}
 
+{% block head_title %}Create a book poll - Page Goblin{% endblock %}
+
+{% block extra_head %}
+    {% include "core/_datetime_picker_assets.html" %}
+{% endblock extra_head %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Create a Book Poll" subtitle="Set up a book poll to let members vote on the next book" />
     {# Duplicate Flow Information #}
     {% if close_original and source_poll %}
-        <div class="alert alert-warning">
+        <div class="pg-alert pg-alert-warning">
             <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
             <div>
                 <span class="font-semibold">Cancel & Duplicate</span>
@@ -14,7 +20,7 @@
             </div>
         </div>
     {% elif source_poll %}
-        <div class="alert alert-info">
+        <div class="pg-alert pg-alert-info">
             <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
             <div>
                 <span class="font-semibold">Duplicate Poll</span>
@@ -26,12 +32,9 @@
     {% endif %}
     {# Eligibility Info #}
     {% if config.poll_suggestor_type == "admin_controlled" %}
-        <div class="alert alert-info">
-            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-            <span>Only admins and managers can add book options to this poll.</span>
-        </div>
+        <p id="suggester-note" class="text-sm text-muted">Only admins and managers can add book options to this poll.</p>
     {% else %}
-        <div class="alert alert-info">
+        <div class="pg-alert pg-alert-info">
             <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
             <div>
                 <span class="font-semibold">Suggester Eligibility</span>
@@ -54,22 +57,23 @@
                 <p class="mt-2 text-sm">
                     <span class="font-medium">{{ eligible_members|length }} eligible member{{ eligible_members|length|pluralize }}:</span>
                     {% for member in eligible_members %}
-                        {{ member.username }}
+                        <c-user-link :user="member" from_page="books" :club_id="book_club.id" />
                         {% if not forloop.last %},{% endif %}
                     {% endfor %}
                 </p>
             </div>
         </div>
     {% endif %}
-    <form method="post" id="poll-form" class="flex flex-col gap-4">
+    <form method="post" id="poll-form" class="pg-task-form">
         {% csrf_token %}
         {{ form }}
-        <div class="flex justify-end">
-            <button type="submit" class="btn btn-primary">Create Book Poll</button>
+        <div class="pg-form-actions">
+            <a href="{% url 'book_club_detail' book_club.id %}#books" class="pg-btn pg-btn-ghost">Cancel</a>
+            <button type="submit" class="pg-btn pg-btn-primary">Create Book Poll</button>
         </div>
     </form>
-    <dialog id="voting_type_info_modal" class="modal">
-        <div class="modal-box">
+    <dialog id="voting_type_info_modal" class="pg-modal">
+        <div class="pg-modal-box">
             <h3 class="heading-card">Voting Types</h3>
             <div class="flex flex-col gap-4 py-4">
                 <div>
@@ -91,13 +95,13 @@
                     </p>
                 </div>
             </div>
-            <div class="modal-action">
+            <div class="pg-modal-action">
                 <form method="dialog">
-                    <button class="btn">Got it</button>
+                    <button class="pg-btn">Got it</button>
                 </form>
             </div>
         </div>
-        <form method="dialog" class="modal-backdrop">
+        <form method="dialog" class="pg-modal-backdrop">
             <button>close</button>
         </form>
     </dialog>

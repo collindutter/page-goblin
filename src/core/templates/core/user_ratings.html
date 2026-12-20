@@ -1,50 +1,57 @@
 {% extends "base.html" %}
 
+{% block head_title %}My ratings - Page Goblin{% endblock %}
+
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="My Ratings" subtitle="All books you've rated across all your book clubs" />
     {% if ratings %}
         <div class="overflow-x-auto">
-            <table class="table table-zebra">
-                <thead>
-                    <tr>
-                        <th>Book</th>
-                        <th>Rating</th>
-                        <th>Date</th>
-                        <th>Club</th>
+            <table class="pg-table pg-table-zebra pg-ratings-table" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader" id="rating-book">Book</th>
+                        <th scope="col" role="columnheader" id="rating-rating">Rating</th>
+                        <th scope="col" role="columnheader" id="rating-date">Date</th>
+                        <th scope="col" role="columnheader" id="rating-club">Club</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                     {% for rating in ratings %}
-                        <tr>
-                            <td>
+                        <tr role="row">
+                            <td role="cell" headers="rating-book">
+                                <span class="pg-ratings-label" aria-hidden="true">Book</span>
                                 <a href="{% url 'book_detail' rating.book_club.id rating.book.id %}?from=my-ratings"
-                                   class="link link-hover link-primary">
+                                   class="pg-link pg-link-hover pg-link-primary">
                                     <div class="font-medium">{{ rating.book.title }}</div>
-                                    {% if rating.book.author %}<div class="text-sm opacity-70">by {{ rating.book.author }}</div>{% endif %}
+                                    {% if rating.book.author %}<div class="text-sm text-muted">by {{ rating.book.author }}</div>{% endif %}
                                 </a>
                             </td>
-                            <td>
+                            <td role="cell" headers="rating-rating">
+                                <span class="pg-ratings-label" aria-hidden="true">Rating</span>
                                 {% if rating.rating %}
                                     <span class="font-semibold text-primary">
                                         <i class="mr-1 fa-solid fa-star fa-sm"></i>
-                                        {{ rating.rating_display }}
+                                        {{ rating.rating_display }}{% if rating.is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}
                                     </span>
                                 {% else %}
                                     <span class="text-sm opacity-60">Not rated</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td role="cell" headers="rating-date">
+                                <span class="pg-ratings-label" aria-hidden="true">Date</span>
                                 <div>{{ rating.created_at|date:"M d, Y" }}</div>
                             </td>
-                            <td>
+                            <td role="cell" headers="rating-club">
+                                <span class="pg-ratings-label" aria-hidden="true">Club</span>
                                 <a href="{% url 'book_club_detail' rating.book_club.id %}"
-                                   class="link link-hover link-primary">{{ rating.book_club.name }}</a>
+                                   class="pg-link pg-link-hover pg-link-primary">{{ rating.book_club.name }}</a>
                             </td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        {% if has_historical_ratings %}<p class="text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
     {% else %}
         <div class="py-12 text-center">
             <h3 class="opacity-70 heading-card">No Ratings Yet</h3>
@@ -52,7 +59,7 @@
                 You haven't rated any books yet. You can rate books while they're the current book in your club!
             </p>
             <div class="mt-4">
-                <a href="{% url 'index' %}" class="btn btn-primary">Go to Dashboard</a>
+                <a href="{% url 'index' %}" class="pg-btn pg-btn-primary">Go to Dashboard</a>
             </div>
         </div>
     {% endif %}

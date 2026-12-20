@@ -1,0 +1,145 @@
+# What's new in Page Goblin
+
+<!--
+Release notes for members, shown on the What's new page (/whats-new/).
+
+How to add a note:
+- Add one line under "## Unreleased" for each change a member would notice.
+  Skip CI, refactors, migration fixes, admin-only screens and anything behind a feature flag
+  that is still off.
+- Write it the way you'd text a friend: short, plain, no ticket numbers.
+- Put it under a "### Group" heading (Meetings, Voting, Books, Clubs, On your phone...).
+  Reuse a group that already exists in Unreleased before adding a new one.
+
+Highlights:
+- A release with a big new feature can list a few under "### Highlights", first in the
+  release. They show as cards at the top of the page. Keep them to the 1 to 3 best per release.
+- Write each as "- [fa-icon-name] Short title: One plain line. {try: key}". The icon is a Font
+  Awesome solid icon and is optional. "{try: key}" is optional too and adds a Try it button that
+  goes to the feature; the keys are in src/core/whats_new_links.py. The feature still gets its
+  normal line in a group below.
+
+`mise run bump:*` turns "## Unreleased" into "## <new version> (<date>)" and starts a new,
+empty Unreleased section, so you never write version numbers by hand.
+-->
+
+## Unreleased
+
+## 0.39.5 (December 20, 2026)
+### Clubs
+- Recent activity on your club's Overview now shows what members are up to, like ratings, stickers and new meetings, with repeats rolled into one line such as "Ana and 3 others rated Dune". Admin changes stay on the full activity page for admins.
+### On your phone
+- Changing a 10-point rating keeps Save and Cancel side by side instead of dropping Cancel onto its own line.
+- The meeting availability grid fits whole days across your phone instead of cutting one off at the edge.
+- Poll and meeting deadlines use the same calendar as picking meeting dates, now with a time row, instead of your phone's own date picker.
+
+## 0.39.2 (December 19, 2026)
+### Highlights
+- [fa-star-half-stroke] Rate in your own words: 5 stars, 10 points, or words like "gotta have it, love it, like it". Your club still sees every rating on its own scale. {try: rating-scale}
+- [fa-lightbulb] If you liked this, try that: Recommend a book from anything your club has read, and drop it straight into the next poll. {try: recommend}
+
+### Catching up
+- A What's new page (this one!) shows everything that changed since your last visit.
+
+### Book recommendations
+- Tell your club "if you liked this, try that": recommend a book from any book the club has read, with a one-line reason.
+- Put a recommended book straight into an open poll from the book's page.
+- Everything a member has recommended shows on their profile.
+
+### Meetings
+- RSVP from a meeting's own page, and see your answer on the home page next to each club.
+- Whoever is leading a meeting gets a notification when someone RSVPs.
+- See how the whole club rated each meeting place, including on the meeting's own page.
+- Get a nudge the morning after a meeting to rate the place, and take a place rating back if you change your mind.
+
+### Voting
+- Promise votes are called out at the top of poll results, so nobody has to scroll to find them.
+- The "poll closing soon" reminder now reaches members who can vote by promising to finish the book.
+- Admins can add the suggestion note when they add a book from the Manage poll page.
+- Promised to finish a book? You'll get a reminder to rate it the day after the meeting.
+- Promise votes show the day each member rated the book, with late ratings marked.
+
+### Books
+- A book's details (who suggested it, its polls and meetings) are open as soon as you land on its page.
+- You can tell at a glance which books you've already written notes on.
+- Rate books your way: 5 stars, 10 points, or your own words (like "gotta have it, love it, like it"). Your club still sees every rating on its own scale.
+
+### Clubs
+- Bylaws can use bold, lists and links.
+- Members can read the bylaws on the club's Settings page too.
+- Bylaw changes show up in the club's activity feed.
+- Admins get a small prompt to write bylaws when the club has none.
+- When anyone can suggest books, the suggester page now just says so.
+
+### On your phone
+- The install steps and notification settings point at the three dots on iPhone Safari 26.
+- Voter names in closed poll results wrap on iPhone instead of running off the screen.
+
+### Tidier screens
+- Meeting cards are simpler: RSVP, Add to Calendar and View meeting.
+- Meeting History, poll history and past meeting proposals are short lists you can scan, with a Rate link for each meeting place.
+- Closed poll results lead with the winner and say it once.
+- Everyday poll messages are plain notes instead of warning boxes.
+- A book's page shows the club's ratings first, with your private notes below.
+- Recommendations have a small Suggest link instead of a big button.
+- The club Overview has a Rank your books button and a Club stats link in place of two big cards.
+- The Members tab lists members first, with fewer labels on each row.
+- Admin tools for meetings sit behind a gear instead of on every meeting page.
+- Join and Create a club only take up space if you're not in a club yet.
+- Settings is in the menu, and the Notifications page is simpler.
+
+### Using Page Goblin from Claude
+- Assistants connected to Page Goblin can now RSVP, read bylaws, write suggestion notes, promise to finish a book, and work with book recommendations and meeting place ratings.
+
+## 0.39.1 (December 19, 2026)
+
+### Highlights
+- [fa-calendar-check] RSVP to meetings: Tap Going, Maybe or Can't go, and see who's coming. {try: rsvp}
+- [fa-handshake] Vote on a promise: Still reading the current book? Promise to finish it and vote anyway. {try: promise-vote}
+- [fa-lock] Private book notes: Jot down what you want to bring up at book club. Only you can see them. {try: notes}
+
+### Meetings
+- RSVP to upcoming meetings with Going, Maybe or Can't go, and see who's coming.
+- Rate the places past meetings were held, from 1 to 5 stars.
+
+### Voting
+- Still reading the current book? You can vote anyway by promising to finish it. Promises are shown to the club.
+- Clubs can let members add a short note saying why they suggested a book.
+- Untick anyone who should sit this one out before spinning the suggester wheel.
+
+### Books
+- Keep private notes on any club book. Only you can ever see them.
+- A book's page shows who suggested it, every poll it was in, and its meetings.
+- In 5-star clubs, rating on a book's page works like the club page: tap a star to save, tap it again to clear.
+
+### Clubs
+- Clubs can write down their bylaws, and members can read them at the bottom of the Overview tab.
+
+### On your phone
+- On iPhone Safari, a small tip shows how to add Page Goblin to your Home Screen.
+
+## 0.39.0 (December 19, 2026)
+
+### Books
+- Change your rating from the book page with Edit rating, instead of removing it and starting over.
+
+### Voting
+- The suggester page explains the difference between random and manual selection.
+
+### Settings
+- The email settings page is tidier on phones.
+
+## 0.38.0 (December 19, 2026)
+
+### Highlights
+- [fa-award] Stickers: Earn them for being first to rate a book and for club rating streaks. {try: stickers}
+
+### Books
+- Joined late or missed the window? Add a late rating to books the club already read. Late ratings get a small *.
+
+### Members
+- Earn stickers for being first to rate a book and for club rating streaks of 5, 10 and 25 books.
+- Tap any username to open their profile, which shows the clubs and books you share.
+
+### Voting
+- Picking suggesters by hand is now one simple checklist.

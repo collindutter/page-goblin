@@ -2,7 +2,7 @@
 
 ## GitHub Actions CI/CD Pipeline
 
-This project uses GitHub Actions to automatically build and deploy to Dokploy whenever code is pushed to the `main` branch.
+This project uses GitHub Actions to build and deploy to Dokploy on each release. A release is a version bump pushed to `main` (Auto Release tags it and deploys), or a `vX.Y.Z` tag pushed by hand. See [docs/releasing.md](../docs/releasing.md).
 
 ## Required GitHub Secrets
 
@@ -26,7 +26,7 @@ You must configure the following secrets in your GitHub repository (Settings →
 
 ## Workflow Overview
 
-The workflow (`.github/workflows/deploy.yml`) performs the following steps:
+The deploy workflow (`.github/workflows/deploy-prod.yml`, started by a tag push or called by `.github/workflows/auto-release.yml`) performs the following steps:
 
 1. **Checkout code**: Clones the repository
 2. **Docker login**: Authenticates with GitHub Container Registry using `GITHUB_TOKEN`

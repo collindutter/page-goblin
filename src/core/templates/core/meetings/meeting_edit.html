@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <c-page-header back_url="{% url 'meeting_detail' book_club.id meeting.id %}" back_text="Meeting" title="Edit Meeting" subtitle="{{ meeting.book.title }} on {{ meeting.meeting_at|date:'M d, Y' }}"></c-page-header>
+
+    <div class="flex flex-col gap-3">
+        <h2 class="heading-section">Meeting Details</h2>
+        <form method="post" class="flex flex-col gap-4">
+            {% csrf_token %}
+            {{ form.book.as_field_group }}
+            {{ form.meeting_at.as_field_group }}
+            {{ form.meeting_location.as_field_group }}
+            <div class="flex justify-end">
+                <button type="submit" class="pg-btn pg-btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+
+    {# Danger Zone #}
+    <div class="flex flex-col gap-3">
+        <h2 class="heading-section text-error">Danger Zone</h2>
+        <div class="pg-alert pg-alert-error">
+            <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
+            <div class="flex flex-col gap-2 w-full">
+                <div>
+                    <p class="font-semibold">Cancel Meeting</p>
+                    <p class="text-sm">
+                        Cancelling this meeting will notify all book club members and remove the meeting permanently.
+                        This action cannot be undone.
+                    </p>
+                </div>
+                <div class="flex justify-end">
+                    <button type="button"
+                            class="pg-btn pg-btn-outline pg-btn-sm"
+                            data-on:click="if (confirm('Are you sure you want to cancel this meeting? All members will be notified.')) { @delete('{% url 'meeting_edit' book_club.id meeting.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
+                        <i class="fa-solid fa-trash fa-sm"></i>
+                        Cancel Meeting
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock content %}

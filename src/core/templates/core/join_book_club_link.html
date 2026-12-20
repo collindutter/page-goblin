@@ -16,20 +16,20 @@
             <p class="text-base-content/70">You've been invited to join this book club on PageGoblin.club</p>
         </div>
         {% if book_club.description %}
-            <div class="shadow card card-border bg-base-100">
+            <div class="shadow pg-card pg-card-border bg-base-100">
                 <p class="text-sm">{{ book_club.description }}</p>
             </div>
         {% endif %}
         <div class="flex flex-col gap-2 w-full">
             <a href="{% url 'account_login' %}?next={{ join_url|urlencode }}"
-               class="gap-2 btn btn-primary btn-lg">
+               class="gap-2 pg-btn pg-btn-primary pg-btn-lg">
                 <i class="fa-solid fa-right-to-bracket fa-lg"></i>
                 Sign In to Join
             </a>
             <p class="text-xs text-base-content/60">
                 Don't have an account?
                 <a href="{% url 'account_signup' %}?next={{ join_url|urlencode }}"
-                   class="link">Sign up</a>
+                   class="pg-link">Sign up</a>
             </p>
         </div>
     </div>
