@@ -1,0 +1,187 @@
+@layer components {
+  .pg-screen-section-heading {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid var(--color-base-300);
+  }
+
+  .pg-screen-heading {
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--color-base-300);
+  }
+  .pg-screen-heading > .pg-page-header { flex: 1; padding: 0; border: 0; }
+  .pg-screen-heading > .pg-btn { align-self: flex-end; }
+  .pg-section-stack { display: flex; flex-direction: column; gap: var(--pg-section-gap); }
+  .pg-section-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1rem; }
+  .pg-section-row > .pg-screen-section-heading { padding: 0; border: 0; }
+  .pg-section-row > :last-child { flex-shrink: 0; }
+
+  .pg-club-tabs {
+    margin-top: 1rem;
+  }
+
+  .pg-club-tabs > .pg-tab-content {
+    padding-block: 1.5rem;
+  }
+
+  .pg-overview-screen {
+    gap: var(--pg-section-gap);
+  }
+
+  .pg-overview-screen > section,
+  .pg-overview-screen > div {
+    min-width: 0;
+  }
+
+  .pg-overview-screen .pg-alert {
+    border-left: 3px solid currentColor;
+    align-items: center;
+  }
+
+  .pg-library-screen { gap: 1rem; }
+  .pg-library-screen > :is(.pg-screen-section-heading, .pg-section-row):not(:first-child) { margin-top: 1rem; }
+  .pg-settings-screen, .pg-admin-screen { max-width: 44rem; }
+  :is(.pg-settings-screen, .pg-admin-screen) :is(.heading-section, .heading-subsection, .heading-card, .pg-card-title) {
+    font-family: var(--font-sans); font-size: 1.125rem; font-weight: 600; letter-spacing: -.015em;
+  }
+
+  .pg-settings-section-title { padding-top: 1.25rem; border-top: 1px solid var(--pg-line); }
+  .pg-settings-screen form > .pg-settings-section-title:first-of-type { padding-top: 0; border: 0; }
+
+  .pg-history-entry { box-shadow: none; border-left: 3px solid var(--color-primary); }
+  .pg-history-entry .pg-card-body { gap: .8rem; }
+  .pg-history-entry .pg-card-actions { margin-top: .5rem; }
+  /* Meeting History rows: the whole row opens the meeting; the Rate link sits above that target */
+  .pg-meeting-row { position: relative; flex-wrap: nowrap; justify-content: space-between; }
+  .pg-meeting-row-link { display: flex; flex: 1 1 auto; flex-direction: column; gap: .15rem; min-width: 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+  .pg-meeting-row-link::after { content: ""; position: absolute; inset: 0; }
+  .pg-meeting-row-link:hover > :first-child { text-decoration: underline; text-underline-offset: .2em; }
+  .pg-meeting-row-rate { position: relative; z-index: 1; }
+  .pg-place-rate > summary { display: flex; width: fit-content; margin-left: auto; list-style: none; }
+  .pg-place-rate > summary::-webkit-details-marker { display: none; }
+  .pg-place-rating { display: flex; flex-direction: column; gap: .5rem; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--pg-line); }
+  .pg-rated-places { padding: .25rem 1rem; }
+  .pg-rated-place { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding-block: .7rem; overflow-wrap: anywhere; }
+  .pg-rated-place + .pg-rated-place { border-top: 1px solid var(--pg-line); }
+  .pg-place-summary { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: 0; }
+  .pg-place-summary dd { margin: .15rem 0 0; }
+  .pg-history-entry .heading-section, .pg-history-entry .heading-card,
+  .pg-history-entry .pg-card-title { font-family: var(--font-serif, "Fraunces", Georgia, serif); }
+  .pg-history-winner {
+    border: 1px solid var(--color-base-300);
+    background: var(--color-base-200);
+    border-radius: 10px;
+  }
+
+  .pg-book-masthead {
+    position: relative;
+    align-items: center;
+    min-width: 0;
+    padding: clamp(1rem, 2vw, 1.5rem);
+    background: var(--color-base-200);
+    border-top: 1px solid var(--color-base-300);
+    border-bottom: 1px solid var(--color-base-300);
+  }
+
+  .pg-book-masthead-copy { display: flex; flex-direction: column; gap: .65rem; min-width: 0; }
+  .pg-book-byline { font-family: var(--font-serif, "Fraunces", Georgia, serif); font-size: clamp(1.15rem, 2vw, 1.5rem); }
+  .pg-book-screen { gap: 2rem; align-items: start; }
+  .pg-book-info, .pg-book-ratings { min-width: 0; }
+  .pg-rating-ledger { box-shadow: none; border-block: 1px solid var(--color-base-300); }
+
+  .pg-poll-intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .5rem 1.5rem;
+    padding-block: .7rem 1rem;
+    color: var(--color-base-content);
+    border-bottom: 1px solid var(--color-base-300);
+  }
+  .pg-poll-intro p { opacity: .7; font-size: .9rem; }
+  .pg-poll-winner {
+    background: var(--color-base-200);
+    border: 1px solid var(--color-base-300);
+    border-top: 4px solid var(--color-primary);
+    border-radius: 10px;
+  }
+  .pg-poll-winner .heading-section { margin-block: .5rem; }
+
+  .pg-availability-scroll { overflow: auto; max-height: min(60vh, 32rem); isolation: isolate; border: 1px solid var(--pg-line); border-radius: var(--radius-field); }
+  /* The grid sizes to its days, not the generic table minimum, so a short proposal fits a phone and a long one scrolls. */
+  .pg-availability-scroll .pg-table { min-width: 0; }
+  .pg-availability-selected { background: var(--pg-success); color: var(--pg-on-success); }
+  .pg-availability-unselected { background: var(--pg-surface); color: var(--pg-ink); }
+  .pg-availability-pending { box-shadow: inset 0 0 0 2px var(--pg-focus); }
+  /* Keep the ring inside sticky cells and use their contrasting foreground in either selection state. */
+  .pg-availability-scroll button[data-datetime]:focus-visible { outline-color: currentColor; outline-offset: -3px; }
+
+  .pg-meeting-feature {
+    border-top: 4px solid var(--color-primary);
+    box-shadow: none;
+  }
+  .pg-meeting-feature .pg-card-body { gap: 1rem; }
+  .pg-meeting-feature .pg-card-title { font-family: var(--font-serif, "Fraunces", Georgia, serif); font-size: clamp(1.6rem, 3vw, 2.5rem); }
+  .pg-meeting-meta { border-top: 1px solid var(--color-base-300); padding-top: 1rem; gap: .7rem; }
+  .pg-meeting-meta i { width: 1.5rem; color: var(--color-primary); }
+
+  /* Meetings tab cards: the title link stretches over the card; links and controls inside sit above it. */
+  .pg-meeting-card { position: relative; }
+  .pg-meeting-card-link { color: inherit; text-decoration: none; }
+  .pg-meeting-card-chevron { font-size: .6em; vertical-align: .2em; color: var(--pg-muted); }
+  .pg-meeting-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .pg-meeting-card :is(a, button, summary, details):not(.pg-meeting-card-link) { position: relative; z-index: 1; }
+  .pg-meeting-card:has(.pg-meeting-card-link:hover) { border-color: var(--color-primary); }
+  .pg-meeting-card:has(.pg-meeting-card-link:hover) .pg-meeting-card-link { text-decoration: underline; text-underline-offset: 4px; }
+  .pg-meeting-card:has(.pg-meeting-card-link:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .pg-meeting-card-link:focus-visible { outline: none; }
+
+  .pg-comparison-screen { padding-block: 1rem; }
+  .pg-comparison-choice {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: .75rem;
+    min-height: 12rem;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1px solid var(--color-base-300);
+    border-top: 3px solid var(--color-primary);
+    border-radius: 10px;
+    background: var(--color-base-100);
+    transition: background-color .2s, transform .2s;
+    cursor: pointer;
+  }
+  .pg-comparison-choice:hover { background: var(--color-base-200); transform: translateY(-2px); }
+  .pg-comparison-choice:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
+  .pg-comparison-choice .heading-card { font-family: var(--font-serif, "Fraunces", Georgia, serif); font-size: 1.5rem; }
+
+  .pg-form-intro + .pg-page-header { margin-top: -1rem; }
+  .pg-editorial-form, .pg-profile-form {
+    width: 100%;
+    max-width: 44rem;
+    padding: clamp(1rem, 3vw, 2rem);
+    background: var(--color-base-100);
+    border: 1px solid var(--color-base-300);
+    border-radius: 10px;
+  }
+  .pg-profile-form { gap: var(--pg-section-gap); }
+  .pg-auth-screen { padding-block: clamp(2rem, 8vh, 5rem); }
+  .pg-auth-panel { box-shadow: none; border-top: 4px solid var(--color-primary); }
+  .pg-auth-panel .pg-card-body { padding: clamp(1.5rem, 4vw, 2.5rem); }
+
+  @media (max-width: 640px) {
+    .pg-book-masthead { align-items: flex-start; }
+    .pg-book-masthead .pg-badge { white-space: nowrap; }
+    .pg-overview-screen .pg-alert { flex-wrap: wrap; }
+    .pg-overview-screen .pg-alert .pg-btn { margin-left: auto; }
+    .pg-comparison-choice { min-height: 9rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pg-comparison-choice { transition: none; }
+    .pg-comparison-choice:hover { transform: none; }
+  }
+}

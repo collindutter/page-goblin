@@ -1,0 +1,29 @@
+<c-vars uses_more_menu=False cookie_name="" />
+{# iPhone Safari only: points at the Safari button that opens Share. Hidden once dismissed or when opened from the Home Screen. #}
+<aside id="ios-install-tip"
+       class="pg-ios-tip{% if uses_more_menu %} pg-ios-tip-more{% endif %}"
+       aria-labelledby="ios-install-tip-title"
+       data-signals:ios-tip-open="true"
+       data-show="$iosTipOpen">
+    <div class="pg-ios-tip-card">
+        <i class="fa-solid fa-mobile-screen fa-lg shrink-0" aria-hidden="true"></i>
+        <div class="pg-ios-tip-copy">
+            <p id="ios-install-tip-title" class="font-semibold">Add Page Goblin to your Home Screen</p>
+            {% if uses_more_menu %}
+                <p class="text-sm">
+                    Tap <span class="pg-ios-tip-key"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i><span class="sr-only">the three dots</span></span> below, then <strong>Share</strong>, then scroll down to <strong>Add to Home Screen</strong>.
+                </p>
+            {% else %}
+                <p class="text-sm">
+                    Tap <span class="pg-ios-tip-key"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i></span> <strong>Share</strong> below, then scroll down to <strong>Add to Home Screen</strong>.
+                </p>
+            {% endif %}
+        </div>
+        <button type="button"
+                class="pg-btn pg-btn-ghost pg-btn-sm pg-btn-circle shrink-0"
+                aria-label="Dismiss tip"
+                data-on:click="$iosTipOpen = false; document.cookie = '{{ cookie_name }}=1; path=/; max-age=31536000; SameSite=Lax'">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+</aside>

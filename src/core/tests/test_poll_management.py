@@ -14,7 +14,15 @@ from django.utils import timezone
 from pydantic import ValidationError as CommandValidationError
 
 from core import poll_management
-from core.models import Book, BookClub, BookClubConfiguration, BookClubPoll, BookClubPollOption
+from core.models import (
+    Book,
+    BookClub,
+    BookClubConfiguration,
+    BookClubPoll,
+    BookClubPollOption,
+    BookClubRating,
+    CurrentBookPromise,
+)
 from core.notifications.models import SentReminderRecord
 from core.poll_commands import PollBook, PollCommand
 
@@ -604,3 +612,104 @@ def test_manager_domain_functions_enforce_permissions_without_agent_contact(acto
     result = manager.execute_agent_change(actor_scope.book_club, actor_scope.user, create_command)
     assert BookClubPoll.objects.filter(pk=result["poll_id"]).exists()
     assert manager.inspect_for_agent(actor_scope.book_club, actor_scope.user)["can_manage_polls"] is True
+
+
+@pytest.fixture
+def promise_poll(actor_scope, poll_with_options, other_membership, other_user):
+    """An open standard poll in a club that asks members to rate the current book first.
+
+    other_user hasn't rated the current book, so they can only vote by promising to finish it.
+    """
+    poll = poll_with_options
+    poll.voting_type = "standard"
+    poll.save(update_fields=["voting_type"])
+    BookClubPoll.objects.execute_agent_change(
+        actor_scope.book_club, actor_scope.user, PollCommand(operation="open", poll_id=poll.pk)
+    )
+    config = actor_scope.book_club.get_configuration()
+    assert config is not None
+    config.voting_permission_type = BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK
+    config.save(update_fields=["voting_permission_type"])
+    actor_scope.book_club.set_current_book(
+        book=Book.objects.create(title="Current Read", author="Author"), set_by_user=actor_scope.user
+    )
+    actor_scope.user = other_user
+    return poll
+
+
+def _promise_vote(poll, *, promise: bool) -> PollCommand:
+    fields = {"operation": "vote", "poll_id": poll.pk, "ballot": (poll.options.first().pk,)}
+    if promise:
+        fields["promise_to_finish"] = True
+    return PollCommand(**fields)
+
+
+def test_vote_without_promise_explains_how_to_promise(actor_scope, promise_poll):
+    """A member who needs a promise is told how to make one, and nothing is saved."""
+    with pytest.raises(PermissionDenied, match="promise_to_finish"):
+        BookClubPoll.objects.execute_agent_change(
+            actor_scope.book_club, actor_scope.user, _promise_vote(promise_poll, promise=False)
+        )
+
+    assert not promise_poll.votes.exists()
+    assert not CurrentBookPromise.objects.exists()
+
+
+def test_vote_with_promise_records_promise_and_marks_vote(actor_scope, promise_poll):
+    """Promising through MCP saves the promise and marks the vote as resting on it, like the web form."""
+    command = _promise_vote(promise_poll, promise=True)
+    preview = BookClubPoll.objects.preview_agent_change(actor_scope.book_club, actor_scope.user, command)
+    assert "You promise to finish 'Current Read'" in preview["summary"]
+    assert not CurrentBookPromise.objects.exists()
+
+    result = BookClubPoll.objects.execute_agent_change(actor_scope.book_club, actor_scope.user, command)
+
+    assert result["promised_to_finish"] is True
+    promise = CurrentBookPromise.objects.get(user=actor_scope.user)
+    assert promise.book.title == "Current Read"
+    assert promise_poll.votes.get(user=actor_scope.user).promise == promise
+    assert [p.user for p in promise_poll.get_promised_votes()] == [actor_scope.user]
+
+
+def test_promise_ignored_when_member_can_already_vote(actor_scope, promise_poll):
+    """A member who has rated the book votes normally even if they send the promise."""
+    BookClubRating.objects.create(
+        book_club=actor_scope.book_club,
+        book=actor_scope.book_club.current_book,
+        rated_by_user=actor_scope.user,
+        rating=4,
+    )
+
+    result = BookClubPoll.objects.execute_agent_change(
+        actor_scope.book_club, actor_scope.user, _promise_vote(promise_poll, promise=True)
+    )
+
+    assert result["promised_to_finish"] is False
+    assert not CurrentBookPromise.objects.exists()
+    assert promise_poll.votes.get(user=actor_scope.user).promise is None
+
+
+def test_promise_cannot_bypass_other_rules(actor_scope, promise_poll):
+    """Under "rated X of the last Y", a promise doesn't help, so the vote is still refused."""
+    config = actor_scope.book_club.get_configuration()
+    config.voting_permission_type = BookClubConfiguration.VotingPermissionType.READ_X_OF_Y
+    config.voting_permission_x = 1
+    config.voting_permission_y = 1
+    config.save()
+
+    with pytest.raises(PermissionDenied):
+        BookClubPoll.objects.execute_agent_change(
+            actor_scope.book_club, actor_scope.user, _promise_vote(promise_poll, promise=True)
+        )
+    assert not CurrentBookPromise.objects.exists()
+
+
+def test_inspect_says_when_a_promise_lets_you_vote(actor_scope, promise_poll):
+    """Reading the polls tells the member they can vote by promising."""
+    assert BookClubPoll.objects.inspect_for_agent(actor_scope.book_club, actor_scope.user)["can_vote_by_promising"]
+
+
+def test_promise_field_only_applies_to_votes():
+    """Sending a promise with any other operation is rejected."""
+    with pytest.raises(CommandValidationError):
+        PollCommand(operation="close", poll_id=uuid4(), promise_to_finish=True)

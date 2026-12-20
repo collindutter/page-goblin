@@ -1,0 +1,58 @@
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url("../fonts/dm-sans-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/fraunces-latin.woff2") format("woff2");
+}
+
+@layer base {
+  html { background: var(--pg-page); }
+  body {
+    background: var(--pg-page);
+    color: var(--pg-ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  :focus-visible { outline: 2px solid var(--pg-focus); outline-offset: 3px; }
+  :disabled { cursor: not-allowed; }
+  ::selection { background: var(--pg-secondary); color: var(--pg-on-secondary); }
+  .flex h1, .flex h2, .flex h3, .flex h4, .flex h5, .flex h6 { margin-bottom: 0; }
+}
+
+@layer components {
+  .heading-page, .heading-section, .heading-subsection, .heading-card {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .heading-page { font-size: clamp(1.875rem, 3vw, 2.5rem); }
+  .heading-section { font-size: clamp(1.4rem, 2.5vw, 1.75rem); }
+  .heading-subsection { font-size: 1.45rem; }
+  .heading-card { font-size: 1.3rem; }
+  .heading-item { font-size: 1.125rem; font-weight: 600; }
+  .heading-label { font-weight: 600; }
+  .theme-light-only { display: block; }
+  .theme-dark-only { display: none; }
+  [data-theme="ink"] .theme-light-only { display: none; }
+  [data-theme="ink"] .theme-dark-only { display: block; }
+  #content a:not(.pg-btn, .pg-link) { color: var(--pg-secondary); text-decoration: underline; text-underline-offset: 0.2em; }
+  #content a:not(.pg-btn, .pg-link):hover { text-decoration-thickness: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+@view-transition { navigation: auto; }
