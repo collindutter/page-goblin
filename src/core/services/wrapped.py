@@ -11,6 +11,7 @@ stats page does it, so members who rate on a different scale compare fairly.
 
 from __future__ import annotations
 
+import math
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
@@ -25,6 +26,7 @@ from django.utils import timezone
 from core.stickers import FIRST_RATING
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from datetime import date
 
     from core.models import Book, BookClub, BookClubCurrentBookHistory, BookClubRating, User
@@ -36,6 +38,18 @@ MAX_TIED_NAMES = 3
 DIVISIVE_GAP_SHARE = 0.3
 # Averages closer than this are the same number (they come from float division).
 SAME_AVERAGE = 1e-9
+
+# Divisive slide: ratings whose dots would overlap share one stacked column, so every
+# rating stays visible. The gaps are shares of the track, a little over one dot's width
+# on a 375pt phone (2rem dots, or 1.6rem once there are more than MAX_FULL_SIZE_DOTS).
+DOT_COLUMN_GAP = 10.0
+SMALL_DOT_COLUMN_GAP = 8.0
+MAX_FULL_SIZE_DOTS = 6
+# A column shows at most this many marks; past it, the rest fold into one "+N" mark.
+MAX_STACKED_DOTS = 4
+# Dots sit between these percents of the track so the ends don't hang past its edges.
+DOT_MIN_PERCENT = 4.0
+DOT_MAX_PERCENT = 96.0
 
 # A member needs this many books where someone else also rated to get a critic title.
 MIN_CRITIC_BOOKS = 2
@@ -127,6 +141,18 @@ class WrappedBook:
         return min(self.ratings, key=lambda r: r.value) if self.ratings else None
 
     @property
+    def lowest_ratings(self) -> list[WrappedRating]:
+        """Every rating tied for the lowest."""
+        low = self.lowest
+        return [r for r in self.ratings if low and math.isclose(r.value, low.value)]
+
+    @property
+    def highest_ratings(self) -> list[WrappedRating]:
+        """Every rating tied for the highest."""
+        high = self.highest
+        return [r for r in self.ratings if high and math.isclose(r.value, high.value)]
+
+    @property
     def rating_points(self) -> list[tuple[WrappedRating, int]]:
         """Each rating with its position along the scale as a whole percent, lowest first."""
         return [(r, round(r.value / self.rating_max * 100)) for r in sorted(self.ratings, key=lambda r: r.value)]
@@ -197,6 +223,59 @@ class WrappedYou:
     first_to_rate: int
 
 
+@dataclass(frozen=True)
+class WrappedDot:
+    """One rating drawn on the divisive slide's scale."""
+
+    user: User
+    value: float
+    name: str
+    label: str
+    is_you: bool
+
+
+@dataclass(frozen=True)
+class WrappedDotColumn:
+    """Ratings close enough to share one spot on the scale, stacked bottom to top.
+
+    The viewer's dot is always last, so it sits on top. ``shown`` is what fits in the
+    stack; ``hidden_count`` ratings fold into a "+N" mark (they stay in screen-reader text).
+    """
+
+    percent: int
+    dots: list[WrappedDot]
+
+    @property
+    def shown(self) -> list[WrappedDot]:
+        """The dots drawn in the stack, viewer last."""
+        if len(self.dots) <= MAX_STACKED_DOTS:
+            return self.dots
+        return self.dots[-(MAX_STACKED_DOTS - 1) :]
+
+    @property
+    def hidden_count(self) -> int:
+        """How many ratings the "+N" mark stands for."""
+        return len(self.dots) - len(self.shown)
+
+    @property
+    def height(self) -> int:
+        """Marks in the stack, counting the "+N" mark."""
+        return len(self.shown) + (1 if self.hidden_count else 0)
+
+
+@dataclass(frozen=True)
+class WrappedScale:
+    """Every rating of the divisive book, grouped into columns along the scale."""
+
+    columns: list[WrappedDotColumn]
+    small: bool
+
+    @property
+    def stack_height(self) -> int:
+        """The tallest column, in marks."""
+        return max((c.height for c in self.columns), default=0)
+
+
 @dataclass
 class ClubWrapped:
     """A club's year in review."""
@@ -231,12 +310,12 @@ class ClubWrapped:
     def names_phrase(self, users: list[User], you: str = "You") -> str:
         """Name tied members as a phrase: "You", "You and Chelsea", "Chelsea, Ethan and Sam", or "4 of you".
 
-        Expects ``users`` already in display order (see ``_viewer_first``).
+        The viewer comes first, then everyone else by name (see ``_viewer_first``).
         """
         if len(users) > MAX_TIED_NAMES:
             return f"{len(users)} of you"
         viewer_pk = self.viewer.pk if self.viewer is not None else None
-        names = [you if u.pk == viewer_pk else self.name_for(u) for u in users]
+        names = [you if u.pk == viewer_pk else self.name_for(u) for u in self._viewer_first(users)]
         if len(names) <= 1:
             return "".join(names)
         return f"{', '.join(names[:-1])} and {names[-1]}"
@@ -297,6 +376,26 @@ class ClubWrapped:
     def page_turner_names(self) -> str:
         """Who read the most pages, as a phrase: "You", "Chelsea and Ethan", or "5 of you"."""
         return self.names_phrase([r.user for r in self.top_readers])
+
+    @property
+    def divisive_low_names(self) -> str:
+        """Everyone who gave the divisive book its lowest rating ("Hated it")."""
+        book = self.most_divisive_book
+        return self.names_phrase([r.user for r in book.lowest_ratings]) if book else ""
+
+    @property
+    def divisive_high_names(self) -> str:
+        """Everyone who gave the divisive book its highest rating ("Loved it")."""
+        book = self.most_divisive_book
+        return self.names_phrase([r.user for r in book.highest_ratings]) if book else ""
+
+    @property
+    def divisive_scale(self) -> WrappedScale | None:
+        """Every rating of the divisive book, laid out so no dot hides another."""
+        book = self.most_divisive_book
+        if book is None:
+            return None
+        return build_scale(book.ratings, book.rating_max, self.viewer, self.name_for)
 
     @property
     def rated_books(self) -> list[WrappedBook]:
@@ -538,6 +637,95 @@ def year_window(book_club: BookClub, year: int) -> tuple[datetime, datetime]:
     """The start (inclusive) and end (exclusive) of ``year`` in the club's time zone."""
     zone = club_time_zone(book_club)
     return datetime(year, 1, 1, tzinfo=zone), datetime(year + 1, 1, 1, tzinfo=zone)
+
+
+def _dot_percent(value: float, rating_max: int) -> float:
+    """Where a rating sits along the track, kept clear of the ends."""
+    percent = round(value / rating_max * 100, 2) if rating_max else 0
+    return min(max(percent, DOT_MIN_PERCENT), DOT_MAX_PERCENT)
+
+
+def _group_columns(points: list[tuple[WrappedRating, float]], gap: float) -> list[list[tuple[WrappedRating, float]]]:
+    """Group sorted (rating, percent) points so column centers sit at least ``gap`` apart."""
+    groups: list[list[tuple[WrappedRating, float]]] = []
+    for point in points:
+        if groups and point[1] - groups[-1][0][1] < gap:
+            groups[-1].append(point)
+        else:
+            groups.append([point])
+
+    def center(group: list[tuple[WrappedRating, float]]) -> float:
+        return statistics.fmean(p for _, p in group)
+
+    # Averaging can pull two neighbours back within a dot of each other; merge those.
+    while len(groups) > 1:
+        gaps = [center(groups[i + 1]) - center(groups[i]) for i in range(len(groups) - 1)]
+        closest = min(range(len(gaps)), key=gaps.__getitem__)
+        if gaps[closest] >= gap:
+            break
+        groups[closest : closest + 2] = [groups[closest] + groups[closest + 1]]
+    return groups
+
+
+def _initial_labels(names: dict) -> dict:
+    """Short labels for dots: one initial, or two letters where initials clash.
+
+    ``names`` maps a key to (display name, last name). Clashing members get the first
+    two letters of their first name ("Jo"), then first and last initials ("JS").
+    """
+
+    def first_word(name: str) -> str:
+        return (name.split() or ["?"])[0]
+
+    def two_letters(name: str) -> str:
+        return first_word(name)[:2].capitalize()
+
+    def first_last(name: str, last_name: str) -> str:
+        words = name.split()
+        last = (last_name or "").strip() or (words[-1] if len(words) > 1 else "")
+        return (first_word(name)[:1] + last[:1]).upper() if last else two_letters(name)
+
+    labels = {key: first_word(name)[:1].upper() for key, (name, _) in names.items()}
+    for make in (lambda n, _l: two_letters(n), first_last):
+        counts = Counter(labels.values())
+        clashing = [key for key, label in labels.items() if counts[label] > 1]
+        if not clashing:
+            break
+        for key in clashing:
+            labels[key] = make(*names[key])
+    return labels
+
+
+def build_scale(
+    ratings: list[WrappedRating], rating_max: int, viewer: User | None, name_for: Callable[[User], str]
+) -> WrappedScale:
+    """Lay out ratings as columns along a 0..rating_max track, the viewer on top of theirs."""
+    small = len(ratings) > MAX_FULL_SIZE_DOTS
+    gap = SMALL_DOT_COLUMN_GAP if small else DOT_COLUMN_GAP
+    viewer_pk = viewer.pk if viewer is not None else None
+    others = {r.user.pk: (name_for(r.user), r.user.last_name) for r in ratings if r.user.pk != viewer_pk}
+    labels = _initial_labels(others)
+
+    points = sorted(
+        ((r, _dot_percent(r.value, rating_max)) for r in ratings),
+        key=lambda p: (p[1], p[0].value, name_for(p[0].user).lower()),
+    )
+    columns = []
+    for group in _group_columns(points, gap):
+        dots = [
+            WrappedDot(
+                user=r.user,
+                value=r.value,
+                name="You" if r.user.pk == viewer_pk else name_for(r.user),
+                label="You" if r.user.pk == viewer_pk else labels[r.user.pk],
+                is_you=r.user.pk == viewer_pk,
+            )
+            for r, _ in group
+        ]
+        dots.sort(key=lambda d: d.is_you)
+        percent = round(statistics.fmean(p for _, p in group))
+        columns.append(WrappedDotColumn(percent=percent, dots=dots))
+    return WrappedScale(columns=columns, small=small)
 
 
 def _finished_entries(book_club: BookClub, window: tuple[datetime, datetime]) -> list[BookClubCurrentBookHistory]:

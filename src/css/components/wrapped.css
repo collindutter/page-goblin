@@ -189,12 +189,18 @@
   .pg-wr-stack { position: absolute; right: -10%; bottom: 8%; z-index: 1; width: 55%; height: 40%; opacity: .5; }
   .pg-wr-stack span { position: absolute; left: calc(var(--i) * 1.3%); bottom: calc(var(--i) * 7px); width: 100%; height: 6px; border-radius: 2px; background: #fff; box-shadow: 0 1px 0 rgb(0 0 0 / .25); }
 
-  .pg-wr-scale { position: relative; padding: 2.4rem 0 .25rem; }
+  /* Ratings that would overlap share a column and stack upward (--stack = tallest column, in marks). */
+  .pg-wr-scale { --dot: 2rem; --dot-border: 3px; --dot-step: calc(var(--dot) * .72); --scale-top: calc(2.4rem + (var(--stack, 1) - 1) * var(--dot-step)); position: relative; padding: var(--scale-top) 0 .25rem; }
+  .pg-wr-scale.is-small { --dot: 1.6rem; --dot-border: 2px; }
   .pg-wr-scale-line { height: 6px; border-radius: 6px; background: linear-gradient(90deg, #1a1d1c, var(--pg-logo-cream)); }
-  .pg-wr-scale-dots { position: absolute; inset: 0 0 auto; height: 2.4rem; margin: 0; padding: 0; list-style: none; }
-  .pg-wr-dot { position: absolute; bottom: -.9rem; left: var(--x); transform: translateX(-50%); }
-  .pg-wr-dot-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border: 3px solid var(--pg-logo-black); border-radius: 999px; background: var(--pg-logo-cream); color: var(--pg-logo-black); font-weight: 800; font-size: .85rem; }
-  .pg-wr-dot.is-you .pg-wr-dot-mark { background: var(--pg-logo-black); color: var(--pg-logo-cream); }
+  .pg-wr-scale-dots { position: absolute; inset: 0 0 auto; height: var(--scale-top); margin: 0; padding: 0; list-style: none; }
+  .pg-wr-dot { position: absolute; bottom: calc(var(--dot) / -2 + 3px); left: var(--x); width: max-content; transform: translateX(-50%); white-space: nowrap; }
+  .pg-wr-dot:has(.is-you) { z-index: 1; }
+  .pg-wr-dot-stack { display: flex; flex-direction: column-reverse; align-items: center; }
+  .pg-wr-dot-mark { display: grid; place-items: center; flex: none; min-width: var(--dot); height: var(--dot); border: var(--dot-border) solid var(--pg-logo-black); border-radius: 999px; background: var(--pg-logo-cream); color: var(--pg-logo-black); font-weight: 800; font-size: calc(var(--dot) * .4); line-height: 1; }
+  .pg-wr-dot-mark + .pg-wr-dot-mark { margin-bottom: calc(var(--dot-step) - var(--dot)); }
+  .pg-wr-dot-mark.is-you { padding: 0 .3rem; background: var(--pg-logo-black); color: var(--pg-logo-cream); }
+  .pg-wr-dot-mark.is-more { background: var(--pg-logo-coral); }
   .pg-wr-scale-ends { display: flex; justify-content: space-between; margin-top: 1.2rem; font-size: .8rem; font-weight: 700; }
   .pg-wr-versus { display: grid; grid-template-columns: 1fr auto 1fr; gap: .75rem; align-items: center; padding: .9rem 1rem; border-radius: var(--radius-box); background: var(--wr-panel); }
   .pg-wr-versus > div:last-child { text-align: right; }
