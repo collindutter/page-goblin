@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block head_title %}Club settings - Page Goblin{% endblock %}
+
 {% block content %}
     <div class="flex flex-col gap-2">
         {% if can_manage %}
@@ -7,33 +9,44 @@
         {% else %}
             <c-page-header back_url="{% url 'book_club_detail' book_club.id %}" back_text="{{ book_club.name }}" title="Settings" subtitle="View settings for {{ book_club.name }}" />
         {% endif %}
-        {# Tab Navigation with Hash Fragments #}
-        <div data-signals="{activeTab: window.location.hash.slice(1) || 'general'}"
-             data-on:hashchange="$activeTab = window.location.hash.slice(1) || 'general'">
-            <div class="tabs tabs-border">
+        <div id="settings-feedback" class="pg-settings-screen" role="status" aria-live="polite" aria-atomic="true">
+            {% for message in settings_messages %}
+                <div class="pg-alert {% if message.level == 40 %}pg-alert-error{% elif message.level == 25 %}pg-alert-success{% else %}pg-alert-info{% endif %}">
+                    <span>{{ message }}</span>
+                </div>
+            {% endfor %}
+        </div>
+        {# Tab Navigation with Hash Fragments. Any other hash (like #bylaws-form) opens General and scrolls there #}
+        <div data-signals="{activeTab: ['general', 'voting', 'preferences'].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'general'}"
+             data-on:hashchange__window="$activeTab = ['general', 'voting', 'preferences'].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'general'">
+            <div class="pg-tabs pg-tabs-border pg-settings-screen">
                 <input type="radio"
                        name="config_tabs"
-                       class="tab"
+                       class="pg-tab"
                        aria-label="General"
-                       data-attr:checked="$activeTab === 'general'"
+                       checked
+                       value="general"
+                       data-bind="activeTab"
                        data-on:change="window.location.hash = 'general'" />
-                <div class="tab-content">{% include "core/book_club_config_tabs/_general_content.html" %}</div>
+                <div class="pg-tab-content">{% include "core/book_club_config_tabs/_general_content.html" %}</div>
                 {% if can_manage %}
                     <input type="radio"
                            name="config_tabs"
-                           class="tab"
+                           class="pg-tab"
                            aria-label="Voting & Polls"
-                           data-attr:checked="$activeTab === 'voting'"
+                           value="voting"
+                           data-bind="activeTab"
                            data-on:change="window.location.hash = 'voting'" />
-                    <div class="tab-content">{% include "core/book_club_config_tabs/_voting_polls_content.html" %}</div>
+                    <div class="pg-tab-content">{% include "core/book_club_config_tabs/_voting_polls_content.html" %}</div>
                 {% endif %}
                 <input type="radio"
                        name="config_tabs"
-                       class="tab"
+                       class="pg-tab"
                        aria-label="Preferences"
-                       data-attr:checked="$activeTab === 'preferences'"
+                       value="preferences"
+                       data-bind="activeTab"
                        data-on:change="window.location.hash = 'preferences'" />
-                <div class="tab-content">{% include "core/book_club_config_tabs/_preferences_content.html" %}</div>
+                <div class="pg-tab-content">{% include "core/book_club_config_tabs/_preferences_content.html" %}</div>
             </div>
         </div>
     </div>

@@ -7,12 +7,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from django.urls import reverse
 from django.utils import timezone
 
 from core.notifications.types import NotificationType
 
 if TYPE_CHECKING:
-    from core.models import Book, BookClub, BookClubPoll, Meeting, MeetingProposal, User
+    from core.models import Book, BookClub, BookClubPoll, Meeting, MeetingProposal, MeetingRSVP, User, UserSticker
 
 
 def _format_time_remaining(end_time: datetime) -> str:
@@ -149,8 +150,11 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.MEETING_SCHEDULED: _meeting_scheduled,
         NotificationType.MEETING_REMINDER: _meeting_reminder,
         NotificationType.RATE_BOOK_BEFORE_MEETING: _rate_book_before_meeting,
+        NotificationType.RATE_PLACE_AFTER_MEETING: _rate_place_after_meeting,
+        NotificationType.PROMISED_BOOK_NOT_RATED: _promised_book_not_rated,
         NotificationType.MEETING_EDITED: _meeting_edited,
         NotificationType.MEETING_DELETED: _meeting_deleted,
+        NotificationType.MEETING_RSVP: _meeting_rsvp,
         NotificationType.NEW_CURRENT_BOOK: _new_current_book,
         NotificationType.MEMBER_ADDED: _member_added,
         NotificationType.MEMBER_ADDED_BY_ADMIN: _member_added_by_admin,
@@ -162,6 +166,7 @@ def get_message(notification_type: NotificationType, context: dict[str, Any]) ->
         NotificationType.ROLE_DEMOTED_FROM_ADMIN: _role_demoted_from_admin,
         NotificationType.STANDING_CHANGED_TO_BAD: _standing_changed_to_bad,
         NotificationType.STANDING_CHANGED_TO_GOOD: _standing_changed_to_good,
+        NotificationType.STICKER_AWARDED: _sticker_awarded,
     }
     return generators[notification_type](context)
 
@@ -303,6 +308,29 @@ def _rate_book_before_meeting(context: dict[str, Any]) -> NotificationMessage:
         title=f"Rate {book.title} - {book_club.name}",
         body=f"Don't forget to rate the book before {day_label.lower()}'s meeting at {meeting_time}",
         url=f"/book-clubs/{book_club.id}/books/{book.id}/",
+    )
+
+
+def _promised_book_not_rated(context: dict[str, Any]) -> NotificationMessage:
+    """Reminder: you promised to finish the book, and the meeting has passed without your rating."""
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    book: Book = meeting.book
+    return NotificationMessage(
+        title=f"Rate {book.title} - {book_club.name}",
+        body=f"You promised to finish {book.title}. Rate it when you're done so the club can see you kept your promise",
+        url=f"/book-clubs/{book_club.id}/books/{book.id}/",
+    )
+
+
+def _rate_place_after_meeting(context: dict[str, Any]) -> NotificationMessage:
+    """Nudge: rate where yesterday's meeting was held."""
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    return NotificationMessage(
+        title=f"How was {meeting.meeting_location}? - {book_club.name}",
+        body=f"Rate where you met for {meeting.book.title} so the club can see which places work.",
+        url=f"/book-clubs/{book_club.id}/meetings/{meeting.id}/?rate=1#place-rating",
     )
 
 
@@ -452,4 +480,46 @@ def _standing_changed_to_good(context: dict[str, Any]) -> NotificationMessage:
         title=f"Standing Restored - {book_club.name}",
         body="Your standing in the book club has been restored to Good.",
         url=f"/book-clubs/{book_club.id}/",
+    )
+
+
+# Sticker notifications
+
+
+_RSVP_PHRASES = {
+    "going": ("is going to", "is now going to"),
+    "maybe": ("might come to", "now might come to"),
+    "not_going": ("can't make it to", "now can't make it to"),
+}
+
+
+def _meeting_rsvp(context: dict[str, Any]) -> NotificationMessage:
+    """Tell a meeting's organizer that a member answered, or changed their answer."""
+    rsvp: MeetingRSVP = context["rsvp"]
+    meeting: Meeting = context["meeting"]
+    book_club: BookClub = context["book_club"]
+    first_answer, changed_answer = _RSVP_PHRASES[rsvp.response]
+    phrase = changed_answer if context.get("changed") else first_answer
+    meeting_date = _format_meeting_date_with_tz(meeting.meeting_at, meeting.timezone)
+    return NotificationMessage(
+        title=f"RSVP - {book_club.name}",
+        body=f"{rsvp.user.username} {phrase} the meeting on {meeting_date}.",
+        url=f"/book-clubs/{book_club.id}/#meetings",
+    )
+
+
+def _sticker_awarded(context: dict[str, Any]) -> NotificationMessage:
+    """Tell a member they earned a sticker."""
+    sticker: UserSticker = context["sticker"]
+    book_club: BookClub = context["book_club"]
+    user: User = context["user"]
+    definition = sticker.definition
+    if sticker.book is not None:
+        body = f'You earned the {definition.name} sticker for "{sticker.book.title}"!'
+    else:
+        body = f"You earned the {definition.name} sticker! {definition.description}."
+    return NotificationMessage(
+        title=f"New Sticker - {book_club.name}",
+        body=body,
+        url=reverse("public_profile", args=[user.username]),
     )

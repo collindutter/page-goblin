@@ -1,15 +1,18 @@
-<div class="flex flex-col gap-4">
+<div class="pg-section-stack pg-admin-screen">
+    <div class="pg-section-row">
+        <h2 class="heading-subsection">Admin</h2>
+    </div>
     {# Current Book Selection #}
     <h2 class="heading-subsection">Current Book</h2>
     {% if available_books %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
+        <div class="shadow pg-card pg-card-border bg-base-100">
+            <div class="pg-card-body">
                 <h3 class="heading-card">Set Current Book</h3>
                 <p class="text-sm opacity-70">Select which book your club is currently reading</p>
-                <div class="flex gap-2 items-end"
+                <div class="pg-current-book-selection"
                      data-signals="{current_book: '{{ current_book.id|default:'' }}'}">
-                    <select name="current_book"
-                            class="w-full max-w-xs select select-bordered"
+                    <select name="current_book" aria-label="Current book"
+                            class="pg-select pg-select-bordered"
                             data-on:change="$current_book = el.value">
                         {% if not current_book %}<option id="current-book-placeholder" value="" selected>Select a book</option>{% endif %}
                         {% for book in available_books %}
@@ -26,34 +29,33 @@
                         {% endif %}
                     </select>
                     <button type="button"
-                            class="btn btn-primary"
-                            data-on:click="{% if current_book %}if ($current_book !== '{{ current_book.id }}'{% if book_pending_rating_closure %} && !confirm('Setting a new book as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?'){% endif %}) return;{% endif %} @patch('{% url 'book_club_detail' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                            class="shrink-0 pg-btn pg-btn-primary"
+                            data-on:click="{% if current_book and book_pending_rating_closure %}if ($current_book !== '{{ current_book.id }}' && !confirm('Setting a new book as current will close ratings for \'{{ book_pending_rating_closure.title|escapejs }}\'. Continue?')) return;{% endif %} @patch('{% url 'book_club_detail' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                         Save
                     </button>
                 </div>
             </div>
         </div>
     {% else %}
-        <div class="shadow card card-border bg-base-100">
-            <div class="card-body">
-                <h3 class="heading-card">No books available</h3>
-                <p>Add books through polls or the Books tab</p>
-            </div>
+        <div class="pg-content-empty">
+            <h3 class="heading-item">No books available</h3>
+            <p>Add books through polls or the Shelf tab</p>
+            {% if can_set_current_book %}<a href="{% url 'book_add' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Add Book</a>{% endif %}
         </div>
     {% endif %}
     {# Rotation Management (if enabled) #}
-    {% if configuration.rotation_enabled and active_rotation %}
+    {% if is_admin and configuration.rotation_enabled and active_rotation %}
         <h2 class="heading-subsection">Rotation Management</h2>
-        <div class="shadow card bg-base-100 card-border">
-            <div class="card-body">
-                <h3 class="card-title">Rotation #{{ active_rotation.rotation_number }}</h3>
+        <div class="shadow pg-card bg-base-100 pg-card-border">
+            <div class="pg-card-body">
+                <h3 class="pg-card-title">Rotation #{{ active_rotation.rotation_number }}</h3>
                 <p class="text-sm opacity-70">
                     Started {{ active_rotation.started_at|date:"M d, Y" }}
                     • {{ in_rotation_count }} of {{ members|length }} member{{ members|length|pluralize }} in rotation
                 </p>
-                <div class="justify-end card-actions">
+                <div class="justify-end pg-card-actions">
                     <button type="button"
-                            class="btn btn-primary btn-sm"
+                            class="pg-btn pg-btn-outline pg-btn-sm"
                             onclick="rotation_reset_modal.showModal()">
                         <i class="fa-solid fa-rotate fa-sm"></i>
                         Reset Rotation
@@ -62,24 +64,24 @@
             </div>
         </div>
         {# Rotation Reset Confirmation Modal #}
-        <dialog id="rotation_reset_modal" class="modal">
-            <div class="modal-box">
+        <dialog id="rotation_reset_modal" class="pg-modal">
+            <div class="pg-modal-box">
                 <h3 class="heading-card">Reset Rotation?</h3>
                 <p class="py-4">
                     Are you sure you want to reset Rotation #{{ active_rotation.rotation_number }}?
                     All members will be moved back into the rotation and a new rotation will start.
                 </p>
-                <div class="modal-action">
+                <div class="pg-modal-action">
                     <form method="post" action="{% url 'rotation_reset' book_club.id %}">
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-error">Yes, Reset Rotation</button>
+                        <button type="submit" class="pg-btn pg-btn-error">Yes, Reset Rotation</button>
                     </form>
                     <form method="dialog">
-                        <button class="btn">Cancel</button>
+                        <button class="pg-btn">Cancel</button>
                     </form>
                 </div>
             </div>
-            <form method="dialog" class="modal-backdrop">
+            <form method="dialog" class="pg-modal-backdrop">
                 <button>close</button>
             </form>
         </dialog>

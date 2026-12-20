@@ -4,7 +4,7 @@
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="My Global Ranking" subtitle="Your personal ranking across all clubs" />
     {% if rankings %}
         <div class="overflow-x-auto">
-            <table class="table table-zebra">
+            <table class="pg-table pg-table-zebra">
                 <thead>
                     <tr>
                         <th class="w-16">Rank</th>
@@ -31,20 +31,20 @@
                             <td>
                                 {% if ranking.book.rated_in_club %}
                                     <a href="{% url 'book_detail' ranking.book.rated_in_club.id ranking.book.id %}?from=global-ranking"
-                                       class="link link-hover link-primary">
+                                       class="pg-link pg-link-hover pg-link-primary">
                                         <div class="font-medium">{{ ranking.book.title }}</div>
-                                        {% if ranking.book.author %}<div class="text-sm opacity-70">by {{ ranking.book.author }}</div>{% endif %}
+                                        {% if ranking.book.author %}<div class="text-sm text-muted">by {{ ranking.book.author }}</div>{% endif %}
                                     </a>
                                     <div class="text-xs opacity-40 md:hidden">{{ ranking.book.rated_in_club.name }}</div>
                                 {% else %}
                                     <div class="font-medium">{{ ranking.book.title }}</div>
-                                    {% if ranking.book.author %}<div class="text-sm opacity-70">by {{ ranking.book.author }}</div>{% endif %}
+                                    {% if ranking.book.author %}<div class="text-sm text-muted">by {{ ranking.book.author }}</div>{% endif %}
                                 {% endif %}
                             </td>
                             <td class="hidden md:table-cell">
                                 {% if ranking.book.rated_in_club %}
                                     <a href="{% url 'book_club_detail' ranking.book.rated_in_club.id %}"
-                                       class="text-sm opacity-70 link link-hover">{{ ranking.book.rated_in_club.name }}</a>
+                                       class="text-sm opacity-70 pg-link pg-link-hover">{{ ranking.book.rated_in_club.name }}</a>
                                 {% endif %}
                             </td>
                             <td class="text-right">
@@ -52,7 +52,7 @@
                             </td>
                             <td class="text-right">
                                 <button type="button"
-                                        class="btn btn-ghost btn-sm"
+                                        class="pg-btn pg-btn-ghost pg-btn-sm"
                                         title="Remove ranking"
                                         aria-label="Remove ranking"
                                         data-on:click="if (confirm('Remove \'{{ ranking.book.title|escapejs }}\' from your ranking? You\'ll be able to rank it again from the compare page.')) { @delete('{% url 'global_ranking_entry' ranking.book.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }) }">
@@ -65,7 +65,7 @@
             </table>
         </div>
         <div class="flex gap-2 justify-center">
-            <a href="{% url 'global_comparison' %}" class="btn btn-primary">
+            <a href="{% url 'global_comparison' %}" class="pg-btn pg-btn-primary">
                 <i class="fa-solid fa-plus fa-sm"></i>
                 Add More Books
             </a>
@@ -75,7 +75,7 @@
             <h3 class="opacity-70 heading-item">No Rankings Yet</h3>
             <p class="mt-2 text-sm opacity-50">Start comparing books to build your global personal ranking.</p>
             <div class="mt-4">
-                <a href="{% url 'global_comparison' %}" class="btn btn-primary">Start Ranking</a>
+                <a href="{% url 'global_comparison' %}" class="pg-btn pg-btn-primary">Start Ranking</a>
             </div>
         </div>
     {% endif %}

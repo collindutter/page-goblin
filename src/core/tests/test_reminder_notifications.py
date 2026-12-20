@@ -14,9 +14,11 @@ from django.utils import timezone
 from core.models import (
     Book,
     BookClubConfiguration,
+    BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
     BookClubPollVote,
+    BookClubRating,
     Meeting,
     MeetingAvailability,
     MeetingProposal,
@@ -932,3 +934,135 @@ class TestMeetingReminderMessageContent:
         with patch("core.notifications.messages.timezone.now", return_value=self.FROZEN_NOW):
             msg = get_message(NotificationType.RATE_BOOK_BEFORE_MEETING, {"meeting": meeting, "book_club": book_club})
         assert "tomorrow's meeting" in msg.body
+
+
+class TestPromisedBookReminders:
+    """A day after the meeting, members who promised to finish the book and haven't rated it get a nudge."""
+
+    @pytest.fixture
+    def promised(self, book_club, user, other_user, other_membership, book):
+        """other_user promised to finish the club's current book, which a meeting covered."""
+        book_club.set_current_book(book=book, set_by_user=user)
+        book_club.promise_to_finish_current_book(other_user)
+        return book_club
+
+    def meeting(self, book_club, user, book, *, ago: timedelta) -> Meeting:
+        """A meeting about the book that happened this long ago."""
+        return Meeting.objects.create(
+            book_club=book_club, book=book, meeting_at=timezone.now() - ago, in_charge_user=user
+        )
+
+    def reminded(self) -> list:
+        """Run the reminders and return who was sent PROMISED_BOOK_NOT_RATED."""
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+        return [c[0][0] for c in mock_notify.call_args_list if c[0][1] == NotificationType.PROMISED_BOOK_NOT_RATED]
+
+    @pytest.mark.django_db
+    def test_reminds_member_who_promised_and_has_not_rated(self, promised, user, other_user, book):
+        """Only the member with an open promise is reminded, not everyone who hasn't rated."""
+        self.meeting(promised, user, book, ago=timedelta(days=1, hours=1))
+
+        assert self.reminded() == [other_user]
+
+    @pytest.mark.django_db
+    def test_reminds_only_once(self, promised, user, other_user, book):
+        """The reminder goes out once per meeting."""
+        self.meeting(promised, user, book, ago=timedelta(days=2))
+
+        assert self.reminded() == [other_user]
+        assert self.reminded() == []
+
+    @pytest.mark.django_db
+    def test_no_reminder_once_rated(self, promised, user, other_user, book):
+        """A member who rated the book has kept the promise."""
+        BookClubRating.objects.create(book_club=promised, book=book, rated_by_user=other_user, rating=4)
+        self.meeting(promised, user, book, ago=timedelta(days=2))
+
+        assert self.reminded() == []
+
+    @pytest.mark.django_db
+    def test_progress_only_row_still_gets_reminder(self, promised, user, other_user, book):
+        """Logging reading progress without a rating doesn't keep the promise."""
+        BookClubRating.objects.create(book_club=promised, book=book, rated_by_user=other_user, reading_progress=60)
+        self.meeting(promised, user, book, ago=timedelta(days=2))
+
+        assert self.reminded() == [other_user]
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("ago", [timedelta(hours=12), timedelta(days=8), timedelta(days=-1)])
+    def test_no_reminder_too_soon_too_late_or_before_meeting(self, promised, user, book, ago):
+        """Nothing goes out until a day after the meeting, nor for meetings more than a week past."""
+        self.meeting(promised, user, book, ago=ago)
+
+        assert self.reminded() == []
+
+    @pytest.mark.django_db
+    def test_no_reminder_for_former_member(self, promised, user, other_user, book):
+        """Someone who left the club isn't reminded."""
+        promised.memberships.get(user=other_user).delete()
+        self.meeting(promised, user, book, ago=timedelta(days=2))
+
+        assert self.reminded() == []
+
+    @pytest.mark.django_db
+    def test_reminder_message_links_to_the_book(self, promised, user, book):
+        """The reminder says what was promised and opens the book page to rate it."""
+        meeting = self.meeting(promised, user, book, ago=timedelta(days=2))
+
+        message = get_message(NotificationType.PROMISED_BOOK_NOT_RATED, {"meeting": meeting, "book_club": promised})
+
+        assert "You promised to finish Test Book" in message.body
+        assert message.url == f"/book-clubs/{promised.id}/books/{book.id}/"
+
+
+class TestPollReminderForMembersWhoCanPromise:
+    """The poll closing-soon reminder reaches members who can vote by promising to finish the current book."""
+
+    @pytest.fixture
+    def still_reading(self, book_club, user, other_membership, second_book):
+        """Club whose rule is "rate the current book before voting", with other_user still reading it."""
+        book_club.set_current_book(book=second_book, set_by_user=user)
+        config = book_club.get_configuration()
+        config.voting_permission_type = BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK
+        config.save()
+        BookClubRating.objects.create(book_club=book_club, book=second_book, rated_by_user=user, rating=4)
+        return book_club
+
+    def notified(self) -> list:
+        """Run the reminders and return who was sent POLL_CLOSING_SOON."""
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+        return [c[0][0] for c in mock_notify.call_args_list if c[0][1] == NotificationType.POLL_CLOSING_SOON]
+
+    @pytest.mark.django_db
+    def test_member_still_reading_gets_reminder(self, still_reading, active_poll_closing_soon, user, other_user):
+        """A member who hasn't rated the current book can vote by promising, so they're reminded."""
+        assert not still_reading.can_user_vote(other_user)[0]
+
+        assert sorted(u.username for u in self.notified()) == sorted([user.username, other_user.username])
+
+    @pytest.mark.django_db
+    def test_member_promise_cannot_help_is_skipped(self, still_reading, active_poll_closing_soon, user, other_user):
+        """When a promise wouldn't let the member vote (here, bad standing), they still get no reminder."""
+        config = still_reading.get_configuration()
+        config.restrict_voting_bad_standing = True
+        config.save()
+        membership = still_reading.memberships.get(user=other_user)
+        membership.status = BookClubMembership.Status.BAD
+        membership.save()
+
+        assert self.notified() == [user]
+
+    @pytest.mark.django_db
+    def test_member_who_voted_on_a_promise_is_not_reminded(
+        self, still_reading, active_poll_closing_soon, user, other_user
+    ):
+        """Once they've voted on a promise, they're a voter like any other."""
+        still_reading.promise_to_finish_current_book(other_user)
+        option = active_poll_closing_soon.options.first()
+        BookClubPollVote.objects.create_vote(
+            poll=active_poll_closing_soon, user=other_user, option_ranks={option.id: 1}
+        )
+
+        assert self.notified() == [user]
