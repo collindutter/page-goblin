@@ -1,1 +1,41 @@
-/* Wrapped: the reader persona slide. */
+/* Wrapped: the reader persona slide (#758). One big reader type, the numbers behind it,
+   and up to two runner-up traits as small chips. Reuses the slide frame, themes and
+   motion from wrapped.css. */
+
+@layer components {
+  /* The icon sits in a coral circle on the cream slide, and shrinks on short screens */
+  .pg-wr-persona-icon { --t: clamp(3.25rem, 13svh, 6rem); display: grid; flex-shrink: 0; place-items: center; width: var(--t); height: var(--t); border-radius: 999px; background: var(--pg-logo-coral); font-size: calc(var(--t) * .46); color: var(--pg-logo-black); box-shadow: 0 0 0 calc(var(--t) * .09) rgb(255 111 89 / .25); }
+
+  .pg-wr-persona-name { display: flex; flex-direction: column; align-items: inherit; gap: .15em; margin: 0; }
+  .pg-wr-persona-pre { display: block; font: 700 clamp(1.05rem, min(5.5vw, 3.6svh), 1.5rem)/1.1 var(--font-serif); color: var(--wr-soft); }
+  /* The type itself stays on one line: it shrinks to the slide's width by its letter count
+     (about .62em a letter in Fraunces at this weight) */
+  .pg-wr-persona-word {
+    display: block;
+    font: 800 clamp(2.6rem, min(20vw, 11svh), 5.5rem)/.95 var(--font-serif);
+    font-size: min(clamp(2.6rem, min(20vw, 11svh), 5.5rem), calc(100cqi / (var(--chars, 1) * .62)));
+    letter-spacing: -.03em;
+    white-space: nowrap;
+    color: var(--wr-strong);
+  }
+
+  .pg-wr-persona-stat { margin: 0; padding: clamp(.6rem, 1.8svh, .9rem) 1rem; border-radius: var(--radius-box); background: var(--wr-panel); font-size: clamp(.95rem, 2.9svh, 1.1rem); font-weight: 700; line-height: 1.35; color: var(--wr-strong); }
+
+  .pg-wr-persona-also { display: grid; justify-items: center; gap: .4rem; }
+  .pg-wr-persona-also ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+  .pg-wr-persona-also li { padding: .25rem .75rem; border: 2px solid currentColor; border-radius: 999px; font-size: .85rem; font-weight: 700; white-space: nowrap; }
+
+  @media (max-height: 620px) {
+    .pg-wr-persona-stat { font-size: .92rem; }
+    .pg-wr-persona-also li { font-size: .78rem; padding: .15rem .6rem; }
+  }
+
+  /* Phones held sideways: the type on the left, the numbers on the right, both left-aligned */
+  @media (orientation: landscape) and (max-height: 540px) {
+    .pg-wr-persona-icon { --t: clamp(3rem, 20svh, 5rem); }
+    .pg-wr-persona-pre { font-size: clamp(1rem, 5svh, 1.4rem); }
+    .pg-wr-persona-word { font-size: min(clamp(2.4rem, 16svh, 4.5rem), calc(100cqi / (var(--chars, 1) * .62))); }
+    .pg-wr-center .pg-wr-col:last-child .pg-wr-persona-also { justify-items: start; }
+    .pg-wr-center .pg-wr-col:last-child .pg-wr-persona-also ul { justify-content: flex-start; }
+  }
+}
