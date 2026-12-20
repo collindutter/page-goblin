@@ -36,6 +36,7 @@ empty Unreleased section, so you never write version numbers by hand.
 - The "poll closing soon" reminder now reaches members who can vote by promising to finish the book.
 - Admins can add the suggestion note when they add a book from the Manage poll page.
 - Promised to finish a book? You'll get a reminder to rate it the day after the meeting.
+- Promise votes show the day each member rated the book, with late ratings marked.
 
 ### Books
 - A book's details (who suggested it, its polls and meetings) are open as soon as you land on its page.
@@ -52,6 +53,19 @@ empty Unreleased section, so you never write version numbers by hand.
 ### On your phone
 - The install steps and notification settings point at the three dots on iPhone Safari 26.
 - Voter names in closed poll results wrap on iPhone instead of running off the screen.
+
+### Tidier screens
+- Meeting cards are simpler: RSVP, Add to Calendar and View meeting.
+- Meeting History, poll history and past meeting proposals are short lists you can scan, with a Rate link for each meeting place.
+- Closed poll results lead with the winner and say it once.
+- Everyday poll messages are plain notes instead of warning boxes.
+- A book's page shows the club's ratings first, with your private notes below.
+- Recommendations have a small Suggest link instead of a big button.
+- The club Overview has a Rank your books button and a Club stats link in place of two big cards.
+- The Members tab lists members first, with fewer labels on each row.
+- Admin tools for meetings sit behind a gear instead of on every meeting page.
+- Join and Create a club only take up space if you're not in a club yet.
+- Settings is in the menu, and the Notifications page is simpler.
 
 ### Using Page Goblin from Claude
 - Assistants connected to Page Goblin can now RSVP, read bylaws, write suggestion notes, promise to finish a book, and work with book recommendations and meeting place ratings.
