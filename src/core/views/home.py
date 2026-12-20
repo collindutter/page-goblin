@@ -40,6 +40,7 @@ from core.models import (
     UserFeedback,
     UserSticker,
 )
+from core.services.wrapped import clubs_with_wrapped_ready, default_wrapped_year, wrapped_closes_on
 from core.utils import process_profile_image, send_feedback_email
 from core.views.navigation import resolve_profile_back_navigation
 
@@ -259,7 +260,14 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
     global_ranked_book_ids = set(GlobalBookRanking.objects.filter(user=request.user).values_list("book_id", flat=True))
     global_unranked_books_count = len(global_rated_book_ids - global_ranked_book_ids)
 
+    # PageGoblin Wrapped: a button for each club whose recap is ready, while Wrapped is open
+    wrapped_clubs = clubs_with_wrapped_ready(request.user, user_clubs_with_actions)
+    wrapped_year = default_wrapped_year()
+
     context = {
+        "wrapped_clubs": wrapped_clubs,
+        "wrapped_year": wrapped_year,
+        "wrapped_closes_on": wrapped_closes_on(wrapped_year) if wrapped_clubs else None,
         "user_clubs": user_clubs_with_actions,
         "recent_activities": recent_activities,
         "global_unranked_books_count": global_unranked_books_count,

@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from core.models import (
     Book,
+    BookClub,
     BookClubConfiguration,
     BookClubCurrentBookHistory,
     BookClubPoll,
@@ -645,6 +646,67 @@ class TestWrappedViews:
             response = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id}))
 
         assert "pg-wrapped-banner" not in response.content.decode()
+
+
+@pytest.mark.smoke
+class TestWrappedOnHome:
+    """The home screen has a button for each club whose recap is ready."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        settings.WRAPPED_ENABLED = True
+
+    def _home(self, client, user) -> str:
+        client.force_login(user)
+        response = client.get(reverse("index"))
+        assert response.status_code == HTTPStatus.OK
+        return response.content.decode()
+
+    def test_one_club(self, client, book_club, user, book_club_config):
+        """One club with a finished book: its name in the title and a single "See the recap" button."""
+        _finish(book_club, _book("Finished"), user)
+
+        content = self._home(client, user)
+
+        assert "pg-wrapped-home" in content
+        assert f"{book_club.name}&#x27;s {YEAR} is in" in content or f"{book_club.name}'s {YEAR} is in" in content
+        assert reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}) in content
+        assert "See the recap" in content
+        assert "Open until Jan 20" in content
+
+    def test_a_button_per_club_with_a_recap(self, client, book_club, user, book_club_config):
+        """Each club that finished a book gets its own button; a club that didn't is left out."""
+        _finish(book_club, _book("Finished"), user)
+        second = BookClub.objects.create_with_admin(name="Second Club", admin_user=user)
+        _finish(second, _book("Also finished"), user)
+        quiet = BookClub.objects.create_with_admin(name="Quiet Club", admin_user=user)
+
+        content = self._home(client, user)
+
+        section = content[content.index('class="pg-wrapped-banner pg-wrapped-home"') :]
+        section = section[: section.index("</section>")]
+        assert section.count('class="pg-wrapped-home-btn"') == 2
+        assert "Second Club" in section
+        assert "Quiet Club" not in section
+        assert str(quiet.id) not in section
+        assert f"Your clubs&#x27; {YEAR} is in" in section or f"Your clubs' {YEAR} is in" in section
+
+    def test_hidden_after_it_closes(self, client, book_club, user, book_club_config):
+        """After January 20 the home banner goes away."""
+        _finish(book_club, _book("Finished"), user)
+        with patch("core.services.wrapped.wrapped_today", return_value=date(2027, 1, 21)):
+            assert "pg-wrapped-home" not in self._home(client, user)
+
+    def test_hidden_while_the_flag_is_off(self, client, settings, book_club, user, book_club_config):
+        """Members don't see it before launch."""
+        settings.WRAPPED_ENABLED = False
+        _finish(book_club, _book("Finished"), user)
+
+        assert "pg-wrapped-home" not in self._home(client, user)
+
+    def test_hidden_without_finished_books(self, client, book_club, user, book_club_config):
+        """No finished book that year, no banner."""
+        assert "pg-wrapped-home" not in self._home(client, user)
 
 
 @pytest.mark.smoke

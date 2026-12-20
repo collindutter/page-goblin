@@ -128,6 +128,21 @@ def can_open_wrapped(user: object, year: int, today: date | None = None) -> bool
     return is_wrapped_visible(user) and is_wrapped_season(today) and year == default_wrapped_year(today)
 
 
+def clubs_with_wrapped_ready(user: object, clubs: list, today: date | None = None) -> list:
+    """The clubs in ``clubs`` whose recap ``user`` can open right now (for the home screen).
+
+    Empty outside the season, while the flag hides Wrapped from this user, or when no club
+    finished a book that year.
+    """
+    today = today or wrapped_today()
+    if not is_wrapped_season(today):
+        return []
+    year = default_wrapped_year(today)
+    if not can_open_wrapped(user, year, today):
+        return []
+    return [club for club in clubs if club.has_wrapped(year)]
+
+
 @dataclass(frozen=True)
 class WrappedRating:
     """One member's rating of one book, on the club's scale."""

@@ -16,6 +16,23 @@
         </a>{% endif %}
     </header>
     {% if not user_clubs %}<c-dashboard-onboarding />{% endif %}
+    {# PageGoblin Wrapped: one button per club whose recap is ready, while Wrapped is open #}
+    {% if wrapped_clubs %}
+        <section class="pg-wrapped-banner pg-wrapped-home" aria-labelledby="wrapped-home-heading">
+            <span class="pg-wrapped-banner-sparkles" aria-hidden="true"></span>
+            <span class="pg-wrapped-banner-kicker">PageGoblin Wrapped</span>
+            <h2 id="wrapped-home-heading" class="pg-wrapped-banner-title">{% if wrapped_clubs|length == 1 %}{{ wrapped_clubs.0.name }}'s {{ wrapped_year }} is in{% else %}Your clubs' {{ wrapped_year }} is in{% endif %}</h2>
+            <div class="pg-wrapped-home-buttons">
+                {% for club in wrapped_clubs %}
+                    <a href="{% url 'book_club_wrapped' club.id wrapped_year %}" class="pg-wrapped-home-btn">
+                        <span class="pg-wrapped-home-btn-label">{% if wrapped_clubs|length == 1 %}See the recap{% else %}{{ club.name }}{% endif %}</span>
+                        <i class="fa-solid fa-arrow-right fa-sm" aria-hidden="true"></i>
+                    </a>
+                {% endfor %}
+            </div>
+            <span class="pg-wrapped-banner-until">Open until {{ wrapped_closes_on|date:"M j" }}</span>
+        </section>
+    {% endif %}
     {% if user_clubs %}
     <section class="pg-dashboard-section" aria-labelledby="clubs-heading">
         <div class="pg-club-grid">
