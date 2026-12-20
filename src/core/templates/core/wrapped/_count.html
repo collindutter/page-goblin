@@ -1,1 +1,1 @@
-{% load humanize %}{% if value < 1000 %}<span class="pg-wr-count" style="--to: {{ value }}" aria-hidden="true"></span><span class="sr-only">{{ value }}</span>{% else %}{{ value|intcomma }}{% endif %}
+{% load humanize %}{# The real number, in the page from the first frame; the slide animates it in, it never counts up from 0. #}{{ value|intcomma }}
