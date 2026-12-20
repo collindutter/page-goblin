@@ -3,8 +3,8 @@
    motion from wrapped.css. */
 
 @layer components {
-  /* The icon sits in a cream circle, like the best taste trophy, and shrinks on short screens */
-  .pg-wr-persona-icon { --t: clamp(3.25rem, 13svh, 6rem); display: grid; flex-shrink: 0; place-items: center; width: var(--t); height: var(--t); border-radius: 999px; background: var(--pg-logo-cream); font-size: calc(var(--t) * .46); color: var(--pg-logo-black); box-shadow: 0 0 0 calc(var(--t) * .09) rgb(255 245 208 / .35); }
+  /* The icon sits in a coral circle on the cream slide, and shrinks on short screens */
+  .pg-wr-persona-icon { --t: clamp(3.25rem, 13svh, 6rem); display: grid; flex-shrink: 0; place-items: center; width: var(--t); height: var(--t); border-radius: 999px; background: var(--pg-logo-coral); font-size: calc(var(--t) * .46); color: var(--pg-logo-black); box-shadow: 0 0 0 calc(var(--t) * .09) rgb(255 111 89 / .25); }
 
   .pg-wr-persona-name { display: flex; flex-direction: column; align-items: inherit; gap: .15em; margin: 0; }
   .pg-wr-persona-pre { display: block; font: 700 clamp(1.05rem, min(5.5vw, 3.6svh), 1.5rem)/1.1 var(--font-serif); color: var(--wr-soft); }
