@@ -769,3 +769,74 @@ class TestWrappedSharePictures:
         assert "Share my year" in content
         assert "Share our year" in content
         assert "wrapped-share.js" in content
+
+
+@pytest.mark.smoke
+class TestBestTasteAndRealNumbers:
+    """The best taste list shows ratings, and numbers are real from the first frame (#718)."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    def test_suggesters_ranked_by_club_rating_unrated_last(self, book_club, trio):
+        """The list under the award ranks members by how the club rated their picks."""
+        user, other_user, third_user = trio
+        loved, liked, meh, unrated = _book("Loved"), _book("Liked"), _book("Meh"), _book("Unrated")
+        _finish(book_club, loved, user, suggested_by=other_user)
+        _finish(book_club, liked, user, suggested_by=user)
+        _finish(book_club, meh, user, suggested_by=user)
+        _finish(book_club, unrated, user, suggested_by=third_user)
+        _rate(book_club, loved, user, 4.5)
+        _rate(book_club, liked, user, 4.0)
+        _rate(book_club, meh, user, 2.0)
+
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert [(s.user, s.average) for s in wrapped.suggesters_by_average] == [
+            (other_user, 4.5),
+            (user, 3.0),
+            (third_user, None),
+        ]
+
+    def test_best_taste_list_shows_averages_not_pick_counts(self, client, book_club, trio):
+        """Each row shows the club's average; the pick count only shows when it's more than one."""
+        user, other_user, third_user = trio
+        one, two_a, two_b = _book("One"), _book("Two A"), _book("Two B")
+        _finish(book_club, one, user, suggested_by=other_user)
+        _finish(book_club, two_a, user, suggested_by=third_user)
+        _finish(book_club, two_b, user, suggested_by=third_user)
+        _rate(book_club, one, user, 4.4)
+        _rate(book_club, two_a, user, 3.0)
+        _rate(book_club, two_b, user, 4.0)
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        content = response.content.decode()
+        picks = content[content.index('class="pg-wr-picks') :]
+        picks = picks[: picks.index("</ul>")]
+        assert "4.4/5" in picks
+        assert "3.5/5" in picks
+        assert "· 2 picks" in picks
+        assert "1 pick" not in picks
+        assert picks.index(other_user.username) < picks.index(third_user.username)
+        assert "Their pick averaged" in content
+
+    def test_numbers_are_in_the_page_not_counted_up_from_zero(self, client, book_club, trio):
+        """Big numbers are plain text in the HTML, so nothing ever shows a fake 0."""
+        user, other_user, _ = trio
+        for i in range(3):
+            b = _book(f"Book {i}", pages=1234)
+            _finish(book_club, b, user)
+            _rate(book_club, b, user, 4.0)
+            _rate(book_club, b, other_user, 3.0)
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        content = response.content.decode()
+        assert "pg-wr-count" not in content
+        assert "7,404" in content  # pages read together: 2 members x 3 books x 1,234
+        assert "3,702" in content  # your pages
