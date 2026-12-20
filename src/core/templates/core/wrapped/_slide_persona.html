@@ -1,0 +1,28 @@
+{# The viewer's reader persona (#758): one flattering reader type, the numbers behind it, and up to two runner-up traits. #}
+{% with persona=wrapped.persona %}
+<section class="pg-wrapped-slide pg-wrapped-theme-cream" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
+    {% include "core/wrapped/_confetti.html" %}
+    <div class="pg-wrapped-slide-inner pg-wr-center">
+        <div class="pg-wr-col">
+        <p class="pg-wr-kicker pg-wr-reveal">Your reader type</p>
+        <div class="pg-wr-persona-icon pg-wr-spin-in" style="--d: 1"><i class="fa-solid {{ persona.icon }}" aria-hidden="true"></i></div>
+        <h2 class="pg-wr-persona-name">
+            <span class="pg-wr-persona-pre pg-wr-reveal" style="--d: 2">You're the</span>
+            <span class="pg-wr-persona-word pg-wr-slam" style="--d: 3; --chars: {{ persona.short_name|length }}">{{ persona.short_name }}</span>
+        </h2>
+        </div>
+        <div class="pg-wr-col">
+        <p class="pg-wr-body pg-wr-reveal" style="--d: 5">{{ persona.line }}</p>
+        <p class="pg-wr-persona-stat pg-wr-reveal" style="--d: 6">{{ persona.stat }}</p>
+        {% if persona.runners_up %}
+            <div class="pg-wr-persona-also pg-wr-reveal" style="--d: 8">
+                <p class="pg-wr-callout-label">Also a bit of</p>
+                <ul aria-label="Your other reader types">
+                    {% for name in persona.runners_up %}<li>{{ name }}</li>{% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+        </div>
+    </div>
+</section>
+{% endwith %}
