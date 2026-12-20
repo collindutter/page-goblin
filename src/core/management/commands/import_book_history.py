@@ -355,7 +355,7 @@ class Command(BaseCommand):
             last_year = year
 
             ratings_created, didnt_read_created = self._create_ratings_for_book(
-                csv_data, csv_to_user, club_members, users_config, book_club, book, i
+                csv_data, csv_to_user, club_members, users_config, book_club, book=book, book_index=i
             )
 
             self.stdout.write(f"  Created {ratings_created} ratings, {didnt_read_created} 'didn't read' entries")
@@ -382,6 +382,7 @@ class Command(BaseCommand):
         club_members: dict,
         users_config: dict,
         book_club: BookClub,
+        *,
         book: Book,
         book_index: int,
     ) -> tuple[int, int]:

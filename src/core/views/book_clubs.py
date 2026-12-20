@@ -1473,7 +1473,7 @@ def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -
             # Process and save new picture
             processed_image = process_profile_image(form.cleaned_data["club_picture"])
             book_club.club_picture.save(
-                processed_image.name,
+                processed_image.name or "club_picture.jpg",
                 processed_image,
                 save=False,
             )
