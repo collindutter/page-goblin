@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Meeting Details" subtitle="{{ meeting.book.title }} on {{ meeting.meeting_at|date:'M d, Y' }}">
+    <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="Meeting Details" subtitle="{{ meeting.book.title }} on {{ meeting.meeting_at|date:'M d, Y' }}">
         {% if can_manage %}
             <c-slot name="actions_slot">
                 <a href="{% url 'meeting_edit' book_club.id meeting.id %}"
@@ -66,13 +66,41 @@
                             </dd>
                         </div>
                     </dl>
-                    <div class="justify-end pg-card-actions">
-                        <a href="{% url 'meeting_list' book_club.id %}#meeting-{{ meeting.id }}"
-                           class="pg-btn pg-btn-outline pg-btn-sm">
+                    {# The one place to rate a meeting's place; Meeting History's Rate links open it with ?rate=1 #}
+                    {% url 'meeting_place_rating' book_club.id meeting.id as rate_url %}
+                    <details class="pg-place-rate" {% if open_place_rating %}open{% endif %}>
+                        <summary class="pg-btn pg-btn-outline pg-btn-sm">
                             <i class="fa-solid fa-star fa-sm" aria-hidden="true"></i>
                             {% if place_summary.your_rating %}Change rating{% else %}Rate this place{% endif %}
-                        </a>
-                    </div>
+                        </summary>
+                        <form method="post" action="{{ rate_url }}" class="pg-place-rating">
+                            {% csrf_token %}
+                            {% if from_history %}<input type="hidden" name="from" value="history">{% endif %}
+                            <span class="text-sm font-semibold" id="place-rating-label">Your stars for {{ meeting.meeting_location }}</span>
+                            <div class="pg-rating pg-rating-whole"
+                                 role="radiogroup"
+                                 aria-labelledby="place-rating-label">
+                                {% for star in star_choices %}
+                                    <input type="radio"
+                                           name="rating"
+                                           class="pg-mask pg-mask-star-2"
+                                           value="{{ star }}"
+                                           aria-label="{{ star }} star{{ star|pluralize }}"
+                                           {% if place_summary.your_rating == star %}checked{% endif %}>
+                                {% endfor %}
+                            </div>
+                            <div class="flex flex-wrap gap-2 justify-end items-center">
+                                {% if place_summary.your_rating %}
+                                    <button type="button"
+                                            class="pg-btn pg-btn-ghost pg-btn-sm"
+                                            data-on:click="if (confirm('Remove your rating of this place?')) { @delete('{{ rate_url }}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
+                                        Remove rating
+                                    </button>
+                                {% endif %}
+                                <button type="submit" class="pg-btn pg-btn-outline pg-btn-sm">Save rating</button>
+                            </div>
+                        </form>
+                    </details>
                 </div>
             </div>
         </div>

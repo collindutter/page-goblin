@@ -19,6 +19,10 @@ def _history_url(book_club: BookClub) -> str:
     return reverse("meeting_list", kwargs={"book_club_id": book_club.id})
 
 
+def _detail_url(book_club: BookClub, meeting: Meeting) -> str:
+    return reverse("meeting_detail", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
+
+
 def _past_meeting(book_club: BookClub, book: Book, user: User, location: str, days_ago: int) -> Meeting:
     return Meeting.objects.create(
         book_club=book_club,
@@ -39,7 +43,7 @@ class TestRatePlaceView:
         response = client.post(_rate_url(book_club, meeting), {"rating": "4"})
 
         assert response.status_code == HTTPStatus.FOUND
-        assert response.url == f"{_history_url(book_club)}#meeting-{meeting.id}"
+        assert response.url == f"{_detail_url(book_club, meeting)}#place-rating"
         rating = MeetingPlaceRating.objects.get(meeting=meeting, user=user)
         assert rating.rating == 4
 
@@ -198,51 +202,71 @@ class TestClubPlaces:
 
 @pytest.mark.django_db
 class TestMeetingHistoryPage:
-    """The Meeting History page shows the stars and the rated places."""
+    """Meeting History lists one short row per meeting; rating happens on the meeting's page."""
 
-    def test_shows_rating_form_for_past_meeting_with_place(self, client, user, book_club, meeting):
-        """Shows rating form for past meeting with place."""
+    def test_row_links_to_meeting_page_with_rate_link(self, client, user, book_club, meeting):
+        """An unrated past meeting with a place gets a row link and a Rate link to the meeting page."""
         client.force_login(user)
         response = client.get(_history_url(book_club))
 
         content = response.content.decode()
-        assert _rate_url(book_club, meeting) in content
-        assert "Rate this place" in content
-        assert "Where the club liked meeting" not in content
+        detail = _detail_url(book_club, meeting)
+        assert f'href="{detail}?from=history"' in content
+        assert f'href="{detail}?from=history&amp;rate=1#place-rating"' in content
+        assert 'data-testid="rate-place-link"' in content
+        assert meeting.meeting_location in content
+        assert "Favorite places" not in content
 
-    def test_no_rating_form_for_meeting_without_place(self, client, user, book_club, book):
-        """No rating form for meeting without place."""
+    def test_no_inline_rating_form(self, client, user, book_club, meeting):
+        """Meeting History never posts ratings itself: no stars, no Save rating, no Remove rating."""
+        MeetingPlaceRating.objects.create(meeting=meeting, user=user, rating=4)
+        client.force_login(user)
+        content = client.get(_history_url(book_club)).content.decode()
+
+        assert _rate_url(book_club, meeting) not in content
+        assert "Save rating" not in content
+        assert "Remove rating" not in content
+        assert 'type="radio"' not in content
+
+    def test_no_rate_link_for_meeting_without_place(self, client, user, book_club, book):
+        """A meeting without a place still gets a row, but no Rate link."""
         no_place = _past_meeting(book_club, book, user, "", days_ago=3)
         client.force_login(user)
-        response = client.get(_history_url(book_club))
+        content = client.get(_history_url(book_club)).content.decode()
 
-        assert _rate_url(book_club, no_place) not in response.content.decode()
+        assert f'href="{_detail_url(book_club, no_place)}?from=history"' in content
+        assert 'data-testid="rate-place-link"' not in content
 
-    def test_shows_your_rating_and_rated_places(self, client, user, other_user, book_club, meeting, other_membership):
-        """Shows your rating and rated places."""
+    def test_shows_your_rating_instead_of_rate_link(
+        self, client, user, other_user, book_club, meeting, other_membership
+    ):
+        """Once you've rated, the row shows your stars and the club's places list follows the meetings."""
         MeetingPlaceRating.objects.create(meeting=meeting, user=user, rating=4)
         MeetingPlaceRating.objects.create(meeting=meeting, user=other_user, rating=1)
         client.force_login(user)
         response = client.get(_history_url(book_club))
 
         content = response.content.decode()
-        assert "Your rating of this place" in content
-        assert "checked" in content.split('aria-label="4 stars"')[1].split(">")[0]
-        assert "checked" not in content.split('aria-label="5 stars"')[1].split(">")[0]
-        assert "Where the club liked meeting" in content
+        row = content.split(f'id="meeting-{meeting.id}"')[1].split("</li>")[0]
+        assert 'data-testid="your-place-rating"' in row
+        assert ">4<" in row
+        assert 'data-testid="rate-place-link"' not in row
+        assert "Favorite places" in content
+        assert content.index('id="meeting-') < content.index("Favorite places")
         place = response.context["club_places"][0]
         assert place.club_average == 2.5
         assert place.your_rating == 4
 
     def test_other_members_do_not_see_your_rating(self, client, user, other_user, book_club, meeting, other_membership):
-        """Other members do not see your rating when you're the only one who rated."""
+        """Other members see a Rate link, not your stars, when you're the only one who rated."""
         MeetingPlaceRating.objects.create(meeting=meeting, user=user, rating=4)
         client.force_login(other_user)
         response = client.get(_history_url(book_club))
 
         content = response.content.decode()
-        assert "Rate this place" in content
-        assert "Where the club liked meeting" not in content
+        assert 'data-testid="rate-place-link"' in content
+        assert 'data-testid="your-place-rating"' not in content
+        assert "Favorite places" not in content
         assert response.context["club_places"] == []
 
     def test_club_sees_average_not_who_gave_what(self, client, user, other_user, book_club, meeting, other_membership):
@@ -253,8 +277,11 @@ class TestMeetingHistoryPage:
         response = client.get(_history_url(book_club))
 
         content = response.content.decode()
-        assert "Where the club liked meeting" in content
+        assert "Favorite places" in content
         assert "3.5" in content
         assert "2 members" in content
         assert "You: 2" in content
         assert "You: 5" not in content
+        row = content.split(f'id="meeting-{meeting.id}"')[1].split("</li>")[0]
+        assert ">2<" in row
+        assert ">5<" not in row

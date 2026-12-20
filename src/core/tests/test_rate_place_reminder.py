@@ -139,7 +139,7 @@ class TestMessage:
     """The notification's words and link."""
 
     def test_message_names_place_and_links_to_meeting(self, held_meeting):
-        """Title names the place and club; the link opens that meeting on Meeting History."""
+        """Title names the place and club; the link opens the meeting page with the rating form open."""
         message = get_message(
             NotificationType.RATE_PLACE_AFTER_MEETING,
             {"meeting": held_meeting, "book_club": held_meeting.book_club},
@@ -147,4 +147,4 @@ class TestMessage:
 
         assert message.title == f"How was Corner Cafe? - {held_meeting.book_club.name}"
         assert held_meeting.book.title in message.body
-        assert message.url == f"/book-clubs/{held_meeting.book_club.id}/meetings/#meeting-{held_meeting.id}"
+        assert message.url == f"/book-clubs/{held_meeting.book_club.id}/meetings/{held_meeting.id}/?rate=1#place-rating"

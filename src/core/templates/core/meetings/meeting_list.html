@@ -4,10 +4,47 @@
 
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#meetings" back_text="{{ book_club.name }}" title="Meeting History" subtitle="Past meetings for {{ book_club.name }}" />
+    {% if meetings %}
+        {# One short row per meeting; the meeting's page holds the details, notes and place rating #}
+        <ul class="pg-list pg-meeting-history pg-card-border bg-base-100 rounded-box"
+            aria-label="Past meetings">
+            {% for meeting in meetings %}
+                {% url 'meeting_detail' book_club.id meeting.id as meeting_url %}
+                <li class="pg-list-row pg-meeting-row" id="meeting-{{ meeting.id }}">
+                    <a href="{{ meeting_url }}?from=history"
+                       class="pg-meeting-row-link"
+                       data-testid="meeting-row-link">
+                        <span class="font-semibold break-words">{{ meeting.book.title }}</span>
+                        <span class="text-sm text-muted">
+                            {{ meeting.meeting_at|date:"M j, Y" }}{% if meeting.meeting_location %} · {{ meeting.meeting_location }}{% endif %}
+                        </span>
+                    </a>
+                    {% if meeting.user_place_rating %}
+                        <span class="text-sm whitespace-nowrap shrink-0" data-testid="your-place-rating">
+                            <span class="text-muted">You</span>
+                            <i class="fa-solid fa-star fa-sm text-secondary" aria-hidden="true"></i>
+                            <span class="font-semibold">{{ meeting.user_place_rating }}</span><span class="sr-only"> out of 5 stars for this place</span>
+                        </span>
+                    {% elif meeting.can_rate_place %}
+                        <a href="{{ meeting_url }}?from=history&amp;rate=1#place-rating"
+                           class="text-sm font-semibold whitespace-nowrap shrink-0 pg-link pg-meeting-row-rate"
+                           data-testid="rate-place-link">Rate<span class="sr-only"> {{ meeting.meeting_location }}</span></a>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <div class="pg-history-entry pg-card pg-card-border bg-base-100">
+            <div class="pg-card-body">
+                <h3 class="heading-card">No meeting history yet</h3>
+                <p>No meetings have been held yet</p>
+            </div>
+        </div>
+    {% endif %}
     {% if club_places %}
         <section class="flex flex-col gap-3" aria-labelledby="club-places-heading">
             <div class="flex flex-col gap-1">
-                <h2 id="club-places-heading" class="heading-subsection">Where the club liked meeting</h2>
+                <h2 id="club-places-heading" class="heading-subsection">Favorite places</h2>
                 <p class="text-sm text-muted">Club averages only. Nobody sees how you rated a place.</p>
             </div>
             <ul class="pg-rated-places pg-card pg-card-border bg-base-100">
@@ -34,85 +71,5 @@
                 {% endfor %}
             </ul>
         </section>
-    {% endif %}
-    {% if meetings %}
-        <div class="flex flex-col gap-3">
-            <div class="flex flex-col gap-2">
-                {% for meeting in meetings %}
-                    <div class="pg-history-entry pg-card pg-card-border bg-base-100"
-                         id="meeting-{{ meeting.id }}">
-                        <div class="pg-card-body">
-                            <div>
-                                <div class="font-semibold">{{ meeting.book.title }}</div>
-                                {% if meeting.book.author %}<div class="text-sm text-muted">by {{ meeting.book.author }}</div>{% endif %}
-                            </div>
-                            <div class="flex flex-col gap-1 text-sm opacity-70">
-                                <div><i class="fa-regular fa-calendar fa-sm text-primary" aria-hidden="true"></i> {{ meeting.meeting_at|date:"M d, Y • g:i A" }}</div>
-                                {% if meeting.meeting_location %}<div><i class="fa-solid fa-location-dot fa-sm text-primary" aria-hidden="true"></i> {{ meeting.meeting_location }}</div>{% endif %}
-                                <div><i class="fa-regular fa-user fa-sm text-primary" aria-hidden="true"></i> <c-user-link :user="meeting.in_charge_user" from_page="meetings" :club_id="book_club.id" /></div>
-                            </div>
-                            {% if meeting.can_rate_place %}
-                                <form method="post"
-                                      action="{% url 'meeting_place_rating' book_club.id meeting.id %}"
-                                      class="pg-place-rating">
-                                    {% csrf_token %}
-                                    <span class="text-sm font-semibold" id="place-rating-label-{{ meeting.id }}">
-                                        {% if meeting.user_place_rating %}
-                                            Your rating of this place
-                                        {% else %}
-                                            Rate this place
-                                        {% endif %}
-                                    </span>
-                                    <div class="flex flex-wrap gap-2 items-center">
-                                        <div class="pg-rating pg-rating-whole"
-                                             role="radiogroup"
-                                             aria-labelledby="place-rating-label-{{ meeting.id }}">
-                                            {% for star in star_choices %}
-                                                <input type="radio"
-                                                       name="rating"
-                                                       class="pg-mask pg-mask-star-2"
-                                                       value="{{ star }}"
-                                                       aria-label="{{ star }} star{{ star|pluralize }}"
-                                                       {% if meeting.user_place_rating == star %}checked{% endif %}>
-                                            {% endfor %}
-                                        </div>
-                                        <button type="submit" class="pg-btn pg-btn-outline pg-btn-sm">Save rating</button>
-                                        {% if meeting.user_place_rating %}
-                                            <button type="button"
-                                                    class="pg-btn pg-btn-ghost pg-btn-sm"
-                                                    data-on:click="if (confirm('Remove your rating of this place?')) { @delete('{% url 'meeting_place_rating' book_club.id meeting.id %}', { headers: {'X-CSRFToken': '{{ csrf_token }}'} }).then(() => window.location.reload()) }">
-                                                Remove rating
-                                            </button>
-                                        {% endif %}
-                                    </div>
-                                </form>
-                            {% endif %}
-                            <div class="justify-end pg-card-actions">
-                                <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meeting-history#my-notes"
-                                   class="pg-btn pg-btn-outline pg-btn-sm"
-                                   data-testid="meeting-notes-link">
-                                    {% if meeting.book_id in noted_book_ids %}
-                                        <i class="fa-solid fa-note-sticky fa-sm" aria-hidden="true"></i>
-                                        My notes
-                                    {% else %}
-                                        <i class="fa-solid fa-pen-to-square fa-sm" aria-hidden="true"></i>
-                                        Add notes
-                                    {% endif %}
-                                </a>
-                                <a href="{% url 'book_detail' book_club.id meeting.book.id %}?from=meeting-history"
-                                   class="pg-btn pg-btn-outline pg-btn-sm">View Book</a>
-                            </div>
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
-        </div>
-    {% else %}
-        <div class="pg-history-entry pg-card pg-card-border bg-base-100">
-            <div class="pg-card-body">
-                <h3 class="heading-card">No meeting history yet</h3>
-                <p>No meetings have been held yet</p>
-            </div>
-        </div>
     {% endif %}
 {% endblock content %}

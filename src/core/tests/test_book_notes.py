@@ -311,12 +311,12 @@ class TestBookNoteLinks:
             f'href="{_book_url(upcoming_meeting.book_club, upcoming_meeting.book)}?from=meetings#my-notes"' in content
         )
 
-    def test_history_links_to_book_notes(self, client, other_user, other_membership, meeting):
-        """Each past meeting in Meeting History links to the notes on its book."""
+    def test_history_row_leads_to_meeting_notes(self, client, other_user, other_membership, meeting):
+        """Each past meeting in Meeting History opens the meeting page, which links to the book's notes."""
         client.force_login(other_user)
         club = meeting.book_club
         content = client.get(reverse("meeting_list", kwargs={"book_club_id": club.id})).content.decode()
-        assert f'href="{_book_url(club, meeting.book)}?from=meeting-history#my-notes"' in content
+        assert f'href="{_meeting_url(meeting)}?from=history"' in content
 
     def test_meeting_page_links_to_book_notes(self, client, other_user, other_membership, meeting):
         """The meeting page offers Add notes (no note yet) linking to the book's notes."""
@@ -361,11 +361,6 @@ class TestHasNotesMarker:
     """Meeting History and book lists show when you already have notes on a book, and only to you."""
 
     @staticmethod
-    def _notes_link(content: str) -> str:
-        start = content.index('data-testid="meeting-notes-link"')
-        return content[start : content.index("</a>", start)]
-
-    @staticmethod
     def _club_page(client, club) -> str:
         return client.get(reverse("book_club_detail", kwargs={"book_club_id": club.id})).content.decode()
 
@@ -375,15 +370,6 @@ class TestHasNotesMarker:
         BookNote.objects.save_for(book_club, second_book, user, ADMIN_NOTE)
         assert BookNote.objects.book_ids_with_notes(book_club, other_user) == {book.id}
         assert BookNote.objects.book_ids_with_notes(book_club, user) == {second_book.id}
-
-    def test_history_card_marks_notes(self, client, other_user, other_membership, meeting):
-        """Meeting History shows My notes for a book with a note."""
-        BookNote.objects.save_for(meeting.book_club, meeting.book, other_user, MEMBER_NOTE)
-        client.force_login(other_user)
-        content = client.get(reverse("meeting_list", kwargs={"book_club_id": meeting.book_club.id})).content.decode()
-        link = self._notes_link(content)
-        assert "My notes" in link
-        assert "fa-note-sticky" in link
 
     def test_shelf_marks_noted_book(self, client, book_club, book, other_user, other_membership, user):
         """The All Books shelf shows a Your notes badge on a book you wrote notes on."""
