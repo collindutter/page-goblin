@@ -949,3 +949,214 @@ class TestPageTurnerTiesAndNames:
 
         assert "Chelsea" in content
         assert f">{other_user.username}<" not in content
+
+
+class TestSharePicturesAnyLanguageAndFit:
+    """Share pictures draw any language, use singular words and always keep the favorite (#734)."""
+
+    @pytest.fixture(autouse=True)
+    def _wrapped_on(self, settings) -> None:
+        """These tests cover the launched feature."""
+        settings.WRAPPED_ENABLED = True
+
+    def _tiles_drawn(self, wrapped, kind: str, name: str = "Test") -> list[tuple[str, str]]:
+        """Render a card and return the stat tiles it drew."""
+        from core.services import wrapped_share  # noqa: PLC0415
+
+        drawn: list[tuple[str, str]] = []
+        original = wrapped_share.Card.tiles
+
+        def spy(card, tiles, *args, **kwargs) -> None:  # noqa: ANN002, ANN003
+            drawn[:] = list(tiles)
+            return original(card, tiles, *args, **kwargs)
+
+        with patch.object(wrapped_share.Card, "tiles", spy):
+            wrapped_share.render_card(wrapped, kind, name)
+        return drawn
+
+    @pytest.mark.parametrize(
+        "text",
+        ["Łódź Żółć", "Příliš žluťoučký kůň", "Kenzaburō Ōe", "Ψυχή και Ἔρως", "Привет", "Tiếng Việt", "📚❤️👩‍👩‍👧"],
+    )
+    def test_every_character_has_a_glyph(self, text):
+        """Polish, Czech, macrons, Greek, Cyrillic, Vietnamese and emoji all have a font to draw them."""
+        from core.services.wrapped_share import sans, serif  # noqa: PLC0415
+
+        for face in (serif(68, 700), sans(34, 500)):
+            assert all(face.covers(char) for char in text if not char.isspace())
+            assert "".join(chunk for chunk, _ in face.runs(text)) == text
+
+    def test_chinese_japanese_and_korean_have_a_glyph(self):
+        """With a CJK font installed (the Docker image installs Noto Sans CJK), these draw too."""
+        from core.services.wrapped_share import cjk_font_path, serif  # noqa: PLC0415
+
+        if cjk_font_path() is None:
+            pytest.skip("no Chinese, Japanese and Korean font on this machine")
+        assert all(serif(68, 700).covers(char) for char in "読書会ノルウェイの森李한국어")
+
+    def test_fallback_text_is_not_drawn_as_empty_boxes(self):
+        """A Greek title draws with real letters, not the main font's missing-letter box."""
+        from PIL import Image, ImageDraw, ImageFont  # noqa: PLC0415
+
+        from core.services.wrapped_share import FAMILY_FILES, font_dir, serif  # noqa: PLC0415
+
+        latin_only = ImageFont.truetype(str(font_dir() / FAMILY_FILES["fraunces"][0]), 68)
+        tofu, fixed = Image.new("RGB", (600, 120)), Image.new("RGB", (600, 120))
+        ImageDraw.Draw(tofu).text((10, 10), "ΨΨ", font=latin_only, fill=(255, 255, 255))
+        serif(68).draw(ImageDraw.Draw(fixed), (10, 10), "ΨΨ", (255, 255, 255))
+
+        assert fixed.getbbox() is not None
+        assert fixed.tobytes() != tofu.tobytes()
+
+    def test_characters_no_font_has_are_left_out(self):
+        """Something none of the fonts can draw is skipped rather than drawn as a box."""
+        from core.services.wrapped_share import serif  # noqa: PLC0415
+
+        face = serif(68)
+
+        assert "".join(chunk for chunk, _ in face.runs("Ann\ue000a")) == "Anna"
+        assert face.getlength("Ann\ue000a") == face.getlength("Anna")
+
+    def test_singular_labels(self, book_club, trio):
+        """One of something reads "1 book", "1 time first to rate", "1 sticker earned"."""
+        user, _, _ = trio
+        book = _book("One Page", pages=1)
+        _finish(book_club, book, user, finished=_at(3))
+        _rate(book_club, book, user, 4.0)
+        UserSticker.objects.create(
+            user=user, book_club=book_club, sticker=FIRST_RATING, awarded_at=_at(3), dedupe_key="first:one"
+        )
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert self._tiles_drawn(wrapped, "you") == [
+            ("1", "book read"),
+            ("1", "page"),
+            ("4.0", "my average (of 5)"),
+            ("1", "time first to rate"),
+        ]
+        assert self._tiles_drawn(wrapped, "club") == [
+            ("1", "book together"),
+            ("1", "page read"),
+            ("1", "sticker earned"),
+        ]
+
+    def test_plural_labels(self, book_club, trio):
+        """More than one keeps the plural words."""
+        user, _, _ = trio
+        for i in range(2):
+            book = _book(f"Book {i}", pages=150)
+            _finish(book_club, book, user, finished=_at(3 + i))
+            _rate(book_club, book, user, 4.0)
+            UserSticker.objects.create(
+                user=user, book_club=book_club, sticker=FIRST_RATING, awarded_at=_at(3 + i), dedupe_key=f"first:{i}"
+            )
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        labels = [label for _, label in self._tiles_drawn(wrapped, "you")]
+        assert labels == ["books read", "pages", "my average (of 5)", "times first to rate"]
+        assert [label for _, label in self._tiles_drawn(wrapped, "club")] == [
+            "books together",
+            "pages read",
+            "stickers earned",
+        ]
+
+    def test_zero_pages_tile_is_hidden(self, book_club, trio):
+        """No page counts means no "0 pages" tile, on either card."""
+        user, _, _ = trio
+        book = _book("No Page Count")
+        _finish(book_club, book, user, finished=_at(3))
+        _rate(book_club, book, user, 4.0)
+        wrapped = book_club.get_wrapped(YEAR, user)
+
+        assert [label for _, label in self._tiles_drawn(wrapped, "you")] == ["book read", "my average (of 5)"]
+        assert [label for _, label in self._tiles_drawn(wrapped, "club")] == ["book together"]
+
+    def test_zero_books_tile_is_hidden_for_progress_only_member(self, book_club, trio):
+        """Someone who only logged progress gets no "0 books read" tile."""
+        user, other_user, _ = trio
+        book = _book("Halfway", pages=400)
+        _finish(book_club, book, user, finished=_at(3))
+        _rate(book_club, book, user, 4.0)
+        _rate(book_club, book, other_user, None, progress=50)
+        wrapped = book_club.get_wrapped(YEAR, other_user)
+
+        assert wrapped.you is not None
+        assert wrapped.you.books_read == 0
+        assert self._tiles_drawn(wrapped, "you") == [("200", "pages")]
+
+    def test_favorite_always_fits(self, book_club, trio):
+        """A two-line club name, four tiles and a critic badge still leave room for "My favorite"."""
+        from core.services import wrapped_share  # noqa: PLC0415
+
+        user, other_user, third_user = trio
+        book_club.name = "The Extraordinarily Long-Named Society of Midnight Readers and Tea Drinkers"
+        book_club.save()
+        for i in range(4):
+            book = _book(f"The Remarkably Long Title of Favorite Book Number {i} Of The Year", pages=300)
+            _finish(book_club, book, user, finished=_at(2 + i))
+            _rate(book_club, book, user, 5.0 - i / 4)
+            _rate(book_club, book, other_user, 2.0)
+            _rate(book_club, book, third_user, 2.5)
+            UserSticker.objects.create(
+                user=user, book_club=book_club, sticker=FIRST_RATING, awarded_at=_at(2 + i), dedupe_key=f"first:{i}"
+            )
+        wrapped = book_club.get_wrapped(YEAR, user)
+        you = wrapped.you
+        assert you is not None
+        assert you.critic is not None
+        assert you.favorite is not None
+
+        attempts: list[tuple[int, bool, int]] = []
+        original = wrapped_share.draw_you_card
+
+        def spy(wrapped, you, username, squeeze):  # noqa: ANN202
+            card, fits = original(wrapped, you, username, squeeze)
+            attempts.append((squeeze, fits, card.y))
+            return card, fits
+
+        drawn = self._tiles_drawn(wrapped, "you", "Maximiliana-Theodora")
+        with patch.object(wrapped_share, "draw_you_card", spy):
+            wrapped_share.render_card(wrapped, "you", "Maximiliana-Theodora")
+
+        assert len(drawn) == 4
+        assert attempts[0][1] is False  # the roomy layout doesn't fit...
+        _, fits, bottom = attempts[-1]
+        assert fits  # ...so a tighter one keeps the favorite
+        assert bottom <= wrapped_share.SAFE_BOTTOM + 48  # the last block's trailing gap may cross the line
+
+    def test_long_single_word_is_cut_with_ellipsis(self):
+        """A title that's one very long word ends with "…" instead of just stopping."""
+        from core.services.wrapped_share import serif, wrap_text  # noqa: PLC0415
+
+        font = serif(68, 700)
+        lines = wrap_text("Supercalifragilisticexpialidocious and more", font, 500, 2)
+
+        assert lines == [lines[0]]
+        assert lines[0].endswith("…")
+        assert font.getlength(lines[0]) <= 500
+
+    def test_chinese_japanese_korean_titles_break_between_characters(self):
+        """Without spaces to break at, a long CJK title wraps between characters."""
+        from core.services.wrapped_share import cjk_font_path, serif, wrap_text  # noqa: PLC0415
+
+        if cjk_font_path() is None:
+            pytest.skip("no Chinese, Japanese and Korean font on this machine")
+        font = serif(68, 700)
+        lines = wrap_text("ノルウェイの森ノルウェイの森ノルウェイの森", font, 500, 2)
+
+        assert len(lines) == 2
+        assert lines[0].startswith("ノルウェイ")
+        assert lines[-1].endswith("…")
+
+    def test_background_is_drawn_once(self):
+        """The blurred background is cached, and each card draws on its own copy."""
+        from core.services import wrapped_share  # noqa: PLC0415
+
+        wrapped_share.card_background.cache_clear()
+        first = wrapped_share.Card(wrapped_share.INK, blobs=True)
+        first.draw.rectangle((0, 0, 500, 500), fill=(255, 0, 0))
+        second = wrapped_share.Card(wrapped_share.INK, blobs=True)
+
+        info = wrapped_share.card_background.cache_info()
+        assert (info.misses, info.hits) == (1, 1)
+        assert second.image.getpixel((10, 10)) != (255, 0, 0)
