@@ -16,6 +16,16 @@ class PollBook(BaseModel):
     title: str = Field(min_length=1, max_length=500, description="Book title")
     author: str = Field(min_length=1, max_length=255, description="Book author")
     url: str = Field(default="", max_length=500, description="Optional book URL, validated by the nomination form")
+    # Matches core.models.SUGGESTION_NOTE_MAX_LENGTH (not imported here: models imports this module)
+    note: str | None = Field(
+        default=None,
+        max_length=280,
+        description=(
+            "Optional note on why the book was suggested, shown to voters. Only for clubs that allow "
+            "suggestion notes. On edit_option, leave it out to keep the current note, or send an empty "
+            "string to clear it"
+        ),
+    )
 
 
 class PollCommand(BaseModel):
@@ -24,8 +34,6 @@ class PollCommand(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
     operation: Literal[
         "create",
-        "create_and_open",
-        "extend_deadline",
         "update",
         "duplicate",
         "add_option",
@@ -54,11 +62,16 @@ class PollCommand(BaseModel):
         max_length=20,
         description="Own ballot: one standard option or every RCV option",
     )
+    promise_to_finish: bool = Field(
+        default=False,
+        description=(
+            "Vote only: promise to finish the club's current book. Needed when the club asks members to rate it"
+            " before voting and you haven't yet; the club sees that your vote rests on the promise"
+        ),
+    )
 
     _required: ClassVar[dict[str, set[str]]] = {
         "create": {"title", "voting_type", "poll_opens_at", "poll_closes_at", "timezone"},
-        "create_and_open": {"title", "voting_type", "poll_opens_at", "poll_closes_at", "timezone", "books"},
-        "extend_deadline": {"poll_id", "poll_closes_at", "timezone"},
         "update": {"poll_id", "title", "voting_type", "poll_opens_at", "poll_closes_at", "timezone"},
         "duplicate": {"poll_id", "title", "poll_opens_at", "poll_closes_at", "timezone"},
         "add_option": {"poll_id", "book"},
@@ -72,7 +85,12 @@ class PollCommand(BaseModel):
     def validate_operation_fields(self) -> Self:
         """Reject irrelevant fields, missing data, duplicate IDs and invalid local offsets."""
         required = self._required.get(self.operation, {"poll_id"})
-        allowed = required | {"operation"} | ({"books"} if self.operation in {"create", "create_and_open"} else set())
+        allowed = (
+            required
+            | {"operation"}
+            | ({"books"} if self.operation == "create" else set())
+            | ({"promise_to_finish"} if self.operation == "vote" else set())
+        )
         if self.model_fields_set - allowed:
             msg = "Remove fields that do not apply to this operation."
             raise ValueError(msg)
@@ -90,9 +108,6 @@ class PollCommand(BaseModel):
                 raise ValueError(msg)
         if any(member_id <= 0 for member_id in self.member_ids):
             msg = "Member IDs must be positive."
-            raise ValueError(msg)
-        if self.operation == "create_and_open" and not self.books:
-            msg = "Opening requires at least one initial nomination."
             raise ValueError(msg)
         self._validate_zone()
         return self

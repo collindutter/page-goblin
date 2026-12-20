@@ -11,6 +11,7 @@ PROD_IP="5.78.77.216"
 SITE="https://pagegoblin.club"
 VERSION_PATH="/ht/version/"
 JUMP="root@dokploy.tail377a07.ts.net"
+PROD_TS="book-club-prod"
 
 pass() { printf '  \033[32mPASS\033[0m  %s\n' "$1"; }
 fail() { printf '  \033[31mFAIL\033[0m  %s\n' "$1"; }
@@ -132,12 +133,28 @@ else
   info "It only matters as corroboration when 22 is also FAIL (that pairing means a firewall)."
 fi
 
+hdr "Layer 6: prod on the tailnet"
+if ! command -v tailscale >/dev/null 2>&1; then
+  info "tailscale not installed — skipping."
+elif tailscale status 2>/dev/null | grep -E "[[:space:]]$PROD_TS[[:space:]]" | grep -q offline; then
+  fail "$PROD_TS is offline on the tailnet"
+  FINDINGS+=("Prod is off the tailnet, so 'ssh root@$PROD_TS' will not work. Usually an expired node key. See 'Prod dropped off the tailnet' in docs/prod-database-access.md.")
+elif ! tailscale status 2>/dev/null | grep -qE "[[:space:]]$PROD_TS[[:space:]]"; then
+  info "$PROD_TS not visible — is this machine on the tailnet, and is prod added to it?"
+  info "Without it, use the service terminals in Dokploy (docs/prod-database-access.md)."
+elif ssh -o ConnectTimeout=8 -o BatchMode=yes "root@$PROD_TS" true 2>/dev/null; then
+  pass "ssh root@$PROD_TS works"
+else
+  fail "$PROD_TS is online but SSH failed"
+  FINDINGS+=("Prod is on the tailnet but rejected SSH. Check that this machine's key is in prod's /root/.ssh/authorized_keys.")
+fi
+
 hdr "Verdict"
 if [ ${#FINDINGS[@]} -eq 0 ]; then
   printf '  Every layer matches the documented healthy state.\n'
   printf '  If a deploy still looks broken, the containers are serving but Dokploy may not\n'
   printf '  have shipped the new image. Check the running tag, not the GitHub Action:\n'
-  printf '    docker service ls | grep page-goblin   # on prod\n'
+  printf "    ssh root@$PROD_TS 'docker service ls | grep page-goblin'\n"
 else
   for f in "${FINDINGS[@]}"; do printf '  * %s\n' "$f"; done
 fi

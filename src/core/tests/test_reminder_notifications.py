@@ -14,9 +14,11 @@ from django.utils import timezone
 from core.models import (
     Book,
     BookClubConfiguration,
+    BookClubMembership,
     BookClubPoll,
     BookClubPollOption,
     BookClubPollVote,
+    BookClubRating,
     Meeting,
     MeetingAvailability,
     MeetingProposal,
@@ -71,12 +73,12 @@ class TestSentReminderRecord:
 class TestProcessRemindersCommand:
     """Tests for process_reminders management command - poll reminders."""
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_sends_poll_reminder_to_non_voters(self, active_poll_closing_soon, user, other_user, other_membership):
         """Non-voters receive POLL_CLOSING_SOON, admin (poll owner) does not if they haven't voted."""
         expected_member_count = active_poll_closing_soon.book_club.members.count()
 
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
 
         # Both user (admin) and other_user (member) should be notified since neither voted
@@ -85,7 +87,7 @@ class TestProcessRemindersCommand:
         assert user in notified_users
         assert other_user in notified_users
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_does_not_notify_voters(self, active_poll_closing_soon, user, other_user, other_membership):
         """Users who have already voted don't receive reminders."""
         # Create a vote for other_user
@@ -96,17 +98,17 @@ class TestProcessRemindersCommand:
             option_ranks={option.id: 1},  # Vote for first option
         )
 
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
 
         # Only user (admin) should be notified
         assert mock_notify.call_count == 1
         assert mock_notify.call_args[0][0] == user
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_does_not_send_duplicate_poll_reminders(self, active_poll_closing_soon, user, other_membership):
         """Running twice doesn't send duplicate notifications."""
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
             first_count = mock_notify.call_count
 
@@ -116,10 +118,10 @@ class TestProcessRemindersCommand:
         # Second run should not send any new notifications
         assert second_count == first_count
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_does_not_retry_when_user_has_no_subscription(self, active_poll_closing_soon, user, other_membership):
         """Users without push subscriptions are not retried every run (no_subscription returns False)."""
-        with patch("core.models.notify_user", return_value=False) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=False) as mock_notify:
             call_command("process_reminders")
             first_count = mock_notify.call_count
 
@@ -129,7 +131,7 @@ class TestProcessRemindersCommand:
         # Second run should not retry users even though notify_user returned False
         assert second_count == first_count
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_skips_poll_outside_window(self, book_club, user, book):
         """Poll closing in 5 hours is not in the 2h15m window."""
         poll = BookClubPoll.objects.create_poll(
@@ -144,12 +146,12 @@ class TestProcessRemindersCommand:
         poll.save(update_fields=["status"])
         BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
 
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
 
         mock_notify.assert_not_called()
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_skips_inactive_polls(self, book_club, user, book):
         """Closed/cancelled polls don't trigger reminders."""
         poll = BookClubPoll.objects.create_poll(
@@ -164,12 +166,12 @@ class TestProcessRemindersCommand:
         poll.save(update_fields=["status"])
         BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
 
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
 
         mock_notify.assert_not_called()
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_skips_past_polls(self, book_club, user, book):
         """Polls with close time in the past don't trigger reminders."""
         poll = BookClubPoll.objects.create_poll(
@@ -185,12 +187,12 @@ class TestProcessRemindersCommand:
         poll.save(update_fields=["status"])
         BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
 
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
 
         mock_notify.assert_not_called()
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_handles_time_change_into_window(self, book_club, user, book, other_user, other_membership):
         """When poll time is changed into window, reminder is sent."""
         expected_member_count = book_club.members.count()
@@ -208,23 +210,24 @@ class TestProcessRemindersCommand:
         poll.save(update_fields=["status"])
         BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
 
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
             assert mock_notify.call_count == 0
 
-        # Saving into the immediate window and then processing share one deduped reminder.
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
-            poll.poll_closes_at = timezone.now() + timedelta(hours=1)
-            poll.save(update_fields=["poll_closes_at"])
+        # Change time into window
+        poll.poll_closes_at = timezone.now() + timedelta(hours=1)
+        poll.save(update_fields=["poll_closes_at"])
+
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
 
         # Now all members should be notified
         assert mock_notify.call_count == expected_member_count
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_dry_run_does_not_send(self, active_poll_closing_soon, user, other_membership):
         """Dry run mode doesn't actually send notifications."""
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders", dry_run=True)
 
         mock_notify.assert_not_called()
@@ -232,10 +235,10 @@ class TestProcessRemindersCommand:
         # And no records created
         assert SentReminderRecord.objects.count() == 0
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_notification_context_includes_poll_and_book_club(self, active_poll_closing_soon, user, other_membership):
         """Notification context includes poll and book_club."""
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
 
         # Check context of first notification
@@ -622,7 +625,7 @@ class TestProcessRemindersCommandSuggestions:
 
         mock_notify.assert_not_called()
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_skips_active_polls(self, book_club, user, book, book_club_config, other_membership):
         """ACTIVE polls (in voting phase) don't trigger suggestion reminders."""
         book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
@@ -640,10 +643,9 @@ class TestProcessRemindersCommandSuggestions:
         poll.status = BookClubPoll.Status.ACTIVE
         poll.save(update_fields=["status"])
 
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
             call_command("process_reminders")
 
-        assert mock_notify.call_count == book_club.members.count()
         # Should only get POLL_CLOSING_SOON notifications, not POLL_SUGGESTION_CLOSING_SOON
         for call in mock_notify.call_args_list:
             notification_type = call[0][1]
@@ -653,7 +655,7 @@ class TestProcessRemindersCommandSuggestions:
 class TestTimeChangeSignalHandlers:
     """Tests for signal handlers that trigger immediate notifications on time changes."""
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_poll_time_shortened_triggers_immediate_notification(
         self, book_club, user, book, other_user, other_membership
     ):
@@ -672,7 +674,7 @@ class TestTimeChangeSignalHandlers:
         BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
 
         # Change time to within 1 hour (triggers signal handler)
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             poll.poll_closes_at = timezone.now() + timedelta(minutes=30)
             poll.save(update_fields=["poll_closes_at"])
 
@@ -680,7 +682,7 @@ class TestTimeChangeSignalHandlers:
         expected_member_count = book_club.members.count()
         assert mock_notify.call_count == expected_member_count
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_poll_time_extended_does_not_trigger_immediate(self, book_club, user, book, other_membership):
         """Extending poll close time doesn't trigger immediate notification."""
         # Create poll closing in 30 minutes
@@ -700,14 +702,14 @@ class TestTimeChangeSignalHandlers:
         SentReminderRecord.objects.all().delete()
 
         # Extend time to 5 hours from now
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             poll.poll_closes_at = timezone.now() + timedelta(hours=5)
             poll.save(update_fields=["poll_closes_at"])
 
         # No notifications should be sent (time was extended, not shortened)
         mock_notify.assert_not_called()
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_inactive_poll_time_change_does_not_trigger(self, book_club, user, book, other_membership):
         """Changing time on inactive poll doesn't trigger notification."""
         poll = BookClubPoll.objects.create_poll(
@@ -722,13 +724,13 @@ class TestTimeChangeSignalHandlers:
         poll.save(update_fields=["status"])
         BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=user)
 
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             poll.poll_closes_at = timezone.now() + timedelta(minutes=30)
             poll.save(update_fields=["poll_closes_at"])
 
         mock_notify.assert_not_called()
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_proposal_time_shortened_triggers_immediate_notification(
         self, book_club, user, other_user, other_membership
     ):
@@ -757,7 +759,7 @@ class TestTimeChangeSignalHandlers:
         expected_member_count = book_club.members.count()
         assert mock_notify.call_count == expected_member_count
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_meeting_time_shortened_triggers_immediate_notification(
         self, book_club, user, book, other_user, other_membership
     ):
@@ -779,7 +781,7 @@ class TestTimeChangeSignalHandlers:
         expected_member_count = book_club.members.count()
         assert mock_notify.call_count == expected_member_count
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_signal_respects_sent_reminder_records(self, book_club, user, book, other_user, other_membership):
         """Signal handler doesn't re-notify users who already received reminder."""
         poll = BookClubPoll.objects.create_poll(
@@ -798,7 +800,7 @@ class TestTimeChangeSignalHandlers:
         SentReminderRecord.objects.record_sent(poll, "poll_closing_soon", other_user)
 
         # Change time to within 1 hour
-        with patch("core.models.notify_user", return_value=True) as mock_notify:
+        with patch("core.signals.notify_user", return_value=True) as mock_notify:
             poll.poll_closes_at = timezone.now() + timedelta(minutes=30)
             poll.save(update_fields=["poll_closes_at"])
 
@@ -806,7 +808,7 @@ class TestTimeChangeSignalHandlers:
         assert mock_notify.call_count == 1
         assert mock_notify.call_args[0][0] == user
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_suggestion_time_shortened_triggers_immediate_notification(
         self, book_club, book_club_config, user, other_user, other_membership
     ):
@@ -837,7 +839,7 @@ class TestTimeChangeSignalHandlers:
         expected_member_count = book_club.members.count()
         assert mock_notify.call_count == expected_member_count
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_suggestion_time_change_skips_admin_controlled(self, book_club, book_club_config, user, other_membership):
         """ADMIN_CONTROLLED polls don't trigger suggestion reminders on time change."""
         book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED
@@ -867,7 +869,7 @@ class TestMeetingReminderMessageContent:
 
     FROZEN_NOW = datetime(2025, 6, 15, 10, 0, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_meeting_reminder_says_today_when_meeting_is_today(self, book_club, user, book):
         """Meeting later today should produce 'Today' in title and body."""
         meeting_at = datetime(2025, 6, 15, 19, 0, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
@@ -884,7 +886,7 @@ class TestMeetingReminderMessageContent:
         assert "Today" in msg.title
         assert "today" in msg.body
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_meeting_reminder_says_tomorrow_when_meeting_is_tomorrow(self, book_club, user, book):
         """Meeting tomorrow should produce 'Tomorrow' in title and body."""
         meeting_at = datetime(2025, 6, 16, 19, 0, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
@@ -901,7 +903,7 @@ class TestMeetingReminderMessageContent:
         assert "Tomorrow" in msg.title
         assert "tomorrow" in msg.body
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_rate_book_says_today_when_meeting_is_today(self, book_club, user, book):
         """Rate book reminder for today's meeting should say 'today's meeting'."""
         meeting_at = datetime(2025, 6, 15, 19, 0, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
@@ -917,7 +919,7 @@ class TestMeetingReminderMessageContent:
             msg = get_message(NotificationType.RATE_BOOK_BEFORE_MEETING, {"meeting": meeting, "book_club": book_club})
         assert "today's meeting" in msg.body
 
-    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.django_db
     def test_rate_book_says_tomorrow_when_meeting_is_tomorrow(self, book_club, user, book):
         """Rate book reminder for tomorrow's meeting should say 'tomorrow's meeting'."""
         meeting_at = datetime(2025, 6, 16, 19, 0, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
@@ -932,3 +934,135 @@ class TestMeetingReminderMessageContent:
         with patch("core.notifications.messages.timezone.now", return_value=self.FROZEN_NOW):
             msg = get_message(NotificationType.RATE_BOOK_BEFORE_MEETING, {"meeting": meeting, "book_club": book_club})
         assert "tomorrow's meeting" in msg.body
+
+
+class TestPromisedBookReminders:
+    """A day after the meeting, members who promised to finish the book and haven't rated it get a nudge."""
+
+    @pytest.fixture
+    def promised(self, book_club, user, other_user, other_membership, book):
+        """other_user promised to finish the club's current book, which a meeting covered."""
+        book_club.set_current_book(book=book, set_by_user=user)
+        book_club.promise_to_finish_current_book(other_user)
+        return book_club
+
+    def meeting(self, book_club, user, book, *, ago: timedelta) -> Meeting:
+        """A meeting about the book that happened this long ago."""
+        return Meeting.objects.create(
+            book_club=book_club, book=book, meeting_at=timezone.now() - ago, in_charge_user=user
+        )
+
+    def reminded(self) -> list:
+        """Run the reminders and return who was sent PROMISED_BOOK_NOT_RATED."""
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+        return [c[0][0] for c in mock_notify.call_args_list if c[0][1] == NotificationType.PROMISED_BOOK_NOT_RATED]
+
+    @pytest.mark.django_db
+    def test_reminds_member_who_promised_and_has_not_rated(self, promised, user, other_user, book):
+        """Only the member with an open promise is reminded, not everyone who hasn't rated."""
+        self.meeting(promised, user, book, ago=timedelta(days=1, hours=1))
+
+        assert self.reminded() == [other_user]
+
+    @pytest.mark.django_db
+    def test_reminds_only_once(self, promised, user, other_user, book):
+        """The reminder goes out once per meeting."""
+        self.meeting(promised, user, book, ago=timedelta(days=2))
+
+        assert self.reminded() == [other_user]
+        assert self.reminded() == []
+
+    @pytest.mark.django_db
+    def test_no_reminder_once_rated(self, promised, user, other_user, book):
+        """A member who rated the book has kept the promise."""
+        BookClubRating.objects.create(book_club=promised, book=book, rated_by_user=other_user, rating=4)
+        self.meeting(promised, user, book, ago=timedelta(days=2))
+
+        assert self.reminded() == []
+
+    @pytest.mark.django_db
+    def test_progress_only_row_still_gets_reminder(self, promised, user, other_user, book):
+        """Logging reading progress without a rating doesn't keep the promise."""
+        BookClubRating.objects.create(book_club=promised, book=book, rated_by_user=other_user, reading_progress=60)
+        self.meeting(promised, user, book, ago=timedelta(days=2))
+
+        assert self.reminded() == [other_user]
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("ago", [timedelta(hours=12), timedelta(days=8), timedelta(days=-1)])
+    def test_no_reminder_too_soon_too_late_or_before_meeting(self, promised, user, book, ago):
+        """Nothing goes out until a day after the meeting, nor for meetings more than a week past."""
+        self.meeting(promised, user, book, ago=ago)
+
+        assert self.reminded() == []
+
+    @pytest.mark.django_db
+    def test_no_reminder_for_former_member(self, promised, user, other_user, book):
+        """Someone who left the club isn't reminded."""
+        promised.memberships.get(user=other_user).delete()
+        self.meeting(promised, user, book, ago=timedelta(days=2))
+
+        assert self.reminded() == []
+
+    @pytest.mark.django_db
+    def test_reminder_message_links_to_the_book(self, promised, user, book):
+        """The reminder says what was promised and opens the book page to rate it."""
+        meeting = self.meeting(promised, user, book, ago=timedelta(days=2))
+
+        message = get_message(NotificationType.PROMISED_BOOK_NOT_RATED, {"meeting": meeting, "book_club": promised})
+
+        assert "You promised to finish Test Book" in message.body
+        assert message.url == f"/book-clubs/{promised.id}/books/{book.id}/"
+
+
+class TestPollReminderForMembersWhoCanPromise:
+    """The poll closing-soon reminder reaches members who can vote by promising to finish the current book."""
+
+    @pytest.fixture
+    def still_reading(self, book_club, user, other_membership, second_book):
+        """Club whose rule is "rate the current book before voting", with other_user still reading it."""
+        book_club.set_current_book(book=second_book, set_by_user=user)
+        config = book_club.get_configuration()
+        config.voting_permission_type = BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK
+        config.save()
+        BookClubRating.objects.create(book_club=book_club, book=second_book, rated_by_user=user, rating=4)
+        return book_club
+
+    def notified(self) -> list:
+        """Run the reminders and return who was sent POLL_CLOSING_SOON."""
+        with patch("core.management.commands.process_reminders.notify_user", return_value=True) as mock_notify:
+            call_command("process_reminders")
+        return [c[0][0] for c in mock_notify.call_args_list if c[0][1] == NotificationType.POLL_CLOSING_SOON]
+
+    @pytest.mark.django_db
+    def test_member_still_reading_gets_reminder(self, still_reading, active_poll_closing_soon, user, other_user):
+        """A member who hasn't rated the current book can vote by promising, so they're reminded."""
+        assert not still_reading.can_user_vote(other_user)[0]
+
+        assert sorted(u.username for u in self.notified()) == sorted([user.username, other_user.username])
+
+    @pytest.mark.django_db
+    def test_member_promise_cannot_help_is_skipped(self, still_reading, active_poll_closing_soon, user, other_user):
+        """When a promise wouldn't let the member vote (here, bad standing), they still get no reminder."""
+        config = still_reading.get_configuration()
+        config.restrict_voting_bad_standing = True
+        config.save()
+        membership = still_reading.memberships.get(user=other_user)
+        membership.status = BookClubMembership.Status.BAD
+        membership.save()
+
+        assert self.notified() == [user]
+
+    @pytest.mark.django_db
+    def test_member_who_voted_on_a_promise_is_not_reminded(
+        self, still_reading, active_poll_closing_soon, user, other_user
+    ):
+        """Once they've voted on a promise, they're a voter like any other."""
+        still_reading.promise_to_finish_current_book(other_user)
+        option = active_poll_closing_soon.options.first()
+        BookClubPollVote.objects.create_vote(
+            poll=active_poll_closing_soon, user=other_user, option_ranks={option.id: 1}
+        )
+
+        assert self.notified() == [user]

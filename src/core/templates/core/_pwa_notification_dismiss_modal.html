@@ -1,5 +1,5 @@
-<dialog id="pwa-notification-dismiss-modal" class="modal">
-    <div class="modal-box">
+<dialog id="pwa-notification-dismiss-modal" class="pg-modal">
+    <div class="pg-modal-box">
         <h3 class="heading-section">Skip Notifications?</h3>
         <div class="flex flex-col gap-3 mt-4">
             <p>Without notifications, you'll miss updates about:</p>
@@ -9,18 +9,18 @@
                 <li>Club activity and announcements</li>
             </ul>
         </div>
-        <div class="mt-4 alert alert-info">
+        <div class="mt-4 pg-alert pg-alert-info">
             <i class="fa-solid fa-circle-info fa-lg"></i>
             <span class="text-sm">You can always enable notifications later under Profile → Notifications</span>
         </div>
-        <div class="modal-action">
+        <div class="pg-modal-action">
             <form method="dialog">
-                <button class="btn">Go back</button>
+                <button class="pg-btn">Go back</button>
             </form>
-            <button class="btn btn-ghost" onclick="dismissNotificationBanner()">Don't notify me</button>
+            <button class="pg-btn pg-btn-ghost" onclick="dismissNotificationBanner()">Don't notify me</button>
         </div>
     </div>
-    <form method="dialog" class="modal-backdrop">
+    <form method="dialog" class="pg-modal-backdrop">
         <button>close</button>
     </form>
 </dialog>

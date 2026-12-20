@@ -1,60 +1,63 @@
-{% load compress pwa static %}
+{% load pwa static %}
 <!DOCTYPE html>
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport"
-              content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
         <meta name="description" content="Manage your book club" />
-        <meta name="keywords"
-              content="book club, reading group, book voting, meeting scheduler, book ratings, reading community" />
-        <meta name="theme-color" content="#10b981" />
-        <title>
-            {% block head_title %}Page Goblin{% endblock %}
-        </title>
-        <link rel="icon"
-              type="image/png"
-              href="{% static 'images/logo-icon.png' %}">
-        {# Open Graph meta tags for rich link previews #}
+        <meta name="keywords" content="book club, reading group, book voting, meeting scheduler, book ratings, reading community" />
+        <meta name="theme-color" content="#173b30" />
+        <title>{% block head_title %}Page Goblin{% endblock %}</title>
+        <link rel="icon" type="image/png" href="{% static 'images/logo-icon.png' %}">
         <meta property="og:site_name" content="Page Goblin" />
         <meta property="og:type" content="website" />
-        <meta property="og:title"
-              content="{% block meta_title %}Page Goblin{% endblock %}" />
-        <meta property="og:description"
-              content="{% block meta_description %}Manage your book club{% endblock %}" />
+        <meta property="og:title" content="{% block meta_title %}Page Goblin{% endblock %}" />
+        <meta property="og:description" content="{% block meta_description %}Manage your book club{% endblock %}" />
         <meta property="og:url" content="{{ request.build_absolute_uri }}" />
         {% block og_image %}
-            <meta property="og:image"
-                  content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />
+            <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}" />
             <meta property="og:image:alt" content="Page Goblin logo" />
         {% endblock og_image %}
         {% block extra_head %}{% endblock %}
         {% progressive_web_app_meta %}
-        <script type="module"
-                async
-                src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.0-RC.8/bundles/datastar.js"></script>
-        <link rel="stylesheet"
-              href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-              integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
-              crossorigin="anonymous"
-              referrerpolicy="no-referrer" />
-        {% compress css %}
-            <link rel="stylesheet" href="{% static 'src/global.css' %}" />
-        {% endcompress %}
-        {% comment %}
-            Django Compressor is mangling certain tailwind classes like ratings. Disable for now.
-            https://github.com/django-compressor/django-compressor/issues/1118
-            https://github.com/django-compressor/django-compressor/issues/1075
-        {% endcomment %}
-        <link rel="stylesheet" href="{% static 'src/output.css' %}" />
         <script>
-            // Set timezone cookie (persists in browser, sent with every request)
-            const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-            if (timezone) {
-                document.cookie = `django_timezone=${timezone}; path=/; max-age=31536000; SameSite=Lax`;
-            }
+            // Set the theme before styles load. Storage can be disabled in private browsing.
+            (function () {
+                const dark = '{{ THEME_DARK }}';
+                const light = '{{ THEME_DEFAULT }}';
+                const migrate = value => value === 'dim' || value === dark ? dark : light;
+                let saved;
+                try { saved = localStorage.getItem('theme'); } catch (_) { /* Storage unavailable. */ }
+                let active = saved ? migrate(saved) : light;
+                document.documentElement.setAttribute('data-theme', active);
+                if (saved && saved !== active) {
+                    try { localStorage.setItem('theme', active); } catch (_) { /* Storage unavailable. */ }
+                }
+                window.updateTheme = function (isDark) {
+                    active = isDark ? dark : light;
+                    document.documentElement.setAttribute('data-theme', active);
+                    try { localStorage.setItem('theme', active); } catch (_) { /* Keep the in-page preference. */ }
+                    document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+                        button.setAttribute('aria-pressed', String(isDark));
+                        button.querySelector('[data-theme-label]').textContent = isDark ? 'Use paper theme' : 'Use ink theme';
+                    });
+                };
+                new MutationObserver(() => {
+                    const current = document.documentElement.getAttribute('data-theme');
+                    if (current !== active) document.documentElement.setAttribute('data-theme', active);
+                }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+            })();
         </script>
-        <script defer src="{% static 'src/pwa-install.js' %}"></script>
+        <script type="module" async src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.0-RC.8/bundles/datastar.js"></script>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+              integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
+              crossorigin="anonymous" referrerpolicy="no-referrer" />
+        <link rel="stylesheet" href="{% static 'src/output.css' %}?v={{ APP_VERSION }}" />
+        <script>
+            const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            if (timezone) document.cookie = `django_timezone=${timezone}; path=/; max-age=31536000; SameSite=Lax`;
+        </script>
+        <script defer src="{% static 'src/pwa-install.js' %}?v={{ APP_VERSION }}"></script>
         {% if not POSTHOG_DISABLED %}
             <script type="module">
                 import posthog from 'https://esm.sh/posthog-js';
@@ -71,50 +74,31 @@
                 window.posthog = posthog;
             </script>
         {% endif %}
-        <script>
-            // Initialize theme from localStorage to prevent FOUC
-            const theme = localStorage.getItem('theme') || '{{ THEME_DEFAULT }}';
-            document.documentElement.setAttribute('data-theme', theme);
-
-            // Preserve theme across Datastar DOM updates
-            new MutationObserver(() => {
-                const stored = localStorage.getItem('theme');
-                if (stored && document.documentElement.getAttribute('data-theme') !== stored) {
-                    document.documentElement.setAttribute('data-theme', stored);
-                }
-            }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-        </script>
     </head>
-    <body class="flex flex-col min-h-dvh bg-base-100">
-        <div class="flex flex-1 min-h-0{% if user.is_authenticated %} drawer lg:drawer-open{% endif %}">
-            {% if user.is_authenticated %}<input id="main-drawer" type="checkbox" class="drawer-toggle" />{% endif %}
+    <body class="pg-site-body">
+        <a href="#main-content" class="pg-skip-link" data-on:click__prevent="document.getElementById('main-content').focus(); document.getElementById('main-content').scrollIntoView()">Skip to content</a>
+        <div class="pg-site-layout{% if user.is_authenticated %} pg-site-layout-auth{% endif %}">
             {% if user.is_authenticated %}<c-sidebar :user="user" />{% endif %}
-            <div class="flex flex-col flex-1 min-h-0{% if user.is_authenticated %} drawer-content{% endif %}">
-                {% if user.is_authenticated %}
-                    {% include "_navbar.html" %}
-                {% endif %}
-                <main class="flex overflow-y-auto flex-col flex-1 min-h-0">
+            <div class="pg-site-content">
+                {% if user.is_authenticated %}{% include "_navbar.html" %}{% endif %}
+                <main id="main-content" class="pg-main" tabindex="-1">
                     {% if user.is_authenticated and user.is_demo %}
-                        <div class="gap-3 justify-center py-2 rounded-none alert alert-warning">
-                            <i class="fa-solid fa-flask fa-lg"></i>
+                        <div class="pg-alert pg-alert-warning pg-demo-note" role="status">
+                            <i class="fa-solid fa-flask fa-lg" aria-hidden="true"></i>
                             <span>Demo mode - changes are temporary and will be deleted when you leave</span>
                         </div>
                     {% endif %}
                     {% block body %}
-                        <div class="container flex flex-col gap-4 py-4 px-4 mx-auto max-w-4xl md:py-8">
-                            {% block content %}
-                            {% endblock content %}
+                        <div class="pg-content-wrap">
+                            {% block content %}{% endblock %}
                         </div>
                     {% endblock body %}
                 </main>
             </div>
         </div>
-        {% block extra_body %}
-        {% endblock extra_body %}
-        <div id="toast-container" class="toast toast-bottom toast-end">
-            {% for message in messages %}
-                {% include "core/_toast.html" %}
-            {% endfor %}
+        {% block extra_body %}{% endblock %}
+        <div id="toast-container" class="pg-toast pg-toast-bottom pg-toast-end" aria-live="polite">
+            {% for message in messages %}{% include "core/_toast.html" %}{% endfor %}
         </div>
         {% if user.is_authenticated %}
             {% include "core/_pwa_ios_modal.html" %}

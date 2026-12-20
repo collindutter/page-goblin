@@ -6,83 +6,86 @@ Props:
 - current_book: Book object or None (required)
 - user_rating: BookClubRating object or None (default: None)
 - current_book_rating_count: Number of users who have rated (default: 0)
-- rate_form: CurrentBookStatusForm instance (required)
+- rate_form: rating form instance for the club's scale (required)
 - can_set_current_book: Boolean indicating if user can set current book (default: False)
-- user_rating_scale_type: String "five_star" or "ten_point" - the scale used for user's rating (default: "five_star")
+- user_rating_scale_type: String "five_star", "ten_point" or "custom" - the scale the rating form uses (default: "five_star")
+- user_rating_scale_token: String naming the exact scale the form is drawn on, sent back with the rating (default: "")
+- user_rating_on_other_scale: Boolean, True when the user's rating was made on another scale or older words (default: False)
 
 Example usage:
     <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" />
 {% endcomment %}
-<c-vars can_set_current_book=False user_rating_scale_type="five_star" current_book_rating_count=0 user_progress=None progress_form=None />
-<script>
-function clearRatingIfSame(evt, currentRating) {
-    // Parse as floats for comparison (evt.target.value is string, currentRating is number)
-    if (evt.target.type === 'radio' && parseFloat(evt.target.value) === parseFloat(currentRating)) {
-        evt.preventDefault();
-        evt.target.checked = false;
-        return true; // Signal to delete
-    }
-    return false; // Let change event handle
-}
-</script>
-<div class="shadow card card-border bg-base-100">
-    <div class="card-body">
-        <div class="flex gap-4 justify-between items-start">
+<c-vars can_manage_polls=False can_set_current_book=False user_rating_scale_type="five_star" user_rating_on_other_scale=False user_rating_scale_token="" current_book_rating_count=0 user_progress=None progress_form=None />
+{% include "core/partials/clear_rating_if_same_script.html" %}
+<section class="pg-card pg-current-book-card" aria-label="Current book">
+    <div class="pg-card-body">
+        <div class="pg-current-book-copy">
             <div>
                 {% if current_book %}
                     <h3 class="heading-card">{{ current_book.title }}</h3>
                     <p class="text-base opacity-90">by {{ current_book.author }}</p>
-                    <p class="text-sm opacity-60">{{ current_book_rating_count }} rating{{ current_book_rating_count|pluralize }}</p>
+                    <p class="text-sm text-muted">{{ current_book_rating_count }} rating{{ current_book_rating_count|pluralize }}</p>
                 {% else %}
                     <h3 class="heading-card">No book selected yet</h3>
                     <p>
                         {% if can_set_current_book %}
-                            Create a poll and select a winner to set the current book
-                            <br />
-                            Or you can add a new book and set it as the current book in the Admin tab
+                            <a href="{% if available_books %}{% url 'book_club_detail' book_club.id %}#admin{% else %}{% url 'book_add' book_club.id %}{% endif %}" class="pg-btn pg-btn-primary pg-btn-sm">Set current book</a>
+                            {% if can_manage_polls %}<a href="{% url 'poll_create' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Start a poll</a>{% endif %}
                         {% else %}
                             The admins haven't selected a book yet
                         {% endif %}
                     </p>
                 {% endif %}
             </div>
-            {% if current_book and current_book.cover_id %}<c-book-cover :book="current_book" size="medium" />{% endif %}
         </div>
         {% if current_book %}
+            <div class="pg-current-book-controls">
             {# Rating Section #}
-            <div class="card-actions" id="reading-status">
+            <div class="pg-card-actions" id="reading-status" aria-label="Your rating">
                 {% if user_rating_scale_type == "ten_point" %}
                     {# Numeric rating with submit button #}
                     <form method="post"
-                          data-signals:rating="{% if user_rating %}{{ user_rating.rating|default:'' }}{% endif %}"
-                          data-on:submit__prevent="$rating = evt.target.querySelector('input[name=rating]').value; @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
+                          data-signals:rating="{% if user_rating and not user_rating_on_other_scale %}{{ user_rating.rating|default:'' }}{% endif %}"
+                          data-signals:scale="'{{ user_rating_scale_token }}'"
+                          data-on:submit__prevent="$rating = evt.target.querySelector('input[name=rating]').value; @patch('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
                           class="flex gap-2 items-center">
                         {% csrf_token %}
                         {{ rate_form.rating }}
-                        <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                        <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">Save rating</button>
                         {% if user_rating and user_rating.rating %}
                             <button type="button"
-                                    class="btn btn-ghost btn-sm"
-                                    data-on:click="@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                                    class="pg-btn pg-btn-ghost pg-btn-sm"
+                                    data-on:click="@delete('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
                                 Clear
                             </button>
                         {% endif %}
                     </form>
                 {% else %}
-                    {# Star rating with auto-submit on click #}
+                    {# Stars or the member's own words, with auto-submit on click #}
                     <form method="post"
-                          data-signals:rating="{% if user_rating %}{{ user_rating.rating|default:'' }}{% endif %}"
-                          data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
-                          data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{% url 'current_book_rating' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
+                          data-signals:rating="{% if user_rating and not user_rating_on_other_scale %}{{ user_rating.rating|default:'' }}{% endif %}"
+                          data-signals:scale="'{{ user_rating_scale_token }}'"
+                          data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
+                          data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
                           class="flex gap-2 items-center">
                         {% csrf_token %}
                         {{ rate_form.rating }}
                     </form>
                 {% endif %}
+                <c-rate-in-words-link />
+                {% if user_rating_on_other_scale %}
+                    <p class="text-sm text-muted">Your rating so far is “{{ user_rating.rating_display }}”, from your earlier scale. Pick again to change it.</p>
+                {% endif %}
+                {% if not user_rating or not user_rating.rating %}
+                    <span class="pg-rate-prompt" data-show="!$rating">
+                        <i class="fa-solid fa-star" aria-hidden="true"></i>
+                        Your turn: rate it
+                    </span>
+                {% endif %}
             </div>
             {# Progress Section #}
             {% if progress_form %}
-                <div class="card-actions" id="reading-progress">
+                <div class="pg-card-actions" id="reading-progress">
                     <form method="post"
                           data-signals:progress="{{ user_progress|default:0 }}"
                           data-on:input="evt.target.type === 'range' && ($progress = parseInt(evt.target.value))"
@@ -90,7 +93,7 @@ function clearRatingIfSame(evt, currentRating) {
                           class="flex flex-col gap-1 w-full">
                         {% csrf_token %}
                         {{ progress_form.progress }}
-                        <div class="relative text-xs opacity-60">
+                        <div class="relative text-xs text-muted">
                             <span>0%</span>
                             <span class="absolute right-0">100%</span>
                             <span class="absolute -translate-x-1/2"
@@ -103,10 +106,12 @@ function clearRatingIfSame(evt, currentRating) {
                     </form>
                 </div>
             {% endif %}
-            <div class="justify-end card-actions">
-                <a href="{% url 'book_detail' book_club.id current_book.id %}?from=current-book"
-                   class="btn btn-outline btn-sm">View Book</a>
             </div>
+            <div class="pg-current-book-actions pg-card-actions">
+                <a href="{% url 'book_detail' book_club.id current_book.id %}?from=current-book"
+                   class="pg-btn pg-btn-outline pg-btn-sm">View Book</a>
+            </div>
+            {% if current_book.cover_id %}<div class="pg-current-book-cover"><c-book-cover :book="current_book" size="medium" /></div>{% endif %}
         {% endif %}
     </div>
-</div>
+</section>

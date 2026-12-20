@@ -16,7 +16,6 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers import serialize
 from django.db import transaction
-from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -27,11 +26,13 @@ from core.notifications import NotificationType, notify_book_club
 if TYPE_CHECKING:
     from datetime import time
 
-    from django.forms import BaseForm, ModelChoiceField
+    from django.forms import BaseForm
 
     from core.meeting_commands import MeetingCommand
 
 _PAGE_SIZE = 20
+# Operations any member may run for themselves; every other operation needs a meeting manager.
+_MEMBER_OPERATIONS = ("set_availability", "set_rsvp")
 _SLOT_PAGE_SIZE = 100
 _MAX_OFFSET = 10000
 
@@ -124,47 +125,34 @@ class MeetingManagementMixin:
             raise ValidationError(dict(form.errors.items()))
         return form.cleaned_data
 
-    def _meeting_data(self, context: _Context, command: MeetingCommand) -> dict[str, object]:
+    def _meeting_data(self, club: models.BookClub, command: MeetingCommand) -> dict[str, object]:
         # Forms import models: resolve them only after the model registry has loaded.
-        club, meeting = context.club, context.meeting
-        supplied = command.model_fields_set
-        final = {
-            "book": command.book_id if "book_id" in supplied or meeting is None else meeting.book_id,
-            "meeting_at": command.meeting_at if "meeting_at" in supplied or meeting is None else meeting.meeting_at,
-            "meeting_location": command.meeting_location
-            if "meeting_location" in supplied or meeting is None
-            else meeting.meeting_location,
-        }
         forms = import_module("core.forms")
         form_type = forms.MeetingEditForm if command.operation == "update_meeting" else forms.MeetingForm
-        form = form_type(club, data=final)
-        if meeting and "book_id" not in supplied:
-            # Retaining the scoped meeting's book is valid even if its old poll/history was removed.
-            cast("ModelChoiceField", form.fields["book"]).queryset = models.Book.objects.filter(
-                Q(pk__in=club.get_all_books().values("pk")) | Q(pk=meeting.book_id)
+        data = self._clean(
+            form_type(
+                club,
+                data={
+                    "book": command.book_id,
+                    "meeting_at": command.meeting_at,
+                    "meeting_location": command.meeting_location,
+                },
             )
-        data = self._clean(form)
+        )
         if command.operation == "finalize_proposal":
             selectable = club.get_available_books_for_override().filter(pk=command.book_id).exists()
             if not selectable and club.current_book_id != command.book_id:
                 message = "Select a current book or a book from your club's poll/history choices."
                 raise ValidationError(message)
-        data["timezone"] = command.timezone if "timezone" in supplied or meeting is None else meeting.timezone
-        if meeting:
-            keys = {"book" if key == "book_id" else key for key in supplied}
-            return {key: value for key, value in data.items() if key in keys}
+        data["timezone"] = command.timezone
         return data
 
     def _proposal_data(self, context: _Context, command: MeetingCommand) -> dict[str, object]:
         proposal = context.proposal
-        if (
-            proposal
-            and proposal.status
-            not in (
-                models.MeetingProposal.Status.DRAFT,
-                models.MeetingProposal.Status.OPEN,
-            )
-        ) or (proposal and timezone.now() >= proposal.closes_at):
+        if proposal and proposal.status not in (
+            models.MeetingProposal.Status.DRAFT,
+            models.MeetingProposal.Status.OPEN,
+        ):
             message = "Only draft or open proposals can be edited."
             raise ValidationError(message)
         forms = import_module("core.forms")
@@ -211,6 +199,17 @@ class MeetingManagementMixin:
             message = "Select future proposal slots."
             raise ValidationError(message)
 
+    def _validate_member_answer(self, context: _Context, command: MeetingCommand) -> None:
+        """Check a member's own availability or RSVP answer against the current proposal or meeting."""
+        if context.proposal and command.operation == "set_availability":
+            if not context.proposal.is_accepting_availability():
+                message = "This proposal no longer accepts availability."
+                raise ValidationError(message)
+            self._validate_slots(context.proposal, command.slots)
+        if context.meeting and command.operation == "set_rsvp" and context.meeting.is_past:
+            message = "This meeting has already happened, so it no longer takes RSVPs."
+            raise ValidationError(message)
+
     def _prepare(
         self,
         book_club: models.BookClub,
@@ -228,7 +227,7 @@ class MeetingManagementMixin:
             and (membership.is_admin or membership.is_manager)
             and membership.can_manage_meetings
         )
-        if command.operation != "set_availability" and not can_manage:
+        if command.operation not in _MEMBER_OPERATIONS and not can_manage:
             message = "Your club role cannot manage meetings. Ask a club admin or manager."
             raise PermissionDenied(message)
         meeting = self._resource(club, command.meeting_id, proposal=False, lock=lock) if command.meeting_id else None
@@ -243,14 +242,11 @@ class MeetingManagementMixin:
         )
         self._zone(command)
         if command.operation in ("create_meeting", "update_meeting", "finalize_proposal"):
-            context.data = self._meeting_data(context, command)
+            context.data = self._meeting_data(club, command)
         if command.operation in ("create_proposal", "update_proposal"):
             context.data = self._proposal_data(context, command)
-        if context.proposal and command.operation == "set_availability":
-            if not context.proposal.is_accepting_availability():
-                message = "This proposal no longer accepts availability."
-                raise ValidationError(message)
-            self._validate_slots(context.proposal, command.slots)
+        if command.operation in _MEMBER_OPERATIONS:
+            self._validate_member_answer(context, command)
         if context.proposal and command.operation == "finalize_proposal":
             if context.proposal.status not in (
                 models.MeetingProposal.Status.OPEN,
@@ -279,9 +275,7 @@ class MeetingManagementMixin:
         return text
 
     def _summary(self, context: _Context, command: MeetingCommand) -> str:
-        fields = command.model_dump(
-            mode="json", exclude_none=True, exclude_unset=True, include=COMMAND_FIELDS[command.operation]
-        )
+        fields = command.model_dump(mode="json", exclude_none=True, include=COMMAND_FIELDS[command.operation])
         text = f"{command.operation.replace('_', ' ').capitalize()} in club {context.club.pk}. "
         text += "; ".join(f"{key.replace('_', ' ')}: {value}" for key, value in fields.items()) + "."
         if "book" in context.data:
@@ -297,6 +291,8 @@ class MeetingManagementMixin:
             text += self._proposal_consequences(context.proposal, command)
         if command.operation == "set_availability":
             text += " Only your own listed responses change."
+        if command.operation == "set_rsvp":
+            text += " Only your own RSVP changes; other members' answers are untouched."
         if command.operation in ("create_meeting", "update_meeting", "delete_meeting", "create_proposal"):
             text += " Notifies club members except you."
         elif command.operation == "finalize_proposal":
@@ -318,6 +314,7 @@ class MeetingManagementMixin:
         }
         if context.meeting:
             state["meeting"] = json.loads(serialize("json", [context.meeting]))
+            state["rsvps"] = list(context.meeting.rsvps.order_by("user_id").values("user_id", "response"))
         if context.proposal:
             state["proposal"] = json.loads(serialize("json", [context.proposal]))
             state["availability"] = list(context.proposal.availabilities.order_by("user_id", "datetime").values())
@@ -357,6 +354,7 @@ class MeetingManagementMixin:
             if proposal:
                 proposal.status = models.MeetingProposal.Status.SCHEDULED
                 proposal.save(update_fields=["status", "updated_at"])
+            meeting.log_scheduled(context.actor)
             kind = NotificationType.MEETING_SCHEDULED
         payload: dict[str, object] = {"meeting": meeting, "book_club": context.club}
         if context.proposal:
@@ -420,11 +418,45 @@ class MeetingManagementMixin:
             result["proposal_id"] = str(context.proposal.pk)
             context.proposal.delete()
         elif command.operation == "set_availability" and context.proposal:
-            context.proposal.set_availability(context.actor, command.slots, cast("int", command.availability_level))
+            for slot in command.slots:
+                models.MeetingAvailability.objects.update_or_create(
+                    proposal=context.proposal,
+                    user=context.actor,
+                    datetime=slot,
+                    defaults={"availability_level": command.availability_level},
+                )
             result.update(proposal_id=str(context.proposal.pk), slots_updated=len(command.slots))
+        elif command.operation == "set_rsvp" and context.meeting and command.rsvp:
+            rsvp = models.MeetingRSVP.objects.set_response(context.meeting, context.actor, command.rsvp)
+            result.update(meeting_id=str(context.meeting.pk), your_rsvp=rsvp.response)
         return result
 
-    def _meeting_detail(self, meeting: models.Meeting) -> dict[str, object]:
+    def _place_rating(self, summary: models.MeetingPlaceSummary | None) -> dict[str, object] | None:
+        """Place ratings for a past meeting: the actor's own stars and the club's average, if shared yet."""
+        if summary is None:
+            return None
+        return {
+            "your_rating": summary.your_rating,
+            "club_average": summary.club_average,
+            "club_rater_count": summary.club_rater_count,
+        }
+
+    def _rsvp_detail(self, meeting: models.Meeting, actor: models.User) -> dict[str, object]:
+        """Everyone's answers by username, plus the actor's own, from prefetched RSVPs."""
+        groups = meeting.rsvps_by_response()
+        mine = meeting.rsvp_for(actor)
+        return {
+            "rsvps": {response: [rsvp.user.username for rsvp in rsvps] for response, rsvps in groups.items()},
+            "your_rsvp": mine.response if mine else None,
+            "accepting_rsvps": not meeting.is_past,
+        }
+
+    def _meeting_detail(
+        self,
+        meeting: models.Meeting,
+        actor: models.User,
+        place_summary: models.MeetingPlaceSummary | None = None,
+    ) -> dict[str, object]:
         return {
             "meeting_id": str(meeting.pk),
             "book_id": str(meeting.book_id),
@@ -437,6 +469,8 @@ class MeetingManagementMixin:
             "ics_url": reverse(
                 "meeting_ics_download", kwargs={"book_club_id": meeting.book_club_id, "meeting_id": meeting.pk}
             ),
+            **self._rsvp_detail(meeting, actor),
+            "place_rating": self._place_rating(place_summary),
         }
 
     def _proposal_detail(self, proposal: models.MeetingProposal, actor: models.User, offset: int) -> dict[str, object]:
@@ -451,8 +485,7 @@ class MeetingManagementMixin:
             "proposal_id": str(proposal.pk),
             "title": proposal.title,
             "description": proposal.description,
-            "status": proposal.effective_status(),
-            "persisted_status": proposal.status,
+            "status": proposal.status,
             "timezone": zone,
             "legacy_timezone": not bool(proposal.timezone),
             "selected_dates": proposal.selected_dates,
@@ -513,23 +546,28 @@ class MeetingManagementMixin:
         if meeting_id is not None:
             meeting = self._resource(club, meeting_id, proposal=False, lock=False)
             if isinstance(meeting, models.Meeting):
-                return {**self._book_page(club, offset), **self._meeting_detail(meeting)}
+                summaries = models.MeetingPlaceRating.objects.summaries_for_meetings(club, actor, [meeting])
+                return {
+                    **self._book_page(club, offset),
+                    **self._meeting_detail(meeting, actor, summaries.get(meeting.pk)),
+                }
         if proposal_id is not None:
             proposal = self._resource(club, proposal_id, proposal=True, lock=False)
             if isinstance(proposal, models.MeetingProposal):
                 return {**self._book_page(club, offset), **self._proposal_detail(proposal, actor, offset)}
-        meetings = club.meetings.select_related("book").order_by("-meeting_at", "pk")
+        meetings = club.meetings.select_related("book").prefetch_related("rsvps__user").order_by("-meeting_at", "pk")
         proposals = club.meeting_proposals.order_by("-created_at", "pk")
+        page = list(meetings[offset : offset + _PAGE_SIZE])
+        summaries = models.MeetingPlaceRating.objects.summaries_for_meetings(club, actor, page)
         return {
             **self._book_page(club, offset),
             "offset": offset,
-            "meetings": [self._meeting_detail(meeting) for meeting in meetings[offset : offset + _PAGE_SIZE]],
+            "meetings": [self._meeting_detail(meeting, actor, summaries.get(meeting.pk)) for meeting in page],
             "proposals": [
                 {
                     "proposal_id": str(proposal.pk),
                     "title": proposal.title,
-                    "status": proposal.effective_status(),
-                    "persisted_status": proposal.status,
+                    "status": proposal.status,
                     "closes_at": proposal.closes_at.isoformat(),
                 }
                 for proposal in proposals[offset : offset + _PAGE_SIZE]

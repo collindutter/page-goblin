@@ -1,0 +1,8 @@
+<section class="pg-wrapped-slide pg-wrapped-theme-ink is-active" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
+    <div class="pg-wrapped-slide-inner">
+        <p class="pg-wr-kicker pg-wr-reveal">PageGoblin Wrapped {{ wrapped.year }}</p>
+        <h1 class="pg-wr-headline pg-wr-reveal" style="--d: 1">Nothing to wrap yet</h1>
+        <p class="pg-wr-body pg-wr-reveal" style="--d: 2">{{ book_club.name }} hasn't finished a book in {{ wrapped.year }}. Once you finish one, your recap shows up here.</p>
+        <a href="{% url 'book_club_detail' book_club.id %}" class="pg-wr-button pg-wr-reveal" style="--d: 3">Back to {{ book_club.name }}</a>
+    </div>
+</section>
