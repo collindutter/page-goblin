@@ -66,6 +66,7 @@
     user-select: none;
   }
   .pg-wrapped-slide-inner {
+    container-type: inline-size;
     position: relative;
     z-index: 2;
     display: flex;
@@ -154,6 +155,11 @@
   .pg-wr-footnote { margin: 0; font-size: .8rem; color: var(--wr-soft); }
   .pg-wr-hint { margin-top: 1.5rem; font-size: .9rem; color: var(--wr-soft); }
   .pg-wr-big { margin: 0; font: 800 clamp(5rem, 30vw, 9rem)/.9 var(--font-serif); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+  /* Big numbers stay on one line: each one shrinks to fit the slide's width by its character count
+     (about .6em per digit or comma in Fraunces, plus a little room). Slides and tiles are size containers for this. */
+  .pg-wr-num { white-space: nowrap; }
+  .pg-wr-big .pg-wr-num,
+  .pg-wr-tile-value .pg-wr-num { font-size: min(1em, calc(100cqi / (var(--chars, 1) * .66))); }
   .pg-wr-year { margin: 0; font: 800 clamp(5.5rem, 34vw, 10rem)/.85 var(--font-serif); letter-spacing: -.05em; color: var(--wr-accent); text-shadow: 0 0 40px rgb(255 111 89 / .45); }
   .pg-wr-score { margin: 0; font: 800 clamp(3.5rem, 18vw, 5.5rem)/1 var(--font-serif); }
   .pg-wr-score span { font-size: .4em; opacity: .7; }
@@ -212,7 +218,7 @@
   .pg-wr-critic-legend { display: flex; justify-content: space-between; padding-inline: 6.85rem 3.1rem; font-size: .75rem; font-weight: 700; color: var(--wr-soft); }
 
   .pg-wr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-  .pg-wr-tile { padding: .8rem 1rem; border-radius: var(--radius-box); background: var(--wr-panel); }
+  .pg-wr-tile { container-type: inline-size; min-width: 0; padding: .8rem 1rem; border-radius: var(--radius-box); background: var(--wr-panel); }
   .pg-wr-tile-value { margin: 0; font: 800 2.2rem/1 var(--font-serif); font-variant-numeric: tabular-nums; }
   .pg-wr-tile-label { margin: .3rem 0 0; font-size: .85rem; font-weight: 600; color: var(--wr-soft); }
   .pg-wr-badge { align-self: flex-start; margin: 0; padding: .45rem 1rem; border: 3px solid currentColor; border-radius: 999px; font: 800 1.2rem/1 var(--font-serif); transform: rotate(-3deg); background: var(--pg-logo-cream); }
