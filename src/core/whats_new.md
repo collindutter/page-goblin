@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+
+## 0.39.5 (December 20, 2026)
 ### Clubs
 - Recent activity on your club's Overview now shows what members are up to, like ratings, stickers and new meetings, with repeats rolled into one line such as "Ana and 3 others rated Dune". Admin changes stay on the full activity page for admins.
 ### On your phone
