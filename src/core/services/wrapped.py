@@ -307,8 +307,16 @@ class ClubWrapped:
     first_to_rate_most: int = 0
     viewer: User | None = None
     names: dict = field(default_factory=dict)
+    member_ids: set = field(default_factory=set)
 
     # --- names -----------------------------------------------------------------
+
+    def is_current_member(self, user: User) -> bool:
+        """True when ``user`` still belongs to the club.
+
+        Members who left keep counting in every average, but Wrapped doesn't name them as a winner.
+        """
+        return not self.member_ids or user.pk in self.member_ids
 
     def name_for(self, user: User) -> str:
         """What to call a member: first name, full name when two share one, else username."""
@@ -369,9 +377,10 @@ class ClubWrapped:
         """Everyone tied for the most pages read among members who rated a book, the viewer first.
 
         Someone with only reading progress (no ratings) can't be the page-turner, but they
-        don't hide the callout for everyone who did rate.
+        don't hide the callout for everyone who did rate. Members who left aren't named
+        (their pages still count toward the club's total).
         """
-        rated = [r for r in self.readers if r.books_read]
+        rated = [r for r in self.readers if r.books_read and self.is_current_member(r.user)]
         if not rated:
             return []
         most = max(r.pages_read for r in rated)
@@ -389,17 +398,30 @@ class ClubWrapped:
         """Who read the most pages, as a phrase: "You", "Chelsea and Ethan", or "5 of you"."""
         return self.names_phrase([r.user for r in self.top_readers])
 
+    def _end_names(self, ratings: list[WrappedRating]) -> str:
+        """Name the members tied at one end of the divisive scale, leaving out members who left.
+
+        When only members who left hold that end, the line says so without naming them
+        ("A former member"), so the score beside it stays the one the dots show.
+        """
+        current = [r.user for r in ratings if self.is_current_member(r.user)]
+        if current:
+            return self.names_phrase(current)
+        if len(ratings) == 1:
+            return "A former member"
+        return f"{len(ratings)} former members"
+
     @property
     def divisive_low_names(self) -> str:
-        """Everyone who gave the divisive book its lowest rating ("Hated it")."""
+        """Everyone still in the club who gave the divisive book its lowest rating ("Hated it")."""
         book = self.most_divisive_book
-        return self.names_phrase([r.user for r in book.lowest_ratings]) if book else ""
+        return self._end_names(book.lowest_ratings) if book else ""
 
     @property
     def divisive_high_names(self) -> str:
-        """Everyone who gave the divisive book its highest rating ("Loved it")."""
+        """Everyone still in the club who gave the divisive book its highest rating ("Loved it")."""
         book = self.most_divisive_book
-        return self.names_phrase([r.user for r in book.highest_ratings]) if book else ""
+        return self._end_names(book.highest_ratings) if book else ""
 
     @property
     def divisive_scale(self) -> WrappedScale | None:
@@ -442,6 +464,20 @@ class ClubWrapped:
             return None
         flop = min(others, key=lambda b: (b.average or 0, -len(b.ratings)))
         return flop if (flop.average or 0) < (favorite.average or 0) - SAME_AVERAGE else None
+
+    @property
+    def least_favorite_fan(self) -> WrappedRating | None:
+        """The highest rating of the least favorite book from someone still in the club.
+
+        Only when it sits above the book's average, for "At least Chelsea liked it". The
+        first rater wins ties.
+        """
+        flop = self.least_favorite_book
+        if flop is None or flop.average is None:
+            return None
+        current = [r for r in flop.ratings if self.is_current_member(r.user)]
+        best = max(current, key=lambda r: r.value, default=None)
+        return best if best is not None and best.value > flop.average + SAME_AVERAGE else None
 
     @property
     def most_divisive_book(self) -> WrappedBook | None:
@@ -583,6 +619,33 @@ class ClubWrapped:
         """True when there's anything for the "club life" slide."""
         return bool(self.meetings_held or self.stickers_earned or self.longest_read)
 
+    # --- slides added Dec 20 (each one's logic lives in its own module) --------
+
+    @property
+    def persona(self) -> object | None:
+        """The viewer's reader persona, for the "your reader persona" slide and share picture."""
+        return None
+
+    @property
+    def hot_take(self) -> object | None:
+        """The rating that stood furthest from everyone else's, for the "hot take" slide."""
+        return None
+
+    @property
+    def rivalry(self) -> object | None:
+        """The two members who rated furthest apart, for the "rivalry of the year" slide."""
+        return None
+
+    @property
+    def kingmaker(self) -> object | None:
+        """Whose first choice won the most polls, for the "kingmaker" slide."""
+        return None
+
+    @property
+    def club_personality(self) -> object | None:
+        """The club's personality, for the closing "club personality" slide."""
+        return None
+
     @property
     def slides(self) -> list[str]:
         """The slides to show, in order. Slides without data are left out."""
@@ -595,10 +658,15 @@ class ClubWrapped:
             ("favorite", self.favorite_book is not None),
             ("least_favorite", self.least_favorite_book is not None),
             ("divisive", self.most_divisive_book is not None),
+            ("hot_take", self.hot_take is not None),
             ("critics", bool(self.critics)),
+            ("rivalry", self.rivalry is not None),
+            ("persona", self.persona is not None),
             ("you", self.you is not None),
             ("suggesters", self.best_suggester is not None),
+            ("kingmaker", self.kingmaker is not None),
             ("club_life", self.club_life),
+            ("club_personality", self.club_personality is not None),
             ("outro", True),
         ]
         return [name for name, show in wanted if show]
@@ -883,6 +951,11 @@ def _build_critics(books: list[WrappedBook], rating_max: int, viewer: User | Non
             )
         )
     critics.sort(key=lambda c: (c.offset, c.user.username.lower()))
+    return _with_bars(critics)
+
+
+def _with_bars(critics: list[WrappedCritic]) -> list[WrappedCritic]:
+    """Size each critic's bar against the widest offset in the list."""
     widest = max((abs(c.offset) for c in critics), default=0)
     if widest:
         critics = [replace(c, bar_percent=round(abs(c.offset) / widest * 100)) for c in critics]
@@ -912,8 +985,8 @@ def _build_suggesters(books: list[WrappedBook]) -> list[WrappedSuggester]:
     return suggesters
 
 
-def _matches(books: list[WrappedBook], viewer: User) -> list[WrappedMatch]:
-    """How far the viewer's ratings sit from each other member's, closest first."""
+def _matches(books: list[WrappedBook], viewer: User, is_current: Callable[[User], bool]) -> list[WrappedMatch]:
+    """How far the viewer's ratings sit from each other current member's, closest first."""
     diffs: dict = defaultdict(list)
     users: dict = {}
     for wrapped_book in books:
@@ -921,7 +994,7 @@ def _matches(books: list[WrappedBook], viewer: User) -> list[WrappedMatch]:
         if mine is None:
             continue
         for rating in wrapped_book.ratings:
-            if rating.user.pk == viewer.pk:
+            if rating.user.pk == viewer.pk or not is_current(rating.user):
                 continue
             diffs[rating.user.pk].append(abs(mine - rating.value))
             users[rating.user.pk] = rating.user
@@ -934,14 +1007,13 @@ def _matches(books: list[WrappedBook], viewer: User) -> list[WrappedMatch]:
     return matches
 
 
-def _build_you(
-    viewer: User | None,
-    books: list[WrappedBook],
-    readers: list[WrappedReader],
-    critics: list[WrappedCritic],
-    first_to_rate: Counter,
-) -> WrappedYou | None:
-    """The viewer's own slide, or None when they didn't read anything that year."""
+def _build_you(wrapped: ClubWrapped, critics: list[WrappedCritic], first_to_rate: Counter) -> WrappedYou | None:
+    """The viewer's own slide, or None when they didn't read anything that year.
+
+    ``critics`` includes members who left, so the viewer always gets their own title.
+    Taste twin and least alike only ever name members who are still in the club.
+    """
+    viewer, books, readers = wrapped.viewer, wrapped.books, wrapped.readers
     if viewer is None:
         return None
     reader = next((r for r in readers if r.user.pk == viewer.pk), None)
@@ -957,7 +1029,7 @@ def _build_you(
     if my_ratings:
         # Highest rating wins; on a tie, the club's higher average breaks it.
         favorite, favorite_rating = max(my_ratings, key=lambda pair: (pair[1], pair[0].average or 0))
-    matches = _matches(books, viewer)
+    matches = _matches(books, viewer, wrapped.is_current_member)
     opposite = matches[-1] if len(matches) >= MIN_SHARED_BOOKS else None
     return WrappedYou(
         books_read=reader.books_read,
@@ -1034,11 +1106,16 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
     ]
     books_by_id = {b.book.pk: b for b in wrapped.books}
 
-    # Anyone who rated counts, including people who have since left the club.
+    # Anyone who rated counts, including people who have since left the club: their
+    # ratings stay in every average and offset, but awards and lists only name members
+    # who are still in the club (see ClubWrapped.is_current_member).
+    current_members = list(User.objects.filter(memberships__book_club=book_club))
+    wrapped.member_ids = {u.pk for u in current_members}
     members = {row.rated_by_user_id: row.rated_by_user for row in rows}
     wrapped.readers = _build_readers(rows, books_by_id, members)
-    wrapped.critics = _build_critics(wrapped.books, rating_max, viewer)
-    wrapped.suggesters = _build_suggesters(wrapped.books)
+    all_critics = _build_critics(wrapped.books, rating_max, viewer)
+    wrapped.critics = _with_bars([c for c in all_critics if wrapped.is_current_member(c.user)])
+    wrapped.suggesters = [s for s in _build_suggesters(wrapped.books) if wrapped.is_current_member(s.user)]
 
     start, end = window
     wrapped.meetings_held = Meeting.objects.filter(
@@ -1051,15 +1128,19 @@ def build_club_wrapped(book_club: BookClub, year: int, viewer: User | None = Non
     )
     wrapped.stickers_earned = stickers.count()
     first_to_rate = Counter(stickers.filter(sticker=FIRST_RATING).values_list("user_id", flat=True))
-    if first_to_rate:
-        wrapped.first_to_rate_most = max(first_to_rate.values())
-        leader_ids = [uid for uid, count in first_to_rate.items() if count == wrapped.first_to_rate_most]
+    # The fastest rater award only goes to members who are still in the club.
+    named_first = {
+        uid: count for uid, count in first_to_rate.items() if not wrapped.member_ids or uid in wrapped.member_ids
+    }
+    if named_first:
+        wrapped.first_to_rate_most = max(named_first.values())
+        leader_ids = [uid for uid, count in named_first.items() if count == wrapped.first_to_rate_most]
         wrapped.first_to_rate_leaders = list(User.objects.filter(pk__in=leader_ids))
 
-    wrapped.you = _build_you(viewer, wrapped.books, wrapped.readers, wrapped.critics, first_to_rate)
+    wrapped.you = _build_you(wrapped, all_critics, first_to_rate)
 
     # Names: current members plus anyone who rated or suggested, so a shared first name is spotted.
-    people = [*User.objects.filter(memberships__book_club=book_club), *members.values()]
+    people = [*current_members, *members.values()]
     people += [b.suggested_by for b in wrapped.books if b.suggested_by is not None]
     people += wrapped.first_to_rate_leaders
     if viewer is not None:
