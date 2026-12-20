@@ -483,10 +483,14 @@ class TestClubLife:
             "favorite",
             "least_favorite",
             "divisive",
+            "hot_take",  # the other member's lone 5 on Book 0
             "critics",
+            "rivalry",
+            "persona",
             "you",
             "suggesters",
             "club_life",
+            "club_personality",
             "outro",
         ]
 

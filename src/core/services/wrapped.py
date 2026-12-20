@@ -624,17 +624,26 @@ class ClubWrapped:
     @property
     def persona(self) -> object | None:
         """The viewer's reader persona, for the "your reader persona" slide and share picture."""
-        return None
+        from core.services.wrapped_persona import persona_for  # noqa: PLC0415
+
+        return persona_for(self)
 
     @property
     def hot_take(self) -> object | None:
-        """The rating that stood furthest from everyone else's, for the "hot take" slide."""
-        return None
+        """The rating that stood furthest from everyone else's, for the "hot take" slide.
+
+        A ``WrappedHotTake`` or None; the rule is in ``core.services.wrapped_hot_take``.
+        """
+        from core.services.wrapped_hot_take import find_hot_take  # noqa: PLC0415
+
+        return find_hot_take(self)
 
     @property
     def rivalry(self) -> object | None:
         """The two members who rated furthest apart, for the "rivalry of the year" slide."""
-        return None
+        from core.services.wrapped_rivalry import build_rivalry  # noqa: PLC0415
+
+        return build_rivalry(self)
 
     @property
     def kingmaker(self) -> object | None:
@@ -646,7 +655,9 @@ class ClubWrapped:
     @property
     def club_personality(self) -> object | None:
         """The club's personality, for the closing "club personality" slide."""
-        return None
+        from core.services.wrapped_club_personality import build_club_personality  # noqa: PLC0415
+
+        return build_club_personality(self)
 
     @property
     def slides(self) -> list[str]:

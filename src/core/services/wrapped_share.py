@@ -5,7 +5,7 @@ club's recap, server-side with Pillow and the app's own fonts, so the picture lo
 same on every phone and needs nothing from the browser. Two cards:
 
 - ``club``: the club's year (books, pages, favorite book, most divisive book).
-- ``you``: the viewer's own year in the club (books, pages, average, critic title, favorite).
+- ``you``: the viewer's own year in the club (reader persona, books, pages, average, favorite).
 
 The pictures leave out other members' names: they're made to be posted outside the club.
 Text in any language draws with the app's fonts plus per-character fallbacks (see FAMILY_FILES).
@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING
 from django.conf import settings
 from django.contrib.humanize.templatetags.humanize import intcomma
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from core.services.wrapped_persona import persona_for
 
 if TYPE_CHECKING:
     from core.services.wrapped import ClubWrapped, WrappedBook, WrappedYou
@@ -380,15 +382,21 @@ class Card:
         rows = (len(tiles) + 1) // 2
         self.y += rows * tile_height + (rows - 1) * gap + (36 if compact else 56)
 
-    def pill(self, text: str, fill: tuple[int, int, int], ink: tuple[int, int, int], *, gap: int = 48) -> None:
-        """Draw a rounded label, like the critic title badge."""
-        font = serif(54, SERIF_BOLD)
+    def pill(
+        self, text: str, fill: tuple[int, int, int], ink: tuple[int, int, int], *, gap: int = 48, size: int = 54
+    ) -> None:
+        """Draw a rounded label, like the critic title badge; a label too wide for the card shrinks."""
+        font = serif(size, SERIF_BOLD)
+        while font.getlength(text) + 72 > CONTENT_WIDTH and size > MIN_TILE_VALUE_SIZE:
+            size -= 4
+            font = serif(size, SERIF_BOLD)
+        height = size + 42
         width = round(font.getlength(text)) + 72
         self.draw.rounded_rectangle(
-            (MARGIN, self.y, MARGIN + width, self.y + 96), radius=48, fill=fill, outline=ink, width=5
+            (MARGIN, self.y, MARGIN + width, self.y + height), radius=height // 2, fill=fill, outline=ink, width=5
         )
-        font.draw(self.draw, (MARGIN + 36, self.y + 12), text, ink)
-        self.y += 96 + gap
+        font.draw(self.draw, (MARGIN + 36, self.y + round(size * 12 / 54)), text, ink)
+        self.y += height + gap
 
     def header(self, ink: tuple[int, int, int]) -> None:
         """Logo, name and address across the top, inside the stories safe zone."""
@@ -493,6 +501,11 @@ def draw_you_card(wrapped: ClubWrapped, you: WrappedYou, username: str, squeeze:
         spacing=1.02,
     )
     card.text(username, serif(112 if tight else 128), BLACK, max_lines=1, gap=28 if tight else 40, spacing=0.95)
+    # The reader persona is the card's headline; it takes the critic badge's place (#758).
+    persona = persona_for(wrapped)
+    if persona is not None:
+        card.text("MY READER TYPE", sans(32), (20, 40, 34), gap=12, tracking=6)
+        card.pill(persona.name, CREAM, BLACK, gap=36 if tight else 52, size=68 if tight else 80)
 
     tiles = []
     if you.books_read:
@@ -505,7 +518,7 @@ def draw_you_card(wrapped: ClubWrapped, you: WrappedYou, username: str, squeeze:
         tiles.append(_count(you.first_to_rate, "time first to rate", "times first to rate"))
     card.tiles(tiles, (0, 0, 0, 26), BLACK, compact=tight)
 
-    if you.critic is not None:
+    if you.critic is not None and persona is None:
         card.pill(you.critic.title, CREAM, BLACK, gap=32 if tight else 48)
     if you.favorite is None:
         return card, True
