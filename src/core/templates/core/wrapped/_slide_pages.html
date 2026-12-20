@@ -18,7 +18,12 @@
                 <div>
                     {% with tied=wrapped.top_readers|length %}
                         <p class="pg-wr-callout-label">Page-turner{{ tied|pluralize }} of the year</p>
-                        <p class="pg-wr-callout-value">{{ wrapped.page_turner_names }}, {% if tied > 1 %}tied with {{ wrapped.top_reader.pages_read|intcomma }} pages each{% else %}with {{ wrapped.top_reader.pages_read|intcomma }} pages{% endif %}</p>
+                        {% if tied > 1 %}
+                            <p class="pg-wr-callout-value">{{ wrapped.page_turner_names }}</p>
+                            <p class="pg-wr-callout-note">Tied with {{ wrapped.top_reader.pages_read|intcomma }} pages each</p>
+                        {% else %}
+                            <p class="pg-wr-callout-value">{{ wrapped.page_turner_names }}, with {{ wrapped.top_reader.pages_read|intcomma }} pages</p>
+                        {% endif %}
                     {% endwith %}
                 </div>
             </div>

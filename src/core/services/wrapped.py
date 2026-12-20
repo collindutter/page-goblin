@@ -33,6 +33,9 @@ if TYPE_CHECKING:
 
 # When more members than this tie for an award, the line gives a count instead of names.
 MAX_TIED_NAMES = 3
+# Where a line has room for a list of names (the page-turner callout), name up to this many
+# before rolling the rest into "and N others".
+MAX_LISTED_NAMES = 4
 # A book only counts as divisive when its highest and lowest ratings sit at least this
 # share of the scale apart: 1.5 stars on a 5-star scale, 3 points on a 10-point scale.
 DIVISIVE_GAP_SHARE = 0.3
@@ -340,6 +343,21 @@ class ClubWrapped:
             return "".join(names)
         return f"{', '.join(names[:-1])} and {names[-1]}"
 
+    def names_list(self, users: list[User], you: str = "You", limit: int = MAX_LISTED_NAMES) -> str:
+        """Name tied members even when there are many: "You, Chelsea and Sam" or "You, Chelsea, Dana and 3 others".
+
+        Up to ``limit`` people are all named. Past that, the first ``limit - 1`` are named and
+        the rest become "and N others", so the line never ends in "and 1 other".
+        """
+        viewer_pk = self.viewer.pk if self.viewer is not None else None
+        names = [you if u.pk == viewer_pk else self.name_for(u) for u in self._viewer_first(users)]
+        if len(names) > limit:
+            shown = max(limit - 1, 1)
+            names = [*names[:shown], f"{len(names) - shown} others"]
+        if len(names) <= 1:
+            return "".join(names)
+        return f"{', '.join(names[:-1])} and {names[-1]}"
+
     # --- books -----------------------------------------------------------------
 
     @property
@@ -395,8 +413,8 @@ class ClubWrapped:
 
     @property
     def page_turner_names(self) -> str:
-        """Who read the most pages, as a phrase: "You", "Chelsea and Ethan", or "5 of you"."""
-        return self.names_phrase([r.user for r in self.top_readers])
+        """Who read the most pages, by name: "You", "Chelsea and Ethan", or "You, Chelsea, Dana and 2 others"."""
+        return self.names_list([r.user for r in self.top_readers])
 
     def _end_names(self, ratings: list[WrappedRating]) -> str:
         """Name the members tied at one end of the divisive scale, leaving out members who left.

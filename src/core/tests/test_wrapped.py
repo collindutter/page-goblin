@@ -881,7 +881,8 @@ class TestPageTurnerTiesAndNames:
         assert wrapped.page_turner_names == "You and Chelsea"
         content = response.content.decode()
         assert "Page-turners of the year" in content
-        assert "You and Chelsea, tied with 600 pages each" in content
+        assert "You and Chelsea</p>" in content
+        assert "Tied with 600 pages each" in content
 
     def test_tie_seen_by_someone_else(self, book_club, trio):
         """A member outside the tie sees both names, alphabetically."""
@@ -895,8 +896,8 @@ class TestPageTurnerTiesAndNames:
 
         assert wrapped.page_turner_names == "Chelsea and Ethan"
 
-    def test_big_tie_gives_a_count(self, book_club, trio):
-        """When more than three tie, the line says how many instead of listing names."""
+    def test_big_tie_names_three_and_counts_the_rest(self, client, book_club, trio):
+        """When more than four tie, the line names three and rolls the rest into "and N others"."""
         user, other_user, third_user = trio
         extra = [User.objects.create_user(username=f"reader{i}", password="testpass123") for i in range(2)]
         for member in extra:
@@ -904,9 +905,35 @@ class TestPageTurnerTiesAndNames:
         self._everyone_reads_everything(book_club, [user, other_user, third_user, *extra])
 
         wrapped = book_club.get_wrapped(YEAR, user)
+        client.force_login(user)
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
 
         assert len(wrapped.top_readers) == 5
-        assert wrapped.page_turner_names == "5 of you"
+        assert wrapped.page_turner_names == "You, Other, reader0 and 2 others"
+        assert "Tied with 600 pages each" in response.content.decode()
+
+    def test_four_way_tie_names_everyone(self, book_club, trio):
+        """Up to four tied members are all named, the viewer first."""
+        user, other_user, third_user = trio
+        extra = User.objects.create_user(username="reader0", password="testpass123")
+        book_club.add_member(user=extra, added_by_user=user)
+        self._everyone_reads_everything(book_club, [user, other_user, third_user, extra])
+
+        assert book_club.get_wrapped(YEAR, user).page_turner_names == "You, Other, reader0 and thirduser"
+        assert book_club.get_wrapped(YEAR, extra).page_turner_names == "You, Other, Test and thirduser"
+
+    def test_six_way_tie_seen_by_someone_else(self, book_club, trio):
+        """Someone outside a six-way tie sees three names and "3 others"."""
+        user, other_user, _ = trio
+        extra = [User.objects.create_user(username=f"reader{i}", password="testpass123") for i in range(4)]
+        for member in extra:
+            book_club.add_member(user=member, added_by_user=user)
+        outsider = User.objects.create_user(username="outsider", password="testpass123")
+        book_club.add_member(user=outsider, added_by_user=user)
+        self._everyone_reads_everything(book_club, [user, other_user, *extra])
+
+        assert book_club.get_wrapped(YEAR, outsider).page_turner_names.endswith(" and 3 others")
+        assert book_club.get_wrapped(YEAR, outsider).page_turner_names.count(",") == 2
 
     def test_single_page_turner(self, client, book_club, trio):
         """No tie: one name and the singular label."""
