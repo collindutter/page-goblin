@@ -24,6 +24,15 @@
   .pg-wrapped-banner-title { font: 700 1.5rem/1.15 var(--font-serif); }
   .pg-wrapped-banner-cta { display: inline-flex; align-items: center; gap: .4rem; margin-top: .35rem; font-weight: 600; }
   .pg-wrapped-banner-until { font-size: .8rem; font-weight: 500; opacity: .8; }
+  /* Home screen: the banner isn't a link itself; each club gets a button */
+  .pg-wrapped-home { gap: .35rem; }
+  .pg-wrapped-home:hover { transform: none; box-shadow: 0 10px 28px rgb(255 111 89 / .25); }
+  .pg-wrapped-home .pg-wrapped-banner-title { margin: 0; }
+  .pg-wrapped-home-buttons { position: relative; display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
+  .pg-wrapped-home-btn { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; max-width: 100%; padding: .55rem 1rem; border-radius: 999px; background: var(--pg-logo-black); color: var(--pg-logo-cream); font-size: .9rem; font-weight: 700; text-decoration: none; transition: transform .15s ease; }
+  .pg-wrapped-home-btn:hover { transform: translateY(-1px); }
+  .pg-wrapped-home-btn:focus-visible { outline: 3px solid var(--pg-focus); outline-offset: 2px; }
+  .pg-wrapped-home-btn-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pg-wrapped-banner-sparkles {
     position: absolute;
     inset: 0;
