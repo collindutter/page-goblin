@@ -8,6 +8,7 @@
     {% endif %}
     {% if not ios_install_tip.is_iphone_safari %}<c-pwa-install-banner />{% endif %}
     <c-pwa-notification-banner />
+    {% if whats_new_unseen_count %}<c-whats-new-notice :count="whats_new_unseen_count" />{% endif %}
     <header class="pg-dashboard-heading">
         <h1 id="clubs-heading" class="heading-page">Your Book Clubs</h1>
         {% if user_clubs|length > 1 %}<a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Manage book club order" title="Manage book club order">

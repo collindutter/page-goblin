@@ -113,6 +113,7 @@ from core.views.polls import (
     poll_vote_edit_view,
     poll_vote_view,
 )
+from core.views.whats_new import whats_new_view
 
 urlpatterns = [
     path("", index_view, name="index"),
@@ -129,6 +130,7 @@ urlpatterns = [
     path("activities/", global_activity_list_view, name="global_activity_list"),
     path("u/<str:username>/", public_profile_view, name="public_profile"),
     path("feedback/", feedback_view, name="feedback"),
+    path("whats-new/", whats_new_view, name="whats_new"),
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),
     path("book-clubs/join/", join_book_club_view, name="book_club_join"),
     path("book-clubs/join/<str:shortcode>/", join_book_club_link_view, name="book_club_join_link"),

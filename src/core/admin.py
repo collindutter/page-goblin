@@ -61,6 +61,8 @@ class UserAdmin(admin.ModelAdmin):
         "last_name",
         "date_joined",
         "last_active",
+        "last_used_version",
+        "whats_new_seen_version",
         "has_push_subscription",
     ]
     search_fields = ["username", "email", "first_name", "last_name"]
