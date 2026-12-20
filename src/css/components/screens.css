@@ -112,6 +112,8 @@
   .pg-poll-winner .heading-section { margin-block: .5rem; }
 
   .pg-availability-scroll { overflow: auto; max-height: min(60vh, 32rem); isolation: isolate; border: 1px solid var(--pg-line); border-radius: var(--radius-field); }
+  /* The grid sizes to its days, not the generic table minimum, so a short proposal fits a phone and a long one scrolls. */
+  .pg-availability-scroll .pg-table { min-width: 0; }
   .pg-availability-selected { background: var(--pg-success); color: var(--pg-on-success); }
   .pg-availability-unselected { background: var(--pg-surface); color: var(--pg-ink); }
   .pg-availability-pending { box-shadow: inset 0 0 0 2px var(--pg-focus); }

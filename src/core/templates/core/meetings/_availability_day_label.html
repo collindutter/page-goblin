@@ -1,0 +1,3 @@
+{# Day over date on phones, so more whole days fit across the screen; one line from md up #}
+<span class="md:hidden">{{ date|date:"D" }}<br>{{ date|date:"M j" }}</span>
+<span class="hidden md:inline">{{ date|date:"D, M d" }}</span>
