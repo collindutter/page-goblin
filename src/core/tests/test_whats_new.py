@@ -25,6 +25,7 @@ from core.whats_new import (
     stamp_unreleased,
     version_key,
 )
+from core.whats_new_links import TRY_IT_TARGETS, try_it_url
 
 NOTES = """# What's new
 
@@ -40,7 +41,7 @@ NOTES = """# What's new
 ## 0.10.0 (December 20, 2026)
 
 ### Highlights
-- [fa-calendar-check] RSVP from anywhere: Answer from the meeting page too.
+- [fa-calendar-check] RSVP from anywhere: Answer from the meeting page too. {try: rating-scale}
 - Book notes
 
 ### Meetings
@@ -52,7 +53,7 @@ NOTES = """# What's new
 ## 0.9.1 (December 19, 2026)
 
 ### Highlights
-- [fa-handshake] Promise votes: Vote while you're still reading.
+- [fa-handshake] Promise votes: Vote while you're still reading. {try: rsvp}
 
 ### Meetings
 - RSVP to meetings.
@@ -147,7 +148,7 @@ class TestHighlights:
         """Highlights don't become a group and don't count as notes."""
         newest = parse_notes(NOTES)[1]
         assert newest.highlights == [
-            Highlight("RSVP from anywhere", "Answer from the meeting page too.", "fa-calendar-check"),
+            Highlight("RSVP from anywhere", "Answer from the meeting page too.", "fa-calendar-check", "rating-scale"),
             Highlight("Book notes", "", DEFAULT_HIGHLIGHT_ICON),
         ]
         assert "Highlights" not in [g.name for g in newest.groups]
@@ -160,6 +161,12 @@ class TestHighlights:
         )
         assert parse_highlight("[fa-lock] Notes") == Highlight("Notes", "", "fa-lock")
         assert parse_highlight("[<b>] Notes: x").icon == DEFAULT_HIGHLIGHT_ICON
+
+    def test_parse_try_it_key(self):
+        """A trailing {try: key} becomes the Try it target and leaves the text."""
+        highlight = parse_highlight("[fa-lock] Notes: Only you see them. {try: notes}")
+        assert highlight == Highlight("Notes", "Only you see them.", "fa-lock", "notes")
+        assert parse_highlight("Notes: No button.").try_key == ""
 
     def test_behind_sees_every_missed_release(self, notes_file):
         """Someone behind gets the highlights of each release they missed, newest first."""
@@ -219,6 +226,7 @@ class TestRealNotesFile:
                 assert highlight.title
                 assert highlight.text
                 assert highlight.icon.startswith("fa-")
+                assert not highlight.try_key or highlight.try_key in TRY_IT_TARGETS
 
     def test_nothing_newer_than_the_running_version(self):
         """A released version newer than pyproject's would never be shown, so it's a mistake."""
@@ -309,6 +317,9 @@ class TestWhatsNewPage:
         assert "Promise votes" in highlights
         assert "Answer from the meeting page too." in highlights
         assert "fa-calendar-check" in highlights
+        assert f'href="{reverse("account_rating_scale")}"' in highlights
+        # The promise highlight points at an upcoming meeting, and there is none, so it has no button.
+        assert highlights.count('aria-label="Try it') == 1
 
     def test_history_lists_every_release(self, client, behind_user):
         """The full history shows every released version and nothing unreleased."""
@@ -359,3 +370,70 @@ class TestDashboardNotice:
         assert 'id="whats-new-notice"' not in content
         assert "pg-nav-dot" not in content
         assert reverse("whats_new") in content
+
+
+@pytest.mark.django_db
+class TestTryItTargets:
+    """Each Try it key opens the member's own copy of the feature, or hides the button."""
+
+    def test_no_club(self, user):
+        """With no club there's nothing club-shaped to open, but account pages still work."""
+        assert try_it_url("rating-scale", user) == reverse("account_rating_scale")
+        assert try_it_url("stickers", user) == reverse("public_profile", args=[user.username]) + "#stickers-heading"
+        for key in ("recommend", "notes", "rsvp", "promise-vote"):
+            assert try_it_url(key, user) is None
+        assert try_it_url("nope", user) is None
+
+    def test_current_book(self, user, book_club, book):
+        """Notes and recommendations open the club's current book."""
+        book_club.set_current_book(book, set_by_user=user)
+        page = reverse("book_detail", args=[book_club.id, book.id])
+        assert try_it_url("notes", user) == page + "#my-notes"
+        assert try_it_url("recommend", user) == page + "#recommendations"
+
+    def test_upcoming_meeting(self, user, upcoming_meeting, meeting):
+        """RSVP opens the next upcoming meeting, not a past one."""
+        expected = reverse("meeting_detail", args=[upcoming_meeting.book_club_id, upcoming_meeting.id])
+        assert try_it_url("rsvp", user) == expected
+
+    def test_open_poll(self, user, active_poll, poll):
+        """A promise vote opens a poll that's open for voting, not one still taking suggestions."""
+        assert try_it_url("promise-vote", user) == reverse(
+            "poll_detail", args=[active_poll.book_club_id, active_poll.id]
+        )
+
+    def test_other_clubs_are_ignored(self, other_user, upcoming_meeting):
+        """Someone outside the club doesn't get sent to its meeting."""
+        assert try_it_url("rsvp", other_user) is None
+
+
+@pytest.mark.django_db
+class TestRateInWordsLink:
+    """The rating picker points members on the default scale at their own words."""
+
+    @pytest.fixture
+    def book_page(self, user, book_club, book):
+        """The current book's page."""
+        book_club.set_current_book(book, set_by_user=user)
+        return reverse("book_detail", args=[book_club.id, book.id])
+
+    def test_shown_on_default_scale(self, client, user, book_page):
+        """Someone who hasn't picked a scale sees the link next to the stars."""
+        client.force_login(user)
+        content = _page(client.get(book_page))
+        assert "Rate in your own words" in content
+        assert reverse("account_rating_scale") in content
+
+    @pytest.mark.parametrize("preference", ["five_star", "ten_point"])
+    def test_hidden_once_a_scale_is_picked(self, client, user, book_page, preference):
+        """Someone who already picked a scale in settings doesn't get the nudge."""
+        user.rating_scale_preference = preference
+        user.save()
+        client.force_login(user)
+        assert "Rate in your own words" not in _page(client.get(book_page))
+
+    def test_on_the_current_book_card(self, client, user, book_club, book):
+        """The club page's current book card has it too."""
+        book_club.set_current_book(book, set_by_user=user)
+        client.force_login(user)
+        assert "Rate in your own words" in _page(client.get(reverse("book_club_detail", args=[book_club.id])))

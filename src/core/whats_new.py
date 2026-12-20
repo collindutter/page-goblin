@@ -7,8 +7,9 @@ The notes live in ``whats_new.md`` next to this file. Its format is deliberately
 - ``### Meetings`` starts a group inside a version.
 - ``- Some change`` is one note.
 - ``### Highlights`` is special: each line is one of the release's headline features, shown as a
-  card at the top of the page, written ``- [fa-icon-name] Short title: One plain line.`` The icon
-  is optional (a Font Awesome solid icon name). Highlights don't count as notes, so each one
+  card at the top of the page, written ``- [fa-icon-name] Short title: One plain line. {try: key}``.
+  The icon (a Font Awesome solid icon name) and the ``{try: key}`` are optional; the key picks
+  where the card's Try it button goes (see ``core/whats_new_links.py``). Highlights don't count as notes, so each one
   should also have its plain line in a normal group.
 
 Everything else (the title, HTML comments, blank lines) is ignored.
@@ -35,6 +36,7 @@ _VERSION_HEADING = re.compile(r"^##\s+(?P<version>[^\s(]+)\s*(?:\((?P<date>[^)]*
 _GROUP_HEADING = re.compile(r"^###\s+(?P<name>.+?)\s*$")
 _NOTE = re.compile(r"^[-*]\s+(?P<text>.+?)\s*$")
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+_TRY_IT = re.compile(r"\s*\{try:\s*(?P<key>[a-z0-9-]+)\s*\}\s*$")
 _HIGHLIGHT = re.compile(r"^(?:\[(?P<icon>fa-[a-z0-9-]+)\]\s+)?(?P<title>[^:]+?)(?::\s+(?P<text>.+))?$")
 
 HIGHLIGHTS = "Highlights"
@@ -68,17 +70,24 @@ class Highlight:
     title: str
     text: str = ""
     icon: str = DEFAULT_HIGHLIGHT_ICON
+    try_key: str = ""
 
 
 def parse_highlight(line: str) -> Highlight:
-    """Read ``[fa-icon] Title: text`` into a Highlight. The icon and the text are optional."""
-    match = _HIGHLIGHT.match(line.strip())
+    """Read ``[fa-icon] Title: text {try: key}`` into a Highlight. Only the title is required."""
+    line = line.strip()
+    try_key = ""
+    if try_match := _TRY_IT.search(line):
+        try_key = try_match["key"]
+        line = line[: try_match.start()].strip()
+    match = _HIGHLIGHT.match(line)
     if match is None:  # Only an unusable icon in brackets can fail; keep the words as the title.
-        return Highlight(title=line.strip())
+        return Highlight(title=line, try_key=try_key)
     return Highlight(
         title=match["title"].strip(),
         text=(match["text"] or "").strip(),
         icon=match["icon"] or DEFAULT_HIGHLIGHT_ICON,
+        try_key=try_key,
     )
 
 
