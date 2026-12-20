@@ -21,6 +21,9 @@ if TYPE_CHECKING:
 # Two members need this many books they both rated to be rivals: one or two books is a
 # bad night, not a rivalry.
 RIVALRY_MIN_SHARED_BOOKS = 3
+# Each rival must have rated at least this share of the club's books that year, so the
+# rivalry is between regulars and not two members who overlapped on a handful of books.
+RIVALRY_MIN_READ_SHARE = 0.5
 # The pair's average gap must be at least this share of the scale: 0.75 stars on a 5-star
 # scale, 1.5 points on a 10-point scale. A quarter star already makes a "Tough Critic", and
 # a single book needs 1.5 stars between its top and bottom ratings to be "divisive"; a
@@ -104,16 +107,22 @@ def _pair_books(books: list[WrappedBook], current: dict) -> dict:
 def build_rivalry(wrapped: ClubWrapped) -> WrappedRivalry | None:
     """The club's rivalry of the year, or None when no pair of current members qualifies.
 
-    Rules: both members still belong to the club (members who left are never named); they
-    rated at least ``RIVALRY_MIN_SHARED_BOOKS`` of the year's books in common; their average
+    Rules: both members still belong to the club (members who left are never named); each
+    rated at least ``RIVALRY_MIN_READ_SHARE`` of the year's books; they rated at least
+    ``RIVALRY_MIN_SHARED_BOOKS`` of the year's books in common; their average
     gap is at least ``RIVALRY_GAP_SHARE`` of the scale. The biggest average gap wins; a tie
     goes to the pair with more shared books, then to the pair whose names come first.
     """
     current: dict = {}
+    rated: dict = defaultdict(int)
     for wrapped_book in wrapped.books:
         for rating in wrapped_book.ratings:
             if wrapped.is_current_member(rating.user):
                 current[rating.user.pk] = rating.user
+                rated[rating.user.pk] += 1
+    # Only regulars: members who rated at least half the year's books.
+    needed = len(wrapped.books) * RIVALRY_MIN_READ_SHARE
+    current = {pk: user for pk, user in current.items() if rated[pk] >= needed}
 
     threshold = wrapped.rating_max * RIVALRY_GAP_SHARE - SAME_GAP
     candidates = []
