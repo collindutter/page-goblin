@@ -3,7 +3,8 @@
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
+from uuid import uuid4
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -12,19 +13,22 @@ if TYPE_CHECKING:
 
 import httpx2
 import pytest
+from allauth.idp.oidc.models import Client as OAuthClient
+from allauth.idp.oidc.models import Token
 from asgiref.sync import sync_to_async
 from django.utils import timezone
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
-from mcp.server.auth.provider import AccessToken
 from starlette.responses import PlainTextResponse
 
 from core.mcp_http import create_http_application
-from core.models import BookClub, BookClubMembership, BookClubPoll, ManagementAction, User
+from core.models import BookClub, BookClubMembership, BookClubPoll, ManagementAction, MCPClubGrant, User
 from page_goblin import asgi
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.asyncio]
-TOKEN = "personal-test-credential-" + "x" * 40
+ORIGIN = "https://public.example"
+METADATA_PATH = "/.well-known/oauth-protected-resource/mcp"
+TOKEN = uuid4().hex
 HEADERS = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/json, text/event-stream"}
 DISCOVER = {"jsonrpc": "2.0", "id": 1, "method": "discover", "params": {}}
 
@@ -35,13 +39,25 @@ async def website(scope, receive, send):
 
 
 @pytest.fixture
-def configured(settings, user, book_club):
+def configured(settings, user, book_club, membership):
     """Use isolated real identities and concrete HTTP allowlists."""
-    settings.MCP_BEARER_TOKEN = TOKEN
-    settings.MCP_USERNAME = user.username
-    settings.MCP_CLUB_ID = str(book_club.pk)
+    settings.MCP_PUBLIC_URL = ORIGIN
     settings.ALLOWED_HOSTS = ["testserver"]
     settings.MCP_ALLOWED_ORIGINS = ["https://allowed.example"]
+    client = OAuthClient.objects.create(name="Test MCP client", type=OAuthClient.Type.PUBLIC)
+    token = Token(
+        user=user,
+        client=client,
+        type=Token.Type.ACCESS_TOKEN,
+        expires_at=timezone.now() + timedelta(hours=1),
+    )
+    token.set_value(TOKEN)
+    token.set_scopes(["club:read", "club:write"])
+    token.set_resources([f"{ORIGIN}/mcp"])
+    grant = MCPClubGrant.objects.create(grant_id=uuid4().hex, membership=membership, book_club=book_club, client=client)
+    token.set_grant_id(grant.pk)
+    token.save()
+    return token
 
 
 @asynccontextmanager
@@ -80,29 +96,71 @@ async def test_auth_precedes_protocol(configured, settings, debug, authorization
             response = await http.post("/mcp", json=body, headers=headers)
             assert response.status_code == 401
             assert response.headers["www-authenticate"].startswith("Bearer ")
-            assert "resource_metadata" not in response.headers["www-authenticate"]
+            assert f'resource_metadata="{ORIGIN}{METADATA_PATH}"' in response.headers["www-authenticate"]
         http.cookies.set("token", TOKEN)
         response = await http.post(f"/mcp?token={TOKEN}", json=DISCOVER)
         assert response.status_code == 401
 
 
+async def test_protected_resource_metadata_is_public_and_canonical(configured):
+    """Discovery uses the configured origin, not untrusted request headers."""
+    async with http_application() as http:
+        metadata = (await http.get(METADATA_PATH, headers={"X-Forwarded-Host": "elsewhere.example"})).json()
+        assert metadata["resource"] == f"{ORIGIN}/mcp"
+        assert metadata["authorization_servers"] == [f"{ORIGIN}/"]
+        assert metadata["scopes_supported"] == ["club:read", "club:write"]
+        assert metadata["bearer_methods_supported"] == ["header"]
+
+
+@pytest.mark.parametrize("resources", [[], [f"{ORIGIN}/mcp-other"], [f"{ORIGIN}/mcp", "https://elsewhere.example/mcp"]])
+async def test_token_must_target_only_the_canonical_resource(configured, resources):
+    """A missing, incorrect or additional audience invalidates the access token."""
+    configured.set_resources(resources)
+    await configured.asave()
+    async with http_application() as http:
+        assert (await http.post("/mcp", json=DISCOVER, headers=HEADERS)).status_code == 401
+
+
 @pytest.mark.parametrize(
-    ("key", "value"),
+    "invalid",
     [
-        ("MCP_BEARER_TOKEN", ""),
-        ("MCP_BEARER_TOKEN", "short"),
-        ("MCP_USERNAME", ""),
-        ("MCP_USERNAME", "missing"),
-        ("MCP_CLUB_ID", "bad"),
-        ("MCP_CLUB_ID", ""),
+        "expired",
+        "refresh",
+        "code",
+        "deleted",
+        "missing-user",
+        "missing-client",
+        "missing-grant",
+        "wrong-client",
+        "wrong-user",
     ],
 )
-async def test_bad_configuration_is_closed(configured, settings, key, value):
-    """Misconfiguration never turns authentication into anonymous access."""
-    setattr(settings, key, value)
-    headers = {**HEADERS, "Authorization": f"Bearer {value}"} if key == "MCP_BEARER_TOKEN" else HEADERS
+async def test_invalid_access_token_is_rejected(configured, other_user, invalid):
+    """Only a current access token bound to its original client, user and grant authenticates."""
+    token = configured
+    if invalid == "deleted":
+        await token.adelete()
+    else:
+        if invalid == "expired":
+            token.expires_at = timezone.now() - timedelta(seconds=1)
+        elif invalid == "refresh":
+            token.type = Token.Type.REFRESH_TOKEN
+        elif invalid == "code":
+            token.type = Token.Type.AUTHORIZATION_CODE
+        elif invalid == "missing-user":
+            token.user = None
+        elif invalid == "missing-client":
+            token.client = None
+        elif invalid == "wrong-client":
+            token.client = await OAuthClient.objects.acreate(name="Another MCP client", type=OAuthClient.Type.PUBLIC)
+        elif invalid == "wrong-user":
+            token.user = other_user
+        else:
+            token.data = None
+            token.set_resources([f"{ORIGIN}/mcp"])
+        await token.asave()
     async with http_application() as http:
-        assert (await http.post("/mcp", json=DISCOVER, headers=headers)).status_code == 401
+        assert (await http.post("/mcp", json=DISCOVER, headers=HEADERS)).status_code == 401
 
 
 @pytest.mark.parametrize("revocation", ["inactive", "demo", "membership"])
@@ -185,8 +243,10 @@ async def test_official_client_discovery_read_and_idempotent_write(configured, s
             "get_club_context",
             "inspect_polls",
             "inspect_meetings",
+            "inspect_recommendations",
             "manage_poll",
             "manage_meeting",
+            "manage_recommendation",
         }
         assert all(
             not ({"token", "user_id", "club_id", "approval"} & tool.input_schema["properties"].keys()) for tool in tools
@@ -226,11 +286,11 @@ async def test_http_resource_isolation_and_write_switch(configured, settings, ot
 
 async def test_application_startup_never_loads_identity(configured):
     """Composition and SDK startup must work before deploy migrations are applied."""
-    with patch("core.mcp_http.User.objects.filter") as query, patch("core.mcp_http.load_identity") as identity:
+    with patch("core.mcp_http.Token.objects.lookup") as query, patch("core.mcp_http.get_grant_club_id") as grant:
         async with http_application() as http:
             assert (await http.get("/clubs/")).text == "website"
         query.assert_not_called()
-        identity.assert_not_called()
+        grant.assert_not_called()
 
 
 @pytest.mark.parametrize("debug", [True, False])
@@ -252,11 +312,67 @@ async def test_deployed_asgi_entry_serves_website_and_authenticated_mcp(configur
             assert result.structured_content["club_id"] == str(book_club.pk)
 
 
-async def test_required_scope_is_enforced(configured):
-    """A valid principal without the personal scope still cannot invoke MCP."""
-    token = AccessToken(token=TOKEN, subject="1", client_id="pagegoblin-personal", scopes=[])
-    with patch("core.mcp_http.PersonalTokenVerifier.verify_token", new=AsyncMock(return_value=token)):
-        async with http_application() as http:
-            response = await http.post("/mcp", json=DISCOVER, headers=HEADERS)
-            assert response.status_code == 403
-            assert "insufficient_scope" in response.headers["www-authenticate"]
+def tool_call(name, arguments):
+    """Encode a single stateless tool invocation."""
+    return {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
+
+
+@pytest.mark.parametrize(
+    ("scope", "tool", "command"),
+    [
+        ("club:write", "get_club_context", None),
+        ("club:write", "inspect_polls", None),
+        ("club:write", "inspect_meetings", None),
+        ("club:read", "manage_poll", {"operation": "cancel", "poll_id": str(uuid4())}),
+        ("club:read", "manage_meeting", {"operation": "delete_meeting", "meeting_id": str(uuid4())}),
+    ],
+)
+async def test_each_tool_requires_its_own_scope(configured, scope, tool, command):
+    """A partial grant can discover tools, but receives a step-up challenge for the missing capability."""
+    configured.set_scopes([scope, "unrelated"])
+    await configured.asave()
+    async with http_application() as http:
+        assert (await http.post("/mcp", headers=HEADERS, json=DISCOVER)).status_code == 200
+        arguments = {"command": command, "request_key": tool} if command else {}
+        response = await http.post("/mcp", headers=HEADERS, json=tool_call(tool, arguments))
+        assert response.status_code == 403, response.text
+        assert response.json()["error"] == "insufficient_scope"
+        assert response.headers["www-authenticate"] == (
+            'Bearer error="insufficient_scope", scope="club:read club:write", '
+            f'resource_metadata="{ORIGIN}{METADATA_PATH}"'
+        )
+    assert not await ManagementAction.objects.aexists()
+
+
+async def test_empty_grant_challenges_for_only_the_required_scope(configured):
+    """A read must not invite a client with no privileges to ask for write access."""
+    configured.set_scopes([])
+    await configured.asave()
+    async with http_application() as http:
+        response = await http.post("/mcp", headers=HEADERS, json=tool_call("get_club_context", {}))
+        assert response.status_code == 403
+        assert 'scope="club:read"' in response.headers["www-authenticate"]
+
+
+async def test_write_only_token_can_write(configured, settings, meeting):
+    """The transport does not silently require club:read in addition to the write grant."""
+    settings.MCP_WRITES_ENABLED = True
+    configured.set_scopes(["club:write"])
+    await configured.asave()
+    arguments = {"command": {"operation": "delete_meeting", "meeting_id": str(meeting.pk)}, "request_key": "delete"}
+    async with http_application() as http:
+        response = await http.post("/mcp", headers=HEADERS, json=tool_call("manage_meeting", arguments))
+        assert response.status_code == 200
+        assert not response.json()["result"].get("isError")
+    assert await ManagementAction.objects.acount() == 1
+
+
+async def test_invalid_arguments_do_not_request_additional_scope(configured):
+    """Only an actual scope denial prompts consent; invalid commands retain normal SDK diagnostics."""
+    configured.set_scopes(["club:read"])
+    await configured.asave()
+    async with http_application() as http:
+        response = await http.post("/mcp", headers=HEADERS, json=tool_call("manage_meeting", {}))
+        assert response.status_code == 200
+        assert "www-authenticate" not in response.headers
+        assert response.json()["result"]["isError"]

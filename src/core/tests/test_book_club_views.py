@@ -368,29 +368,37 @@ class TestBookDetailView:
 
 
 @pytest.mark.smoke
-class TestUpdateCurrentBookStatusView:
-    """Tests for update_current_book_status_view."""
+class TestCurrentBookCardRating:
+    """The current book card rates through rate_book_view with ?view=overview."""
 
-    def test_unauthenticated_patch(self, client, book_club):
-        """Test update current book redirects unauthenticated users to login."""
-        url = reverse("current_book_rating", kwargs={"book_club_id": book_club.id})
-        response = client.patch(url)
+    def _url(self, book_club, book) -> str:
+        return reverse("rate_book", kwargs={"book_club_id": book_club.id, "book_id": book.id}) + "?view=overview"
+
+    def test_unauthenticated_patch(self, client, book_club, book):
+        """Test the card's PATCH redirects unauthenticated users to login."""
+        book_club.current_book = book
+        book_club.save()
+        response = client.patch(self._url(book_club, book))
         assert response.status_code == HTTPStatus.FOUND
         assert "/accounts/login/" in response.url
 
-    def test_patch_member(self, client, user, book_club):
-        """Test member can PATCH current book status."""
+    def test_patch_member(self, client, user, book_club, book):
+        """Test member can PATCH a rating from the card and gets the club page back."""
+        book_club.current_book = book
+        book_club.save()
         client.force_login(user)
-        url = reverse("current_book_rating", kwargs={"book_club_id": book_club.id})
-        response = client.patch(url, data=json.dumps({"status": "in_progress"}), content_type="application/json")
-        assert response.status_code in (HTTPStatus.OK, HTTPStatus.BAD_REQUEST)
+        response = client.patch(
+            self._url(book_club, book), data=json.dumps({"rating": "4"}), content_type="application/json"
+        )
+        assert response.status_code == HTTPStatus.OK
 
-    def test_delete_member(self, client, user, book_club):
-        """Test member can DELETE current book rating."""
+    def test_delete_member(self, client, user, book_club, book):
+        """Test member can DELETE their rating from the card."""
+        book_club.current_book = book
+        book_club.save()
         client.force_login(user)
-        url = reverse("current_book_rating", kwargs={"book_club_id": book_club.id})
-        response = client.delete(url)
-        assert response.status_code in (HTTPStatus.OK, HTTPStatus.BAD_REQUEST)
+        response = client.delete(self._url(book_club, book))
+        assert response.status_code == HTTPStatus.OK
 
 
 @pytest.mark.smoke
