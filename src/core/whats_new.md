@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Voting
+- Changing a poll's open and close times now confirms them in plain dates, like "Jan 6, 2027 1:45 AM".
 ### Wrapped
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
 ### Notifications
