@@ -8,6 +8,7 @@ from core.models import MeetingProposal
 
 @pytest.fixture
 def closed_proposal(meeting_proposal):
+    """The open proposal fixture, after responses closed."""
     meeting_proposal.status = MeetingProposal.Status.CLOSED
     meeting_proposal.save(update_fields=["status"])
     return meeting_proposal
@@ -22,6 +23,7 @@ def _note(client, book_club, proposal) -> str:
 
 @pytest.mark.django_db
 def test_admin_is_pointed_at_the_finalize_form(client, user, book_club, closed_proposal):
+    """Admins schedule the meeting, so they are pointed at the form rather than told to wait."""
     client.force_login(user)
 
     note = _note(client, book_club, closed_proposal)
@@ -33,6 +35,7 @@ def test_admin_is_pointed_at_the_finalize_form(client, user, book_club, closed_p
 
 @pytest.mark.django_db
 def test_member_is_told_an_admin_will_schedule(client, other_user, other_membership, book_club, closed_proposal):
+    """Members are told an admin will schedule it, in a muted line rather than a box."""
     client.force_login(other_user)
 
     note = _note(client, book_club, closed_proposal)
