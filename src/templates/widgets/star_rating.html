@@ -10,8 +10,10 @@
                    {% if star.checked %}checked{% endif %}>
         {% endfor %}
     </div>
-    <div class="flex gap-1 items-center">
-        <i class="opacity-70 fa-solid fa-circle-info fa-xs"></i>
-        <p class="text-xs opacity-70">Click between stars for half-star ratings (e.g., 3.5)</p>
-    </div>
+    {% if widget.show_half_star_tip %}
+        <div class="flex gap-1 items-center">
+            <i class="opacity-70 fa-solid fa-circle-info fa-xs"></i>
+            <p class="text-xs opacity-70">Click between stars for half-star ratings (e.g., 3.5)</p>
+        </div>
+    {% endif %}
 </div>

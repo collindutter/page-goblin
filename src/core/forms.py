@@ -1632,6 +1632,16 @@ def word_rating_form_class(words: list[str], *, required: bool) -> type[forms.Fo
     return type("WordRatingForm", (forms.Form,), {"rating": field})
 
 
+def fit_rating_form_to(form: forms.Form, user: User) -> None:
+    """Drop the half-star tip from a star rating form once the member has rated a book.
+
+    The tip is one-time help (UI principle 11), so it shows only until someone's first rating.
+    """
+    widget = form.fields["rating"].widget if "rating" in form.fields else None
+    if isinstance(widget, widgets.StarRatingWidget) and user.has_rated_a_book():
+        widget.show_half_star_tip = False
+
+
 def get_rating_form_class(rating_scale_type: str | RatingScaleSpec) -> type[forms.Form]:
     """Return appropriate rating form class based on scale type.
 

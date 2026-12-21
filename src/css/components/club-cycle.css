@@ -82,12 +82,16 @@
   .pg-current-book-copy { min-width: 0; overflow-wrap: anywhere; }
   .pg-current-book-copy .heading-card { color: inherit; font-size: clamp(1.4rem, 2.5vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; margin-bottom: .5rem; }
   .pg-current-book-controls { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
-  .pg-current-book-controls #reading-progress { order: -1; }
   .pg-current-book-controls .pg-card-actions { margin-top: 0; justify-content: flex-start; }
   .pg-current-book-controls #reading-status form { flex-wrap: wrap; max-width: 100%; }
   .pg-current-book-controls #reading-status .pg-input { min-width: 0; }
   .pg-rate-prompt { order: -1; flex-basis: 100%; display: inline-flex; align-items: center; gap: .4rem; font-size: .875rem; font-weight: 600; color: var(--pg-primary); }
   .pg-current-book-controls #reading-status:has(.pg-rate-prompt:not([style*="none"])) { padding: .65rem .75rem; border: 1px solid color-mix(in oklab, var(--pg-primary) 45%, transparent); border-radius: .75rem; background: color-mix(in oklab, var(--pg-primary) 8%, transparent); }
+  /* Five stars sit centered in the card so they read as the thing to tap, boxed or not */
+  .pg-current-book-controls #reading-status:has(.pg-rating) { justify-content: center; text-align: center; }
+  .pg-current-book-controls #reading-status:has(.pg-rating) form { justify-content: center; }
+  .pg-current-book-controls #reading-status:has(.pg-rating) form > div { align-items: center; }
+  .pg-current-book-controls #reading-status:has(.pg-rating) .pg-rate-prompt { justify-content: center; }
   .pg-current-book-actions { justify-content: flex-start; margin-top: 0; }
   .pg-current-book-cover { display: none; align-self: start; justify-self: end; }
   .pg-current-book-card .pg-btn-outline { color: var(--pg-reading-ink); border-color: var(--pg-reading-muted); }

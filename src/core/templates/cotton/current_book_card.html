@@ -76,6 +76,7 @@ Example usage:
                 {% if user_rating_on_other_scale %}
                     <p class="text-sm text-muted">Your rating so far is “{{ user_rating.rating_display }}”, from your earlier scale. Pick again to change it.</p>
                 {% endif %}
+                {# Until they rate it, the stars sit in a "Your turn" box; most members rate without touching the progress slider #}
                 {% if not user_rating or not user_rating.rating %}
                     <span class="pg-rate-prompt" data-show="!$rating">
                         <i class="fa-solid fa-star" aria-hidden="true"></i>
