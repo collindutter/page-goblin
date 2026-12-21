@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Speed
+- On a slow connection, icons show and taps work sooner, because they no longer wait on outside servers.
 ### Wrapped
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
 - Opening a Wrapped link after it closes now shows a friendly note and a way back to your club, not "page not found".
