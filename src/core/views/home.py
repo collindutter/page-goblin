@@ -452,7 +452,7 @@ def _sticker_shelf(profile_user: User, visible_club_ids: set[UUID] | None) -> li
 def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse:
     """Display a public user profile page.
 
-    Shows the user's profile picture, username, and pet goblin level.
+    Shows the user's profile picture and username, and to the owner their Pet Goblin.
     This page is publicly accessible (no login required). A signed-in member
     viewing someone else also sees the clubs they share and the books they
     both rated in those clubs.
@@ -465,7 +465,10 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
         TemplateResponse with profile data, or 404 if user not found.
     """
     profile_user = get_object_or_404(User, username__iexact=username)
-    books_eaten_count = GoblinFedBook.objects.filter(user=profile_user).count()
+    is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
+    # The Pet Goblin card only shows on your own profile: on someone else's, its
+    # "0 books devoured" sat above the books you'd rated together and read like a bug
+    books_eaten_count = GoblinFedBook.objects.filter(user=profile_user).count() if is_owner else 0
     goblin_level = _get_goblin_level(books_eaten_count)
 
     try:
@@ -480,7 +483,6 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
         read.viewer_rating.is_historical or (read.other_rating_visible and read.other_rating.is_historical)
         for read in shared_reads
     )
-    is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
     stickers = _sticker_shelf(profile_user, None if is_owner else {club.id for club in shared_clubs})
     # Recommendations are club content: show the owner all of theirs, and others only those in clubs they share
     recommendations = (
@@ -501,6 +503,7 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
         "core/public_profile.html",
         {
             "profile_user": profile_user,
+            "is_owner": is_owner,
             "books_eaten_count": books_eaten_count,
             "goblin_level": goblin_level,
             "goblin_name": goblin_name,

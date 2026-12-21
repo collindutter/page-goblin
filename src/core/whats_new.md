@@ -26,6 +26,8 @@ empty Unreleased section, so you never write version numbers by hand.
 ## Unreleased
 ### Notifications
 - Fixed notifications sometimes showing up twice on the same phone.
+### Profiles
+- Other members' profiles are shorter: a smaller photo, clubs in common on one line, and the first 5 books you've read together with a "Show all" button.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights

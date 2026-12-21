@@ -8,14 +8,14 @@
     <div class="flex flex-col gap-6 items-center text-center">
         {# Profile Picture #}
         <div class="pg-avatar {% if not profile_user.profile_picture %}pg-avatar-placeholder{% endif %}">
-            <div class="{% if not profile_user.profile_picture %}bg-neutral text-neutral-content {% endif %}w-32 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
+            <div class="{% if not profile_user.profile_picture %}bg-neutral text-neutral-content {% endif %}w-20 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
                 {% if profile_user.profile_picture %}
                     <img src="{{ profile_user.profile_picture.url }}"
                          alt="{{ profile_user.username }}'s profile picture"
-                         width="128"
-                         height="128" />
+                         width="80"
+                         height="80" />
                 {% else %}
-                    <span class="text-4xl">{{ profile_user.username.0|upper }}</span>
+                    <span class="text-3xl">{{ profile_user.username.0|upper }}</span>
                 {% endif %}
             </div>
         </div>
@@ -29,29 +29,23 @@
                 <i class="fa-solid fa-arrow-up-right-from-square fa-xs"></i>
             </a>
         {% endif %}
-        {# Pet Goblin Stats Card #}
-        {% if user.is_authenticated and user.id == profile_user.id %}
+        {# Pet Goblin card: only on your own profile (on someone else's, "0 books devoured" read like a bug) #}
+        {% if is_owner %}
             <a href="{% url 'pet_goblin' %}" class="w-full max-w-sm transition-shadow hover:shadow-lg pg-card bg-base-200">
-        {% else %}
-            <div class="w-full max-w-sm pg-card bg-base-200">
-        {% endif %}
-            <div class="items-center text-center pg-card-body">
-                <div class="flex gap-3 items-center">
-                    <img src="{% static 'images/logo-icon.png' %}"
-                         alt="Pet Goblin"
-                         class="w-16 h-16" />
-                    <span class="text-2xl font-bold">{{ goblin_name }}</span>
+                <div class="items-center text-center pg-card-body">
+                    <div class="flex gap-3 items-center">
+                        <img src="{% static 'images/logo-icon.png' %}"
+                             alt="Pet Goblin"
+                             class="w-16 h-16" />
+                        <span class="text-2xl font-bold">{{ goblin_name }}</span>
+                    </div>
+                    <div class="mt-2 pg-divider"></div>
+                    <div class="p-0 pg-stat">
+                        <div class="pg-stat-value text-primary">{{ books_eaten_count }}</div>
+                        <div class="pg-stat-desc">book{{ books_eaten_count|pluralize }} devoured</div>
+                    </div>
                 </div>
-                <div class="mt-2 pg-divider"></div>
-                <div class="p-0 pg-stat">
-                    <div class="pg-stat-value text-primary">{{ books_eaten_count }}</div>
-                    <div class="pg-stat-desc">book{{ books_eaten_count|pluralize }} devoured</div>
-                </div>
-            </div>
-        {% if user.is_authenticated and user.id == profile_user.id %}
             </a>
-        {% else %}
-            </div>
         {% endif %}
         {# Sticker shelf #}
         <section class="flex flex-col gap-3 w-full max-w-xl text-left" aria-labelledby="stickers-heading">
@@ -125,24 +119,26 @@
             <section class="flex flex-col gap-3 w-full max-w-xl text-left" aria-labelledby="clubs-in-common">
                 <h2 id="clubs-in-common" class="heading-subsection">Clubs in common</h2>
                 {% if shared_clubs %}
-                    <ul class="pg-list bg-base-100 rounded-box">
+                    <p data-clubs-in-common>
                         {% for club in shared_clubs %}
-                            <li class="pg-list-row">
-                                <a href="{% url 'book_club_detail' club.id %}" class="font-medium pg-link pg-link-hover">{{ club.name }}</a>
-                            </li>
+                            <a href="{% url 'book_club_detail' club.id %}" class="font-medium pg-link pg-link-hover">{{ club.name }}</a>{% if not forloop.last %}<span class="pg-muted-copy" aria-hidden="true"> · </span>{% endif %}
                         {% endfor %}
-                    </ul>
+                    </p>
                 {% else %}
                     <p class="text-sm pg-muted-copy">You aren't in any clubs together yet.</p>
                 {% endif %}
             </section>
             {% if shared_clubs %}
-                <section class="flex flex-col gap-3 w-full max-w-xl text-left" aria-labelledby="read-together">
+                <section class="flex flex-col gap-3 w-full max-w-xl text-left"
+                         aria-labelledby="read-together"
+                         data-signals="{showAllReads: false}">
                     <h2 id="read-together" class="heading-subsection">Books you've read together</h2>
                     {% if shared_reads %}
+                        {# First 5 rows; the rest open with "Show all" #}
                         <ul class="pg-list bg-base-100 rounded-box">
                             {% for read in shared_reads %}
-                                <li class="gap-3 pg-list-row">
+                                <li class="gap-3 pg-list-row"
+                                    {% if forloop.counter > 5 %}data-read-together-more data-show="$showAllReads" style="display: none"{% endif %}>
                                     <c-book-cover :book="read.book" size="small" />
                                     <div class="flex-1 min-w-0">
                                         <a href="{% url 'book_detail' read.book_club.id read.book.id %}" class="font-medium break-words pg-link pg-link-hover">{{ read.book.title }}</a>
@@ -164,6 +160,15 @@
                                 </li>
                             {% endfor %}
                         </ul>
+                        {% if shared_reads|length > 5 %}
+                            <button type="button"
+                                    class="self-start pg-btn pg-btn-outline pg-btn-sm"
+                                    data-read-together-show-all
+                                    data-show="!$showAllReads"
+                                    data-on:click="$showAllReads = true">
+                                Show all {{ shared_reads|length }}
+                            </button>
+                        {% endif %}
                         {% if has_historical_ratings %}<p class="text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
                     {% else %}
                         <p class="text-sm pg-muted-copy">No books you've both rated yet.</p>
