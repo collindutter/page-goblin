@@ -16,7 +16,7 @@ def test_empty_club_has_full_width_shelf_and_permission_gated_actions(client, us
     assert any(
         "pg-shelf-empty" in str(item.get("class", "")).split()
         and "pg-content-empty" in str(item.get("class", "")).split()
-        for item in elements.select("li")
+        for item in elements.select("div")
     )
     add_url = reverse("book_add", args=[book_club.id])
     assert sum(item.get("href") == add_url for item in elements.select("a")) == 3
@@ -31,7 +31,7 @@ def test_member_empty_club_does_not_offer_organizer_actions(client, other_user, 
     elements = Elements(response.content.decode())
     assert not any(item.get("href") == reverse("book_add", args=[book_club.id]) for item in elements.select("a"))
     assert not any(item.get("value") == "admin" for item in elements.select("input"))
-    assert any("pg-shelf-empty" in str(item.get("class", "")).split() for item in elements.select("li"))
+    assert any("pg-shelf-empty" in str(item.get("class", "")).split() for item in elements.select("div"))
 
 
 def test_book_selection_keeps_patch_contract_and_visible_reading_controls(client, user, book_club, book, poll_option):
@@ -51,12 +51,9 @@ def test_book_selection_keeps_patch_contract_and_visible_reading_controls(client
     assert any(item.get("type") == "range" for item in elements.select("input"))
 
 
-def test_empty_reading_history_uses_same_quiet_state(client, user, book_club):
-    """History keeps its club/Books return link and the shared empty-state hierarchy."""
+def test_old_reading_history_link_opens_books_tab(client, user, book_club):
+    """Reading History is part of the Books tab now; its old address sends members there (issue #659)."""
     client.force_login(user)
     response = client.get(reverse("book_club_books_list", args=[book_club.id]))
-    assert response.status_code == HTTPStatus.OK
-    elements = Elements(response.content.decode())
-    assert any("pg-content-empty" in str(item.get("class", "")).split() for item in elements.select("div"))
-    back_url = reverse("book_club_detail", args=[book_club.id]) + "#books"
-    assert any(item.get("href") == back_url for item in elements.select("a"))
+    assert response.status_code == HTTPStatus.FOUND
+    assert response.url == reverse("book_club_detail", args=[book_club.id]) + "#books"
