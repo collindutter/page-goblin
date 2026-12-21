@@ -10,6 +10,7 @@ from core.models import BookClubPoll, BookClubPollOption, BookClubPollVote
 
 @pytest.mark.django_db
 def test_close_early_moves_closing_time_to_now(active_poll, book, user):
+    """Closing early sets the closing time to now instead of keeping the planned one."""
     BookClubPoll.objects.filter(pk=active_poll.pk).update(status=BookClubPoll.Status.ACTIVE)
     active_poll.refresh_from_db()
     option = BookClubPollOption.objects.create(poll=active_poll, book=book, option_index=1, added_by_user=user)
