@@ -31,6 +31,7 @@ from core.models import (
     MeetingAvailability,
     MeetingProposal,
     User,
+    UserSticker,
 )
 
 # Constants for seeding probabilities and ranges
@@ -297,6 +298,10 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.SUCCESS(f"Gave '{word_member.username}' their own rating words (2 versions)")
                 )
+
+            # Award stickers for the seeded ratings, as `award_stickers --backfill` does on prod
+            stickers = UserSticker.objects.backfill()
+            self.stdout.write(self.style.SUCCESS(f"Awarded {len(stickers)} stickers for the seeded ratings"))
 
         self.stdout.write(self.style.SUCCESS("\nDatabase seeding completed successfully!"))
 
@@ -1294,10 +1299,7 @@ class Command(BaseCommand):
             voting_type=voting_type,
         )
 
-        # 2. Members vote on the poll
-        self._create_votes_for_poll(poll, members, voting_type)
-
-        # 3. Set poll status based on dates
+        # 2. Set poll status based on dates
         now = timezone.now()
         opens_date = poll_closes_date - timedelta(days=1)  # Same logic as _create_poll
         if poll_closes_date < now:
@@ -1306,6 +1308,9 @@ class Command(BaseCommand):
         elif opens_date < now:
             poll.status = BookClubPoll.Status.ACTIVE
             poll.save(update_fields=["status"])
+
+        # 3. Members vote on the poll (skipped while it is still taking suggestions)
+        self._create_votes_for_poll(poll, members, voting_type)
 
         # 4. Set winner as current book (after poll closes)
         winner_option = poll.calculate_winner()
@@ -1426,8 +1431,12 @@ class Command(BaseCommand):
         """Create votes for a poll (60-90% of members vote).
 
         Note: For historical polls, we bypass the active poll validation
-        by creating vote objects directly.
+        by creating vote objects directly. Polls that are still taking suggestions get
+        no votes, because the app only accepts votes once voting opens.
         """
+        if poll.status not in (BookClubPoll.Status.ACTIVE, BookClubPoll.Status.CLOSED):
+            return
+
         poll_options = list(poll.options.all())
 
         for voter in members:
@@ -1701,6 +1710,8 @@ class Command(BaseCommand):
             closes_date=poll_closes,
             voting_type=BookClubPoll.VotingType.STANDARD,
         )
+        poll.status = BookClubPoll.Status.CLOSED
+        poll.save(update_fields=["status"])
 
         # Members vote on the poll
         self._create_votes_for_poll(poll, members, BookClubPoll.VotingType.STANDARD)
