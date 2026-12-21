@@ -24,6 +24,12 @@ def _log(actor, verb, book_club, target=None) -> None:
     action.send(actor, verb=verb, target=target, action_object=book_club)
 
 
+def _give_club_a_book(book_club, book) -> None:
+    """Overview shows Recent Activity once the club has a book; a brand-new club gets a welcome card."""
+    book_club.current_book = book
+    book_club.save(update_fields=["current_book"])
+
+
 def _overview(client, book_club) -> str:
     return client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id})).content.decode()
 
@@ -53,14 +59,63 @@ class TestMergedMemberFeed:
         assert line.others_count == 2
 
     def test_different_books_stay_separate_lines(self, user, book_club, book, second_book):
-        """Rating two books is two lines, newest first."""
+        """Two members rating two different books is two lines, newest first."""
+        ana = _member(book_club, "ana")
         Action.objects.all().delete()
         _log(user, "rated", book_club, book)
-        _log(user, "rated", book_club, second_book)
+        _log(ana, "rated", book_club, second_book)
 
         lines = recent_member_activity(book_club, 5)
 
         assert [line.target for line in lines] == [second_book, book]
+
+    def test_one_members_run_merges_into_one_line(self, user, book_club, book, second_book):
+        """One member doing the same thing to several books in a row is one line, "and 1 more" (issue #660)."""
+        Action.objects.all().delete()
+        _log(user, "set current book", book_club, book)
+        _log(user, "set current book", book_club, second_book)
+
+        lines = recent_member_activity(book_club, 5)
+
+        assert len(lines) == 1
+        assert lines[0].target == second_book
+        assert lines[0].more_targets == 1
+
+    def test_run_is_broken_by_someone_else(self, user, book_club, book, second_book):
+        """A run only merges while nobody else's moment comes between."""
+        ana = _member(book_club, "ana")
+        Action.objects.all().delete()
+        _log(user, "set current book", book_club, book)
+        _log(ana, "joined via link", book_club)
+        _log(user, "set current book", book_club, second_book)
+
+        lines = recent_member_activity(book_club, 5)
+
+        assert [line.verb for line in lines] == ["set current book", "joined via link", "set current book"]
+
+    def test_overview_shows_three_lines(self, client, user, book_club, book, second_book):
+        """The Overview is a short preview: three lines, with See all for the rest (issue #660)."""
+        ana, ben, cy, di = (_member(book_club, name) for name in ["ana", "ben", "cy", "di"])
+        Action.objects.all().delete()
+        _log(ana, "rated", book_club, book)
+        _log(ben, "set current book", book_club, second_book)
+        _log(cy, "joined via link", book_club)
+        _log(di, "recommended", book_club, book)
+        _log(user, "created book poll", book_club)
+        _give_club_a_book(book_club, book)
+        client.force_login(user)
+        overview = _overview(client, book_club)
+        assert overview.count('class="pg-activity-item"') == 3
+
+    def test_overview_says_and_more_for_a_run(self, client, user, book_club, book, second_book):
+        """A merged run reads "<member> set current book <book> and 1 more"."""
+        Action.objects.all().delete()
+        _log(user, "set current book", book_club, book)
+        _log(user, "set current book", book_club, second_book)
+        _give_club_a_book(book_club, book)
+        client.force_login(user)
+        overview = _overview(client, book_club)
+        assert "and 1 more" in overview
 
     def test_admin_record_is_left_out(self, user, book_club, book, other_user, other_membership):
         """Role changes, canceled polls and rating edits stay out of the member feed."""
@@ -107,6 +162,7 @@ class TestOverviewActivity:
         self, client, user, book_club, book, other_user, other_membership
     ):
         """'Ana and 2 others rated' shows; a promotion doesn't."""
+        _give_club_a_book(book_club, book)
         ana, ben = _member(book_club, "ana"), _member(book_club, "ben")
         Action.objects.all().delete()
         _log(user, "promoted to admin", book_club, ben)
@@ -122,6 +178,7 @@ class TestOverviewActivity:
 
     def test_two_people_read_as_both_names(self, client, user, book_club, book, other_user, other_membership):
         """Two members of the same line are both named."""
+        _give_club_a_book(book_club, book)
         ana = _member(book_club, "ana")
         Action.objects.all().delete()
         _log(user, "rated", book_club, book)

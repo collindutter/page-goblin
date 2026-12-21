@@ -381,7 +381,8 @@ class Command(BaseCommand):
         """Send RATE_PLACE_AFTER_MEETING the morning after a meeting to members who haven't rated its place.
 
         Goes out from ``Meeting.rate_place_reminder_at`` (10 AM the next day, meeting's timezone) for up to
-        ``RATE_PLACE_REMINDER_GRACE``. Skips meetings with no location and members who said they couldn't go.
+        ``RATE_PLACE_REMINDER_GRACE``. Skips meetings with no location, members who said they couldn't go and
+        members who turned the reminder off in Notification Settings.
 
         Args:
             dry_run: Whether this is a dry run.
@@ -411,7 +412,9 @@ class Command(BaseCommand):
             not_going = MeetingRSVP.objects.filter(
                 meeting=meeting, response=MeetingRSVP.Response.NOT_GOING
             ).values_list("user_id", flat=True)
-            members_to_notify = book_club.members.exclude(id__in=already_rated).exclude(id__in=not_going)
+            members_to_notify = (
+                book_club.members.filter(notify_rate_place=True).exclude(id__in=already_rated).exclude(id__in=not_going)
+            )
 
             for member in members_to_notify:
                 if SentReminderRecord.objects.has_been_sent(meeting, "rate_place_after_meeting", member):

@@ -5,12 +5,12 @@
             <div class="{% if not user.profile_picture %}bg-neutral text-neutral-content {% endif %}rounded-full {% if size == 'sm' %}w-8{% elif size == 'lg' %}w-12{% else %}w-10{% endif %}">
                 {% if user.profile_picture %}
                     <img src="{{ user.profile_picture.url }}"
-                         alt="{{ user.username }}'s profile picture"
+                         alt="{{ user.display_name }}'s profile picture"
                          width="40"
                          height="40" />
                 {% else %}
                     <span class="{% if size == 'sm' %}text-xs{% elif size == 'lg' %}text-base{% endif %}">
-                        {{ user.username.0|upper }}
+                        {{ user.display_name.0|upper }}
                     </span>
                 {% endif %}
             </div>
@@ -19,11 +19,7 @@
     <div class="flex flex-col {% if size == 'sm' %}gap-0{% else %}gap-1{% endif %}">
         <div class="flex flex-wrap gap-2 items-center">
             <a href="{% url 'public_profile' user.username %}{% if from_page and club_id %}?from={{ from_page }}&club_id={{ club_id }}{% endif %}" class="{% if size == 'sm' %}text-sm{% elif size == 'lg' %}text-lg{% else %}text-base{% endif %} font-medium hover:underline">
-                {% if show_full_name %}
-                    {{ user.get_full_name|default:user.username }}
-                {% else %}
-                    {{ user.username }}
-                {% endif %}
+                {{ user.display_name }}
             </a>
             {% if is_admin %}
                 <div class="whitespace-nowrap pg-badge pg-badge-outline pg-badge-sm">Admin</div>
@@ -40,6 +36,7 @@
                 </a>
             {% endif %}
         </div>
+        {# show_full_name adds the username under a real name, for the Members tab roster #}
         {% if show_full_name and user.get_full_name and size != 'sm' %}
             <span class="text-xs text-base-content/70">@{{ user.username }}</span>
         {% endif %}

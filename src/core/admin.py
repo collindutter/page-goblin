@@ -451,6 +451,20 @@ class WrappedViewAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(models.UserSticker)
+class UserStickerAdmin(admin.ModelAdmin):
+    """Stickers members have earned. The award rules add them; remove a wrong one here."""
+
+    list_display = ["user", "sticker", "book_club", "book", "awarded_at"]
+    list_filter = ["sticker", "book_club", "awarded_at"]
+    search_fields = ["user__username", "book_club__name", "book__title"]
+    list_select_related = ["user", "book_club", "book"]
+    autocomplete_fields = ["user", "book_club", "book"]
+    readonly_fields = ["dedupe_key"]
+    date_hierarchy = "awarded_at"
+    ordering = ["-awarded_at"]
+
+
 @admin.register(models.CurrentBookPromise)
 class CurrentBookPromiseAdmin(admin.ModelAdmin):
     """Admin interface for CurrentBookPromise model."""

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
-{% block head_title %}{{ profile_user.username }} - Page Goblin{% endblock %}
+{% block head_title %}{{ profile_user.display_name }} - Page Goblin{% endblock %}
 
 {% block content %}
-    <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ profile_user.username }}" />
+    <c-page-header back_url="{{ back_url }}" back_text="{{ back_text }}" title="{{ profile_user.display_name }}" />
 
     <div class="flex flex-col gap-6 items-center text-center">
         {# Profile Picture #}
@@ -11,11 +11,11 @@
             <div class="{% if not profile_user.profile_picture %}bg-neutral text-neutral-content {% endif %}w-32 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
                 {% if profile_user.profile_picture %}
                     <img src="{{ profile_user.profile_picture.url }}"
-                         alt="{{ profile_user.username }}'s profile picture"
+                         alt="{{ profile_user.display_name }}'s profile picture"
                          width="128"
                          height="128" />
                 {% else %}
-                    <span class="text-4xl">{{ profile_user.username.0|upper }}</span>
+                    <span class="text-4xl">{{ profile_user.display_name.0|upper }}</span>
                 {% endif %}
             </div>
         </div>
@@ -61,16 +61,23 @@
                     {% for sticker in stickers %}
                         <li class="pg-card bg-base-200">
                             <div class="gap-1 items-center p-4 text-center pg-card-body">
-                                <span class="flex justify-center items-center mb-1 w-14 h-14 rounded-full bg-primary text-primary-content"
+                                <span class="relative flex justify-center items-center mb-1 w-14 h-14 rounded-full bg-primary text-primary-content"
                                       aria-hidden="true">
                                     <i class="fa-solid {{ sticker.definition.icon }} fa-lg"></i>
+                                    {% if sticker.count > 1 %}
+                                        <span class="absolute -top-2 -right-7 pg-badge pg-badge-sm pg-badge-neutral"
+                                              data-sticker-count>×{{ sticker.count }}</span>
+                                    {% endif %}
                                 </span>
                                 <span class="font-semibold leading-tight">{{ sticker.definition.name }}</span>
+                                {% if sticker.count > 1 %}<span class="sr-only">earned {{ sticker.count }} times</span>{% endif %}
                                 {% if sticker.book_title %}<span class="text-sm leading-tight">{{ sticker.book_title }}</span>{% endif %}
                                 {% if sticker.book_club_name %}
                                     <span class="text-xs leading-tight pg-muted-copy">{{ sticker.book_club_name }}</span>
                                 {% endif %}
-                                <span class="text-xs pg-muted-copy">{{ sticker.awarded_at|date:"M j, Y" }}</span>
+                                <span class="text-xs pg-muted-copy">
+                                    {% if sticker.count > 1 %}Latest {% endif %}{{ sticker.awarded_at|date:"M j, Y" }}
+                                </span>
                             </div>
                         </li>
                     {% endfor %}
@@ -151,7 +158,7 @@
                                     <dl class="grid grid-cols-[auto_auto] gap-x-2 text-sm text-right shrink-0">
                                         <dt class="pg-muted-copy">You</dt>
                                         <dd class="font-semibold {% if read.viewer_rating.rating is None %}opacity-60{% else %}text-primary{% endif %}">{{ read.viewer_rating.rating_display }}{% if read.viewer_rating.is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}</dd>
-                                        <dt class="truncate pg-muted-copy max-w-24">{{ profile_user.username }}</dt>
+                                        <dt class="truncate pg-muted-copy max-w-24">{{ profile_user.display_name }}</dt>
                                         {% if read.other_rating_visible %}
                                             <dd class="font-semibold {% if read.other_rating.rating is None %}opacity-60{% else %}text-primary{% endif %}">{{ read.other_rating.rating_display }}{% if read.other_rating.is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}</dd>
                                         {% else %}

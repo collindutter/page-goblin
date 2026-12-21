@@ -2,7 +2,6 @@
     <div class="pg-section-row">
         <h2 class="heading-subsection">Books</h2>
         <div class="pg-club-section-actions">
-            <a href="{% url 'book_club_books_list' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Reading History</a>
             {% if can_set_current_book %}<a href="{% url 'book_add' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Add Book</a>{% endif %}
         </div>
     </div>
@@ -40,22 +39,55 @@
     {# Active Book Polls #}
     {% include "core/book_club_tabs/_choose_content.html" %}
 
-    <div class="pg-screen-section-heading"><h2 class="heading-subsection">All Books</h2></div>
-    <ul class="pg-book-shelf">
-        {% for book in all_books %}
-            <li class="pg-shelf-book">
-                <a href="{% url 'book_detail' book_club.id book.id %}?from=books" class="pg-shelf-link">
-                    {% if book.cover_id %}<c-book-cover :book="book" size="large" />{% else %}<span class="pg-cover-placeholder" aria-hidden="true"><i class="fa-solid fa-book fa-2x"></i></span>{% endif %}
-                    <span><strong class="heading-card">{{ book.title }}</strong><span class="block text-sm text-muted">{{ book.author }}</span></span>
-                </a>
-                {% if book.id == current_book.id %}<span class="pg-badge pg-badge-primary">Current Book</span>{% endif %}
-                {% if book.id in noted_book_ids %}<c-notes-badge />{% endif %}
-            </li>
-        {% empty %}
-            <li class="pg-content-empty pg-shelf-empty">
+    {# One list of the club's books (this replaces the separate Reading History page): rows by default, covers on request #}
+    <div class="pg-shelf-view" data-testid="shelf-view">
+        <div class="pg-screen-section-heading pg-shelf-heading">
+            <h2 class="heading-subsection">All Books</h2>
+            {% if shelf_rows %}
+                <div class="pg-shelf-toggle" role="radiogroup" aria-label="Show books as">
+                    <label><input type="radio" name="shelf_view" value="list" checked /> <i class="fa-solid fa-list fa-sm" aria-hidden="true"></i> List</label>
+                    <label><input type="radio" name="shelf_view" value="covers" /> <i class="fa-solid fa-table-cells-large fa-sm" aria-hidden="true"></i> Covers</label>
+                </div>
+            {% endif %}
+        </div>
+        {% if shelf_rows %}
+            <ul class="pg-book-rows" aria-label="Club books">
+                {% for row in shelf_rows %}
+                    <li class="pg-list-row pg-book-row">
+                        <a href="{% url 'book_detail' book_club.id row.book.id %}?from=books" class="pg-book-row-link">
+                            <span class="font-semibold">{{ row.book.title }}</span>
+                            {% if row.book.author %}<span class="text-sm text-muted">{{ row.book.author }}</span>{% endif %}
+                            {% if row.read_on %}
+                                <span class="text-sm text-muted" data-testid="shelf-row-meta">{{ row.read_on|date:"M j, Y" }}{% if row.you %} · {% if row.you == "Didn't read" %}You didn't read it{% else %}You {{ row.you }}{% if row.you_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}{% endif %}{% endif %}{% if row.club is not None %} · Club {{ row.club|floatformat:1 }}{% endif %}</span>
+                            {% endif %}
+                        </a>
+                        {% if row.book.id == current_book.id or row.book.id in noted_book_ids %}
+                            <span class="pg-book-row-badges">
+                                {% if row.book.id == current_book.id %}<span class="pg-badge pg-badge-primary pg-badge-sm">Current Book</span>{% endif %}
+                                {% if row.book.id in noted_book_ids %}<c-notes-badge />{% endif %}
+                            </span>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+            {% if has_historical_ratings %}<p class="text-xs pg-book-rows-note opacity-70">* Rated after the club finished the book</p>{% endif %}
+            <ul class="pg-book-shelf" aria-label="Club books, with covers">
+                {% for row in shelf_rows %}
+                    <li class="pg-shelf-book">
+                        <a href="{% url 'book_detail' book_club.id row.book.id %}?from=books" class="pg-shelf-link">
+                            {% if row.book.cover_id %}<c-book-cover :book="row.book" size="large" />{% else %}<span class="pg-cover-placeholder" aria-hidden="true"><i class="fa-solid fa-book fa-2x"></i></span>{% endif %}
+                            <span><strong class="heading-card">{{ row.book.title }}</strong><span class="block text-sm text-muted">{{ row.book.author }}</span></span>
+                        </a>
+                        {% if row.book.id == current_book.id %}<span class="pg-badge pg-badge-primary">Current Book</span>{% endif %}
+                        {% if row.book.id in noted_book_ids %}<c-notes-badge />{% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="pg-content-empty pg-shelf-empty">
                 <h3 class="heading-item">No books available</h3>
                 <p>Books added to the club will appear here.</p>
-            </li>
-        {% endfor %}
-    </ul>
+            </div>
+        {% endif %}
+    </div>
 </div>
