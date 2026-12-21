@@ -1817,53 +1817,72 @@ class VotingPollsConfigForm(forms.Form):
     Validates that X and Y values are provided when read_x_of_y type is selected,
     and that X is not greater than Y. Also validates that X value is provided when
     pick_x poll suggester type is selected.
+
+    The three rules are short dropdowns. The template shows one plain line under each
+    that changes with the pick, and the X/Y numbers right under the rule that needs them.
     """
 
     voting_permission_type = forms.ChoiceField(
-        choices=BookClubConfiguration.VotingPermissionType.choices,
+        choices=[
+            (BookClubConfiguration.VotingPermissionType.FREE, "Any member"),
+            (BookClubConfiguration.VotingPermissionType.READ_LAST_BOOK, "Members who rated the current book"),
+            (BookClubConfiguration.VotingPermissionType.READ_X_OF_Y, "Members who rated recent books"),
+            (
+                BookClubConfiguration.VotingPermissionType.CURRENT_AND_X_OF_Y,
+                "Rated the current book and recent books",
+            ),
+        ],
         required=True,
-        label="Voting Permission Type",
+        label="Who can vote",
         error_messages={"required": "Voting permission type is required."},
-        widget=forms.RadioSelect(),
-        help_text="Choose who is eligible to vote in book polls",
+        widget=forms.Select(attrs={"data-bind": "votingPermissionType"}),
     )
     voting_permission_x = forms.IntegerField(
         required=False,
         min_value=1,
-        label="Books Read (X)",
-        error_messages={
-            "min_value": "Must be at least 1.",
-            "invalid": "Please enter a valid number.",
-        },
-        widget=forms.NumberInput(
-            attrs={"placeholder": "e.g., 2", "min": "1", "class": "pg-input pg-input-bordered w-24"}
-        ),
-        help_text="Number of books that must be read",
-    )
-    voting_permission_y = forms.IntegerField(
-        required=False,
-        min_value=1,
-        label="Out of Last Books (Y)",
+        label="Books rated (X)",
         error_messages={
             "min_value": "Must be at least 1.",
             "invalid": "Please enter a valid number.",
         },
         widget=forms.NumberInput(
             attrs={
-                "placeholder": "e.g., 3",
+                "placeholder": "2",
                 "min": "1",
-                "class": "pg-input pg-input-bordered w-24",
+                "inputmode": "numeric",
+                "class": "pg-input pg-input-bordered w-20",
+                "aria-label": "Books rated to vote (X)",
             }
         ),
-        help_text="Total number of recent books to consider",
+    )
+    voting_permission_y = forms.IntegerField(
+        required=False,
+        min_value=1,
+        label="Out of last books (Y)",
+        error_messages={
+            "min_value": "Must be at least 1.",
+            "invalid": "Please enter a valid number.",
+        },
+        widget=forms.NumberInput(
+            attrs={
+                "placeholder": "3",
+                "min": "1",
+                "inputmode": "numeric",
+                "class": "pg-input pg-input-bordered w-20",
+                "aria-label": "Out of the last books (Y)",
+            }
+        ),
     )
     poll_suggestor_type = forms.ChoiceField(
-        choices=BookClubConfiguration.PollSuggesterType.choices,
+        choices=[
+            (BookClubConfiguration.PollSuggesterType.ADMIN_CONTROLLED, "Admins and managers"),
+            (BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER, "Every member, one book each"),
+            (BookClubConfiguration.PollSuggesterType.PICK_X, "Members picked for each poll"),
+        ],
         required=True,
-        label="Book Poll Suggester Type",
+        label="Who adds books to polls",
         error_messages={"required": "Book poll suggester type is required."},
-        widget=forms.RadioSelect(),
-        help_text="Choose who can add options to book polls",
+        widget=forms.Select(attrs={"data-bind": "pollSuggesterType"}),
     )
     poll_suggestor_x = forms.IntegerField(
         required=False,
@@ -1875,23 +1894,23 @@ class VotingPollsConfigForm(forms.Form):
         },
         widget=forms.NumberInput(
             attrs={
-                "placeholder": "e.g., 3",
+                "placeholder": "3",
                 "min": "1",
-                "class": "pg-input pg-input-bordered w-24",
+                "inputmode": "numeric",
+                "class": "pg-input pg-input-bordered w-20",
+                "aria-label": "Members picked per poll (X)",
             }
         ),
     )
     restrict_voting_bad_standing = forms.BooleanField(
         required=False,
-        label="Restrict voting for bad standing members",
+        label="Members in bad standing can't vote",
         widget=forms.CheckboxInput(attrs={}),
-        help_text="Prevent members in bad standing from voting in book polls",
     )
     restrict_suggesting_bad_standing = forms.BooleanField(
         required=False,
-        label="Restrict suggesting for bad standing members",
+        label="Members in bad standing can't suggest books",
         widget=forms.CheckboxInput(attrs={}),
-        help_text="Prevent members in bad standing from suggesting books for book polls",
     )
     allow_suggestion_notes = forms.BooleanField(
         required=False,
@@ -1900,42 +1919,55 @@ class VotingPollsConfigForm(forms.Form):
         help_text="Members can add a short note on why they picked a book. Voters see it on the poll.",
     )
     suggestor_permission_type = forms.ChoiceField(
-        choices=BookClubConfiguration.SuggesterPermissionType.choices,
+        choices=[
+            (BookClubConfiguration.SuggesterPermissionType.FREE, "Any member"),
+            (BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK, "Members who rated the current book"),
+            (BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y, "Members who rated recent books"),
+            (
+                BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y,
+                "Rated the current book and recent books",
+            ),
+        ],
         required=True,
-        label="Suggester Permission Type",
+        label="Who can suggest books",
         error_messages={"required": "Suggester permission type is required."},
-        widget=forms.RadioSelect(),
-        help_text="Choose reading requirements for suggesting books in polls",
+        widget=forms.Select(attrs={"data-bind": "suggesterPermissionType"}),
     )
     suggestor_permission_x = forms.IntegerField(
         required=False,
         min_value=1,
-        label="Books Read (X)",
-        error_messages={
-            "min_value": "Must be at least 1.",
-            "invalid": "Please enter a valid number.",
-        },
-        widget=forms.NumberInput(
-            attrs={"placeholder": "e.g., 2", "min": "1", "class": "pg-input pg-input-bordered w-24"}
-        ),
-        help_text="Number of books that must be read",
-    )
-    suggestor_permission_y = forms.IntegerField(
-        required=False,
-        min_value=1,
-        label="Out of Last Books (Y)",
+        label="Books rated (X)",
         error_messages={
             "min_value": "Must be at least 1.",
             "invalid": "Please enter a valid number.",
         },
         widget=forms.NumberInput(
             attrs={
-                "placeholder": "e.g., 3",
+                "placeholder": "2",
                 "min": "1",
-                "class": "pg-input pg-input-bordered w-24",
+                "inputmode": "numeric",
+                "class": "pg-input pg-input-bordered w-20",
+                "aria-label": "Books rated to suggest (X)",
             }
         ),
-        help_text="Total number of recent books to consider",
+    )
+    suggestor_permission_y = forms.IntegerField(
+        required=False,
+        min_value=1,
+        label="Out of last books (Y)",
+        error_messages={
+            "min_value": "Must be at least 1.",
+            "invalid": "Please enter a valid number.",
+        },
+        widget=forms.NumberInput(
+            attrs={
+                "placeholder": "3",
+                "min": "1",
+                "inputmode": "numeric",
+                "class": "pg-input pg-input-bordered w-20",
+                "aria-label": "Out of the last books to suggest (Y)",
+            }
+        ),
     )
 
     def clean(self) -> dict[str, Any]:
@@ -2154,13 +2186,19 @@ class NotificationPreferencesForm(forms.ModelForm):
         """Meta options."""
 
         model = User
-        fields: ClassVar = ["notify_sticker_awarded", "notify_meeting_rsvp"]
-        labels: ClassVar = {"notify_sticker_awarded": "Stickers", "notify_meeting_rsvp": "Meeting RSVPs"}
+        fields: ClassVar = ["notify_sticker_awarded", "notify_meeting_rsvp", "notify_rate_place"]
+        labels: ClassVar = {
+            "notify_sticker_awarded": "Stickers",
+            "notify_meeting_rsvp": "Meeting RSVPs",
+            "notify_rate_place": "Rate the place",
+        }
         help_texts: ClassVar = {
             "notify_sticker_awarded": "Tell me when I earn a sticker in one of my clubs.",
             "notify_meeting_rsvp": "Tell me when someone says they're going, might go or can't go to a meeting I lead.",
+            "notify_rate_place": "Remind me the morning after a meeting to rate the place we met.",
         }
         widgets: ClassVar = {
             "notify_sticker_awarded": forms.CheckboxInput(attrs={"class": "pg-toggle"}),
             "notify_meeting_rsvp": forms.CheckboxInput(attrs={"class": "pg-toggle"}),
+            "notify_rate_place": forms.CheckboxInput(attrs={"class": "pg-toggle"}),
         }

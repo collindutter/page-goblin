@@ -29,7 +29,7 @@ Example usage:
                     <h3 class="heading-card">No book selected yet</h3>
                     <p>
                         {% if can_set_current_book %}
-                            <a href="{% if available_books %}{% url 'book_club_detail' book_club.id %}#admin{% else %}{% url 'book_add' book_club.id %}{% endif %}" class="pg-btn pg-btn-primary pg-btn-sm">Set current book</a>
+                            <a href="{% if available_books %}{% url 'book_club_config' book_club.id %}#current-book{% else %}{% url 'book_add' book_club.id %}{% endif %}" class="pg-btn pg-btn-primary pg-btn-sm">Set current book</a>
                             {% if can_manage_polls %}<a href="{% url 'poll_create' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Start a poll</a>{% endif %}
                         {% else %}
                             The admins haven't selected a book yet
