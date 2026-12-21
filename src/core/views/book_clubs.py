@@ -1600,21 +1600,8 @@ def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) 
     metadata_form = BookClubMetadataForm(request.POST)
 
     if metadata_form.is_valid():
-        old_name = book_club.name
         new_name = metadata_form.cleaned_data["name"]
-
-        # Only update and create activity if name actually changed
-        if old_name != new_name:
-            book_club.name = new_name
-            book_club.save()
-
-            # Log activity
-            action.send(
-                request.user,  # type: ignore[arg-type]
-                verb=f'renamed book club "{new_name}" from "{old_name}"',
-                action_object=book_club,
-            )
-
+        if book_club.rename(new_name, request.user):  # type: ignore[arg-type]
             messages.success(request, f'Book club renamed to "{new_name}"!')
         else:
             messages.info(request, "No changes made to book club name.")
@@ -1638,20 +1625,7 @@ def _handle_bylaws_form_submission(request: HttpRequest, book_club: BookClub) ->
 
     if bylaws_form.is_valid():
         new_bylaws = bylaws_form.cleaned_data["bylaws"]
-        old_bylaws = book_club.bylaws
-        if new_bylaws != old_bylaws:
-            book_club.bylaws = new_bylaws
-            book_club.save(update_fields=["bylaws", "updated_at"])
-
-            # Log activity so members can see when the rules change
-            if not new_bylaws:
-                verb = "removed the club bylaws"
-            elif not old_bylaws:
-                verb = "added club bylaws"
-            else:
-                verb = "updated the club bylaws"
-            action.send(request.user, verb=verb, action_object=book_club)  # type: ignore[arg-type]
-
+        if book_club.set_bylaws(new_bylaws, request.user):  # type: ignore[arg-type]
             messages.success(request, "Bylaws updated!" if new_bylaws else "Bylaws removed.")
         else:
             messages.info(request, "No changes made to bylaws.")
@@ -1676,42 +1650,7 @@ def _handle_voting_polls_form_submission(
     voting_polls_form = VotingPollsConfigForm(request.POST)
 
     if voting_polls_form.is_valid():
-        # Update the configuration
-        config.voting_permission_type = voting_polls_form.cleaned_data["voting_permission_type"]
-        config.voting_permission_x = voting_polls_form.cleaned_data.get("voting_permission_x")
-        config.voting_permission_y = voting_polls_form.cleaned_data.get("voting_permission_y")
-        config.poll_suggestor_type = voting_polls_form.cleaned_data["poll_suggestor_type"]
-        config.poll_suggestor_x = voting_polls_form.cleaned_data.get("poll_suggestor_x")
-        config.restrict_voting_bad_standing = voting_polls_form.cleaned_data.get("restrict_voting_bad_standing", False)
-        config.restrict_suggesting_bad_standing = voting_polls_form.cleaned_data.get(
-            "restrict_suggesting_bad_standing", False
-        )
-        config.allow_suggestion_notes = voting_polls_form.cleaned_data.get("allow_suggestion_notes", False)
-        config.suggestor_permission_type = voting_polls_form.cleaned_data["suggestor_permission_type"]
-        config.suggestor_permission_x = voting_polls_form.cleaned_data.get("suggestor_permission_x")
-        config.suggestor_permission_y = voting_polls_form.cleaned_data.get("suggestor_permission_y")
-
-        # Clear X and Y if not using read_x_of_y or current_and_x_of_y type
-        if config.voting_permission_type not in [
-            BookClubConfiguration.VotingPermissionType.READ_X_OF_Y,
-            BookClubConfiguration.VotingPermissionType.CURRENT_AND_X_OF_Y,
-        ]:
-            config.voting_permission_x = None
-            config.voting_permission_y = None
-
-        # Clear X if not using pick_x type
-        if config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.PICK_X:
-            config.poll_suggestor_x = None
-
-        # Clear X and Y if not using read_x_of_y or current_and_x_of_y type for suggester permissions
-        if config.suggestor_permission_type not in [
-            BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y,
-            BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y,
-        ]:
-            config.suggestor_permission_x = None
-            config.suggestor_permission_y = None
-
-        config.save()
+        config.apply_voting_polls(voting_polls_form.cleaned_data)
         messages.success(request, "Voting and polls configuration updated successfully!")
         return redirect("book_club_config", book_club_id=book_club.id)
 
@@ -1734,19 +1673,7 @@ def _handle_preferences_form_submission(
     preferences_form = PreferencesConfigForm(request.POST)
 
     if preferences_form.is_valid():
-        rotation_enabled = preferences_form.cleaned_data.get("rotation_enabled", False)
-        config.rating_scale_type = preferences_form.cleaned_data["rating_scale_type"]
-        config.show_ratings_before_closed = preferences_form.cleaned_data.get("show_ratings_before_closed", False)
-
-        # Handle rotation enable/disable
-        if rotation_enabled and not config.rotation_enabled:
-            # Enabling rotation for the first time
-            config.enable_rotation(enabled_by=request.user)  # type: ignore[arg-type]
-        elif not rotation_enabled and config.rotation_enabled:
-            # Disabling rotation
-            config.disable_rotation(disabled_by=request.user)  # type: ignore[arg-type]
-
-        config.save()
+        config.apply_preferences(preferences_form.cleaned_data, request.user)  # type: ignore[arg-type]
         messages.success(request, "Preferences updated successfully!")
         return redirect("book_club_config", book_club_id=book_club.id)
 
