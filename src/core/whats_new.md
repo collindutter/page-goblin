@@ -43,6 +43,7 @@ empty Unreleased section, so you never write version numbers by hand.
 - Opening a Wrapped link after it closes now shows a friendly note and a way back to your club, not "page not found".
 - Wrapped now opens and closes at the same moment for everyone in a club, going by the club's time zone.
 ### Notifications
+- You can now turn off the morning-after reminder to rate where your club met, in Notification Settings.
 - Fixed notifications sometimes showing up twice on the same phone.
 ### Clubs
 - Recent Activity is shorter: a club's Overview shows the latest 3, and when one person does the same thing several times in a row it shows as one line, like "Sam rated Dune and 2 more". See all still has everything.

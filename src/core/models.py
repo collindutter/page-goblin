@@ -205,6 +205,10 @@ class User(AbstractUser):
         default=True,
         help_text="Send a push notification when someone RSVPs to a meeting the user leads",
     )
+    notify_rate_place = models.BooleanField(
+        default=True,
+        help_text="Send a push notification the morning after a meeting asking the user to rate its place",
+    )
 
     class RatingScalePreference(models.TextChoices):
         """Which scale a member rates books on."""
