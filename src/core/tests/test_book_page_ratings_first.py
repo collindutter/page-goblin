@@ -55,12 +55,22 @@ class TestBookPageRatingsFirst:
         assert html.count(HIDDEN_MESSAGE) == 1
         assert "All Ratings" not in html
 
-    def test_notes_come_before_book_details(self, client, user, book_club, book, meeting):
-        """Notes sit above the book's details (meetings, polls), so writing one stays the next step."""
+    def test_more_section_holds_details_recommendations_and_notes(self, client, user, book_club, book, meeting):
+        """The page order is fixed (#663): ratings, then More with details, recommendations and your note."""
+        book_club.set_current_book(book, user)
         client.force_login(user)
         html = _book_html(client, book_club, book)
-        assert 'data-testid="book-details"' in html
-        assert html.index('id="my-notes"') < html.index('data-testid="book-details"')
+        more = html.index('id="book-more"')
+        assert html.index("Member Ratings") < more
+        assert more < html.index('data-testid="book-details"') < html.index('id="my-notes"')
+        details, recommendations = html.index('data-testid="book-details"'), html.index('id="recommendations"')
+        assert details < recommendations < html.index('id="my-notes"')
+
+    def test_details_stay_open_by_default(self, client, user, book_club, book, meeting):
+        """Meetings and polls under More start shown (Ethan's call, Dec 19)."""
+        client.force_login(user)
+        html = _book_html(client, book_club, book)
+        assert 'data-signals="{showDetails: true}"' in html
 
     def test_add_note_looks_like_a_button(self, client, user, book_club, book):
         """Writing a note is a call to action, so the closed line shows as a small button, not a text link."""
