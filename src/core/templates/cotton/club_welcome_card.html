@@ -10,7 +10,7 @@ members get a short note. Bylaws, if set, show in their own section below.
             <p class="text-sm opacity-80">Your club doesn't have a book yet. Here's how to get it going:</p>
             <div class="flex flex-wrap gap-2">
                 {% if can_set_current_book %}
-                    <a href="{% if available_books %}{% url 'book_club_detail' book_club.id %}#admin{% else %}{% url 'book_add' book_club.id %}{% endif %}"
+                    <a href="{% if available_books %}{% url 'book_club_config' book_club.id %}#current-book{% else %}{% url 'book_add' book_club.id %}{% endif %}"
                        class="pg-btn pg-btn-primary pg-btn-sm">
                         <i class="fa-solid fa-book fa-sm" aria-hidden="true"></i> Set the first book
                     </a>
