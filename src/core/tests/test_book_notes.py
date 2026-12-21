@@ -325,6 +325,17 @@ class TestBookNoteLinks:
         assert f'href="{_book_url(meeting.book_club, meeting.book)}?from=meetings#my-notes"' in content
         assert "Add notes" in content
 
+    def test_meeting_page_from_history_keeps_the_way_back(self, client, other_user, other_membership, meeting):
+        """A meeting opened from Meeting History sends its notes link there too, so Back returns to the list."""
+        client.force_login(other_user)
+        content = client.get(_meeting_url(meeting) + "?from=history").content.decode()
+        notes_url = f"{_book_url(meeting.book_club, meeting.book)}?from=meeting-history#my-notes"
+        assert f'href="{notes_url}"' in content
+
+        book_page = client.get(notes_url.split("#")[0]).content.decode()
+        assert reverse("meeting_list", kwargs={"book_club_id": meeting.book_club.id}) in book_page
+        assert "Meeting History" in book_page
+
     def test_meeting_page_says_edit_when_note_exists(self, client, other_user, other_membership, meeting):
         """With a note on the meeting's book, the meeting page shows it and offers Edit notes."""
         BookNote.objects.save_for(meeting.book_club, meeting.book, other_user, MEMBER_NOTE)
