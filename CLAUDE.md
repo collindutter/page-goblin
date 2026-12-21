@@ -437,3 +437,9 @@ Two traps it documents, because they will eat a test run in a fresh worktree:
 
 - ALWAYS check with me before adding a noqa to suppress a linting error
 - Never manually write database migrations.
+- Never bulk-write rating scale fields. A rating's `rating_scale`, `custom_scale_version` and
+  `rated_by_user`, and a `CustomRatingScaleVersion`'s `words` and owner, are checked together in
+  `clean()`, which `update()`, `bulk_update()` and `bulk_create()` skip. Their querysets refuse
+  those fields in `update()`/`bulk_update()` and run `clean()` in `bulk_create()`; change them with
+  `save()` or `BookClubRating.objects.create_or_update_rating()`. Database checks back this up where
+  a database can (word counts, word numbers), but no database check can see whose words a rating uses.

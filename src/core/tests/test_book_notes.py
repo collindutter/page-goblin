@@ -393,14 +393,15 @@ class TestHasNotesMarker:
     def test_reading_history_marks_noted_book(
         self, client, book_club, book, second_book, other_user, other_membership, user
     ):
-        """The reading history list shows the badge on a finished book you wrote notes on."""
+        """The Books tab list shows the badge on a finished book you wrote notes on."""
         book_club.set_current_book(book, user)
         book_club.set_current_book(second_book, user)
         book_club.current_book_history.filter(book=book).update(closed_at=timezone.now())
         BookNote.objects.save_for(book_club, book, other_user, MEMBER_NOTE)
         client.force_login(other_user)
-        content = client.get(reverse("book_club_books_list", kwargs={"book_club_id": book_club.id})).content.decode()
-        assert 'data-testid="has-notes"' in content
+        content = client.get(reverse("book_club_detail", args=[book_club.id])).content.decode()
+        rows = content.split('class="pg-book-rows"', 1)[1].split("</ul>", 1)[0]
+        assert 'data-testid="has-notes"' in rows
 
     def test_no_marker_from_someone_elses_note(
         self, client, book_club, user, other_user, other_membership, upcoming_meeting
