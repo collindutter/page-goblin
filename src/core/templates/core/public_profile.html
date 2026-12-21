@@ -61,16 +61,23 @@
                     {% for sticker in stickers %}
                         <li class="pg-card bg-base-200">
                             <div class="gap-1 items-center p-4 text-center pg-card-body">
-                                <span class="flex justify-center items-center mb-1 w-14 h-14 rounded-full bg-primary text-primary-content"
+                                <span class="relative flex justify-center items-center mb-1 w-14 h-14 rounded-full bg-primary text-primary-content"
                                       aria-hidden="true">
                                     <i class="fa-solid {{ sticker.definition.icon }} fa-lg"></i>
+                                    {% if sticker.count > 1 %}
+                                        <span class="absolute -top-2 -right-7 pg-badge pg-badge-sm pg-badge-neutral"
+                                              data-sticker-count>×{{ sticker.count }}</span>
+                                    {% endif %}
                                 </span>
                                 <span class="font-semibold leading-tight">{{ sticker.definition.name }}</span>
+                                {% if sticker.count > 1 %}<span class="sr-only">earned {{ sticker.count }} times</span>{% endif %}
                                 {% if sticker.book_title %}<span class="text-sm leading-tight">{{ sticker.book_title }}</span>{% endif %}
                                 {% if sticker.book_club_name %}
                                     <span class="text-xs leading-tight pg-muted-copy">{{ sticker.book_club_name }}</span>
                                 {% endif %}
-                                <span class="text-xs pg-muted-copy">{{ sticker.awarded_at|date:"M j, Y" }}</span>
+                                <span class="text-xs pg-muted-copy">
+                                    {% if sticker.count > 1 %}Latest {% endif %}{{ sticker.awarded_at|date:"M j, Y" }}
+                                </span>
                             </div>
                         </li>
                     {% endfor %}

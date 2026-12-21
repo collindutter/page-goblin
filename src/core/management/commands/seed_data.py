@@ -31,6 +31,7 @@ from core.models import (
     MeetingAvailability,
     MeetingProposal,
     User,
+    UserSticker,
 )
 
 # Constants for seeding probabilities and ranges
@@ -297,6 +298,10 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.SUCCESS(f"Gave '{word_member.username}' their own rating words (2 versions)")
                 )
+
+            # Award stickers for the seeded ratings, as `award_stickers --backfill` does on prod
+            stickers = UserSticker.objects.backfill()
+            self.stdout.write(self.style.SUCCESS(f"Awarded {len(stickers)} stickers for the seeded ratings"))
 
         self.stdout.write(self.style.SUCCESS("\nDatabase seeding completed successfully!"))
 

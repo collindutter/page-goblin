@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from actstream import action
 from django.contrib import messages
@@ -62,6 +62,7 @@ from core.models import (
     Meeting,
     MeetingProposal,
     User,
+    UserSticker,
     WrappedView,
 )
 from core.services.club_activity import club_actions
@@ -1364,6 +1365,7 @@ def _handle_rating_save(
     max_val = scale.max_value
 
     # Create or update the rating, saved exactly as entered with the scale it was made on
+    saved_at = timezone.now()
     _rating, created, changed = BookClubRating.objects.create_or_update_rating(
         book=book,
         book_club=book_club,
@@ -1401,6 +1403,13 @@ def _handle_rating_save(
         # Numbers keep the short form here ("already 4"); words read as themselves
         already = rating_display if scale.is_custom else rating_display.split("/", 1)[0]
         messages.info(request, f"Your rating for '{book.title}' is already {already}")
+    _add_sticker_messages(request, book_club, saved_at)
+
+
+def _add_sticker_messages(request: HttpRequest, book_club: BookClub, since: datetime) -> None:
+    """Tell the member about each sticker they just earned in the club, so it doesn't go by unnoticed."""
+    for sticker in UserSticker.objects.earned_since(request.user, book_club, since):  # type: ignore[arg-type]
+        messages.success(request, f"You earned the {sticker.definition.name} sticker!")
 
 
 @require_http_methods(["POST", "PATCH", "DELETE"])
