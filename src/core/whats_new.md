@@ -24,10 +24,16 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Wrapped
+- Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
+- Opening a Wrapped link after it closes now shows a friendly note and a way back to your club, not "page not found".
+- Wrapped now opens and closes at the same moment for everyone in a club, going by the club's time zone.
 ### Notifications
 - Fixed notifications sometimes showing up twice on the same phone.
 ### Profiles
 - Other members' profiles are shorter: a smaller photo, clubs in common on one line, and a "Show all" button only when you've read lots of books together.
+### Home
+- The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights
