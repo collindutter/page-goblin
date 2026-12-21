@@ -26,6 +26,8 @@ empty Unreleased section, so you never write version numbers by hand.
 ## Unreleased
 ### Notifications
 - Fixed notifications sometimes showing up twice on the same phone.
+### Books
+- My Ratings is now a tidy list grouped by year, one line per book with your rating, club and date, so you see far more at once.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights
