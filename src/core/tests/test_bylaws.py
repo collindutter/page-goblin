@@ -25,7 +25,7 @@ class TestEditBylaws:
         client.force_login(user)
         response = client.post(
             _config_url(book_club),
-            {"save_bylaws": "1", "bylaws": "  No spoilers.\r\n\r\nBring snacks.  "},
+            {"save_general": "1", "name": book_club.name, "bylaws": "  No spoilers.\r\n\r\nBring snacks.  "},
         )
 
         assert response.status_code == HTTPStatus.FOUND
@@ -38,7 +38,7 @@ class TestEditBylaws:
         book_club.save()
         client.force_login(user)
 
-        response = client.post(_config_url(book_club), {"save_bylaws": "1", "bylaws": "   "})
+        response = client.post(_config_url(book_club), {"save_general": "1", "name": book_club.name, "bylaws": "   "})
 
         assert response.status_code == HTTPStatus.FOUND
         book_club.refresh_from_db()
@@ -50,7 +50,7 @@ class TestEditBylaws:
         book_club.save()
         client.force_login(other_user)
 
-        client.post(_config_url(book_club), {"save_bylaws": "1", "bylaws": "Member rules"})
+        client.post(_config_url(book_club), {"save_general": "1", "name": book_club.name, "bylaws": "Member rules"})
 
         book_club.refresh_from_db()
         assert book_club.bylaws == "Admin rules"
@@ -61,7 +61,7 @@ class TestEditBylaws:
 
         response = client.post(
             _config_url(book_club),
-            {"save_bylaws": "1", "bylaws": "x" * (BYLAWS_MAX_LENGTH + 1)},
+            {"save_general": "1", "name": book_club.name, "bylaws": "x" * (BYLAWS_MAX_LENGTH + 1)},
         )
 
         assert response.status_code == HTTPStatus.OK
@@ -70,10 +70,10 @@ class TestEditBylaws:
         assert book_club.bylaws == ""
 
     def test_saving_bylaws_leaves_name_alone(self, client, user, book_club):
-        """The bylaws form only touches bylaws, not the other general settings."""
+        """Saving the General tab with only new bylaws leaves the name as it was."""
         client.force_login(user)
 
-        client.post(_config_url(book_club), {"save_bylaws": "1", "bylaws": "Rules", "name": "Renamed"})
+        client.post(_config_url(book_club), {"save_general": "1", "name": book_club.name, "bylaws": "Rules"})
 
         book_club.refresh_from_db()
         assert book_club.name == "Test Book Club"

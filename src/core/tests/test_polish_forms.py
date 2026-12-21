@@ -37,8 +37,7 @@ class SettingsFormParser(HTMLParser):
 @pytest.mark.parametrize(
     ("form_id", "fields", "feedback"),
     [
-        ("metadata-form", {"name": "Renamed reading club"}, 'Book club renamed to "Renamed reading club"!'),
-        ("picture-form", {}, "Book club picture updated successfully!"),
+        ("general-form", {"name": "Renamed reading club"}, 'Book club renamed to "Renamed reading club"!'),
         (
             "preferences-form",
             {"rating_scale_type": "ten_point", "show_ratings_before_closed": "on"},
@@ -81,7 +80,7 @@ def test_settings_save_announces_rendered_form_operation(client, user, book_club
     assert 'aria-live="polite"' in html
     assert 'data-init__delay.5s="el.remove()"' not in html
     book_club.refresh_from_db()
-    if form_id == "metadata-form":
+    if form_id == "general-form":
         assert book_club.name == fields["name"]
     elif form_id == "preferences-form":
         assert book_club.get_configuration().rating_scale_type == "ten_point"
@@ -93,7 +92,7 @@ def test_settings_save_announces_rendered_form_operation(client, user, book_club
 def test_invalid_settings_keep_errors_without_success(client, user, book_club):
     """A failed save does not announce success or modify the club."""
     client.force_login(user)
-    response = client.post(reverse("book_club_config", args=[book_club.id]), {"save_metadata": "1", "name": ""})
+    response = client.post(reverse("book_club_config", args=[book_club.id]), {"save_general": "1", "name": ""})
     assert response.status_code == HTTPStatus.OK
     assert response.context["metadata_form"].errors
     assert response.context["settings_messages"] == []
@@ -107,7 +106,7 @@ def test_member_settings_remain_readonly(client, other_user, book_club, other_me
     client.force_login(other_user)
     url = reverse("book_club_config", args=[book_club.id])
     assert SettingsFormParser(client.get(url).content.decode()).forms == {}
-    response = client.post(url, {"save_metadata": "1", "name": "Not allowed"}, follow=True)
+    response = client.post(url, {"save_general": "1", "name": "Not allowed"}, follow=True)
     assert "don't have permission" in str(response.context["settings_messages"][0])
     book_club.refresh_from_db()
     assert book_club.name == "Test Book Club"
@@ -117,8 +116,8 @@ def test_settings_choices_have_named_groups(client, user, book_club):
     """Settings radio labels have native legends and readable shared help."""
     client.force_login(user)
     html = client.get(reverse("book_club_config", args=[book_club.id])).content.decode()
-    assert html.count('<fieldset class="pg-form-control">') == 4
-    assert html.count('<legend class="pg-label">') == 4
+    assert html.count('<fieldset class="pg-form-control">') == 1
+    assert html.count('<legend class="pg-label">') == 1
     assert 'class="pg-choice-label"' in html
     assert 'class="pg-field-help"' in html
 

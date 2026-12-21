@@ -32,6 +32,8 @@ empty Unreleased section, so you never write version numbers by hand.
 - Fixed notifications sometimes showing up twice on the same phone.
 ### Home
 - The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
+### Clubs
+- Club settings are shorter: one Save for the name, picture and bylaws, simple dropdowns for who can vote and suggest, and the rating-scale warning only shows when you actually switch scales.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights

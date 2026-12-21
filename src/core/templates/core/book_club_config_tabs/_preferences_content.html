@@ -69,8 +69,11 @@
                 {% if preferences_form.rating_scale_type.errors %}
                     <div class="break-words pg-validator-hint" role="alert">{{ preferences_form.rating_scale_type.errors.0 }}</div>
                 {% endif %}
-                {# Warning alert about changing rating scale #}
-                <div class="mt-2 pg-alert pg-alert-warning">
+                {# Warn only once the admin picks a scale other than the saved one #}
+                <div id="rating-scale-warning"
+                     class="mt-2 pg-alert pg-alert-warning"
+                     data-show="$ratingScaleType !== '{{ config.rating_scale_type }}'"
+                     {% if preferences_form.rating_scale_type.value == config.rating_scale_type %}style="display: none"{% endif %}>
                     <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                     <span class="text-sm">Changing the rating scale only changes how the club shows ratings. Every rating keeps what the member entered, and club pages show it converted to the club's scale (e.g., "4.5/5" shows as "9/10").</span>
                 </div>

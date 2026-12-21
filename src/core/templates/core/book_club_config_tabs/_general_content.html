@@ -1,49 +1,24 @@
 {# General Settings Tab - Book Club Name and Picture #}
 <div class="pg-section-stack">
     {% if can_manage %}
-        {# Book Club Settings #}
-        <div class="flex flex-col gap-3">
+        {# Name, picture and bylaws are one form with one Save, so the page reads as one set of settings #}
+        <form method="post"
+              enctype="multipart/form-data"
+              id="general-form"
+              data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
+              data-indicator:saving-general
+              data-signals="{savingGeneral: false}"
+              class="flex flex-col gap-4">
+            {% csrf_token %}
+            <input type="hidden" name="save_general" value="1" />
             <div>
                 <h2 class="heading-section">Book Club Settings</h2>
                 <p class="text-sm opacity-70">Manage general settings for your book club.</p>
             </div>
-            <form method="post"
-                  id="metadata-form"
-                  data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
-                  data-indicator:saving-metadata
-                  data-signals="{savingMetadata: false}"
-                  class="flex flex-col gap-3">
-                {% csrf_token %}
-                <input type="hidden" name="save_metadata" value="1" />
-                {{ metadata_form.name.as_field_group }}
-                <div>
-                    <button type="submit"
-                            class="pg-btn pg-btn-primary"
-                            data-attr:disabled="$savingMetadata">
-                        <span data-show="$savingMetadata" class="pg-loading pg-loading-spinner"></span>
-                        Save Book Club Settings
-                    </button>
-                </div>
-            </form>
-        </div>
-        {# Book Club Picture #}
-        <div class="flex flex-col gap-3">
-            <div>
-                <h2 class="heading-section">Book Club Picture</h2>
-                <p class="text-sm opacity-70">Upload or change your book club's profile picture.</p>
-            </div>
-            <form method="post"
-                  enctype="multipart/form-data"
-                  id="picture-form"
-                  data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
-                  data-indicator:saving-picture
-                  data-signals="{savingPicture: false}"
-                  class="flex flex-col gap-3">
-                {% csrf_token %}
-                <input type="hidden" name="save_picture" value="1" />
+            {{ metadata_form.name.as_field_group }}
+            <div class="flex flex-col gap-2">
                 {% if book_club.club_picture %}
-                    <div class="flex flex-col gap-2">
-                        <p class="text-sm opacity-70">Current Picture</p>
+                    <div class="flex gap-3 items-center">
                         <div class="pg-avatar">
                             <div class="w-24 rounded-full">
                                 <img src="{{ book_club.club_picture.url }}"
@@ -52,6 +27,7 @@
                                      height="96" />
                             </div>
                         </div>
+                        <p class="text-sm opacity-70">Current picture</p>
                     </div>
                 {% endif %}
                 {{ picture_form.club_picture.as_field_group }}
@@ -61,41 +37,21 @@
                         <span>{{ picture_form.remove_club_picture.label }}</span>
                     </label>
                 {% endif %}
-                <div class="flex gap-2 justify-between items-center">
-                    <button type="submit"
-                            class="pg-btn pg-btn-primary"
-                            data-attr:disabled="$savingPicture">
-                        <span data-show="$savingPicture" class="pg-loading pg-loading-spinner"></span>
-                        Save Book Club Picture
-                    </button>
-                </div>
-            </form>
-        </div>
-        {# Bylaws #}
-        <div class="flex flex-col gap-3">
-            <div>
-                <h2 class="heading-section">Bylaws</h2>
-                <p class="text-sm opacity-70">Write your club's rules. Members see them at the bottom of the Overview tab. Leave blank to hide them.</p>
             </div>
-            <form method="post"
-                  id="bylaws-form"
-                  data-on:submit="@post('{% url 'book_club_config' book_club.id %}', {contentType: 'form'})"
-                  data-indicator:saving-bylaws
-                  data-signals="{savingBylaws: false}"
-                  class="flex flex-col gap-3">
-                {% csrf_token %}
-                <input type="hidden" name="save_bylaws" value="1" />
+            {# Keeps the #bylaws-form link from the Overview tab landing on the bylaws box #}
+            <div id="bylaws-form" class="flex flex-col gap-2">
                 {{ bylaws_form.bylaws.as_field_group }}
-                <div>
-                    <button type="submit"
-                            class="pg-btn pg-btn-primary"
-                            data-attr:disabled="$savingBylaws">
-                        <span data-show="$savingBylaws" class="pg-loading pg-loading-spinner"></span>
-                        Save Bylaws
-                    </button>
-                </div>
-            </form>
-        </div>
+                <p class="text-sm opacity-70">Members see the bylaws at the bottom of the Overview tab. Leave blank to hide them.</p>
+            </div>
+            <div class="pg-form-actions">
+                <button type="submit"
+                        class="pg-btn pg-btn-primary"
+                        data-attr:disabled="$savingGeneral">
+                    <span data-show="$savingGeneral" class="pg-loading pg-loading-spinner"></span>
+                    Save
+                </button>
+            </div>
+        </form>
         {# Danger Zone - Delete Book Club (admins only) #}
         <div class="flex flex-col gap-3">
             <div>
