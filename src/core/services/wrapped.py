@@ -128,6 +128,16 @@ def can_open_wrapped(user: object, year: int, today: date | None = None) -> bool
     return is_wrapped_visible(user) and is_wrapped_season(today) and year == default_wrapped_year(today)
 
 
+def wrapped_has_closed(user: object, year: int, today: date | None = None) -> bool:
+    """Return True when ``user`` can't open the recap of ``year`` only because it has closed.
+
+    That's a past or current year's recap outside its season, while Wrapped is on for them.
+    Members who open an old or shared link then get a friendly "closed" page, not a 404.
+    """
+    today = today or wrapped_today()
+    return is_wrapped_visible(user) and year <= today.year and not can_open_wrapped(user, year, today)
+
+
 def clubs_with_wrapped_ready(user: object, clubs: list, today: date | None = None) -> list:
     """The clubs in ``clubs`` whose recap ``user`` can open right now (for the home screen).
 

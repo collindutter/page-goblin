@@ -70,6 +70,7 @@ from core.services.wrapped import (
     is_wrapped_season,
     is_wrapped_visible,
     wrapped_closes_on,
+    wrapped_has_closed,
 )
 from core.services.wrapped_share import CARD_KINDS, render_card
 from core.utils import process_profile_image
@@ -315,8 +316,23 @@ def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) ->
     """Send members to this season's recap: last year in January, this year otherwise."""
     year = default_wrapped_year()
     if not can_open_wrapped(request.user, year):
-        raise Http404
+        return _wrapped_closed_response(request, book_club_id, year)
     return redirect("book_club_wrapped", book_club_id=book_club_id, year=year)
+
+
+def _wrapped_closed_response(request: HttpRequest, book_club_id: UUID, year: int) -> TemplateResponse:
+    """A friendly "Wrapped is closed" page for a recap that has closed, else a 404 (#796)."""
+    if year < WRAPPED_FIRST_YEAR or not wrapped_has_closed(request.user, year):
+        raise Http404
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    open_year = default_wrapped_year()
+    context = {
+        "book_club": book_club,
+        "year": year,
+        # In season, an old link: this season's recap is open, so say so rather than "see you in December"
+        "open_year": open_year if is_wrapped_season() and book_club.has_wrapped(open_year) else None,
+    }
+    return TemplateResponse(request, "core/book_club_wrapped_closed.html", context)
 
 
 @require_GET
@@ -325,7 +341,7 @@ def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) ->
 def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) -> TemplateResponse:
     """Render PageGoblin Wrapped: the club's year in review as tap-through slides (#288)."""
     if not can_open_wrapped(request.user, year):
-        raise Http404
+        return _wrapped_closed_response(request, book_club_id, year)
     book_club = get_object_or_404(BookClub, id=book_club_id)
     if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
         raise Http404

@@ -26,6 +26,7 @@ empty Unreleased section, so you never write version numbers by hand.
 ## Unreleased
 ### Wrapped
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
+- Opening a Wrapped link after it closes now shows a friendly note and a way back to your club, not "page not found".
 ### Notifications
 - Fixed notifications sometimes showing up twice on the same phone.
 ### Home
