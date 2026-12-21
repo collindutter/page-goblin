@@ -214,7 +214,7 @@ This component displays a count badge, capped at "5+", on a shared surface.
 **Always use FontAwesome icons instead of inline SVGs.**
 
 - **Documentation**: https://fontawesome.com/icons
-- FontAwesome Free is loaded via CDN in `base.html`
+- FontAwesome Free 6.5.1 is served from our own static files (`src/static/vendor/`), linked in `base.html`
 - Use the `<i>` element with FontAwesome classes
 
 **Sizing:** Use FontAwesome's native sizing classes instead of Tailwind width/height:
