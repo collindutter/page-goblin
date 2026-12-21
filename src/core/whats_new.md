@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Voting
+- A suggestion with a note keeps its Edit button next to the title instead of dropping below the note.
 ### Wrapped
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
 ### Notifications
