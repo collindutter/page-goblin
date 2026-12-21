@@ -24,6 +24,9 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Stickers
+- A sticker you've earned more than once now shows as one tile on your profile with a count, like ×20.
+- When a rating earns you a sticker, you'll see a note about it right away.
 ### Meetings
 - Once a meeting proposal stops taking answers, it says so in one quiet line, and admins are pointed straight to picking the time.
 - Opening your notes from a past meeting now brings you back to Meeting History, not the club page.
