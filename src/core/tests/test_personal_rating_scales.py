@@ -1700,9 +1700,13 @@ class TestWordVersionGuards:
             )
         assert not BookClubRating.objects.filter(rated_by_user=bob).exists()
 
-    @pytest.mark.parametrize("stored", [0, 5, -1, 2.5])
+    @pytest.mark.parametrize("stored", [5, 10])
     def test_a_word_number_off_its_words_shows_a_question_mark(self, client, five_club, novel, alice, bob, stored):
-        """A bad stored number (e.g. edited in the database) shows "?" and stays out of averages, never the top word."""
+        """A word number past the rating's own words shows "?" and stays out of averages, never the top word.
+
+        The database refuses numbers that aren't a whole number from 1 to 10, but it can't see how many words a
+        rating's version has, so 5 or 10 of 4 words can still be stored by an edit in the database.
+        """
         read_book(five_club, novel, alice)
         number_rating(five_club, novel, alice, 4)
         version = use_words(bob, WORDS_4)
