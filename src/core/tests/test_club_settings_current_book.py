@@ -47,6 +47,11 @@ def test_settings_shows_current_book_to_organizers_only(
         other_membership.make_admin(changed_by_user=user)
     client.force_login(other_user)
     response = client.get(reverse("book_club_config", args=[book_club.id]))
+    if not shown:
+        # Plain members don't get Settings at all: they go to "How this club works" on the club page.
+        assert response.status_code == HTTPStatus.FOUND
+        assert "current-book" not in response.content.decode()
+        return
     assert response.status_code == HTTPStatus.OK
     elements = Elements(response.content.decode())
     assert any(item.get("id") == "current-book" for item in elements.select("div")) is shown
