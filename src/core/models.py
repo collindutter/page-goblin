@@ -6808,6 +6808,72 @@ def format_rating_number(value: float) -> str:
     return str(rounded.quantize(Decimal(1))) if rounded == rounded.to_integral_value() else str(rounded)
 
 
+# Cyrillic and Greek letters drawn the same as a Latin letter, by Unicode name, with that Latin letter.
+# Only clear look-alikes are listed. A word written wholly in Cyrillic or Greek still compares as
+# itself against other words in its alphabet, because each letter here maps to a different Latin one.
+_LOOK_ALIKES_BY_NAME = {
+    "CYRILLIC SMALL LETTER A": "a",
+    "CYRILLIC SMALL LETTER ES": "c",
+    "CYRILLIC SMALL LETTER KOMI DE": "d",
+    "CYRILLIC SMALL LETTER IE": "e",
+    "CYRILLIC SMALL LETTER SHHA": "h",
+    "CYRILLIC SMALL LETTER BYELORUSSIAN-UKRAINIAN I": "i",
+    "CYRILLIC SMALL LETTER JE": "j",
+    "CYRILLIC SMALL LETTER PALOCHKA": "l",
+    "CYRILLIC SMALL LETTER O": "o",
+    "CYRILLIC SMALL LETTER ER": "p",
+    "CYRILLIC SMALL LETTER QA": "q",
+    "CYRILLIC SMALL LETTER DZE": "s",
+    "CYRILLIC SMALL LETTER WE": "w",
+    "CYRILLIC SMALL LETTER HA": "x",
+    "CYRILLIC SMALL LETTER U": "y",
+    "CYRILLIC CAPITAL LETTER A": "A",
+    "CYRILLIC CAPITAL LETTER VE": "B",
+    "CYRILLIC CAPITAL LETTER ES": "C",
+    "CYRILLIC CAPITAL LETTER IE": "E",
+    "CYRILLIC CAPITAL LETTER EN": "H",
+    "CYRILLIC CAPITAL LETTER BYELORUSSIAN-UKRAINIAN I": "I",
+    "CYRILLIC LETTER PALOCHKA": "I",
+    "CYRILLIC CAPITAL LETTER JE": "J",
+    "CYRILLIC CAPITAL LETTER KA": "K",
+    "CYRILLIC CAPITAL LETTER EM": "M",
+    "CYRILLIC CAPITAL LETTER O": "O",
+    "CYRILLIC CAPITAL LETTER ER": "P",
+    "CYRILLIC CAPITAL LETTER QA": "Q",
+    "CYRILLIC CAPITAL LETTER DZE": "S",
+    "CYRILLIC CAPITAL LETTER TE": "T",
+    "CYRILLIC CAPITAL LETTER WE": "W",
+    "CYRILLIC CAPITAL LETTER HA": "X",
+    "CYRILLIC CAPITAL LETTER STRAIGHT U": "Y",
+    "GREEK SMALL LETTER ALPHA": "a",
+    "GREEK SMALL LETTER IOTA": "i",
+    "GREEK SMALL LETTER KAPPA": "k",
+    "GREEK SMALL LETTER NU": "v",
+    "GREEK SMALL LETTER OMICRON": "o",
+    "GREEK SMALL LETTER RHO": "p",
+    "GREEK SMALL LETTER UPSILON": "u",
+    "GREEK SMALL LETTER CHI": "x",
+    "GREEK CAPITAL LETTER ALPHA": "A",
+    "GREEK CAPITAL LETTER BETA": "B",
+    "GREEK CAPITAL LETTER EPSILON": "E",
+    "GREEK CAPITAL LETTER ZETA": "Z",
+    "GREEK CAPITAL LETTER ETA": "H",
+    "GREEK CAPITAL LETTER IOTA": "I",
+    "GREEK CAPITAL LETTER KAPPA": "K",
+    "GREEK CAPITAL LETTER MU": "M",
+    "GREEK CAPITAL LETTER NU": "N",
+    "GREEK CAPITAL LETTER OMICRON": "O",
+    "GREEK CAPITAL LETTER RHO": "P",
+    "GREEK CAPITAL LETTER TAU": "T",
+    "GREEK CAPITAL LETTER UPSILON": "Y",
+    "GREEK CAPITAL LETTER CHI": "X",
+}
+LOOK_ALIKE_LETTERS = str.maketrans({unicodedata.lookup(name): latin for name, latin in _LOOK_ALIKES_BY_NAME.items()})
+LOOK_ALIKE_WORDS_ERROR = (
+    "Two of your words look the same but use letters from different alphabets. Please retype one of them."
+)
+
+
 class CustomRatingScaleVersionManager(models.Manager["CustomRatingScaleVersion"]):
     """Custom manager for CustomRatingScaleVersion."""
 
@@ -6891,6 +6957,8 @@ class CustomRatingScaleVersion(models.Model):
             raise ValidationError({"words": "Each word needs at least one letter, number or symbol you can see."})
         if len({self.comparable(word) for word in words}) != len(words):
             raise ValidationError({"words": "Each word can only be used once."})
+        if self.has_look_alikes(words):
+            raise ValidationError({"words": LOOK_ALIKE_WORDS_ERROR})
 
     @staticmethod
     def tidy(word: str) -> str:
@@ -6906,6 +6974,21 @@ class CustomRatingScaleVersion(models.Model):
     def comparable(cls, word: str) -> str:
         """The form two words are compared in to catch repeats: tidied, in any case."""
         return cls.tidy(word).casefold()
+
+    @classmethod
+    def look_alike_key(cls, word: str) -> str:
+        """The form two words are compared in to catch ones that only look the same.
+
+        Cyrillic and Greek letters that are drawn like Latin ones count as those Latin letters, so
+        "good" typed with a Cyrillic o in it matches "good". Otherwise they would be two rating buttons
+        that look identical but mean different things.
+        """
+        return cls.tidy(word).translate(LOOK_ALIKE_LETTERS).casefold()
+
+    @classmethod
+    def has_look_alikes(cls, words: list[str]) -> bool:
+        """Whether two of the words look the same but are not the same word (in any case)."""
+        return len({cls.look_alike_key(word) for word in words}) != len({cls.comparable(word) for word in words})
 
     @staticmethod
     def is_visible(word: str) -> bool:
