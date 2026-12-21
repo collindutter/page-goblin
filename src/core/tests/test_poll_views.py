@@ -1099,8 +1099,9 @@ class TestPollCreateViewEligibilityContext:
 
         assert response.status_code == HTTPStatus.OK
         content = response.content.decode()
-        assert "Suggester Eligibility" in content
-        assert "Each eligible member can suggest one book" in content
+        note = content[content.index('id="suggester-note"') : content.index('id="poll-form"')]
+        assert "Each eligible member can suggest one book" in note
+        assert "pg-alert" not in note
 
     def test_template_shows_eligibility_info_pick_x(self, client, user, book_club, book_club_config):
         """Test that eligibility info is shown for PICK_X."""
@@ -1114,8 +1115,9 @@ class TestPollCreateViewEligibilityContext:
 
         assert response.status_code == HTTPStatus.OK
         content = response.content.decode()
-        assert "Suggester Eligibility" in content
-        assert "select members to suggest books after creating the poll" in content
+        note = content[content.index('id="suggester-note"') : content.index('id="poll-form"')]
+        assert "select members to suggest books after creating the poll" in note
+        assert "pg-alert" not in note
 
     def test_template_shows_admin_controlled_message(self, client, user, book_club, book_club_config):
         """Test that admin controlled message is shown."""
@@ -1288,3 +1290,104 @@ class TestSuggestionPhaseNotes:
         assert "You are in bad standing and cannot suggest books." in warning
         assert 'id="suggester-note"' not in content
         assert "pg-alert-warning" in content
+
+
+class TestSuggestionPhaseReasonsAndLines:
+    """The poll page gives the real reason a member can't suggest (issue #682) and shows normal
+    states as plain lines (issue #692)."""
+
+    @pytest.fixture
+    def suggesting_poll(self, db, book_club, user, other_membership):
+        """A poll still taking suggestions."""
+        return BookClubPoll.objects.create_poll(
+            book_club=book_club,
+            owned_by_user=user,
+            voting_type=BookClubPoll.VotingType.RANKED_CHOICE,
+            poll_opens_at=timezone.now() + timedelta(days=1),
+            poll_closes_at=timezone.now() + timedelta(days=2),
+            title="Suggesting Poll",
+        )
+
+    @staticmethod
+    def _page(client, book_club, poll) -> str:
+        url = reverse("poll_detail", kwargs={"book_club_id": book_club.id, "poll_id": poll.id})
+        return client.get(url).content.decode()
+
+    def test_unrated_current_book_names_the_reading_rule_not_rotation(
+        self, client, user, other_user, book_club, book, book_club_config, suggesting_poll
+    ):
+        """A member in rotation who hasn't rated the current book is told to rate it."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
+        book_club_config.save()
+        book_club_config.enable_rotation(enabled_by=user)
+        book_club.current_book = book
+        book_club.save()
+        assert book_club.is_user_eligible_for_rotation(other_user)
+        client.force_login(other_user)
+
+        content = self._page(client, book_club, suggesting_poll)
+
+        assert f"You must rate &#x27;{book.title}&#x27; before suggesting books." in content
+        assert "out of rotation" not in content
+
+    def test_not_picked_member_sees_a_plain_line(
+        self, client, user, other_user, book_club, book_club_config, suggesting_poll
+    ):
+        """In a pick-X poll, members who weren't picked get one muted line, not a warning box."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        book_club_config.poll_suggestor_x = 1
+        book_club_config.save()
+        suggesting_poll.selected_suggestors.add(user)
+        client.force_login(other_user)
+
+        content = self._page(client, book_club, suggesting_poll)
+
+        note = content[content.index('id="suggester-note"') :]
+        assert note.index("You weren't picked to suggest books for this book poll.") < note.index("</p>")
+        assert "pg-alert-warning" not in content
+
+    def test_picked_member_progress_and_done_are_plain_lines(
+        self, client, other_user, book, book_club, book_club_config, suggesting_poll
+    ):
+        """A picked member sees their count as a line while adding, then one line once done."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.PICK_X
+        book_club_config.poll_suggestor_x = 1
+        book_club_config.save()
+        suggesting_poll.selected_suggestors.add(other_user)
+        client.force_login(other_user)
+
+        content = self._page(client, book_club, suggesting_poll)
+        assert "Your Suggestion Progress" not in content
+        progress = content[content.index('id="suggestion-progress"') :]
+        assert "You've suggested 0 of" in progress[: progress.index("</p>")]
+
+        per_member = suggesting_poll.get_suggestions_per_member()
+        for index in range(per_member):
+            BookClubPollOption.objects.create(
+                poll=suggesting_poll,
+                book=Book.objects.create(title=f"Pick {index}", author="Someone"),
+                option_index=index + 1,
+                added_by_user=other_user,
+            )
+        content = self._page(client, book_club, suggesting_poll)
+
+        note = content[content.index('id="suggester-note"') :]
+        assert "You've suggested all" in note[: note.index("</p>")]
+        assert "pg-alert-success" not in content
+        assert 'id="suggestion-progress"' not in content
+
+    def test_one_per_member_done_is_a_plain_line(
+        self, client, other_user, book, book_club, book_club_config, suggesting_poll
+    ):
+        """After adding their one book, a member gets a plain line, not a green box."""
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+        BookClubPollOption.objects.create(poll=suggesting_poll, book=book, option_index=1, added_by_user=other_user)
+        client.force_login(other_user)
+
+        content = self._page(client, book_club, suggesting_poll)
+
+        note = content[content.index('id="suggester-note"') :]
+        assert "You've added your suggestion." in note[: note.index("</p>")]
+        assert "pg-alert-success" not in content

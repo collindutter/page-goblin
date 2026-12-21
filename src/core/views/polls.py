@@ -1761,6 +1761,17 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
     # Votes cast on a promise to finish the current book, called out so members can check them
     promised_votes = poll.get_promised_votes()
 
+    # When a member can't add a suggestion, work out the real reason so the page doesn't guess (issue #682)
+    in_bad_standing = bool(
+        config and config.restrict_suggesting_bad_standing and membership.status == BookClubMembership.Status.BAD
+    )
+    is_selected_suggester = poll.selected_suggestors.filter(id=user.id).exists()  # type: ignore[union-attr]
+    suggestion_rule_reason = ""
+    if poll.is_accepting_suggestions() and not can_add_option:
+        can_suggest, reason = book_club.can_user_suggest(user)  # type: ignore[arg-type]
+        if not can_suggest:
+            suggestion_rule_reason = reason
+
     # Role-based check to avoid superuser bypass
     can_manage = membership.is_admin or membership.is_manager
 
@@ -1806,6 +1817,9 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "has_late_promise_ratings": any(promised.late for promised in promised_votes),
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": can_add_option,
+            "in_bad_standing": in_bad_standing,
+            "is_selected_suggester": is_selected_suggester,
+            "suggestion_rule_reason": suggestion_rule_reason,
             "option_form": option_form,
             "config": config,
             "user_suggestions": user_suggestions,

@@ -173,12 +173,10 @@
                                 </p>
                             </div>
                         {% elif selected_count and books_per_member > 1 %}
-                            <div class="pg-alert pg-alert-info">
-                                <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                                <p class="text-sm">
-                                    To reach the goal of {{ num_requested }} books, each selected member will suggest {{ books_per_member }}.
-                                </p>
-                            </div>
+                            {# Normal state, not a problem: one plain line #}
+                            <p id="books-per-member-note" class="text-sm text-muted">
+                                To reach the goal of {{ num_requested }} books, each selected member will suggest {{ books_per_member }}.
+                            </p>
                         {% endif %}
                         <fieldset class="pg-fieldset">
                             <legend class="heading-label">
