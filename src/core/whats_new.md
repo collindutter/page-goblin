@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Meetings
+- Opening your notes from a past meeting now brings you back to Meeting History, not the club page.
 ### Wrapped
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
 ### Notifications
