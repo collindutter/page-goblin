@@ -22,11 +22,12 @@ def test_organize_exposes_only_permitted_actions(client, user, other_user, book_
     html = response.content.decode()
     elements = Elements(html)
     tabs = [item for item in elements.select("input") if item.get("name") == "book_club_tabs"]
-    assert ("admin" in {item.get("value") for item in tabs}) == (role != "member")
+    # Everyone sees the same four tabs; the current book and rotation live in club Settings.
+    assert [item.get("value") for item in tabs] == ["overview", "books", "meetings", "members"]
     links = {item.get("href") for item in elements.select("a")}
     assert (reverse("poll_create", args=[book_club.id]) in links) == (role != "member")
     assert (reverse("meeting_create", args=[book_club.id]) in links) == (role != "member")
-    # Settings lives in the club header for every role; the Admin tab no longer repeats it.
+    # Settings lives in the club header for every role.
     assert "Club Settings</a>" not in html
     assert reverse("book_club_config", args=[book_club.id]) in links
     assert ("rotation_reset_modal" in html) is False

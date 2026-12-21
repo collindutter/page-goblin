@@ -8,7 +8,7 @@ from core.tests.test_design_system import Elements
 
 
 def test_empty_club_has_full_width_shelf_and_permission_gated_actions(client, user, book_club):
-    """Empty Books and Admin tabs share a clear state without removing add-book access."""
+    """The empty Books tab keeps a clear state without removing add-book access."""
     client.force_login(user)
     response = client.get(reverse("book_club_detail", args=[book_club.id]))
     assert response.status_code == HTTPStatus.OK
@@ -19,7 +19,7 @@ def test_empty_club_has_full_width_shelf_and_permission_gated_actions(client, us
         for item in elements.select("li")
     )
     add_url = reverse("book_add", args=[book_club.id])
-    assert sum(item.get("href") == add_url for item in elements.select("a")) == 3
+    assert sum(item.get("href") == add_url for item in elements.select("a")) == 2
     assert any("pg-club-member-row" in str(item.get("class", "")).split() for item in elements.select("li"))
 
 
@@ -39,13 +39,19 @@ def test_book_selection_keeps_patch_contract_and_visible_reading_controls(client
     book_club.current_book = book
     book_club.save(update_fields=["current_book"])
     client.force_login(user)
+    # The selector lives in club Settings now
+    settings = client.get(reverse("book_club_config", args=[book_club.id]))
+    assert settings.status_code == HTTPStatus.OK
+    settings_elements = Elements(settings.content.decode())
+    assert any(
+        "pg-current-book-selection" in str(item.get("class", "")).split() for item in settings_elements.select("div")
+    )
+    selected = next(item for item in settings_elements.select("option") if item.get("id") == f"current-book-{book.id}")
+    assert selected["value"] == str(book.id)
+    assert "selected" in selected
     response = client.get(reverse("book_club_detail", args=[book_club.id]))
     assert response.status_code == HTTPStatus.OK
     elements = Elements(response.content.decode())
-    assert any("pg-current-book-selection" in str(item.get("class", "")).split() for item in elements.select("div"))
-    selected = next(item for item in elements.select("option") if item.get("id") == f"current-book-{book.id}")
-    assert selected["value"] == str(book.id)
-    assert "selected" in selected
     ids = {item.get("id") for item in elements.select("div")}
     assert {"reading-status", "reading-progress"} <= ids
     assert any(item.get("type") == "range" for item in elements.select("input"))
