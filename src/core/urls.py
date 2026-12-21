@@ -28,6 +28,7 @@ from core.views.book_clubs import (
     book_club_detail_view,
     book_club_members_view,
     book_club_stats_view,
+    book_club_wrapped_banner_dismiss_view,
     book_club_wrapped_redirect_view,
     book_club_wrapped_share_view,
     book_club_wrapped_shares_view,
@@ -79,6 +80,7 @@ from core.views.home import (
     public_profile_view,
     rating_scale_settings_view,
     user_ratings_view,
+    wrapped_home_banner_dismiss_view,
 )
 from core.views.meetings import (
     meeting_create_view,
@@ -147,6 +149,12 @@ urlpatterns = [
         book_club_wrapped_share_view,
         name="book_club_wrapped_share",
     ),
+    path(
+        "book-clubs/<uuid:book_club_id>/wrapped/<int:year>/hide-banner/",
+        book_club_wrapped_banner_dismiss_view,
+        name="book_club_wrapped_banner_dismiss",
+    ),
+    path("wrapped/<int:year>/hide-banner/", wrapped_home_banner_dismiss_view, name="wrapped_home_banner_dismiss"),
     path(
         "book-clubs/<uuid:book_club_id>/wrapped/<int:year>/shares/",
         book_club_wrapped_shares_view,

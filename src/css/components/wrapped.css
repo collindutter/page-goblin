@@ -24,6 +24,26 @@
   .pg-wrapped-banner-title { font: 700 1.5rem/1.15 var(--font-serif); }
   .pg-wrapped-banner-cta { display: inline-flex; align-items: center; gap: .4rem; margin-top: .35rem; font-weight: 600; }
   .pg-wrapped-banner-until { font-size: .8rem; font-weight: 500; opacity: .8; }
+  /* Close button: hides the banner for the season (#662). It sits over the banner's corner, outside its link */
+  .pg-wrapped-banner-frame { position: relative; }
+  .pg-wrapped-banner-dismiss {
+    position: absolute;
+    top: .5rem;
+    right: .5rem;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(26 29 28 / .14);
+    color: var(--pg-logo-black);
+    cursor: pointer;
+  }
+  .pg-wrapped-banner-dismiss:hover { background: rgb(26 29 28 / .24); }
+  .pg-wrapped-banner-dismiss:focus-visible { outline: 3px solid var(--pg-focus); outline-offset: 2px; }
+  .pg-wrapped-home .pg-wrapped-banner-title { padding-right: 2.25rem; }
   /* Home screen: the banner isn't a link itself; each club gets a button */
   .pg-wrapped-home { gap: .35rem; }
   .pg-wrapped-home:hover { transform: none; box-shadow: 0 10px 28px rgb(255 111 89 / .25); }

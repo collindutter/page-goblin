@@ -22,6 +22,8 @@ from core.models import (
     BookClubRating,
     Meeting,
     UserSticker,
+    WrappedBannerDismissal,
+    WrappedView,
 )
 from core.services.wrapped import (
     CRITIC_FAN,
@@ -666,6 +668,57 @@ class TestWrappedViews:
         response = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id}))
 
         assert "Open until Jan 20" in response.content.decode()
+
+    def test_member_can_hide_the_club_banner(self, client, book_club, trio):
+        """The close button hides the club banner for that member only, and records no Wrapped view."""
+        user, other_user, _ = trio
+        _finish(book_club, _book("Finished"), user)
+        detail = reverse("book_club_detail", kwargs={"book_club_id": book_club.id})
+        hide = reverse("book_club_wrapped_banner_dismiss", kwargs={"book_club_id": book_club.id, "year": YEAR})
+        client.force_login(user)
+
+        assert "pg-wrapped-banner-dismiss" in client.get(detail).content.decode()
+        assert client.post(hide).status_code == HTTPStatus.NO_CONTENT
+        assert client.post(hide).status_code == HTTPStatus.NO_CONTENT
+
+        assert "pg-wrapped-banner" not in client.get(detail).content.decode()
+        assert WrappedBannerDismissal.objects.filter(user=user, book_club=book_club, year=YEAR).count() == 1
+        assert not WrappedView.objects.filter(user=user).exists()
+        client.force_login(other_user)
+        assert "pg-wrapped-banner" in client.get(detail).content.decode()
+
+    def test_hiding_the_club_banner_needs_membership(self, client, book_club, user, other_user, book_club_config):
+        """Only a member can hide a club's banner, and only with a POST."""
+        hide = reverse("book_club_wrapped_banner_dismiss", kwargs={"book_club_id": book_club.id, "year": YEAR})
+        client.force_login(other_user)
+        assert client.post(hide).status_code == HTTPStatus.NOT_FOUND
+        client.force_login(user)
+        assert client.get(hide).status_code == HTTPStatus.METHOD_NOT_ALLOWED
+
+    def test_member_can_hide_the_home_banner(self, client, book_club, user, book_club_config):
+        """The home banner's close button hides it for every club it offered, and the club banner too."""
+        _finish(book_club, _book("Finished"), user)
+        client.force_login(user)
+
+        assert "wrapped-home-heading" in client.get(reverse("index")).content.decode()
+        response = client.post(reverse("wrapped_home_banner_dismiss", kwargs={"year": YEAR}))
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        assert "wrapped-home-heading" not in client.get(reverse("index")).content.decode()
+        detail = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id})).content.decode()
+        assert "pg-wrapped-banner" not in detail
+
+    def test_hidden_banner_comes_back_next_year(self, client, book_club, user, book_club_config):
+        """Hiding is for one season: next December's banner shows again."""
+        _finish(book_club, _book("This year"), user)
+        _finish(book_club, _book("Next year"), user, finished=_at(6, 15, YEAR + 1))
+        client.force_login(user)
+        client.post(reverse("book_club_wrapped_banner_dismiss", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        with patch("core.services.wrapped.wrapped_today", return_value=date(YEAR + 1, 12, 5)):
+            response = client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id}))
+
+        assert "pg-wrapped-banner" in response.content.decode()
 
     @pytest.mark.parametrize(
         ("today", "shown"),

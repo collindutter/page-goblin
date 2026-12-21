@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import random
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import posthog
 from actstream.models import Action
@@ -40,6 +40,7 @@ from core.models import (
     User,
     UserFeedback,
     UserSticker,
+    WrappedBannerDismissal,
 )
 from core.notifications.subscriptions import remove_push_subscription, save_push_subscription
 from core.services.wrapped import (
@@ -132,6 +133,27 @@ def get_visible_page_numbers(current_page: int, total_pages: int) -> list[int | 
         return [1, 2, None, total_pages - 1, total_pages]
     # Middle: show first, current, last with ellipsis on both sides
     return [1, None, current_page, None, total_pages]
+
+
+def _wrapped_banner_clubs(user: User, clubs: list) -> tuple[list, int]:
+    """The clubs the home banner offers, and their year: ready now and not hidden by this member (#662)."""
+    ready = clubs_with_wrapped_ready(user, clubs)
+    if not ready:
+        return [], default_wrapped_year()
+    year = default_wrapped_year(club_wrapped_today(ready[0]))
+    hidden = WrappedBannerDismissal.objects.dismissed_club_ids(user, year)
+    return [club for club in ready if club.id not in hidden], year
+
+
+@require_POST
+@login_required
+def wrapped_home_banner_dismiss_view(request: HttpRequest, year: int) -> HttpResponse:
+    """Hide the home screen's Wrapped banner: hide it for every club it offers (#662)."""
+    user = cast("User", request.user)
+    clubs = list(BookClub.objects.filter(members=user))
+    for club in _wrapped_banner_clubs(user, clubs)[0]:
+        WrappedBannerDismissal.objects.dismiss(club, user, year)
+    return HttpResponse(status=204)
 
 
 @require_GET
@@ -272,8 +294,7 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
     global_unranked_books_count = len(global_rated_book_ids - global_ranked_book_ids)
 
     # PageGoblin Wrapped: a button for each club whose recap is ready, while Wrapped is open
-    wrapped_clubs = clubs_with_wrapped_ready(request.user, user_clubs_with_actions)
-    wrapped_year = default_wrapped_year(club_wrapped_today(wrapped_clubs[0]) if wrapped_clubs else None)
+    wrapped_clubs, wrapped_year = _wrapped_banner_clubs(request.user, user_clubs_with_actions)  # type: ignore[arg-type]
 
     context = {
         "wrapped_clubs": wrapped_clubs,

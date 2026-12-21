@@ -61,6 +61,7 @@ from core.models import (
     Meeting,
     MeetingProposal,
     User,
+    WrappedBannerDismissal,
     WrappedView,
 )
 from core.services.club_activity import club_actions
@@ -114,12 +115,17 @@ def _build_full_page_context(
     context = book_club.get_detail_context(request, membership)
     context["members_count"] = len(context["members"])
 
-    # PageGoblin Wrapped banner: December and January in the club's time zone, once the club finished a book that year
+    # PageGoblin Wrapped banner: December and January in the club's time zone, once the club finished a book
+    # that year, unless this member hid it with its close button (#662)
     show_wrapped, wrapped_year = False, 0
     if is_wrapped_visible(request.user):
         club_today = club_wrapped_today(book_club)
         wrapped_year = default_wrapped_year(club_today)
-        show_wrapped = is_wrapped_season(club_today) and book_club.has_wrapped(wrapped_year)
+        show_wrapped = (
+            is_wrapped_season(club_today)
+            and book_club.has_wrapped(wrapped_year)
+            and book_club.id not in WrappedBannerDismissal.objects.dismissed_club_ids(request.user, wrapped_year)  # type: ignore[arg-type]
+        )
     context["wrapped_year"] = wrapped_year if show_wrapped else None
     context["wrapped_closes_on"] = wrapped_closes_on(wrapped_year) if show_wrapped else None
 
@@ -369,6 +375,16 @@ def book_club_wrapped_shares_view(request: HttpRequest, book_club_id: UUID, year
     if not can_open_wrapped(request.user, year, today) or not WRAPPED_FIRST_YEAR <= year <= today.year:
         raise Http404
     WrappedView.objects.record_share(book_club, request.user, year)  # type: ignore[arg-type]
+    return HttpResponse(status=204)
+
+
+@require_POST
+@login_required
+@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
+def book_club_wrapped_banner_dismiss_view(request: HttpRequest, book_club_id: UUID, year: int) -> HttpResponse:
+    """Hide this club's Wrapped banner for the season, for this member, from the banner's close button (#662)."""
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    WrappedBannerDismissal.objects.dismiss(book_club, request.user, year)  # type: ignore[arg-type]
     return HttpResponse(status=204)
 
 

@@ -9085,5 +9085,39 @@ class WrappedView(models.Model):
         return f"{self.user} - {self.book_club} {self.year} Wrapped"
 
 
+class WrappedBannerDismissalManager(models.Manager["WrappedBannerDismissal"]):
+    """Remember who hid a club's Wrapped banner (#662)."""
+
+    def dismiss(self, book_club: BookClub, user: User, year: int) -> None:
+        """Hide this club's Wrapped banner for ``year`` from this member, on every device."""
+        self.get_or_create(book_club=book_club, user=user, year=year)
+
+    def dismissed_club_ids(self, user: User, year: int) -> set:
+        """The ids of the clubs whose Wrapped banner for ``year`` this member hid."""
+        return set(self.filter(user=user, year=year).values_list("book_club_id", flat=True))
+
+
+class WrappedBannerDismissal(models.Model):
+    """A member hid one club's Wrapped banner for one year (#662)."""
+
+    book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE, related_name="wrapped_banner_dismissals")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="wrapped_banner_dismissals")
+    year = models.PositiveSmallIntegerField()
+    dismissed_at = models.DateTimeField(default=timezone.now)
+
+    objects = WrappedBannerDismissalManager()
+
+    class Meta:
+        """One row per member, club and year."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["book_club", "user", "year"], name="wrapped_banner_dismissal_unique"),
+        ]
+
+    def __str__(self) -> str:
+        """Say who hid which club's Wrapped banner."""
+        return f"{self.user} hid {self.book_club} {self.year} Wrapped banner"
+
+
 # Import notification models so Django can discover them
 from core.notifications.models import ScheduledNotification  # noqa: E402, F401

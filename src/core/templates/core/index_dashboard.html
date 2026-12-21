@@ -18,8 +18,18 @@
     {% if not user_clubs %}<c-dashboard-onboarding />{% endif %}
     {# PageGoblin Wrapped: one button per club whose recap is ready, while Wrapped is open #}
     {% if wrapped_clubs %}
-        <section class="pg-wrapped-banner pg-wrapped-home" aria-labelledby="wrapped-home-heading">
+        {# The close button hides it for the rest of the season, for this member, on every device (#662) #}
+        <section class="pg-wrapped-banner pg-wrapped-home"
+                 aria-labelledby="wrapped-home-heading"
+                 data-signals:wrapped-home-open="true"
+                 data-show="$wrappedHomeOpen">
             <span class="pg-wrapped-banner-sparkles" aria-hidden="true"></span>
+            <button type="button"
+                    class="pg-wrapped-banner-dismiss"
+                    aria-label="Hide the Wrapped banner"
+                    data-on:click="$wrappedHomeOpen = false; @post('{% url 'wrapped_home_banner_dismiss' wrapped_year %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
             <span class="pg-wrapped-banner-kicker">PageGoblin Wrapped</span>
             <h2 id="wrapped-home-heading" class="pg-wrapped-banner-title">{% if wrapped_clubs|length == 1 %}{{ wrapped_clubs.0.name }}'s {{ wrapped_year }} is in{% else %}Your clubs' {{ wrapped_year }} is in{% endif %}</h2>
             <div class="pg-wrapped-home-buttons">
