@@ -332,7 +332,7 @@ class TestBookNoteLinks:
         notes_url = f"{_book_url(meeting.book_club, meeting.book)}?from=meeting-history#my-notes"
         assert f'href="{notes_url}"' in content
 
-        book_page = client.get(notes_url.split("#")[0]).content.decode()
+        book_page = client.get(notes_url.split("#", maxsplit=1)[0]).content.decode()
         assert reverse("meeting_list", kwargs={"book_club_id": meeting.book_club.id}) in book_page
         assert "Meeting History" in book_page
 
