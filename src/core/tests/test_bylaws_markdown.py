@@ -62,9 +62,10 @@ class TestBylawsPages:
         assert "<strong>No spoilers.</strong>" in html
         assert "<li>Bring snacks</li>" in html
 
-    def test_read_only_settings_render_markdown(self, client, other_user, book_club, other_membership):
-        """Members' read-only Settings page shows formatted text too."""
+    def test_read_only_settings_render_markdown(self, client, user, other_user, book_club, other_membership):
+        """Managers' read-only Settings page shows formatted text too."""
         _bylaws(book_club, "**No spoilers.**")
+        other_membership.make_manager(changed_by_user=user)
         client.force_login(other_user)
         html = client.get(reverse("book_club_config", kwargs={"book_club_id": book_club.id})).content.decode()
         assert "<strong>No spoilers.</strong>" in html

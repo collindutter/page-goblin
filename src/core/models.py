@@ -1426,6 +1426,8 @@ class BookClub(TimestampedModel):
         can_manage_polls = membership.is_admin or membership.is_manager
         can_manage_meetings = membership.is_admin or membership.is_manager
         can_set_current_book = membership.is_admin or membership.is_manager
+        # The header's Settings button: plain members get the rules card on Overview instead
+        can_open_club_settings = membership.is_admin or membership.is_manager
 
         # Get available books for override (from past polls) - for users who can set current book
         available_books = self.get_available_books_for_override() if can_set_current_book else []
@@ -1528,6 +1530,7 @@ class BookClub(TimestampedModel):
             "can_manage_meetings": can_manage_meetings,
             "can_set_current_book": can_set_current_book,
             "can_manage_club_settings": can_manage_club_settings,
+            "can_open_club_settings": can_open_club_settings,
             "members": members_data,
             "configuration": config,
             "active_poll": active_poll,
@@ -3394,6 +3397,74 @@ class BookClubConfiguration(TimestampedModel):
             rules.append("Not in bad standing")
         if self.suggestor_permission_type != self.SuggesterPermissionType.FREE:
             rules.append(self.get_suggester_permission_description())
+        return rules
+
+    @staticmethod
+    def _rated_x_of_y(x: int, y: int) -> str:
+        """Say "X of the last Y books" in plain words."""
+        return "the last book" if y == 1 else f"{x} of the last {y} books"
+
+    def _rating_requirement(self, permission_type: str, x: int | None, y: int | None, *, promise: bool) -> str | None:
+        """Say what a member must have rated, for the voting or suggesting rule, or None when nothing is needed.
+
+        Mirrors BookClub.can_user_vote / can_user_suggest: a rule missing its X or Y lets everyone through,
+        and a promise to finish the current book stands in for its rating only when voting.
+        """
+        current = "rate the current book (or promise to finish it)" if promise else "rate the current book"
+        if permission_type == self.VotingPermissionType.READ_LAST_BOOK:
+            return f"{current} first"
+        if x is None or y is None:
+            return None
+        if permission_type == self.VotingPermissionType.READ_X_OF_Y:
+            return f"you need ratings on {self._rated_x_of_y(x, y)}"
+        if permission_type == self.VotingPermissionType.CURRENT_AND_X_OF_Y:
+            return f"{current} and {self._rated_x_of_y(x, y)}, counting the current one"
+        return None
+
+    def member_rules(self) -> list[str]:
+        """List the club's rules that members need, in plain words, for the "How this club works" card.
+
+        Who can vote, who adds books to polls (and what it takes to suggest), rotation, bad standing
+        limits and the rating scale. Rules that are switched off are left out.
+
+        Returns:
+            One short sentence per rule, in the order the card shows them.
+        """
+        rules = []
+        voting = self._rating_requirement(
+            self.voting_permission_type, self.voting_permission_x, self.voting_permission_y, promise=True
+        )
+        rules.append(f"To vote in a book poll, {voting}." if voting else "Every member can vote in book polls.")
+
+        members_suggest = self.poll_suggestor_type != self.PollSuggesterType.ADMIN_CONTROLLED
+        if self.poll_suggestor_type == self.PollSuggesterType.ONE_PER_MEMBER:
+            rules.append("Each member can suggest one book for each poll.")
+        elif self.poll_suggestor_type == self.PollSuggesterType.PICK_X:
+            x = self.poll_suggestor_x
+            picked = f"{x} member{'s' if x != 1 else ''}" if x else "members"
+            rules.append(f"For each poll, admins pick {picked} to suggest books.")
+        else:
+            rules.append("Admins and managers add the books to each poll.")
+        if members_suggest:
+            suggesting = self._rating_requirement(
+                self.suggestor_permission_type, self.suggestor_permission_x, self.suggestor_permission_y, promise=False
+            )
+            if suggesting:
+                rules.append(f"To suggest a book, {suggesting}.")
+
+        if self.rotation_enabled:
+            rules.append("Members take turns: once your book is picked, you sit out until everyone has had a turn.")
+
+        no_voting = self.restrict_voting_bad_standing
+        no_suggesting = self.restrict_suggesting_bad_standing and members_suggest
+        if no_voting or no_suggesting:
+            limits = " or ".join(limit for limit, on in (("vote", no_voting), ("suggest books", no_suggesting)) if on)
+            rules.append(f"Members in bad standing can't {limits}.")
+
+        if self.rating_scale_type == self.RatingScaleType.TEN_POINT:
+            rules.append("Books are rated from 0 to 10.")
+        else:
+            rules.append("Books are rated from 0.5 to 5 stars.")
         return rules
 
     def get_suggester_permission_description(self) -> str:
