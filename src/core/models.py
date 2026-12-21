@@ -5112,6 +5112,9 @@ class BookClubPoll(TimestampedModel):
         close time. The poll will be set to CLOSED status and can be finalized like any
         normally completed poll. Can only close ACTIVE polls that have at least one vote.
 
+        The closing time moves to now, so anything that asks when the poll closed (Wrapped, the poll
+        list, "closed on" lines) gets the real date rather than the one it was planned to close on.
+
         Args:
             closed_by_user: The user who is closing the poll early.
 
@@ -5127,7 +5130,8 @@ class BookClubPoll(TimestampedModel):
             raise ValueError(msg)
 
         self.status = self.Status.CLOSED
-        self.save(update_fields=["status"])
+        self.poll_closes_at = min(self.poll_closes_at, timezone.now())
+        self.save(update_fields=["status", "poll_closes_at"])
 
         # Notify all book club members that results are available
         context = {"poll": self, "book_club": self.book_club}
