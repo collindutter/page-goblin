@@ -1193,6 +1193,48 @@ class TestSharePicturesAnyLanguageAndFit:
             assert all(face.covers(char) for char in text if not char.isspace())
             assert "".join(chunk for chunk, _ in face.runs(text)) == text
 
+    @pytest.mark.parametrize(
+        "text",
+        ["نادي القراءة", "باشگاه کتاب", "מועדון הקריאה", "दिल्ली पुस्तक क्लब", "ঢাকা বই ক্লাব", "ชมรมหนังสือ", "சென்னை", "ਪੰਜਾਬ"],
+    )
+    def test_arabic_hebrew_indic_and_thai_have_a_glyph(self, text):
+        """Arabic, Persian, Hebrew, Indic and Thai names draw too, each phrase in one run (#748)."""
+        from core.services.wrapped_share import sans, serif  # noqa: PLC0415
+
+        for face in (serif(68, 700), sans(34, 500)):
+            assert all(face.covers(char) for char in text if not char.isspace())
+            runs = face.runs(text)
+            assert "".join(chunk for chunk, _ in runs) == text
+            assert len(runs) == 1
+
+    def test_right_to_left_lines_line_up_on_the_right(self):
+        """An Arabic or Hebrew line starts at the card's right edge; a Latin one at the left."""
+        from core.services.wrapped_share import CONTENT_WIDTH, MARGIN, Card, is_rtl, serif  # noqa: PLC0415
+
+        assert is_rtl("نادي القراءة")
+        assert is_rtl("2026 מועדון")
+        assert not is_rtl("Tehran Readers باشگاه")
+
+        def ink_box(text: str) -> tuple[int, int, int, int]:
+            card = Card((0, 0, 0), blobs=False)
+            card.text(text, serif(70, 700), (255, 255, 255))
+            box = card.image.getbbox()
+            assert box is not None
+            return box
+
+        right_edge = MARGIN + CONTENT_WIDTH
+        assert ink_box("نادي القراءة")[2] > right_edge - 20
+        assert ink_box("Book Club")[0] < MARGIN + 20
+
+    def test_arabic_letters_join(self):
+        """Arabic is laid out with shaping: the joined word is narrower than its letters alone."""
+        from core.services.wrapped_share import serif  # noqa: PLC0415
+
+        face = serif(70, 700)
+        word = "القراءة"
+
+        assert face.getlength(word) < sum(face.getlength(char) for char in word)
+
     def test_chinese_japanese_and_korean_have_a_glyph(self):
         """With a CJK font installed (the Docker image installs Noto Sans CJK), these draw too."""
         from core.services.wrapped_share import cjk_font_path, serif  # noqa: PLC0415
