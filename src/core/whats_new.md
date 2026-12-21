@@ -28,6 +28,8 @@ empty Unreleased section, so you never write version numbers by hand.
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
 ### Notifications
 - Fixed notifications sometimes showing up twice on the same phone.
+### Home
+- The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights

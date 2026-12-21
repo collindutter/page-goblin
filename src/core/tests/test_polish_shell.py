@@ -49,12 +49,13 @@ def test_password_navigation_stays_selected_when_setting_first_password(client, 
 
 
 def test_empty_dashboard_has_no_empty_club_section(client, user):
-    """Onboarding and ranking are adjacent, without an empty gap-producing section."""
+    """With no club, Home shows onboarding and no empty club or ranking section."""
     client.force_login(user)
     response = client.get(reverse("index"))
     elements = Elements(response.content.decode())
     assert not any(section.get("aria-labelledby") == "clubs-heading" for section in elements.select("section"))
-    assert any(section.get("aria-labelledby") == "ranking-heading" for section in elements.select("section"))
+    # Someone with no club has rated nothing, so the ranking card waits too (issue #658)
+    assert not any(section.get("aria-labelledby") == "ranking-heading" for section in elements.select("section"))
     assert "pg-dashboard-onboarding" in response.content.decode()
 
 
