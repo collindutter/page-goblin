@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 from django.core.management import call_command
+from django.urls import reverse
 
 from core.models import Meeting, MeetingPlaceRating, MeetingRSVP
 from core.notifications import NotificationType
@@ -92,6 +93,15 @@ class TestRatePlaceReminders:
 
         assert [c.args[0] for c in calls] == [other_user]
 
+    def test_skips_members_who_turned_the_reminder_off(self, held_meeting, user, other_user):
+        """Someone who switched the reminder off in Notification Settings isn't asked."""
+        user.notify_rate_place = False
+        user.save(update_fields=["notify_rate_place"])
+
+        calls, _ = _run_at(REMINDER_AT + timedelta(minutes=5))
+
+        assert [c.args[0] for c in calls] == [other_user]
+
     def test_skips_members_who_said_they_cant_go(self, held_meeting, user, other_user):
         """Someone who answered Can't go isn't asked; Maybe still is."""
         MeetingRSVP.objects.set_response(held_meeting, other_user, MeetingRSVP.Response.NOT_GOING)
@@ -148,3 +158,25 @@ class TestMessage:
         assert message.title == f"How was Corner Cafe? - {held_meeting.book_club.name}"
         assert held_meeting.book.title in message.body
         assert message.url == f"/book-clubs/{held_meeting.book_club.id}/meetings/{held_meeting.id}/?rate=1#place-rating"
+
+
+class TestReminderSwitch:
+    """The reminder has an on/off switch in Notification Settings (issue #647)."""
+
+    def test_on_by_default(self, user):
+        assert user.notify_rate_place is True
+
+    def test_settings_page_shows_and_saves_the_switch(self, client, user):
+        client.force_login(user)
+        url = reverse("account_notifications")
+        content = client.get(url).content.decode()
+        assert 'name="notify_rate_place"' in content
+        assert "Rate the place" in content
+
+        client.post(url, {"notify_sticker_awarded": "on"})
+        user.refresh_from_db()
+        assert user.notify_rate_place is False
+
+        client.post(url, {"notify_sticker_awarded": "on", "notify_rate_place": "on"})
+        user.refresh_from_db()
+        assert user.notify_rate_place is True
