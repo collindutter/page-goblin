@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Meetings
+- Once a meeting proposal stops taking answers, it says so in one quiet line, and admins are pointed straight to picking the time.
 ### Voting
 - Poll pages are calmer: who can suggest and how many books you've added now show as plain lines, and if you can't suggest a book, the page tells you the real reason, like a book you still need to rate.
 ### Wrapped
