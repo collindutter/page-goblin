@@ -31,6 +31,7 @@ from django.db.models.functions import Coalesce, Floor, Lower
 from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
 from django.utils import timezone
 
+from core.club_settings_management import ClubSettingsManagementMixin
 from core.management_actions import ManagementActionManager
 from core.meeting_management import MeetingManagementMixin
 from core.notifications import NotificationType, notify_book_club, notify_user
@@ -728,8 +729,39 @@ class BookClub(TimestampedModel):
             "club": club.name,
             "current_book": {"id": str(book.pk), "title": book.title, "author": book.author} if book else None,
             "can_manage": bool(membership and (membership.is_admin or membership.is_manager)),
+            "can_change_settings": bool(membership and membership.is_admin),
             "bylaws": club.bylaws,
+            "settings": BookClubConfiguration.objects.settings_for_agent(club),
         }
+
+    def rename(self, new_name: str, renamed_by: User) -> bool:
+        """Rename the club and log it in the activity feed. Returns False when the name is unchanged."""
+        old_name = self.name
+        if new_name == old_name:
+            return False
+        self.name = new_name
+        self.save()
+        action.send(renamed_by, verb=f'renamed book club "{new_name}" from "{old_name}"', action_object=self)
+        return True
+
+    def set_bylaws(self, new_bylaws: str, changed_by: User) -> bool:
+        """Save the club's bylaws and log it so members can see when the rules change.
+
+        Returns False when the bylaws are unchanged.
+        """
+        old_bylaws = self.bylaws
+        if new_bylaws == old_bylaws:
+            return False
+        self.bylaws = new_bylaws
+        self.save(update_fields=["bylaws", "updated_at"])
+        if not new_bylaws:
+            verb = "removed the club bylaws"
+        elif not old_bylaws:
+            verb = "added club bylaws"
+        else:
+            verb = "updated the club bylaws"
+        action.send(changed_by, verb=verb, action_object=self)
+        return True
 
     def get_members_data(self) -> list[dict]:
         """Get formatted member data for display.
@@ -3200,6 +3232,10 @@ class MembershipStatusHistory(models.Model):
         return f"{self.membership.user.username}: {self.old_status} → {self.new_status}"
 
 
+class BookClubConfigurationManager(ClubSettingsManagementMixin, models.Manager["BookClubConfiguration"]):
+    """Manager for BookClubConfiguration."""
+
+
 class BookClubConfiguration(TimestampedModel):
     """Book club configuration settings."""
 
@@ -3320,6 +3356,8 @@ class BookClubConfiguration(TimestampedModel):
             "When disabled, ratings are hidden until the book closes or meeting occurs."
         ),
     )
+
+    objects = BookClubConfigurationManager()
 
     def __str__(self) -> str:
         """Return string representation."""
@@ -3449,6 +3487,69 @@ class BookClubConfiguration(TimestampedModel):
             book=book,
             meeting_at__lt=timezone.now(),
         ).exists()
+
+    VOTING_POLLS_FIELDS: ClassVar[tuple[str, ...]] = (
+        "voting_permission_type",
+        "voting_permission_x",
+        "voting_permission_y",
+        "poll_suggestor_type",
+        "poll_suggestor_x",
+        "restrict_voting_bad_standing",
+        "restrict_suggesting_bad_standing",
+        "allow_suggestion_notes",
+        "suggestor_permission_type",
+        "suggestor_permission_x",
+        "suggestor_permission_y",
+    )
+    PREFERENCES_FIELDS: ClassVar[tuple[str, ...]] = (
+        "rotation_enabled",
+        "rating_scale_type",
+        "show_ratings_before_closed",
+    )
+
+    def settings_values(self) -> dict[str, object]:
+        """The voting, poll and preference settings as plain values, as the settings forms show them."""
+        return {name: getattr(self, name) for name in (*self.VOTING_POLLS_FIELDS, *self.PREFERENCES_FIELDS)}
+
+    def apply_voting_polls(self, cleaned_data: dict[str, Any]) -> None:
+        """Save voting and poll settings from a valid VotingPollsConfigForm.
+
+        X and Y only apply to the types that use them, so they're cleared for the others.
+        """
+        self.voting_permission_type = cleaned_data["voting_permission_type"]
+        self.voting_permission_x = cleaned_data.get("voting_permission_x")
+        self.voting_permission_y = cleaned_data.get("voting_permission_y")
+        self.poll_suggestor_type = cleaned_data["poll_suggestor_type"]
+        self.poll_suggestor_x = cleaned_data.get("poll_suggestor_x")
+        self.restrict_voting_bad_standing = cleaned_data.get("restrict_voting_bad_standing", False)
+        self.restrict_suggesting_bad_standing = cleaned_data.get("restrict_suggesting_bad_standing", False)
+        self.allow_suggestion_notes = cleaned_data.get("allow_suggestion_notes", False)
+        self.suggestor_permission_type = cleaned_data["suggestor_permission_type"]
+        self.suggestor_permission_x = cleaned_data.get("suggestor_permission_x")
+        self.suggestor_permission_y = cleaned_data.get("suggestor_permission_y")
+
+        x_of_y_voting = [self.VotingPermissionType.READ_X_OF_Y, self.VotingPermissionType.CURRENT_AND_X_OF_Y]
+        if self.voting_permission_type not in x_of_y_voting:
+            self.voting_permission_x = None
+            self.voting_permission_y = None
+        if self.poll_suggestor_type != self.PollSuggesterType.PICK_X:
+            self.poll_suggestor_x = None
+        x_of_y_suggesting = [self.SuggesterPermissionType.READ_X_OF_Y, self.SuggesterPermissionType.CURRENT_AND_X_OF_Y]
+        if self.suggestor_permission_type not in x_of_y_suggesting:
+            self.suggestor_permission_x = None
+            self.suggestor_permission_y = None
+        self.save()
+
+    def apply_preferences(self, cleaned_data: dict[str, Any], changed_by: User) -> None:
+        """Save rotation, rating scale and rating visibility from a valid PreferencesConfigForm."""
+        rotation_enabled = cleaned_data.get("rotation_enabled", False)
+        self.rating_scale_type = cleaned_data["rating_scale_type"]
+        self.show_ratings_before_closed = cleaned_data.get("show_ratings_before_closed", False)
+        if rotation_enabled and not self.rotation_enabled:
+            self.enable_rotation(enabled_by=changed_by)
+        elif not rotation_enabled and self.rotation_enabled:
+            self.disable_rotation(disabled_by=changed_by)
+        self.save()
 
     def enable_rotation(self, enabled_by: User) -> BookClubRotation:
         """Enable the rotation feature and create the initial rotation.
@@ -9057,7 +9158,13 @@ class ManagementAction(models.Model):
     book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE)
     request_key = models.CharField(max_length=512)
     kind = models.CharField(
-        max_length=14, choices=[("poll", "Poll"), ("meeting", "Meeting"), ("recommendation", "Recommendation")]
+        max_length=14,
+        choices=[
+            ("poll", "Poll"),
+            ("meeting", "Meeting"),
+            ("recommendation", "Recommendation"),
+            ("settings", "Club settings"),
+        ],
     )
     payload = models.JSONField()
     result = models.JSONField(default=dict)
