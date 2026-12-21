@@ -73,7 +73,7 @@ class TestHistoricalRatingView:
     def test_post_creates_historical_rating(self, client, book_club, closed_book, other_user, other_membership):
         """Rating a closed club read creates a rating flagged as historical."""
         client.force_login(other_user)
-        response = client.post(_rate_url(book_club, closed_book), data={"rating": "4.5"})
+        response = client.post(_rate_url(book_club, closed_book), data={"scale": "five_star", "rating": "4.5"})
 
         assert response.status_code == HTTPStatus.FOUND
         rating = BookClubRating.objects.get(book_club=book_club, book=closed_book, rated_by_user=other_user)
@@ -84,7 +84,7 @@ class TestHistoricalRatingView:
         """A didn't-read record becomes a historical rating."""
         BookClubRating.objects.create(book_club=book_club, book=closed_book, rated_by_user=user, rating=None)
         client.force_login(user)
-        client.post(_rate_url(book_club, closed_book), data={"rating": "3"})
+        client.post(_rate_url(book_club, closed_book), data={"scale": "five_star", "rating": "3"})
 
         rating = BookClubRating.objects.get(book_club=book_club, book=closed_book, rated_by_user=user)
         assert rating.rating == 3
@@ -130,7 +130,7 @@ class TestHistoricalRatingView:
         """Rating the current book is not flagged as historical."""
         book_club.set_current_book(book, user)
         client.force_login(user)
-        client.post(_rate_url(book_club, book), data={"rating": "4"})
+        client.post(_rate_url(book_club, book), data={"scale": "five_star", "rating": "4"})
 
         assert BookClubRating.objects.get(book_club=book_club, book=book, rated_by_user=user).is_historical is False
 

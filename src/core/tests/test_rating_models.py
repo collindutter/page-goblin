@@ -563,7 +563,7 @@ class TestRateBookViewRestrictions:
         client.force_login(user)
 
         url = reverse("rate_book", kwargs={"book_club_id": book_club.id, "book_id": book.id})
-        response = client.post(url, data={"rating": "5"})
+        response = client.post(url, data={"scale": "five_star", "rating": "5"})
 
         assert response.status_code == HTTPStatus.FOUND
         # Rating should be created
@@ -586,7 +586,7 @@ class TestRateBookViewRestrictions:
 
         client.force_login(user)
         url = reverse("rate_book", kwargs={"book_club_id": book_club.id, "book_id": book.id})
-        response = client.post(url, data={"rating": "5"})
+        response = client.post(url, data={"scale": "five_star", "rating": "5"})
 
         assert response.status_code == HTTPStatus.FOUND
         # Rating should be created even though book is not current
