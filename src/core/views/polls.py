@@ -23,6 +23,7 @@ from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import permission_required
@@ -1133,8 +1134,8 @@ def poll_update_closing_time_view(
 
         messages.success(
             request,
-            f"Book poll times updated: Opens {timezone.localtime(new_open_time).strftime('%Y-%m-%d %H:%M')}, "
-            f"Closes {timezone.localtime(new_close_time).strftime('%Y-%m-%d %H:%M')}",
+            f"Book poll times updated: Opens {date_format(timezone.localtime(new_open_time), 'M j, Y g:i A')}, "
+            f"Closes {date_format(timezone.localtime(new_close_time), 'M j, Y g:i A')}",
         )
 
         # Clear the form for next update (convert to user's local timezone)
