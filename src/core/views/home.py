@@ -730,7 +730,9 @@ def notification_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
     per-type notification preferences.
     POST: Saves the per-type notification preferences.
     """
-    preferences_form = NotificationPreferencesForm(request.POST or None, instance=request.user)
+    preferences_form = NotificationPreferencesForm(
+        request.POST if request.method == "POST" else None, instance=request.user
+    )
     # Only people who lead (or have led) a meeting ever get RSVP notifications, so the switch is noise for
     # everyone else. Leaving it off the form also leaves their saved choice as it was.
     if not request.user.meetings_in_charge.exists():  # type: ignore[union-attr]

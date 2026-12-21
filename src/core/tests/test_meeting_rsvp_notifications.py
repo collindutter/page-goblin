@@ -151,7 +151,7 @@ class TestMeetingRSVPNotificationToggle:
         user.refresh_from_db()
         assert user.notify_meeting_rsvp is True
 
-    def test_settings_page_hides_toggle_from_members_who_never_led_a_meeting(self, client, other_user, upcoming_meeting):
+    def test_settings_page_hides_toggle_from_non_leaders(self, client, other_user, upcoming_meeting):
         """Members who have never led a meeting never get RSVP notifications, so they don't see the switch."""
         client.force_login(other_user)
         content = client.get(reverse("account_notifications")).content.decode()
