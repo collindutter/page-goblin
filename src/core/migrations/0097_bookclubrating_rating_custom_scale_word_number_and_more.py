@@ -7,7 +7,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("core", "0096_remove_duplicate_push_subscriptions"),
     ]
@@ -33,12 +32,8 @@ class Migration(migrations.Migration):
             model_name="customratingscaleversion",
             constraint=models.CheckConstraint(
                 condition=models.Q(
-                    django.db.models.lookups.GreaterThanOrEqual(
-                        core.models.JSONArrayLength("words"), 2
-                    ),
-                    django.db.models.lookups.LessThanOrEqual(
-                        core.models.JSONArrayLength("words"), 10
-                    ),
+                    django.db.models.lookups.GreaterThanOrEqual(core.models.JSONArrayLength("words"), 2),
+                    django.db.models.lookups.LessThanOrEqual(core.models.JSONArrayLength("words"), 10),
                 ),
                 name="custom_rating_scale_words_count",
             ),
