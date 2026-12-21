@@ -236,4 +236,4 @@ WRAPPED_TEST_TODAY = timezone.datetime(2026, 12, 20).date()
 def _wrapped_season(request, monkeypatch) -> None:
     """Pin Wrapped's "today" to December 20, 2026 in the Wrapped test modules."""
     if request.module.__name__.rsplit(".", 1)[-1].startswith("test_wrapped"):
-        monkeypatch.setattr("core.services.wrapped.wrapped_today", lambda: WRAPPED_TEST_TODAY)
+        monkeypatch.setattr("core.services.wrapped.wrapped_today", lambda _book_club=None: WRAPPED_TEST_TODAY)
