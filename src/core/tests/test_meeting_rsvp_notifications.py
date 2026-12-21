@@ -90,11 +90,11 @@ class TestMeetingRSVPOrganizerNotification:
     @pytest.mark.parametrize(
         ("response", "changed", "phrase"),
         [
-            ("going", False, "otheruser is going to the meeting on"),
-            ("maybe", False, "otheruser might come to the meeting on"),
-            ("not_going", False, "otheruser can't make it to the meeting on"),
-            ("going", True, "otheruser is now going to the meeting on"),
-            ("not_going", True, "otheruser now can't make it to the meeting on"),
+            ("going", False, "Other User is going to the meeting on"),
+            ("maybe", False, "Other User might come to the meeting on"),
+            ("not_going", False, "Other User can't make it to the meeting on"),
+            ("going", True, "Other User is now going to the meeting on"),
+            ("not_going", True, "Other User now can't make it to the meeting on"),
         ],
     )
     def test_message(self, upcoming_meeting, other_user, response, changed, phrase):

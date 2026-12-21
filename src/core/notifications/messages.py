@@ -503,7 +503,7 @@ def _meeting_rsvp(context: dict[str, Any]) -> NotificationMessage:
     meeting_date = _format_meeting_date_with_tz(meeting.meeting_at, meeting.timezone)
     return NotificationMessage(
         title=f"RSVP - {book_club.name}",
-        body=f"{rsvp.user.username} {phrase} the meeting on {meeting_date}.",
+        body=f"{rsvp.user.display_name} {phrase} the meeting on {meeting_date}.",
         url=f"/book-clubs/{book_club.id}/#meetings",
     )
 

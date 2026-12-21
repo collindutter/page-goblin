@@ -37,6 +37,7 @@ empty Unreleased section, so you never write version numbers by hand.
 - A closed poll's results now fit on your phone, with who suggested each book under its title.
 - A suggestion with a note keeps its Edit button next to the title instead of dropping below the note.
 - Changing a poll's open and close times now confirms them in plain dates, like "Jan 6, 2027 1:45 AM".
+- A poll that an admin closes early now shows the day it really closed.
 ### Clubs
 - The Admin tab is gone: picking the current book and resetting the rotation now live at the top of your club's Settings.
 ### Wrapped
@@ -50,6 +51,7 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Clubs
 - Recent Activity is shorter: a club's Overview shows the latest 3, and when one person does the same thing several times in a row it shows as one line, like "Sam rated Dune and 2 more". See all still has everything.
 - A brand-new club now opens with one welcome card: admins get buttons to set the first book, start a poll and invite members, and members get a note that a book is on the way.
+- People now show by their real name across the site, like "Led by Joshua Walker". If someone hasn't added a name, you'll still see their username.
 ### Home
 - The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 ### Books
