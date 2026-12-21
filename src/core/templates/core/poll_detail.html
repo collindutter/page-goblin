@@ -628,20 +628,11 @@
                 </div>
             {% endif %}
         {% endif %}
-        {# Suggestion Counter for PICK_X polls - show for selected suggesters #}
-        {% if is_accepting_suggestions and config.poll_suggestor_type == "pick_x" %}
-            {% if can_add_option or user_suggestions %}
-                <div class="p-4 rounded-lg pg-alert pg-alert-info">
-                    <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-                    <div>
-                        <span class="font-semibold">Your Suggestion Progress</span>
-                        <p class="text-sm">
-                            You have suggested {{ user_suggestions|length }} of {{ poll.get_suggestions_per_member }} book{{ poll.get_suggestions_per_member|pluralize }}
-                            for this book poll.
-                        </p>
-                    </div>
-                </div>
-            {% endif %}
+        {# Suggestion count for PICK_X polls, as a plain line while a selected suggester still has books to add #}
+        {% if is_accepting_suggestions and config.poll_suggestor_type == "pick_x" and can_add_option %}
+            <p id="suggestion-progress" class="text-sm text-muted">
+                You've suggested {{ user_suggestions|length }} of {{ poll.get_suggestions_per_member }} book{{ poll.get_suggestions_per_member|pluralize }} for this book poll.
+            </p>
         {% endif %}
         {# User's Suggestions - show during suggestion phase #}
         {% if is_accepting_suggestions and suggestions_with_forms %}
@@ -653,44 +644,31 @@
                 {% endfor %}
             </ul>
         {% endif %}
-        {# Unable to Add Suggestions - Show Warning or Success #}
+        {# Unable to Add Suggestions: normal states are plain lines; real problems keep a warning #}
         {% if is_accepting_suggestions and not can_add_option %}
             {% if config.poll_suggestor_type == "pick_x" and user_suggestions %}
-                {# Success message for pick_x completed suggesters #}
-                <div class="p-4 rounded-lg pg-alert pg-alert-success">
-                    <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
-                    <div>
-                        <span class="font-semibold">You cannot suggest more books for this book poll</span>
-                        <p class="text-sm">
-                            You have already submitted all your allowed book suggestions ({{ user_suggestions|length }} of {{ poll.get_suggestions_per_member }}).
-                        </p>
-                    </div>
-                </div>
+                <p id="suggester-note" class="text-sm text-muted">
+                    You've suggested all {{ poll.get_suggestions_per_member }} of your book{{ poll.get_suggestions_per_member|pluralize }} for this book poll.
+                </p>
             {% elif config.poll_suggestor_type == "one_per_member" and user_suggestions %}
-                {# Success message for one_per_member completed suggesters #}
-                <div class="p-4 rounded-lg pg-alert pg-alert-success">
-                    <i class="fa-solid fa-circle-check fa-xl shrink-0"></i>
-                    <div>
-                        <span class="font-semibold">You have submitted your book suggestion</span>
-                        <p class="text-sm">
-                            Each member can add one book option. You can edit or delete your suggestion above while the suggestion phase is open.
-                        </p>
-                    </div>
-                </div>
+                <p id="suggester-note" class="text-sm text-muted">
+                    You've added your suggestion. You can edit or delete it above while suggestions are open.
+                </p>
             {% elif config.poll_suggestor_type == "admin_controlled" %}
-                {# Normal state, not a problem: say who adds the books in one plain line #}
                 <p id="suggester-note" class="text-sm text-muted">Admins and managers add the books for this poll.</p>
+            {% elif config.poll_suggestor_type == "pick_x" and not in_bad_standing and not is_selected_suggester %}
+                <p id="suggester-note" class="text-sm text-muted">You weren't picked to suggest books for this book poll.</p>
             {% else %}
-                {# Warning message for other cases #}
+                {# A real problem: say the actual reason #}
                 <div class="p-4 rounded-lg pg-alert pg-alert-warning">
                     <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                     <div>
                         <span class="font-semibold">You cannot suggest books for this book poll</span>
                         <p class="text-sm">
-                            {% if config.restrict_suggesting_bad_standing and membership.status == status_choices.BAD %}
+                            {% if in_bad_standing %}
                                 You are in bad standing and cannot suggest books.
-                            {% elif config.poll_suggestor_type == "pick_x" %}
-                                You were not selected to suggest books for this book poll.
+                            {% elif suggestion_rule_reason %}
+                                {{ suggestion_rule_reason }}
                             {% elif config.poll_suggestor_type == "one_per_member" %}
                                 {% if book_club.is_rotation_enabled %}
                                     You are currently out of rotation and cannot suggest books.

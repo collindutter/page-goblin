@@ -84,10 +84,11 @@ FROM base
 ENV APP_DIR=/app
 WORKDIR $APP_DIR
 
-# Install runtime dependencies
+# Install runtime dependencies. libfribidi0 lets Pillow lay out right-to-left text (Arabic,
+# Hebrew) in the Wrapped share pictures (core/services/wrapped_share.py).
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    ca-certificates procps curl && \
+    ca-certificates procps curl libfribidi0 && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Git commit SHA for version tracking (passed at build time)
