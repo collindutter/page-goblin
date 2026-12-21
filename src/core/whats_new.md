@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+
+## 0.39.12 (December 20, 2026)
 ### Speed
 - On a slow connection, icons show and taps work sooner, because they no longer wait on outside servers.
 ### Stickers
@@ -56,17 +58,11 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Books
 - My Ratings is now a tidy list grouped by year, one line per book with your rating, club and date, so you see far more at once.
 - Reading History is now part of the Books tab: one list of your club's books with when you read them and "You 3.5 · Club 3.2" ratings. Tap a book to open it, or switch to covers.
+- A book's page now always starts with the book, its ratings and your private note. Meetings, the polls it was in and recommendations sit below under More.
 ### Profiles
 - Other members' profiles are shorter: a smaller photo, clubs in common on one line, and a "Show all" button only when you've read lots of books together.
-### Clubs
-- Recent Activity is shorter: a club's Overview shows the latest 3, and when one person does the same thing several times in a row it shows as one line, like "Sam rated Dune and 2 more". See all still has everything.
-- A brand-new club now opens with one welcome card: admins get buttons to set the first book, start a poll and invite members, and members get a note that a book is on the way.
-- People now show by their real name across the site, like "Led by Joshua Walker". If someone hasn't added a name, you'll still see their username.
-### Books
-- A book's page now always starts with the book, its ratings and your private note. Meetings, the polls it was in and recommendations sit below under More.
 ### Home
 - The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
-
 ### Menu and settings
 - Your book clubs now sit at the top of the menu, the menu's button to change their order says Reorder, and Home uses a small up-down arrows button for it.
 - Account settings use one short row of links; Third-Party Accounts and MCP Clients are under More.
