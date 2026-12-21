@@ -56,7 +56,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Maximum number of recent activities to display
-MAX_RECENT_ACTIVITIES = 5
+# Recent Activity on a club's Overview is a short preview; See all has the full feed
+MAX_RECENT_ACTIVITIES = 3
 
 # Longest note a member can add when suggesting a book for a poll
 SUGGESTION_NOTE_MAX_LENGTH = 280
