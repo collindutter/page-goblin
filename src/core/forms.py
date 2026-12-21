@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 from core import widgets
 from core.models import (
     BYLAWS_MAX_LENGTH,
+    LOOK_ALIKE_WORDS_ERROR,
     SUGGESTION_NOTE_MAX_LENGTH,
     BookClub,
     BookClubConfiguration,
@@ -1711,6 +1712,8 @@ class RatingScalePreferenceForm(forms.Form):
             self.add_error("words", "Each word needs at least one letter, number or symbol you can see.")
         elif len({CustomRatingScaleVersion.comparable(w) for w in words}) != len(words):
             self.add_error("words", "Each word can only be used once.")
+        elif CustomRatingScaleVersion.has_look_alikes(words):
+            self.add_error("words", LOOK_ALIKE_WORDS_ERROR)
         return cleaned
 
     def words_worst_first(self) -> list[str]:
