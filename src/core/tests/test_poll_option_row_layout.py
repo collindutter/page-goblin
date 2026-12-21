@@ -8,6 +8,7 @@ from core.models import BookClubPollOption
 
 @pytest.mark.django_db
 def test_row_with_a_note_keeps_its_buttons_beside_the_title(client, user, book_club, book_club_config, poll, book):
+    """A long note no longer pushes Edit onto its own line, and the buttons sit level with the title."""
     book_club_config.allow_suggestion_notes = True
     book_club_config.save()
     BookClubPollOption.objects.create(
