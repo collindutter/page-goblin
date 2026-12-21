@@ -120,12 +120,13 @@
                     </p>
                 </div>
                 {# Results Table #}
+                {# On a phone the suggester moves under the title and the table drops its wide minimum, so the votes fit on the first look #}
                 <div class="overflow-x-auto @container">
-                    <table class="pg-table pg-table-zebra">
+                    <table class="pg-table pg-table-zebra max-sm:min-w-0">
                         <thead>
                             <tr>
                                 <th>Book</th>
-                                <th class="text-center">Suggested By</th>
+                                <th class="text-center max-sm:hidden">Suggested By</th>
                                 {% if poll.voting_type == "ranked_choice" %}
                                     <th class="text-center">Final</th>
                                 {% else %}
@@ -145,10 +146,15 @@
                                             <div>
                                                 <div class="font-semibold">{{ stat.option.book.title }}</div>
                                                 {% if stat.option.book.author %}<div class="text-sm text-muted">by {{ stat.option.book.author }}</div>{% endif %}
+                                                {% if stat.option.added_by_user %}
+                                                    <div class="text-sm text-muted sm:hidden">
+                                                        Suggested by <c-user-link :user="stat.option.added_by_user" from_page="books" :club_id="book_club.id" />
+                                                    </div>
+                                                {% endif %}
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="text-center">
+                                    <td class="text-center max-sm:hidden">
                                         {% if stat.option.added_by_user %}
                                             <c-user-link :user="stat.option.added_by_user" from_page="books" :club_id="book_club.id" />
                                         {% else %}
