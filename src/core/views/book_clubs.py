@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from actstream import action
 from django.contrib import messages
@@ -66,10 +66,12 @@ from core.models import (
 from core.services.club_activity import club_actions
 from core.services.wrapped import (
     can_open_wrapped,
+    club_wrapped_today,
     default_wrapped_year,
     is_wrapped_season,
     is_wrapped_visible,
     wrapped_closes_on,
+    wrapped_has_closed,
 )
 from core.services.wrapped_share import CARD_KINDS, render_card
 from core.utils import process_profile_image
@@ -112,9 +114,12 @@ def _build_full_page_context(
     context = book_club.get_detail_context(request, membership)
     context["members_count"] = len(context["members"])
 
-    # PageGoblin Wrapped banner: December and January, once the club finished a book that year
-    wrapped_year = default_wrapped_year()
-    show_wrapped = is_wrapped_visible(request.user) and is_wrapped_season() and book_club.has_wrapped(wrapped_year)
+    # PageGoblin Wrapped banner: December and January in the club's time zone, once the club finished a book that year
+    show_wrapped, wrapped_year = False, 0
+    if is_wrapped_visible(request.user):
+        club_today = club_wrapped_today(book_club)
+        wrapped_year = default_wrapped_year(club_today)
+        show_wrapped = is_wrapped_season(club_today) and book_club.has_wrapped(wrapped_year)
     context["wrapped_year"] = wrapped_year if show_wrapped else None
     context["wrapped_closes_on"] = wrapped_closes_on(wrapped_year) if show_wrapped else None
 
@@ -313,10 +318,29 @@ def book_club_stats_view(request: HttpRequest, book_club_id: UUID) -> TemplateRe
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Send members to this season's recap: last year in January, this year otherwise."""
-    year = default_wrapped_year()
-    if not can_open_wrapped(request.user, year):
-        raise Http404
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    today = club_wrapped_today(book_club)
+    year = default_wrapped_year(today)
+    if not can_open_wrapped(request.user, year, today):
+        return _wrapped_closed_response(request, book_club, year, today)
     return redirect("book_club_wrapped", book_club_id=book_club_id, year=year)
+
+
+def _wrapped_closed_response(request: HttpRequest, book_club: BookClub, year: int, today: date) -> TemplateResponse:
+    """A friendly "Wrapped is closed" page for a recap that has closed, else a 404 (#796).
+
+    ``today`` is the club's date, so the page agrees with the club's banner (#743).
+    """
+    if year < WRAPPED_FIRST_YEAR or not wrapped_has_closed(request.user, year, today):
+        raise Http404
+    open_year = default_wrapped_year(today)
+    context = {
+        "book_club": book_club,
+        "year": year,
+        # In season, an old link: this season's recap is open, so say so rather than "see you in December"
+        "open_year": open_year if is_wrapped_season(today) and book_club.has_wrapped(open_year) else None,
+    }
+    return TemplateResponse(request, "core/book_club_wrapped_closed.html", context)
 
 
 @require_GET
@@ -324,10 +348,11 @@ def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) ->
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) -> TemplateResponse:
     """Render PageGoblin Wrapped: the club's year in review as tap-through slides (#288)."""
-    if not can_open_wrapped(request.user, year):
-        raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+    today = club_wrapped_today(book_club)
+    if not can_open_wrapped(request.user, year, today):
+        return _wrapped_closed_response(request, book_club, year, today)
+    if not WRAPPED_FIRST_YEAR <= year <= today.year:
         raise Http404
     wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
     WrappedView.objects.record_view(book_club, request.user, year)  # type: ignore[arg-type]
@@ -339,10 +364,9 @@ def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) 
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_shares_view(request: HttpRequest, book_club_id: UUID, year: int) -> HttpResponse:
     """Count a tap on a Wrapped Share button, so the club can see who shared their year (#799)."""
-    if not can_open_wrapped(request.user, year):
-        raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+    today = club_wrapped_today(book_club)
+    if not can_open_wrapped(request.user, year, today) or not WRAPPED_FIRST_YEAR <= year <= today.year:
         raise Http404
     WrappedView.objects.record_share(book_club, request.user, year)  # type: ignore[arg-type]
     return HttpResponse(status=204)
@@ -353,10 +377,11 @@ def book_club_wrapped_shares_view(request: HttpRequest, book_club_id: UUID, year
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_share_view(request: HttpRequest, book_club_id: UUID, year: int, kind: str) -> HttpResponse:
     """Draw a shareable Wrapped picture (PNG, story-sized) for the club or for the viewer (#557)."""
-    if not can_open_wrapped(request.user, year) or kind not in CARD_KINDS:
-        raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+    today = club_wrapped_today(book_club)
+    if kind not in CARD_KINDS or not can_open_wrapped(request.user, year, today):
+        raise Http404
+    if not WRAPPED_FIRST_YEAR <= year <= today.year:
         raise Http404
     wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
     if not wrapped.has_data or (kind == "you" and wrapped.you is None):

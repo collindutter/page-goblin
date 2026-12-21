@@ -8,7 +8,8 @@ same on every phone and needs nothing from the browser. Two cards:
 - ``you``: the viewer's own year in the club (reader persona, books, pages, average, favorite).
 
 The pictures leave out other members' names: they're made to be posted outside the club.
-Text in any language draws with the app's fonts plus per-character fallbacks (see FAMILY_FILES).
+Text in any language draws with the app's fonts plus per-character fallbacks (see FAMILY_FILES
+and SCRIPT_FILES); right-to-left names and titles line up on the right.
 """
 
 from __future__ import annotations
@@ -66,6 +67,26 @@ FAMILY_FILES = {
     "fraunces": ("fraunces-latin.woff2", "fraunces-latin-ext.woff2", "noto-serif-fallback.woff2"),
     "dm-sans": ("dm-sans-latin.woff2", "dm-sans-latin-ext.woff2", "noto-sans-fallback.woff2"),
 }
+# Scripts the Latin-based faces don't have, in bold Noto Sans for both faces: Arabic (also Persian
+# and Urdu), Hebrew, the main Indic scripts and Thai. Google Fonts' per-script subsets, about
+# 320 KB together. Right-to-left and Indic text needs Pillow's raqm layout (HarfBuzz, bundled
+# with Pillow, plus FriBiDi: libfribidi0 in the Docker image).
+SCRIPT_FILES = tuple(
+    f"noto-sans-{script}-bold.woff2"
+    for script in (
+        "arabic",
+        "hebrew",
+        "devanagari",
+        "bengali",
+        "gurmukhi",
+        "gujarati",
+        "tamil",
+        "telugu",
+        "kannada",
+        "malayalam",
+        "thai",
+    )
+)
 EMOJI_FILE = "noto-emoji-bold.woff2"
 # Chinese, Japanese and Korean fonts are too big to ship in the repo; the Docker image installs
 # Noto Sans CJK (see Dockerfile). The others cover local machines.
@@ -150,6 +171,22 @@ def font_has_char(path: str, char: str) -> bool:
     return _glyph_pixels(path, char) != _missing_glyph(path)
 
 
+def _is_script_file(path: str) -> bool:
+    """Whether a font file is one of the SCRIPT_FILES (Arabic, Hebrew, Indic, Thai)."""
+    return Path(path).name in SCRIPT_FILES
+
+
+def is_rtl(text: str) -> bool:
+    """Whether text reads right to left: its first letter is Arabic, Hebrew or another such script."""
+    for char in text:
+        direction = unicodedata.bidirectional(char)
+        if direction in {"R", "AL"}:
+            return True
+        if direction == "L":
+            return False
+    return False
+
+
 def _is_joiner(char: str) -> bool:
     code = ord(char)
     return char in JOINERS or code in SKIN_TONES or code in EMOJI_TAGS or unicodedata.category(char) in {"Mn", "Me"}
@@ -190,10 +227,14 @@ class FontStack:
         return None
 
     def runs(self, text: str) -> list[tuple[str, ImageFont.FreeTypeFont]]:
-        """Split text into (text, font) runs, dropping characters no font has."""
+        """Split text into (text, font) runs, dropping characters no font has.
+
+        A space after Arabic, Hebrew, Indic or Thai letters stays in their run, so a name of
+        several words is laid out as one phrase (in the right order for right-to-left text).
+        """
         runs: list[list] = []
         for char in unicodedata.normalize("NFC", text):
-            if runs and _is_joiner(char):
+            if runs and (_is_joiner(char) or (char.isspace() and _is_script_file(runs[-1][1]))):
                 runs[-1][0] += char
                 continue
             path = self._path_for(char)
@@ -210,10 +251,17 @@ class FontStack:
         return sum(font.getlength(chunk) for chunk, font in self.runs(text))
 
     def draw(self, draw: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, fill: tuple[int, int, int]) -> None:
-        """Draw text with its top-left at xy, every run sitting on the main font's baseline."""
+        """Draw text with its top-left at xy, every run sitting on the main font's baseline.
+
+        Right-to-left text (see ``is_rtl``) puts its runs from right to left, so a Latin word in
+        an Arabic name lands where a reader expects it. Each run lays out its own letters.
+        """
         x, y = xy
         baseline = y + self.getmetrics()[0]
-        for chunk, font in self.runs(text):
+        runs = self.runs(text)
+        if is_rtl(text):
+            runs.reverse()
+        for chunk, font in runs:
             draw.text((x, baseline), chunk, font=font, fill=fill, anchor="ls")
             x += font.getlength(chunk)
 
@@ -221,7 +269,7 @@ class FontStack:
 @lru_cache(maxsize=64)
 def _font(family: str, size: int, weight: int) -> FontStack:
     """One of the app's faces at a size and weight, with its fallbacks."""
-    paths = [str(font_dir() / name) for name in FAMILY_FILES[family]]
+    paths = [str(font_dir() / name) for name in FAMILY_FILES[family] + SCRIPT_FILES]
     cjk = cjk_font_path()
     if cjk is not None:
         paths.append(cjk)
@@ -338,6 +386,9 @@ class Card:
                 for char in line:
                     font.draw(self.draw, (x, self.y), char, fill)
                     x += font.getlength(char) + tracking
+            elif is_rtl(line):
+                # Right-to-left lines start at the right edge, as a reader of that script expects
+                font.draw(self.draw, (MARGIN + CONTENT_WIDTH - font.getlength(line), self.y), line, fill)
             else:
                 font.draw(self.draw, (MARGIN, self.y), line, fill)
             self.y += line_height

@@ -27,9 +27,14 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Voting
 - Poll pages are calmer: who can suggest and how many books you've added now show as plain lines, and if you can't suggest a book, the page tells you the real reason, like a book you still need to rate.
 ### Wrapped
+- Wrapped share pictures now show names and book titles in Arabic, Hebrew, Hindi, Bengali, Thai and other Indian scripts, instead of leaving a blank.
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
+- Opening a Wrapped link after it closes now shows a friendly note and a way back to your club, not "page not found".
+- Wrapped now opens and closes at the same moment for everyone in a club, going by the club's time zone.
 ### Notifications
 - Fixed notifications sometimes showing up twice on the same phone.
+### Home
+- The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights

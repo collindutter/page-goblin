@@ -1,4 +1,6 @@
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic, hebrew, devanagari,
+bengali, tamil, telugu, gujarati, gurmukhi, kannada, malayalam and thai)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
