@@ -1767,6 +1767,9 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
     book_club = get_object_or_404(BookClub, id=book_club_id)
     membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
     can_manage = membership.is_admin  # Role-based check to avoid superuser bypass
+    # Plain members have nothing to change here: send them to the club's rules on the Overview tab
+    if request.method == "GET" and not can_manage and not membership.is_manager:
+        return redirect(reverse("book_club_detail", args=[book_club.id]) + "#how-this-club-works")
 
     # Only admins can modify settings
     if request.method == "POST" and not can_manage:

@@ -449,11 +449,12 @@ class TestBookClubConfigView:
         assert response.status_code == HTTPStatus.OK
 
     def test_get_non_admin(self, client, other_user, book_club, other_membership):
-        """Test non-admin can view config page with limited functionality."""
+        """Plain members are sent to the club's rules on the Overview tab instead."""
         client.force_login(other_user)
         url = reverse("book_club_config", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code == HTTPStatus.OK
+        assert response.status_code == HTTPStatus.FOUND
+        assert response.url == reverse("book_club_detail", args=[book_club.id]) + "#how-this-club-works"
 
     def test_post_admin(self, client, user, book_club):
         """Test admin can submit config form."""

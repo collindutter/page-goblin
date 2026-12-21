@@ -102,8 +102,9 @@ def test_invalid_settings_keep_errors_without_success(client, user, book_club):
     assert book_club.name == "Test Book Club"
 
 
-def test_member_settings_remain_readonly(client, other_user, book_club, other_membership):
+def test_member_settings_remain_readonly(client, user, other_user, book_club, other_membership):
     """The feedback change does not widen settings modification permission."""
+    other_membership.make_manager(changed_by_user=user)
     client.force_login(other_user)
     url = reverse("book_club_config", args=[book_club.id])
     assert SettingsFormParser(client.get(url).content.decode()).forms == {}

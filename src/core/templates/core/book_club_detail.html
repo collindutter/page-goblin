@@ -12,9 +12,11 @@
                     <p class="text-sm text-muted">{{ members_count }} member{{ members_count|pluralize }}</p>
                 </div>
             </div>
-            <a href="{% url 'book_club_config' book_club.id %}" class="pg-btn pg-btn-ghost pg-btn-sm" aria-label="Club settings">
-                <i class="fa-solid fa-gear" aria-hidden="true"></i> Settings
-            </a>
+            {% if can_open_club_settings %}
+                <a href="{% url 'book_club_config' book_club.id %}" class="pg-btn pg-btn-ghost pg-btn-sm" aria-label="Club settings">
+                    <i class="fa-solid fa-gear" aria-hidden="true"></i> Settings
+                </a>
+            {% endif %}
         </header>
         <div data-signals="{activeTab: ['overview', 'books', 'meetings', 'members'].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'overview'}"
              data-on:hashchange__window="if (['overview', 'books', 'meetings', 'members'].includes(window.location.hash.slice(1))) $activeTab = window.location.hash.slice(1); else if (!window.location.hash) $activeTab = 'overview'"

@@ -27,9 +27,9 @@ def test_organize_exposes_only_permitted_actions(client, user, other_user, book_
     links = {item.get("href") for item in elements.select("a")}
     assert (reverse("poll_create", args=[book_club.id]) in links) == (role != "member")
     assert (reverse("meeting_create", args=[book_club.id]) in links) == (role != "member")
-    # Settings lives in the club header for every role.
+    # Settings lives in the club header for admins and managers; the Admin tab no longer repeats it.
     assert "Club Settings</a>" not in html
-    assert reverse("book_club_config", args=[book_club.id]) in links
+    assert (reverse("book_club_config", args=[book_club.id]) in links) == (role != "member")
     assert ("rotation_reset_modal" in html) is False
 
 

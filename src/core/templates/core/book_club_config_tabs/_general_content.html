@@ -123,76 +123,7 @@
             </div>
         </div>
     {% else %}
-        {# Read-only display for non-admins #}
-        {# Book Club Name - Read Only #}
-        <div class="flex flex-col gap-3">
-            <div>
-                <h2 class="heading-section">Book Club Settings</h2>
-                <p class="text-sm opacity-70">General settings for this book club.</p>
-            </div>
-            <div class="pg-form-control">
-                <label class="pg-label">
-                    <span class="font-semibold pg-label-text">Club Name</span>
-                </label>
-                <p class="text-base">{{ book_club.name }}</p>
-            </div>
-        </div>
-        {# Book Club Picture - Read Only #}
-        <div class="flex flex-col gap-3">
-            <div>
-                <h2 class="heading-section">Book Club Picture</h2>
-                <p class="text-sm opacity-70">The book club's profile picture.</p>
-            </div>
-            {% if book_club.club_picture %}
-                <div class="pg-avatar">
-                    <div class="w-24 rounded-full">
-                        <img src="{{ book_club.club_picture.url }}"
-                             alt="{{ book_club.name }} picture"
-                             width="96"
-                             height="96" />
-                    </div>
-                </div>
-            {% else %}
-                <p class="text-base">No picture set</p>
-            {% endif %}
-        </div>
-        {# Bylaws - Read Only #}
-        <div class="flex flex-col gap-3">
-            <div>
-                <h2 class="heading-section">Bylaws</h2>
-                <p class="text-sm opacity-70">The club's rules, written by its admins.</p>
-            </div>
-            {% if book_club.bylaws %}
-                <div id="club-bylaws-readonly" class="break-words pg-markdown">{{ book_club.bylaws_html }}</div>
-            {% else %}
-                <p class="text-base">No bylaws set</p>
-            {% endif %}
-        </div>
-        {# Danger Zone - Leave Book Club (non-admins only) #}
-        <div class="flex flex-col gap-3">
-            <div>
-                <h2 class="heading-section text-error">Danger Zone</h2>
-                <p class="text-sm opacity-70">Irreversible actions for this book club.</p>
-            </div>
-            <div class="pg-alert pg-alert-error">
-                <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
-                <div class="flex flex-col gap-2 w-full">
-                    <div>
-                        <p class="font-semibold">Leave Book Club</p>
-                        <p class="text-sm">
-                            Once you leave, you'll lose access to all book club content. You can only rejoin if you have the join code or are invited by an admin.
-                        </p>
-                    </div>
-                    <div class="flex justify-end">
-                        <button type="button"
-                                class="pg-btn pg-btn-outline pg-btn-sm"
-                                data-on:click="if (confirm('Are you sure you want to leave {{ book_club.name|escapejs }}? This action cannot be undone.')) { @delete('{% url 'leave_book_club' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
-                            <i class="fa-solid fa-right-from-bracket fa-sm"></i>
-                            Leave Book Club
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+        {# Managers: the same rules card members see on the Overview tab #}
+        {% include "core/partials/club_rules_card.html" with rules_config=config show_bylaws_nudge=False %}
     {% endif %}
 </div>

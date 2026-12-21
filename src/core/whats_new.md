@@ -56,6 +56,8 @@ empty Unreleased section, so you never write version numbers by hand.
 - The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 ### Books
 - Reading History is now part of the Books tab: one list of your club's books with when you read them and "You 3.5 · Club 3.2" ratings. Tap a book to open it, or switch to covers.
+### Clubs
+- The bottom of a club's Overview now spells out how the club works: who can vote, who adds books, the rating scale and the bylaws. Leave club moved to the bottom of Members.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights
