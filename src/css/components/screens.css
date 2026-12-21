@@ -44,8 +44,8 @@
 
   .pg-library-screen { gap: 1rem; }
   .pg-library-screen > :is(.pg-screen-section-heading, .pg-section-row):not(:first-child) { margin-top: 1rem; }
-  .pg-settings-screen, .pg-admin-screen { max-width: 44rem; }
-  :is(.pg-settings-screen, .pg-admin-screen) :is(.heading-section, .heading-subsection, .heading-card, .pg-card-title) {
+  .pg-settings-screen { max-width: 44rem; }
+  .pg-settings-screen :is(.heading-section, .heading-subsection, .heading-card, .pg-card-title) {
     font-family: var(--font-sans); font-size: 1.125rem; font-weight: 600; letter-spacing: -.015em;
   }
 
