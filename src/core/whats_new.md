@@ -27,6 +27,10 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Notifications
 - Fixed notifications sometimes showing up twice on the same phone.
 
+### Menu and settings
+- Your book clubs now sit at the top of the menu, and the button to change their order says Reorder.
+- Account settings use one short row of links; Third-Party Accounts and MCP Clients are under More.
+
 ## 0.39.8 (December 20, 2026)
 ### Highlights
 - [fa-gift] PageGoblin Wrapped: Your club's year in books, from the favorite pick to the toughest critic, with pictures to share. Open until January 20.

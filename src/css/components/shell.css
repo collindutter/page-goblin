@@ -15,10 +15,11 @@
   .pg-sidebar-navigation { display: flex; flex-direction: column; gap: 1.6rem; flex: 1; }
   .pg-sidebar-group { display: flex; flex-direction: column; gap: .2rem; }
   .pg-sidebar-heading { color: var(--pg-secondary); padding: 0 .7rem .6rem; font-size: .67rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
-  .pg-sidebar-clubs { border-top: 1px solid var(--color-base-300); padding-top: 1.3rem; }
+  .pg-sidebar-clubs + .pg-sidebar-group { border-top: 1px solid var(--color-base-300); padding-top: 1.3rem; }
   .pg-sidebar-group-title { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
   .pg-sidebar-group-title .pg-sidebar-heading { min-width: 0; padding-bottom: 0; }
-  .pg-sidebar-manage { min-width: 44px; min-height: 44px; display: grid; place-items: center; color: var(--color-primary); }
+  .pg-sidebar-manage { flex: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: 0 .7rem; color: var(--color-primary); font-size: .8rem; font-weight: 600; text-decoration: none; }
+  .pg-sidebar-manage:hover { text-decoration: underline; }
   .pg-nav-link { min-height: 44px; display: flex; align-items: center; gap: .8rem; width: 100%; border-radius: 8px; padding: .55rem .7rem; text-align: left; color: var(--color-base-content); font-size: .9rem; font-weight: 500; text-decoration: none; transition: background .15s ease, color .15s ease; }
   .pg-nav-link > i { flex: none; width: 1.45rem; color: var(--color-primary); text-align: center; }
   .pg-nav-link:hover, .pg-nav-link[aria-current="page"] { background: var(--color-base-300); color: var(--color-primary); }
