@@ -1,8 +1,10 @@
 {# Share a story-sized picture of this recap (#557). The picture loads when its slide comes up, so a tap opens the share sheet at once. #}
 {# The share sheet opens first, inside the tap; then the tap is counted for the wrapped_views command (#799). #}
+{# wrapped-share.js also sends the tap and how it ended (shared, closed, downloaded) to PostHog. #}
 <button type="button"
         class="pg-wr-button pg-wr-button-share"
         data-share-url="{% url 'book_club_wrapped_share' book_club.id wrapped.year kind %}"
+        data-share-card="{{ kind }}"
         data-share-name="pagegoblin-wrapped-{{ wrapped.year }}-{{ kind }}.png"
         data-effect="if ($slide >= {{ index }} - 1 && $slide <= {{ index }}) window.pgWrappedPrefetch?.(el.dataset.shareUrl)"
         data-on:click="window.pgWrappedShare?.(el); @post('{% url 'book_club_wrapped_shares' book_club.id wrapped.year %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})">
