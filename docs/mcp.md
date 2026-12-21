@@ -11,7 +11,7 @@ If you used the static token setup, remove the `Authorization` header from the `
 
 ## Permissions
 
-`club:read` lets a client inspect the club, polls and meetings. `club:write` lets it act on your behalf, including voting, suggesting books and scheduling meetings. Neither scope grants a club role. Page Goblin checks membership, ownership and role permissions when a tool runs. A write does not trigger another consent screen. To withdraw access, open [Connected MCP clients](https://pagegoblin.club/accounts/mcp-clients/) in Page Goblin and choose **Revoke access**. This disconnects that client from all of your clubs without affecting other members.
+`club:read` lets a client inspect the club, polls and meetings. `club:write` lets it act on your behalf, including voting, suggesting books, scheduling meetings and, for club admins, changing the club's name, bylaws and settings. Neither scope grants a club role. Page Goblin checks membership, ownership and role permissions when a tool runs. A write does not trigger another consent screen. To withdraw access, open [Connected MCP clients](https://pagegoblin.club/accounts/mcp-clients/) in Page Goblin and choose **Revoke access**. This disconnects that client from all of your clubs without affecting other members.
 
 Mutation tools take a fresh `request_key` per intended change. Retrying with the same key and arguments returns the original result. Scheduling requires an IANA time zone and offset-aware instants.
 

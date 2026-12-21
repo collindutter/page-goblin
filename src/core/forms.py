@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 from core import widgets
 from core.models import (
     BYLAWS_MAX_LENGTH,
+    LOOK_ALIKE_WORDS_ERROR,
     SUGGESTION_NOTE_MAX_LENGTH,
     BookClub,
     BookClubConfiguration,
@@ -1711,6 +1712,8 @@ class RatingScalePreferenceForm(forms.Form):
             self.add_error("words", "Each word needs at least one letter, number or symbol you can see.")
         elif len({CustomRatingScaleVersion.comparable(w) for w in words}) != len(words):
             self.add_error("words", "Each word can only be used once.")
+        elif CustomRatingScaleVersion.has_look_alikes(words):
+            self.add_error("words", LOOK_ALIKE_WORDS_ERROR)
         return cleaned
 
     def words_worst_first(self) -> list[str]:
@@ -2151,13 +2154,19 @@ class NotificationPreferencesForm(forms.ModelForm):
         """Meta options."""
 
         model = User
-        fields: ClassVar = ["notify_sticker_awarded", "notify_meeting_rsvp"]
-        labels: ClassVar = {"notify_sticker_awarded": "Stickers", "notify_meeting_rsvp": "Meeting RSVPs"}
+        fields: ClassVar = ["notify_sticker_awarded", "notify_meeting_rsvp", "notify_rate_place"]
+        labels: ClassVar = {
+            "notify_sticker_awarded": "Stickers",
+            "notify_meeting_rsvp": "Meeting RSVPs",
+            "notify_rate_place": "Rate the place",
+        }
         help_texts: ClassVar = {
             "notify_sticker_awarded": "Tell me when I earn a sticker in one of my clubs.",
             "notify_meeting_rsvp": "Tell me when someone says they're going, might go or can't go to a meeting I lead.",
+            "notify_rate_place": "Remind me the morning after a meeting to rate the place we met.",
         }
         widgets: ClassVar = {
             "notify_sticker_awarded": forms.CheckboxInput(attrs={"class": "pg-toggle"}),
             "notify_meeting_rsvp": forms.CheckboxInput(attrs={"class": "pg-toggle"}),
+            "notify_rate_place": forms.CheckboxInput(attrs={"class": "pg-toggle"}),
         }

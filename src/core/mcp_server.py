@@ -12,7 +12,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from starlette.requests import Request
 
-from core import meeting_commands, poll_commands, recommendation_commands
+from core import club_settings_commands, meeting_commands, poll_commands, recommendation_commands
 from core.management_actions import ChangeRequest
 from core.mcp_oauth import SCOPES
 from core.models import BookClub, BookClubPoll, BookRecommendation, ManagementAction, Meeting, User
@@ -90,7 +90,7 @@ def create_server() -> MCPServer:
 
     @server.tool(annotations=read)
     async def get_club_context(ctx: Context) -> dict[str, object]:
-        """Read the authorized club's management context for the current member, including its bylaws."""
+        """Read the authorized club's management context for the current member, including its bylaws and settings."""
         return await _call(ctx, READ_SCOPE, lambda actor, club: club.get_management_context(actor))
 
     @server.tool(annotations=read)
@@ -154,6 +154,16 @@ def create_server() -> MCPServer:
         """Recommend a book to readers of a club book, or remove a recommendation (yours, or any as a club admin)."""
         return await _execute(ctx, "recommendation", command, request_key)
 
+    @server.tool(annotations=write)
+    async def manage_club_settings(
+        ctx: Context, command: club_settings_commands.ClubSettingsCommand, request_key: str
+    ) -> dict[str, object]:
+        """Change the club's name, bylaws or settings (club admins only). Only the fields given change.
+
+        Bylaws replace the whole text (Markdown); read them with get_club_context first to edit part of them.
+        """
+        return await _execute(ctx, "settings", command, request_key)
+
     return server
 
 
@@ -162,7 +172,8 @@ async def _execute(
     kind: ActionKind,
     command: poll_commands.PollCommand
     | meeting_commands.MeetingCommand
-    | recommendation_commands.RecommendationCommand,
+    | recommendation_commands.RecommendationCommand
+    | club_settings_commands.ClubSettingsCommand,
     request_key: str,
 ) -> dict[str, object]:
     return await _call(
