@@ -1,0 +1,36 @@
+{% comment %}
+Welcome card for a club with no books yet (issue #661). Admins get the next steps as buttons;
+members get a short note. Bylaws, if set, show in their own section below.
+{% endcomment %}
+<c-vars available_books=None can_set_current_book=False can_manage_polls=False can_manage_members=False />
+<section class="shadow-sm pg-card pg-card-border bg-base-100" aria-labelledby="club-welcome-heading" data-club-welcome>
+    <div class="flex flex-col gap-3 pg-card-body">
+        <h2 id="club-welcome-heading" class="heading-subsection">Welcome to {{ book_club.name }}</h2>
+        {% if can_set_current_book or can_manage_polls or can_manage_members %}
+            <p class="text-sm opacity-80">Your club doesn't have a book yet. Here's how to get it going:</p>
+            <div class="flex flex-wrap gap-2">
+                {% if can_set_current_book %}
+                    <a href="{% if available_books %}{% url 'book_club_config' book_club.id %}#current-book{% else %}{% url 'book_add' book_club.id %}{% endif %}"
+                       class="pg-btn pg-btn-primary pg-btn-sm">
+                        <i class="fa-solid fa-book fa-sm" aria-hidden="true"></i> Set the first book
+                    </a>
+                {% endif %}
+                {% if can_manage_polls %}
+                    <a href="{% url 'poll_create' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">
+                        <i class="fa-solid fa-square-poll-vertical fa-sm" aria-hidden="true"></i> Start a poll
+                    </a>
+                {% endif %}
+                {% if can_manage_members %}
+                    <a href="{% url 'book_club_detail' book_club.id %}#members" class="pg-btn pg-btn-outline pg-btn-sm">
+                        <i class="fa-solid fa-user-plus fa-sm" aria-hidden="true"></i> Invite members
+                    </a>
+                {% endif %}
+            </div>
+            {% if can_manage_members %}
+                <p class="text-sm opacity-70">Friends can join with the code <strong class="font-mono" data-testid="welcome-join-code">{{ book_club.shortcode }}</strong>.</p>
+            {% endif %}
+        {% else %}
+            <p>The admins haven't picked a book yet. You'll see it here as soon as they do.</p>
+        {% endif %}
+    </div>
+</section>
