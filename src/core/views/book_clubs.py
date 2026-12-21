@@ -10,17 +10,18 @@ from urllib.parse import urlsplit
 import posthog
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from uuid import UUID
 
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from actstream import action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import F, Q
-from django.http import Http404, HttpResponse, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseForbidden, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -66,10 +67,12 @@ from core.models import (
 from core.services.club_activity import club_actions
 from core.services.wrapped import (
     can_open_wrapped,
+    club_wrapped_today,
     default_wrapped_year,
     is_wrapped_season,
     is_wrapped_visible,
     wrapped_closes_on,
+    wrapped_has_closed,
 )
 from core.services.wrapped_share import CARD_KINDS, render_card
 from core.utils import process_profile_image
@@ -85,7 +88,8 @@ WRAPPED_FIRST_YEAR = 2000
 # Format: key -> (back_text_template, url_name, needs_book_club_id, url_fragment)
 # {club_name} in back_text_template is replaced with the book club name
 BOOK_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
-    "history": ("Reading History", "book_club_books_list", True, ""),
+    # Reading History is now part of the Books tab; old ?from=history links go back there
+    "history": ("{club_name}", "book_club_detail", True, "#books"),
     "meetings": ("{club_name}", "book_club_detail", True, "#meetings"),
     "meeting-history": ("Meeting History", "meeting_list", True, ""),
     "ranking": ("My Ranking", "user_ranking", True, ""),
@@ -103,6 +107,33 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
 
 
+def _shelf_rows(
+    books: Iterable[Book], reading_history: list[dict], user: User, current_book_id: UUID | None
+) -> list[dict]:
+    """Rows for the Books tab list: each book with when the club read it and its ratings.
+
+    Ratings show only for books the club has finished, so the current book's ratings stay hidden.
+    "You" shows the member's rating as they entered it, without the club's "/5" or "/10".
+
+    Returns:
+        One dict per book with ``book``, ``read_on``, ``you``, ``you_historical`` and ``club``.
+    """
+    history_by_book = {entry["book"].id: entry for entry in reading_history}
+    rows = []
+    for book in books:
+        row: dict = {"book": book, "read_on": None, "you": None, "you_historical": False, "club": None}
+        entry = history_by_book.get(book.id)
+        if entry is not None and book.id != current_book_id:
+            row["read_on"] = entry["closed_at"]
+            mine = next((r for r in entry["ratings"] if r["user"].id == user.id), None)
+            if mine is not None:
+                row["you"] = str(mine["own_rating_display"]).removesuffix(f"/{entry['max_rating_value']}")
+                row["you_historical"] = bool(mine["is_historical"])
+            row["club"] = entry["average_rating"]
+        rows.append(row)
+    return rows
+
+
 def _build_full_page_context(
     request: HttpRequest,
     book_club: BookClub,
@@ -112,9 +143,12 @@ def _build_full_page_context(
     context = book_club.get_detail_context(request, membership)
     context["members_count"] = len(context["members"])
 
-    # PageGoblin Wrapped banner: December and January, once the club finished a book that year
-    wrapped_year = default_wrapped_year()
-    show_wrapped = is_wrapped_visible(request.user) and is_wrapped_season() and book_club.has_wrapped(wrapped_year)
+    # PageGoblin Wrapped banner: December and January in the club's time zone, once the club finished a book that year
+    show_wrapped, wrapped_year = False, 0
+    if is_wrapped_visible(request.user):
+        club_today = club_wrapped_today(book_club)
+        wrapped_year = default_wrapped_year(club_today)
+        show_wrapped = is_wrapped_season(club_today) and book_club.has_wrapped(wrapped_year)
     context["wrapped_year"] = wrapped_year if show_wrapped else None
     context["wrapped_closes_on"] = wrapped_closes_on(wrapped_year) if show_wrapped else None
 
@@ -126,8 +160,12 @@ def _build_full_page_context(
     context["add_member_form"] = AddMemberForm() if context.get("can_manage_members") else None
     context["status_choices"] = BookClubMembership.Status
 
-    # Books tab context
+    # Books tab context: one list of the club's books, with read dates and ratings from its history
     context["all_books"] = book_club.get_shelf_books()
+    context["shelf_rows"] = _shelf_rows(
+        context["all_books"], context["reading_history"], membership.user, book_club.current_book_id
+    )
+    context["has_historical_ratings"] = any(row["you_historical"] for row in context["shelf_rows"])
     context["noted_book_ids"] = BookNote.objects.book_ids_with_notes(book_club, request.user)
 
     # Meetings tab context
@@ -313,10 +351,29 @@ def book_club_stats_view(request: HttpRequest, book_club_id: UUID) -> TemplateRe
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Send members to this season's recap: last year in January, this year otherwise."""
-    year = default_wrapped_year()
-    if not can_open_wrapped(request.user, year):
-        raise Http404
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    today = club_wrapped_today(book_club)
+    year = default_wrapped_year(today)
+    if not can_open_wrapped(request.user, year, today):
+        return _wrapped_closed_response(request, book_club, year, today)
     return redirect("book_club_wrapped", book_club_id=book_club_id, year=year)
+
+
+def _wrapped_closed_response(request: HttpRequest, book_club: BookClub, year: int, today: date) -> TemplateResponse:
+    """A friendly "Wrapped is closed" page for a recap that has closed, else a 404 (#796).
+
+    ``today`` is the club's date, so the page agrees with the club's banner (#743).
+    """
+    if year < WRAPPED_FIRST_YEAR or not wrapped_has_closed(request.user, year, today):
+        raise Http404
+    open_year = default_wrapped_year(today)
+    context = {
+        "book_club": book_club,
+        "year": year,
+        # In season, an old link: this season's recap is open, so say so rather than "see you in December"
+        "open_year": open_year if is_wrapped_season(today) and book_club.has_wrapped(open_year) else None,
+    }
+    return TemplateResponse(request, "core/book_club_wrapped_closed.html", context)
 
 
 @require_GET
@@ -324,10 +381,11 @@ def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) ->
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) -> TemplateResponse:
     """Render PageGoblin Wrapped: the club's year in review as tap-through slides (#288)."""
-    if not can_open_wrapped(request.user, year):
-        raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+    today = club_wrapped_today(book_club)
+    if not can_open_wrapped(request.user, year, today):
+        return _wrapped_closed_response(request, book_club, year, today)
+    if not WRAPPED_FIRST_YEAR <= year <= today.year:
         raise Http404
     wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
     WrappedView.objects.record_view(book_club, request.user, year)  # type: ignore[arg-type]
@@ -339,10 +397,9 @@ def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) 
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_shares_view(request: HttpRequest, book_club_id: UUID, year: int) -> HttpResponse:
     """Count a tap on a Wrapped Share button, so the club can see who shared their year (#799)."""
-    if not can_open_wrapped(request.user, year):
-        raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+    today = club_wrapped_today(book_club)
+    if not can_open_wrapped(request.user, year, today) or not WRAPPED_FIRST_YEAR <= year <= today.year:
         raise Http404
     WrappedView.objects.record_share(book_club, request.user, year)  # type: ignore[arg-type]
     return HttpResponse(status=204)
@@ -353,10 +410,11 @@ def book_club_wrapped_shares_view(request: HttpRequest, book_club_id: UUID, year
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_share_view(request: HttpRequest, book_club_id: UUID, year: int, kind: str) -> HttpResponse:
     """Draw a shareable Wrapped picture (PNG, story-sized) for the club or for the viewer (#557)."""
-    if not can_open_wrapped(request.user, year) or kind not in CARD_KINDS:
-        raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+    today = club_wrapped_today(book_club)
+    if kind not in CARD_KINDS or not can_open_wrapped(request.user, year, today):
+        raise Http404
+    if not WRAPPED_FIRST_YEAR <= year <= today.year:
         raise Http404
     wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
     if not wrapped.has_data or (kind == "you" and wrapped.you is None):
@@ -947,45 +1005,10 @@ def current_book_progress_view(request: HttpRequest, book_club_id: UUID) -> Temp
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
-    """Render the full books list page for a book club.
-
-    Shows all books that have been read with member ratings and meeting details.
-    Only accessible to members of the book club.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
-    membership = get_object_or_404(
-        BookClubMembership,
-        user__username=username,
-        book_club=book_club,
-    )
-
-    # Get reading history with ratings
-    reading_history = book_club.get_reading_history()
-
-    # Add user's rating for each book
-    # No spoiler protection needed: all books in reading history are non-current
-    for entry in reading_history:
-        # Find user's rating record (if exists)
-        user_rating_obj = next((r for r in entry["ratings"] if r["user"].id == request.user.id), None)
-        # Extract the rating value (may be None for "didn't read")
-        entry["user_rating"] = user_rating_obj["rating"] if user_rating_obj else None
-        # Extract rating display with correct scale
-        entry["user_rating_display"] = user_rating_obj["own_rating_display"] if user_rating_obj else None
-        entry["user_rating_is_historical"] = bool(user_rating_obj and user_rating_obj["is_historical"])
-
-    return TemplateResponse(
-        request,
-        "core/book_club_books_list.html",
-        {
-            "book_club": book_club,
-            "is_admin": membership.is_admin,
-            "reading_history": reading_history,
-            "noted_book_ids": BookNote.objects.book_ids_with_notes(book_club, request.user),
-            "has_historical_ratings": any(entry["user_rating_is_historical"] for entry in reading_history),
-        },
-    )
+def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> HttpResponseRedirect:
+    """Send the old Reading History page to the club's Books tab, which now lists the same books."""
+    get_object_or_404(BookClubMembership, user=request.user, book_club_id=book_club_id)
+    return redirect(reverse("book_club_detail", args=[book_club_id]) + "#books")
 
 
 def _recommendations_for(book_club: BookClub, book: Book, user: User) -> list[BookRecommendation]:

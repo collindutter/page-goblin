@@ -15,7 +15,7 @@ import math
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -91,9 +91,20 @@ def is_wrapped_visible(user: object) -> bool:
     return feature_visible(settings.WRAPPED_ENABLED, user)
 
 
-def wrapped_today() -> date:
-    """Today in the site's time zone, for deciding which recap is open (tests pin it)."""
-    return timezone.localdate()
+def wrapped_today(book_club: BookClub | None = None) -> date:
+    """Today, for deciding which recap is open and whether it's Wrapped season (tests pin it).
+
+    With a club, today in the club's time zone (``club_time_zone``), so the season and the
+    default year flip at the same moment for every member, whatever their own time zone.
+    """
+    if book_club is None:
+        return timezone.localdate()
+    return timezone.localdate(timezone=club_time_zone(book_club))
+
+
+def club_wrapped_today(book_club: BookClub) -> date:
+    """Today in ``book_club``'s time zone, for its banner, default year and recap pages."""
+    return wrapped_today(book_club)
 
 
 def default_wrapped_year(today: date | None = None) -> int:
@@ -128,19 +139,37 @@ def can_open_wrapped(user: object, year: int, today: date | None = None) -> bool
     return is_wrapped_visible(user) and is_wrapped_season(today) and year == default_wrapped_year(today)
 
 
+def wrapped_has_closed(user: object, year: int, today: date | None = None) -> bool:
+    """Return True when ``user`` can't open the recap of ``year`` only because it has closed.
+
+    That's a past or current year's recap outside its season, while Wrapped is on for them.
+    Members who open an old or shared link then get a friendly "closed" page, not a 404.
+    """
+    today = today or wrapped_today()
+    return is_wrapped_visible(user) and year <= today.year and not can_open_wrapped(user, year, today)
+
+
 def clubs_with_wrapped_ready(user: object, clubs: list, today: date | None = None) -> list:
     """The clubs in ``clubs`` whose recap ``user`` can open right now (for the home screen).
 
-    Empty outside the season, while the flag hides Wrapped from this user, or when no club
-    finished a book that year.
+    Each club's season goes by its own time zone. Empty outside the season, while the flag
+    hides Wrapped from this user, or when no club finished a book that year.
     """
-    today = today or wrapped_today()
-    if not is_wrapped_season(today):
+    if not is_wrapped_visible(user):
         return []
-    year = default_wrapped_year(today)
-    if not can_open_wrapped(user, year, today):
-        return []
-    return [club for club in clubs if club.has_wrapped(year)]
+    if today is None:
+        # Clubs' time zones put their dates within a day of ours, so skip the per-club look
+        # when Wrapped is closed a day either side of today.
+        rough = wrapped_today()
+        if not any(is_wrapped_season(rough + timedelta(days=shift)) for shift in (-1, 0, 1)):
+            return []
+    ready = []
+    for club in clubs:
+        club_today = today or club_wrapped_today(club)
+        year = default_wrapped_year(club_today)
+        if can_open_wrapped(user, year, club_today) and club.has_wrapped(year):
+            ready.append(club)
+    return ready
 
 
 @dataclass(frozen=True)
