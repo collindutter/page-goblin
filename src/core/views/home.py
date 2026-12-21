@@ -439,23 +439,34 @@ _PUBLIC_PROFILE_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
 
 
 def _sticker_shelf(profile_user: User, visible_club_ids: set[UUID] | None) -> list[dict[str, object]]:
-    """Build the sticker shelf for a public profile.
+    """Build the sticker shelf for a public profile: one tile per kind of sticker, newest first.
 
-    The profile page is public, so a sticker only names its club and book when the
-    viewer can see that club: the profile owner (``visible_club_ids`` is None) or a
-    member of a club they share. Everyone else sees the sticker and when it was earned.
+    A sticker earned more than once (First to Rate, or a streak in several clubs) shows as one
+    tile with a count and when it was last earned, so a long-time member's shelf stays short.
+
+    The profile page is public, so a tile only names a club and book when the viewer can see
+    that club: the profile owner (``visible_club_ids`` is None) or a member of a club they share.
+    Everyone else sees the sticker, the count and when it was earned.
     """
     stickers = UserSticker.objects.filter(user=profile_user).select_related("book", "book_club")
 
+    groups: dict[str, list[UserSticker]] = {}
+    for sticker in stickers:  # newest first, so each group's first sticker is its latest
+        groups.setdefault(sticker.sticker, []).append(sticker)
+
     shelf = []
-    for sticker in stickers:
-        show_details = visible_club_ids is None or sticker.book_club_id in visible_club_ids
+    for group in groups.values():
+        latest = group[0]
+        club_ids = {sticker.book_club_id for sticker in group}
+        show_club = len(club_ids) == 1 and (visible_club_ids is None or latest.book_club_id in visible_club_ids)
+        show_book = len(group) == 1 and show_club and latest.book is not None
         shelf.append(
             {
-                "definition": sticker.definition,
-                "awarded_at": sticker.awarded_at,
-                "book_club_name": sticker.book_club.name if show_details else None,
-                "book_title": sticker.book.title if show_details and sticker.book else None,
+                "definition": latest.definition,
+                "awarded_at": latest.awarded_at,
+                "count": len(group),
+                "book_club_name": latest.book_club.name if show_club else None,
+                "book_title": latest.book.title if show_book and latest.book else None,
             }
         )
     return shelf
