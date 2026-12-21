@@ -28,7 +28,7 @@ empty Unreleased section, so you never write version numbers by hand.
 - Fixed notifications sometimes showing up twice on the same phone.
 
 ### Menu and settings
-- Your book clubs now sit at the top of the menu, and the button to change their order says Reorder.
+- Your book clubs now sit at the top of the menu, the menu's button to change their order says Reorder, and Home uses a small up-down arrows button for it.
 - Account settings use one short row of links; Third-Party Accounts and MCP Clients are under More.
 
 ## 0.39.8 (December 20, 2026)

@@ -30,8 +30,8 @@ def test_menu_lists_clubs_before_dashboard_and_extras_last(client, user, book_cl
 
 
 @pytest.mark.django_db
-def test_reorder_controls_say_reorder_not_gear(client, user, book_club):
-    """The Home and menu control for club order is labeled Reorder with an up-down icon."""
+def test_reorder_controls_use_up_down_arrows_not_gear(client, user, book_club):
+    """The menu says Reorder; Home keeps a small icon-only button with the same label and a tooltip."""
     BookClub.objects.create_with_admin(name="Second Club", admin_user=user)
     client.force_login(user)
     html = client.get(reverse("index")).content.decode()
@@ -39,9 +39,19 @@ def test_reorder_controls_say_reorder_not_gear(client, user, book_club):
     assert len(links) >= 2  # menu (desktop and phone) plus Home
     for link in links:
         assert 'aria-label="Reorder your book clubs"' in link
-        assert "Reorder" in re.sub(r"<[^>]+>", "", link)
         assert "fa-arrows-up-down" in link
         assert "fa-gear" not in link
+
+    menu_links = [link for link in links if "pg-sidebar-manage" in link]
+    assert menu_links
+    for link in menu_links:
+        assert "Reorder" in re.sub(r"<[^>]+>", "", link)
+
+    heading = html.index('id="clubs-heading"')
+    header = html[heading : html.index("</header>", heading)]
+    home_link = next(link for link in links if link in header)
+    assert 'title="Reorder your book clubs"' in home_link
+    assert re.sub(r"<[^>]+>", "", home_link).strip() == ""
 
 
 @pytest.mark.django_db
