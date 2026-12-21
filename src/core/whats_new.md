@@ -68,7 +68,7 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Books
 - A book's page now always starts with the book, its ratings and your private note. Meetings, the polls it was in and recommendations sit below under More.
 ### Books
-- The half-star tip goes away after your first rating, and the current book only asks you to rate it once you've started reading.
+- The half-star tip goes away after your first rating, and on the current book card the stars now come first, above the reading progress slider.
 ### Home
 - The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 ### Menu and settings

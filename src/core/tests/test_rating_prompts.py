@@ -1,6 +1,7 @@
 """Rating help shows only while it helps: the half-star tip and "Your turn: rate it" (issue #664)."""
 
 import pytest
+from django.conf import settings
 from django.urls import reverse
 
 from core.models import BookClubRating
@@ -40,24 +41,28 @@ class TestHalfStarTip:
 
 @pytest.mark.django_db
 class TestRateItPrompt:
-    """The current book card asks for a rating only once the member has started reading."""
+    """Members rate from the stars and rarely use the slider, so the ask doesn't wait on progress (Ethan, Dec 20)."""
 
     def _prompt_tag(self, html: str) -> str:
-        # The tag sits on one line; its data-show expression holds a ">" so don't split on that
         return html.split('class="pg-rate-prompt"', 1)[1].split("\n", 1)[0]
 
-    def test_hidden_at_not_started(self, client, user, reading_club):
-        """At 0% ("Not started") the prompt starts hidden and waits for progress."""
-        client.force_login(user)
-        tag = self._prompt_tag(_overview(client, reading_club))
-        assert 'style="display: none"' in tag
-        assert "$progress > 0" in tag
-
-    def test_shown_once_reading(self, client, user, reading_club, book):
-        """With some progress saved, the prompt shows."""
-        BookClubRating.objects.create_or_update_progress(
-            book=book, book_club=reading_club, user=user, progress_value=30
-        )
+    def test_shown_at_not_started(self, client, user, reading_club):
+        """At 0% ("Not started") the prompt already shows."""
         client.force_login(user)
         tag = self._prompt_tag(_overview(client, reading_club))
         assert "display: none" not in tag
+        assert "$progress" not in tag
+
+    def test_gone_once_rated(self, client, user, reading_club, book):
+        """After rating the current book, the prompt is gone."""
+        BookClubRating.objects.create(book_club=reading_club, book=book, rated_by_user=user, rating=4)
+        client.force_login(user)
+        assert 'class="pg-rate-prompt"' not in _overview(client, reading_club)
+
+    def test_stars_come_before_the_slider(self, client, user, reading_club):
+        """The stars lead the card; the progress slider sits below them."""
+        client.force_login(user)
+        html = _overview(client, reading_club)
+        assert html.index('id="reading-status"') < html.index('id="reading-progress"')
+        css = (settings.BASE_DIR / "css" / "components" / "club-cycle.css").read_text()
+        assert "#reading-progress { order: -1" not in css
