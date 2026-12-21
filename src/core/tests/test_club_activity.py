@@ -53,14 +53,61 @@ class TestMergedMemberFeed:
         assert line.others_count == 2
 
     def test_different_books_stay_separate_lines(self, user, book_club, book, second_book):
-        """Rating two books is two lines, newest first."""
+        """Two members rating two different books is two lines, newest first."""
+        ana = _member(book_club, "ana")
         Action.objects.all().delete()
         _log(user, "rated", book_club, book)
-        _log(user, "rated", book_club, second_book)
+        _log(ana, "rated", book_club, second_book)
 
         lines = recent_member_activity(book_club, 5)
 
         assert [line.target for line in lines] == [second_book, book]
+
+    def test_one_members_run_merges_into_one_line(self, user, book_club, book, second_book):
+        """One member doing the same thing to several books in a row is one line, "and 1 more" (issue #660)."""
+        Action.objects.all().delete()
+        _log(user, "set current book", book_club, book)
+        _log(user, "set current book", book_club, second_book)
+
+        lines = recent_member_activity(book_club, 5)
+
+        assert len(lines) == 1
+        assert lines[0].target == second_book
+        assert lines[0].more_targets == 1
+
+    def test_run_is_broken_by_someone_else(self, user, book_club, book, second_book):
+        """A run only merges while nobody else's moment comes between."""
+        ana = _member(book_club, "ana")
+        Action.objects.all().delete()
+        _log(user, "set current book", book_club, book)
+        _log(ana, "joined via link", book_club)
+        _log(user, "set current book", book_club, second_book)
+
+        lines = recent_member_activity(book_club, 5)
+
+        assert [line.verb for line in lines] == ["set current book", "joined via link", "set current book"]
+
+    def test_overview_shows_three_lines(self, client, user, book_club, book, second_book):
+        """The Overview is a short preview: three lines, with See all for the rest (issue #660)."""
+        ana, ben, cy, di = (_member(book_club, name) for name in ["ana", "ben", "cy", "di"])
+        Action.objects.all().delete()
+        _log(ana, "rated", book_club, book)
+        _log(ben, "set current book", book_club, second_book)
+        _log(cy, "joined via link", book_club)
+        _log(di, "recommended", book_club, book)
+        _log(user, "created book poll", book_club)
+        client.force_login(user)
+        overview = _overview(client, book_club)
+        assert overview.count('class="pg-activity-item"') == 3
+
+    def test_overview_says_and_more_for_a_run(self, client, user, book_club, book, second_book):
+        """A merged run reads "<member> set current book <book> and 1 more"."""
+        Action.objects.all().delete()
+        _log(user, "set current book", book_club, book)
+        _log(user, "set current book", book_club, second_book)
+        client.force_login(user)
+        overview = _overview(client, book_club)
+        assert "and 1 more" in overview
 
     def test_admin_record_is_left_out(self, user, book_club, book, other_user, other_membership):
         """Role changes, canceled polls and rating edits stay out of the member feed."""

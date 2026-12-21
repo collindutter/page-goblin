@@ -282,11 +282,12 @@ class TestBookClubBooksListView:
         assert "/accounts/login/" in response.url
 
     def test_get_member(self, client, user, book_club):
-        """Test member can view books list."""
+        """The old books list address sends members to the Books tab, which now holds reading history."""
         client.force_login(user)
         url = reverse("book_club_books_list", kwargs={"book_club_id": book_club.id})
         response = client.get(url)
-        assert response.status_code == HTTPStatus.OK
+        assert response.status_code == HTTPStatus.FOUND
+        assert response.url == reverse("book_club_detail", args=[book_club.id]) + "#books"
 
     def test_get_non_member(self, client, other_user, book_club):
         """Test non-member gets 404 Not Found."""
