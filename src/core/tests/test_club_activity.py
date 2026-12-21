@@ -102,6 +102,7 @@ class TestMergedMemberFeed:
         _log(cy, "joined via link", book_club)
         _log(di, "recommended", book_club, book)
         _log(user, "created book poll", book_club)
+        _give_club_a_book(book_club, book)
         client.force_login(user)
         overview = _overview(client, book_club)
         assert overview.count('class="pg-activity-item"') == 3
@@ -111,6 +112,7 @@ class TestMergedMemberFeed:
         Action.objects.all().delete()
         _log(user, "set current book", book_club, book)
         _log(user, "set current book", book_club, second_book)
+        _give_club_a_book(book_club, book)
         client.force_login(user)
         overview = _overview(client, book_club)
         assert "and 1 more" in overview
