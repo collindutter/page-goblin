@@ -42,7 +42,12 @@ from core.models import (
     UserSticker,
 )
 from core.notifications.subscriptions import remove_push_subscription, save_push_subscription
-from core.services.wrapped import clubs_with_wrapped_ready, default_wrapped_year, wrapped_closes_on
+from core.services.wrapped import (
+    club_wrapped_today,
+    clubs_with_wrapped_ready,
+    default_wrapped_year,
+    wrapped_closes_on,
+)
 from core.utils import process_profile_image, send_feedback_email
 from core.views.navigation import resolve_profile_back_navigation
 
@@ -268,7 +273,7 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
 
     # PageGoblin Wrapped: a button for each club whose recap is ready, while Wrapped is open
     wrapped_clubs = clubs_with_wrapped_ready(request.user, user_clubs_with_actions)
-    wrapped_year = default_wrapped_year()
+    wrapped_year = default_wrapped_year(club_wrapped_today(wrapped_clubs[0]) if wrapped_clubs else None)
 
     context = {
         "wrapped_clubs": wrapped_clubs,
