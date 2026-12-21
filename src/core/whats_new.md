@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Wrapped
+- Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
 ### Notifications
 - Fixed notifications sometimes showing up twice on the same phone.
 
