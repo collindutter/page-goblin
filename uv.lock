@@ -1748,7 +1748,7 @@ wheels = [
 
 [[package]]
 name = "page-goblin"
-version = "0.39.13"
+version = "0.39.14"
 source = { virtual = "." }
 dependencies = [
     { name = "apscheduler" },
