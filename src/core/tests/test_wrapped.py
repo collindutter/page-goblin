@@ -610,7 +610,7 @@ class TestWrappedViews:
         assert response.url == reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": 2026})
 
     def test_members_lose_it_after_it_closes(self, client, settings, book_club, user, book_club_config):
-        """After January 20 a member's recap page and pictures 404; staff can still open it."""
+        """After January 20 a member gets the "closed" page, not the recap; staff can still open it."""
         settings.WRAPPED_ENABLED = True
         _finish(book_club, _book("Finished"), user)
         client.force_login(user)
@@ -618,13 +618,44 @@ class TestWrappedViews:
         current = reverse("book_club_wrapped_current", kwargs={"book_club_id": book_club.id})
 
         with patch("core.services.wrapped.wrapped_today", return_value=date(2027, 1, 20)):
-            assert client.get(url).status_code == HTTPStatus.OK
+            assert "pg-wrapped-track" in client.get(url).content.decode()
         with patch("core.services.wrapped.wrapped_today", return_value=date(2027, 1, 21)):
-            assert client.get(url).status_code == HTTPStatus.NOT_FOUND
-            assert client.get(current).status_code == HTTPStatus.NOT_FOUND
+            for page in (url, current):
+                response = client.get(page)
+                assert response.status_code == HTTPStatus.OK
+                assert response.templates[0].name == "core/book_club_wrapped_closed.html"
+                assert "See you in December" in response.content.decode()
             user.is_staff = True
             user.save()
-            assert client.get(url).status_code == HTTPStatus.OK
+            assert client.get(url).templates[0].name == "core/book_club_wrapped.html"
+
+    def test_old_link_in_season_points_to_this_years_recap(self, client, book_club, user, book_club_config):
+        """An old year's link in December says this year's recap is open, with a way back to the club."""
+        _finish(book_club, _book("Finished"), user)
+        client.force_login(user)
+
+        with patch("core.services.wrapped.wrapped_today", return_value=date(YEAR, 12, 10)):
+            response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR - 1}))
+
+        content = response.content.decode()
+        assert response.status_code == HTTPStatus.OK
+        assert f"The {YEAR - 1} recap is closed" in content
+        assert f"Your club's {YEAR} recap is open now" in content
+        assert reverse("book_club_detail", kwargs={"book_club_id": book_club.id}) in content
+
+    def test_closed_pictures_and_hidden_wrapped_still_404(self, client, settings, book_club, user, book_club_config):
+        """Share pictures of a closed recap, and Wrapped while its flag is off, stay a plain 404."""
+        _finish(book_club, _book("Finished"), user)
+        client.force_login(user)
+        url = reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+        picture = reverse(
+            "book_club_wrapped_share", kwargs={"book_club_id": book_club.id, "year": YEAR, "kind": "club"}
+        )
+
+        with patch("core.services.wrapped.wrapped_today", return_value=date(2027, 2, 1)):
+            assert client.get(picture).status_code == HTTPStatus.NOT_FOUND
+            settings.WRAPPED_ENABLED = False
+            assert client.get(url).status_code == HTTPStatus.NOT_FOUND
 
     def test_banner_says_when_it_closes(self, client, book_club, user, book_club_config):
         """The club banner says how long the recap stays open."""
