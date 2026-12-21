@@ -7,7 +7,8 @@
 </div>
 {% endif %}
 <li class="pg-list-row" id="option-{{ option.id }}">
-    <div class="pg-list-col-grow">
+    {# basis-0 keeps a long note from pushing the buttons onto their own line #}
+    <div class="pg-list-col-grow basis-0">
         <div class="flex-1">
             {# Display mode - default view #}
             <div id="option-display-{{ option.id }}"
@@ -48,8 +49,8 @@
             </div>
         </div>
     </div>
-    {# Edit and Delete buttons - show on right side of list row #}
-    <div class="flex gap-2">
+    {# Edit and Delete buttons - show on right side of list row, level with the title when a note makes the row tall #}
+    <div class="flex shrink-0 gap-2{% if config.allow_suggestion_notes and option.note %} self-start{% endif %}">
         {% if not is_closed %}
             <button type="button"
                     class="pg-btn pg-btn-xs pg-btn-outline"
