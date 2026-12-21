@@ -199,19 +199,19 @@ def _build_full_page_context(
     return context
 
 
-def _handle_current_book_update(
+def _apply_current_book_update(
     request: HttpRequest,
     book_club: BookClub,
     membership: BookClubMembership,
-) -> TemplateResponse:
-    """Handle PATCH request to update or clear current book."""
-    username = str(request.user)
+) -> None:
+    """Set or clear the club's current book from a Datastar PATCH body, reporting the outcome as messages.
 
+    Shared by the club page and club Settings, which both render their own response afterwards.
+    """
     # Require set_current_book permission (role-based check to avoid superuser bypass)
     if not (membership.is_admin or membership.is_manager):
         messages.error(request, "You don't have permission to change the current book.")
-        context = _build_full_page_context(request, book_club, membership)
-        return TemplateResponse(request, "core/book_club_detail.html", context)
+        return
 
     # Parse JSON body (Datastar sends signals as JSON)
     try:
@@ -219,33 +219,29 @@ def _handle_current_book_update(
         book_id = str(data.get("current_book", "")).strip()
     except json.JSONDecodeError, UnicodeDecodeError:
         messages.error(request, "Invalid request data.")
-        context = _build_full_page_context(request, book_club, membership)
-        return TemplateResponse(request, "core/book_club_detail.html", context)
+        return
 
     # Clear current book if empty/null
     if not book_id or book_id.lower() == "null":
         if not book_club.current_book:
             messages.info(request, "No current book is set.")
-        else:
-            try:
-                _, previous_book = book_club.clear_current_book(cleared_by_user=request.user)  # type: ignore[arg-type]
-                if previous_book:
-                    messages.success(request, f"Cleared current book (was '{previous_book.title}')")
-            except PermissionError:
-                messages.error(request, "You must be an admin to clear the current book.")
-
-        context = _build_full_page_context(request, book_club, membership)
-        return TemplateResponse(request, "core/book_club_detail.html", context)
+            return
+        try:
+            _, previous_book = book_club.clear_current_book(cleared_by_user=request.user)  # type: ignore[arg-type]
+            if previous_book:
+                messages.success(request, f"Cleared current book (was '{previous_book.title}')")
+        except PermissionError:
+            messages.error(request, "You must be an admin to clear the current book.")
+        return
 
     # Set specified book as current
-    logger.info("Setting current book to ID %s for book club %s by user %s", book_id, book_club.id, username)
+    logger.info("Setting current book to ID %s for book club %s by user %s", book_id, book_club.id, request.user)
     book = get_object_or_404(Book, id=book_id)
 
     # Check if already set to this book
     if book_club.current_book and book_club.current_book.id == book.id:
         messages.info(request, f"'{book.title}' is already the current book.")
-        context = _build_full_page_context(request, book_club, membership)
-        return TemplateResponse(request, "core/book_club_detail.html", context)
+        return
 
     try:
         book_club.set_current_book(book=book, set_by_user=request.user, poll=None)  # type: ignore[arg-type]
@@ -253,8 +249,36 @@ def _handle_current_book_update(
     except PermissionError:
         messages.error(request, "You don't have permission to change the current book.")
 
+
+def _handle_current_book_update(
+    request: HttpRequest,
+    book_club: BookClub,
+    membership: BookClubMembership,
+) -> TemplateResponse:
+    """Handle PATCH request to update or clear current book from the club page."""
+    _apply_current_book_update(request, book_club, membership)
     context = _build_full_page_context(request, book_club, membership)
     return TemplateResponse(request, "core/book_club_detail.html", context)
+
+
+def _current_book_settings_context(book_club: BookClub, membership: BookClubMembership) -> dict:
+    """Context for the Current book and Rotation section at the top of club Settings (admins and managers)."""
+    can_set_current_book = membership.is_admin or membership.is_manager
+    if not can_set_current_book:
+        return {"can_set_current_book": False}
+    config = book_club.get_configuration()
+    active_rotation = book_club.get_active_rotation() if config and config.rotation_enabled else None
+    members = list(BookClubMembership.objects.for_book_club(book_club))
+    return {
+        "can_set_current_book": True,
+        "is_admin": membership.is_admin,
+        "available_books": book_club.get_all_books().order_by("title"),
+        "current_book": book_club.current_book,
+        "book_pending_rating_closure": book_club.get_book_pending_rating_closure(),
+        "active_rotation": active_rotation,
+        "in_rotation_count": _add_rotation_status_to_members(members, active_rotation),
+        "members_count": len(members),
+    }
 
 
 @require_http_methods(["GET", "POST", "PATCH"])
@@ -265,7 +289,7 @@ def book_club_detail_view(
 ) -> HttpResponse | HttpResponseForbidden | TemplateResponse:
     """Render the unified book club detail page with all tabs or handle tab actions.
 
-    GET: Shows all tabs (overview, members, books, meetings, admin) in a single page.
+    GET: Shows all tabs (overview, books, meetings, members) in a single page.
          Client-side Datastar handles tab visibility based on URL hash.
     POST: Add new member (admin only) - returns updated members tab content.
     PATCH: Updates the current_book field (requires admin permission).
@@ -1728,7 +1752,7 @@ def _handle_config_post(
     return response or (metadata_form, picture_form, voting_polls_form, preferences_form, bylaws_form)
 
 
-@require_http_methods(["GET", "POST"])
+@require_http_methods(["GET", "POST", "PATCH"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse | HttpResponse:
@@ -1736,6 +1760,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
 
     GET: Display the configuration forms with current settings.
     POST: Update the metadata, picture, or configuration with new settings.
+    PATCH: Set or clear the current book (admins and managers).
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
@@ -1750,6 +1775,11 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
 
     if not config:
         config = BookClubConfiguration.objects.create(book_club=book_club)
+
+    if request.method == "PATCH":
+        if not (membership.is_admin or membership.is_manager):
+            return HttpResponseForbidden("You don't have permission to change the current book.")
+        _apply_current_book_update(request, book_club, membership)
 
     if request.method == "POST":
         result = _handle_config_post(request, book_club, config)
@@ -1779,6 +1809,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
             "voting_polls_form": voting_polls_form,
             "preferences_form": preferences_form,
             "config": config,
+            **_current_book_settings_context(book_club, membership),
             # Keep settings feedback in the task, rather than an expiring toast.
             "settings_messages": list(messages.get_messages(request)),
             "messages": [],
@@ -1819,7 +1850,7 @@ def rotation_reset_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
     """Reset the book club rotation.
 
     Ends the current rotation and starts a new one with all members in-rotation.
-    Requires admin permission. Redirects back to book club detail page.
+    Requires admin permission. Redirects back to club Settings, where the reset lives.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
@@ -1829,7 +1860,7 @@ def rotation_reset_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
     except (ValueError, PermissionError) as e:
         messages.error(request, str(e))
 
-    return redirect("book_club_detail", book_club_id=book_club_id)
+    return redirect("book_club_config", book_club_id=book_club_id)
 
 
 @require_http_methods(["PATCH"])
@@ -2121,27 +2152,3 @@ def activity_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResp
     if request.headers.get("datastar-request"):
         return TemplateResponse(request, "core/_activity_list_partial.html", context)
     return TemplateResponse(request, "core/book_club_activity_list.html", context)
-
-
-@require_GET
-@login_required
-@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_admin_view(request: HttpRequest, book_club_id: UUID) -> HttpResponseForbidden | TemplateResponse:
-    """Render the Admin tab of the book club detail page.
-
-    Admin-only tab for managing current book selection and rotation management.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
-    membership = get_object_or_404(
-        BookClubMembership,
-        user__username=username,
-        book_club=book_club,
-    )
-
-    # Admin tab is only for actual admins
-    if not membership.is_admin:
-        return HttpResponseForbidden("Admin permission required")
-
-    context = _build_full_page_context(request, book_club, membership)
-    return TemplateResponse(request, "core/book_club_detail.html", context)

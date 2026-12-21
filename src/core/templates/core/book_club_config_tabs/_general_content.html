@@ -1,5 +1,6 @@
 {# General Settings Tab - Book Club Name and Picture #}
 <div class="pg-section-stack">
+    {% if can_set_current_book %}{% include "core/book_club_config_tabs/_club_content.html" %}{% endif %}
     {% if can_manage %}
         {# Book Club Settings #}
         <div class="flex flex-col gap-3">

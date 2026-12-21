@@ -37,7 +37,8 @@ empty Unreleased section, so you never write version numbers by hand.
 - A closed poll's results now fit on your phone, with who suggested each book under its title.
 - A suggestion with a note keeps its Edit button next to the title instead of dropping below the note.
 - Changing a poll's open and close times now confirms them in plain dates, like "Jan 6, 2027 1:45 AM".
-- A poll that an admin closes early now shows the day it really closed.
+### Clubs
+- The Admin tab is gone: picking the current book and resetting the rotation now live at the top of your club's Settings.
 ### Wrapped
 - Wrapped share pictures now show names and book titles in Arabic, Hebrew, Hindi, Bengali, Thai and other Indian scripts, instead of leaving a blank.
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
