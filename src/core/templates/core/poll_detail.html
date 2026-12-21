@@ -100,8 +100,8 @@
                             {% else %}
                                 <button type="button"
                                         class="pg-btn pg-btn-secondary"
-                                        data-on:click="if (confirm('Promote {{ winner.added_by_user.username }} to Manager?')) { @patch('{% url 'make_manager' book_club.id suggester_membership.id %}?next={% url 'poll_detail' book_club.id poll.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
-                                    Promote {{ winner.added_by_user.username }} to Manager
+                                        data-on:click="if (confirm('Promote {{ winner.added_by_user.display_name|escapejs }} to Manager?')) { @patch('{% url 'make_manager' book_club.id suggester_membership.id %}?next={% url 'poll_detail' book_club.id poll.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
+                                    Promote {{ winner.added_by_user.display_name }} to Manager
                                 </button>
                             {% endif %}
                         {% endif %}

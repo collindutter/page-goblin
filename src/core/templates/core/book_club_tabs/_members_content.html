@@ -25,7 +25,7 @@
                     {% if can_manage_members and member.user.username != user.username %}
                         <details class="pg-dropdown pg-dropdown-end">
                             <summary class="pg-btn pg-btn-outline pg-btn-sm pg-btn-square"
-                                     aria-label="Actions for {{ member.user.username }}"
+                                     aria-label="Actions for {{ member.user.display_name }}"
                                      data-on:click="document.querySelectorAll('details.pg-dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
                                 <i class="fa-solid fa-ellipsis fa-lg"></i>
                             </summary>
@@ -124,7 +124,7 @@
                                 <li>
                                     <button type="button"
                                             class="w-full text-left text-error"
-                                            data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); if (confirm('Are you sure you want to remove {{ member.user.username|escapejs }} from {{ book_club.name|escapejs }}? This action cannot be undone.')) { @delete('{% url 'remove_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
+                                            data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); if (confirm('Are you sure you want to remove {{ member.user.display_name|escapejs }} from {{ book_club.name|escapejs }}? This action cannot be undone.')) { @delete('{% url 'remove_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
                                         Remove from Book Club
                                     </button>
                                 </li>
@@ -134,7 +134,7 @@
                         {# Admin viewing their own row - show self-management options #}
                         <details class="pg-dropdown pg-dropdown-end">
                             <summary class="pg-btn pg-btn-outline pg-btn-sm pg-btn-square"
-                                     aria-label="Actions for {{ member.user.username }}"
+                                     aria-label="Actions for {{ member.user.display_name }}"
                                      data-on:click="document.querySelectorAll('details.pg-dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
                                 <i class="fa-solid fa-ellipsis fa-lg"></i>
                             </summary>

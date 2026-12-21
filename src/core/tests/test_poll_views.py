@@ -722,8 +722,8 @@ class TestManualSuggesterSelectionScreen:
         assert "Tick the member who will suggest books." in html
         rows = html.split('type="checkbox"')[1:]
         assert len(rows) == 2
-        picked = next(r for r in rows if f">{user.username}<" in r).split("data-on:change")[0]
-        unpicked = next(r for r in rows if f">{other_user.username}<" in r).split("data-on:change")[0]
+        picked = next(r for r in rows if f">{user.display_name}<" in r).split("data-on:change")[0]
+        unpicked = next(r for r in rows if f">{other_user.display_name}<" in r).split("data-on:change")[0]
         assert "checked" in picked
         assert "disabled" not in picked
         assert "disabled" in unpicked
@@ -765,7 +765,7 @@ class TestManualSuggesterSelectionScreen:
 
         content = response.content.decode()
         assert "members: ," not in content
-        assert f'"username": "{other_user.username}"' in content
+        assert f'"username": "{other_user.display_name}"' in content
         assert "(1 of 2 selected)" in content
 
     @staticmethod
@@ -864,8 +864,8 @@ class TestWheelDrawUntick:
         assert response.status_code == HTTPStatus.OK
         assert "1 of 2 in the draw." in html
         assert " checked" not in self._checkbox_for(html, other_user)
-        assert f'"username": "{other_user.username}"' not in content
-        assert f'"username": "{user.username}"' in content
+        assert f'"username": "{other_user.display_name}"' not in content
+        assert f'"username": "{user.display_name}"' in content
         assert client.session[f"poll_{pick_x_poll.id}_excluded_from_draw"] == [str(other_user.id)]
 
     def test_tick_again_puts_member_back(self, client, user, other_user, book_club, pick_x_poll):

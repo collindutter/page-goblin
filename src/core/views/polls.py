@@ -413,7 +413,7 @@ def _create_selection_success_message(
     if len(selected) == 0:
         return "No members selected. Members can be selected later if needed."
 
-    member_list = ", ".join(u.username for u in selected)
+    member_list = ", ".join(u.display_name for u in selected)
     suggestions_per = math.ceil(num_requested / len(selected)) if has_shortage else 1
 
     if suggestions_per > 1:
@@ -563,9 +563,9 @@ def _eligible_members_json(eligible_members: list[User]) -> str:
         eligible_members: List of eligible users.
 
     Returns:
-        JSON list of {"id", "username"} objects.
+        JSON list of {"id", "username"} objects; "username" holds the name to show (real name, else username).
     """
-    return json.dumps([{"id": str(m.id), "username": m.username} for m in eligible_members])
+    return json.dumps([{"id": str(m.id), "username": m.display_name} for m in eligible_members])
 
 
 def _update_suggester_selection(
