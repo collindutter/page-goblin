@@ -171,9 +171,9 @@
   /* --- Type ----------------------------------------------------------------- */
   .pg-wr-kicker { margin: 0; font-size: .8rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--wr-soft); }
   .pg-wr-headline { margin: 0; font: 700 clamp(1.3rem, min(7.5vw, 5.2svh), 2.4rem)/1.1 var(--font-serif); overflow-wrap: anywhere; }
-  /* Book titles as headlines: long ones get smaller, and any title stops at three lines so the score below always fits */
-  .pg-wr-book-title { display: -webkit-box; overflow: hidden; overflow-wrap: break-word; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-  .pg-wr-book-title.is-long { font-size: clamp(1.15rem, min(6vw, 4.2svh), 1.9rem); }
+  /* Book titles and the intro's club name as headlines: long ones get smaller, and any stops at three lines so what's below always fits */
+  :is(.pg-wr-book-title, .pg-wr-club-name) { display: -webkit-box; overflow: hidden; overflow-wrap: break-word; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  :is(.pg-wr-book-title, .pg-wr-club-name).is-long { font-size: clamp(1.15rem, min(6vw, 4.2svh), 1.9rem); }
   .pg-wr-body { margin: 0; font-size: clamp(.92rem, 2.9svh, 1.05rem); line-height: 1.45; color: var(--wr-soft); }
   .pg-wr-body strong { color: var(--wr-strong); }
   .pg-wr-footnote { margin: 0; font-size: .8rem; color: var(--wr-soft); }
@@ -376,7 +376,7 @@
     .pg-wr-center .pg-wr-col:last-child { align-items: flex-start; text-align: left; }
     .pg-wr-col:only-child { grid-column: 1 / -1; }
     .pg-wr-headline { font-size: clamp(1.2rem, 7svh, 2.1rem); }
-    .pg-wr-book-title.is-long { font-size: clamp(1.05rem, 5.5svh, 1.6rem); }
+    :is(.pg-wr-book-title, .pg-wr-club-name).is-long { font-size: clamp(1.05rem, 5.5svh, 1.6rem); }
     .pg-wr-big { font-size: clamp(3rem, 26svh, 8rem); }
     .pg-wr-year { font-size: clamp(3.5rem, 24svh, 8rem); }
     .pg-wr-score { font-size: clamp(2.25rem, 14svh, 4.5rem); }
