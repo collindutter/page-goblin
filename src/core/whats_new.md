@@ -4,9 +4,13 @@
 Release notes for members, shown on the What's new page (/whats-new/).
 
 How to add a note:
-- Add one line under "## Unreleased" for each change a member would notice.
-  Skip CI, refactors, migration fixes, admin-only screens and anything behind a feature flag
-  that is still off.
+- Add a line under "## Unreleased" only for a big change members will care about: a new
+  feature, or a screen that works or looks clearly different. Leave out small fixes, polish,
+  wording tweaks, edge cases and support for more languages or scripts, as well as CI,
+  refactors, migration fixes, admin-only screens and anything behind a feature flag that is
+  still off. When unsure, leave it out.
+- Keep a release to its few biggest changes, about 3 to 5 lines. Before bumping, trim
+  Unreleased down to those, because a long list buries them.
 - Write it the way you'd text a friend: short, plain, no ticket numbers.
 - Put it under a "### Group" heading (Meetings, Voting, Books, Clubs, On your phone...).
   Reuse a group that already exists in Unreleased before adding a new one.
@@ -26,54 +30,13 @@ empty Unreleased section, so you never write version numbers by hand.
 ## Unreleased
 
 ## 0.39.12 (December 20, 2026)
-### Speed
-- On a slow connection, icons show and taps work sooner, because they no longer wait on outside servers.
-### Stickers
-- A sticker you've earned more than once now shows as one tile on your profile with a count, like ×20.
-- When a rating earns you a sticker, you'll see a note about it right away.
-### Meetings
-- Once a meeting proposal stops taking answers, it says so in one quiet line, and admins are pointed straight to picking the time.
-- Opening your notes from a past meeting now brings you back to Meeting History, not the club page.
-### Voting
-- Poll pages are calmer: who can suggest and how many books you've added now show as plain lines, and if you can't suggest a book, the page tells you the real reason, like a book you still need to rate.
-- A closed poll's results now fit on your phone, with who suggested each book under its title.
-- A suggestion with a note keeps its Edit button next to the title instead of dropping below the note.
-- Changing a poll's open and close times now confirms them in plain dates, like "Jan 6, 2027 1:45 AM".
-- A poll that an admin closes early now shows the day it really closed.
 ### Clubs
-- The Admin tab is gone: picking the current book and resetting the rotation now live at the top of your club's Settings.
-- Recent Activity is shorter: a club's Overview shows the latest 3, and when one person does the same thing several times in a row it shows as one line, like "Sam rated Dune and 2 more". See all still has everything.
-- A brand-new club now opens with one welcome card: admins get buttons to set the first book, start a poll and invite members, and members get a note that a book is on the way.
-- People now show by their real name across the site, like "Led by Joshua Walker". If someone hasn't added a name, you'll still see their username.
-- The bottom of a club's Overview now spells out how the club works: who can vote, who adds books, the rating scale and the bylaws. Leave club moved to the bottom of Members.
-- Club settings are shorter: one Save for the name, picture and bylaws, simple dropdowns for who can vote and suggest, and the rating-scale warning only shows when you actually switch scales.
-### Wrapped
-- Wrapped share pictures now show names and book titles in Arabic, Hebrew, Hindi, Bengali, Thai and other Indian scripts, instead of leaving a blank.
-- Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
-- Opening a Wrapped link after it closes now shows a friendly note and a way back to your club, not "page not found".
-- Wrapped now opens and closes at the same moment for everyone in a club, going by the club's time zone.
-### Notifications
-- You can now turn off the morning-after reminder to rate where your club met, in Notification Settings.
-- Fixed notifications sometimes showing up twice on the same phone.
-### Books
-- My Ratings is now a tidy list grouped by year, one line per book with your rating, club and date, so you see far more at once.
-- Reading History is now part of the Books tab: one list of your club's books with when you read them and "You 3.5 · Club 3.2" ratings. Tap a book to open it, or switch to covers.
-- A book's page now always starts with the book, its ratings and your private note. Meetings, the polls it was in and recommendations sit below under More.
-### Profiles
-- Other members' profiles are shorter: a smaller photo, clubs in common on one line, and a "Show all" button only when you've read lots of books together.
-### Clubs
-- Recent Activity is shorter: a club's Overview shows the latest 3, and when one person does the same thing several times in a row it shows as one line, like "Sam rated Dune and 2 more". See all still has everything.
-- A brand-new club now opens with one welcome card: admins get buttons to set the first book, start a poll and invite members, and members get a note that a book is on the way.
+- The Admin tab is gone and club Settings are shorter: picking the current book and resetting the rotation now sit at the top of Settings, with one Save for the rest.
 - People now show by their real name across the site, like "Led by Joshua Walker". If someone hasn't added a name, you'll still see their username.
 ### Books
-- A book's page now always starts with the book, its ratings and your private note. Meetings, the polls it was in and recommendations sit below under More.
-### Books
-- The half-star tip goes away after your first rating, and on the current book card the stars now come first, above the reading progress slider.
-### Home
-- The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
-### Menu and settings
-- Your book clubs now sit at the top of the menu, the menu's button to change their order says Reorder, and Home uses a small up-down arrows button for it.
-- Account settings use one short row of links; Third-Party Accounts and MCP Clients are under More.
+- Reading History is now part of the Books tab: one list of your club's books with when you read them and how you and the club rated them.
+### Menu
+- Your book clubs now sit at the top of the menu.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights
