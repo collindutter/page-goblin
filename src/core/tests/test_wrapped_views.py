@@ -167,6 +167,17 @@ class TestRecordingShares:
         assert f"@post('{_shares_url(ready)}'" in content
         assert "X-CSRFToken" in content
 
+    def test_recap_labels_its_analytics_events(self, client, ready, user):
+        """The recap carries its club and year, and each Share button its card, for the PostHog share events."""
+        client.force_login(user)
+
+        content = client.get(_recap_url(ready)).content.decode()
+
+        assert f'data-wrapped-club-id="{ready.id}"' in content
+        assert f'data-wrapped-year="{YEAR}"' in content
+        assert 'data-share-card="club"' in content
+        assert "wrapped-share.js" in content
+
 
 @pytest.mark.smoke
 class TestWrappedViewsCommand:

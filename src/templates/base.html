@@ -96,6 +96,8 @@
                     });
                 {% endif %}
                 window.posthog = posthog;
+                {# Lets page scripts that load before PostHog send their own events once it's ready (see wrapped-share.js). #}
+                window.dispatchEvent(new Event('pg:posthog-ready'));
             </script>
         {% endif %}
     </head>

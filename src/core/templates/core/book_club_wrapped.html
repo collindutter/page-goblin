@@ -9,7 +9,11 @@
         {# Datastar tracks which slide is showing ($slide: reveals, progress, counter, share pictures) and moves on tap, arrow key or button. #}
         {# A tap, key or button sets $slide at once and $to, the slide the track is scrolling to, so quick presses each count (#733). #}
         {# While the recap is open the page behind it is inert, so Tab stays in the recap. #}
+        {# The data-wrapped-* values label the PostHog events in wrapped-share.js (opened, share tapped, share finished). #}
         <div class="pg-wrapped"
+             data-wrapped-club-id="{{ book_club.id }}"
+             data-wrapped-club="{{ book_club.name }}"
+             data-wrapped-year="{{ wrapped.year }}"
              data-signals="{slide: 0, total: {{ slides|length }}, to: -1}"
              data-class="{'pg-wrapped-live': true}"
              data-init="for (let node = el; node.parentElement && node !== document.body; node = node.parentElement) { for (const other of node.parentElement.children) { if (other !== node && !other.matches('script, dialog, #toast-container')) other.inert = true } }; const saved = location.hash.match(/^#slide-(\d+)$/); if (saved) $slide = Math.min(Math.max(Number(saved[1]) - 1, 0), $total - 1)"
