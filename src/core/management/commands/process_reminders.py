@@ -381,8 +381,8 @@ class Command(BaseCommand):
         """Send RATE_PLACE_AFTER_MEETING the morning after a meeting to members who haven't rated its place.
 
         Goes out from ``Meeting.rate_place_reminder_at`` (10 AM the next day, meeting's timezone) for up to
-        ``RATE_PLACE_REMINDER_GRACE``. Skips meetings with no location, members who said they couldn't go and members who turned the
-        reminder off in Notification Settings.
+        ``RATE_PLACE_REMINDER_GRACE``. Skips meetings with no location, members who said they couldn't go and
+        members who turned the reminder off in Notification Settings.
 
         Args:
             dry_run: Whether this is a dry run.

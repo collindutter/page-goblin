@@ -164,9 +164,11 @@ class TestReminderSwitch:
     """The reminder has an on/off switch in Notification Settings (issue #647)."""
 
     def test_on_by_default(self, user):
+        """Everyone gets the reminder unless they turn it off."""
         assert user.notify_rate_place is True
 
     def test_settings_page_shows_and_saves_the_switch(self, client, user):
+        """Notification Settings has the switch, and saving turns it off and on again."""
         client.force_login(user)
         url = reverse("account_notifications")
         content = client.get(url).content.decode()
