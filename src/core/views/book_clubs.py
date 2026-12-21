@@ -102,6 +102,8 @@ BOOK_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
 if TYPE_CHECKING:
     from django.http import HttpRequest
 
+    from core.models import RatingScaleSpec
+
 
 def _build_full_page_context(
     request: HttpRequest,
@@ -1272,6 +1274,22 @@ def _rating_form_data(request: HttpRequest) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def _stale_rating_page_error(data: dict, scale: RatingScaleSpec) -> str | None:
+    """Return why a rating can't be saved because its page is out of date, or None if it can.
+
+    Rating pages send the scale they were drawn on. If it changed since (words edited, another
+    scale picked in another tab, or the club moved to another scale), the number means something
+    else now, so save nothing. A save without the scale comes from a page drawn before pages sent
+    it, so it can't be trusted either: 4 sent from an old 5-star page would save as 4/10.
+    """
+    sent_scale = data.get("scale") or None
+    if sent_scale is None:
+        return "This page was out of date, so nothing was saved. Please pick your rating again."
+    if sent_scale != scale.token:
+        return "Your rating scale changed, so nothing was saved. Please pick your rating again."
+    return None
+
+
 def _handle_rating_save(
     request: HttpRequest,
     book_club: BookClub,
@@ -1294,15 +1312,9 @@ def _handle_rating_save(
         ).first()
     scale = request.user.get_rating_scale_for(book_club, existing_rating)  # type: ignore[union-attr]
 
-    # Rating pages send the scale they were drawn on. If it changed since (words edited or another
-    # scale picked in another tab), the number means something else now, so save nothing.
-    sent_scale = data.get("scale") or None
-    uses_personal_scale = request.user.rating_scale_preference != User.RatingScalePreference.CLUB  # type: ignore[union-attr]
-    if (sent_scale is None and uses_personal_scale) or (sent_scale is not None and sent_scale != scale.token):
-        messages.error(
-            request,
-            "Your rating scale changed, so nothing was saved. Please pick your rating again.",
-        )
+    stale_page_error = _stale_rating_page_error(data, scale)
+    if stale_page_error:
+        messages.error(request, stale_page_error)
         return
 
     form = get_rating_form_class(scale)(data)

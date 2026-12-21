@@ -140,7 +140,9 @@ class TestEditRatingOnBookPage:
         client.force_login(user)
         detail = _detail_url(book_club, previous_book)
 
-        response = client.post(_rate_url(book_club, previous_book), data={"rating": "2.5"}, HTTP_REFERER=detail)
+        response = client.post(
+            _rate_url(book_club, previous_book), data={"scale": "five_star", "rating": "2.5"}, HTTP_REFERER=detail
+        )
 
         assert response.status_code == HTTPStatus.FOUND
         assert response.url == detail
@@ -165,7 +167,7 @@ class TestEditRatingOnBookPage:
         assert "Edit rating" in html
         assert _edit_form(html)
 
-        client.post(_rate_url(book_club, book), data={"rating": "5"})
+        client.post(_rate_url(book_club, book), data={"scale": "ten_point", "rating": "5"})
         rating = BookClubRating.objects.get(book_club=book_club, book=book, rated_by_user=user)
         assert rating.rating == 5
         assert rating.is_historical is True

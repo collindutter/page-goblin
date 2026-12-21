@@ -111,7 +111,7 @@ class TestCardPatch:
         """A tap on a star saves the rating and sends the club page back for Datastar to merge."""
         client.force_login(user)
 
-        response = _card_patch(client, book_club, current_book, {"rating": "4", "progress": 0})
+        response = _card_patch(client, book_club, current_book, {"scale": "five_star", "rating": "4", "progress": 0})
 
         assert response.status_code == HTTPStatus.OK
         assert next(t.name for t in response.templates) == "core/book_club_detail.html"
@@ -127,7 +127,7 @@ class TestCardPatch:
         BookClubRating.objects.create(book_club=book_club, book=current_book, rated_by_user=user, rating=2)
         client.force_login(user)
 
-        response = _card_patch(client, book_club, current_book, {"rating": "3.5"})
+        response = _card_patch(client, book_club, current_book, {"scale": "five_star", "rating": "3.5"})
 
         assert float(_saved(book_club, current_book, user).rating) == 3.5
         assert "Updated your rating for 'Test Book' to 3.5/5!" in _messages(response)
@@ -136,7 +136,7 @@ class TestCardPatch:
         """The card saves 10-point ratings on 10-point clubs."""
         client.force_login(user)
 
-        response = _card_patch(client, book_club, current_book, {"rating": "7.5"})
+        response = _card_patch(client, book_club, current_book, {"scale": "ten_point", "rating": "7.5"})
 
         rating = _saved(book_club, current_book, user)
         assert float(rating.rating) == 7.5
@@ -173,7 +173,7 @@ class TestCardPatch:
         book_club.set_current_book(second_book, user)
         client.force_login(user)
 
-        _card_patch(client, book_club, current_book, {"rating": "5"})
+        _card_patch(client, book_club, current_book, {"scale": "five_star", "rating": "5"})
 
         assert float(_saved(book_club, current_book, user).rating) == 5.0
         assert _rating(book_club, second_book, user) is None
@@ -183,7 +183,7 @@ class TestCardPatch:
         client.force_login(user)
 
         with mock.patch("core.views.book_clubs.posthog") as posthog:
-            _card_patch(client, book_club, current_book, {"rating": "4"})
+            _card_patch(client, book_club, current_book, {"scale": "five_star", "rating": "4"})
 
         posthog.capture.assert_called_once()
         (event,) = posthog.capture.call_args.args
@@ -205,7 +205,7 @@ class TestCardPatch:
         client.force_login(user)
 
         with mock.patch("core.views.book_clubs.posthog") as posthog:
-            response = _card_patch(client, book_club, current_book, {"rating": "4"})
+            response = _card_patch(client, book_club, current_book, {"scale": "five_star", "rating": "4"})
 
         posthog.capture.assert_not_called()
         assert "Your rating for 'Test Book' is already 4" in _messages(response)
@@ -243,7 +243,9 @@ class TestBookPage:
         client.force_login(user)
         detail = reverse("book_detail", kwargs={"book_club_id": book_club.id, "book_id": current_book.id})
 
-        response = client.post(_rate_url(book_club, current_book), {"rating": "3"}, HTTP_REFERER=detail)
+        response = client.post(
+            _rate_url(book_club, current_book), {"scale": "five_star", "rating": "3"}, HTTP_REFERER=detail
+        )
 
         assert response.status_code == HTTPStatus.FOUND
         assert response.url == detail
@@ -254,7 +256,7 @@ class TestBookPage:
         client.force_login(user)
 
         with mock.patch("core.views.book_clubs.posthog") as posthog:
-            client.post(_rate_url(book_club, current_book), {"rating": "3"})
+            client.post(_rate_url(book_club, current_book), {"scale": "five_star", "rating": "3"})
 
         posthog.capture.assert_called_once()
 
@@ -273,7 +275,9 @@ class TestBookPage:
         client.force_login(user)
 
         response = client.patch(
-            _rate_url(book_club, current_book), data=json.dumps({"rating": "2"}), content_type="application/json"
+            _rate_url(book_club, current_book),
+            data=json.dumps({"scale": "five_star", "rating": "2"}),
+            content_type="application/json",
         )
 
         assert response.status_code == HTTPStatus.FOUND
@@ -287,7 +291,7 @@ class TestRatingWindow:
         """After the window closes, a member with no rating can still add one; it's marked historical."""
         client.force_login(user)
 
-        _card_patch(client, book_club, closed_book, {"rating": "4"})
+        _card_patch(client, book_club, closed_book, {"scale": "five_star", "rating": "4"})
 
         rating = _rating(book_club, closed_book, user)
         assert rating is not None
@@ -396,7 +400,7 @@ class TestFiveStarBookPageSavesOnTap:
 
         response = client.patch(
             _rate_url(book_club, current_book),
-            data=json.dumps({"rating": "4.5", "showDetails": False}),
+            data=json.dumps({"scale": "five_star", "rating": "4.5", "showDetails": False}),
             content_type="application/json",
             HTTP_REFERER=detail,
             HTTP_DATASTAR_REQUEST="true",
@@ -446,7 +450,7 @@ class TestToastAfterDatastarRedirect:
 
         response = client.patch(
             _rate_url(book_club, current_book),
-            data=json.dumps({"rating": "4"}),
+            data=json.dumps({"scale": "five_star", "rating": "4"}),
             content_type="application/json",
             HTTP_REFERER=detail,
             HTTP_DATASTAR_REQUEST="true",

@@ -1626,11 +1626,28 @@ class TestStalePagesSaveNothing:
         client.post(rate_url(five_club, novel), {"rating": "4"})
         assert not BookClubRating.objects.filter(book=novel, rated_by_user=bob).exists()
 
-    def test_no_scale_sent_when_following_the_club_still_saves(self, client, five_club, novel, alice, bob):
-        """Pages opened before this change send no scale; for members following the club they work as before."""
+    @pytest.mark.parametrize("on_card", [True, False])
+    def test_no_scale_sent_when_following_the_club_saves_nothing(self, client, five_club, novel, alice, bob, on_card):
+        """A page drawn before pages sent the scale can't be trusted, even for a member following the club.
+
+        The club moved from 5 stars to 10 points; an old tab sends 4, which must not save as 4/10.
+        """
+        five_club.set_current_book(book=novel, set_by_user=alice)
+        club = set_club_scale(five_club, TEN)
+        client.force_login(bob)
+
+        response = patch_card(client, club, "4") if on_card else client.post(rate_url(club, novel), {"rating": "4"})
+
+        assert "This page was out of date, so nothing was saved. Please pick your rating again." in messages_of(
+            response
+        )
+        assert not BookClubRating.objects.filter(book=novel, rated_by_user=bob).exists()
+
+    def test_club_scale_sent_when_following_the_club_saves(self, client, five_club, novel, alice, bob):
+        """A member following the club whose page sends the club's scale saves as usual."""
         five_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
-        client.post(rate_url(five_club, novel), {"rating": "4"})
+        client.post(rate_url(five_club, novel), {"rating": "4", "scale": page_scale(bob, five_club)})
         assert BookClubRating.objects.get(book=novel, rated_by_user=bob).rating_display == "4/5"
 
     def test_pages_send_the_scale_they_were_drawn_on(self, client, five_club, novel, alice, bob):
