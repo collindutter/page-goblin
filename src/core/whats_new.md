@@ -40,6 +40,11 @@ empty Unreleased section, so you never write version numbers by hand.
 - A poll that an admin closes early now shows the day it really closed.
 ### Clubs
 - The Admin tab is gone: picking the current book and resetting the rotation now live at the top of your club's Settings.
+- Recent Activity is shorter: a club's Overview shows the latest 3, and when one person does the same thing several times in a row it shows as one line, like "Sam rated Dune and 2 more". See all still has everything.
+- A brand-new club now opens with one welcome card: admins get buttons to set the first book, start a poll and invite members, and members get a note that a book is on the way.
+- People now show by their real name across the site, like "Led by Joshua Walker". If someone hasn't added a name, you'll still see their username.
+- The bottom of a club's Overview now spells out how the club works: who can vote, who adds books, the rating scale and the bylaws. Leave club moved to the bottom of Members.
+- Club settings are shorter: one Save for the name, picture and bylaws, simple dropdowns for who can vote and suggest, and the rating-scale warning only shows when you actually switch scales.
 ### Wrapped
 - Wrapped share pictures now show names and book titles in Arabic, Hebrew, Hindi, Bengali, Thai and other Indian scripts, instead of leaving a blank.
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
@@ -48,16 +53,10 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Notifications
 - You can now turn off the morning-after reminder to rate where your club met, in Notification Settings.
 - Fixed notifications sometimes showing up twice on the same phone.
-### Clubs
-- Recent Activity is shorter: a club's Overview shows the latest 3, and when one person does the same thing several times in a row it shows as one line, like "Sam rated Dune and 2 more". See all still has everything.
-- A brand-new club now opens with one welcome card: admins get buttons to set the first book, start a poll and invite members, and members get a note that a book is on the way.
-- People now show by their real name across the site, like "Led by Joshua Walker". If someone hasn't added a name, you'll still see their username.
 ### Home
 - The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 ### Books
 - Reading History is now part of the Books tab: one list of your club's books with when you read them and "You 3.5 · Club 3.2" ratings. Tap a book to open it, or switch to covers.
-### Clubs
-- The bottom of a club's Overview now spells out how the club works: who can vote, who adds books, the rating scale and the bylaws. Leave club moved to the bottom of Members.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights

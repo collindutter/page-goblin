@@ -195,12 +195,9 @@ def test_settings_indicators_use_html_safe_signal_casing(client, user, book_club
     response = client.get(reverse("book_club_config", args=[book_club.id]))
     assert response.status_code == HTTPStatus.OK
     elements = Elements(response.content.decode())
-    metadata = next(form for form in elements.select("form") if form.get("id") == "metadata-form")
-    picture = next(form for form in elements.select("form") if form.get("id") == "picture-form")
-    assert "data-indicator:saving-metadata" in metadata
-    assert "data-indicator:saving-picture" in picture
-    assert "savingMetadata" in str(metadata.get("data-signals"))
-    assert "savingPicture" in str(picture.get("data-signals"))
+    general = next(form for form in elements.select("form") if form.get("id") == "general-form")
+    assert "data-indicator:saving-general" in general
+    assert "savingGeneral" in str(general.get("data-signals"))
 
 
 def test_poll_option_embed_keeps_toast_patch_outside_native_list(book_club, user, poll, poll_option):

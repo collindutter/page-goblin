@@ -1529,44 +1529,6 @@ def book_recommendation_view(
     return HttpResponse(status=204)
 
 
-def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
-    """Handle book club picture form submission.
-
-    Args:
-        request: The HTTP request containing form data.
-        book_club: The book club to update.
-
-    Returns:
-        Redirect response if successful, None if validation failed.
-    """
-    form = BookClubPictureForm(request.POST, request.FILES)
-    if form.is_valid():
-        # Handle picture removal
-        if form.cleaned_data.get("remove_club_picture"):
-            if book_club.club_picture:
-                book_club.club_picture.delete(save=False)
-            book_club.club_picture = None
-        # Handle picture upload
-        elif form.cleaned_data.get("club_picture"):
-            # Delete old picture if it exists
-            if book_club.club_picture:
-                book_club.club_picture.delete(save=False)
-
-            # Process and save new picture
-            processed_image = process_profile_image(form.cleaned_data["club_picture"])
-            book_club.club_picture.save(
-                processed_image.name or "club_picture.jpg",
-                processed_image,
-                save=False,
-            )
-
-        book_club.save()
-        messages.success(request, "Book club picture updated successfully!")
-        return redirect("book_club_config", book_club_id=book_club.id)
-
-    return None
-
-
 def _create_config_forms(
     book_club: BookClub, config: BookClubConfiguration
 ) -> tuple[BookClubMetadataForm, VotingPollsConfigForm, PreferencesConfigForm]:
@@ -1620,51 +1582,105 @@ def _bylaws_form(book_club: BookClub) -> BookClubBylawsForm:
     return BookClubBylawsForm(initial={"bylaws": book_club.bylaws})
 
 
-def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
-    """Handle book club metadata form submission.
+def _apply_picture_change(request: HttpRequest, book_club: BookClub, picture_form: BookClubPictureForm) -> bool:
+    """Remove or replace the club picture if the admin asked to.
+
+    Args:
+        request: The HTTP request, for the success message.
+        book_club: The book club being configured.
+        picture_form: A valid picture form.
+
+    Returns:
+        True if the picture changed.
+    """
+    if picture_form.cleaned_data.get("remove_club_picture"):
+        if not book_club.club_picture:
+            return False
+        book_club.club_picture.delete(save=False)
+        book_club.club_picture = None
+    elif picture_form.cleaned_data.get("club_picture"):
+        if book_club.club_picture:
+            book_club.club_picture.delete(save=False)
+        processed_image = process_profile_image(picture_form.cleaned_data["club_picture"])
+        book_club.club_picture.save(
+            processed_image.name or "club_picture.jpg",
+            processed_image,
+            save=False,
+        )
+    else:
+        return False
+
+    book_club.save()
+    messages.success(request, "Book club picture updated successfully!")
+    return True
+
+
+def _apply_name_change(request: HttpRequest, book_club: BookClub, metadata_form: BookClubMetadataForm) -> bool:
+    """Rename the club if the name changed, and log it.
+
+    Args:
+        request: The HTTP request, for the activity log and success message.
+        book_club: The book club being configured.
+        metadata_form: A valid metadata form.
+
+    Returns:
+        True if the name changed.
+    """
+    new_name = metadata_form.cleaned_data["name"]
+    if not book_club.rename(new_name, request.user):  # type: ignore[arg-type]
+        return False
+    messages.success(request, f'Book club renamed to "{new_name}"!')
+    return True
+
+
+def _apply_bylaws_change(request: HttpRequest, book_club: BookClub, bylaws_form: BookClubBylawsForm) -> bool:
+    """Save the bylaws if they changed, and log it so members see when the rules change.
+
+    Args:
+        request: The HTTP request, for the activity log and success message.
+        book_club: The book club being configured.
+        bylaws_form: A valid bylaws form.
+
+    Returns:
+        True if the bylaws changed.
+    """
+    new_bylaws = bylaws_form.cleaned_data["bylaws"]
+    if not book_club.set_bylaws(new_bylaws, request.user):  # type: ignore[arg-type]
+        return False
+    messages.success(request, "Bylaws updated!" if new_bylaws else "Bylaws removed.")
+    return True
+
+
+def _handle_general_form_submission(
+    request: HttpRequest, book_club: BookClub
+) -> tuple[HttpResponse | None, BookClubMetadataForm, BookClubPictureForm, BookClubBylawsForm]:
+    """Save the General tab: name, picture and bylaws share one form and one Save button.
+
+    All three parts are validated first, so nothing is saved when any part has an error.
+    Then each part that changed is saved with its own activity entry and message.
 
     Args:
         request: The HTTP request.
         book_club: The book club being configured.
 
     Returns:
-        HttpResponse redirect if form is valid, None otherwise.
+        A redirect if the form was valid (None otherwise), and the three bound forms.
     """
     metadata_form = BookClubMetadataForm(request.POST)
-
-    if metadata_form.is_valid():
-        new_name = metadata_form.cleaned_data["name"]
-        if book_club.rename(new_name, request.user):  # type: ignore[arg-type]
-            messages.success(request, f'Book club renamed to "{new_name}"!')
-        else:
-            messages.info(request, "No changes made to book club name.")
-
-        return redirect("book_club_config", book_club_id=book_club.id)
-
-    return None
-
-
-def _handle_bylaws_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
-    """Handle book club bylaws form submission.
-
-    Args:
-        request: The HTTP request.
-        book_club: The book club being configured.
-
-    Returns:
-        HttpResponse redirect if form is valid, None otherwise.
-    """
+    picture_form = BookClubPictureForm(request.POST, request.FILES)
     bylaws_form = BookClubBylawsForm(request.POST)
+    forms_valid = [form.is_valid() for form in (metadata_form, picture_form, bylaws_form)]
+    if not all(forms_valid):
+        return None, metadata_form, picture_form, bylaws_form
 
-    if bylaws_form.is_valid():
-        new_bylaws = bylaws_form.cleaned_data["bylaws"]
-        if book_club.set_bylaws(new_bylaws, request.user):  # type: ignore[arg-type]
-            messages.success(request, "Bylaws updated!" if new_bylaws else "Bylaws removed.")
-        else:
-            messages.info(request, "No changes made to bylaws.")
-        return redirect("book_club_config", book_club_id=book_club.id)
-
-    return None
+    changed = [
+        _apply_name_change(request, book_club, metadata_form),
+        _apply_picture_change(request, book_club, picture_form),
+        _apply_bylaws_change(request, book_club, bylaws_form),
+    ]
+    if not any(changed):
+        messages.info(request, "No changes to save.")
+    return redirect("book_club_config", book_club_id=book_club.id), metadata_form, picture_form, bylaws_form
 
 
 def _handle_voting_polls_form_submission(
@@ -1735,21 +1751,14 @@ def _handle_config_post(
     bylaws_form = _bylaws_form(book_club)
     response = None
 
-    if "save_metadata" in request.POST:
-        response = _handle_metadata_form_submission(request, book_club)
-        metadata_form = BookClubMetadataForm(request.POST)
-    elif "save_picture" in request.POST:
-        response = _handle_picture_form_submission(request, book_club)
-        picture_form = BookClubPictureForm(request.POST, request.FILES)
+    if "save_general" in request.POST:
+        response, metadata_form, picture_form, bylaws_form = _handle_general_form_submission(request, book_club)
     elif "save_voting_polls" in request.POST:
         response = _handle_voting_polls_form_submission(request, book_club, config)
         voting_polls_form = VotingPollsConfigForm(request.POST)
     elif "save_preferences" in request.POST:
         response = _handle_preferences_form_submission(request, book_club, config)
         preferences_form = PreferencesConfigForm(request.POST)
-    elif "save_bylaws" in request.POST:
-        response = _handle_bylaws_form_submission(request, book_club)
-        bylaws_form = BookClubBylawsForm(request.POST)
 
     return response or (metadata_form, picture_form, voting_polls_form, preferences_form, bylaws_form)
 
