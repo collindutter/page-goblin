@@ -78,8 +78,8 @@
   .pg-club-card-text { margin-block: .85rem; }
   .pg-club-card-title h3 { line-height: 1.2; overflow-wrap: anywhere; }
   .pg-club-card-title .pg-badge { margin-top: .4rem; }
-  .pg-club-book-line { line-height: 1.3; overflow-wrap: anywhere; }
-  .pg-club-book { font-family: 'Fraunces', Georgia, serif; font-size: 1.05rem; }
+  .pg-club-overline { margin-bottom: .25rem; color: var(--pg-secondary); font-size: .66rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+  .pg-club-book { font-family: 'Fraunces', Georgia, serif; font-size: 1.1rem; line-height: 1.2; }
   .pg-club-author, .pg-club-empty { font-size: .82rem; color: var(--pg-muted); }
   .pg-club-meeting { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; margin-top: .35rem; color: var(--color-primary); font-size: .82rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   .pg-club-meeting:hover { color: var(--pg-secondary); }
@@ -89,7 +89,10 @@
   .pg-club-card:has(.pg-club-card-link:hover) { border-color: var(--color-primary); }
   .pg-club-card:has(.pg-club-card-link:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
   /* Club cards on Home: the title link covers the whole card */
+  /* Compact club cards, for members in three or more clubs */
   .pg-club-card-compact { min-height: 0; }
+  .pg-club-book-line { line-height: 1.3; overflow-wrap: anywhere; }
+  .pg-club-book-line .pg-club-book { font-size: 1.05rem; }
   .pg-club-card-compact .pg-club-card-text { margin-block: .6rem 0; }
   .pg-club-title-link { color: inherit; text-decoration: none; }
   .pg-club-title-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }

@@ -38,7 +38,7 @@
         <div class="pg-club-grid">
             {% for club in user_clubs %}
                 {% with is_admin=club.memberships.all.0.is_admin %}
-                    <c-book-club-card :book_club="club" :is_admin="is_admin" />
+                    <c-book-club-card :book_club="club" :is_admin="is_admin" :compact="compact_club_cards" />
                 {% endwith %}
             {% endfor %}
         </div>

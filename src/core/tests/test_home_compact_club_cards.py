@@ -1,44 +1,76 @@
-"""Home club cards are short and the ranking card waits for a first rating (issue #658)."""
+"""Home club cards: full detail for one or two clubs, compact from three; ranking waits for a rating (#658)."""
 
 import pytest
 from django.urls import reverse
 
-from core.models import BookClubRating
+from core.models import BookClub, BookClubRating
 
 
 def _home_html(client) -> str:
     return client.get(reverse("index")).content.decode()
 
 
+def _join_more_clubs(user, count: int) -> list[BookClub]:
+    """Make `user` an admin of `count` more clubs."""
+    return [BookClub.objects.create_with_admin(f"Extra club {n}", user) for n in range(count)]
+
+
 @pytest.mark.django_db
-class TestHomeCompactClubCards:
-    """Club cards drop the "View Club" row and the reading label; badges say what they count."""
+class TestHomeClubCardsForOneOrTwoClubs:
+    """Most members are in one or two clubs, so their cards keep the full detail."""
 
-    def test_card_title_links_to_club_without_view_club_row(self, client, user, book_club):
-        """The club name is the card's link, so there is no separate "View Club" row."""
-        client.force_login(user)
-        html = _home_html(client)
-        assert "View Club" not in html
-        assert f'href="{reverse("book_club_detail", args=[book_club.id])}" class="pg-club-title-link"' in html
-
-    def test_book_title_and_author_share_one_line(self, client, user, book_club, book):
-        """The current book shows as one line, with no "Currently reading" label on show."""
+    def test_one_club_keeps_full_card(self, client, user, book_club, book):
+        """One club: the reading label, the book on its own lines and the View Club row stay."""
         book_club.current_book = book
         book_club.save(update_fields=["current_book"])
         client.force_login(user)
         html = _home_html(client)
-        assert "pg-club-overline" not in html
-        line = html.split('class="pg-club-book-line"', 1)[1].split("</p>", 1)[0]
-        assert book.title in line
-        assert f"by {book.author}" in line
+        assert "pg-club-card-compact" not in html
+        assert "Currently reading:" in html
+        assert "View Club" in html
+        assert "pg-club-book-line" not in html
+
+    def test_two_clubs_keep_full_cards(self, client, user, book_club):
+        """Two clubs still get full cards."""
+        _join_more_clubs(user, 1)
+        client.force_login(user)
+        html = _home_html(client)
+        assert html.count("View Club") == 2
+        assert "pg-club-card-compact" not in html
 
     def test_action_badge_is_labeled(self, client, user, book_club, book):
         """The number on a club card says what it counts, for example "1 to do"."""
         book_club.current_book = book
         book_club.save(update_fields=["current_book"])
         client.force_login(user)
+        assert "1 to do</span>" in _home_html(client)
+
+
+@pytest.mark.django_db
+class TestHomeClubCardsForManyClubs:
+    """From three clubs, cards get compact so the list stays scannable."""
+
+    def test_three_clubs_get_compact_cards(self, client, user, book_club, book):
+        """The club name links the whole card, the book is one line, and there's no View Club row."""
+        book_club.current_book = book
+        book_club.save(update_fields=["current_book"])
+        _join_more_clubs(user, 2)
+        client.force_login(user)
         html = _home_html(client)
-        assert "1 to do</span>" in html
+        assert html.count("pg-club-card pg-club-card-compact") == 3
+        assert "View Club" not in html
+        assert f'href="{reverse("book_club_detail", args=[book_club.id])}" class="pg-club-title-link"' in html
+        line = html.split('class="pg-club-book-line"', 1)[1].split("</p>", 1)[0]
+        assert book.title in line
+        assert f"by {book.author}" in line
+
+    def test_compact_badge_is_labeled(self, client, user, book_club, book):
+        """Compact cards label their number too."""
+        book_club.current_book = book
+        book_club.save(update_fields=["current_book"])
+        _join_more_clubs(user, 2)
+        client.force_login(user)
+        assert "1 to do</span>" in _home_html(client)
 
 
 @pytest.mark.django_db

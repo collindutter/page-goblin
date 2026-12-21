@@ -29,7 +29,7 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Notifications
 - Fixed notifications sometimes showing up twice on the same phone.
 ### Home
-- Club cards on Home are shorter: tap anywhere on a card to open the club, and the number on it now says how many things are waiting for you. The book ranking card shows up once you've rated a book.
+- The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights
