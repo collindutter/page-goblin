@@ -33,6 +33,7 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Voting
 - Poll pages are calmer: who can suggest and how many books you've added now show as plain lines, and if you can't suggest a book, the page tells you the real reason, like a book you still need to rate.
 - A closed poll's results now fit on your phone, with who suggested each book under its title.
+- A suggestion with a note keeps its Edit button next to the title instead of dropping below the note.
 ### Wrapped
 - Wrapped share pictures now show names and book titles in Arabic, Hebrew, Hindi, Bengali, Thai and other Indian scripts, instead of leaving a blank.
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
