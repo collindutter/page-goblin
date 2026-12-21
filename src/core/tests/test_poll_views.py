@@ -1293,8 +1293,10 @@ class TestSuggestionPhaseNotes:
 
 
 class TestSuggestionPhaseReasonsAndLines:
-    """The poll page gives the real reason a member can't suggest (issue #682) and shows normal
-    states as plain lines (issue #692)."""
+    """The poll page gives the real reason a member can't suggest and shows normal states as plain lines.
+
+    Issues #682 and #692.
+    """
 
     @pytest.fixture
     def suggesting_poll(self, db, book_club, user, other_membership):
@@ -1397,6 +1399,7 @@ class TestCreatePollEligibilityLines:
     """Create a Book Poll: who can suggest is a plain line, unless nobody can (issue #692)."""
 
     def test_eligible_members_are_a_plain_line(self, client, user, book_club, other_membership, book_club_config):
+        """With members able to suggest, the eligibility note is muted text, not a box."""
         book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
         book_club_config.save()
         client.force_login(user)
@@ -1408,6 +1411,7 @@ class TestCreatePollEligibilityLines:
         assert "pg-alert" not in note
 
     def test_no_eligible_members_keeps_a_warning(self, client, user, book, book_club, book_club_config):
+        """Nobody able to suggest is a real problem, so it stays a warning with the rules."""
         book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
         book_club_config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
         book_club_config.save()
