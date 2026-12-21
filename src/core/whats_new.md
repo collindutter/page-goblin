@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Speed
+- On a slow connection, icons show and taps work sooner, because they no longer wait on outside servers.
 ### Stickers
 - A sticker you've earned more than once now shows as one tile on your profile with a count, like ×20.
 - When a rating earns you a sticker, you'll see a note about it right away.
