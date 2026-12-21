@@ -40,10 +40,9 @@ class TestClubWelcomeCard:
         assert "The admins haven't picked a book yet" in overview
         assert "Set the first book" not in overview
         assert book_club.shortcode not in overview
-        assert 'id="club-bylaws"' in overview
-        # In a new club the bylaws are all there is to read, so they start open
-        bylaws_tag = overview.split('<details id="club-bylaws"', 1)[1].split(">", 1)[0]
-        assert "open" in bylaws_tag
+        # The bylaws show, already open, in the "How this club works" card
+        assert 'id="how-this-club-works"' in overview
+        assert "Be kind." in overview.split('id="how-this-club-works"', 1)[1]
 
     @pytest.mark.usefixtures("active_poll")
     def test_open_poll_still_shows_as_action_item(self, client, user, book_club):

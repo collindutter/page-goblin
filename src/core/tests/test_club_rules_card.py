@@ -179,8 +179,11 @@ class TestOverviewCard:
         assert "bad standing" not in card
         assert "Write bylaws" not in card
 
-    def test_card_is_last_on_overview(self, client, other_user, book_club, other_membership):
+    def test_card_is_last_on_overview(self, client, other_user, book_club, other_membership, book):
         """It replaces the bylaws section below Recent Activity."""
+        # A club with a book shows Recent Activity; a brand-new club shows the welcome card instead.
+        book_club.current_book = book
+        book_club.save(update_fields=["current_book"])
         client.force_login(other_user)
         html = _detail_html(client, book_club)
         assert html.index("Recent Activity") < html.index('id="how-this-club-works"')
