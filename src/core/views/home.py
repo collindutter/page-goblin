@@ -56,6 +56,10 @@ MAX_DASHBOARD_ACTIVITIES = 5
 # Fetch this many per club per action type, to be safe about
 # ensuring we can appropriately show badges for all clubs
 ACTION_ITEMS_PER_CLUB = 10
+
+# Home shows compact club cards from this many clubs; members in one or two clubs keep the full cards
+COMPACT_CLUB_CARDS_FROM = 3
+
 MAX_ACTION_BADGE_DISPLAY = 5  # Show "5+" if more than this
 
 # Pagination settings for global activity list
@@ -271,8 +275,12 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
         "wrapped_year": wrapped_year,
         "wrapped_closes_on": wrapped_closes_on(wrapped_year) if wrapped_clubs else None,
         "user_clubs": user_clubs_with_actions,
+        # Most members are in one or two clubs and get full cards; only longer lists get compact ones
+        "compact_club_cards": len(user_clubs_with_actions) >= COMPACT_CLUB_CARDS_FROM,
         "recent_activities": recent_activities,
         "global_unranked_books_count": global_unranked_books_count,
+        # The global ranking card only helps once someone has rated a book
+        "has_rated_books": bool(global_rated_book_ids),
         "ios_install_tip": ios_install_tip(request),
         "stats": {
             "total_clubs": total_clubs,

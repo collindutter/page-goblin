@@ -29,6 +29,8 @@ empty Unreleased section, so you never write version numbers by hand.
 - Opening a Wrapped link after it closes now shows a friendly note and a way back to your club, not "page not found".
 ### Notifications
 - Fixed notifications sometimes showing up twice on the same phone.
+### Home
+- The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 
 ## 0.39.8 (December 20, 2026)
 ### Highlights
