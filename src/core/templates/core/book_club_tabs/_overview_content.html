@@ -9,13 +9,19 @@
             {% if wrapped_closes_on %}<span class="pg-wrapped-banner-until">Open until {{ wrapped_closes_on|date:"M j" }}</span>{% endif %}
         </a>
     {% endif %}
-    {# Current Book: rating and progress live in the card #}
-    <section class="flex flex-col gap-3" aria-labelledby="current-book-heading">
-        <h2 id="current-book-heading" class="heading-subsection">Current Book</h2>
-        <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :available_books="available_books" :can_manage_polls="can_manage_polls" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" :user_rating_on_other_scale="user_rating_on_other_scale" :user_rating_scale_token="user_rating_scale_token" :user_progress="user_progress" :progress_form="progress_form" />
-    </section>
+    {% if club_is_new %}
+        {# A club with no books yet: one card with the next steps, instead of empty sections #}
+        <c-club-welcome-card :book_club="book_club" :available_books="available_books" :can_set_current_book="can_set_current_book" :can_manage_polls="can_manage_polls" :can_manage_members="can_manage_members" />
+    {% else %}
+        {# Current Book: rating and progress live in the card #}
+        <section class="flex flex-col gap-3" aria-labelledby="current-book-heading">
+            <h2 id="current-book-heading" class="heading-subsection">Current Book</h2>
+            <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :available_books="available_books" :can_manage_polls="can_manage_polls" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" :user_rating_on_other_scale="user_rating_on_other_scale" :user_rating_scale_token="user_rating_scale_token" :user_progress="user_progress" :progress_form="progress_form" />
+        </section>
+    {% endif %}
 
-    {# Action Items #}
+    {# Action Items: a new club shows them only once there's something to do, like a poll to vote in #}
+    {% if not club_is_new or active_polls or open_proposals or has_unrated_previous_book or most_recent_closed_poll %}
     <section class="flex flex-col gap-3" aria-labelledby="action-items-heading">
         <div class="pg-screen-section-heading"><h2 id="action-items-heading" class="heading-subsection">Action Items</h2></div>
         {% if active_polls or open_proposals or has_unrated_previous_book or most_recent_closed_poll %}
@@ -90,6 +96,7 @@
             </div>
         {% endif %}
     </section>
+    {% endif %}
 
     {# Ranking: a slim bar with a real button, since members use it; stats is a quiet link beside it #}
     {# Shown once the club has ratings to rank or count #}
@@ -114,7 +121,8 @@
         </section>
     {% endif %}
 
-    {# Recent Activity #}
+    {# Recent Activity: waits until the club has a book, so a new club isn't a list of "joined" lines #}
+    {% if not club_is_new %}
     <div class="flex flex-col gap-3">
         <div class="pg-section-row">
             <h2 class="heading-subsection">Recent Activity</h2>
@@ -123,11 +131,13 @@
         </div>
         <c-activity-feed :activities="recent_activities" :show_club_name="False" from_page="overview" :club_id="book_club.id" />
     </div>
+    {% endif %}
 
     {# Bylaws: collapsed by default so they don't push the rest of the tab down #}
     {% if book_club.bylaws %}
         <section aria-labelledby="bylaws-heading">
-            <details id="club-bylaws" class="group shadow-sm pg-card pg-card-border bg-base-100">
+            {# Open by default in a new club, where the bylaws are all there is to read #}
+            <details id="club-bylaws" class="group shadow-sm pg-card pg-card-border bg-base-100"{% if club_is_new %} open{% endif %}>
                 <summary class="flex flex-row gap-3 justify-between items-center cursor-pointer pg-card-body list-none [&::-webkit-details-marker]:hidden">
                     <h2 id="bylaws-heading" class="heading-subsection">Bylaws</h2>
                     <i class="opacity-50 transition-transform fa-solid fa-chevron-down fa-sm group-open:rotate-180" aria-hidden="true"></i>
