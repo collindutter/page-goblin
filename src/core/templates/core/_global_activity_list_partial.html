@@ -23,7 +23,7 @@
                 {% if activity.action_object %}
                     <span>•
                         <a href="{% url 'book_club_detail' activity.action_object.id %}"
-                           class="pg-link">{{ activity.action_object.name }}</a></span>
+                           class="pg-link pg-link-primary">{{ activity.action_object.name }}</a></span>
                 {% endif %}
             </div>
         </li>

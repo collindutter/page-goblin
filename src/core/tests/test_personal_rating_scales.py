@@ -1017,7 +1017,7 @@ class TestRatingOnTheBookPage:
         response = client.post(rate_url(five_club, novel), {"rating": "3", "scale": page_scale(bob, five_club)})
 
         assert response.status_code == HTTPStatus.FOUND
-        assert messages_of(response) == ["Rated 'The Novel' good!"]
+        assert messages_of(response) == ["Rated 'The Novel' good!", "You earned the First to Rate sticker!"]
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         assert (rating.rating, rating.rating_scale, rating.custom_scale_version) == (3, CUSTOM, version)
         assert rating.is_historical is False
@@ -1038,7 +1038,7 @@ class TestRatingOnTheBookPage:
         ten_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
         response = client.post(rate_url(ten_club, novel), {"rating": "4.5", "scale": page_scale(bob, ten_club)})
-        assert messages_of(response) == ["Rated 'The Novel' 4.5/5!"]
+        assert messages_of(response) == ["Rated 'The Novel' 4.5/5!", "You earned the First to Rate sticker!"]
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         assert (rating.rating, rating.rating_scale) == (4.5, FIVE)
         assert rating.display_on_scale(TEN) == "9/10"
@@ -1398,10 +1398,11 @@ class TestClubsConvertMixedScales:
     def test_books_list_shows_your_own_word_next_to_the_club_average(self, client, mixed_ratings, carol):
         """Books list shows your own word next to the club average."""
         client.force_login(carol)
-        response = client.get(reverse("book_club_books_list", kwargs={"book_club_id": mixed_ratings.id}))
+        response = client.get(reverse("book_club_detail", args=[mixed_ratings.id]))
         html = response.content.decode()
-        assert response.context["reading_history"][0]["user_rating_display"] == "good"
-        assert re.search(r">good<.*?\(3\.8/5 avg\)", html, re.DOTALL)
+        row = next(row for row in response.context["shelf_rows"] if row["you"] is not None)
+        assert row["you"] == "good"
+        assert re.search(r"You good · Club 3\.8<", html)
 
     def test_same_word_rating_in_two_clubs(self, client, five_club, ten_club, novel, alice, carol):
         """Same word rating in two clubs."""
@@ -1507,8 +1508,8 @@ class TestPersonalPagesShowOwnWords:
         word_rating(ten_club, novel, carol, "bad", version)
         client.force_login(carol)
         html = client.get(reverse("user_ratings")).content.decode()
-        assert re.search(r"fa-star fa-sm\"></i>\s*good", html)
-        assert re.search(r"fa-star fa-sm\"></i>\s*bad", html)
+        assert re.search(r"fa-star fa-sm\" aria-hidden=\"true\"></i>\s*good", html)
+        assert re.search(r"fa-star fa-sm\" aria-hidden=\"true\"></i>\s*bad", html)
 
     def test_profile_read_together(self, client, five_club, novel, alice, carol):
         """Profile read together."""
@@ -1700,9 +1701,13 @@ class TestWordVersionGuards:
             )
         assert not BookClubRating.objects.filter(rated_by_user=bob).exists()
 
-    @pytest.mark.parametrize("stored", [0, 5, -1, 2.5])
+    @pytest.mark.parametrize("stored", [5, 10])
     def test_a_word_number_off_its_words_shows_a_question_mark(self, client, five_club, novel, alice, bob, stored):
-        """A bad stored number (e.g. edited in the database) shows "?" and stays out of averages, never the top word."""
+        """A word number past the rating's own words shows "?" and stays out of averages, never the top word.
+
+        The database refuses numbers that aren't a whole number from 1 to 10, but it can't see how many words a
+        rating's version has, so 5 or 10 of 4 words can still be stored by an edit in the database.
+        """
         read_book(five_club, novel, alice)
         number_rating(five_club, novel, alice, 4)
         version = use_words(bob, WORDS_4)

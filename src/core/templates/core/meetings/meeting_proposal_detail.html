@@ -23,11 +23,15 @@
             <span>Respond by {{ proposal.closes_at|date:"M d, Y g:i A" }}</span>
         </div>
     {% endif %}
-    {# Closed Alert - proposal closed but not yet scheduled #}
+    {# Closed but not yet scheduled: a normal state, so one muted line. Admins are the ones who schedule it #}
     {% if is_closed %}
-        <div class="pg-alert pg-alert-info">
-            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-            <span>Responses closed on {{ proposal.closes_at|date:"M d, Y g:i A" }}. Waiting for admin to schedule the meeting.</span>
+        <div id="proposal-closed-note" class="flex gap-2 items-center text-sm opacity-70">
+            <i class="fa-solid fa-clock"></i>
+            {% if can_manage %}
+                <span>Responses closed on {{ proposal.closes_at|date:"M d, Y g:i A" }}. Pick the time below.</span>
+            {% else %}
+                <span>Responses closed on {{ proposal.closes_at|date:"M d, Y g:i A" }}. Waiting for an admin to schedule the meeting.</span>
+            {% endif %}
         </div>
     {% endif %}
     {% if proposal.status == 'scheduled' and proposal.meeting %}

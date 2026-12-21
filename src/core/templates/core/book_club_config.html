@@ -39,14 +39,16 @@
                            data-on:change="window.location.hash = 'voting'" />
                     <div class="pg-tab-content">{% include "core/book_club_config_tabs/_voting_polls_content.html" %}</div>
                 {% endif %}
-                <input type="radio"
-                       name="config_tabs"
-                       class="pg-tab"
-                       aria-label="Preferences"
-                       value="preferences"
-                       data-bind="activeTab"
-                       data-on:change="window.location.hash = 'preferences'" />
-                <div class="pg-tab-content">{% include "core/book_club_config_tabs/_preferences_content.html" %}</div>
+                {% if can_manage %}
+                    <input type="radio"
+                           name="config_tabs"
+                           class="pg-tab"
+                           aria-label="Preferences"
+                           value="preferences"
+                           data-bind="activeTab"
+                           data-on:change="window.location.hash = 'preferences'" />
+                    <div class="pg-tab-content">{% include "core/book_club_config_tabs/_preferences_content.html" %}</div>
+                {% endif %}
             </div>
         </div>
     </div>
