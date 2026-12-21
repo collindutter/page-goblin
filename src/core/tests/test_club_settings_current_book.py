@@ -59,10 +59,10 @@ def test_settings_shows_current_book_to_organizers_only(
 
 
 def test_current_book_section_comes_first_and_targets_settings(client, user, book_club, poll_option):
-    """The section sits above the club name form and saves to the Settings URL."""
+    """The section sits above the club's general settings form and saves to the Settings URL."""
     client.force_login(user)
     html = client.get(reverse("book_club_config", args=[book_club.id])).content.decode()
-    assert html.index('id="current-book"') < html.index('id="metadata-form"')
+    assert html.index('id="current-book"') < html.index('id="general-form"')
     assert f"@patch('{reverse('book_club_config', args=[book_club.id])}'" in html
 
 
