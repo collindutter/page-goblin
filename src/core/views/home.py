@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+from itertools import groupby
 from typing import TYPE_CHECKING
 
 import posthog
@@ -549,24 +550,27 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
 def user_ratings_view(request: HttpRequest) -> TemplateResponse:
     """Render the user's ratings page showing all books they've rated across all clubs.
 
-    Displays:
-    - When the user rated the book (created_at)
-    - What they rated it (rating)
-    - What book club it was for (book_club)
+    Ratings are grouped by the year they were made (in the member's time zone), newest first.
+    Each row shows the book, what they rated it, the club and the day they rated it.
     """
     # Get all ratings for the current user, ordered by when rated
-    ratings = (
+    ratings = list(
         BookClubRating.objects.filter(rated_by_user=request.user)
         .select_related("book", "book_club")
         .order_by("-created_at")
     )
+    ratings_by_year = [
+        {"year": year, "ratings": list(group)}
+        for year, group in groupby(ratings, key=lambda r: timezone.localtime(r.created_at).year)
+    ]
 
     return TemplateResponse(
         request,
         "core/user_ratings.html",
         {
             "ratings": ratings,
-            "has_historical_ratings": ratings.filter(is_historical=True).exists(),
+            "ratings_by_year": ratings_by_year,
+            "has_historical_ratings": any(r.is_historical for r in ratings),
         },
     )
 

@@ -1508,8 +1508,8 @@ class TestPersonalPagesShowOwnWords:
         word_rating(ten_club, novel, carol, "bad", version)
         client.force_login(carol)
         html = client.get(reverse("user_ratings")).content.decode()
-        assert re.search(r"fa-star fa-sm\"></i>\s*good", html)
-        assert re.search(r"fa-star fa-sm\"></i>\s*bad", html)
+        assert re.search(r"fa-star fa-sm\" aria-hidden=\"true\"></i>\s*good", html)
+        assert re.search(r"fa-star fa-sm\" aria-hidden=\"true\"></i>\s*bad", html)
 
     def test_profile_read_together(self, client, five_club, novel, alice, carol):
         """Profile read together."""

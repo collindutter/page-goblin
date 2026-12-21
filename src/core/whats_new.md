@@ -53,6 +53,8 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Notifications
 - You can now turn off the morning-after reminder to rate where your club met, in Notification Settings.
 - Fixed notifications sometimes showing up twice on the same phone.
+### Books
+- My Ratings is now a tidy list grouped by year, one line per book with your rating, club and date, so you see far more at once.
 ### Home
 - The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 ### Books
