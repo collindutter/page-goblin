@@ -7,6 +7,7 @@ from django.utils import timezone
 
 @pytest.mark.django_db
 def test_confirmation_uses_readable_dates(client, user, book_club, poll):
+    """Saving new times confirms them like "Jan 6, 2027 1:45 AM", not "2027-01-06 01:45"."""
     year = timezone.localtime().year + 1
     client.force_login(user)
 
