@@ -4,6 +4,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+
     dependencies = [
         ("core", "0097_bookclubrating_rating_custom_scale_word_number_and_more"),
     ]
