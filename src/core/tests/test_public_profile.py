@@ -262,7 +262,7 @@ class TestPublicProfileContent:
 
 @pytest.mark.django_db
 class TestShorterProfile:
-    """Another member's profile stays short: no Pet Goblin card, clubs on one line, 5 shared reads then Show all."""
+    """Another member's profile stays short: no Pet Goblin card, clubs on one line, reads together fold only past 8."""
 
     def test_pet_goblin_card_only_on_your_own_profile(self, client, user, other_user, book_club, other_membership):
         """The Pet Goblin card shows on your own profile, not on someone else's."""
@@ -291,9 +291,11 @@ class TestShorterProfile:
         assert reverse("book_club_detail", args=[book_club.id]) in line
         assert reverse("book_club_detail", args=[second.id]) in line
 
-    def test_first_five_shared_reads_then_show_all(self, client, user, other_user, book_club, other_membership):
-        """Only the first 5 books read together show; the rest wait behind Show all."""
-        for i in range(7):
+    def test_more_than_eight_shared_reads_show_five_then_show_all(
+        self, client, user, other_user, book_club, other_membership
+    ):
+        """Past 8 books read together, only the first 5 show; the rest wait behind Show all."""
+        for i in range(9):
             book = Book.objects.create(title=f"Shared Book {i}")
             _rate(book_club, book, user, 4.0)
             _rate(book_club, book, other_user, 3.0)
@@ -301,13 +303,13 @@ class TestShorterProfile:
 
         content = client.get(_profile_url(other_user)).content.decode()
 
-        assert content.count("data-read-together-more") == 2
-        assert "Show all 7" in content
+        assert content.count("data-read-together-more") == 4
+        assert "Show all 9" in content
         assert "data-read-together-show-all" in content
 
-    def test_no_show_all_with_five_or_fewer(self, client, user, other_user, book_club, other_membership):
-        """Five shared reads or fewer show in full with no Show all button."""
-        for i in range(5):
+    def test_no_show_all_with_eight_or_fewer(self, client, user, other_user, book_club, other_membership):
+        """Eight shared reads or fewer show in full with no Show all button."""
+        for i in range(8):
             book = Book.objects.create(title=f"Shared Book {i}")
             _rate(book_club, book, user, 4.0)
             _rate(book_club, book, other_user, 3.0)
@@ -317,6 +319,7 @@ class TestShorterProfile:
 
         assert "data-read-together-more" not in content
         assert "data-read-together-show-all" not in content
+        assert content.count("Shared Book ") == 8
 
 
 @pytest.mark.django_db

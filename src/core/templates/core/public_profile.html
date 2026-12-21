@@ -134,11 +134,11 @@
                          data-signals="{showAllReads: false}">
                     <h2 id="read-together" class="heading-subsection">Books you've read together</h2>
                     {% if shared_reads %}
-                        {# First 5 rows; the rest open with "Show all" #}
+                        {# Up to 8 rows show in full; above 8, the first 5 show and the rest open with "Show all" #}
                         <ul class="pg-list bg-base-100 rounded-box">
                             {% for read in shared_reads %}
                                 <li class="gap-3 pg-list-row"
-                                    {% if forloop.counter > 5 %}data-read-together-more data-show="$showAllReads" style="display: none"{% endif %}>
+                                    {% if shared_reads|length > 8 and forloop.counter > 5 %}data-read-together-more data-show="$showAllReads" style="display: none"{% endif %}>
                                     <c-book-cover :book="read.book" size="small" />
                                     <div class="flex-1 min-w-0">
                                         <a href="{% url 'book_detail' read.book_club.id read.book.id %}" class="font-medium break-words pg-link pg-link-hover">{{ read.book.title }}</a>
@@ -160,7 +160,7 @@
                                 </li>
                             {% endfor %}
                         </ul>
-                        {% if shared_reads|length > 5 %}
+                        {% if shared_reads|length > 8 %}
                             <button type="button"
                                     class="self-start pg-btn pg-btn-outline pg-btn-sm"
                                     data-read-together-show-all
