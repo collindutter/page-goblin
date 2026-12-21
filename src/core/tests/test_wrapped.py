@@ -33,6 +33,7 @@ from core.services.wrapped import (
     is_wrapped_season,
     wrapped_closes_on,
 )
+from core.services.wrapped import wrapped_today as real_wrapped_today
 from core.stickers import FIRST_RATING, streak_slug
 
 if TYPE_CHECKING:
@@ -563,6 +564,19 @@ class TestWrappedViews:
         assert "pg-wrapped-track" in content
         assert content.count('class="pg-wrapped-slide ') == len(response.context["wrapped"].slides)
 
+    def test_intro_cuts_a_very_long_club_name(self, client, book_club, user, book_club_config):
+        """A very long club name is cut at a word on the intro, so the start hint stays above the nav."""
+        book_club.name = "The Seasoned Readers Society of Southeast Portland and Friends Who Love Mysteries"
+        book_club.save()
+        _finish(book_club, _book("Finished"), user)
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        content = response.content.decode()
+        assert "pg-wr-club-name is-long" in content
+        assert "The Seasoned Readers Society of Southeast Portland and…" in content
+
     def test_empty_year_renders_empty_slide(self, client, book_club, user, book_club_config):
         """Empty year renders empty slide."""
         client.force_login(user)
@@ -597,7 +611,7 @@ class TestWrappedViews:
         assert response.url == reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": 2026})
 
     def test_members_lose_it_after_it_closes(self, client, settings, book_club, user, book_club_config):
-        """After January 20 a member's recap page and pictures 404; staff can still open it."""
+        """After January 20 a member gets the "closed" page, not the recap; staff can still open it."""
         settings.WRAPPED_ENABLED = True
         _finish(book_club, _book("Finished"), user)
         client.force_login(user)
@@ -605,13 +619,44 @@ class TestWrappedViews:
         current = reverse("book_club_wrapped_current", kwargs={"book_club_id": book_club.id})
 
         with patch("core.services.wrapped.wrapped_today", return_value=date(2027, 1, 20)):
-            assert client.get(url).status_code == HTTPStatus.OK
+            assert "pg-wrapped-track" in client.get(url).content.decode()
         with patch("core.services.wrapped.wrapped_today", return_value=date(2027, 1, 21)):
-            assert client.get(url).status_code == HTTPStatus.NOT_FOUND
-            assert client.get(current).status_code == HTTPStatus.NOT_FOUND
+            for page in (url, current):
+                response = client.get(page)
+                assert response.status_code == HTTPStatus.OK
+                assert response.templates[0].name == "core/book_club_wrapped_closed.html"
+                assert "See you in December" in response.content.decode()
             user.is_staff = True
             user.save()
-            assert client.get(url).status_code == HTTPStatus.OK
+            assert client.get(url).templates[0].name == "core/book_club_wrapped.html"
+
+    def test_old_link_in_season_points_to_this_years_recap(self, client, book_club, user, book_club_config):
+        """An old year's link in December says this year's recap is open, with a way back to the club."""
+        _finish(book_club, _book("Finished"), user)
+        client.force_login(user)
+
+        with patch("core.services.wrapped.wrapped_today", return_value=date(YEAR, 12, 10)):
+            response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR - 1}))
+
+        content = response.content.decode()
+        assert response.status_code == HTTPStatus.OK
+        assert f"The {YEAR - 1} recap is closed" in content
+        assert f"Your club's {YEAR} recap is open now" in content
+        assert reverse("book_club_detail", kwargs={"book_club_id": book_club.id}) in content
+
+    def test_closed_pictures_and_hidden_wrapped_still_404(self, client, settings, book_club, user, book_club_config):
+        """Share pictures of a closed recap, and Wrapped while its flag is off, stay a plain 404."""
+        _finish(book_club, _book("Finished"), user)
+        client.force_login(user)
+        url = reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+        picture = reverse(
+            "book_club_wrapped_share", kwargs={"book_club_id": book_club.id, "year": YEAR, "kind": "club"}
+        )
+
+        with patch("core.services.wrapped.wrapped_today", return_value=date(2027, 2, 1)):
+            assert client.get(picture).status_code == HTTPStatus.NOT_FOUND
+            settings.WRAPPED_ENABLED = False
+            assert client.get(url).status_code == HTTPStatus.NOT_FOUND
 
     def test_banner_says_when_it_closes(self, client, book_club, user, book_club_config):
         """The club banner says how long the recap stays open."""
@@ -2135,3 +2180,74 @@ class TestDivisiveEveryRating:
         assert '<span class="pg-wr-dot-mark is-you">You</span>' in content
         assert "Robert: 1.5" in content
         assert "Chelsea: 4.5, You: 4.5" in content
+
+
+# ============================================================================
+# Season and default year in the club's time zone (#743)
+# ============================================================================
+
+
+class TestWrappedSeasonInClubTimeZone:
+    """The banner, the default year and who can open the recap go by the club's time zone."""
+
+    @pytest.fixture(autouse=True)
+    def _real_today(self, monkeypatch, settings) -> None:
+        """Use the real "today" (the module pins it) and the launched feature."""
+        settings.WRAPPED_ENABLED = True
+        monkeypatch.setattr("core.services.wrapped.wrapped_today", real_wrapped_today)
+
+    def _auckland_club(self, book_club, user) -> None:
+        """A club that meets in Auckland (UTC+13 in summer) and finished a book this year."""
+        book = _book("Finished")
+        _finish(book_club, book, user)
+        Meeting.objects.create(
+            book_club=book_club, book=book, in_charge_user=user, meeting_at=_at(6), timezone="Pacific/Auckland"
+        )
+
+    def _overview(self, client, book_club, now: datetime) -> str:
+        with patch("django.utils.timezone.now", return_value=now):
+            return client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id})).content.decode()
+
+    def test_season_opens_on_december_1_in_the_clubs_zone(self, client, book_club, user, book_club_config):
+        """Noon Nov 30 in UTC is already Dec 1 in Auckland, so the banner shows for a viewer in UTC."""
+        self._auckland_club(book_club, user)
+        client.force_login(user)
+
+        assert "pg-wrapped-banner" in self._overview(client, book_club, datetime(YEAR, 11, 30, 12, tzinfo=UTC))
+        assert "pg-wrapped-banner" not in self._overview(client, book_club, datetime(YEAR, 11, 30, 10, tzinfo=UTC))
+
+    def test_viewer_zone_does_not_move_the_season(self, client, book_club, user, book_club_config):
+        """A viewer whose own zone is still Nov 30 sees the same banner as everyone in the club."""
+        self._auckland_club(book_club, user)
+        client.force_login(user)
+        client.cookies["django_timezone"] = "America/Los_Angeles"
+
+        assert "pg-wrapped-banner" in self._overview(client, book_club, datetime(YEAR, 11, 30, 12, tzinfo=UTC))
+
+    def test_club_without_meetings_uses_the_site_zone(self, client, book_club, user, book_club_config):
+        """With no meetings the club runs in the site's zone (UTC), so Nov 30 noon is still closed."""
+        _finish(book_club, _book("Finished"), user)
+        client.force_login(user)
+
+        assert "pg-wrapped-banner" not in self._overview(client, book_club, datetime(YEAR, 11, 30, 12, tzinfo=UTC))
+
+    def test_recap_closes_after_january_20_in_the_clubs_zone(self, client, book_club, user, book_club_config):
+        """11 PM Jan 20 in UTC is Jan 21 in Auckland, so the recap shows the closed page for this club."""
+        self._auckland_club(book_club, user)
+        client.force_login(user)
+        url = reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR})
+
+        with patch("django.utils.timezone.now", return_value=datetime(YEAR + 1, 1, 20, 9, tzinfo=UTC)):
+            assert client.get(url).templates[0].name == "core/book_club_wrapped.html"
+        with patch("django.utils.timezone.now", return_value=datetime(YEAR + 1, 1, 20, 23, tzinfo=UTC)):
+            assert client.get(url).templates[0].name == "core/book_club_wrapped_closed.html"
+
+    def test_home_banner_uses_each_clubs_zone(self, client, book_club, user, book_club_config):
+        """The home screen lists the club once its own season has started."""
+        self._auckland_club(book_club, user)
+        client.force_login(user)
+
+        with patch("django.utils.timezone.now", return_value=datetime(YEAR, 11, 30, 12, tzinfo=UTC)):
+            content = client.get(reverse("index")).content.decode()
+
+        assert "wrapped-home-heading" in content
