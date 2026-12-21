@@ -24,6 +24,12 @@ def _log(actor, verb, book_club, target=None) -> None:
     action.send(actor, verb=verb, target=target, action_object=book_club)
 
 
+def _give_club_a_book(book_club, book) -> None:
+    """Overview shows Recent Activity once the club has a book; a brand-new club gets a welcome card."""
+    book_club.current_book = book
+    book_club.save(update_fields=["current_book"])
+
+
 def _overview(client, book_club) -> str:
     return client.get(reverse("book_club_detail", kwargs={"book_club_id": book_club.id})).content.decode()
 
@@ -96,6 +102,7 @@ class TestMergedMemberFeed:
         _log(cy, "joined via link", book_club)
         _log(di, "recommended", book_club, book)
         _log(user, "created book poll", book_club)
+        _give_club_a_book(book_club, book)
         client.force_login(user)
         overview = _overview(client, book_club)
         assert overview.count('class="pg-activity-item"') == 3
@@ -105,6 +112,7 @@ class TestMergedMemberFeed:
         Action.objects.all().delete()
         _log(user, "set current book", book_club, book)
         _log(user, "set current book", book_club, second_book)
+        _give_club_a_book(book_club, book)
         client.force_login(user)
         overview = _overview(client, book_club)
         assert "and 1 more" in overview
@@ -154,6 +162,7 @@ class TestOverviewActivity:
         self, client, user, book_club, book, other_user, other_membership
     ):
         """'Ana and 2 others rated' shows; a promotion doesn't."""
+        _give_club_a_book(book_club, book)
         ana, ben = _member(book_club, "ana"), _member(book_club, "ben")
         Action.objects.all().delete()
         _log(user, "promoted to admin", book_club, ben)
@@ -169,6 +178,7 @@ class TestOverviewActivity:
 
     def test_two_people_read_as_both_names(self, client, user, book_club, book, other_user, other_membership):
         """Two members of the same line are both named."""
+        _give_club_a_book(book_club, book)
         ana = _member(book_club, "ana")
         Action.objects.all().delete()
         _log(user, "rated", book_club, book)

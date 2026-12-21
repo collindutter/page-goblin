@@ -152,6 +152,8 @@ def _build_full_page_context(
         show_wrapped = is_wrapped_season(club_today) and book_club.has_wrapped(wrapped_year)
     context["wrapped_year"] = wrapped_year if show_wrapped else None
     context["wrapped_closes_on"] = wrapped_closes_on(wrapped_year) if show_wrapped else None
+    # A club with no books yet gets one welcome card on Overview instead of empty sections
+    context["club_is_new"] = not book_club.current_book_id and not book_club.get_shelf_books().exists()
 
     # Members tab context
     members = list(BookClubMembership.objects.for_book_club(book_club))
