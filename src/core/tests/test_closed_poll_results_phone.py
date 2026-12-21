@@ -8,6 +8,7 @@ from core.models import BookClubPoll, BookClubPollOption
 
 @pytest.mark.django_db
 def test_results_table_fits_a_phone(client, user, other_user, other_membership, book_club, poll, book):
+    """The table drops its wide minimum on phones and shows the suggester under the title."""
     BookClubPollOption.objects.create(poll=poll, book=book, option_index=1, added_by_user=other_user)
     BookClubPoll.objects.filter(pk=poll.pk).update(status=BookClubPoll.Status.CLOSED)
     client.force_login(user)
