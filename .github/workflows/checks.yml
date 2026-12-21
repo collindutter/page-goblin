@@ -20,9 +20,13 @@ on:
       - "*.md"
   workflow_call:
 
+# A new push to a PR cancels that PR's older, now-outdated run. Runs called by Deploy to
+# Production are never cancelled: they all share the group checks-refs/heads/main, so
+# cancelling would let a second release's checks kill the first release's checks and fail
+# its deploy. They wait their turn instead.
 concurrency:
   group: checks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:

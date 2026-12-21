@@ -44,7 +44,8 @@ before. The tag is the lock, so the same version never deploys twice:
 
 All production deploys share one concurrency group (`production-deploy`), so two
 different releases queue instead of overlapping, and a running deploy is never
-cancelled.
+cancelled. The checks a release runs before deploying are never cancelled either: two
+version bumps that land close together run their checks one after the other.
 
 ## Setup
 
