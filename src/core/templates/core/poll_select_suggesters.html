@@ -103,10 +103,10 @@
                                 <input type="checkbox"
                                        class="pg-checkbox pg-checkbox-primary"
                                        data-member-id="{{ member.id }}"
-                                       data-member-username="{{ member.username }}"
+                                       data-member-username="{{ member.display_name }}"
                                        {% if member.id|stringformat:"s" not in draw_excluded_ids %}checked{% endif %}
                                        data-on:change="$included=el.checked; @patch('{% url 'poll_draw_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
-                                <span class="truncate">{{ member.username }}</span>
+                                <span class="truncate">{{ member.display_name }}</span>
                             </label>
                         {% endfor %}
                     </div>
@@ -199,10 +199,7 @@
                                                {% if member.id|stringformat:"s" in selected_member_ids %}checked{% elif selected_count >= num_to_select %}disabled{% endif %}
                                                data-on:change="$selected=el.checked; @patch('{% url 'poll_suggester_toggle' book_club.id poll.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})" />
                                         <div>
-                                            <div class="font-medium">{{ member.username }}</div>
-                                            {% if member.first_name or member.last_name %}
-                                                <div class="text-xs opacity-70">{{ member.first_name }} {{ member.last_name }}</div>
-                                            {% endif %}
+                                            <div class="font-medium">{{ member.display_name }}</div>
                                         </div>
                                     </label>
                                 {% endfor %}

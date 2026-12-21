@@ -262,6 +262,11 @@ class User(AbstractUser):
             return RatingScaleSpec(existing_rating.rating_scale)
         return RatingScaleSpec.for_club(book_club)
 
+    @property
+    def display_name(self) -> str:
+        """What to call this member on the site: their real name if they set one, else their username."""
+        return self.get_full_name().strip() or self.username
+
     def get_profile_picture_url(self) -> str | None:
         """Get the URL for the user's profile picture.
 

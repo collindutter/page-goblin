@@ -479,5 +479,5 @@ class TestSuggesterSelectionNamesLink:
         ).content.decode()
 
         manual = content[content.index('id="manual-member-list"') : content.index("</fieldset>")]
-        assert other_user.username in manual
+        assert other_user.display_name in manual
         assert "/u/" not in manual
