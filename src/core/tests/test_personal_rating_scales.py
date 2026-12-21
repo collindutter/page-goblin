@@ -1398,10 +1398,11 @@ class TestClubsConvertMixedScales:
     def test_books_list_shows_your_own_word_next_to_the_club_average(self, client, mixed_ratings, carol):
         """Books list shows your own word next to the club average."""
         client.force_login(carol)
-        response = client.get(reverse("book_club_books_list", kwargs={"book_club_id": mixed_ratings.id}))
+        response = client.get(reverse("book_club_detail", args=[mixed_ratings.id]))
         html = response.content.decode()
-        assert response.context["reading_history"][0]["user_rating_display"] == "good"
-        assert re.search(r">good<.*?\(3\.8/5 avg\)", html, re.DOTALL)
+        row = next(row for row in response.context["shelf_rows"] if row["you"] is not None)
+        assert row["you"] == "good"
+        assert re.search(r"You good · Club 3\.8<", html)
 
     def test_same_word_rating_in_two_clubs(self, client, five_club, ten_club, novel, alice, carol):
         """Same word rating in two clubs."""
