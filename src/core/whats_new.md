@@ -63,7 +63,7 @@ empty Unreleased section, so you never write version numbers by hand.
 - A brand-new club now opens with one welcome card: admins get buttons to set the first book, start a poll and invite members, and members get a note that a book is on the way.
 - People now show by their real name across the site, like "Led by Joshua Walker". If someone hasn't added a name, you'll still see their username.
 ### Books
-- A book's page now always starts with the book and its ratings. Meetings, the polls it was in, recommendations and your private note sit below under More.
+- A book's page now always starts with the book, its ratings and your private note. Meetings, the polls it was in and recommendations sit below under More.
 ### Home
 - The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 
