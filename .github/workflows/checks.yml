@@ -10,6 +10,14 @@ on:
     branches: ["main"]
     # The defaults, plus ready_for_review so a draft PR is checked once it is marked ready.
     types: [opened, synchronize, reopened, ready_for_review]
+    # A PR that only changes docs (anything under docs/, or a Markdown file at the repo
+    # root) skips the checks. A PR that also touches anything else runs them as usual.
+    # No branch rule requires these checks today; if one ever does, switch to a first job
+    # that detects changed paths, because a skipped workflow leaves required checks
+    # pending forever. See docs/ci.md.
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
   workflow_call:
 
 # A new push to a PR cancels that PR's older, now-outdated run. Runs called by Deploy to
