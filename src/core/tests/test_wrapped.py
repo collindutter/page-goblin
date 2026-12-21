@@ -563,6 +563,19 @@ class TestWrappedViews:
         assert "pg-wrapped-track" in content
         assert content.count('class="pg-wrapped-slide ') == len(response.context["wrapped"].slides)
 
+    def test_intro_cuts_a_very_long_club_name(self, client, book_club, user, book_club_config):
+        """A very long club name is cut at a word on the intro, so the start hint stays above the nav."""
+        book_club.name = "The Seasoned Readers Society of Southeast Portland and Friends Who Love Mysteries"
+        book_club.save()
+        _finish(book_club, _book("Finished"), user)
+        client.force_login(user)
+
+        response = client.get(reverse("book_club_wrapped", kwargs={"book_club_id": book_club.id, "year": YEAR}))
+
+        content = response.content.decode()
+        assert "pg-wr-club-name is-long" in content
+        assert "The Seasoned Readers Society of Southeast Portland and…" in content
+
     def test_empty_year_renders_empty_slide(self, client, book_club, user, book_club_config):
         """Empty year renders empty slide."""
         client.force_login(user)
