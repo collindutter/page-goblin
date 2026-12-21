@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 import posthog
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from uuid import UUID
 
 
@@ -20,7 +21,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import F, Q
-from django.http import Http404, HttpResponse, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseForbidden, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -87,7 +88,8 @@ WRAPPED_FIRST_YEAR = 2000
 # Format: key -> (back_text_template, url_name, needs_book_club_id, url_fragment)
 # {club_name} in back_text_template is replaced with the book club name
 BOOK_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
-    "history": ("Reading History", "book_club_books_list", True, ""),
+    # Reading History is now part of the Books tab; old ?from=history links go back there
+    "history": ("{club_name}", "book_club_detail", True, "#books"),
     "meetings": ("{club_name}", "book_club_detail", True, "#meetings"),
     "meeting-history": ("Meeting History", "meeting_list", True, ""),
     "ranking": ("My Ranking", "user_ranking", True, ""),
@@ -103,6 +105,33 @@ BOOK_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
+
+
+def _shelf_rows(
+    books: Iterable[Book], reading_history: list[dict], user: User, current_book_id: UUID | None
+) -> list[dict]:
+    """Rows for the Books tab list: each book with when the club read it and its ratings.
+
+    Ratings show only for books the club has finished, so the current book's ratings stay hidden.
+    "You" shows the member's rating as they entered it, without the club's "/5" or "/10".
+
+    Returns:
+        One dict per book with ``book``, ``read_on``, ``you``, ``you_historical`` and ``club``.
+    """
+    history_by_book = {entry["book"].id: entry for entry in reading_history}
+    rows = []
+    for book in books:
+        row: dict = {"book": book, "read_on": None, "you": None, "you_historical": False, "club": None}
+        entry = history_by_book.get(book.id)
+        if entry is not None and book.id != current_book_id:
+            row["read_on"] = entry["closed_at"]
+            mine = next((r for r in entry["ratings"] if r["user"].id == user.id), None)
+            if mine is not None:
+                row["you"] = str(mine["own_rating_display"]).removesuffix(f"/{entry['max_rating_value']}")
+                row["you_historical"] = bool(mine["is_historical"])
+            row["club"] = entry["average_rating"]
+        rows.append(row)
+    return rows
 
 
 def _build_full_page_context(
@@ -131,8 +160,12 @@ def _build_full_page_context(
     context["add_member_form"] = AddMemberForm() if context.get("can_manage_members") else None
     context["status_choices"] = BookClubMembership.Status
 
-    # Books tab context
+    # Books tab context: one list of the club's books, with read dates and ratings from its history
     context["all_books"] = book_club.get_shelf_books()
+    context["shelf_rows"] = _shelf_rows(
+        context["all_books"], context["reading_history"], membership.user, book_club.current_book_id
+    )
+    context["has_historical_ratings"] = any(row["you_historical"] for row in context["shelf_rows"])
     context["noted_book_ids"] = BookNote.objects.book_ids_with_notes(book_club, request.user)
 
     # Meetings tab context
@@ -972,45 +1005,10 @@ def current_book_progress_view(request: HttpRequest, book_club_id: UUID) -> Temp
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
-    """Render the full books list page for a book club.
-
-    Shows all books that have been read with member ratings and meeting details.
-    Only accessible to members of the book club.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
-    membership = get_object_or_404(
-        BookClubMembership,
-        user__username=username,
-        book_club=book_club,
-    )
-
-    # Get reading history with ratings
-    reading_history = book_club.get_reading_history()
-
-    # Add user's rating for each book
-    # No spoiler protection needed: all books in reading history are non-current
-    for entry in reading_history:
-        # Find user's rating record (if exists)
-        user_rating_obj = next((r for r in entry["ratings"] if r["user"].id == request.user.id), None)
-        # Extract the rating value (may be None for "didn't read")
-        entry["user_rating"] = user_rating_obj["rating"] if user_rating_obj else None
-        # Extract rating display with correct scale
-        entry["user_rating_display"] = user_rating_obj["own_rating_display"] if user_rating_obj else None
-        entry["user_rating_is_historical"] = bool(user_rating_obj and user_rating_obj["is_historical"])
-
-    return TemplateResponse(
-        request,
-        "core/book_club_books_list.html",
-        {
-            "book_club": book_club,
-            "is_admin": membership.is_admin,
-            "reading_history": reading_history,
-            "noted_book_ids": BookNote.objects.book_ids_with_notes(book_club, request.user),
-            "has_historical_ratings": any(entry["user_rating_is_historical"] for entry in reading_history),
-        },
-    )
+def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> HttpResponseRedirect:
+    """Send the old Reading History page to the club's Books tab, which now lists the same books."""
+    get_object_or_404(BookClubMembership, user=request.user, book_club_id=book_club_id)
+    return redirect(reverse("book_club_detail", args=[book_club_id]) + "#books")
 
 
 def _recommendations_for(book_club: BookClub, book: Book, user: User) -> list[BookRecommendation]:
