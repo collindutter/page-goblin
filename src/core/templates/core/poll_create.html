@@ -34,33 +34,49 @@
     {% if config.poll_suggestor_type == "admin_controlled" %}
         <p id="suggester-note" class="text-sm text-muted">Only admins and managers can add book options to this poll.</p>
     {% else %}
-        {# Normal state, not a problem: who can suggest, as plain muted lines #}
-        <div id="suggester-note" class="flex flex-col gap-1 text-sm text-muted">
-            <p>
-                {% if config.poll_suggestor_type == "one_per_member" %}
-                    Each eligible member can suggest one book.
-                {% elif config.poll_suggestor_type == "pick_x" %}
-                    You'll select members to suggest books after creating the poll.
-                {% endif %}
-            </p>
-            {% with rules=config.suggester_eligibility_rules %}
-                {% if rules %}
+        {% with rules=config.suggester_eligibility_rules %}
+            {% if eligible_members %}
+                {# Normal state, not a problem: who can suggest, as plain muted lines #}
+                <div id="suggester-note" class="flex flex-col gap-1 text-sm text-muted">
+                    <p>
+                        {% if config.poll_suggestor_type == "one_per_member" %}
+                            Each eligible member can suggest one book.
+                        {% elif config.poll_suggestor_type == "pick_x" %}
+                            You'll select members to suggest books after creating the poll.
+                        {% endif %}
+                    </p>
+                    {% if rules %}
+                        <div>
+                            <p>Members must meet all of these to be eligible:</p>
+                            <ul class="list-disc list-inside">
+                                {% for rule in rules %}<li>{{ rule }}</li>{% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                    <p>
+                        {{ eligible_members|length }} eligible member{{ eligible_members|length|pluralize }}:
+                        {% for member in eligible_members %}
+                            <c-user-link :user="member" from_page="books" :club_id="book_club.id" />
+                            {% if not forloop.last %},{% endif %}
+                        {% endfor %}
+                    </p>
+                </div>
+            {% else %}
+                {# A real problem: nobody can suggest a book yet #}
+                <div id="suggester-note" class="pg-alert pg-alert-warning">
+                    <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                     <div>
-                        <p>Members must meet all of these to be eligible:</p>
-                        <ul class="list-disc list-inside">
-                            {% for rule in rules %}<li>{{ rule }}</li>{% endfor %}
-                        </ul>
+                        <span class="font-semibold">No members can suggest books yet</span>
+                        {% if rules %}
+                            <p class="text-sm">Members must meet all of these to be eligible:</p>
+                            <ul class="text-sm list-disc list-inside">
+                                {% for rule in rules %}<li>{{ rule }}</li>{% endfor %}
+                            </ul>
+                        {% endif %}
                     </div>
-                {% endif %}
-            {% endwith %}
-            <p>
-                {{ eligible_members|length }} eligible member{{ eligible_members|length|pluralize }}:
-                {% for member in eligible_members %}
-                    <c-user-link :user="member" from_page="books" :club_id="book_club.id" />
-                    {% if not forloop.last %},{% endif %}
-                {% endfor %}
-            </p>
-        </div>
+                </div>
+            {% endif %}
+        {% endwith %}
     {% endif %}
     <form method="post" id="poll-form" class="pg-task-form">
         {% csrf_token %}

@@ -1391,3 +1391,33 @@ class TestSuggestionPhaseReasonsAndLines:
         note = content[content.index('id="suggester-note"') :]
         assert "You've added your suggestion." in note[: note.index("</p>")]
         assert "pg-alert-success" not in content
+
+
+class TestCreatePollEligibilityLines:
+    """Create a Book Poll: who can suggest is a plain line, unless nobody can (issue #692)."""
+
+    def test_eligible_members_are_a_plain_line(self, client, user, book_club, other_membership, book_club_config):
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.save()
+        client.force_login(user)
+
+        content = client.get(reverse("poll_create", kwargs={"book_club_id": book_club.id})).content.decode()
+
+        note = content[content.index('id="suggester-note"') : content.index('id="poll-form"')]
+        assert "2 eligible members" in note
+        assert "pg-alert" not in note
+
+    def test_no_eligible_members_keeps_a_warning(self, client, user, book, book_club, book_club_config):
+        book_club_config.poll_suggestor_type = BookClubConfiguration.PollSuggesterType.ONE_PER_MEMBER
+        book_club_config.suggestor_permission_type = BookClubConfiguration.SuggesterPermissionType.READ_LAST_BOOK
+        book_club_config.save()
+        book_club.current_book = book
+        book_club.save()
+        client.force_login(user)
+
+        content = client.get(reverse("poll_create", kwargs={"book_club_id": book_club.id})).content.decode()
+
+        note = content[content.index('id="suggester-note"') : content.index('id="poll-form"')]
+        assert "pg-alert-warning" in note
+        assert "No members can suggest books yet" in note
+        assert "<li>Must have rated the current book</li>" in note
