@@ -34,10 +34,13 @@ All development commands use mise as the task runner:
 ## What's New Notes
 
 Members see release notes on the What's new page (`/whats-new/`), read from
-`src/core/whats_new.md`. **Any PR with a change a member would notice adds one line under
-`## Unreleased`** in that file, in a `### Group` (Meetings, Voting, Books, Clubs...). Write it
-like a text to a friend: short, plain, no ticket numbers. Leave out CI, refactors, migration
-fixes, admin-only screens, and anything behind a feature flag that's still off.
+`src/core/whats_new.md`. **Only a PR with a big change members will care about adds one line
+under `## Unreleased`** in that file, in a `### Group` (Meetings, Voting, Books, Clubs...): a new
+feature, or a screen that works or looks clearly different. Small fixes, polish, wording tweaks,
+edge cases and support for more languages get no line, and neither do CI, refactors, migration
+fixes, admin-only screens or anything behind a feature flag that's still off. When unsure, leave
+it out. Write it like a text to a friend: short, plain, no ticket numbers. A release lists only
+its few biggest changes (about 3 to 5), so trim Unreleased to those before bumping.
 `mise run bump:*` stamps Unreleased with the new version and date.
 
 ## Architecture Patterns

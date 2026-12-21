@@ -13,8 +13,9 @@ git push origin main
 see on the What's new page), commits `chore: bump version to X.Y.Z`, and makes a local
 `vX.Y.Z` tag. You do not have to push that tag.
 
-Before bumping, check that Unreleased in `src/core/whats_new.md` covers what members will
-notice in this release.
+Before bumping, trim Unreleased in `src/core/whats_new.md` to the few biggest changes members
+will notice in this release, about 3 to 5 lines. Drop small fixes and polish, even when a PR
+added a line for them.
 
 ## What happens on GitHub
 
