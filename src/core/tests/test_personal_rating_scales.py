@@ -1017,7 +1017,7 @@ class TestRatingOnTheBookPage:
         response = client.post(rate_url(five_club, novel), {"rating": "3", "scale": page_scale(bob, five_club)})
 
         assert response.status_code == HTTPStatus.FOUND
-        assert messages_of(response) == ["Rated 'The Novel' good!"]
+        assert messages_of(response) == ["Rated 'The Novel' good!", "You earned the First to Rate sticker!"]
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         assert (rating.rating, rating.rating_scale, rating.custom_scale_version) == (3, CUSTOM, version)
         assert rating.is_historical is False
@@ -1038,7 +1038,7 @@ class TestRatingOnTheBookPage:
         ten_club.set_current_book(book=novel, set_by_user=alice)
         client.force_login(bob)
         response = client.post(rate_url(ten_club, novel), {"rating": "4.5", "scale": page_scale(bob, ten_club)})
-        assert messages_of(response) == ["Rated 'The Novel' 4.5/5!"]
+        assert messages_of(response) == ["Rated 'The Novel' 4.5/5!", "You earned the First to Rate sticker!"]
         rating = BookClubRating.objects.get(book=novel, rated_by_user=bob)
         assert (rating.rating, rating.rating_scale) == (4.5, FIVE)
         assert rating.display_on_scale(TEN) == "9/10"

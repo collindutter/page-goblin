@@ -8719,6 +8719,10 @@ class UserStickerManager(models.Manager["UserSticker"]):
         - ``streak_{n}:{club}:{user}``: earned once per tier per club, never re-earned.
     """
 
+    def earned_since(self, user: User, book_club: BookClub, since: datetime) -> models.QuerySet[UserSticker]:
+        """Stickers the member earned in the club at or after ``since``, oldest first (to tell them on the page)."""
+        return self.filter(user=user, book_club=book_club, awarded_at__gte=since).order_by("awarded_at", "pk")
+
     def award_for_rating(
         self,
         rating: BookClubRating,
