@@ -87,11 +87,24 @@ class ActivityGroup:
     timestamp: datetime
     action_object: Any
     other_actors: list[Any] = field(default_factory=list)
+    # How many more books or people the same member did this to, in a row ("and 3 more")
+    more_targets: int = 0
 
     @property
     def others_count(self) -> int:
         """Return how many other members did the same thing."""
         return len(self.other_actors)
+
+    @classmethod
+    def from_action(cls, action: Action) -> ActivityGroup:
+        """Return a one-action line for an unmerged action."""
+        return cls(
+            actor=action.actor,
+            verb=action.verb,
+            target=action.target,
+            timestamp=action.timestamp,
+            action_object=action.action_object,
+        )
 
 
 def _merge_key(activity: Action) -> tuple[str, int | None, str | None]:
@@ -132,8 +145,39 @@ def merge_repeats(actions: list[Action], limit: int) -> list[ActivityGroup]:
     return list(groups.values())
 
 
+def merge_runs(lines: list[ActivityGroup]) -> list[ActivityGroup]:
+    """Merge back-to-back lines where one member did the same thing to different books or people.
+
+    "demo set current book A", "demo set current book B" and "demo set current book C" in a row
+    become one line, "demo set current book A and 2 more", keeping the newest one's book and time.
+    Lines that already name several members, or come from different clubs, stay apart.
+
+    Args:
+        lines: Feed lines, newest first.
+
+    Returns:
+        The lines with runs merged, newest first.
+    """
+    merged: list[ActivityGroup] = []
+    for line in lines:
+        previous = merged[-1] if merged else None
+        if (
+            previous is not None
+            and line.actor is not None
+            and line.actor == previous.actor
+            and line.verb == previous.verb
+            and line.action_object == previous.action_object
+            and not line.other_actors
+            and not previous.other_actors
+        ):
+            previous.more_targets += 1 + line.more_targets
+            continue
+        merged.append(line)
+    return merged
+
+
 def recent_member_activity(book_club: BookClub, limit: int) -> list[ActivityGroup]:
-    """Return the club's latest member moments for the Overview, with repeats merged.
+    """Return the club's latest member moments for the Overview, with repeats and runs merged.
 
     Args:
         book_club: The club whose feed to read.
@@ -142,4 +186,5 @@ def recent_member_activity(book_club: BookClub, limit: int) -> list[ActivityGrou
     Returns:
         Up to ``limit`` merged lines, newest first.
     """
-    return merge_repeats(list(club_actions(book_club, members_only=True)[:MERGE_WINDOW]), limit)
+    actions = list(club_actions(book_club, members_only=True)[:MERGE_WINDOW])
+    return merge_runs(merge_repeats(actions, MERGE_WINDOW))[:limit]

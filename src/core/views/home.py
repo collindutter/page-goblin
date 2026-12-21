@@ -42,6 +42,7 @@ from core.models import (
     UserSticker,
 )
 from core.notifications.subscriptions import remove_push_subscription, save_push_subscription
+from core.services.club_activity import MERGE_WINDOW, ActivityGroup, merge_runs
 from core.services.wrapped import (
     club_wrapped_today,
     clubs_with_wrapped_ready,
@@ -219,13 +220,16 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
         club for club in user_clubs if club.current_book_id and club.id not in user_current_book_ratings
     ]
 
-    # Get recent activities across all user's book clubs
-    recent_activities = (
+    # Get recent activities across all user's book clubs, with runs by one member merged into one line
+    latest_actions = (
         Action.objects.filter(action_object_object_id__in=[str(cid) for cid in user_club_ids])
         .select_related("actor_content_type", "target_content_type", "action_object_content_type")
         .prefetch_related("actor", "target", "action_object")
-        .order_by("-timestamp")[:MAX_DASHBOARD_ACTIVITIES]
+        .order_by("-timestamp")[:MERGE_WINDOW]
     )
+    recent_activities = merge_runs([ActivityGroup.from_action(action) for action in latest_actions])[
+        :MAX_DASHBOARD_ACTIVITIES
+    ]
 
     # Organize action items by book club
     club_actions: dict = {club.id: {"polls": [], "proposals": [], "unrated_books": []} for club in user_clubs}
