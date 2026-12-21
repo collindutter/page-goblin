@@ -24,6 +24,8 @@ empty Unreleased section, so you never write version numbers by hand.
 -->
 
 ## Unreleased
+### Meetings
+- Once a meeting proposal stops taking answers, it says so in one quiet line, and admins are pointed straight to picking the time.
 ### Wrapped
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
 ### Notifications
