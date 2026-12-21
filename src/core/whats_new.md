@@ -67,6 +67,10 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Home
 - The number on each club card on Home now says how many things are waiting for you, and if you're in three or more clubs the cards are shorter. The book ranking card shows up once you've rated a book.
 
+### Menu and settings
+- Your book clubs now sit at the top of the menu, the menu's button to change their order says Reorder, and Home uses a small up-down arrows button for it.
+- Account settings use one short row of links; Third-Party Accounts and MCP Clients are under More.
+
 ## 0.39.8 (December 20, 2026)
 ### Highlights
 - [fa-gift] PageGoblin Wrapped: Your club's year in books, from the favorite pick to the toughest critic, with pictures to share. Open until January 20.

@@ -12,19 +12,20 @@
   .pg-tab-content { display: none; flex: 0 0 100%; width: 100%; min-width: 0; padding: 1.5rem 0; border-top: 1px solid var(--pg-line); order: 10; }
   .pg-tab:checked + .pg-tab-content, .pg-tab-active + .pg-tab-content { display: block; }
   .pg-tabs-lift .pg-tab:checked { background: var(--pg-surface); border-radius: var(--radius-field) var(--radius-field) 0 0; }
-  .pg-account-tabs { gap: .35rem; }
-  .pg-account-tabs > .pg-tab { min-width: 0; white-space: normal; text-align: center; }
-  @media (max-width: 640px) {
-    .pg-account-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; border-bottom: 0; }
-    .pg-account-tabs > .pg-tab {
-      min-width: 0; margin: 0; padding: .65rem .5rem; font-size: .875rem;
-      border: 1px solid var(--pg-line); border-radius: var(--radius-field); background: var(--pg-surface);
-    }
-    .pg-account-tabs > .pg-tab-active {
-      color: var(--pg-on-primary); background: var(--pg-primary); border-color: var(--pg-primary);
-    }
-    .pg-account-tabs > .pg-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .pg-account-nav { display: flex; align-items: stretch; border-bottom: 1px solid var(--pg-line); }
+  .pg-account-tabs {
+    position: relative; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; border-bottom: 0;
+    scrollbar-width: none; overscroll-behavior-x: contain;
   }
+  .pg-account-tabs::-webkit-scrollbar { display: none; }
+  /* Fade the right edge while more links sit off screen, so the row reads as scrollable. */
+  .pg-account-tabs.pg-account-tabs-clipped { mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+  .pg-account-tabs > .pg-tab, .pg-account-more > .pg-tab { flex: none; margin: 0; padding: .5rem .6rem; }
+  .pg-account-nav .pg-tab::before { content: none; }
+  .pg-dropdown.pg-account-more { flex: none; display: flex; }
+  .pg-account-more > summary { grid-auto-flow: column; gap: .35rem; list-style: none; }
+  .pg-account-more > summary::-webkit-details-marker { display: none; }
+  .pg-account-more .pg-menu a[aria-current="page"] { background: var(--pg-surface-muted); color: var(--pg-primary); font-weight: 700; }
   .pg-dropdown { position: relative; display: inline-block; }
   .pg-dropdown summary { cursor: pointer; }
   .pg-dropdown > .pg-dropdown-content {

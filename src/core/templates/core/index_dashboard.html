@@ -11,8 +11,8 @@
     {% if whats_new_unseen_count %}<c-whats-new-notice :count="whats_new_unseen_count" />{% endif %}
     <header class="pg-dashboard-heading">
         <h1 id="clubs-heading" class="heading-page">Your Book Clubs</h1>
-        {% if user_clubs|length > 1 %}<a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Manage book club order" title="Manage book club order">
-            <i class="fa-solid fa-gear" aria-hidden="true"></i>
+        {% if user_clubs|length > 1 %}<a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Reorder your book clubs" title="Reorder your book clubs">
+            <i class="fa-solid fa-arrows-up-down" aria-hidden="true"></i>
         </a>{% endif %}
     </header>
     {% if not user_clubs %}<c-dashboard-onboarding />{% endif %}
