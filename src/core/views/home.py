@@ -730,14 +730,15 @@ def notification_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
     per-type notification preferences.
     POST: Saves the per-type notification preferences.
     """
-    if request.method == "POST":
-        preferences_form = NotificationPreferencesForm(request.POST, instance=request.user)
-        if preferences_form.is_valid():
-            preferences_form.save()
-            messages.success(request, "Notification preferences saved.")
-            return redirect("account_notifications")
-    else:
-        preferences_form = NotificationPreferencesForm(instance=request.user)
+    preferences_form = NotificationPreferencesForm(request.POST or None, instance=request.user)
+    # Only people who lead (or have led) a meeting ever get RSVP notifications, so the switch is noise for
+    # everyone else. Leaving it off the form also leaves their saved choice as it was.
+    if not request.user.meetings_in_charge.exists():  # type: ignore[union-attr]
+        del preferences_form.fields["notify_meeting_rsvp"]
+    if request.method == "POST" and preferences_form.is_valid():
+        preferences_form.save()
+        messages.success(request, "Notification preferences saved.")
+        return redirect("account_notifications")
 
     vapid_public_key = django_settings.WEBPUSH_SETTINGS.get("VAPID_PUBLIC_KEY", "")
     return TemplateResponse(

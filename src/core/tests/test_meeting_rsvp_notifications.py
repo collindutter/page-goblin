@@ -136,8 +136,8 @@ class TestMeetingRSVPNotificationToggle:
             MeetingRSVP.objects.set_response(upcoming_meeting, other_user, "going")
         assert self._rsvp_calls(notify) == []
 
-    def test_settings_page_shows_and_saves_toggle(self, client, user):
-        """The Notification Settings page has the switch, and saving it turns it off and on again."""
+    def test_settings_page_shows_and_saves_toggle(self, client, user, upcoming_meeting):
+        """A meeting leader's Notification Settings page has the switch, and saving it turns it off and on again."""
         client.force_login(user)
         url = reverse("account_notifications")
         content = client.get(url).content.decode()
@@ -150,3 +150,18 @@ class TestMeetingRSVPNotificationToggle:
         client.post(url, {"notify_sticker_awarded": "on", "notify_meeting_rsvp": "on"})
         user.refresh_from_db()
         assert user.notify_meeting_rsvp is True
+
+    def test_settings_page_hides_toggle_from_members_who_never_led_a_meeting(self, client, other_user, upcoming_meeting):
+        """Members who have never led a meeting never get RSVP notifications, so they don't see the switch."""
+        client.force_login(other_user)
+        content = client.get(reverse("account_notifications")).content.decode()
+        assert 'name="notify_meeting_rsvp"' not in content
+        assert "Meeting RSVPs" not in content
+        assert 'name="notify_sticker_awarded"' in content
+
+    def test_saving_without_the_toggle_keeps_the_rsvp_choice(self, client, other_user):
+        """Saving the other switches doesn't turn RSVP notifications off for someone who can't see that switch."""
+        client.force_login(other_user)
+        client.post(reverse("account_notifications"), {"notify_sticker_awarded": "on"})
+        other_user.refresh_from_db()
+        assert other_user.notify_meeting_rsvp is True

@@ -27,6 +27,7 @@ empty Unreleased section, so you never write version numbers by hand.
 ### Wrapped
 - Very long club names no longer push "Tap or swipe to start" off the first Wrapped screen on small phones.
 ### Notifications
+- The Meeting RSVPs switch in Notification Settings now only shows for people who lead meetings.
 - Fixed notifications sometimes showing up twice on the same phone.
 
 ## 0.39.8 (December 20, 2026)
