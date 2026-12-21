@@ -273,6 +273,8 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
         "user_clubs": user_clubs_with_actions,
         "recent_activities": recent_activities,
         "global_unranked_books_count": global_unranked_books_count,
+        # The global ranking card only helps once someone has rated a book
+        "has_rated_books": bool(global_rated_book_ids),
         "ios_install_tip": ios_install_tip(request),
         "stats": {
             "total_clubs": total_clubs,

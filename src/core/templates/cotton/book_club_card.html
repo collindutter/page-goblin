@@ -1,5 +1,5 @@
-<c-notification-indicator :count="book_club.total_actions" variant="bare" label="club actions waiting">
-    <article class="pg-club-card">
+<c-notification-indicator :count="book_club.total_actions" variant="bare" visible_label="to do">
+    <article class="pg-club-card pg-club-card-compact">
         <div class="pg-club-card-heading">
             {% if book_club.club_picture %}
                 <img src="{{ book_club.club_picture.url }}" alt="" width="48" height="48" class="pg-club-picture" />
@@ -7,15 +7,14 @@
                 <span class="pg-club-picture pg-club-initial" aria-hidden="true">{{ book_club.name.0|upper }}</span>
             {% endif %}
             <div class="pg-club-card-title">
-                <h3 class="heading-card">{{ book_club.name }}</h3>
+                {# The title link covers the whole card, so the card needs no separate "View Club" row #}
+                <h3 class="heading-card"><a href="{% url 'book_club_detail' book_club.id %}" class="pg-club-title-link">{{ book_club.name }}</a></h3>
                 {% if is_admin %}<span class="pg-badge pg-badge-outline pg-badge-sm">Admin</span>{% endif %}
             </div>
         </div>
         <div class="pg-club-card-text">
             {% if book_club.current_book %}
-                <p class="pg-club-overline">Currently reading:</p>
-                <p class="pg-club-book">{{ book_club.current_book.title }}</p>
-                <p class="pg-club-author">by {{ book_club.current_book.author }}</p>
+                <p class="pg-club-book-line"><span class="sr-only">Currently reading: </span><span class="pg-club-book">{{ book_club.current_book.title }}</span> <span class="pg-club-author">by {{ book_club.current_book.author }}</span></p>
             {% else %}
                 <p class="pg-club-empty">No book selected yet</p>
             {% endif %}
@@ -40,6 +39,5 @@
                 {% endif %}
             {% endwith %}
         </div>
-        <a href="{% url 'book_club_detail' book_club.id %}" class="pg-club-card-link">View Club <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
     </article>
 </c-notification-indicator>

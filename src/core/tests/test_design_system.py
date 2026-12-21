@@ -8,6 +8,7 @@ from django import forms
 from django.template.loader import render_to_string
 from django.urls import reverse
 
+from core.models import BookClubRating
 from core.widgets import ProgressSliderWidget, StarRatingWidget
 
 
@@ -224,8 +225,10 @@ def test_login_offers_signup_with_invitation_destination(client, db):
     assert "Create an account" in response.content.decode()
 
 
-def test_dashboard_and_club_restore_headings_without_slogans(client, user, book_club):
+def test_dashboard_and_club_restore_headings_without_slogans(client, user, book_club, book):
     """Rendered dashboard and club panels use original headings, not decorative copy."""
+    # The global ranking card shows once someone has rated a book
+    BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=4)
     client.force_login(user)
     dashboard = client.get(reverse("index")).content.decode()
     club = client.get(reverse("book_club_detail", args=[book_club.id])).content.decode()
