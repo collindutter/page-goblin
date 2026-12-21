@@ -10,7 +10,7 @@ spending limit at $0 every workflow stops when they run out, deploys included.
 
 | Workflow | When | Billed minutes (approx.) |
 |----------|------|---------------------------|
-| Code Quality Checks (`checks.yml`) | Every push to a PR against `main`; skipped while the PR is a draft | ~4 per push |
+| Code Quality Checks (`checks.yml`) | Every push to a PR against `main`; skipped while the PR is a draft, and for PRs that only change `docs/` or root-level `.md` files | ~4 per push |
 | Auto Release + Deploy to Production | A version bump lands on `main` | ~10 per release (checks again, image build, deploy, verify) |
 | Dependabot | Weekly, grouped | small |
 
@@ -40,3 +40,13 @@ still billed for the minutes it used.
    instead of a separate PR.
 6. **Batch releases.** Every version bump on `main` reruns the checks and builds an image.
    Several merged PRs can go out in one patch release.
+
+## Docs-only PRs skip the checks
+
+`checks.yml` ignores PRs whose changes are all under `docs/` or are Markdown files at the
+repo root (`README.md`, `CLAUDE.md` and so on). `src/core/whats_new.md` is not at the root,
+so a What's new edit still runs the checks. This relies on no branch rule requiring the
+checks: a workflow skipped by a path filter never reports, so a required check would stay
+pending and block the merge. If `main` ever requires these checks, replace the filter with
+a small first job that detects changed paths and lets the lint and test jobs skip
+themselves (a skipped job counts as passing).
