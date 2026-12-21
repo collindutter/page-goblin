@@ -7,7 +7,7 @@ from django.urls import reverse
 
 def _save_bylaws(client, book_club, text: str) -> None:
     url = reverse("book_club_config", kwargs={"book_club_id": book_club.id})
-    client.post(url, {"save_bylaws": "1", "bylaws": text})
+    client.post(url, {"save_general": "1", "name": book_club.name, "bylaws": text})
 
 
 def _verbs() -> list[str]:

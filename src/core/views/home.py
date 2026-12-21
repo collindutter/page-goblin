@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+from itertools import groupby
 from typing import TYPE_CHECKING
 
 import posthog
@@ -42,7 +43,13 @@ from core.models import (
     UserSticker,
 )
 from core.notifications.subscriptions import remove_push_subscription, save_push_subscription
-from core.services.wrapped import clubs_with_wrapped_ready, default_wrapped_year, wrapped_closes_on
+from core.services.club_activity import MERGE_WINDOW, ActivityGroup, merge_runs
+from core.services.wrapped import (
+    club_wrapped_today,
+    clubs_with_wrapped_ready,
+    default_wrapped_year,
+    wrapped_closes_on,
+)
 from core.utils import process_profile_image, send_feedback_email
 from core.views.navigation import resolve_profile_back_navigation
 
@@ -56,6 +63,10 @@ MAX_DASHBOARD_ACTIVITIES = 5
 # Fetch this many per club per action type, to be safe about
 # ensuring we can appropriately show badges for all clubs
 ACTION_ITEMS_PER_CLUB = 10
+
+# Home shows compact club cards from this many clubs; members in one or two clubs keep the full cards
+COMPACT_CLUB_CARDS_FROM = 3
+
 MAX_ACTION_BADGE_DISPLAY = 5  # Show "5+" if more than this
 
 # Pagination settings for global activity list
@@ -210,13 +221,16 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
         club for club in user_clubs if club.current_book_id and club.id not in user_current_book_ratings
     ]
 
-    # Get recent activities across all user's book clubs
-    recent_activities = (
+    # Get recent activities across all user's book clubs, with runs by one member merged into one line
+    latest_actions = (
         Action.objects.filter(action_object_object_id__in=[str(cid) for cid in user_club_ids])
         .select_related("actor_content_type", "target_content_type", "action_object_content_type")
         .prefetch_related("actor", "target", "action_object")
-        .order_by("-timestamp")[:MAX_DASHBOARD_ACTIVITIES]
+        .order_by("-timestamp")[:MERGE_WINDOW]
     )
+    recent_activities = merge_runs([ActivityGroup.from_action(action) for action in latest_actions])[
+        :MAX_DASHBOARD_ACTIVITIES
+    ]
 
     # Organize action items by book club
     club_actions: dict = {club.id: {"polls": [], "proposals": [], "unrated_books": []} for club in user_clubs}
@@ -264,15 +278,19 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
 
     # PageGoblin Wrapped: a button for each club whose recap is ready, while Wrapped is open
     wrapped_clubs = clubs_with_wrapped_ready(request.user, user_clubs_with_actions)
-    wrapped_year = default_wrapped_year()
+    wrapped_year = default_wrapped_year(club_wrapped_today(wrapped_clubs[0]) if wrapped_clubs else None)
 
     context = {
         "wrapped_clubs": wrapped_clubs,
         "wrapped_year": wrapped_year,
         "wrapped_closes_on": wrapped_closes_on(wrapped_year) if wrapped_clubs else None,
         "user_clubs": user_clubs_with_actions,
+        # Most members are in one or two clubs and get full cards; only longer lists get compact ones
+        "compact_club_cards": len(user_clubs_with_actions) >= COMPACT_CLUB_CARDS_FROM,
         "recent_activities": recent_activities,
         "global_unranked_books_count": global_unranked_books_count,
+        # The global ranking card only helps once someone has rated a book
+        "has_rated_books": bool(global_rated_book_ids),
         "ios_install_tip": ios_install_tip(request),
         "stats": {
             "total_clubs": total_clubs,
@@ -426,23 +444,34 @@ _PUBLIC_PROFILE_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
 
 
 def _sticker_shelf(profile_user: User, visible_club_ids: set[UUID] | None) -> list[dict[str, object]]:
-    """Build the sticker shelf for a public profile.
+    """Build the sticker shelf for a public profile: one tile per kind of sticker, newest first.
 
-    The profile page is public, so a sticker only names its club and book when the
-    viewer can see that club: the profile owner (``visible_club_ids`` is None) or a
-    member of a club they share. Everyone else sees the sticker and when it was earned.
+    A sticker earned more than once (First to Rate, or a streak in several clubs) shows as one
+    tile with a count and when it was last earned, so a long-time member's shelf stays short.
+
+    The profile page is public, so a tile only names a club and book when the viewer can see
+    that club: the profile owner (``visible_club_ids`` is None) or a member of a club they share.
+    Everyone else sees the sticker, the count and when it was earned.
     """
     stickers = UserSticker.objects.filter(user=profile_user).select_related("book", "book_club")
 
+    groups: dict[str, list[UserSticker]] = {}
+    for sticker in stickers:  # newest first, so each group's first sticker is its latest
+        groups.setdefault(sticker.sticker, []).append(sticker)
+
     shelf = []
-    for sticker in stickers:
-        show_details = visible_club_ids is None or sticker.book_club_id in visible_club_ids
+    for group in groups.values():
+        latest = group[0]
+        club_ids = {sticker.book_club_id for sticker in group}
+        show_club = len(club_ids) == 1 and (visible_club_ids is None or latest.book_club_id in visible_club_ids)
+        show_book = len(group) == 1 and show_club and latest.book is not None
         shelf.append(
             {
-                "definition": sticker.definition,
-                "awarded_at": sticker.awarded_at,
-                "book_club_name": sticker.book_club.name if show_details else None,
-                "book_title": sticker.book.title if show_details and sticker.book else None,
+                "definition": latest.definition,
+                "awarded_at": latest.awarded_at,
+                "count": len(group),
+                "book_club_name": latest.book_club.name if show_club else None,
+                "book_title": latest.book.title if show_book and latest.book else None,
             }
         )
     return shelf
@@ -452,7 +481,7 @@ def _sticker_shelf(profile_user: User, visible_club_ids: set[UUID] | None) -> li
 def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse:
     """Display a public user profile page.
 
-    Shows the user's profile picture, username, and pet goblin level.
+    Shows the user's profile picture and username, and to the owner their Pet Goblin.
     This page is publicly accessible (no login required). A signed-in member
     viewing someone else also sees the clubs they share and the books they
     both rated in those clubs.
@@ -465,7 +494,10 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
         TemplateResponse with profile data, or 404 if user not found.
     """
     profile_user = get_object_or_404(User, username__iexact=username)
-    books_eaten_count = GoblinFedBook.objects.filter(user=profile_user).count()
+    is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
+    # The Pet Goblin card only shows on your own profile: on someone else's, its
+    # "0 books devoured" sat above the books you'd rated together and read like a bug
+    books_eaten_count = GoblinFedBook.objects.filter(user=profile_user).count() if is_owner else 0
     goblin_level = _get_goblin_level(books_eaten_count)
 
     try:
@@ -480,7 +512,6 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
         read.viewer_rating.is_historical or (read.other_rating_visible and read.other_rating.is_historical)
         for read in shared_reads
     )
-    is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
     stickers = _sticker_shelf(profile_user, None if is_owner else {club.id for club in shared_clubs})
     # Recommendations are club content: show the owner all of theirs, and others only those in clubs they share
     recommendations = (
@@ -501,6 +532,7 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
         "core/public_profile.html",
         {
             "profile_user": profile_user,
+            "is_owner": is_owner,
             "books_eaten_count": books_eaten_count,
             "goblin_level": goblin_level,
             "goblin_name": goblin_name,
@@ -521,24 +553,27 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
 def user_ratings_view(request: HttpRequest) -> TemplateResponse:
     """Render the user's ratings page showing all books they've rated across all clubs.
 
-    Displays:
-    - When the user rated the book (created_at)
-    - What they rated it (rating)
-    - What book club it was for (book_club)
+    Ratings are grouped by the year they were made (in the member's time zone), newest first.
+    Each row shows the book, what they rated it, the club and the day they rated it.
     """
     # Get all ratings for the current user, ordered by when rated
-    ratings = (
+    ratings = list(
         BookClubRating.objects.filter(rated_by_user=request.user)
         .select_related("book", "book_club")
         .order_by("-created_at")
     )
+    ratings_by_year = [
+        {"year": year, "ratings": list(group)}
+        for year, group in groupby(ratings, key=lambda r: timezone.localtime(r.created_at).year)
+    ]
 
     return TemplateResponse(
         request,
         "core/user_ratings.html",
         {
             "ratings": ratings,
-            "has_historical_ratings": ratings.filter(is_historical=True).exists(),
+            "ratings_by_year": ratings_by_year,
+            "has_historical_ratings": any(r.is_historical for r in ratings),
         },
     )
 

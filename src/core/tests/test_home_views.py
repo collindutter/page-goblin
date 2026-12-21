@@ -1,12 +1,16 @@
 """Smoke tests for home views."""
 
+from datetime import datetime
 from http import HTTPStatus
 from io import BytesIO
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
+
+from core.models import BookClubRating
 
 
 @pytest.mark.smoke
@@ -146,6 +150,43 @@ class TestUserRatingsView:
         client.force_login(user)
         response = client.get(reverse("user_ratings"))
         assert response.status_code == HTTPStatus.OK
+
+    def test_rows_grouped_by_year_newest_first(self, client, user, book_club, book, second_book):
+        """Ratings show as one row each, under a heading for the year they were made, newest year first."""
+        old = BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=4)
+        new = BookClubRating.objects.create(book_club=book_club, book=second_book, rated_by_user=user, rating=3)
+        BookClubRating.objects.filter(pk=old.pk).update(
+            created_at=timezone.make_aware(datetime(2025, 6, 10, 12))  # noqa: DTZ001
+        )
+        BookClubRating.objects.filter(pk=new.pk).update(
+            created_at=timezone.make_aware(datetime(2026, 6, 10, 12))  # noqa: DTZ001
+        )
+        client.force_login(user)
+        response = client.get(reverse("user_ratings"))
+
+        groups = response.context["ratings_by_year"]
+        assert [g["year"] for g in groups] == [2026, 2025]
+        assert [[r.pk for r in g["ratings"]] for g in groups] == [[new.pk], [old.pk]]
+        html = response.content.decode()
+        assert html.count('data-testid="rating-row"') == 2
+        assert html.index("Second Test Book") < html.index("Test Book<")
+        assert "Jun 10 · Test Book Club" in html
+        assert reverse("book_detail", args=[book_club.id, book.id]) + "?from=my-ratings" in html
+
+    def test_ten_point_ratings_show_on_their_scale(self, client, user, book_club, book, second_book):
+        """10-point ratings show as entered, and a 0/10 is a rating, not "Not rated"."""
+        BookClubRating.objects.create(
+            book_club=book_club, book=book, rated_by_user=user, rating=8.5, rating_scale="ten_point"
+        )
+        BookClubRating.objects.create(
+            book_club=book_club, book=second_book, rated_by_user=user, rating=0, rating_scale="ten_point"
+        )
+        client.force_login(user)
+        html = client.get(reverse("user_ratings")).content.decode()
+
+        assert "8.5/10" in html
+        assert "0/10" in html
+        assert "Not rated" not in html
 
 
 @pytest.mark.smoke

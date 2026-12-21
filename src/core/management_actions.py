@@ -11,15 +11,17 @@ from django.db import models, transaction
 from django.utils import timezone
 
 from core import models as domain
+from core.club_settings_commands import ClubSettingsCommand
 from core.meeting_commands import MeetingCommand
 from core.poll_commands import PollCommand
 from core.recommendation_commands import RecommendationCommand
 
-ActionKind = Literal["poll", "meeting", "recommendation"]
-COMMANDS: dict[str, type[PollCommand | MeetingCommand | RecommendationCommand]] = {
+ActionKind = Literal["poll", "meeting", "recommendation", "settings"]
+COMMANDS: dict[str, type[PollCommand | MeetingCommand | RecommendationCommand | ClubSettingsCommand]] = {
     "poll": PollCommand,
     "meeting": MeetingCommand,
     "recommendation": RecommendationCommand,
+    "settings": ClubSettingsCommand,
 }
 MAX_PAYLOAD_BYTES = 16_384
 MAX_REQUEST_KEY_LENGTH = 512
@@ -41,6 +43,10 @@ def _execute(kind: str, payload: dict, user: domain.User, book_club: domain.Book
     if kind == "recommendation":
         return domain.BookRecommendation.objects.execute_agent_change(
             book_club, user, RecommendationCommand.model_validate(payload)
+        )
+    if kind == "settings":
+        return domain.BookClubConfiguration.objects.execute_agent_change(
+            book_club, user, ClubSettingsCommand.model_validate(payload)
         )
     msg = "Unknown change type."
     raise ValidationError(msg)

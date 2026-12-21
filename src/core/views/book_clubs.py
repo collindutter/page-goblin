@@ -10,17 +10,18 @@ from urllib.parse import urlsplit
 import posthog
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from uuid import UUID
 
 
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 
 from actstream import action
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import F, Q
-from django.http import Http404, HttpResponse, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseForbidden, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -61,15 +62,18 @@ from core.models import (
     Meeting,
     MeetingProposal,
     User,
+    UserSticker,
     WrappedView,
 )
 from core.services.club_activity import club_actions
 from core.services.wrapped import (
     can_open_wrapped,
+    club_wrapped_today,
     default_wrapped_year,
     is_wrapped_season,
     is_wrapped_visible,
     wrapped_closes_on,
+    wrapped_has_closed,
 )
 from core.services.wrapped_share import CARD_KINDS, render_card
 from core.utils import process_profile_image
@@ -85,7 +89,8 @@ WRAPPED_FIRST_YEAR = 2000
 # Format: key -> (back_text_template, url_name, needs_book_club_id, url_fragment)
 # {club_name} in back_text_template is replaced with the book club name
 BOOK_DETAIL_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
-    "history": ("Reading History", "book_club_books_list", True, ""),
+    # Reading History is now part of the Books tab; old ?from=history links go back there
+    "history": ("{club_name}", "book_club_detail", True, "#books"),
     "meetings": ("{club_name}", "book_club_detail", True, "#meetings"),
     "meeting-history": ("Meeting History", "meeting_list", True, ""),
     "ranking": ("My Ranking", "user_ranking", True, ""),
@@ -103,6 +108,33 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
 
 
+def _shelf_rows(
+    books: Iterable[Book], reading_history: list[dict], user: User, current_book_id: UUID | None
+) -> list[dict]:
+    """Rows for the Books tab list: each book with when the club read it and its ratings.
+
+    Ratings show only for books the club has finished, so the current book's ratings stay hidden.
+    "You" shows the member's rating as they entered it, without the club's "/5" or "/10".
+
+    Returns:
+        One dict per book with ``book``, ``read_on``, ``you``, ``you_historical`` and ``club``.
+    """
+    history_by_book = {entry["book"].id: entry for entry in reading_history}
+    rows = []
+    for book in books:
+        row: dict = {"book": book, "read_on": None, "you": None, "you_historical": False, "club": None}
+        entry = history_by_book.get(book.id)
+        if entry is not None and book.id != current_book_id:
+            row["read_on"] = entry["closed_at"]
+            mine = next((r for r in entry["ratings"] if r["user"].id == user.id), None)
+            if mine is not None:
+                row["you"] = str(mine["own_rating_display"]).removesuffix(f"/{entry['max_rating_value']}")
+                row["you_historical"] = bool(mine["is_historical"])
+            row["club"] = entry["average_rating"]
+        rows.append(row)
+    return rows
+
+
 def _build_full_page_context(
     request: HttpRequest,
     book_club: BookClub,
@@ -112,11 +144,16 @@ def _build_full_page_context(
     context = book_club.get_detail_context(request, membership)
     context["members_count"] = len(context["members"])
 
-    # PageGoblin Wrapped banner: December and January, once the club finished a book that year
-    wrapped_year = default_wrapped_year()
-    show_wrapped = is_wrapped_visible(request.user) and is_wrapped_season() and book_club.has_wrapped(wrapped_year)
+    # PageGoblin Wrapped banner: December and January in the club's time zone, once the club finished a book that year
+    show_wrapped, wrapped_year = False, 0
+    if is_wrapped_visible(request.user):
+        club_today = club_wrapped_today(book_club)
+        wrapped_year = default_wrapped_year(club_today)
+        show_wrapped = is_wrapped_season(club_today) and book_club.has_wrapped(wrapped_year)
     context["wrapped_year"] = wrapped_year if show_wrapped else None
     context["wrapped_closes_on"] = wrapped_closes_on(wrapped_year) if show_wrapped else None
+    # A club with no books yet gets one welcome card on Overview instead of empty sections
+    context["club_is_new"] = not book_club.current_book_id and not book_club.get_shelf_books().exists()
 
     # Members tab context
     members = list(BookClubMembership.objects.for_book_club(book_club))
@@ -126,8 +163,12 @@ def _build_full_page_context(
     context["add_member_form"] = AddMemberForm() if context.get("can_manage_members") else None
     context["status_choices"] = BookClubMembership.Status
 
-    # Books tab context
+    # Books tab context: one list of the club's books, with read dates and ratings from its history
     context["all_books"] = book_club.get_shelf_books()
+    context["shelf_rows"] = _shelf_rows(
+        context["all_books"], context["reading_history"], membership.user, book_club.current_book_id
+    )
+    context["has_historical_ratings"] = any(row["you_historical"] for row in context["shelf_rows"])
     context["noted_book_ids"] = BookNote.objects.book_ids_with_notes(book_club, request.user)
 
     # Meetings tab context
@@ -160,19 +201,19 @@ def _build_full_page_context(
     return context
 
 
-def _handle_current_book_update(
+def _apply_current_book_update(
     request: HttpRequest,
     book_club: BookClub,
     membership: BookClubMembership,
-) -> TemplateResponse:
-    """Handle PATCH request to update or clear current book."""
-    username = str(request.user)
+) -> None:
+    """Set or clear the club's current book from a Datastar PATCH body, reporting the outcome as messages.
 
+    Shared by the club page and club Settings, which both render their own response afterwards.
+    """
     # Require set_current_book permission (role-based check to avoid superuser bypass)
     if not (membership.is_admin or membership.is_manager):
         messages.error(request, "You don't have permission to change the current book.")
-        context = _build_full_page_context(request, book_club, membership)
-        return TemplateResponse(request, "core/book_club_detail.html", context)
+        return
 
     # Parse JSON body (Datastar sends signals as JSON)
     try:
@@ -180,33 +221,29 @@ def _handle_current_book_update(
         book_id = str(data.get("current_book", "")).strip()
     except json.JSONDecodeError, UnicodeDecodeError:
         messages.error(request, "Invalid request data.")
-        context = _build_full_page_context(request, book_club, membership)
-        return TemplateResponse(request, "core/book_club_detail.html", context)
+        return
 
     # Clear current book if empty/null
     if not book_id or book_id.lower() == "null":
         if not book_club.current_book:
             messages.info(request, "No current book is set.")
-        else:
-            try:
-                _, previous_book = book_club.clear_current_book(cleared_by_user=request.user)  # type: ignore[arg-type]
-                if previous_book:
-                    messages.success(request, f"Cleared current book (was '{previous_book.title}')")
-            except PermissionError:
-                messages.error(request, "You must be an admin to clear the current book.")
-
-        context = _build_full_page_context(request, book_club, membership)
-        return TemplateResponse(request, "core/book_club_detail.html", context)
+            return
+        try:
+            _, previous_book = book_club.clear_current_book(cleared_by_user=request.user)  # type: ignore[arg-type]
+            if previous_book:
+                messages.success(request, f"Cleared current book (was '{previous_book.title}')")
+        except PermissionError:
+            messages.error(request, "You must be an admin to clear the current book.")
+        return
 
     # Set specified book as current
-    logger.info("Setting current book to ID %s for book club %s by user %s", book_id, book_club.id, username)
+    logger.info("Setting current book to ID %s for book club %s by user %s", book_id, book_club.id, request.user)
     book = get_object_or_404(Book, id=book_id)
 
     # Check if already set to this book
     if book_club.current_book and book_club.current_book.id == book.id:
         messages.info(request, f"'{book.title}' is already the current book.")
-        context = _build_full_page_context(request, book_club, membership)
-        return TemplateResponse(request, "core/book_club_detail.html", context)
+        return
 
     try:
         book_club.set_current_book(book=book, set_by_user=request.user, poll=None)  # type: ignore[arg-type]
@@ -214,8 +251,36 @@ def _handle_current_book_update(
     except PermissionError:
         messages.error(request, "You don't have permission to change the current book.")
 
+
+def _handle_current_book_update(
+    request: HttpRequest,
+    book_club: BookClub,
+    membership: BookClubMembership,
+) -> TemplateResponse:
+    """Handle PATCH request to update or clear current book from the club page."""
+    _apply_current_book_update(request, book_club, membership)
     context = _build_full_page_context(request, book_club, membership)
     return TemplateResponse(request, "core/book_club_detail.html", context)
+
+
+def _current_book_settings_context(book_club: BookClub, membership: BookClubMembership) -> dict:
+    """Context for the Current book and Rotation section at the top of club Settings (admins and managers)."""
+    can_set_current_book = membership.is_admin or membership.is_manager
+    if not can_set_current_book:
+        return {"can_set_current_book": False}
+    config = book_club.get_configuration()
+    active_rotation = book_club.get_active_rotation() if config and config.rotation_enabled else None
+    members = list(BookClubMembership.objects.for_book_club(book_club))
+    return {
+        "can_set_current_book": True,
+        "is_admin": membership.is_admin,
+        "available_books": book_club.get_all_books().order_by("title"),
+        "current_book": book_club.current_book,
+        "book_pending_rating_closure": book_club.get_book_pending_rating_closure(),
+        "active_rotation": active_rotation,
+        "in_rotation_count": _add_rotation_status_to_members(members, active_rotation),
+        "members_count": len(members),
+    }
 
 
 @require_http_methods(["GET", "POST", "PATCH"])
@@ -226,7 +291,7 @@ def book_club_detail_view(
 ) -> HttpResponse | HttpResponseForbidden | TemplateResponse:
     """Render the unified book club detail page with all tabs or handle tab actions.
 
-    GET: Shows all tabs (overview, members, books, meetings, admin) in a single page.
+    GET: Shows all tabs (overview, books, meetings, members) in a single page.
          Client-side Datastar handles tab visibility based on URL hash.
     POST: Add new member (admin only) - returns updated members tab content.
     PATCH: Updates the current_book field (requires admin permission).
@@ -313,10 +378,29 @@ def book_club_stats_view(request: HttpRequest, book_club_id: UUID) -> TemplateRe
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     """Send members to this season's recap: last year in January, this year otherwise."""
-    year = default_wrapped_year()
-    if not can_open_wrapped(request.user, year):
-        raise Http404
+    book_club = get_object_or_404(BookClub, id=book_club_id)
+    today = club_wrapped_today(book_club)
+    year = default_wrapped_year(today)
+    if not can_open_wrapped(request.user, year, today):
+        return _wrapped_closed_response(request, book_club, year, today)
     return redirect("book_club_wrapped", book_club_id=book_club_id, year=year)
+
+
+def _wrapped_closed_response(request: HttpRequest, book_club: BookClub, year: int, today: date) -> TemplateResponse:
+    """A friendly "Wrapped is closed" page for a recap that has closed, else a 404 (#796).
+
+    ``today`` is the club's date, so the page agrees with the club's banner (#743).
+    """
+    if year < WRAPPED_FIRST_YEAR or not wrapped_has_closed(request.user, year, today):
+        raise Http404
+    open_year = default_wrapped_year(today)
+    context = {
+        "book_club": book_club,
+        "year": year,
+        # In season, an old link: this season's recap is open, so say so rather than "see you in December"
+        "open_year": open_year if is_wrapped_season(today) and book_club.has_wrapped(open_year) else None,
+    }
+    return TemplateResponse(request, "core/book_club_wrapped_closed.html", context)
 
 
 @require_GET
@@ -324,10 +408,11 @@ def book_club_wrapped_redirect_view(request: HttpRequest, book_club_id: UUID) ->
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) -> TemplateResponse:
     """Render PageGoblin Wrapped: the club's year in review as tap-through slides (#288)."""
-    if not can_open_wrapped(request.user, year):
-        raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+    today = club_wrapped_today(book_club)
+    if not can_open_wrapped(request.user, year, today):
+        return _wrapped_closed_response(request, book_club, year, today)
+    if not WRAPPED_FIRST_YEAR <= year <= today.year:
         raise Http404
     wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
     WrappedView.objects.record_view(book_club, request.user, year)  # type: ignore[arg-type]
@@ -339,10 +424,9 @@ def book_club_wrapped_view(request: HttpRequest, book_club_id: UUID, year: int) 
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_shares_view(request: HttpRequest, book_club_id: UUID, year: int) -> HttpResponse:
     """Count a tap on a Wrapped Share button, so the club can see who shared their year (#799)."""
-    if not can_open_wrapped(request.user, year):
-        raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+    today = club_wrapped_today(book_club)
+    if not can_open_wrapped(request.user, year, today) or not WRAPPED_FIRST_YEAR <= year <= today.year:
         raise Http404
     WrappedView.objects.record_share(book_club, request.user, year)  # type: ignore[arg-type]
     return HttpResponse(status=204)
@@ -353,10 +437,11 @@ def book_club_wrapped_shares_view(request: HttpRequest, book_club_id: UUID, year
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_wrapped_share_view(request: HttpRequest, book_club_id: UUID, year: int, kind: str) -> HttpResponse:
     """Draw a shareable Wrapped picture (PNG, story-sized) for the club or for the viewer (#557)."""
-    if not can_open_wrapped(request.user, year) or kind not in CARD_KINDS:
-        raise Http404
     book_club = get_object_or_404(BookClub, id=book_club_id)
-    if not WRAPPED_FIRST_YEAR <= year <= timezone.localdate().year:
+    today = club_wrapped_today(book_club)
+    if kind not in CARD_KINDS or not can_open_wrapped(request.user, year, today):
+        raise Http404
+    if not WRAPPED_FIRST_YEAR <= year <= today.year:
         raise Http404
     wrapped = book_club.get_wrapped(year, viewer=request.user)  # type: ignore[arg-type]
     if not wrapped.has_data or (kind == "you" and wrapped.you is None):
@@ -947,45 +1032,10 @@ def current_book_progress_view(request: HttpRequest, book_club_id: UUID) -> Temp
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse:
-    """Render the full books list page for a book club.
-
-    Shows all books that have been read with member ratings and meeting details.
-    Only accessible to members of the book club.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
-    membership = get_object_or_404(
-        BookClubMembership,
-        user__username=username,
-        book_club=book_club,
-    )
-
-    # Get reading history with ratings
-    reading_history = book_club.get_reading_history()
-
-    # Add user's rating for each book
-    # No spoiler protection needed: all books in reading history are non-current
-    for entry in reading_history:
-        # Find user's rating record (if exists)
-        user_rating_obj = next((r for r in entry["ratings"] if r["user"].id == request.user.id), None)
-        # Extract the rating value (may be None for "didn't read")
-        entry["user_rating"] = user_rating_obj["rating"] if user_rating_obj else None
-        # Extract rating display with correct scale
-        entry["user_rating_display"] = user_rating_obj["own_rating_display"] if user_rating_obj else None
-        entry["user_rating_is_historical"] = bool(user_rating_obj and user_rating_obj["is_historical"])
-
-    return TemplateResponse(
-        request,
-        "core/book_club_books_list.html",
-        {
-            "book_club": book_club,
-            "is_admin": membership.is_admin,
-            "reading_history": reading_history,
-            "noted_book_ids": BookNote.objects.book_ids_with_notes(book_club, request.user),
-            "has_historical_ratings": any(entry["user_rating_is_historical"] for entry in reading_history),
-        },
-    )
+def book_club_books_list_view(request: HttpRequest, book_club_id: UUID) -> HttpResponseRedirect:
+    """Send the old Reading History page to the club's Books tab, which now lists the same books."""
+    get_object_or_404(BookClubMembership, user=request.user, book_club_id=book_club_id)
+    return redirect(reverse("book_club_detail", args=[book_club_id]) + "#books")
 
 
 def _recommendations_for(book_club: BookClub, book: Book, user: User) -> list[BookRecommendation]:
@@ -1317,6 +1367,7 @@ def _handle_rating_save(
     max_val = scale.max_value
 
     # Create or update the rating, saved exactly as entered with the scale it was made on
+    saved_at = timezone.now()
     _rating, created, changed = BookClubRating.objects.create_or_update_rating(
         book=book,
         book_club=book_club,
@@ -1354,6 +1405,13 @@ def _handle_rating_save(
         # Numbers keep the short form here ("already 4"); words read as themselves
         already = rating_display if scale.is_custom else rating_display.split("/", 1)[0]
         messages.info(request, f"Your rating for '{book.title}' is already {already}")
+    _add_sticker_messages(request, book_club, saved_at)
+
+
+def _add_sticker_messages(request: HttpRequest, book_club: BookClub, since: datetime) -> None:
+    """Tell the member about each sticker they just earned in the club, so it doesn't go by unnoticed."""
+    for sticker in UserSticker.objects.earned_since(request.user, book_club, since):  # type: ignore[arg-type]
+        messages.success(request, f"You earned the {sticker.definition.name} sticker!")
 
 
 @require_http_methods(["POST", "PATCH", "DELETE"])
@@ -1471,44 +1529,6 @@ def book_recommendation_view(
     return HttpResponse(status=204)
 
 
-def _handle_picture_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
-    """Handle book club picture form submission.
-
-    Args:
-        request: The HTTP request containing form data.
-        book_club: The book club to update.
-
-    Returns:
-        Redirect response if successful, None if validation failed.
-    """
-    form = BookClubPictureForm(request.POST, request.FILES)
-    if form.is_valid():
-        # Handle picture removal
-        if form.cleaned_data.get("remove_club_picture"):
-            if book_club.club_picture:
-                book_club.club_picture.delete(save=False)
-            book_club.club_picture = None
-        # Handle picture upload
-        elif form.cleaned_data.get("club_picture"):
-            # Delete old picture if it exists
-            if book_club.club_picture:
-                book_club.club_picture.delete(save=False)
-
-            # Process and save new picture
-            processed_image = process_profile_image(form.cleaned_data["club_picture"])
-            book_club.club_picture.save(
-                processed_image.name or "club_picture.jpg",
-                processed_image,
-                save=False,
-            )
-
-        book_club.save()
-        messages.success(request, "Book club picture updated successfully!")
-        return redirect("book_club_config", book_club_id=book_club.id)
-
-    return None
-
-
 def _create_config_forms(
     book_club: BookClub, config: BookClubConfiguration
 ) -> tuple[BookClubMetadataForm, VotingPollsConfigForm, PreferencesConfigForm]:
@@ -1562,77 +1582,105 @@ def _bylaws_form(book_club: BookClub) -> BookClubBylawsForm:
     return BookClubBylawsForm(initial={"bylaws": book_club.bylaws})
 
 
-def _handle_metadata_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
-    """Handle book club metadata form submission.
+def _apply_picture_change(request: HttpRequest, book_club: BookClub, picture_form: BookClubPictureForm) -> bool:
+    """Remove or replace the club picture if the admin asked to.
+
+    Args:
+        request: The HTTP request, for the success message.
+        book_club: The book club being configured.
+        picture_form: A valid picture form.
+
+    Returns:
+        True if the picture changed.
+    """
+    if picture_form.cleaned_data.get("remove_club_picture"):
+        if not book_club.club_picture:
+            return False
+        book_club.club_picture.delete(save=False)
+        book_club.club_picture = None
+    elif picture_form.cleaned_data.get("club_picture"):
+        if book_club.club_picture:
+            book_club.club_picture.delete(save=False)
+        processed_image = process_profile_image(picture_form.cleaned_data["club_picture"])
+        book_club.club_picture.save(
+            processed_image.name or "club_picture.jpg",
+            processed_image,
+            save=False,
+        )
+    else:
+        return False
+
+    book_club.save()
+    messages.success(request, "Book club picture updated successfully!")
+    return True
+
+
+def _apply_name_change(request: HttpRequest, book_club: BookClub, metadata_form: BookClubMetadataForm) -> bool:
+    """Rename the club if the name changed, and log it.
+
+    Args:
+        request: The HTTP request, for the activity log and success message.
+        book_club: The book club being configured.
+        metadata_form: A valid metadata form.
+
+    Returns:
+        True if the name changed.
+    """
+    new_name = metadata_form.cleaned_data["name"]
+    if not book_club.rename(new_name, request.user):  # type: ignore[arg-type]
+        return False
+    messages.success(request, f'Book club renamed to "{new_name}"!')
+    return True
+
+
+def _apply_bylaws_change(request: HttpRequest, book_club: BookClub, bylaws_form: BookClubBylawsForm) -> bool:
+    """Save the bylaws if they changed, and log it so members see when the rules change.
+
+    Args:
+        request: The HTTP request, for the activity log and success message.
+        book_club: The book club being configured.
+        bylaws_form: A valid bylaws form.
+
+    Returns:
+        True if the bylaws changed.
+    """
+    new_bylaws = bylaws_form.cleaned_data["bylaws"]
+    if not book_club.set_bylaws(new_bylaws, request.user):  # type: ignore[arg-type]
+        return False
+    messages.success(request, "Bylaws updated!" if new_bylaws else "Bylaws removed.")
+    return True
+
+
+def _handle_general_form_submission(
+    request: HttpRequest, book_club: BookClub
+) -> tuple[HttpResponse | None, BookClubMetadataForm, BookClubPictureForm, BookClubBylawsForm]:
+    """Save the General tab: name, picture and bylaws share one form and one Save button.
+
+    All three parts are validated first, so nothing is saved when any part has an error.
+    Then each part that changed is saved with its own activity entry and message.
 
     Args:
         request: The HTTP request.
         book_club: The book club being configured.
 
     Returns:
-        HttpResponse redirect if form is valid, None otherwise.
+        A redirect if the form was valid (None otherwise), and the three bound forms.
     """
     metadata_form = BookClubMetadataForm(request.POST)
-
-    if metadata_form.is_valid():
-        old_name = book_club.name
-        new_name = metadata_form.cleaned_data["name"]
-
-        # Only update and create activity if name actually changed
-        if old_name != new_name:
-            book_club.name = new_name
-            book_club.save()
-
-            # Log activity
-            action.send(
-                request.user,  # type: ignore[arg-type]
-                verb=f'renamed book club "{new_name}" from "{old_name}"',
-                action_object=book_club,
-            )
-
-            messages.success(request, f'Book club renamed to "{new_name}"!')
-        else:
-            messages.info(request, "No changes made to book club name.")
-
-        return redirect("book_club_config", book_club_id=book_club.id)
-
-    return None
-
-
-def _handle_bylaws_form_submission(request: HttpRequest, book_club: BookClub) -> HttpResponse | None:
-    """Handle book club bylaws form submission.
-
-    Args:
-        request: The HTTP request.
-        book_club: The book club being configured.
-
-    Returns:
-        HttpResponse redirect if form is valid, None otherwise.
-    """
+    picture_form = BookClubPictureForm(request.POST, request.FILES)
     bylaws_form = BookClubBylawsForm(request.POST)
+    forms_valid = [form.is_valid() for form in (metadata_form, picture_form, bylaws_form)]
+    if not all(forms_valid):
+        return None, metadata_form, picture_form, bylaws_form
 
-    if bylaws_form.is_valid():
-        new_bylaws = bylaws_form.cleaned_data["bylaws"]
-        old_bylaws = book_club.bylaws
-        if new_bylaws != old_bylaws:
-            book_club.bylaws = new_bylaws
-            book_club.save(update_fields=["bylaws", "updated_at"])
-
-            # Log activity so members can see when the rules change
-            if not new_bylaws:
-                verb = "removed the club bylaws"
-            elif not old_bylaws:
-                verb = "added club bylaws"
-            else:
-                verb = "updated the club bylaws"
-            action.send(request.user, verb=verb, action_object=book_club)  # type: ignore[arg-type]
-
-            messages.success(request, "Bylaws updated!" if new_bylaws else "Bylaws removed.")
-        else:
-            messages.info(request, "No changes made to bylaws.")
-        return redirect("book_club_config", book_club_id=book_club.id)
-
-    return None
+    changed = [
+        _apply_name_change(request, book_club, metadata_form),
+        _apply_picture_change(request, book_club, picture_form),
+        _apply_bylaws_change(request, book_club, bylaws_form),
+    ]
+    if not any(changed):
+        messages.info(request, "No changes to save.")
+    return redirect("book_club_config", book_club_id=book_club.id), metadata_form, picture_form, bylaws_form
 
 
 def _handle_voting_polls_form_submission(
@@ -1651,42 +1699,7 @@ def _handle_voting_polls_form_submission(
     voting_polls_form = VotingPollsConfigForm(request.POST)
 
     if voting_polls_form.is_valid():
-        # Update the configuration
-        config.voting_permission_type = voting_polls_form.cleaned_data["voting_permission_type"]
-        config.voting_permission_x = voting_polls_form.cleaned_data.get("voting_permission_x")
-        config.voting_permission_y = voting_polls_form.cleaned_data.get("voting_permission_y")
-        config.poll_suggestor_type = voting_polls_form.cleaned_data["poll_suggestor_type"]
-        config.poll_suggestor_x = voting_polls_form.cleaned_data.get("poll_suggestor_x")
-        config.restrict_voting_bad_standing = voting_polls_form.cleaned_data.get("restrict_voting_bad_standing", False)
-        config.restrict_suggesting_bad_standing = voting_polls_form.cleaned_data.get(
-            "restrict_suggesting_bad_standing", False
-        )
-        config.allow_suggestion_notes = voting_polls_form.cleaned_data.get("allow_suggestion_notes", False)
-        config.suggestor_permission_type = voting_polls_form.cleaned_data["suggestor_permission_type"]
-        config.suggestor_permission_x = voting_polls_form.cleaned_data.get("suggestor_permission_x")
-        config.suggestor_permission_y = voting_polls_form.cleaned_data.get("suggestor_permission_y")
-
-        # Clear X and Y if not using read_x_of_y or current_and_x_of_y type
-        if config.voting_permission_type not in [
-            BookClubConfiguration.VotingPermissionType.READ_X_OF_Y,
-            BookClubConfiguration.VotingPermissionType.CURRENT_AND_X_OF_Y,
-        ]:
-            config.voting_permission_x = None
-            config.voting_permission_y = None
-
-        # Clear X if not using pick_x type
-        if config.poll_suggestor_type != BookClubConfiguration.PollSuggesterType.PICK_X:
-            config.poll_suggestor_x = None
-
-        # Clear X and Y if not using read_x_of_y or current_and_x_of_y type for suggester permissions
-        if config.suggestor_permission_type not in [
-            BookClubConfiguration.SuggesterPermissionType.READ_X_OF_Y,
-            BookClubConfiguration.SuggesterPermissionType.CURRENT_AND_X_OF_Y,
-        ]:
-            config.suggestor_permission_x = None
-            config.suggestor_permission_y = None
-
-        config.save()
+        config.apply_voting_polls(voting_polls_form.cleaned_data)
         messages.success(request, "Voting and polls configuration updated successfully!")
         return redirect("book_club_config", book_club_id=book_club.id)
 
@@ -1709,19 +1722,7 @@ def _handle_preferences_form_submission(
     preferences_form = PreferencesConfigForm(request.POST)
 
     if preferences_form.is_valid():
-        rotation_enabled = preferences_form.cleaned_data.get("rotation_enabled", False)
-        config.rating_scale_type = preferences_form.cleaned_data["rating_scale_type"]
-        config.show_ratings_before_closed = preferences_form.cleaned_data.get("show_ratings_before_closed", False)
-
-        # Handle rotation enable/disable
-        if rotation_enabled and not config.rotation_enabled:
-            # Enabling rotation for the first time
-            config.enable_rotation(enabled_by=request.user)  # type: ignore[arg-type]
-        elif not rotation_enabled and config.rotation_enabled:
-            # Disabling rotation
-            config.disable_rotation(disabled_by=request.user)  # type: ignore[arg-type]
-
-        config.save()
+        config.apply_preferences(preferences_form.cleaned_data, request.user)  # type: ignore[arg-type]
         messages.success(request, "Preferences updated successfully!")
         return redirect("book_club_config", book_club_id=book_club.id)
 
@@ -1750,26 +1751,19 @@ def _handle_config_post(
     bylaws_form = _bylaws_form(book_club)
     response = None
 
-    if "save_metadata" in request.POST:
-        response = _handle_metadata_form_submission(request, book_club)
-        metadata_form = BookClubMetadataForm(request.POST)
-    elif "save_picture" in request.POST:
-        response = _handle_picture_form_submission(request, book_club)
-        picture_form = BookClubPictureForm(request.POST, request.FILES)
+    if "save_general" in request.POST:
+        response, metadata_form, picture_form, bylaws_form = _handle_general_form_submission(request, book_club)
     elif "save_voting_polls" in request.POST:
         response = _handle_voting_polls_form_submission(request, book_club, config)
         voting_polls_form = VotingPollsConfigForm(request.POST)
     elif "save_preferences" in request.POST:
         response = _handle_preferences_form_submission(request, book_club, config)
         preferences_form = PreferencesConfigForm(request.POST)
-    elif "save_bylaws" in request.POST:
-        response = _handle_bylaws_form_submission(request, book_club)
-        bylaws_form = BookClubBylawsForm(request.POST)
 
     return response or (metadata_form, picture_form, voting_polls_form, preferences_form, bylaws_form)
 
 
-@require_http_methods(["GET", "POST"])
+@require_http_methods(["GET", "POST", "PATCH"])
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
 def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateResponse | HttpResponse:
@@ -1777,10 +1771,14 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
 
     GET: Display the configuration forms with current settings.
     POST: Update the metadata, picture, or configuration with new settings.
+    PATCH: Set or clear the current book (admins and managers).
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
     membership = get_object_or_404(BookClubMembership, user=request.user, book_club=book_club)
     can_manage = membership.is_admin  # Role-based check to avoid superuser bypass
+    # Plain members have nothing to change here: send them to the club's rules on the Overview tab
+    if request.method == "GET" and not can_manage and not membership.is_manager:
+        return redirect(reverse("book_club_detail", args=[book_club.id]) + "#how-this-club-works")
 
     # Only admins can modify settings
     if request.method == "POST" and not can_manage:
@@ -1791,6 +1789,11 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
 
     if not config:
         config = BookClubConfiguration.objects.create(book_club=book_club)
+
+    if request.method == "PATCH":
+        if not (membership.is_admin or membership.is_manager):
+            return HttpResponseForbidden("You don't have permission to change the current book.")
+        _apply_current_book_update(request, book_club, membership)
 
     if request.method == "POST":
         result = _handle_config_post(request, book_club, config)
@@ -1820,6 +1823,7 @@ def book_club_config_view(request: HttpRequest, book_club_id: UUID) -> TemplateR
             "voting_polls_form": voting_polls_form,
             "preferences_form": preferences_form,
             "config": config,
+            **_current_book_settings_context(book_club, membership),
             # Keep settings feedback in the task, rather than an expiring toast.
             "settings_messages": list(messages.get_messages(request)),
             "messages": [],
@@ -1860,7 +1864,7 @@ def rotation_reset_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
     """Reset the book club rotation.
 
     Ends the current rotation and starts a new one with all members in-rotation.
-    Requires admin permission. Redirects back to book club detail page.
+    Requires admin permission. Redirects back to club Settings, where the reset lives.
     """
     book_club = get_object_or_404(BookClub, id=book_club_id)
 
@@ -1870,7 +1874,7 @@ def rotation_reset_view(request: HttpRequest, book_club_id: UUID) -> HttpRespons
     except (ValueError, PermissionError) as e:
         messages.error(request, str(e))
 
-    return redirect("book_club_detail", book_club_id=book_club_id)
+    return redirect("book_club_config", book_club_id=book_club_id)
 
 
 @require_http_methods(["PATCH"])
@@ -2162,27 +2166,3 @@ def activity_list_view(request: HttpRequest, book_club_id: UUID) -> TemplateResp
     if request.headers.get("datastar-request"):
         return TemplateResponse(request, "core/_activity_list_partial.html", context)
     return TemplateResponse(request, "core/book_club_activity_list.html", context)
-
-
-@require_GET
-@login_required
-@permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
-def book_club_admin_view(request: HttpRequest, book_club_id: UUID) -> HttpResponseForbidden | TemplateResponse:
-    """Render the Admin tab of the book club detail page.
-
-    Admin-only tab for managing current book selection and rotation management.
-    """
-    book_club = get_object_or_404(BookClub, id=book_club_id)
-    username = str(request.user)
-    membership = get_object_or_404(
-        BookClubMembership,
-        user__username=username,
-        book_club=book_club,
-    )
-
-    # Admin tab is only for actual admins
-    if not membership.is_admin:
-        return HttpResponseForbidden("Admin permission required")
-
-    context = _build_full_page_context(request, book_club, membership)
-    return TemplateResponse(request, "core/book_club_detail.html", context)

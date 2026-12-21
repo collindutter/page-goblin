@@ -186,9 +186,6 @@
                             <li class="pg-list-row">
                                 <div>
                                     <div class="font-medium {% if not rating.rating %}opacity-60{% endif %}"><c-user-link :user="rating.rated_by_user" from_page="books" :club_id="book_club.id" /></div>
-                                    {% if rating.rated_by_user.first_name or rating.rated_by_user.last_name %}
-                                        <div class="text-xs opacity-60">{{ rating.rated_by_user.first_name }} {{ rating.rated_by_user.last_name }}</div>
-                                    {% endif %}
                                 </div>
                                 <div class="flex flex-col gap-1 items-end">
                                     {% if rating.rating %}

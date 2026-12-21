@@ -214,7 +214,7 @@ This component displays a count badge, capped at "5+", on a shared surface.
 **Always use FontAwesome icons instead of inline SVGs.**
 
 - **Documentation**: https://fontawesome.com/icons
-- FontAwesome Free is loaded via CDN in `base.html`
+- FontAwesome Free 6.5.1 is served from our own static files (`src/static/vendor/`), linked in `base.html`
 - Use the `<i>` element with FontAwesome classes
 
 **Sizing:** Use FontAwesome's native sizing classes instead of Tailwind width/height:
@@ -437,3 +437,9 @@ Two traps it documents, because they will eat a test run in a fresh worktree:
 
 - ALWAYS check with me before adding a noqa to suppress a linting error
 - Never manually write database migrations.
+- Never bulk-write rating scale fields. A rating's `rating_scale`, `custom_scale_version` and
+  `rated_by_user`, and a `CustomRatingScaleVersion`'s `words` and owner, are checked together in
+  `clean()`, which `update()`, `bulk_update()` and `bulk_create()` skip. Their querysets refuse
+  those fields in `update()`/`bulk_update()` and run `clean()` in `bulk_create()`; change them with
+  `save()` or `BookClubRating.objects.create_or_update_rating()`. Database checks back this up where
+  a database can (word counts, word numbers), but no database check can see whose words a rating uses.

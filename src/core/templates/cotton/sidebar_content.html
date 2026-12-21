@@ -54,9 +54,9 @@
                 <span class="pg-account-avatar">
                     {% if user.get_profile_picture_url %}
                         <img src="{{ user.get_profile_picture_url }}" alt="" width="40" height="40" />
-                    {% else %}{{ user.username.0|upper }}{% endif %}
+                    {% else %}{{ user.display_name.0|upper }}{% endif %}
                 </span>
-                <span class="pg-nav-name">{{ user.username }}</span>
+                <span class="pg-nav-name">{{ user.display_name }}</span>
                 <i class="fa-solid fa-arrow-up-right-from-square fa-xs" aria-hidden="true"></i>
             </a>
             <a href="{% url 'account_profile' %}" class="pg-sidebar-settings" data-settings-link {% if request.path|slice:":10" == "/accounts/" %}aria-current="page"{% endif %}>

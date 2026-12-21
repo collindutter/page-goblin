@@ -69,8 +69,11 @@
                 {% if preferences_form.rating_scale_type.errors %}
                     <div class="break-words pg-validator-hint" role="alert">{{ preferences_form.rating_scale_type.errors.0 }}</div>
                 {% endif %}
-                {# Warning alert about changing rating scale #}
-                <div class="mt-2 pg-alert pg-alert-warning">
+                {# Warn only once the admin picks a scale other than the saved one #}
+                <div id="rating-scale-warning"
+                     class="mt-2 pg-alert pg-alert-warning"
+                     data-show="$ratingScaleType !== '{{ config.rating_scale_type }}'"
+                     {% if preferences_form.rating_scale_type.value == config.rating_scale_type %}style="display: none"{% endif %}>
                     <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
                     <span class="text-sm">Changing the rating scale only changes how the club shows ratings. Every rating keeps what the member entered, and club pages show it converted to the club's scale (e.g., "4.5/5" shows as "9/10").</span>
                 </div>
@@ -109,71 +112,6 @@
                 </button>
             </div>
         </form>
-    {% else %}
-        {# Read-only display for non-admins #}
-        <div class="flex flex-col gap-4">
-            {# Rotation Enabled - Readonly #}
-            <div class="pg-form-control">
-                <label class="pg-label">
-                    <span class="flex flex-wrap gap-2 items-center font-semibold whitespace-normal pg-label-text">
-                        {{ preferences_form.rotation_enabled.label }}
-                        <button type="button"
-                                class="text-base-content/60 hover:text-base-content"
-                                onclick="rotation_info_modal.showModal()">
-                            <i class="fa-solid fa-circle-question"></i>
-                        </button>
-                    </span>
-                </label>
-                <p class="text-base">
-                    {% if preferences_form.rotation_enabled.value %}
-                        Enabled
-                    {% else %}
-                        Disabled
-                    {% endif %}
-                </p>
-                {% if preferences_form.rotation_enabled.help_text %}
-                    <p class="pg-field-help">{{ preferences_form.rotation_enabled.help_text }}</p>
-                {% endif %}
-            </div>
-            {# Rating Scale Type - Readonly #}
-            <div class="pg-form-control">
-                <label class="pg-label">
-                    <span class="font-semibold pg-label-text">{{ preferences_form.rating_scale_type.label }}</span>
-                </label>
-                {% for value, label in preferences_form.rating_scale_type.field.choices %}
-                    {% if preferences_form.rating_scale_type.value == value %}
-                        <div>
-                            <p class="text-base font-medium">{{ label }}</p>
-                            {% if value == "five_star" %}
-                                <p class="text-sm opacity-70">Members rate books from 0.5 to 5 stars using a visual star picker.</p>
-                            {% elif value == "ten_point" %}
-                                <p class="text-sm opacity-70">Members rate books from 0 to 10 using a simple number input.</p>
-                            {% endif %}
-                        </div>
-                    {% endif %}
-                {% endfor %}
-            </div>
-            {# Show Ratings Before Closed - Readonly #}
-            <div class="pg-form-control">
-                <label class="pg-label">
-                    <span class="font-semibold pg-label-text">{{ preferences_form.show_ratings_before_closed.label }}</span>
-                </label>
-                <p class="text-base">
-                    {% if preferences_form.show_ratings_before_closed.value %}
-                        Enabled
-                    {% else %}
-                        Disabled
-                    {% endif %}
-                </p>
-                <p class="pg-field-help">
-                    {% if preferences_form.show_ratings_before_closed.value %}
-                        Members can see others' ratings immediately after submitting their own rating.
-                    {% else %}
-                        Members can't see others' ratings until the book closes or the meeting occurs.
-                    {% endif %}
-                </p>
-            </div>
-        </div>
     {% endif %}
 </div>
 {# Rotation Info Modal #}
