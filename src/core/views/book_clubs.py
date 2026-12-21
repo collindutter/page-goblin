@@ -45,6 +45,7 @@ from core.forms import (
     PreferencesConfigForm,
     UpdateMemberStatusForm,
     VotingPollsConfigForm,
+    fit_rating_form_to,
     get_rating_form_class,
 )
 from core.models import (
@@ -1186,6 +1187,7 @@ def book_detail_view(request: HttpRequest, book_club_id: UUID, book_id: UUID) ->
         if user_rating is not None and user_rating.rating is not None and member_scale.matches(user_rating):
             initial["rating"] = int(user_rating.rating) if member_scale.is_custom else user_rating.rating
         rate_form = form_class(initial=initial)
+        fit_rating_form_to(rate_form, request.user)  # type: ignore[arg-type]
 
     # Get user's ranking position for this book (if ranked)
     user_ranking = BookRanking.objects.filter(

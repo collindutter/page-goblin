@@ -267,6 +267,10 @@ class User(AbstractUser):
         """What to call this member on the site: their real name if they set one, else their username."""
         return self.get_full_name().strip() or self.username
 
+    def has_rated_a_book(self) -> bool:
+        """Whether this member has rated any book in any club, so one-time rating tips can stop."""
+        return BookClubRating.objects.filter(rated_by_user=self, rating__isnull=False).exists()
+
     def get_profile_picture_url(self) -> str | None:
         """Get the URL for the user's profile picture.
 
@@ -1332,7 +1336,7 @@ class BookClub(TimestampedModel):
         Returns:
             Dictionary containing all template context variables
         """
-        from core.forms import CurrentBookProgressForm, get_rating_form_class  # noqa: PLC0415
+        from core.forms import CurrentBookProgressForm, fit_rating_form_to, get_rating_form_class  # noqa: PLC0415
 
         book_club_with_config = BookClub.objects.with_configuration().with_current_book().get(id=self.id)
         members_data = self.get_members_data()
@@ -1458,6 +1462,7 @@ class BookClub(TimestampedModel):
             initial_rating = int(initial_rating)
         # The card saves on tap and has its own Clear, so leave the browser's required check off.
         rate_form = form_class(initial={"rating": initial_rating}, use_required_attribute=False)
+        fit_rating_form_to(rate_form, request.user)  # type: ignore[arg-type]
         progress_form = CurrentBookProgressForm(initial={"progress": user_progress})
 
         # Get reading history with ratings

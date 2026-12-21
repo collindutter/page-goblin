@@ -17,6 +17,8 @@ class StarRatingWidget(forms.NumberInput):
 
     template_name = "widgets/star_rating.html"
     input_type = "radio"
+    # One-time help: forms turn it off once the member has rated a book (see fit_rating_form_to)
+    show_half_star_tip = True
 
     def get_context(self, name: str, value: str | float | None, attrs: dict | None) -> dict:
         """Get the context for rendering the widget.
@@ -59,6 +61,7 @@ class StarRatingWidget(forms.NumberInput):
             )
 
         context["widget"]["star_options"] = star_options
+        context["widget"]["show_half_star_tip"] = self.show_half_star_tip
         return context
 
     def value_from_datadict(

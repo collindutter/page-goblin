@@ -41,7 +41,7 @@ Example usage:
         {% if current_book %}
             <div class="pg-current-book-controls">
             {# Rating Section #}
-            <div class="pg-card-actions" id="reading-status" aria-label="Your rating">
+            <div class="pg-card-actions" id="reading-status" aria-label="Your rating" data-signals:progress="{{ user_progress|default:0 }}">
                 {% if user_rating_scale_type == "ten_point" %}
                     {# Numeric rating with submit button #}
                     <form method="post"
@@ -76,8 +76,9 @@ Example usage:
                 {% if user_rating_on_other_scale %}
                     <p class="text-sm text-muted">Your rating so far is “{{ user_rating.rating_display }}”, from your earlier scale. Pick again to change it.</p>
                 {% endif %}
+                {# Ask for a rating once they've started reading; at "Not started" it reads oddly #}
                 {% if not user_rating or not user_rating.rating %}
-                    <span class="pg-rate-prompt" data-show="!$rating">
+                    <span class="pg-rate-prompt" data-show="!$rating && $progress > 0"{% if not user_progress %} style="display: none"{% endif %}>
                         <i class="fa-solid fa-star" aria-hidden="true"></i>
                         Your turn: rate it
                     </span>
