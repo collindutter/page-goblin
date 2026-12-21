@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block head_title %}Wrapped is closed - {{ book_club.name }} - PageGoblin.club{% endblock %}
+
+{% block content %}
+    {# A recap that has closed for the year (#796): one slide in Wrapped's look, with a way back to the club #}
+    <div class="pg-wrapped">
+        <a href="{% url 'book_club_detail' book_club.id %}"
+           class="pg-wrapped-close"
+           aria-label="Go back to {{ book_club.name }}">
+            <i class="fa-solid fa-xmark fa-lg" aria-hidden="true"></i>
+        </a>
+        <div class="pg-wrapped-track">
+            <section class="pg-wrapped-slide pg-wrapped-theme-ink is-active">
+                <div class="pg-wrapped-slide-inner">
+                    <p class="pg-wr-kicker">PageGoblin Wrapped {{ year }}</p>
+                    {% if open_year %}
+                        <h1 class="pg-wr-headline">The {{ year }} recap is closed</h1>
+                        <p class="pg-wr-body">Your club's {{ open_year }} recap is open now.</p>
+                    {% else %}
+                        <h1 class="pg-wr-headline">Wrapped is closed for this year</h1>
+                        <p class="pg-wr-body">See you in December, when your club's next recap opens.</p>
+                    {% endif %}
+                    <a href="{% url 'book_club_detail' book_club.id %}" class="pg-wr-button">Back to {{ book_club.name }}</a>
+                </div>
+            </section>
+        </div>
+    </div>
+{% endblock content %}

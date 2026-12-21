@@ -28,6 +28,8 @@ Read this before adding or changing anything people see. Page Goblin is used mos
 
 12. **Calls to action stay buttons; shrink them, don't hide them.** Things members come to do (rank their books, join or start a club, write a note) stay visible as buttons, made compact (a slim bar, a small button) rather than turned into plain text links. Quiet text links are for secondary or reference things, like stats or history. *Why:* decluttering means less space, not less visible; a plain link reads as hidden, and members stop finding features they like. *Example:* "Rank your books" is a filled button with its "N new" count in a slim bar on Overview, with "Club stats" as a link beside it; "Join or start another club" on Home is a small bar with a button, not a text link.
 
+13. **Design for a member in one or two clubs.** Most people are in one or two clubs, not ten. Don't trade a single club's useful detail for space that only matters with many clubs; save compact layouts for long lists. *Why:* a layout tuned for ten clubs strips the detail a one-club member came for. *Example:* Home keeps full club cards (current book, next meeting, View Club) for one or two clubs and only switches to compact cards from three clubs. (Ethan's call, Dec 20.)
+
 ## The deliberate exception
 
 **The "Add Page Goblin to your Home Screen" tip stays floating and is pushed hard.** Ethan's call (Dec 19): "i want this to be aggressively pushed on folks". Installing the app is how people get notifications, so this tip is exempt from rules 5 and 11. Don't shrink it, move it inline, or make it one-time without asking him.
@@ -43,4 +45,5 @@ Read this before adding or changing anything people see. Page Goblin is used mos
 - [ ] New lists use compact rows; empty states show one helpful card.
 - [ ] Icons and badges are labeled; icons keep their one meaning.
 - [ ] Things members come to do are still buttons (compact is fine), not plain text links.
+- [ ] Checked the page as a member in one club and in two clubs, not only with the seed data's many clubs.
 - [ ] Any UI change not asked for in the issue is listed separately in the PR for a decision, not folded in.

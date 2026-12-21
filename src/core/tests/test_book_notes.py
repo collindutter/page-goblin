@@ -325,6 +325,17 @@ class TestBookNoteLinks:
         assert f'href="{_book_url(meeting.book_club, meeting.book)}?from=meetings#my-notes"' in content
         assert "Add notes" in content
 
+    def test_meeting_page_from_history_keeps_the_way_back(self, client, other_user, other_membership, meeting):
+        """A meeting opened from Meeting History sends its notes link there too, so Back returns to the list."""
+        client.force_login(other_user)
+        content = client.get(_meeting_url(meeting) + "?from=history").content.decode()
+        notes_url = f"{_book_url(meeting.book_club, meeting.book)}?from=meeting-history#my-notes"
+        assert f'href="{notes_url}"' in content
+
+        book_page = client.get(notes_url.split("#", maxsplit=1)[0]).content.decode()
+        assert reverse("meeting_list", kwargs={"book_club_id": meeting.book_club.id}) in book_page
+        assert "Meeting History" in book_page
+
     def test_meeting_page_says_edit_when_note_exists(self, client, other_user, other_membership, meeting):
         """With a note on the meeting's book, the meeting page shows it and offers Edit notes."""
         BookNote.objects.save_for(meeting.book_club, meeting.book, other_user, MEMBER_NOTE)
@@ -382,14 +393,15 @@ class TestHasNotesMarker:
     def test_reading_history_marks_noted_book(
         self, client, book_club, book, second_book, other_user, other_membership, user
     ):
-        """The reading history list shows the badge on a finished book you wrote notes on."""
+        """The Books tab list shows the badge on a finished book you wrote notes on."""
         book_club.set_current_book(book, user)
         book_club.set_current_book(second_book, user)
         book_club.current_book_history.filter(book=book).update(closed_at=timezone.now())
         BookNote.objects.save_for(book_club, book, other_user, MEMBER_NOTE)
         client.force_login(other_user)
-        content = client.get(reverse("book_club_books_list", kwargs={"book_club_id": book_club.id})).content.decode()
-        assert 'data-testid="has-notes"' in content
+        content = client.get(reverse("book_club_detail", args=[book_club.id])).content.decode()
+        rows = content.split('class="pg-book-rows"', 1)[1].split("</ul>", 1)[0]
+        assert 'data-testid="has-notes"' in rows
 
     def test_no_marker_from_someone_elses_note(
         self, client, book_club, user, other_user, other_membership, upcoming_meeting

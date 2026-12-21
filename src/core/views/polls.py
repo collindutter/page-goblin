@@ -1625,6 +1625,34 @@ def _get_suggester_membership(winner: BookClubPollOption | None, book_club: Book
         return None  # Suggester no longer a member
 
 
+def _suggestion_block_context(
+    poll: BookClubPoll,
+    membership: BookClubMembership,
+    config: BookClubConfiguration | None,
+    *,
+    can_add_option: bool,
+) -> dict[str, object]:
+    """Work out why a member can't add a suggestion, so the poll page gives the real reason (issue #682).
+
+    Returns:
+        in_bad_standing, is_selected_suggester (for pick-X polls) and suggestion_rule_reason, the club's
+        reading rule the member hasn't met yet, or "" when that isn't what stops them.
+    """
+    user = membership.user
+    suggestion_rule_reason = ""
+    if poll.is_accepting_suggestions() and not can_add_option:
+        can_suggest, reason = poll.book_club.can_user_suggest(user)
+        if not can_suggest:
+            suggestion_rule_reason = reason
+    return {
+        "in_bad_standing": bool(
+            config and config.restrict_suggesting_bad_standing and membership.status == BookClubMembership.Status.BAD
+        ),
+        "is_selected_suggester": poll.selected_suggestors.filter(id=user.id).exists(),
+        "suggestion_rule_reason": suggestion_rule_reason,
+    }
+
+
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
@@ -1807,6 +1835,7 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "has_late_promise_ratings": any(promised.late for promised in promised_votes),
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": can_add_option,
+            **_suggestion_block_context(poll, membership, config, can_add_option=can_add_option),
             "option_form": option_form,
             "config": config,
             "user_suggestions": user_suggestions,
