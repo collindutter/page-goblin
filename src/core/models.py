@@ -46,7 +46,7 @@ from core.utils import render_markdown
 from core.whats_new import Release, releases_since, version_key
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Sequence
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
 
     from django.db.backends.base.base import BaseDatabaseWrapper
     from django.db.models.sql.compiler import SQLCompiler
@@ -4232,6 +4232,84 @@ class BookClubRotationHistory(models.Model):
         )
 
 
+class BookManager(models.Manager["Book"]):
+    """Custom manager for Book."""
+
+    def find_in_club(
+        self,
+        book_club: BookClub,
+        *,
+        title: str,
+        author: str,
+        open_library_key: str = "",
+    ) -> Book | None:
+        """Find the book a club already has for this title and author.
+
+        A club book is one that has been suggested in any of the club's polls or been its current
+        book. It matches on the Open Library key when one is given, and otherwise on title and
+        author, ignoring case and surrounding spaces. Where old data holds more than one match,
+        the club's current book wins, then the most recently suggested one.
+
+        Args:
+            book_club: The club whose books to look in.
+            title: The book's title.
+            author: The book's author.
+            open_library_key: The book's Open Library key, if known.
+
+        Returns:
+            The matching club book, or None when the club has no such book yet.
+        """
+        club_books = (
+            book_club.get_all_books()
+            .annotate(is_other=Case(When(id=book_club.current_book_id, then=Value(0)), default=Value(1)))
+            .order_by("is_other", F("last_added").desc(nulls_last=True))
+        )
+        if open_library_key:
+            book = club_books.filter(open_library_key=open_library_key).first()
+            if book:
+                return book
+        return club_books.filter(title__iexact=title.strip(), author__iexact=author.strip()).first()
+
+    def find_or_create_in_club(self, book_club: BookClub, data: Mapping[str, Any]) -> tuple[Book, bool]:
+        """Return the club's existing book for this title and author, or create it.
+
+        Every way of adding a book to a club's polls goes through here, so the same book
+        suggested twice, or suggested after it was read, stays one Book. That keeps its suggestion
+        history, ratings and notes together. When the club already has the book, any details it
+        is missing (link, cover, Open Library data) are filled in from this one; details it
+        already has are kept.
+
+        Args:
+            book_club: The club the book is being added to.
+            data: The book's fields, as a book form cleans them: "title" and "author", plus
+                optional "url", "open_library_key", "cover_id", "page_count" and
+                "first_publish_year".
+
+        Returns:
+            The book, and True if it was created.
+        """
+        title = data["title"].strip()
+        author = data["author"].strip()
+        details: dict[str, Any] = {field: data.get(field) or None for field in BOOK_DETAIL_FIELDS}
+        details["url"] = details["url"] or ""
+        details["open_library_key"] = details["open_library_key"] or ""
+
+        book = self.find_in_club(book_club, title=title, author=author, open_library_key=details["open_library_key"])
+        if book is None:
+            return self.create(title=title, author=author, **details), True
+
+        missing = [field for field, value in details.items() if value and not getattr(book, field)]
+        for field in missing:
+            setattr(book, field, details[field])
+        if missing:
+            book.save(update_fields=missing)
+        return book, False
+
+
+# Optional Book fields that describe a book beyond its title and author
+BOOK_DETAIL_FIELDS = ("url", "open_library_key", "cover_id", "page_count", "first_publish_year")
+
+
 class Book(models.Model):
     """Book model."""
 
@@ -4245,6 +4323,8 @@ class Book(models.Model):
     cover_id = models.PositiveIntegerField(null=True, blank=True)
     page_count = models.PositiveIntegerField(null=True, blank=True)
     first_publish_year = models.PositiveIntegerField(null=True, blank=True)
+
+    objects = BookManager()
 
     def __str__(self) -> str:
         """Return string representation."""
@@ -4653,12 +4733,13 @@ class BookClubPollManager(PollManagementMixin, models.Manager["BookClubPoll"]):
                 create_kwargs["poll_opens_at"] = poll_opens_at
             poll = self.create(**create_kwargs)
 
-            # Create books and poll options
-            for index, book_data in enumerate(books_data, start=1):
-                book = Book.objects.create(
-                    title=book_data["title"],
-                    author=book_data["author"],
-                )
+            # Add each book as an option, reusing the club's own Book when it already has one
+            index = 0
+            for book_data in books_data:
+                book, _ = Book.objects.find_or_create_in_club(book_club, book_data)
+                if poll.options.filter(book=book).exists():
+                    continue
+                index += 1
                 BookClubPollOption.objects.create(
                     poll=poll,
                     book=book,
@@ -4875,23 +4956,12 @@ class BookClubPollManager(PollManagementMixin, models.Manager["BookClubPoll"]):
                 title=title,
             )
 
-            # Copy all books and poll options
+            # Copy the poll options
             for option in source_poll.options.select_related("book", "added_by_user").all():
-                # Create new Book object with same data
-                book = Book.objects.create(
-                    title=option.book.title,
-                    author=option.book.author,
-                    url=option.book.url,
-                    open_library_key=option.book.open_library_key or "",
-                    cover_id=option.book.cover_id,
-                    page_count=option.book.page_count,
-                    first_publish_year=option.book.first_publish_year,
-                )
-
-                # Create poll option for new poll
+                # The copy suggests the same books, so its options point at the same Book rows
                 BookClubPollOption.objects.create(
                     poll=new_poll,
-                    book=book,
+                    book=option.book,
                     option_index=option.option_index,
                     added_by_user=option.added_by_user,
                 )

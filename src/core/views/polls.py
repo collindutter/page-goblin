@@ -1213,20 +1213,16 @@ def add_poll_option_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID
         return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
 
     if form.is_valid():
+        # Reuse the club's Book when it was suggested or read before, so it stays one book
+        book, _ = Book.objects.find_or_create_in_club(book_club, form.cleaned_data)
+        if poll.options.filter(book=book).exists():
+            messages.error(request, f"'{book.title}' is already in this book poll.")
+            return redirect("poll_detail", book_club_id=book_club.id, poll_id=poll.id)
+
         # Get the next option index
         existing_options = poll.options.all()
         next_index = existing_options.count() + 1
 
-        # Create book and poll option
-        book = Book.objects.create(
-            title=form.cleaned_data["title"],
-            author=form.cleaned_data["author"],
-            url=form.cleaned_data["url"],
-            open_library_key=form.cleaned_data.get("open_library_key") or "",
-            cover_id=form.cleaned_data.get("cover_id"),
-            page_count=form.cleaned_data.get("page_count"),
-            first_publish_year=form.cleaned_data.get("first_publish_year"),
-        )
         config = book_club.get_configuration()
         BookClubPollOption.objects.create(
             poll=poll,
@@ -2218,12 +2214,21 @@ def edit_poll_option_view(
     form = PollOptionEditForm(request.POST)
 
     if form.is_valid():
-        # Update the book associated with this option
-        book = option.book
-        book.title = form.cleaned_data["title"]
-        book.author = form.cleaned_data["author"]
-        book.url = form.cleaned_data["url"]
-        book.save(update_fields=["title", "author", "url"])
+        book, _ = Book.objects.find_or_create_in_club(book_club, form.cleaned_data)
+        if book.pk == option.book_id:
+            # Still the same book, so this corrects its details (say a typo or a new link)
+            book.title = form.cleaned_data["title"]
+            book.author = form.cleaned_data["author"]
+            book.url = form.cleaned_data["url"]
+            book.save(update_fields=["title", "author", "url"])
+        elif poll.options.filter(book=book).exists():
+            messages.error(request, f"'{book.title}' is already in this book poll.")
+            return redirect("poll_manage", book_club_id=book_club.id, poll_id=poll.id)
+        else:
+            # A different book: point the suggestion at it rather than renaming a Book the club
+            # may also have read or suggested elsewhere
+            option.book = book
+            option.save(update_fields=["book"])
 
         # Notes are only editable while the club allows them; otherwise any saved note is left as is
         config = book_club.get_configuration()

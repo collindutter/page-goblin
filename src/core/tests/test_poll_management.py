@@ -133,7 +133,7 @@ def test_full_lifecycle_and_own_ballot_update(actor_scope, create_command):
 
 
 def test_update_duplicate_and_option_replacement(actor_scope, poll_option, poll, book):
-    """Duplicate uses production manager and option edit never changes a shared book."""
+    """Duplicate uses production manager and editing to another book never renames a shared book."""
     update = PollCommand(
         operation="update",
         poll_id=poll.pk,
@@ -157,8 +157,8 @@ def test_update_duplicate_and_option_replacement(actor_scope, poll_option, poll,
     )
     result = BookClubPoll.objects.execute_agent_change(actor_scope.book_club, actor_scope.user, duplicate)
     copied = BookClubPoll.objects.get(pk=result["poll_id"])
-    assert copied.options.get().book_id != book.pk
-    assert copied.options.get().book.title == book.title
+    # The copy suggests the same book, so it shares the Book row instead of copying it
+    assert copied.options.get().book_id == book.pk
     BookClubPoll.objects.execute_agent_change(
         actor_scope.book_club,
         actor_scope.user,
