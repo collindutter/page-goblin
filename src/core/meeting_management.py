@@ -354,6 +354,7 @@ class MeetingManagementMixin:
             if proposal:
                 proposal.status = models.MeetingProposal.Status.SCHEDULED
                 proposal.save(update_fields=["status", "updated_at"])
+            meeting.log_scheduled(context.actor)
             kind = NotificationType.MEETING_SCHEDULED
         payload: dict[str, object] = {"meeting": meeting, "book_club": context.club}
         if context.proposal:

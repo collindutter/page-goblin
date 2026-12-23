@@ -1,5 +1,7 @@
 {% comment %}
 Activity feed Cotton component. Pass activities, show_empty (default True), and show_club_name (default False).
+Activities can be feed actions or merged lines (core.services.club_activity.ActivityGroup), which add other_actors
+and more_targets ("and 3 more" when one member did the same thing several times in a row).
 Pass from_page and club_id to give member profile links a back link to this page.
 {% endcomment %}
 <c-vars show_empty=True show_club_name=False from_page="" club_id="" />
@@ -11,6 +13,12 @@ Pass from_page and club_id to give member profile links a back link to this page
             <div>
                 <p class="pg-activity-description">
                     <strong><c-user-link :user="activity.actor" :from_page="from_page" :club_id="club_id" /></strong>
+                    {% if activity.others_count == 1 %}
+                        <span>and</span>
+                        <strong><c-user-link :user="activity.other_actors.0" :from_page="from_page" :club_id="club_id" /></strong>
+                    {% elif activity.others_count %}
+                        <span>and {{ activity.others_count }} others</span>
+                    {% endif %}
                     <span>{{ activity.verb }}</span>
                     {% if activity.target %}
                         {% if activity.verb == "added member" or activity.verb == "promoted to admin" %}
@@ -18,6 +26,7 @@ Pass from_page and club_id to give member profile links a back link to this page
                         {% else %}
                             <strong>{{ activity.target }}</strong>
                         {% endif %}
+                        {% if activity.more_targets %}<span>and {{ activity.more_targets }} more</span>{% endif %}
                     {% endif %}
                 </p>
                 <p class="pg-activity-time">

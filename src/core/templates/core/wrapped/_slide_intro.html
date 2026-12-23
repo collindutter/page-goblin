@@ -1,12 +1,12 @@
-{% load static %}
+{% load static wrapped_tags %}
 <section class="pg-wrapped-slide pg-wrapped-theme-ink" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wr-blobs" aria-hidden="true"><span></span><span></span><span></span></div>
     <div class="pg-wrapped-slide-inner pg-wr-center">
         <img src="{% static 'images/logo-icon.png' %}" alt="" class="pg-wr-logo pg-wr-reveal" width="96" height="96" />
         <p class="pg-wr-kicker pg-wr-reveal" style="--d: 1">PageGoblin Wrapped</p>
         <h1 class="pg-wr-year pg-wr-slam" style="--d: 2">{{ wrapped.year }}</h1>
-        <p class="pg-wr-headline pg-wr-reveal" style="--d: 4">{{ book_club.name }}</p>
+        <p class="pg-wr-headline pg-wr-reveal pg-wr-club-name{% if book_club.name|length > 48 %} is-long{% endif %}" style="--d: 4">{{ book_club.name|wr_club_name }}</p>
         <p class="pg-wr-body pg-wr-reveal" style="--d: 5">A year of books, hot takes and {{ wrapped.member_count }} goblin{{ wrapped.member_count|pluralize }}.</p>
-        <p class="pg-wr-hint pg-wr-reveal" style="--d: 7"><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i> Tap or swipe to start</p>
+        <p class="pg-wr-hint pg-wr-reveal" style="--d: 7"><span class="pg-wr-hint-touch"><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i> Tap or swipe to start</span><span class="pg-wr-hint-mouse"><i class="fa-solid fa-arrow-pointer" aria-hidden="true"></i> Click or press → to start</span></p>
     </div>
 </section>

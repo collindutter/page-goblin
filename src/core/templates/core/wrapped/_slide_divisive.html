@@ -1,16 +1,23 @@
-{% with div=wrapped.most_divisive_book %}
+{% load wrapped_tags %}
+{% with div=wrapped.most_divisive_book scale=wrapped.divisive_scale %}
 <section class="pg-wrapped-slide pg-wrapped-theme-split" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wrapped-slide-inner">
+        <div class="pg-wr-col">
         <p class="pg-wr-kicker pg-wr-reveal">Most divisive book</p>
-        <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 1">{{ div.book.title }}</h2>
+        <h2 class="pg-wr-headline pg-wr-reveal pg-wr-book-title{% if div.book.title|length > 48 %} is-long{% endif %}" style="--d: 1">{{ div.book.title }}</h2>
         <p class="pg-wr-body pg-wr-reveal" style="--d: 2">The group couldn't agree on this one. Here's every rating:</p>
-        <div class="pg-wr-scale pg-wr-reveal" style="--d: 3">
+        </div>
+        <div class="pg-wr-col">
+        <div class="pg-wr-scale pg-wr-reveal{% if scale.small %} is-small{% endif %}" style="--d: 3; --stack: {{ scale.stack_height }}">
             <div class="pg-wr-scale-line" aria-hidden="true"></div>
             <ul class="pg-wr-scale-dots" aria-label="Ratings, lowest first">
-                {% for rating, percent in div.rating_points %}
-                    <li class="pg-wr-dot{% if rating.user == request.user %} is-you{% endif %}" style="--x: {{ percent }}%; --i: {{ forloop.counter0 }}">
-                        <span class="pg-wr-dot-mark" aria-hidden="true">{{ rating.user.username.0|upper }}</span>
-                        <span class="sr-only">{{ rating.user.username }}: {{ rating.value|floatformat:1 }}</span>
+                {% for column in scale.columns %}
+                    <li class="pg-wr-dot" style="--x: {{ column.percent }}%; --i: {{ forloop.counter0 }}">
+                        <span class="pg-wr-dot-stack" aria-hidden="true">
+                            {% if column.hidden_count %}<span class="pg-wr-dot-mark is-more">+{{ column.hidden_count }}</span>{% endif %}
+                            {% for dot in column.shown %}<span class="pg-wr-dot-mark{% if dot.is_you %} is-you{% endif %}">{{ dot.label }}</span>{% endfor %}
+                        </span>
+                        <span class="sr-only">{% for dot in column.dots %}{{ dot.name }}: {{ dot.value|floatformat:1 }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
                     </li>
                 {% endfor %}
             </ul>
@@ -19,13 +26,14 @@
         <div class="pg-wr-versus pg-wr-reveal" style="--d: 6">
             <div>
                 <p class="pg-wr-callout-label">Hated it</p>
-                <p class="pg-wr-callout-value"><span>{% if div.lowest.user == request.user %}You{% else %}{{ div.lowest.user.username }}{% endif %}</span><span class="pg-wr-versus-score">{{ div.lowest.value|floatformat:1 }}</span></p>
+                <p class="pg-wr-callout-value"><span>{{ wrapped.divisive_low_names }}</span><span class="pg-wr-versus-score">{{ div.lowest.value|floatformat:1 }}</span></p>
             </div>
             <span class="pg-wr-vs" aria-hidden="true">VS</span>
             <div>
                 <p class="pg-wr-callout-label">Loved it</p>
-                <p class="pg-wr-callout-value"><span>{% if div.highest.user == request.user %}You{% else %}{{ div.highest.user.username }}{% endif %}</span><span class="pg-wr-versus-score">{{ div.highest.value|floatformat:1 }}</span></p>
+                <p class="pg-wr-callout-value"><span>{{ wrapped.divisive_high_names }}</span><span class="pg-wr-versus-score">{{ div.highest.value|floatformat:1 }}</span></p>
             </div>
+        </div>
         </div>
     </div>
 </section>

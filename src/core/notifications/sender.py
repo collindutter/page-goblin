@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from django.conf import settings
-from webpush import send_user_notification
 from webpush.models import PushInformation
+from webpush.utils import send_to_subscription
+
+from core.notifications.subscriptions import push_subscriptions_for
 
 if TYPE_CHECKING:
     from core.models import User
@@ -82,6 +85,13 @@ def _emit_canonical_log(
     canonical_logger.info("notification.sent %s", _format_logfmt(log_data))
 
 
+def send_to_user_devices(user: User, payload: dict[str, str]) -> None:
+    """Push the payload to each of the user's devices once, even if a device is saved twice."""
+    data = json.dumps(payload)
+    for subscription in push_subscriptions_for(user):
+        send_to_subscription(subscription, data, ttl=86400)
+
+
 def send_notification(
     user: User,
     title: str,
@@ -124,7 +134,7 @@ def send_notification(
             payload["url"] = url
 
         try:
-            send_user_notification(user=user, payload=payload, ttl=86400)
+            send_to_user_devices(user, payload)
 
             # Check if subscriptions were deleted due to 410 responses
             subscriptions_after = PushInformation.objects.filter(user=user).count()

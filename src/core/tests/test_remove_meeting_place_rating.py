@@ -12,8 +12,8 @@ def _rate_url(book_club: BookClub, meeting: Meeting) -> str:
     return reverse("meeting_place_rating", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
 
 
-def _history_url(book_club: BookClub) -> str:
-    return reverse("meeting_list", kwargs={"book_club_id": book_club.id})
+def _detail_url(book_club: BookClub, meeting: Meeting) -> str:
+    return reverse("meeting_detail", kwargs={"book_club_id": book_club.id, "meeting_id": meeting.id})
 
 
 @pytest.mark.django_db
@@ -28,7 +28,7 @@ class TestRemovePlaceRating:
         response = client.delete(_rate_url(book_club, meeting))
 
         assert response.status_code == HTTPStatus.FOUND
-        assert response.url == f"{_history_url(book_club)}#meeting-{meeting.id}"
+        assert response.url == f"{_detail_url(book_club, meeting)}#place-rating"
         assert not MeetingPlaceRating.objects.filter(meeting=meeting, user=user).exists()
 
     def test_leaves_other_members_ratings(self, client, user, other_user, book_club, meeting, other_membership):
@@ -98,14 +98,14 @@ class TestRemovePlaceRating:
 
 @pytest.mark.django_db
 class TestRemoveButton:
-    """Meeting History offers Remove rating only once you've rated."""
+    """The meeting page offers Remove rating only once you've rated."""
 
     def test_shows_remove_button_when_rated(self, client, user, book_club, meeting):
         """Shows Remove rating once you've rated the place."""
         MeetingPlaceRating.objects.create(meeting=meeting, user=user, rating=4)
         client.force_login(user)
 
-        content = client.get(_history_url(book_club)).content.decode()
+        content = client.get(_detail_url(book_club, meeting)).content.decode()
 
         assert "Remove rating" in content
         assert f"@delete('{_rate_url(book_club, meeting)}'" in content
@@ -115,6 +115,6 @@ class TestRemoveButton:
         MeetingPlaceRating.objects.create(meeting=meeting, user=other_user, rating=4)
         client.force_login(user)
 
-        content = client.get(_history_url(book_club)).content.decode()
+        content = client.get(_detail_url(book_club, meeting)).content.decode()
 
         assert "Remove rating" not in content

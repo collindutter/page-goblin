@@ -8,9 +8,14 @@ mise run bump:patch   # or bump:minor / bump:major
 git push origin main
 ```
 
-`mise run bump:*` bumps the version in `pyproject.toml` and `uv.lock`, commits
-`chore: bump version to X.Y.Z`, and makes a local `vX.Y.Z` tag. You do not have to push
-that tag.
+`mise run bump:*` bumps the version in `pyproject.toml` and `uv.lock`, turns the
+`## Unreleased` section of `src/core/whats_new.md` into `## X.Y.Z (date)` (the notes members
+see on the What's new page), commits `chore: bump version to X.Y.Z`, and makes a local
+`vX.Y.Z` tag. You do not have to push that tag.
+
+Before bumping, trim Unreleased in `src/core/whats_new.md` to the few biggest changes members
+will notice in this release, about 3 to 5 lines. Drop small fixes and polish, even when a PR
+added a line for them.
 
 ## What happens on GitHub
 
@@ -40,7 +45,8 @@ before. The tag is the lock, so the same version never deploys twice:
 
 All production deploys share one concurrency group (`production-deploy`), so two
 different releases queue instead of overlapping, and a running deploy is never
-cancelled.
+cancelled. The checks a release runs before deploying are never cancelled either: two
+version bumps that land close together run their checks one after the other.
 
 ## Setup
 

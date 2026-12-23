@@ -26,7 +26,7 @@ def test_account_pages_use_current_page_navigation(client, user, route):
     assert response.status_code == HTTPStatus.OK
     elements = Elements(response.content.decode())
     assert any(nav.get("aria-label") == "Account settings" for nav in elements.select("nav"))
-    account_links = [a for a in elements.select("a") if "pg-tab" in str(a.get("class", "")).split()]
+    account_links = [a for a in elements.select("a") if "data-account-nav-link" in a]
     assert [a["href"] for a in account_links if a.get("aria-current") == "page"] == [reverse(route)]
     assert all("role" not in a for a in account_links)
     assert not any(attrs.get("role") == "tablist" for _, attrs in elements.tags)
@@ -42,19 +42,20 @@ def test_password_navigation_stays_selected_when_setting_first_password(client, 
     assert response.status_code == HTTPStatus.OK
     assert response.request["PATH_INFO"] == reverse("account_set_password")
     elements = Elements(response.content.decode())
-    account_links = [a for a in elements.select("a") if "pg-tab" in str(a.get("class", "")).split()]
+    account_links = [a for a in elements.select("a") if "data-account-nav-link" in a]
     assert [a["href"] for a in account_links if a.get("aria-current") == "page"] == [
         reverse("account_change_password"),
     ]
 
 
 def test_empty_dashboard_has_no_empty_club_section(client, user):
-    """Onboarding and ranking are adjacent, without an empty gap-producing section."""
+    """With no club, Home shows onboarding and no empty club or ranking section."""
     client.force_login(user)
     response = client.get(reverse("index"))
     elements = Elements(response.content.decode())
     assert not any(section.get("aria-labelledby") == "clubs-heading" for section in elements.select("section"))
-    assert any(section.get("aria-labelledby") == "ranking-heading" for section in elements.select("section"))
+    # Someone with no club has rated nothing, so the ranking card waits too (issue #658)
+    assert not any(section.get("aria-labelledby") == "ranking-heading" for section in elements.select("section"))
     assert "pg-dashboard-onboarding" in response.content.decode()
 
 

@@ -15,10 +15,11 @@
   .pg-sidebar-navigation { display: flex; flex-direction: column; gap: 1.6rem; flex: 1; }
   .pg-sidebar-group { display: flex; flex-direction: column; gap: .2rem; }
   .pg-sidebar-heading { color: var(--pg-secondary); padding: 0 .7rem .6rem; font-size: .67rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
-  .pg-sidebar-clubs { border-top: 1px solid var(--color-base-300); padding-top: 1.3rem; }
+  .pg-sidebar-clubs + .pg-sidebar-group { border-top: 1px solid var(--color-base-300); padding-top: 1.3rem; }
   .pg-sidebar-group-title { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
   .pg-sidebar-group-title .pg-sidebar-heading { min-width: 0; padding-bottom: 0; }
-  .pg-sidebar-manage { min-width: 44px; min-height: 44px; display: grid; place-items: center; color: var(--color-primary); }
+  .pg-sidebar-manage { flex: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: 0 .7rem; color: var(--color-primary); font-size: .8rem; font-weight: 600; text-decoration: none; }
+  .pg-sidebar-manage:hover { text-decoration: underline; }
   .pg-nav-link { min-height: 44px; display: flex; align-items: center; gap: .8rem; width: 100%; border-radius: 8px; padding: .55rem .7rem; text-align: left; color: var(--color-base-content); font-size: .9rem; font-weight: 500; text-decoration: none; transition: background .15s ease, color .15s ease; }
   .pg-nav-link > i { flex: none; width: 1.45rem; color: var(--color-primary); text-align: center; }
   .pg-nav-link:hover, .pg-nav-link[aria-current="page"] { background: var(--color-base-300); color: var(--color-primary); }
@@ -38,7 +39,11 @@
   .pg-signout { min-height: 44px; display: flex; align-items: center; gap: .8rem; padding: .55rem .7rem; color: var(--color-base-content); font-size: .85rem; }
   .pg-signout > i { width: 1.45rem; text-align: center; }
   .pg-signout:hover { color: var(--pg-secondary); }
+  .pg-sidebar-settings { min-height: 44px; display: flex; align-items: center; gap: .8rem; padding: .55rem .7rem; color: var(--color-base-content); font-size: .85rem; text-decoration: none; }
+  .pg-sidebar-settings > i { width: 1.45rem; text-align: center; }
+  .pg-sidebar-settings:hover, .pg-sidebar-settings[aria-current="page"] { color: var(--color-primary); }
   .pg-version { display: block; padding: .7rem; color: var(--pg-muted); font-size: .7rem; }
+  .pg-nav-dot { width: .5rem; height: .5rem; margin-left: auto; border-radius: 999px; background: var(--pg-accent, var(--color-accent)); }
   .pg-mobile-header { position: sticky; top: 0; z-index: 40; min-height: 64px; display: flex; align-items: center; justify-content: space-between; padding: .5rem 1rem; background: var(--color-base-200); border-bottom: 1px solid var(--color-base-300); }
   .pg-mobile-menu-button, .pg-mobile-close, .pg-mobile-header-end { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
   .pg-mobile-menu-button { color: var(--color-primary); }
@@ -84,6 +89,16 @@
   .pg-club-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
   .pg-club-card:has(.pg-club-card-link:hover) { border-color: var(--color-primary); }
   .pg-club-card:has(.pg-club-card-link:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  /* Club cards on Home: the title link covers the whole card */
+  /* Compact club cards, for members in three or more clubs */
+  .pg-club-card-compact { min-height: 0; }
+  .pg-club-book-line { line-height: 1.3; overflow-wrap: anywhere; }
+  .pg-club-book-line .pg-club-book { font-size: 1.05rem; }
+  .pg-club-card-compact .pg-club-card-text { margin-block: .6rem 0; }
+  .pg-club-title-link { color: inherit; text-decoration: none; }
+  .pg-club-title-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .pg-club-card:has(.pg-club-title-link:hover) { border-color: var(--color-primary); }
+  .pg-club-card:has(.pg-club-title-link:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
   .pg-action-card { border-style: dashed; }
   .pg-action-card > div { margin: 1rem 0; }
   .pg-action-card > div p:last-child { opacity: .7; font-size: .85rem; }

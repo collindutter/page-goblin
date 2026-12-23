@@ -3,61 +3,82 @@
 {% block body %}
     <div class="container py-8 px-4 mx-auto">
         <div class="mx-auto max-w-4xl">
-            <nav aria-label="Account settings" class="pg-tabs pg-tabs-lift pg-account-tabs">
-                {% url 'account_profile' as profile_url_ %}
-                {% if profile_url_ %}
-                    <a
-                       class="pg-tab {% if request.path == profile_url_ %}pg-tab-active{% endif %}"
-                       href="{{ profile_url_ }}" {% if request.path == profile_url_ %}aria-current="page"{% endif %}>Profile</a>
-                {% endif %}
-                {% url 'account_notifications' as notifications_url_ %}
-                {% if notifications_url_ %}
-                    <a
-                       class="pg-tab {% if request.path == notifications_url_ %}pg-tab-active{% endif %}"
-                       href="{{ notifications_url_ }}" {% if request.path == notifications_url_ %}aria-current="page"{% endif %}>Notifications</a>
-                {% endif %}
-                {% url 'account_email' as email_url_ %}
-                {% if email_url_ %}
-                    <a
-                       class="pg-tab {% if request.path == email_url_ %}pg-tab-active{% endif %}"
-                       href="{{ email_url_ }}" {% if request.path == email_url_ %}aria-current="page"{% endif %}>Change Email</a>
-                {% endif %}
-                {% url 'account_change_password' as change_password_url_ %}
-                {% url 'account_set_password' as set_password_url_ %}
-                {% if change_password_url_ %}
-                    <a
-                       class="pg-tab {% if request.path == change_password_url_ or request.path == set_password_url_ %}pg-tab-active{% endif %}"
-                       href="{{ change_password_url_ }}" {% if request.path == change_password_url_ or request.path == set_password_url_ %}aria-current="page"{% endif %}>Change Password</a>
-                {% endif %}
-                {% url 'account_change_phone' as phone_url_ %}
-                {% if phone_url_ %}
-                    <a
-                       class="pg-tab {% if request.path == phone_url_ %}pg-tab-active{% endif %}"
-                       href="{{ phone_url_ }}" {% if request.path == phone_url_ %}aria-current="page"{% endif %}>Change Phone</a>
-                {% endif %}
-                {% url 'socialaccount_connections' as connections_url_ %}
-                {% if connections_url_ %}
-                    <a
-                       class="pg-tab {% if request.path == connections_url_ %}pg-tab-active{% endif %}"
-                       href="{{ connections_url_ }}" {% if request.path == connections_url_ %}aria-current="page"{% endif %}>Third-Party Accounts</a>
-                {% endif %}
-                {% url 'account_mcp_clients' as mcp_clients_url_ %}
-                <a
-                   class="pg-tab {% if request.path == mcp_clients_url_ %}pg-tab-active{% endif %}"
-                   href="{{ mcp_clients_url_ }}" {% if request.path == mcp_clients_url_ %}aria-current="page"{% endif %}>MCP Clients</a>
-                {% url 'mfa_index' as mfa_index_url_ %}
-                {% if mfa_index_url_ %}
-                    <a
-                       class="pg-tab {% if request.path == mfa_index_url_ %}pg-tab-active{% endif %}"
-                       href="{{ mfa_index_url_ }}" {% if request.path == mfa_index_url_ %}aria-current="page"{% endif %}>Two-Factor Authentication</a>
-                {% endif %}
-                {% url 'usersessions_list' as usersessions_list_url_ %}
-                {% if usersessions_list_url_ %}
-                    <a
-                       class="pg-tab {% if request.path == usersessions_list_url_ %}pg-tab-active{% endif %}"
-                       href="{{ usersessions_list_url_ }}" {% if request.path == usersessions_list_url_ %}aria-current="page"{% endif %}>Sessions</a>
-                {% endif %}
+            {% url 'account_profile' as profile_url_ %}
+            {% url 'account_notifications' as notifications_url_ %}
+            {% url 'account_rating_scale' as rating_scale_url_ %}
+            {% url 'account_email' as email_url_ %}
+            {% url 'account_change_password' as change_password_url_ %}
+            {% url 'account_set_password' as set_password_url_ %}
+            {% url 'account_change_phone' as phone_url_ %}
+            {% url 'socialaccount_connections' as connections_url_ %}
+            {% url 'account_mcp_clients' as mcp_clients_url_ %}
+            {% url 'mfa_index' as mfa_index_url_ %}
+            {% url 'usersessions_list' as usersessions_list_url_ %}
+            <nav aria-label="Account settings" class="pg-account-nav">
+                {# One short row that scrolls sideways on a phone; rarely used pages sit under More. #}
+                <div id="account-tabs" class="pg-tabs pg-account-tabs">
+                    {% if profile_url_ %}
+                        <a class="pg-tab {% if request.path == profile_url_ %}pg-tab-active{% endif %}" data-account-nav-link href="{{ profile_url_ }}" {% if request.path == profile_url_ %}aria-current="page"{% endif %}>Profile</a>
+                    {% endif %}
+                    {% if notifications_url_ %}
+                        <a class="pg-tab {% if request.path == notifications_url_ %}pg-tab-active{% endif %}" data-account-nav-link href="{{ notifications_url_ }}" {% if request.path == notifications_url_ %}aria-current="page"{% endif %}>Notifications</a>
+                    {% endif %}
+                    <a class="pg-tab {% if request.path == rating_scale_url_ %}pg-tab-active{% endif %}" data-account-nav-link href="{{ rating_scale_url_ }}" {% if request.path == rating_scale_url_ %}aria-current="page"{% endif %}>Rating Scale</a>
+                    {% if email_url_ %}
+                        <a class="pg-tab {% if request.path == email_url_ %}pg-tab-active{% endif %}" data-account-nav-link href="{{ email_url_ }}" {% if request.path == email_url_ %}aria-current="page"{% endif %}>Email</a>
+                    {% endif %}
+                    {% if change_password_url_ %}
+                        <a class="pg-tab {% if request.path == change_password_url_ or request.path == set_password_url_ %}pg-tab-active{% endif %}" data-account-nav-link href="{{ change_password_url_ }}" {% if request.path == change_password_url_ or request.path == set_password_url_ %}aria-current="page"{% endif %}>Password</a>
+                    {% endif %}
+                    {% if phone_url_ %}
+                        <a class="pg-tab {% if request.path == phone_url_ %}pg-tab-active{% endif %}" data-account-nav-link href="{{ phone_url_ }}" {% if request.path == phone_url_ %}aria-current="page"{% endif %}>Phone</a>
+                    {% endif %}
+                </div>
+                <details class="pg-dropdown pg-dropdown-end pg-account-more">
+                    <summary class="pg-tab {% if request.path == connections_url_ or request.path == mcp_clients_url_ or mfa_index_url_ and request.path == mfa_index_url_ or usersessions_list_url_ and request.path == usersessions_list_url_ %}pg-tab-active{% endif %}">
+                        More <i class="fa-solid fa-chevron-down fa-xs" aria-hidden="true"></i>
+                    </summary>
+                    <ul class="pg-dropdown-content pg-menu">
+                        {% if connections_url_ %}
+                            <li>
+                                <a data-account-nav-link href="{{ connections_url_ }}" {% if request.path == connections_url_ %}aria-current="page"{% endif %}>Third-Party Accounts</a>
+                            </li>
+                        {% endif %}
+                        <li>
+                            <a data-account-nav-link href="{{ mcp_clients_url_ }}" {% if request.path == mcp_clients_url_ %}aria-current="page"{% endif %}>MCP Clients</a>
+                        </li>
+                        {% if mfa_index_url_ %}
+                            <li>
+                                <a data-account-nav-link href="{{ mfa_index_url_ }}" {% if request.path == mfa_index_url_ %}aria-current="page"{% endif %}>Two-Factor Authentication</a>
+                            </li>
+                        {% endif %}
+                        {% if usersessions_list_url_ %}
+                            <li>
+                                <a data-account-nav-link href="{{ usersessions_list_url_ }}" {% if request.path == usersessions_list_url_ %}aria-current="page"{% endif %}>Sessions</a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </details>
             </nav>
+            <script>
+                // Keep the current page's link in view, and fade the edge while links are off screen.
+                (function () {
+                    const row = document.getElementById('account-tabs');
+                    if (!row) return;
+                    const current = row.querySelector('[aria-current="page"]');
+                    const update = () => row.classList.toggle('pg-account-tabs-clipped', row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+                    const reveal = () => {
+                        if (current && current.offsetLeft + current.offsetWidth > row.scrollLeft + row.clientWidth) {
+                            row.scrollLeft = current.offsetLeft + current.offsetWidth - row.clientWidth + 40;
+                        }
+                        update();
+                    };
+                    reveal();
+                    document.fonts?.ready.then(reveal);
+                    row.addEventListener('scroll', update, { passive: true });
+                    window.addEventListener('resize', update);
+                })();
+            </script>
             <div class="pg-account-content">
                 {% block content %}{% endblock %}
             </div>

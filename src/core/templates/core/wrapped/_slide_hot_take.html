@@ -1,0 +1,38 @@
+{% load wrapped_tags %}
+{# Hot take of the year: the one rating that stood alone (rule in core/services/wrapped_hot_take.py) #}
+{% with take=wrapped.hot_take %}
+<section class="pg-wrapped-slide pg-wrapped-theme-cream pg-wr-hot-take" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
+    <div class="pg-wrapped-slide-inner pg-wr-center">
+        <div class="pg-wr-col">
+        <p class="pg-wr-kicker pg-wr-reveal">Hot take of the year</p>
+        <div class="pg-wr-cover-wrap pg-wr-hot-cover pg-wr-spin-in" style="--d: 1">
+            {% include "core/wrapped/_book_cover.html" with book=take.book.book %}
+            <i class="fa-solid fa-fire pg-wr-hot-flame" aria-hidden="true"></i>
+        </div>
+        </div>
+        <div class="pg-wr-col">
+        <h2 class="pg-wr-headline pg-wr-reveal pg-wr-book-title{% if take.book.book.title|length > 48 %} is-long{% endif %}" style="--d: 3">{{ take.book.book.title }}</h2>
+        <div class="pg-wr-versus pg-wr-hot-versus pg-wr-slam" style="--d: 5">
+            <div class="pg-wr-hot-taker">
+                <p class="pg-wr-callout-label">{% if take.is_viewer %}You{% else %}{{ take.user|wr_name:wrapped }}{% endif %}</p>
+                <p class="pg-wr-hot-score">{{ take.value|floatformat:"-1" }}<span>/{{ wrapped.rating_max }}</span></p>
+            </div>
+            <span class="pg-wr-vs" aria-hidden="true">VS</span>
+            <div>
+                <p class="pg-wr-callout-label">Everyone else</p>
+                <p class="pg-wr-hot-score">{{ take.others_average|floatformat:1 }}<span>/{{ wrapped.rating_max }}</span></p>
+            </div>
+        </div>
+        <p class="pg-wr-body pg-wr-reveal" style="--d: 7">
+            {% if take.is_high %}
+                A lone hype goblin. <strong>{% if take.is_viewer %}You{% else %}{{ take.user|wr_name:wrapped }}{% endif %}</strong> saw something the other {{ take.others_count }} didn't.
+                {% if take.is_own_pick %}It was {% if take.is_viewer %}your{% else %}their{% endif %} own pick, too. A hill worth dying on.{% endif %}
+            {% else %}
+                The lone holdout. The other {{ take.others_count }} liked it way more; <strong>{% if take.is_viewer %}you{% else %}{{ take.user|wr_name:wrapped }}{% endif %}</strong> held firm. Brave.
+                {% if take.is_own_pick %}Plot twist: it was {% if take.is_viewer %}your{% else %}their{% endif %} own pick.{% endif %}
+            {% endif %}
+        </p>
+        </div>
+    </div>
+</section>
+{% endwith %}

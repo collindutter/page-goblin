@@ -8,6 +8,7 @@ from django.urls import include, path
 from health_check.views import HealthCheckView
 
 from core.views.api import version_view
+from core.views.home import save_push_subscription_view
 
 handler500 = "core.views.custom_500_view"
 
@@ -28,6 +29,8 @@ urlpatterns = [
     ),
     path("ht/version/", version_view, name="version"),
     path("", include("pwa.urls")),  # PWA manifest and service worker
+    # Ours first: django-webpush's own save adds a second row for a device it already has.
+    path("webpush/save_information", save_push_subscription_view, name="save_push_subscription"),
     path("webpush/", include("webpush.urls")),  # Push notification subscription
     path("", include("core.urls")),
     path("accounts/", include("allauth.urls")),

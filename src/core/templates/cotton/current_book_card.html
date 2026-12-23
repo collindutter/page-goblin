@@ -8,12 +8,14 @@ Props:
 - current_book_rating_count: Number of users who have rated (default: 0)
 - rate_form: rating form instance for the club's scale (required)
 - can_set_current_book: Boolean indicating if user can set current book (default: False)
-- user_rating_scale_type: String "five_star" or "ten_point" - the scale used for user's rating (default: "five_star")
+- user_rating_scale_type: String "five_star", "ten_point" or "custom" - the scale the rating form uses (default: "five_star")
+- user_rating_scale_token: String naming the exact scale the form is drawn on, sent back with the rating (default: "")
+- user_rating_on_other_scale: Boolean, True when the user's rating was made on another scale or older words (default: False)
 
 Example usage:
     <c-current-book-card :book_club="book_club" :current_book="current_book" :user_rating="user_rating" :current_book_rating_count="current_book_rating_count" :rate_form="rate_form" :can_set_current_book="can_set_current_book" :user_rating_scale_type="user_rating_scale_type" />
 {% endcomment %}
-<c-vars can_manage_polls=False can_set_current_book=False user_rating_scale_type="five_star" current_book_rating_count=0 user_progress=None progress_form=None />
+<c-vars can_manage_polls=False can_set_current_book=False user_rating_scale_type="five_star" user_rating_on_other_scale=False user_rating_scale_token="" current_book_rating_count=0 user_progress=None progress_form=None />
 {% include "core/partials/clear_rating_if_same_script.html" %}
 <section class="pg-card pg-current-book-card" aria-label="Current book">
     <div class="pg-card-body">
@@ -27,7 +29,7 @@ Example usage:
                     <h3 class="heading-card">No book selected yet</h3>
                     <p>
                         {% if can_set_current_book %}
-                            <a href="{% if available_books %}{% url 'book_club_detail' book_club.id %}#admin{% else %}{% url 'book_add' book_club.id %}{% endif %}" class="pg-btn pg-btn-primary pg-btn-sm">Set current book</a>
+                            <a href="{% if available_books %}{% url 'book_club_config' book_club.id %}#current-book{% else %}{% url 'book_add' book_club.id %}{% endif %}" class="pg-btn pg-btn-primary pg-btn-sm">Set current book</a>
                             {% if can_manage_polls %}<a href="{% url 'poll_create' book_club.id %}" class="pg-btn pg-btn-outline pg-btn-sm">Start a poll</a>{% endif %}
                         {% else %}
                             The admins haven't selected a book yet
@@ -43,7 +45,8 @@ Example usage:
                 {% if user_rating_scale_type == "ten_point" %}
                     {# Numeric rating with submit button #}
                     <form method="post"
-                          data-signals:rating="{% if user_rating %}{{ user_rating.rating|default:'' }}{% endif %}"
+                          data-signals:rating="{% if user_rating and not user_rating_on_other_scale %}{{ user_rating.rating|default:'' }}{% endif %}"
+                          data-signals:scale="'{{ user_rating_scale_token }}'"
                           data-on:submit__prevent="$rating = evt.target.querySelector('input[name=rating]').value; @patch('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}})"
                           class="flex gap-2 items-center">
                         {% csrf_token %}
@@ -58,9 +61,10 @@ Example usage:
                         {% endif %}
                     </form>
                 {% else %}
-                    {# Star rating with auto-submit on click #}
+                    {# Stars or the member's own words, with auto-submit on click #}
                     <form method="post"
-                          data-signals:rating="{% if user_rating %}{{ user_rating.rating|default:'' }}{% endif %}"
+                          data-signals:rating="{% if user_rating and not user_rating_on_other_scale %}{{ user_rating.rating|default:'' }}{% endif %}"
+                          data-signals:scale="'{{ user_rating_scale_token }}'"
                           data-on:click="clearRatingIfSame(evt, $rating) && (@delete('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}), $rating = '')"
                           data-on:change="evt.target.type === 'radio' && ($rating = evt.target.value, @patch('{% url 'rate_book' book_club.id current_book.id %}?view=overview', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}))"
                           class="flex gap-2 items-center">
@@ -68,6 +72,11 @@ Example usage:
                         {{ rate_form.rating }}
                     </form>
                 {% endif %}
+                <c-rate-in-words-link />
+                {% if user_rating_on_other_scale %}
+                    <p class="text-sm text-muted">Your rating so far is “{{ user_rating.rating_display }}”, from your earlier scale. Pick again to change it.</p>
+                {% endif %}
+                {# Until they rate it, the stars sit in a "Your turn" box; most members rate without touching the progress slider #}
                 {% if not user_rating or not user_rating.rating %}
                     <span class="pg-rate-prompt" data-show="!$rating">
                         <i class="fa-solid fa-star" aria-hidden="true"></i>

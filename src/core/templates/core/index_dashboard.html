@@ -8,25 +8,44 @@
     {% endif %}
     {% if not ios_install_tip.is_iphone_safari %}<c-pwa-install-banner />{% endif %}
     <c-pwa-notification-banner />
+    {% if whats_new_unseen_count %}<c-whats-new-notice :count="whats_new_unseen_count" />{% endif %}
     <header class="pg-dashboard-heading">
         <h1 id="clubs-heading" class="heading-page">Your Book Clubs</h1>
-        {% if user_clubs|length > 1 %}<a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Manage book club order" title="Manage book club order">
-            <i class="fa-solid fa-gear" aria-hidden="true"></i>
+        {% if user_clubs|length > 1 %}<a href="{% url 'dashboard_manage' %}" class="pg-btn pg-btn-outline pg-btn-sm" aria-label="Reorder your book clubs" title="Reorder your book clubs">
+            <i class="fa-solid fa-arrows-up-down" aria-hidden="true"></i>
         </a>{% endif %}
     </header>
     {% if not user_clubs %}<c-dashboard-onboarding />{% endif %}
+    {# PageGoblin Wrapped: one button per club whose recap is ready, while Wrapped is open #}
+    {% if wrapped_clubs %}
+        <section class="pg-wrapped-banner pg-wrapped-home" aria-labelledby="wrapped-home-heading">
+            <span class="pg-wrapped-banner-sparkles" aria-hidden="true"></span>
+            <span class="pg-wrapped-banner-kicker">PageGoblin Wrapped</span>
+            <h2 id="wrapped-home-heading" class="pg-wrapped-banner-title">{% if wrapped_clubs|length == 1 %}{{ wrapped_clubs.0.name }}'s {{ wrapped_year }} is in{% else %}Your clubs' {{ wrapped_year }} is in{% endif %}</h2>
+            <div class="pg-wrapped-home-buttons">
+                {% for club in wrapped_clubs %}
+                    <a href="{% url 'book_club_wrapped' club.id wrapped_year %}" class="pg-wrapped-home-btn">
+                        <span class="pg-wrapped-home-btn-label">{% if wrapped_clubs|length == 1 %}See the recap{% else %}{{ club.name }}{% endif %}</span>
+                        <i class="fa-solid fa-arrow-right fa-sm" aria-hidden="true"></i>
+                    </a>
+                {% endfor %}
+            </div>
+            <span class="pg-wrapped-banner-until">Open until {{ wrapped_closes_on|date:"M j" }}</span>
+        </section>
+    {% endif %}
     {% if user_clubs %}
     <section class="pg-dashboard-section" aria-labelledby="clubs-heading">
         <div class="pg-club-grid">
             {% for club in user_clubs %}
                 {% with is_admin=club.memberships.all.0.is_admin %}
-                    <c-book-club-card :book_club="club" :is_admin="is_admin" />
+                    <c-book-club-card :book_club="club" :is_admin="is_admin" :compact="compact_club_cards" />
                 {% endwith %}
             {% endfor %}
         </div>
     </section>
     {% endif %}
     <div class="pg-dashboard-lower">
+        {% if has_rated_books %}
         <section class="pg-dashboard-section" aria-labelledby="ranking-heading">
             <div class="pg-section-heading"><h2 id="ranking-heading" class="heading-section">Global Personal Ranking</h2></div>
             <c-notification-indicator :count="global_unranked_books_count" label="books waiting to be ranked">
@@ -34,6 +53,7 @@
                 <a href="{% url 'global_comparison' %}" class="pg-btn {% if global_unranked_books_count %}pg-btn-primary{% else %}pg-btn-outline{% endif %} pg-btn-sm"><i class="fa-solid fa-scale-balanced fa-sm" aria-hidden="true"></i> {% if global_unranked_books_count %}Compare{% else %}View ranking{% endif %}</a>
             </c-notification-indicator>
         </section>
+        {% endif %}
         {% if recent_activities %}
             <section class="pg-dashboard-section" aria-labelledby="activity-heading">
                 <div class="pg-section-heading">
@@ -49,5 +69,17 @@
             </section>
         {% endif %}
     </div>
-    {% if user_clubs %}<c-dashboard-onboarding />{% endif %}
+    {# Already in a club: Join and Create fold into one slim bar with a button; the full cards are for people with no club #}
+    {% if user_clubs %}
+        <details class="pg-dashboard-section group" data-join-or-start>
+            <summary class="flex flex-wrap gap-y-2 gap-x-4 justify-between items-center py-3 px-4 rounded-lg border shadow-sm cursor-pointer list-none bg-base-100 border-base-300 [&::-webkit-details-marker]:hidden">
+                <span class="font-medium">Another book club?</span>
+                <span class="pg-btn pg-btn-primary pg-btn-sm" data-join-or-start-button>
+                    <span class="group-open:hidden"><i class="fa-solid fa-plus fa-sm" aria-hidden="true"></i> Join or start a club</span>
+                    <span class="hidden group-open:inline"><i class="fa-solid fa-chevron-up fa-sm" aria-hidden="true"></i> Close</span>
+                </span>
+            </summary>
+            <div class="mt-4"><c-dashboard-onboarding /></div>
+        </details>
+    {% endif %}
 {% endblock content %}

@@ -5,52 +5,38 @@
 {% block content %}
     <c-page-header back_url="{% url 'index' %}" back_text="Dashboard" title="My Ratings" subtitle="All books you've rated across all your book clubs" />
     {% if ratings %}
-        <div class="overflow-x-auto">
-            <table class="pg-table pg-table-zebra pg-ratings-table" role="table">
-                <thead role="rowgroup">
-                    <tr role="row">
-                        <th scope="col" role="columnheader" id="rating-book">Book</th>
-                        <th scope="col" role="columnheader" id="rating-rating">Rating</th>
-                        <th scope="col" role="columnheader" id="rating-date">Date</th>
-                        <th scope="col" role="columnheader" id="rating-club">Club</th>
-                    </tr>
-                </thead>
-                <tbody role="rowgroup">
-                    {% for rating in ratings %}
-                        <tr role="row">
-                            <td role="cell" headers="rating-book">
-                                <span class="pg-ratings-label" aria-hidden="true">Book</span>
+        {% for group in ratings_by_year %}
+            <section class="flex flex-col gap-2"
+                     aria-labelledby="ratings-{{ group.year }}">
+                <h2 id="ratings-{{ group.year }}" class="heading-label">{{ group.year }}</h2>
+                <ul class="overflow-hidden shadow pg-list bg-base-100 rounded-box"
+                    data-testid="ratings-list">
+                    {% for rating in group.ratings %}
+                        <li class="relative flex-nowrap gap-3 py-3 pg-list-row hover:bg-base-200 has-[:focus-visible]:bg-base-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-(--pg-focus)"
+                            data-testid="rating-row">
+                            <div class="pg-list-col-grow">
                                 <a href="{% url 'book_detail' rating.book_club.id rating.book.id %}?from=my-ratings"
-                                   class="pg-link pg-link-hover pg-link-primary">
-                                    <div class="font-medium">{{ rating.book.title }}</div>
-                                    {% if rating.book.author %}<div class="text-sm text-muted">by {{ rating.book.author }}</div>{% endif %}
+                                   class="font-semibold after:absolute after:inset-0 focus-visible:outline-none">
+                                    <span class="line-clamp-2">{{ rating.book.title }}</span>
                                 </a>
-                            </td>
-                            <td role="cell" headers="rating-rating">
-                                <span class="pg-ratings-label" aria-hidden="true">Rating</span>
-                                {% if rating.rating %}
-                                    <span class="font-semibold text-primary">
-                                        <i class="mr-1 fa-solid fa-star fa-sm"></i>
-                                        {{ rating.rating_display }}{% if rating.is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}
-                                    </span>
-                                {% else %}
-                                    <span class="text-sm opacity-60">Not rated</span>
-                                {% endif %}
-                            </td>
-                            <td role="cell" headers="rating-date">
-                                <span class="pg-ratings-label" aria-hidden="true">Date</span>
-                                <div>{{ rating.created_at|date:"M d, Y" }}</div>
-                            </td>
-                            <td role="cell" headers="rating-club">
-                                <span class="pg-ratings-label" aria-hidden="true">Club</span>
-                                <a href="{% url 'book_club_detail' rating.book_club.id %}"
-                                   class="pg-link pg-link-hover pg-link-primary">{{ rating.book_club.name }}</a>
-                            </td>
-                        </tr>
+                                <div class="text-sm truncate pg-muted-copy">
+                                    {{ rating.created_at|date:"M j" }} · {{ rating.book_club.name }}
+                                </div>
+                            </div>
+                            {% if rating.rating is not None %}
+                                <span class="font-semibold text-right whitespace-nowrap shrink-0 text-primary">
+                                    <i class="mr-1 fa-solid fa-star fa-sm" aria-hidden="true"></i>{{ rating.rating_display }}{% if rating.is_historical %}<span title="Rated after the club finished the book">*</span>{% endif %}
+                                </span>
+                            {% else %}
+                                <span class="text-sm whitespace-nowrap shrink-0 pg-muted-copy">Not rated</span>
+                            {% endif %}
+                            <i class="fa-solid fa-chevron-right fa-sm shrink-0 pg-muted-copy"
+                               aria-hidden="true"></i>
+                        </li>
                     {% endfor %}
-                </tbody>
-            </table>
-        </div>
+                </ul>
+            </section>
+        {% endfor %}
         {% if has_historical_ratings %}<p class="text-xs opacity-70">* Rated after the club finished the book</p>{% endif %}
     {% else %}
         <div class="py-12 text-center">

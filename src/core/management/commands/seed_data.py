@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -25,10 +26,12 @@ from core.models import (
     BookClubRotation,
     BookClubRotationHistory,
     BookClubRotationMembership,
+    CustomRatingScaleVersion,
     Meeting,
     MeetingAvailability,
     MeetingProposal,
     User,
+    UserSticker,
 )
 
 # Constants for seeding probabilities and ranges
@@ -39,6 +42,12 @@ EXTENSIVE_HISTORY_BOOK_COUNT = 12
 BAD_STANDING_PROBABILITY = 0.3
 HISTORY_MONTHS = 6
 
+# Seeded meetings and availability polls happen in the evening in this timezone, so they read as
+# real meeting times for a member viewing them locally instead of odd hours carried over from UTC.
+SEED_TIMEZONE_NAME = "America/Los_Angeles"
+SEED_TIMEZONE = ZoneInfo(SEED_TIMEZONE_NAME)
+SEED_MEETING_HOUR = 19
+
 # Valid half-star rating values
 VALID_RATINGS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]
 
@@ -48,6 +57,18 @@ MINUTE_INCREMENT = 15
 
 # Probability that a user votes in a poll (90%)
 POLL_PARTICIPATION_PROBABILITY = 0.9
+
+
+def _evening_in_seed_timezone(dt: datetime) -> datetime:
+    """Move a datetime to the seed meeting hour on the same day in the seed timezone.
+
+    Args:
+        dt: An aware datetime.
+
+    Returns:
+        An aware datetime at SEED_MEETING_HOUR:00 in SEED_TIMEZONE on the day dt falls on there.
+    """
+    return dt.astimezone(SEED_TIMEZONE).replace(hour=SEED_MEETING_HOUR, minute=0, second=0, microsecond=0)
 
 
 def _round_to_15_minutes(dt: datetime) -> datetime:
@@ -80,6 +101,52 @@ def _round_rating_to_half_star(value: float) -> float:
     rounded = round(value * 2) / 2
     # Clamp to valid range
     return max(0.5, min(5.0, rounded))
+
+
+def give_member_own_words(book_club: BookClub, superuser: User | None) -> User | None:
+    """Switch one member (not the superuser) to their own rating words.
+
+    Their words are "like it, love it, gotta have it". Their older ratings in the club are on an
+    earlier version with just "like it, love it", so pages show both versions side by side.
+    Each seeded star value maps to the nearest word.
+
+    Args:
+        book_club: The club whose ratings to convert.
+        superuser: The superuser, who keeps the club's scale.
+
+    Returns:
+        The member now rating in words, or None if the club has no other rater.
+    """
+    ratings = BookClubRating.objects.filter(book_club=book_club, rating__isnull=False)
+    if superuser:
+        ratings = ratings.exclude(rated_by_user=superuser)
+    first = ratings.order_by("rated_by_user__username").first()
+    if first is None:
+        return None
+    member = first.rated_by_user
+    first_words = ["like it", "love it"]
+    second_words = [*first_words, "gotta have it"]
+    first_version, _ = CustomRatingScaleVersion.objects.save_words(member, first_words)
+    second_version, _ = CustomRatingScaleVersion.objects.save_words(member, second_words)
+
+    closed_order = list(
+        book_club.current_book_history.filter(closed_at__isnull=False)
+        .order_by("closed_at")
+        .values_list("book_id", flat=True)
+    )
+    midpoint = len(closed_order) // 2
+    newer_books = set(closed_order[midpoint:])
+    for rating in BookClubRating.objects.filter(book_club=book_club, rated_by_user=member, rating__isnull=False):
+        version = second_version if rating.book_id in newer_books else first_version
+        count = len(version.words)
+        rating.rating = max(1, min(count, round(float(rating.rating or 0) / 5 * count)))
+        rating.rating_scale = BookClubRating.RatingScale.CUSTOM
+        rating.custom_scale_version = version
+        rating.save(update_fields=["rating", "rating_scale", "custom_scale_version"])
+
+    member.rating_scale_preference = User.RatingScalePreference.CUSTOM
+    member.save(update_fields=["rating_scale_preference"])
+    return member
 
 
 class Command(BaseCommand):
@@ -224,6 +291,17 @@ class Command(BaseCommand):
                         f"(polls, meeting proposals, unrated books)"
                     )
                 )
+
+            # Give one member of the extensive club their own rating words, changed once over time
+            word_member = give_member_own_words(extensive_club, superuser)
+            if word_member:
+                self.stdout.write(
+                    self.style.SUCCESS(f"Gave '{word_member.username}' their own rating words (2 versions)")
+                )
+
+            # Award stickers for the seeded ratings, as `award_stickers --backfill` does on prod
+            stickers = UserSticker.objects.backfill()
+            self.stdout.write(self.style.SUCCESS(f"Awarded {len(stickers)} stickers for the seeded ratings"))
 
         self.stdout.write(self.style.SUCCESS("\nDatabase seeding completed successfully!"))
 
@@ -572,7 +650,7 @@ class Command(BaseCommand):
                 )
 
                 # Create meeting for the book
-                meeting_date = _round_to_15_minutes(poll_closes_date + timedelta(days=random.randint(14, 21)))  # noqa: S311
+                meeting_date = _evening_in_seed_timezone(poll_closes_date + timedelta(days=random.randint(14, 21)))  # noqa: S311
                 if meeting_date < timezone.now():
                     self._create_meeting(
                         book_club=book_club,
@@ -1221,10 +1299,7 @@ class Command(BaseCommand):
             voting_type=voting_type,
         )
 
-        # 2. Members vote on the poll
-        self._create_votes_for_poll(poll, members, voting_type)
-
-        # 3. Set poll status based on dates
+        # 2. Set poll status based on dates
         now = timezone.now()
         opens_date = poll_closes_date - timedelta(days=1)  # Same logic as _create_poll
         if poll_closes_date < now:
@@ -1233,6 +1308,9 @@ class Command(BaseCommand):
         elif opens_date < now:
             poll.status = BookClubPoll.Status.ACTIVE
             poll.save(update_fields=["status"])
+
+        # 3. Members vote on the poll (skipped while it is still taking suggestions)
+        self._create_votes_for_poll(poll, members, voting_type)
 
         # 4. Set winner as current book (after poll closes)
         winner_option = poll.calculate_winner()
@@ -1248,7 +1326,7 @@ class Command(BaseCommand):
             self._backdate_current_book(book_club, winner_option.book, min(poll_closes_date, timezone.now()))
 
             # 5. Schedule meeting 2-3 weeks after poll closes (rounded to 15-min)
-            meeting_date = _round_to_15_minutes(poll_closes_date + timedelta(days=random.randint(14, 21)))  # noqa: S311
+            meeting_date = _evening_in_seed_timezone(poll_closes_date + timedelta(days=random.randint(14, 21)))  # noqa: S311
             meeting = self._create_meeting(
                 book_club=book_club,
                 book=winner_option.book,
@@ -1353,8 +1431,12 @@ class Command(BaseCommand):
         """Create votes for a poll (60-90% of members vote).
 
         Note: For historical polls, we bypass the active poll validation
-        by creating vote objects directly.
+        by creating vote objects directly. Polls that are still taking suggestions get
+        no votes, because the app only accepts votes once voting opens.
         """
+        if poll.status not in (BookClubPoll.Status.ACTIVE, BookClubPoll.Status.CLOSED):
+            return
+
         poll_options = list(poll.options.all())
 
         for voter in members:
@@ -1441,6 +1523,7 @@ class Command(BaseCommand):
             status=MeetingProposal.Status.SCHEDULED,
             closes_at=closes_at,
             selected_dates=selected_dates,
+            timezone=SEED_TIMEZONE_NAME,
         )
 
     def _create_availability_for_proposal(
@@ -1464,12 +1547,12 @@ class Command(BaseCommand):
         if self.superuser and self.superuser in members and self.superuser not in responders:
             responders.append(self.superuser)
 
-        # Generate time slots using Django's timezone to match model's get_time_slots()
+        # Generate time slots in the proposal's timezone, matching the model's get_time_slots()
         time_slots = []
         for date_str in proposal.selected_dates:
             current_date = datetime.fromisoformat(date_str).date()
-            current_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_start))
-            end_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_end))
+            current_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_start), SEED_TIMEZONE)
+            end_dt = timezone.make_aware(datetime.combine(current_date, proposal.time_end), SEED_TIMEZONE)
             while current_dt < end_dt:
                 time_slots.append(current_dt)
                 current_dt += timedelta(minutes=15)
@@ -1627,6 +1710,8 @@ class Command(BaseCommand):
             closes_date=poll_closes,
             voting_type=BookClubPoll.VotingType.STANDARD,
         )
+        poll.status = BookClubPoll.Status.CLOSED
+        poll.save(update_fields=["status"])
 
         # Members vote on the poll
         self._create_votes_for_poll(poll, members, BookClubPoll.VotingType.STANDARD)
@@ -1641,7 +1726,7 @@ class Command(BaseCommand):
             )
 
             # Schedule upcoming meeting (rounded to 15-min)
-            meeting_date = _round_to_15_minutes(timezone.now() + timedelta(days=random.randint(7, 21)))  # noqa: S311
+            meeting_date = _evening_in_seed_timezone(timezone.now() + timedelta(days=random.randint(7, 21)))  # noqa: S311
 
             self._create_meeting(
                 book_club=book_club,
@@ -1727,7 +1812,7 @@ class Command(BaseCommand):
                     book_club=book_club,
                     book=previous_book,
                     in_charge_user=superuser,
-                    meeting_at=_round_to_15_minutes(timezone.now() + timedelta(days=5)),
+                    meeting_at=_evening_in_seed_timezone(timezone.now() + timedelta(days=5)),
                     meeting_location="Virtual - Zoom",
                 )
 
@@ -1897,7 +1982,9 @@ class Command(BaseCommand):
             time_start = now.replace(hour=18, minute=0, second=0, microsecond=0).time()
             time_end = now.replace(hour=21, minute=0, second=0, microsecond=0).time()
             # For open proposals, set closes_at to 1 day after date_end
-            closes_at = timezone.make_aware(timezone.datetime.combine(date_end, time_end) + timedelta(days=1))
+            closes_at = timezone.make_aware(
+                timezone.datetime.combine(date_end, time_end) + timedelta(days=1), SEED_TIMEZONE
+            )
 
             # Generate selected_dates list from date range
             selected_dates = []
@@ -1916,6 +2003,7 @@ class Command(BaseCommand):
                 status=MeetingProposal.Status.OPEN,
                 closes_at=closes_at,
                 selected_dates=selected_dates,
+                timezone=SEED_TIMEZONE_NAME,
             )
             items_created += 1
 
@@ -1929,7 +2017,7 @@ class Command(BaseCommand):
                 author=self.fake.name(),
             )
 
-            meeting_date = _round_to_15_minutes(now - timedelta(days=random.randint(1, 14)))  # noqa: S311
+            meeting_date = _evening_in_seed_timezone(now - timedelta(days=random.randint(1, 14)))  # noqa: S311
 
             Meeting.objects.create(
                 book_club=book_club,

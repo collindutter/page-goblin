@@ -1,8 +1,8 @@
 {% comment %}
-Inline link to a member's public profile. Lighter than <c-member-badge> for usernames inside text,
+Inline link to a member's public profile. Lighter than <c-member-badge> for names inside text,
 lists and badges. Renders nothing when user is empty (e.g. a deleted suggester).
 Pass from_page and club_id so the profile's back link returns to the page the reader came from,
 and class to style the link itself (e.g. class="pg-badge pg-badge-sm").
 {% endcomment %}
 <c-vars user=None from_page="" club_id="" class="" />
-{% if user %}<a href="{% url 'public_profile' user.username %}{% if from_page and club_id %}?from={{ from_page }}&club_id={{ club_id }}{% endif %}" class="pg-user-link{% if class %} {{ class }}{% endif %}">{{ user.username }}</a>{% endif %}
+{% if user %}<a href="{% url 'public_profile' user.username %}{% if from_page and club_id %}?from={{ from_page }}&club_id={{ club_id }}{% endif %}" class="pg-user-link{% if class %} {{ class }}{% endif %}">{{ user.display_name }}</a>{% endif %}

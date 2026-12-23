@@ -303,19 +303,20 @@ class TestBookNotePrivacy:
 class TestBookNoteLinks:
     """Members reach their notes through the meeting's book."""
 
-    def test_upcoming_card_links_to_book_notes(self, client, other_user, other_membership, upcoming_meeting):
-        """Each upcoming meeting card has a My notes link to the meeting's book."""
+    def test_upcoming_meeting_page_links_to_book_notes(self, client, other_user, other_membership, upcoming_meeting):
+        """An upcoming meeting's page (where its Meetings tab card leads) links to the book's notes."""
         client.force_login(other_user)
-        club = upcoming_meeting.book_club
-        content = client.get(reverse("book_club_detail", kwargs={"book_club_id": club.id})).content.decode()
-        assert f'href="{_book_url(club, upcoming_meeting.book)}?from=meetings#my-notes"' in content
+        content = client.get(_meeting_url(upcoming_meeting)).content.decode()
+        assert (
+            f'href="{_book_url(upcoming_meeting.book_club, upcoming_meeting.book)}?from=meetings#my-notes"' in content
+        )
 
-    def test_history_links_to_book_notes(self, client, other_user, other_membership, meeting):
-        """Each past meeting in Meeting History links to the notes on its book."""
+    def test_history_row_leads_to_meeting_notes(self, client, other_user, other_membership, meeting):
+        """Each past meeting in Meeting History opens the meeting page, which links to the book's notes."""
         client.force_login(other_user)
         club = meeting.book_club
         content = client.get(reverse("meeting_list", kwargs={"book_club_id": club.id})).content.decode()
-        assert f'href="{_book_url(club, meeting.book)}?from=meeting-history#my-notes"' in content
+        assert f'href="{_meeting_url(meeting)}?from=history"' in content
 
     def test_meeting_page_links_to_book_notes(self, client, other_user, other_membership, meeting):
         """The meeting page offers Add notes (no note yet) linking to the book's notes."""
@@ -323,6 +324,17 @@ class TestBookNoteLinks:
         content = client.get(_meeting_url(meeting)).content.decode()
         assert f'href="{_book_url(meeting.book_club, meeting.book)}?from=meetings#my-notes"' in content
         assert "Add notes" in content
+
+    def test_meeting_page_from_history_keeps_the_way_back(self, client, other_user, other_membership, meeting):
+        """A meeting opened from Meeting History sends its notes link there too, so Back returns to the list."""
+        client.force_login(other_user)
+        content = client.get(_meeting_url(meeting) + "?from=history").content.decode()
+        notes_url = f"{_book_url(meeting.book_club, meeting.book)}?from=meeting-history#my-notes"
+        assert f'href="{notes_url}"' in content
+
+        book_page = client.get(notes_url.split("#", maxsplit=1)[0]).content.decode()
+        assert reverse("meeting_list", kwargs={"book_club_id": meeting.book_club.id}) in book_page
+        assert "Meeting History" in book_page
 
     def test_meeting_page_says_edit_when_note_exists(self, client, other_user, other_membership, meeting):
         """With a note on the meeting's book, the meeting page shows it and offers Edit notes."""
@@ -357,12 +369,7 @@ class TestBookNoteLinks:
 
 
 class TestHasNotesMarker:
-    """Meeting cards and book lists show when you already have notes on a book, and only to you."""
-
-    @staticmethod
-    def _notes_link(content: str) -> str:
-        start = content.index('data-testid="meeting-notes-link"')
-        return content[start : content.index("</a>", start)]
+    """Meeting History and book lists show when you already have notes on a book, and only to you."""
 
     @staticmethod
     def _club_page(client, club) -> str:
@@ -375,30 +382,6 @@ class TestHasNotesMarker:
         assert BookNote.objects.book_ids_with_notes(book_club, other_user) == {book.id}
         assert BookNote.objects.book_ids_with_notes(book_club, user) == {second_book.id}
 
-    def test_upcoming_card_says_add_notes_without_a_note(self, client, other_user, other_membership, upcoming_meeting):
-        """With no note yet, the meeting card's button reads Add notes."""
-        client.force_login(other_user)
-        link = self._notes_link(self._club_page(client, upcoming_meeting.book_club))
-        assert "Add notes" in link
-        assert "fa-note-sticky" not in link
-
-    def test_upcoming_card_says_my_notes_with_a_note(self, client, other_user, other_membership, upcoming_meeting):
-        """With a note on the meeting's book, the button reads My notes with a note icon."""
-        BookNote.objects.save_for(upcoming_meeting.book_club, upcoming_meeting.book, other_user, MEMBER_NOTE)
-        client.force_login(other_user)
-        link = self._notes_link(self._club_page(client, upcoming_meeting.book_club))
-        assert "My notes" in link
-        assert "fa-note-sticky" in link
-
-    def test_history_card_marks_notes(self, client, other_user, other_membership, meeting):
-        """Meeting History shows My notes for a book with a note."""
-        BookNote.objects.save_for(meeting.book_club, meeting.book, other_user, MEMBER_NOTE)
-        client.force_login(other_user)
-        content = client.get(reverse("meeting_list", kwargs={"book_club_id": meeting.book_club.id})).content.decode()
-        link = self._notes_link(content)
-        assert "My notes" in link
-        assert "fa-note-sticky" in link
-
     def test_shelf_marks_noted_book(self, client, book_club, book, other_user, other_membership, user):
         """The All Books shelf shows a Your notes badge on a book you wrote notes on."""
         book_club.set_current_book(book, user)
@@ -410,14 +393,15 @@ class TestHasNotesMarker:
     def test_reading_history_marks_noted_book(
         self, client, book_club, book, second_book, other_user, other_membership, user
     ):
-        """The reading history list shows the badge on a finished book you wrote notes on."""
+        """The Books tab list shows the badge on a finished book you wrote notes on."""
         book_club.set_current_book(book, user)
         book_club.set_current_book(second_book, user)
         book_club.current_book_history.filter(book=book).update(closed_at=timezone.now())
         BookNote.objects.save_for(book_club, book, other_user, MEMBER_NOTE)
         client.force_login(other_user)
-        content = client.get(reverse("book_club_books_list", kwargs={"book_club_id": book_club.id})).content.decode()
-        assert 'data-testid="has-notes"' in content
+        content = client.get(reverse("book_club_detail", args=[book_club.id])).content.decode()
+        rows = content.split('class="pg-book-rows"', 1)[1].split("</ul>", 1)[0]
+        assert 'data-testid="has-notes"' in rows
 
     def test_no_marker_from_someone_elses_note(
         self, client, book_club, user, other_user, other_membership, upcoming_meeting
@@ -428,4 +412,3 @@ class TestHasNotesMarker:
         client.force_login(user)
         content = self._club_page(client, book_club)
         assert 'data-testid="has-notes"' not in content
-        assert "Add notes" in self._notes_link(content)

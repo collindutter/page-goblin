@@ -1,9 +1,8 @@
 {% extends "core/base_manage_profile.html" %}
-{% load install_tags static %}
+{% load static %}
 {% block head_title %}Notifications - Page Goblin{% endblock %}
 
 {% block content %}
-    {% ios_share_behind_more_menu as share_in_more_menu %}
     <div class="flex flex-col gap-6">
         <div class="flex flex-col gap-3">
             <h2 class="heading-section">Push Notifications</h2>
@@ -20,20 +19,9 @@
                 <p class="text-sm text-base-content/70">
                     Subscribe to receive push notifications in this browser. You'll need to allow notifications when prompted.
                 </p>
-                <div id="push-ios-notice" class="hidden mt-4 pg-alert pg-alert-warning">
-                    <i class="fa-solid fa-mobile-screen fa-lg"></i>
-                    <div>
-                        <p class="font-medium">Install App First</p>
-                        <p class="text-sm">
-                            On iOS, push notifications only work when the app is installed to your Home Screen.
-                            {% if share_in_more_menu %}
-                                Tap the three dots <i class="fa-solid fa-ellipsis"></i> next to the address bar, then Share, and select "Add to Home Screen".
-                            {% else %}
-                                Tap the Share button <i class="fa-solid fa-arrow-up-from-bracket"></i> and select "Add to Home Screen".
-                            {% endif %}
-                        </p>
-                    </div>
-                </div>
+                <p id="push-ios-notice" class="hidden mt-4 font-medium">
+                    Notifications work once Page Goblin is on your Home Screen.
+                </p>
                 <div id="push-not-supported" class="hidden mt-4 pg-alert pg-alert-error">
                     <i class="fa-solid fa-triangle-exclamation fa-lg"></i>
                     <span id="push-not-supported-text">Push notifications are not supported in this browser.</span>
@@ -42,7 +30,7 @@
                     <i id="push-status-icon" class="fa-lg"></i>
                     <span id="push-status-text"></span>
                 </div>
-                <div class="mt-4 pg-card-actions">
+                <div id="push-actions" class="mt-4 pg-card-actions">
                     <button id="push-btn" class="pg-btn pg-btn-primary" disabled>
                         <span id="push-spinner" class="hidden pg-loading pg-loading-spinner pg-loading-sm"></span>
                         <span id="push-btn-text">Checking...</span>
@@ -71,29 +59,18 @@
                 </div>
             </form>
         </div>
-        <div class="pg-alert pg-alert-info">
-            <i class="fa-solid fa-circle-info fa-lg"></i>
-            <div>
-                <p class="font-medium">How it works</p>
-                <ul class="mt-1 text-sm list-disc list-inside">
-                    <li>Click the button above to subscribe to notifications</li>
-                    <li>Allow notifications when your browser prompts you</li>
-                    <li>You'll receive alerts for new polls, meetings, and updates</li>
-                    <li>You can unsubscribe at any time by clicking the button again</li>
-                </ul>
-            </div>
-        </div>
     </div>
     <script>
     (function() {
         // Configuration from Django settings
         const VAPID_PUBLIC_KEY = '{{ vapid_public_key }}';
-        const SAVE_URL = '{% url "save_webpush_info" %}';
+        const SAVE_URL = '{% url "save_push_subscription" %}';
         const SERVICE_WORKER_URL = '{% url "serviceworker" %}';
         const CSRF_TOKEN = '{{ csrf_token }}';
 
         // DOM elements
         const btn = document.getElementById('push-btn');
+        const actions = document.getElementById('push-actions');
         const btnText = document.getElementById('push-btn-text');
         const spinner = document.getElementById('push-spinner');
         const iosNotice = document.getElementById('push-ios-notice');
@@ -105,6 +82,8 @@
 
         let swRegistration = null;
         let isSubscribed = false;
+        // When push can't work yet, the button becomes a next step instead of a dead control.
+        let nextStep = null;
 
         // Utility functions
         function urlB64ToUint8Array(base64String) {
@@ -169,13 +148,16 @@
             if (!('serviceWorker' in navigator)) {
                 notSupportedText.textContent = 'Service workers are not supported in this browser.';
                 notSupported.classList.remove('hidden');
+                actions.classList.add('hidden');
                 return;
             }
 
             // Check for iOS Safari (not installed)
             if (isIOSSafariBrowser() && !('PushManager' in window)) {
                 iosNotice.classList.remove('hidden');
-                btnText.textContent = 'Not Available';
+                nextStep = 'install';
+                btnText.textContent = 'Get notifications';
+                btn.disabled = false;
                 return;
             }
 
@@ -183,6 +165,7 @@
             if (!('PushManager' in window)) {
                 notSupportedText.textContent = 'Push notifications are not supported in this browser.';
                 notSupported.classList.remove('hidden');
+                actions.classList.add('hidden');
                 return;
             }
 
@@ -190,7 +173,10 @@
             if (Notification.permission === 'denied') {
                 notSupportedText.textContent = getNotificationBlockedMessage();
                 notSupported.classList.remove('hidden');
-                btnText.textContent = 'Blocked';
+                nextStep = 'recheck';
+                btnText.textContent = 'Check again';
+                btn.classList.replace('pg-btn-primary', 'pg-btn-outline');
+                btn.disabled = false;
                 return;
             }
 
@@ -312,6 +298,15 @@
 
         // Event listeners
         btn.addEventListener('click', function() {
+            if (nextStep === 'install') {
+                // Opens the Add to Home Screen steps (defined with the menu's Install App item).
+                if (typeof handlePWAInstall === 'function') handlePWAInstall();
+                return;
+            }
+            if (nextStep === 'recheck') {
+                window.location.reload();
+                return;
+            }
             if (isSubscribed) {
                 unsubscribe();
             } else {

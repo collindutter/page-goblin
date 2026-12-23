@@ -2,6 +2,10 @@
 
 {% block head_title %}Create a book poll - Page Goblin{% endblock %}
 
+{% block extra_head %}
+    {% include "core/_datetime_picker_assets.html" %}
+{% endblock extra_head %}
+
 {% block content %}
     <c-page-header back_url="{% url 'book_club_detail' book_club.id %}#books" back_text="{{ book_club.name }}" title="Create a Book Poll" subtitle="Set up a book poll to let members vote on the next book" />
     {# Duplicate Flow Information #}
@@ -28,40 +32,51 @@
     {% endif %}
     {# Eligibility Info #}
     {% if config.poll_suggestor_type == "admin_controlled" %}
-        <div class="pg-alert pg-alert-info">
-            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-            <span>Only admins and managers can add book options to this poll.</span>
-        </div>
+        <p id="suggester-note" class="text-sm text-muted">Only admins and managers can add book options to this poll.</p>
     {% else %}
-        <div class="pg-alert pg-alert-info">
-            <i class="fa-solid fa-circle-info fa-xl shrink-0"></i>
-            <div>
-                <span class="font-semibold">Suggester Eligibility</span>
-                {% if config.poll_suggestor_type == "one_per_member" %}
-                    <p class="text-sm">Each eligible member can suggest one book.</p>
-                {% elif config.poll_suggestor_type == "pick_x" %}
-                    <p class="text-sm">You'll select members to suggest books after creating the poll.</p>
-                {% endif %}
-                <p class="mt-1 text-sm font-medium">Eligibility criteria:</p>
-                <ul class="text-sm list-disc list-inside">
-                    {% if book_club.is_rotation_enabled %}<li>Currently in rotation</li>{% endif %}
-                    {% if config.restrict_suggesting_bad_standing %}<li>Not in bad standing</li>{% endif %}
-                    {% if config.suggestor_permission_type != "free" %}
-                        <li>{{ config.get_suggester_permission_description }}</li>
+        {% with rules=config.suggester_eligibility_rules %}
+            {% if eligible_members %}
+                {# Normal state, not a problem: who can suggest, as plain muted lines #}
+                <div id="suggester-note" class="flex flex-col gap-1 text-sm text-muted">
+                    <p>
+                        {% if config.poll_suggestor_type == "one_per_member" %}
+                            Each eligible member can suggest one book.
+                        {% elif config.poll_suggestor_type == "pick_x" %}
+                            You'll select members to suggest books after creating the poll.
+                        {% endif %}
+                    </p>
+                    {% if rules %}
+                        <div>
+                            <p>Members must meet all of these to be eligible:</p>
+                            <ul class="list-disc list-inside">
+                                {% for rule in rules %}<li>{{ rule }}</li>{% endfor %}
+                            </ul>
+                        </div>
                     {% endif %}
-                    {% if not book_club.is_rotation_enabled and not config.restrict_suggesting_bad_standing and config.suggestor_permission_type == "free" %}
-                        <li>All members are eligible</li>
-                    {% endif %}
-                </ul>
-                <p class="mt-2 text-sm">
-                    <span class="font-medium">{{ eligible_members|length }} eligible member{{ eligible_members|length|pluralize }}:</span>
-                    {% for member in eligible_members %}
-                        <c-user-link :user="member" from_page="books" :club_id="book_club.id" />
-                        {% if not forloop.last %},{% endif %}
-                    {% endfor %}
-                </p>
-            </div>
-        </div>
+                    <p>
+                        {{ eligible_members|length }} eligible member{{ eligible_members|length|pluralize }}:
+                        {% for member in eligible_members %}
+                            <c-user-link :user="member" from_page="books" :club_id="book_club.id" />
+                            {% if not forloop.last %},{% endif %}
+                        {% endfor %}
+                    </p>
+                </div>
+            {% else %}
+                {# A real problem: nobody can suggest a book yet #}
+                <div id="suggester-note" class="pg-alert pg-alert-warning">
+                    <i class="fa-solid fa-triangle-exclamation fa-xl shrink-0"></i>
+                    <div>
+                        <span class="font-semibold">No members can suggest books yet</span>
+                        {% if rules %}
+                            <p class="text-sm">Members must meet all of these to be eligible:</p>
+                            <ul class="text-sm list-disc list-inside">
+                                {% for rule in rules %}<li>{{ rule }}</li>{% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        {% endwith %}
     {% endif %}
     <form method="post" id="poll-form" class="pg-task-form">
         {% csrf_token %}

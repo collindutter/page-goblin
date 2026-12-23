@@ -83,4 +83,26 @@
   .pg-rating input.pg-mask-star-2:is(:checked, :has(~ input:checked)) { background-color: var(--pg-secondary); }
   .pg-rating:hover input.pg-mask-star-2:is(:hover, :has(~ input:hover)) { background-color: var(--pg-accent); }
   .pg-rating input.pg-mask-star-2:disabled { cursor: not-allowed; opacity: .55; }
+
+  /* A member's own rating words: one button per word, backed by a shared radio name. */
+  .pg-word-rating { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .pg-word-rating-option { position: relative; display: inline-flex; cursor: pointer; }
+  .pg-word-rating-option input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .pg-word-rating-option span {
+    display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem;
+    border: 1px solid var(--pg-line); border-radius: var(--radius-field); font-weight: 600;
+  }
+  .pg-word-rating-option:hover span { border-color: var(--pg-accent); }
+  .pg-word-rating-option input:checked + span { border-color: var(--pg-secondary); background: var(--pg-secondary); color: var(--pg-on-secondary); }
+  .pg-word-rating-option input:focus-visible + span { outline: 2px solid var(--pg-focus); outline-offset: 2px; }
+
+  .pg-word-list { display: flex; flex-direction: column; gap: .35rem; }
+  .pg-word-list-end { display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .6; }
+  .pg-word-list-rows { display: flex; flex-direction: column; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+  .pg-word-list-row { display: flex; align-items: center; gap: .25rem; }
+  .pg-word-list-row .pg-input { flex: 1 1 auto; min-width: 0; font-size: 1rem; }
+  .pg-word-list-actions { display: flex; flex: none; }
+  .pg-word-list-actions[hidden], .pg-word-list-footer[hidden] { display: none; }
+  .pg-word-list-actions .pg-btn:disabled { opacity: .3; }
+  .pg-word-list-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .25rem; }
 }

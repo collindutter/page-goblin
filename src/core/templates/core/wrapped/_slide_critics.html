@@ -1,19 +1,26 @@
+{% load wrapped_tags %}
 <section class="pg-wrapped-slide pg-wrapped-theme-ink" data-class="{'is-active': $slide == {{ index }}}" aria-roledescription="slide" aria-label="{{ number }} of {{ slides|length }}">
     <div class="pg-wrapped-slide-inner">
+        <div class="pg-wr-col">
         <p class="pg-wr-kicker pg-wr-reveal">Who's the toughest critic?</p>
         {% if wrapped.harshest_critic %}
-            <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 1">{% if wrapped.harshest_critic.is_viewer %}It's you.{% else %}It's {{ wrapped.harshest_critic.user.username }}.{% endif %}</h2>
+            <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 1">{% if wrapped.harshest_critic.is_viewer %}It's you.{% else %}It's {{ wrapped.harshest_critic.user|wr_name:wrapped }}.{% endif %}</h2>
+        {% elif wrapped.biggest_fan %}
+            <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 1">Nobody, really.</h2>
         {% else %}
             <h2 class="pg-wr-headline pg-wr-reveal" style="--d: 1">Nobody. You're a remarkably agreeable bunch.</h2>
         {% endif %}
         {% if wrapped.biggest_fan %}
-            <p class="pg-wr-body pg-wr-reveal" style="--d: 2">And the biggest fan? {% if wrapped.biggest_fan.is_viewer %}<strong>You</strong>, the club's hype goblin.{% else %}<strong>{{ wrapped.biggest_fan.user.username }}</strong>, who liked just about everything.{% endif %}</p>
+            <p class="pg-wr-body pg-wr-reveal" style="--d: 2">{% if wrapped.harshest_critic %}And{% else %}But{% endif %} the biggest fan? {% if wrapped.biggest_fan.is_viewer %}<strong>You</strong>, the club's hype goblin.{% else %}<strong>{{ wrapped.biggest_fan.user|wr_name:wrapped }}</strong>, who liked just about everything.{% endif %}</p>
         {% endif %}
-        <p class="pg-wr-body pg-wr-reveal" style="--d: 3">How each of you rated compared with everyone else on the same books, in points on the {{ wrapped.rating_max }}-point scale.</p>
-        <ul class="pg-wr-critics" aria-label="Each member's average gap from the group">
+        <p class="pg-wr-body pg-wr-critics-note pg-wr-reveal" style="--d: 3">How each of you rated compared with everyone else on the same books, in points on the {{ wrapped.rating_max }}-point scale.</p>
+        </div>
+        <div class="pg-wr-col">
+        <ul class="pg-wr-critics{% if wrapped.critics_crowded %} is-crowded{% endif %}" style="--n: {{ wrapped.critics|length }}"
+            {% if wrapped.critics_crowded %}data-init="if (el.scrollHeight <= el.clientHeight + 1) return; el.classList.add('is-scrolling'); const you = el.querySelector('.is-you'); if (you) el.scrollTop = you.offsetTop - (el.clientHeight - you.offsetHeight) / 2; el.classList.toggle('at-top', el.scrollTop < 2); el.classList.toggle('at-end', el.scrollTop + el.clientHeight > el.scrollHeight - 2)" data-on:scroll__passive="el.classList.toggle('at-top', el.scrollTop < 2); el.classList.toggle('at-end', el.scrollTop + el.clientHeight > el.scrollHeight - 2)"{% endif %} aria-label="Each member's average gap from the group">
             {% for critic in wrapped.critics %}
                 <li class="pg-wr-critic{% if critic.is_viewer %} is-you{% endif %}" style="--i: {{ forloop.counter0 }}; --w: {{ critic.bar_percent }}%">
-                    <span class="pg-wr-critic-name">{% if critic.is_viewer %}You{% else %}{{ critic.user.username }}{% endif %}</span>
+                    <span class="pg-wr-critic-name">{% if critic.is_viewer %}You{% else %}{{ critic.user|wr_name:wrapped }}{% endif %}</span>
                     <span class="pg-wr-critic-track" aria-hidden="true">
                         <span class="pg-wr-critic-bar {% if critic.offset < 0 %}is-harsh{% else %}is-kind{% endif %}"></span>
                     </span>
@@ -23,5 +30,6 @@
             {% endfor %}
         </ul>
         <div class="pg-wr-critic-legend pg-wr-reveal" style="--d: 9" aria-hidden="true"><span>Harsher</span><span>Kinder</span></div>
+        </div>
     </div>
 </section>

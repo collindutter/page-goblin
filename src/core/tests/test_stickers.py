@@ -7,15 +7,17 @@ from unittest import mock
 
 import pytest
 from actstream.models import Action
+from django.contrib.messages import get_messages
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Book, BookClubCurrentBookHistory, BookClubRating, UserSticker
+from core.models import Book, BookClub, BookClubCurrentBookHistory, BookClubRating, UserSticker
 from core.notifications import NotificationType
 from core.notifications.messages import get_message
 from core.stickers import FIRST_RATING, STICKERS, streak_slug
+from core.views.home import _sticker_shelf
 
 FIVE_STAR = BookClubRating.RatingScale.FIVE_STAR
 
@@ -410,6 +412,13 @@ class TestBackfill:
         call_command("award_stickers", "--backfill", stdout=StringIO())
         assert UserSticker.objects.get(sticker=FIRST_RATING).user == other_user
 
+    def test_seed_awards_stickers(self, db):
+        """`mise run seed` leaves members with stickers, as the backfill does on prod."""
+        call_command("seed_data", "--no-superuser", stdout=StringIO())
+
+        assert UserSticker.objects.filter(sticker=FIRST_RATING).exists()
+        assert not BookClubRating.objects.filter(rating__isnull=False, rated_at__isnull=True).exists()
+
     def test_requires_flag(self, db):
         """Without --backfill the command does nothing."""
         with pytest.raises(CommandError):
@@ -467,6 +476,109 @@ class TestStickerShelf:
         client.force_login(user)
         content = client.get(reverse("public_profile", args=[user.username])).content.decode()
         assert "No stickers yet" in content
+
+    def test_repeats_share_one_tile_with_a_count(self, client, book_club, user, make_club_books, no_push):
+        """Three First to Rate stickers show as one tile marked x3, with when the latest was earned."""
+        for book in make_club_books(3):
+            _rate(book_club, book, user)
+        client.force_login(user)
+        content = client.get(reverse("public_profile", args=[user.username])).content.decode()
+
+        assert content.count(f">{STICKERS[FIRST_RATING].name}<") == 1
+        assert "\u00d73</span>" in content
+        assert "earned 3 times" in content
+        assert "Latest " in content
+        assert "Club Book 1" not in content  # one tile can't name three books
+        assert book_club.name in content  # all three are from this club
+
+    def test_shelf_groups_newest_kind_first(self, book_club, user, make_club_books, no_push):
+        """Each kind of sticker is one entry, newest kind first, counting every award."""
+        books = make_club_books(5)
+        for book in books:
+            _rate(book_club, book, user)
+        UserSticker.objects.filter(sticker=streak_slug(5)).update(awarded_at=timezone.now() + timedelta(days=1))
+
+        shelf = _sticker_shelf(user, None)
+
+        assert [(item["definition"].slug, item["count"]) for item in shelf] == [(streak_slug(5), 1), (FIRST_RATING, 5)]
+
+    def test_grouped_tile_names_no_club_across_clubs(self, book_club, user, other_user, make_club_books, no_push):
+        """A kind earned in two clubs names neither club on its one tile."""
+        (book,) = make_club_books(1)
+        _rate(book_club, book, user)
+        second_club = BookClub.objects.create_with_admin(name="Second club", admin_user=user)
+        BookClubCurrentBookHistory.objects.create(book_club=second_club, book=book, set_by_user=user)
+        _rate(second_club, book, user)
+
+        (tile,) = _sticker_shelf(user, None)
+
+        assert tile["count"] == 2
+        assert tile["book_club_name"] is None
+        assert tile["book_title"] is None
+
+    def test_grouped_tile_hides_club_from_outsiders(self, book_club, user, make_club_books, no_push):
+        """Grouping doesn't reveal a club to someone who can't see it."""
+        for book in make_club_books(2):
+            _rate(book_club, book, user)
+
+        (tile,) = _sticker_shelf(user, set())
+
+        assert (tile["count"], tile["book_club_name"]) == (2, None)
+
+
+class TestEarnToast:
+    """Members are told on the page when a rating earns them a sticker."""
+
+    def test_rating_that_earns_a_sticker_says_so(self, client, book_club, user, membership, no_push):
+        """Being first to rate the current book shows a toast for the sticker."""
+        book = Book.objects.create(title="Fresh Book", author="Author")
+        book_club.set_current_book(book, user)
+        client.force_login(user)
+
+        response = client.post(
+            reverse("rate_book", kwargs={"book_club_id": book_club.id, "book_id": book.id}),
+            {"rating": "4", "scale": "five_star"},
+        )
+
+        messages = [str(message) for message in get_messages(response.wsgi_request)]
+        assert f"You earned the {STICKERS[FIRST_RATING].name} sticker!" in messages
+
+    def test_rating_that_earns_nothing_says_nothing_about_stickers(
+        self, client, book_club, user, other_user, other_membership, no_push
+    ):
+        """The second rater gets no sticker toast."""
+        book = Book.objects.create(title="Fresh Book", author="Author")
+        book_club.set_current_book(book, user)
+        _rate(book_club, book, user)
+        client.force_login(other_user)
+
+        response = client.post(
+            reverse("rate_book", kwargs={"book_club_id": book_club.id, "book_id": book.id}),
+            {"rating": "4", "scale": "five_star"},
+        )
+
+        messages = [str(message) for message in get_messages(response.wsgi_request)]
+        assert not any("sticker" in message for message in messages)
+        assert any("Rated" in message for message in messages)
+
+
+class TestStickerAdmin:
+    """Stickers have a Django admin page."""
+
+    def test_list_and_change_pages_load(self, client, admin_user, book_club, user, make_club_books, no_push):
+        """The admin list shows stickers, and a sticker opens with its dedupe key read only."""
+        (book,) = make_club_books(1)
+        _rate(book_club, book, user)
+        sticker = UserSticker.objects.get()
+        client.force_login(admin_user)
+
+        listing = client.get(reverse("admin:core_usersticker_changelist"))
+        change = client.get(reverse("admin:core_usersticker_change", args=[sticker.pk]))
+
+        assert listing.status_code == HTTPStatus.OK
+        assert user.username in listing.content.decode()
+        assert change.status_code == HTTPStatus.OK
+        assert 'name="dedupe_key"' not in change.content.decode()
 
 
 @pytest.mark.smoke

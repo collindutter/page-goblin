@@ -8,6 +8,7 @@ from django import forms
 from django.template.loader import render_to_string
 from django.urls import reverse
 
+from core.models import BookClubRating
 from core.widgets import ProgressSliderWidget, StarRatingWidget
 
 
@@ -88,11 +89,10 @@ def test_club_tabs_preserve_names_and_panels(client, user, book_club, book):
         "Books",
         "Meetings",
         "Members",
-        "Admin",
     ]
     assert all(tab.get("type") == "radio" and tab.get("name") == "book_club_tabs" for tab in tabs)
     assert all(tab.get("data-bind") == "activeTab" for tab in tabs)
-    assert [tab.get("value") for tab in tabs] == ["overview", "books", "meetings", "members", "admin"]
+    assert [tab.get("value") for tab in tabs] == ["overview", "books", "meetings", "members"]
     books_html = response.content.decode().split('aria-label="Overview"', 1)[1].split('aria-label="Books"', 1)[0]
     assert book.title in books_html
     assert any(
@@ -195,12 +195,9 @@ def test_settings_indicators_use_html_safe_signal_casing(client, user, book_club
     response = client.get(reverse("book_club_config", args=[book_club.id]))
     assert response.status_code == HTTPStatus.OK
     elements = Elements(response.content.decode())
-    metadata = next(form for form in elements.select("form") if form.get("id") == "metadata-form")
-    picture = next(form for form in elements.select("form") if form.get("id") == "picture-form")
-    assert "data-indicator:saving-metadata" in metadata
-    assert "data-indicator:saving-picture" in picture
-    assert "savingMetadata" in str(metadata.get("data-signals"))
-    assert "savingPicture" in str(picture.get("data-signals"))
+    general = next(form for form in elements.select("form") if form.get("id") == "general-form")
+    assert "data-indicator:saving-general" in general
+    assert "savingGeneral" in str(general.get("data-signals"))
 
 
 def test_poll_option_embed_keeps_toast_patch_outside_native_list(book_club, user, poll, poll_option):
@@ -224,14 +221,16 @@ def test_login_offers_signup_with_invitation_destination(client, db):
     assert "Create an account" in response.content.decode()
 
 
-def test_dashboard_and_club_restore_headings_without_slogans(client, user, book_club):
+def test_dashboard_and_club_restore_headings_without_slogans(client, user, book_club, book):
     """Rendered dashboard and club panels use original headings, not decorative copy."""
+    # The global ranking card shows once someone has rated a book
+    BookClubRating.objects.create(book_club=book_club, book=book, rated_by_user=user, rating=4)
     client.force_login(user)
     dashboard = client.get(reverse("index")).content.decode()
     club = client.get(reverse("book_club_detail", args=[book_club.id])).content.decode()
     for heading in ["Your Book Clubs", "Global Personal Ranking"]:
         assert heading in dashboard
-    for heading in ["Action Items", "Personal Ranking", "Club Statistics", "Current Book", "Active Book Polls"]:
+    for heading in ["Action Items", "Current Book", "Active Book Polls"]:
         assert heading in club
     for html in [dashboard, club]:
         for slogan in ["Your reading room", "Settle in.", "Your shelves", "The reading room", "On your agenda"]:

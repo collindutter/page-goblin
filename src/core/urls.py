@@ -29,6 +29,8 @@ from core.views.book_clubs import (
     book_club_members_view,
     book_club_stats_view,
     book_club_wrapped_redirect_view,
+    book_club_wrapped_share_view,
+    book_club_wrapped_shares_view,
     book_club_wrapped_view,
     book_detail_view,
     book_note_view,
@@ -75,11 +77,13 @@ from core.views.home import (
     pet_goblin_view,
     profile_view,
     public_profile_view,
+    rating_scale_settings_view,
     user_ratings_view,
 )
 from core.views.meetings import (
     meeting_create_view,
     meeting_detail_view,
+    meeting_edit_view,
     meeting_ics_download_view,
     meeting_list_view,
     meeting_place_rating_view,
@@ -112,6 +116,7 @@ from core.views.polls import (
     poll_vote_edit_view,
     poll_vote_view,
 )
+from core.views.whats_new import whats_new_view
 
 urlpatterns = [
     path("", index_view, name="index"),
@@ -121,6 +126,7 @@ urlpatterns = [
     path("dashboard/reset-order/", dashboard_reset_order_view, name="dashboard_reset_order"),
     path("accounts/profile/", profile_view, name="account_profile"),
     path("accounts/notifications/", notification_settings_view, name="account_notifications"),
+    path("accounts/rating-scale/", rating_scale_settings_view, name="account_rating_scale"),
     path("accounts/mcp-clients/", connected_mcp_clients_view, name="account_mcp_clients"),
     path("accounts/mcp-clients/<str:client_id>/", revoke_mcp_client_view, name="account_revoke_mcp_client"),
     path("my-ratings/", user_ratings_view, name="user_ratings"),
@@ -128,6 +134,7 @@ urlpatterns = [
     path("activities/", global_activity_list_view, name="global_activity_list"),
     path("u/<str:username>/", public_profile_view, name="public_profile"),
     path("feedback/", feedback_view, name="feedback"),
+    path("whats-new/", whats_new_view, name="whats_new"),
     path("book-clubs/create/", book_club_create_view, name="book_club_create"),
     path("book-clubs/join/", join_book_club_view, name="book_club_join"),
     path("book-clubs/join/<str:shortcode>/", join_book_club_link_view, name="book_club_join_link"),
@@ -135,6 +142,16 @@ urlpatterns = [
     path("book-clubs/<uuid:book_club_id>/stats/", book_club_stats_view, name="book_club_stats"),
     path("book-clubs/<uuid:book_club_id>/wrapped/", book_club_wrapped_redirect_view, name="book_club_wrapped_current"),
     path("book-clubs/<uuid:book_club_id>/wrapped/<int:year>/", book_club_wrapped_view, name="book_club_wrapped"),
+    path(
+        "book-clubs/<uuid:book_club_id>/wrapped/<int:year>/share/<slug:kind>.png",
+        book_club_wrapped_share_view,
+        name="book_club_wrapped_share",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/wrapped/<int:year>/shares/",
+        book_club_wrapped_shares_view,
+        name="book_club_wrapped_shares",
+    ),
     path("book-clubs/<uuid:book_club_id>/activities/", activity_list_view, name="activity_list"),
     path("book-clubs/<uuid:book_club_id>/members/", book_club_members_view, name="book_club_members"),
     path("book-clubs/<uuid:book_club_id>/books/", book_club_books_list_view, name="book_club_books_list"),
@@ -295,6 +312,11 @@ urlpatterns = [
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/",
         meeting_detail_view,
         name="meeting_detail",
+    ),
+    path(
+        "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/edit/",
+        meeting_edit_view,
+        name="meeting_edit",
     ),
     path(
         "book-clubs/<uuid:book_club_id>/meetings/<uuid:meeting_id>/place-rating/",

@@ -1,0 +1,42 @@
+/* Wrapped: the kingmaker slide. A gold crown drops in over the winner's name, then one
+   square per poll pops in, the kingmaker's wins wearing crowns. */
+
+@layer components {
+  .pg-wr-king-crown {
+    flex-shrink: 0;
+    font-size: clamp(2.6rem, 11svh, 5.5rem);
+    line-height: 1;
+    color: #f6c453;
+    filter: drop-shadow(0 0 18px rgb(246 196 83 / .45));
+    transform: rotate(-8deg);
+  }
+
+  .pg-wr-king-polls { display: grid; gap: .5rem; justify-items: center; width: 100%; }
+  /* Up to eight squares fit one row on any phone; more wrap */
+  .pg-wr-king-strip { --s: min(clamp(1.75rem, 5.5svh, 2.5rem), calc((100cqi - 7 * .4rem) / 8)); display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+  .pg-wr-king-strip.is-crowded { --s: min(clamp(1.4rem, 4.2svh, 1.9rem), calc((100cqi - 11 * .3rem) / 12)); gap: .3rem; }
+  .pg-wr-king-poll { display: grid; place-items: center; width: var(--s); height: var(--s); border: 2px solid rgb(255 245 208 / .28); border-radius: .45rem; font-size: calc(var(--s) * .5); }
+  .pg-wr-king-poll.is-won { border-color: #f6c453; background: #f6c453; color: var(--pg-logo-black); box-shadow: 0 0 12px rgb(246 196 83 / .35); }
+  .pg-wr-king-polls + .pg-wr-facts { margin-top: clamp(0rem, 1svh, .5rem); }
+  /* Centered lines with the icon in front, like a caption (the slide is centered) */
+  .pg-wr-king-facts li { padding-left: 0; }
+  .pg-wr-king-facts i { position: static; width: auto; margin-right: .35rem; }
+
+  /* Phones held sideways: the details column reads left to right like the other slides */
+  @media (orientation: landscape) and (max-height: 540px) {
+    .pg-wr-king-crown { font-size: clamp(2.4rem, 18svh, 4.5rem); }
+    .pg-wr-king-polls { justify-items: start; }
+    .pg-wr-king-strip { justify-content: flex-start; }
+  }
+
+  /* Motion: the crown drops in and settles; the squares pop in one by one */
+  .pg-wrapped-live .pg-wrapped-slide:not(.is-active) .pg-wr-king-crown { opacity: 0; transform: translateY(-3rem) rotate(-30deg) scale(.6); }
+  .pg-wrapped-live .pg-wrapped-slide:not(.is-active) .pg-wr-king-poll { opacity: 0; transform: scale(.3); }
+  .pg-wrapped-live .pg-wrapped-slide.is-active .pg-wr-king-crown { transition: opacity .3s ease, transform .75s cubic-bezier(.34, 1.9, .64, 1); transition-delay: calc(var(--d, 0) * 80ms + 60ms); }
+  .pg-wrapped-live .pg-wrapped-slide.is-active .pg-wr-king-poll { transition: opacity .25s ease, transform .45s cubic-bezier(.34, 1.8, .64, 1); transition-delay: calc(var(--i) * 70ms + 600ms); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pg-wrapped-live .pg-wrapped-slide:not(.is-active) .pg-wr-king-crown,
+    .pg-wrapped-live .pg-wrapped-slide:not(.is-active) .pg-wr-king-poll { transform: none; }
+  }
+}

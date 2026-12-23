@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import random
 import secrets
+import unicodedata
 import urllib.parse
 import uuid
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Self
 from uuid import UUID
@@ -17,33 +21,43 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from actstream import action
 from actstream.models import Action
 from calendar_link import CalendarEvent, CalendarGenerator
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import BooleanField, Case, Count, Exists, F, OuterRef, Q, Value, When
-from django.db.models.functions import Coalesce, Lower
+from django.db.models.functions import Coalesce, Floor, Lower
+from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
 from django.utils import timezone
 
+from core.club_settings_management import ClubSettingsManagementMixin
 from core.management_actions import ManagementActionManager
 from core.meeting_management import MeetingManagementMixin
 from core.notifications import NotificationType, notify_book_club, notify_user
 from core.notifications.models import SentReminderRecord
 from core.poll_management import PollManagementMixin
 from core.recommendation_management import RecommendationManagementMixin
+from core.services.club_activity import recent_member_activity
 from core.services.rcv import RCVBordaPoints, RCVResult, RCVRoundResult, RCVVoteTransfer
-from core.services.wrapped import ClubWrapped, build_club_wrapped
+from core.services.wrapped import ClubWrapped, build_club_wrapped, year_window
 from core.stickers import FIRST_RATING, STICKER_CHOICES, STREAK_TIERS, StickerDefinition, get_sticker, streak_slug
 from core.utils import render_markdown
+from core.whats_new import Release, releases_since, version_key
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Mapping
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
 
+    from django.db.backends.base.base import BaseDatabaseWrapper
+    from django.db.models.sql.compiler import SQLCompiler
     from django.http import HttpRequest
     from django.utils.safestring import SafeString
 
+logger = logging.getLogger(__name__)
+
 # Maximum number of recent activities to display
-MAX_RECENT_ACTIVITIES = 5
+# Recent Activity on a club's Overview is a short preview; See all has the full feed
+MAX_RECENT_ACTIVITIES = 3
 
 # Longest note a member can add when suggesting a book for a poll
 SUGGESTION_NOTE_MAX_LENGTH = 280
@@ -99,6 +113,11 @@ def feedback_screenshot_upload_path(instance: UserFeedback, filename: str) -> st
     return f"feedback-screenshots/{instance.user_id}/{unique_filename}"
 
 
+def current_app_version() -> str:
+    """Return the running app version; new users start caught up on release notes."""
+    return settings.APP_VERSION
+
+
 class TimestampedModel(models.Model):
     """Abstract base model with timestamp fields."""
 
@@ -150,10 +169,107 @@ class User(AbstractUser):
         default=True,
         help_text="Send a push notification when the user earns a sticker",
     )
+
+    # What's new page
+    last_used_version = models.CharField(
+        max_length=32,
+        blank=True,
+        default="",
+        help_text="The app version this user was on the last time they used the site",
+    )
+    whats_new_seen_version = models.CharField(
+        max_length=32,
+        default=current_app_version,
+        help_text="The newest version whose release notes this user has seen or dismissed",
+    )
+
+    def unseen_releases(self) -> list[Release]:
+        """Releases with notes this user hasn't caught up on yet, newest first."""
+        return releases_since(self.whats_new_seen_version or settings.APP_VERSION)
+
+    def mark_whats_new_seen(self) -> None:
+        """Record that the user has caught up on release notes up to the running version."""
+        if version_key(self.whats_new_seen_version) >= version_key(settings.APP_VERSION):
+            return
+        self.whats_new_seen_version = settings.APP_VERSION
+        self.save(update_fields=["whats_new_seen_version"])
+
+    def record_version_used(self) -> None:
+        """Remember which version of the app the user is on now."""
+        if self.last_used_version == settings.APP_VERSION:
+            return
+        self.last_used_version = settings.APP_VERSION
+        self.save(update_fields=["last_used_version"])
+
     notify_meeting_rsvp = models.BooleanField(
         default=True,
         help_text="Send a push notification when someone RSVPs to a meeting the user leads",
     )
+    notify_rate_place = models.BooleanField(
+        default=True,
+        help_text="Send a push notification the morning after a meeting asking the user to rate its place",
+    )
+
+    class RatingScalePreference(models.TextChoices):
+        """Which scale a member rates books on."""
+
+        CLUB = "club", "Use each club's scale"
+        FIVE_STAR = "five_star", "5 stars"
+        TEN_POINT = "ten_point", "10 points"
+        CUSTOM = "custom", "My own words"
+
+    rating_scale_preference = models.CharField(
+        max_length=20,
+        choices=RatingScalePreference.choices,
+        default=RatingScalePreference.CLUB,
+        db_default=RatingScalePreference.CLUB,
+        help_text="The scale this member rates books on. Clubs convert every rating to their own scale.",
+    )
+
+    def get_rating_scale_for(
+        self,
+        book_club: BookClub,
+        existing_rating: BookClubRating | None = None,
+    ) -> RatingScaleSpec:
+        """Return the scale this member rates on in a club.
+
+        A member who picked a personal scale always rates on it; with their own words, that is the
+        newest version of those words. A member who follows the club rates on the club's scale, except
+        that passing their existing 5-star or 10-point rating keeps the form on that rating's scale,
+        so the current book card still shows a rating made before the club changed its scale.
+
+        Args:
+            book_club: The club the rating is for.
+            existing_rating: The member's rating for the book, when the form should keep its scale.
+
+        Returns:
+            The scale to show the rating form in and to save the rating on.
+        """
+        preference = self.rating_scale_preference
+        if preference == self.RatingScalePreference.FIVE_STAR:
+            return RatingScaleSpec(BookClubRating.RatingScale.FIVE_STAR)
+        if preference == self.RatingScalePreference.TEN_POINT:
+            return RatingScaleSpec(BookClubRating.RatingScale.TEN_POINT)
+        if preference == self.RatingScalePreference.CUSTOM:
+            version = CustomRatingScaleVersion.objects.current_for(self)
+            if version is not None:
+                return RatingScaleSpec(BookClubRating.RatingScale.CUSTOM, version)
+        if (
+            existing_rating is not None
+            and existing_rating.rating is not None
+            and existing_rating.rating_scale != BookClubRating.RatingScale.CUSTOM
+        ):
+            return RatingScaleSpec(existing_rating.rating_scale)
+        return RatingScaleSpec.for_club(book_club)
+
+    @property
+    def display_name(self) -> str:
+        """What to call this member on the site: their real name if they set one, else their username."""
+        return self.get_full_name().strip() or self.username
+
+    def has_rated_a_book(self) -> bool:
+        """Whether this member has rated any book in any club, so one-time rating tips can stop."""
+        return BookClubRating.objects.filter(rated_by_user=self, rating__isnull=False).exists()
 
     def get_profile_picture_url(self) -> str | None:
         """Get the URL for the user's profile picture.
@@ -206,8 +322,6 @@ class BookClubQuerySet(models.QuerySet):
 
     def with_members(self) -> Self:
         """Eagerly load all members with optimized prefetch."""
-        from core.models import BookClubMembership  # noqa: PLC0415
-
         return self.prefetch_related(
             models.Prefetch(
                 "memberships",
@@ -629,8 +743,39 @@ class BookClub(TimestampedModel):
             "club": club.name,
             "current_book": {"id": str(book.pk), "title": book.title, "author": book.author} if book else None,
             "can_manage": bool(membership and (membership.is_admin or membership.is_manager)),
+            "can_change_settings": bool(membership and membership.is_admin),
             "bylaws": club.bylaws,
+            "settings": BookClubConfiguration.objects.settings_for_agent(club),
         }
+
+    def rename(self, new_name: str, renamed_by: User) -> bool:
+        """Rename the club and log it in the activity feed. Returns False when the name is unchanged."""
+        old_name = self.name
+        if new_name == old_name:
+            return False
+        self.name = new_name
+        self.save()
+        action.send(renamed_by, verb=f'renamed book club "{new_name}" from "{old_name}"', action_object=self)
+        return True
+
+    def set_bylaws(self, new_bylaws: str, changed_by: User) -> bool:
+        """Save the club's bylaws and log it so members can see when the rules change.
+
+        Returns False when the bylaws are unchanged.
+        """
+        old_bylaws = self.bylaws
+        if new_bylaws == old_bylaws:
+            return False
+        self.bylaws = new_bylaws
+        self.save(update_fields=["bylaws", "updated_at"])
+        if not new_bylaws:
+            verb = "removed the club bylaws"
+        elif not old_bylaws:
+            verb = "added club bylaws"
+        else:
+            verb = "updated the club bylaws"
+        action.send(changed_by, verb=verb, action_object=self)
+        return True
 
     def get_members_data(self) -> list[dict]:
         """Get formatted member data for display.
@@ -1031,7 +1176,8 @@ class BookClub(TimestampedModel):
                 - closed_at: datetime when the book stopped being current (most recent)
                 - set_at: datetime when the book became current (most recent period)
                 - ratings: List of dicts with 'user', 'rating' (None if not rated),
-                  'rating_display' and 'is_historical' keys
+                  'rating_display' (on the club's scale), 'own_rating_display' (as the member
+                  entered it) and 'is_historical' keys
                 - average_rating: Average of all ratings normalized to current scale (None if no ratings)
                 - max_rating_value: Maximum rating value based on current club scale (5 or 10)
         """
@@ -1072,7 +1218,8 @@ class BookClub(TimestampedModel):
                 {
                     "user": rating.rated_by_user,
                     "rating": rating.rating,
-                    "rating_display": rating.rating_display,
+                    "rating_display": rating.display_on_scale(current_scale),
+                    "own_rating_display": rating.rating_display,
                     "is_historical": rating.is_historical,
                 }
                 for rating in book_ratings
@@ -1189,7 +1336,7 @@ class BookClub(TimestampedModel):
         Returns:
             Dictionary containing all template context variables
         """
-        from core.forms import CurrentBookProgressForm, get_rating_form_class  # noqa: PLC0415
+        from core.forms import CurrentBookProgressForm, fit_rating_form_to, get_rating_form_class  # noqa: PLC0415
 
         book_club_with_config = BookClub.objects.with_configuration().with_current_book().get(id=self.id)
         members_data = self.get_members_data()
@@ -1301,21 +1448,21 @@ class BookClub(TimestampedModel):
                 rating__isnull=False,
             ).count()
 
-        # Initialize forms for rating based on user's existing rating scale, or club config if no rating
+        # Initialize the rating form on the member's scale: their personal scale if they picked one,
+        # else the scale of their existing rating (preserves its original context), else the club's.
         rating_scale_type = config.rating_scale_type if config else BookClubConfiguration.RatingScaleType.FIVE_STAR
-        # Use the scale from when the user rated (preserves their original context)
-        if user_rating:
-            user_rating_scale_type = (
-                BookClubConfiguration.RatingScaleType.TEN_POINT
-                if user_rating.rating_scale == BookClubRating.RatingScale.TEN_POINT
-                else BookClubConfiguration.RatingScaleType.FIVE_STAR
-            )
-        else:
-            user_rating_scale_type = rating_scale_type
-        form_class = get_rating_form_class(user_rating_scale_type)
-        initial_rating = user_rating.rating if user_rating else None
+        user_rating_scale = request.user.get_rating_scale_for(book_club_with_config, user_rating)  # type: ignore[union-attr]
+        user_rating_scale_type = user_rating_scale.kind
+        form_class = get_rating_form_class(user_rating_scale)
+        # Prefill only a rating made on this same scale; a rating on another scale or older words is
+        # shown as a note on the card instead of a wrong pick in the form.
+        user_rating_on_other_scale = user_rating is not None and not user_rating_scale.matches(user_rating)
+        initial_rating = user_rating.rating if user_rating and not user_rating_on_other_scale else None
+        if initial_rating is not None and user_rating_scale.is_custom:
+            initial_rating = int(initial_rating)
         # The card saves on tap and has its own Clear, so leave the browser's required check off.
         rate_form = form_class(initial={"rating": initial_rating}, use_required_attribute=False)
+        fit_rating_form_to(rate_form, request.user)  # type: ignore[arg-type]
         progress_form = CurrentBookProgressForm(initial={"progress": user_progress})
 
         # Get reading history with ratings
@@ -1329,17 +1476,15 @@ class BookClub(TimestampedModel):
         can_manage_polls = membership.is_admin or membership.is_manager
         can_manage_meetings = membership.is_admin or membership.is_manager
         can_set_current_book = membership.is_admin or membership.is_manager
+        # The header's Settings button: plain members get the rules card on Overview instead
+        can_open_club_settings = membership.is_admin or membership.is_manager
 
         # Get available books for override (from past polls) - for users who can set current book
         available_books = self.get_available_books_for_override() if can_set_current_book else []
 
         # Get recent activities for this book club
-        recent_activities = (
-            Action.objects.filter(action_object_object_id=str(self.id))
-            .select_related("actor_content_type", "target_content_type", "action_object_content_type")
-            .prefetch_related("actor", "target", "action_object")
-            .order_by("-timestamp")[:MAX_RECENT_ACTIVITIES]
-        )
+        # Only member moments, with repeats merged; the full log is on the activity page
+        recent_activities = recent_member_activity(self, MAX_RECENT_ACTIVITIES)
 
         # Get rotation data if enabled
         active_rotation = None
@@ -1424,6 +1569,8 @@ class BookClub(TimestampedModel):
             ).values_list("book_id", flat=True)
         )
         unranked_books_count = len(rated_book_ids - ranked_book_ids)
+        # The Overview's ranking and stats links stay hidden until someone in the club has rated a book
+        club_has_ratings = BookClubRating.objects.filter(book_club=self, rating__isnull=False).exists()
 
         return {
             "book_club": self,
@@ -1433,6 +1580,7 @@ class BookClub(TimestampedModel):
             "can_manage_meetings": can_manage_meetings,
             "can_set_current_book": can_set_current_book,
             "can_manage_club_settings": can_manage_club_settings,
+            "can_open_club_settings": can_open_club_settings,
             "members": members_data,
             "configuration": config,
             "active_poll": active_poll,
@@ -1443,6 +1591,8 @@ class BookClub(TimestampedModel):
             "current_book_meeting": current_book_meeting,
             "user_rating": user_rating,
             "user_rating_scale_type": user_rating_scale_type,
+            "user_rating_on_other_scale": user_rating_on_other_scale,
+            "user_rating_scale_token": user_rating_scale.token,
             "current_book_rating_count": current_book_rating_count,
             "rate_form": rate_form,
             "user_progress": user_progress,
@@ -1462,6 +1612,7 @@ class BookClub(TimestampedModel):
             "previous_book_meeting": previous_book_meeting,
             "open_proposals": open_proposals,
             "unranked_books_count": unranked_books_count,
+            "club_has_ratings": club_has_ratings,
             "book_pending_rating_closure": previous_book,
         }
 
@@ -1665,8 +1816,11 @@ class BookClub(TimestampedModel):
         return build_club_wrapped(self, year, viewer)
 
     def has_wrapped(self, year: int) -> bool:
-        """Return True when the club finished at least one book in ``year``."""
-        return self.current_book_history.filter(closed_at__isnull=False, closed_at__year=year).exists()
+        """Return True when the club finished at least one book in ``year`` (in the club's time zone)."""
+        start, end = year_window(self, year)
+        return self.current_book_history.filter(
+            closed_at__isnull=False, closed_at__gte=start, closed_at__lt=end
+        ).exists()
 
     def get_user_ranking_by_suggester(self, user: User) -> dict:
         """Build the viewer's personal ranking of completed books, grouped by suggester.
@@ -1941,8 +2095,10 @@ class BookClub(TimestampedModel):
                 return (True, "")
             return (
                 False,
-                f"You must have rated at least {required_books} of the {actual_books_count} "
-                f"most recent books to vote. You've rated {books_rated}.",
+                (
+                    f"You must have rated at least {required_books} of the {actual_books_count} "
+                    f"most recent books to vote. You've rated {books_rated}."
+                ),
             )
 
         # Must have rated current book AND X of Y most recent books
@@ -1993,8 +2149,10 @@ class BookClub(TimestampedModel):
 
             return (
                 False,
-                f"You must have rated '{self.current_book.title}' AND at least {required_books} of the "
-                f"{actual_books_count} most recent books to vote. You've rated {books_rated}.",
+                (
+                    f"You must have rated '{self.current_book.title}' AND at least {required_books} of the "
+                    f"{actual_books_count} most recent books to vote. You've rated {books_rated}."
+                ),
             )
 
         # Unknown permission type, allow voting by default
@@ -2098,8 +2256,10 @@ class BookClub(TimestampedModel):
                 return (True, "")
             return (
                 False,
-                f"You must have rated at least {required_books} of the {actual_books_count} "
-                f"most recent books to suggest. You've rated {books_rated}.",
+                (
+                    f"You must have rated at least {required_books} of the {actual_books_count} "
+                    f"most recent books to suggest. You've rated {books_rated}."
+                ),
             )
 
         # Must have rated current book AND X of Y most recent books
@@ -2148,8 +2308,10 @@ class BookClub(TimestampedModel):
 
             return (
                 False,
-                f"You must have rated '{self.current_book.title}' AND at least {required_books} of the "
-                f"{actual_books_count} most recent books to suggest. You've rated {books_rated}.",
+                (
+                    f"You must have rated '{self.current_book.title}' AND at least {required_books} of the "
+                    f"{actual_books_count} most recent books to suggest. You've rated {books_rated}."
+                ),
             )
 
         # Unknown permission type, allow suggesting by default
@@ -3088,6 +3250,10 @@ class MembershipStatusHistory(models.Model):
         return f"{self.membership.user.username}: {self.old_status} → {self.new_status}"
 
 
+class BookClubConfigurationManager(ClubSettingsManagementMixin, models.Manager["BookClubConfiguration"]):
+    """Manager for BookClubConfiguration."""
+
+
 class BookClubConfiguration(TimestampedModel):
     """Book club configuration settings."""
 
@@ -3209,6 +3375,8 @@ class BookClubConfiguration(TimestampedModel):
         ),
     )
 
+    objects = BookClubConfigurationManager()
+
     def __str__(self) -> str:
         """Return string representation."""
         return f"Config for {self.book_club.name}"
@@ -3287,6 +3455,74 @@ class BookClubConfiguration(TimestampedModel):
             rules.append(self.get_suggester_permission_description())
         return rules
 
+    @staticmethod
+    def _rated_x_of_y(x: int, y: int) -> str:
+        """Say "X of the last Y books" in plain words."""
+        return "the last book" if y == 1 else f"{x} of the last {y} books"
+
+    def _rating_requirement(self, permission_type: str, x: int | None, y: int | None, *, promise: bool) -> str | None:
+        """Say what a member must have rated, for the voting or suggesting rule, or None when nothing is needed.
+
+        Mirrors BookClub.can_user_vote / can_user_suggest: a rule missing its X or Y lets everyone through,
+        and a promise to finish the current book stands in for its rating only when voting.
+        """
+        current = "rate the current book (or promise to finish it)" if promise else "rate the current book"
+        if permission_type == self.VotingPermissionType.READ_LAST_BOOK:
+            return f"{current} first"
+        if x is None or y is None:
+            return None
+        if permission_type == self.VotingPermissionType.READ_X_OF_Y:
+            return f"you need ratings on {self._rated_x_of_y(x, y)}"
+        if permission_type == self.VotingPermissionType.CURRENT_AND_X_OF_Y:
+            return f"{current} and {self._rated_x_of_y(x, y)}, counting the current one"
+        return None
+
+    def member_rules(self) -> list[str]:
+        """List the club's rules that members need, in plain words, for the "How this club works" card.
+
+        Who can vote, who adds books to polls (and what it takes to suggest), rotation, bad standing
+        limits and the rating scale. Rules that are switched off are left out.
+
+        Returns:
+            One short sentence per rule, in the order the card shows them.
+        """
+        rules = []
+        voting = self._rating_requirement(
+            self.voting_permission_type, self.voting_permission_x, self.voting_permission_y, promise=True
+        )
+        rules.append(f"To vote in a book poll, {voting}." if voting else "Every member can vote in book polls.")
+
+        members_suggest = self.poll_suggestor_type != self.PollSuggesterType.ADMIN_CONTROLLED
+        if self.poll_suggestor_type == self.PollSuggesterType.ONE_PER_MEMBER:
+            rules.append("Each member can suggest one book for each poll.")
+        elif self.poll_suggestor_type == self.PollSuggesterType.PICK_X:
+            x = self.poll_suggestor_x
+            picked = f"{x} member{'s' if x != 1 else ''}" if x else "members"
+            rules.append(f"For each poll, admins pick {picked} to suggest books.")
+        else:
+            rules.append("Admins and managers add the books to each poll.")
+        if members_suggest:
+            suggesting = self._rating_requirement(
+                self.suggestor_permission_type, self.suggestor_permission_x, self.suggestor_permission_y, promise=False
+            )
+            if suggesting:
+                rules.append(f"To suggest a book, {suggesting}.")
+
+        if self.rotation_enabled:
+            rules.append("Members take turns: once your book is picked, you sit out until everyone has had a turn.")
+
+        no_voting = self.restrict_voting_bad_standing
+        no_suggesting = self.restrict_suggesting_bad_standing and members_suggest
+        if no_voting or no_suggesting:
+            limits = " or ".join(limit for limit, on in (("vote", no_voting), ("suggest books", no_suggesting)) if on)
+            rules.append(f"Members in bad standing can't {limits}.")
+
+        if self.rating_scale_type == self.RatingScaleType.TEN_POINT:
+            rules.append("Books are rated from 0 to 10.")
+        else:
+            rules.append("Books are rated from 0.5 to 5 stars.")
+        return rules
+
     def get_suggester_permission_description(self) -> str:
         """Get human-readable description of suggester permission settings.
 
@@ -3337,6 +3573,69 @@ class BookClubConfiguration(TimestampedModel):
             book=book,
             meeting_at__lt=timezone.now(),
         ).exists()
+
+    VOTING_POLLS_FIELDS: ClassVar[tuple[str, ...]] = (
+        "voting_permission_type",
+        "voting_permission_x",
+        "voting_permission_y",
+        "poll_suggestor_type",
+        "poll_suggestor_x",
+        "restrict_voting_bad_standing",
+        "restrict_suggesting_bad_standing",
+        "allow_suggestion_notes",
+        "suggestor_permission_type",
+        "suggestor_permission_x",
+        "suggestor_permission_y",
+    )
+    PREFERENCES_FIELDS: ClassVar[tuple[str, ...]] = (
+        "rotation_enabled",
+        "rating_scale_type",
+        "show_ratings_before_closed",
+    )
+
+    def settings_values(self) -> dict[str, object]:
+        """The voting, poll and preference settings as plain values, as the settings forms show them."""
+        return {name: getattr(self, name) for name in (*self.VOTING_POLLS_FIELDS, *self.PREFERENCES_FIELDS)}
+
+    def apply_voting_polls(self, cleaned_data: dict[str, Any]) -> None:
+        """Save voting and poll settings from a valid VotingPollsConfigForm.
+
+        X and Y only apply to the types that use them, so they're cleared for the others.
+        """
+        self.voting_permission_type = cleaned_data["voting_permission_type"]
+        self.voting_permission_x = cleaned_data.get("voting_permission_x")
+        self.voting_permission_y = cleaned_data.get("voting_permission_y")
+        self.poll_suggestor_type = cleaned_data["poll_suggestor_type"]
+        self.poll_suggestor_x = cleaned_data.get("poll_suggestor_x")
+        self.restrict_voting_bad_standing = cleaned_data.get("restrict_voting_bad_standing", False)
+        self.restrict_suggesting_bad_standing = cleaned_data.get("restrict_suggesting_bad_standing", False)
+        self.allow_suggestion_notes = cleaned_data.get("allow_suggestion_notes", False)
+        self.suggestor_permission_type = cleaned_data["suggestor_permission_type"]
+        self.suggestor_permission_x = cleaned_data.get("suggestor_permission_x")
+        self.suggestor_permission_y = cleaned_data.get("suggestor_permission_y")
+
+        x_of_y_voting = [self.VotingPermissionType.READ_X_OF_Y, self.VotingPermissionType.CURRENT_AND_X_OF_Y]
+        if self.voting_permission_type not in x_of_y_voting:
+            self.voting_permission_x = None
+            self.voting_permission_y = None
+        if self.poll_suggestor_type != self.PollSuggesterType.PICK_X:
+            self.poll_suggestor_x = None
+        x_of_y_suggesting = [self.SuggesterPermissionType.READ_X_OF_Y, self.SuggesterPermissionType.CURRENT_AND_X_OF_Y]
+        if self.suggestor_permission_type not in x_of_y_suggesting:
+            self.suggestor_permission_x = None
+            self.suggestor_permission_y = None
+        self.save()
+
+    def apply_preferences(self, cleaned_data: dict[str, Any], changed_by: User) -> None:
+        """Save rotation, rating scale and rating visibility from a valid PreferencesConfigForm."""
+        rotation_enabled = cleaned_data.get("rotation_enabled", False)
+        self.rating_scale_type = cleaned_data["rating_scale_type"]
+        self.show_ratings_before_closed = cleaned_data.get("show_ratings_before_closed", False)
+        if rotation_enabled and not self.rotation_enabled:
+            self.enable_rotation(enabled_by=changed_by)
+        elif not rotation_enabled and self.rotation_enabled:
+            self.disable_rotation(disabled_by=changed_by)
+        self.save()
 
     def enable_rotation(self, enabled_by: User) -> BookClubRotation:
         """Enable the rotation feature and create the initial rotation.
@@ -4404,6 +4703,7 @@ class BookClubPollManager(PollManagementMixin, models.Manager["BookClubPoll"]):
         voting_type: str,
         poll_closes_at: models.DateTimeField,
         books_data: list[dict[str, Any]],
+        *,
         poll_opens_at: datetime | None = None,
     ) -> BookClubPoll:
         """Create a poll with associated books and poll options.
@@ -4587,6 +4887,7 @@ class BookClubPollManager(PollManagementMixin, models.Manager["BookClubPoll"]):
         voting_type: str,
         poll_opens_at: timezone.datetime,
         poll_closes_at: timezone.datetime,
+        *,
         title: str = "",
     ) -> BookClubPoll:
         """Create a new poll and log the activity.
@@ -4752,6 +5053,7 @@ class BookClubPoll(TimestampedModel):
         voting_type: str,
         poll_opens_at: timezone.datetime,
         poll_closes_at: timezone.datetime,
+        *,
         title: str = "",
     ) -> Self:
         """Create a new poll and log the activity.
@@ -4808,19 +5110,31 @@ class BookClubPoll(TimestampedModel):
         votes = list(
             self.votes.filter(promise__isnull=False).select_related("user", "promise__book").order_by("created_at")
         )
-        rated = set(
-            BookClubRating.objects.filter(
+        # When each promise was kept: ratings from before rated_at existed fall back to created_at
+        ratings = {
+            (rating.rated_by_user_id, rating.book_id): rating
+            for rating in BookClubRating.objects.filter(
                 book_club=self.book_club,
                 rated_by_user__in=[vote.user for vote in votes],
                 book__in=[vote.promise.book for vote in votes if vote.promise],
                 rating__isnull=False,
-            ).values_list("rated_by_user_id", "book_id")
-        )
-        return [
-            PromisedVote(user=vote.user, book=vote.promise.book, kept=(vote.user.id, vote.promise.book.id) in rated)
-            for vote in votes
-            if vote.promise
-        ]
+            )
+        }
+        promised = []
+        for vote in votes:
+            if not vote.promise:
+                continue
+            rating = ratings.get((vote.user.id, vote.promise.book.id))
+            promised.append(
+                PromisedVote(
+                    user=vote.user,
+                    book=vote.promise.book,
+                    kept=rating is not None,
+                    rated_at=(rating.rated_at or rating.created_at) if rating else None,
+                    late=bool(rating and rating.is_historical),
+                )
+            )
+        return promised
 
     def get_user_vote(self, user: User) -> BookClubPollVote | None:
         """Get the user's vote for this poll.
@@ -4949,6 +5263,9 @@ class BookClubPoll(TimestampedModel):
         close time. The poll will be set to CLOSED status and can be finalized like any
         normally completed poll. Can only close ACTIVE polls that have at least one vote.
 
+        The closing time moves to now, so anything that asks when the poll closed (Wrapped, the poll
+        list, "closed on" lines) gets the real date rather than the one it was planned to close on.
+
         Args:
             closed_by_user: The user who is closing the poll early.
 
@@ -4964,7 +5281,8 @@ class BookClubPoll(TimestampedModel):
             raise ValueError(msg)
 
         self.status = self.Status.CLOSED
-        self.save(update_fields=["status"])
+        self.poll_closes_at = min(self.poll_closes_at, timezone.now())
+        self.save(update_fields=["status", "poll_closes_at"])
 
         # Notify all book club members that results are available
         context = {"poll": self, "book_club": self.book_club}
@@ -5863,6 +6181,19 @@ class Meeting(models.Model):
         """Return string representation."""
         return f"{self.book_club.name} - {self.book.title} on {self.meeting_at}"
 
+    def log_scheduled(self, scheduled_by: User) -> None:
+        """Add "<member> scheduled a meeting for <book>" to the club feed.
+
+        Args:
+            scheduled_by: The member who scheduled the meeting.
+        """
+        action.send(
+            scheduled_by,
+            verb="scheduled a meeting for",
+            target=self.book,
+            action_object=self.book_club,
+        )
+
     def generate_ics(self) -> str:
         """Generate ICS calendar file content for this meeting.
 
@@ -6276,6 +6607,7 @@ class MeetingProposalManager(models.Manager["MeetingProposal"]):
         created_by: User,
         title: str,
         selected_dates: list[str],
+        *,
         time_start: models.TimeField,
         time_end: models.TimeField,
         closes_at: models.DateTimeField,
@@ -6723,12 +7055,362 @@ class MeetingRSVP(TimestampedModel):
 class PromisedVote(NamedTuple):
     """A poll vote cast on a promise to finish the club's current book.
 
-    kept is True once the member has rated that book.
+    kept is True once the member has rated that book. rated_at is when they first rated it, and late is True
+    when that rating came after the club's rating window closed. A late rating still keeps the promise.
     """
 
     user: User
     book: Book
     kept: bool
+    rated_at: datetime | None = None
+    late: bool = False
+
+
+def format_rating_number(value: float) -> str:
+    """Format a rating number with at most one decimal, rounding halves up (3.75 -> "3.8", 4.0 -> "4")."""
+    rounded = Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return str(rounded.quantize(Decimal(1))) if rounded == rounded.to_integral_value() else str(rounded)
+
+
+# Cyrillic and Greek letters drawn the same as a Latin letter, by Unicode name, with that Latin letter.
+# Only clear look-alikes are listed. A word written wholly in Cyrillic or Greek still compares as
+# itself against other words in its alphabet, because each letter here maps to a different Latin one.
+_LOOK_ALIKES_BY_NAME = {
+    "CYRILLIC SMALL LETTER A": "a",
+    "CYRILLIC SMALL LETTER ES": "c",
+    "CYRILLIC SMALL LETTER KOMI DE": "d",
+    "CYRILLIC SMALL LETTER IE": "e",
+    "CYRILLIC SMALL LETTER SHHA": "h",
+    "CYRILLIC SMALL LETTER BYELORUSSIAN-UKRAINIAN I": "i",
+    "CYRILLIC SMALL LETTER JE": "j",
+    "CYRILLIC SMALL LETTER PALOCHKA": "l",
+    "CYRILLIC SMALL LETTER O": "o",
+    "CYRILLIC SMALL LETTER ER": "p",
+    "CYRILLIC SMALL LETTER QA": "q",
+    "CYRILLIC SMALL LETTER DZE": "s",
+    "CYRILLIC SMALL LETTER WE": "w",
+    "CYRILLIC SMALL LETTER HA": "x",
+    "CYRILLIC SMALL LETTER U": "y",
+    "CYRILLIC CAPITAL LETTER A": "A",
+    "CYRILLIC CAPITAL LETTER VE": "B",
+    "CYRILLIC CAPITAL LETTER ES": "C",
+    "CYRILLIC CAPITAL LETTER IE": "E",
+    "CYRILLIC CAPITAL LETTER EN": "H",
+    "CYRILLIC CAPITAL LETTER BYELORUSSIAN-UKRAINIAN I": "I",
+    "CYRILLIC LETTER PALOCHKA": "I",
+    "CYRILLIC CAPITAL LETTER JE": "J",
+    "CYRILLIC CAPITAL LETTER KA": "K",
+    "CYRILLIC CAPITAL LETTER EM": "M",
+    "CYRILLIC CAPITAL LETTER O": "O",
+    "CYRILLIC CAPITAL LETTER ER": "P",
+    "CYRILLIC CAPITAL LETTER QA": "Q",
+    "CYRILLIC CAPITAL LETTER DZE": "S",
+    "CYRILLIC CAPITAL LETTER TE": "T",
+    "CYRILLIC CAPITAL LETTER WE": "W",
+    "CYRILLIC CAPITAL LETTER HA": "X",
+    "CYRILLIC CAPITAL LETTER STRAIGHT U": "Y",
+    "GREEK SMALL LETTER ALPHA": "a",
+    "GREEK SMALL LETTER IOTA": "i",
+    "GREEK SMALL LETTER KAPPA": "k",
+    "GREEK SMALL LETTER NU": "v",
+    "GREEK SMALL LETTER OMICRON": "o",
+    "GREEK SMALL LETTER RHO": "p",
+    "GREEK SMALL LETTER UPSILON": "u",
+    "GREEK SMALL LETTER CHI": "x",
+    "GREEK CAPITAL LETTER ALPHA": "A",
+    "GREEK CAPITAL LETTER BETA": "B",
+    "GREEK CAPITAL LETTER EPSILON": "E",
+    "GREEK CAPITAL LETTER ZETA": "Z",
+    "GREEK CAPITAL LETTER ETA": "H",
+    "GREEK CAPITAL LETTER IOTA": "I",
+    "GREEK CAPITAL LETTER KAPPA": "K",
+    "GREEK CAPITAL LETTER MU": "M",
+    "GREEK CAPITAL LETTER NU": "N",
+    "GREEK CAPITAL LETTER OMICRON": "O",
+    "GREEK CAPITAL LETTER RHO": "P",
+    "GREEK CAPITAL LETTER TAU": "T",
+    "GREEK CAPITAL LETTER UPSILON": "Y",
+    "GREEK CAPITAL LETTER CHI": "X",
+}
+LOOK_ALIKE_LETTERS = str.maketrans({unicodedata.lookup(name): latin for name, latin in _LOOK_ALIKES_BY_NAME.items()})
+LOOK_ALIKE_WORDS_ERROR = (
+    "Two of your words look the same but use letters from different alphabets. Please retype one of them."
+)
+
+
+class JSONArrayLength(models.Func):
+    """The number of items in a JSON array column, for database checks on JSON lists.
+
+    SQLite's json_array_length gives 0 for anything that isn't an array; PostgreSQL's
+    jsonb_array_length refuses it, so either way a non-list can't pass a length check.
+    """
+
+    function = "json_array_length"
+
+    def __init__(self, expression: str) -> None:
+        """Count the items of the JSON array in the named field."""
+        super().__init__(expression, output_field=models.IntegerField())
+
+    def as_postgresql(
+        self, compiler: SQLCompiler, connection: BaseDatabaseWrapper, **extra_context: str
+    ) -> tuple[str, Sequence[object]]:
+        """Use PostgreSQL's jsonb version (JSONField is jsonb there)."""
+        return super().as_sql(compiler, connection, function="jsonb_array_length", **extra_context)
+
+
+class FieldGuardedQuerySet[ModelT: models.Model](models.QuerySet[ModelT]):
+    """A queryset whose bulk writes can't skip the model's checks on some fields.
+
+    update() and bulk_update() write straight to the database without calling clean(), so they refuse
+    the guarded fields. bulk_create() runs clean() on each object first. Change those fields with save().
+    """
+
+    guarded_fields: ClassVar[frozenset[str]] = frozenset()
+
+    def _refuse_guarded(self, fields: Iterable[str], method: str) -> None:
+        if guarded := sorted(self.guarded_fields.intersection(fields)):
+            msg = (
+                f"{self.model.__name__}.objects.{method}() can't change {', '.join(guarded)}: "
+                "it skips the model's checks. Save each object instead."
+            )
+            raise ValueError(msg)
+
+    def update(self, **kwargs: object) -> int:
+        """Update rows, refusing the guarded fields."""
+        self._refuse_guarded(kwargs, "update")
+        return super().update(**kwargs)
+
+    def bulk_update(self, objs: Iterable[ModelT], fields: Iterable[str], batch_size: int | None = None) -> int:
+        """Update rows from objects, refusing the guarded fields."""
+        fields = list(fields)
+        self._refuse_guarded(fields, "bulk_update")
+        return super().bulk_update(objs, fields, batch_size=batch_size)
+
+    def bulk_create(self, objs: Iterable[ModelT], *args: object, **kwargs: object) -> list[ModelT]:  # type: ignore[override]
+        """Create rows after running each object's clean(), which save() would have run."""
+        objs = list(objs)
+        for obj in objs:
+            obj.clean()
+        return super().bulk_create(objs, *args, **kwargs)  # type: ignore[arg-type]
+
+
+class CustomRatingScaleVersionQuerySet(FieldGuardedQuerySet["CustomRatingScaleVersion"]):
+    """Versions are never edited, so bulk writes can't change their words or owner."""
+
+    guarded_fields = frozenset({"words", "user", "user_id", "version"})
+
+
+class CustomRatingScaleVersionManager(models.Manager["CustomRatingScaleVersion"]):
+    """Custom manager for CustomRatingScaleVersion."""
+
+    def current_for(self, user: User) -> CustomRatingScaleVersion | None:
+        """Return the newest version of the user's own words, or None if they never made any."""
+        return self.filter(user=user).order_by("-version").first()
+
+    def save_words(self, user: User, words: list[str]) -> tuple[CustomRatingScaleVersion, bool]:
+        """Save the user's words as their current scale.
+
+        Versions are never edited: changed words make a new version, so ratings made on an older
+        version keep the meaning they had. Saving the same words as the current version adds nothing.
+
+        Args:
+            user: The member whose scale this is.
+            words: The words from worst to best.
+
+        Returns:
+            Tuple of (version, created).
+        """
+        with transaction.atomic():
+            # Lock the member's row first, so two saves at once wait in turn instead of both taking one number
+            User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
+            current = self.filter(user=user).order_by("-version").first()
+            if current is not None and current.words == words:
+                return current, False
+            number = current.version + 1 if current is not None else 1
+            return self.create(user=user, version=number, words=words), True
+
+
+class CustomRatingScaleVersion(models.Model):
+    """One saved version of a member's own rating words, worst first.
+
+    Word number k of n converts to k/n of any other scale: with bad, okay, good, great,
+    "good" is 3/4, so 3.75 of 5 stars or 7.5 of 10 points.
+    """
+
+    MIN_WORDS = 2
+    MAX_WORDS = 10
+    MAX_WORD_LENGTH = 30
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="custom_rating_scale_versions",
+    )
+    version = models.PositiveIntegerField(help_text="1 for the first words saved, then one more for each change")
+    words = models.JSONField(help_text="The words from worst to best")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = CustomRatingScaleVersionManager.from_queryset(CustomRatingScaleVersionQuerySet)()
+
+    class Meta:
+        """Meta options."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["user", "version"], name="unique_custom_rating_scale_version"),
+            # clean() checks the words on every save; this keeps a bulk write or a hand edit from storing
+            # a word list clubs can't read (MIN_WORDS to MAX_WORDS, kept in step by a test).
+            models.CheckConstraint(
+                condition=Q(
+                    GreaterThanOrEqual(JSONArrayLength("words"), 2),
+                    LessThanOrEqual(JSONArrayLength("words"), 10),
+                ),
+                name="custom_rating_scale_words_count",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return f"{self.user.username}'s words v{self.version}: {', '.join(self.words_best_first)}"
+
+    def save(self, *args: object, **kwargs: object) -> None:  # type: ignore[override]
+        """Check the words before every save, so no code path can store a scale that clubs can't read."""
+        self.clean()
+        super().save(*args, **kwargs)  # type: ignore[arg-type]
+
+    def clean(self) -> None:
+        """Check the words: 2 to 10 of them, each non-empty text up to 30 characters, no repeats (any case)."""
+        super().clean()
+        words = self.words
+        if not isinstance(words, list) or not all(isinstance(word, str) for word in words):
+            raise ValidationError({"words": "Words must be a list of text."})
+        if not self.MIN_WORDS <= len(words) <= self.MAX_WORDS:
+            raise ValidationError({"words": f"Use {self.MIN_WORDS} to {self.MAX_WORDS} words."})
+        if any(not word.strip() or len(word) > self.MAX_WORD_LENGTH for word in words):
+            raise ValidationError({"words": f"Each word must be 1 to {self.MAX_WORD_LENGTH} characters."})
+        if not all(self.is_visible(word) for word in words):
+            raise ValidationError({"words": "Each word needs at least one letter, number or symbol you can see."})
+        if len({self.comparable(word) for word in words}) != len(words):
+            raise ValidationError({"words": "Each word can only be used once."})
+        if self.has_look_alikes(words):
+            raise ValidationError({"words": LOOK_ALIKE_WORDS_ERROR})
+
+    @staticmethod
+    def tidy(word: str) -> str:
+        """Normalize a typed word: invisible and control characters removed, then NFKC, then trimmed.
+
+        Removing first and normalizing last means tidying twice gives the same word as tidying once.
+        """
+        # Line breaks stay, so the settings page can ask for one word per row instead of joining two words
+        kept = "".join(char for char in word if char in "\r\n" or unicodedata.category(char) not in {"Cf", "Cc"})
+        return unicodedata.normalize("NFKC", kept).strip()
+
+    @classmethod
+    def comparable(cls, word: str) -> str:
+        """The form two words are compared in to catch repeats: tidied, in any case."""
+        return cls.tidy(word).casefold()
+
+    @classmethod
+    def look_alike_key(cls, word: str) -> str:
+        """The form two words are compared in to catch ones that only look the same.
+
+        Cyrillic and Greek letters that are drawn like Latin ones count as those Latin letters, so
+        "good" typed with a Cyrillic o in it matches "good". Otherwise they would be two rating buttons
+        that look identical but mean different things.
+        """
+        return cls.tidy(word).translate(LOOK_ALIKE_LETTERS).casefold()
+
+    @classmethod
+    def has_look_alikes(cls, words: list[str]) -> bool:
+        """Whether two of the words look the same but are not the same word (in any case)."""
+        return len({cls.look_alike_key(word) for word in words}) != len({cls.comparable(word) for word in words})
+
+    @staticmethod
+    def is_visible(word: str) -> bool:
+        """Whether a word has a character you can see and no control characters (which databases can refuse)."""
+        if any(unicodedata.category(char) == "Cc" for char in word):
+            return False
+        return any(unicodedata.category(char)[0] in "LNPS" for char in word)
+
+    @property
+    def words_best_first(self) -> list[str]:
+        """The words in the order members see and enter them: best first.
+
+        Storage stays worst first, so word k of n (k counted from the worst) converts to k/n of a club's scale.
+        """
+        return list(reversed(self.words))
+
+    def conversions(self, max_value: int) -> list[tuple[str, str]]:
+        """Return each word with what it converts to on a club scale of max_value (e.g. ("good", "3.8"))."""
+        count = len(self.words)
+        return [(word, format_rating_number(step / count * max_value)) for step, word in enumerate(self.words, 1)]
+
+
+@dataclass(frozen=True)
+class RatingScaleSpec:
+    """The scale a rating is made on: 5 stars, 10 points, or one version of a member's own words."""
+
+    kind: str
+    custom_version: CustomRatingScaleVersion | None = None
+
+    @classmethod
+    def for_club(cls, book_club: BookClub) -> RatingScaleSpec:
+        """Return the club's own scale (5 stars unless the club picked 10 points)."""
+        config = book_club.get_configuration()
+        if config is not None and config.rating_scale_type == BookClubConfiguration.RatingScaleType.TEN_POINT:
+            return cls(BookClubRating.RatingScale.TEN_POINT)
+        return cls(BookClubRating.RatingScale.FIVE_STAR)
+
+    @property
+    def is_custom(self) -> bool:
+        """Whether this is a member's own words."""
+        return self.kind == BookClubRating.RatingScale.CUSTOM
+
+    @property
+    def words(self) -> list[str]:
+        """The words from worst to best, or an empty list for a number scale."""
+        return list(self.custom_version.words) if self.custom_version is not None else []
+
+    @property
+    def max_value(self) -> int:
+        """The top of the scale: 5, 10, or the number of words."""
+        if self.is_custom:
+            if self.custom_version is None:
+                msg = "A custom rating scale needs a version."
+                raise ValueError(msg)
+            return len(self.custom_version.words)
+        return 10 if self.kind == BookClubRating.RatingScale.TEN_POINT else 5
+
+    def format_value(self, value: float) -> str:
+        """Show a value made on this scale: the word for own words, else "4.5/5" or "7/10"."""
+        if self.is_custom:
+            # Never index with 0 or a negative number (Python would wrap around to the last word)
+            return self.words[int(value) - 1] if self.is_valid_value(value) else "?"
+        number = int(value) if value == int(value) else value
+        return f"{number}/{self.max_value}"
+
+    @property
+    def token(self) -> str:
+        """A short name for exactly this scale, sent with each rating so a stale page can't save on another scale.
+
+        "five_star" or "ten_point" for numbers, "custom:<version id>" for one version of a member's words.
+        """
+        if self.is_custom and self.custom_version is not None:
+            return f"{self.kind}:{self.custom_version.pk}"
+        return self.kind
+
+    def is_valid_value(self, value: float) -> bool:
+        """Whether a stored value can be read on this scale (for words: a whole word number from 1 to n)."""
+        if not self.is_custom:
+            return True
+        if self.custom_version is None or value != int(value):
+            return False
+        return 1 <= int(value) <= len(self.custom_version.words)
+
+    def matches(self, rating: BookClubRating) -> bool:
+        """Whether a rating was made on exactly this scale (and, for own words, this version)."""
+        version_id = self.custom_version.pk if self.custom_version is not None else None
+        return rating.rating_scale == self.kind and rating.custom_scale_version_id == version_id
 
 
 class SharedRead(NamedTuple):
@@ -6746,8 +7428,20 @@ class SharedRead(NamedTuple):
     other_rating_visible: bool
 
 
+class BookClubRatingQuerySet(FieldGuardedQuerySet["BookClubRating"]):
+    """Bulk writes can't change a rating's scale, its words or whose it is, which clean() checks together."""
+
+    guarded_fields = frozenset(
+        {"rating_scale", "custom_scale_version", "custom_scale_version_id", "rated_by_user", "rated_by_user_id"}
+    )
+
+
 class BookClubRatingManager(models.Manager["BookClubRating"]):
     """Custom manager for BookClubRating."""
+
+    def get_queryset(self) -> models.QuerySet[BookClubRating]:
+        """Load each rating's own-words version with it, since converting a rating needs its word count."""
+        return super().get_queryset().select_related("custom_scale_version")
 
     def read_together(self, viewer: User, other: User) -> list[SharedRead]:
         """List books both users rated in clubs they both belong to, newest first.
@@ -6821,22 +7515,37 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
         rating_scale: str,
         *,
         is_historical: bool = False,
+        custom_scale_version: CustomRatingScaleVersion | None = None,
     ) -> tuple[BookClubRating, bool, bool]:
         """Create or update a rating for a book.
+
+        The value is saved exactly as entered, with the scale (and, for a member's own words, the
+        version of those words) it was made on. Clubs convert it when they show it.
 
         Args:
             book: The book to rate.
             book_club: The book club context.
             user: The user providing the rating.
-            rating_value: The rating value.
-            rating_scale: The rating scale used (five_star or ten_point).
+            rating_value: The rating value (for own words, the word's number from 1, worst first).
+            rating_scale: The rating scale used (five_star, ten_point or custom).
             is_historical: Whether the rating was added after the book's rating window closed.
+            custom_scale_version: The version of the member's own words, for a custom rating.
 
         Returns:
             Tuple of (rating, created, changed) where:
             - created is True if a new rating was created
             - changed is True if the rating value was modified (False if unchanged)
         """
+        is_custom = rating_scale == BookClubRating.RatingScale.CUSTOM
+        spec = RatingScaleSpec(rating_scale, custom_scale_version if is_custom else None)
+        if is_custom:
+            count = spec.max_value  # raises when the version is missing
+            if custom_scale_version is not None and custom_scale_version.user_id != user.pk:
+                msg = "A rating can only use the rater's own words."
+                raise ValidationError({"custom_scale_version": msg})
+            if rating_value != int(rating_value) or not 1 <= int(rating_value) <= count:
+                msg = f"Rating must be one of the {count} words."
+                raise ValidationError({"rating": msg})
         existing = self.filter(book_club=book_club, book=book, rated_by_user=user).first()
 
         if existing:
@@ -6845,12 +7554,13 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             same_rating = existing.rating is not None and round(float(existing.rating), 1) == round(
                 float(rating_value), 1
             )
-            if same_rating and existing.rating_scale == rating_scale and existing.is_historical == is_historical:
+            if same_rating and spec.matches(existing) and existing.is_historical == is_historical:
                 return (existing, False, False)
 
             newly_rated = existing.rating is None
             existing.rating = rating_value
             existing.rating_scale = rating_scale
+            existing.custom_scale_version = spec.custom_version
             existing.is_historical = is_historical
             if newly_rated:
                 # created_at can't stand in for this: a progress-only update creates the row first.
@@ -6874,6 +7584,7 @@ class BookClubRatingManager(models.Manager["BookClubRating"]):
             rated_by_user=user,
             rating=rating_value,
             rating_scale=rating_scale,
+            custom_scale_version=spec.custom_version,
             is_historical=is_historical,
             rated_at=timezone.now(),
         )
@@ -6941,6 +7652,7 @@ class BookClubRating(models.Model):
 
         FIVE_STAR = "five_star", "5-Star Scale"
         TEN_POINT = "ten_point", "10-Point Scale"
+        CUSTOM = "custom", "Own Words"
 
     # Rating range constants
     FIVE_STAR_MIN = 0.5
@@ -6973,6 +7685,14 @@ class BookClubRating(models.Model):
         default=RatingScale.FIVE_STAR,
         help_text="The scale used for this rating",
     )
+    custom_scale_version = models.ForeignKey(
+        CustomRatingScaleVersion,
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="ratings",
+        help_text="For a rating in the member's own words, the version of those words it was made on",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     rated_at = models.DateTimeField(
         null=True,
@@ -6993,40 +7713,78 @@ class BookClubRating(models.Model):
         help_text="True if the rating was added after the book's rating window closed",
     )
 
-    objects = BookClubRatingManager()
+    objects = BookClubRatingManager.from_queryset(BookClubRatingQuerySet)()
 
     class Meta:
         """Meta options."""
 
         unique_together: ClassVar = [["book_club", "book", "rated_by_user"]]
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=(Q(rating_scale="custom") & Q(custom_scale_version__isnull=False))
+                | (~Q(rating_scale="custom") & Q(custom_scale_version__isnull=True)),
+                name="rating_custom_scale_has_version",
+            ),
+            # A rating in a member's own words is a word number: a whole number from 1 to at most
+            # CustomRatingScaleVersion.MAX_WORDS. clean() also checks it against the version's own count,
+            # which a database check can't see.
+            models.CheckConstraint(
+                condition=~Q(rating_scale="custom")
+                | Q(rating__isnull=True)
+                | Q(rating__gte=1, rating__lte=10, rating=Floor("rating")),
+                name="rating_custom_scale_word_number",
+            ),
+        ]
 
     def __str__(self) -> str:
         """Return string representation."""
         if self.rating is None:
             return f"{self.rated_by_user.username} didn't read"
-        max_val = 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
-        return f"{self.rated_by_user.username}'s rating: {self.rating}/{max_val}"
+        return f"{self.rated_by_user.username}'s rating: {self.rating_display}"
+
+    @property
+    def scale(self) -> RatingScaleSpec:
+        """The scale this rating was made on."""
+        return RatingScaleSpec(self.rating_scale, self.custom_scale_version)
 
     @property
     def rating_display(self) -> str:
-        """Return formatted rating with scale (e.g., '4.5/5' or '8.2/10')."""
+        """Return the rating as the member entered it (e.g. '4.5/5', '8.2/10' or 'good')."""
         if self.rating is None:
             return "Didn't read"
-        max_val = 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
-        # Remove .0 for whole numbers
-        rating_value = int(self.rating) if self.rating == int(self.rating) else self.rating
-        return f"{rating_value}/{max_val}"
+        return self.scale.format_value(self.rating)
 
     @property
     def max_rating(self) -> int:
-        """Return the maximum rating value based on scale."""
-        return 5 if self.rating_scale == self.RatingScale.FIVE_STAR else 10
+        """Return the maximum rating value based on scale (5, 10 or the number of words)."""
+        return self.scale.max_value
+
+    def is_on_scale(self, target_scale: str) -> bool:
+        """Whether this rating was made on the given club scale ("five_star" or "ten_point")."""
+        return self.rating_scale == target_scale
+
+    def display_on_scale(self, target_scale: str) -> str:
+        """Return the rating as a club on target_scale shows it.
+
+        A rating made on the club's scale shows as entered. Any other rating shows converted,
+        rounded to one decimal for display only (e.g. 'good' of four words -> '3.8/5').
+        """
+        if self.rating is None:
+            return "Didn't read"
+        if self.is_on_scale(target_scale):
+            return self.rating_display
+        normalized = self.normalize_rating(target_scale)
+        if normalized is None:
+            return "?"
+        target_max = 10 if target_scale == self.RatingScale.TEN_POINT else 5
+        return f"{format_rating_number(normalized)}/{target_max}"
 
     def normalize_rating(self, target_scale: str) -> float | None:
         """Normalize this rating to the target scale.
 
         Converts the rating to an equivalent value on the target scale.
-        For example, a 4/5 (five_star) becomes 8/10 (ten_point).
+        For example, a 4/5 (five_star) becomes 8/10 (ten_point), and word 3 of a member's
+        four words becomes 3.75/5. The result is exact; only display rounds it.
 
         Args:
             target_scale: The target scale ("five_star" or "ten_point").
@@ -7036,6 +7794,10 @@ class BookClubRating(models.Model):
             The normalized rating value, or None if the original rating is None.
         """
         if self.rating is None:
+            return None
+        if not self.scale.is_valid_value(self.rating):
+            # A word number outside its words can't be converted; leave it out rather than guess
+            logger.warning("Rating %s has word number %s outside its words; left out of averages", self.pk, self.rating)
             return None
 
         source_max = self.max_rating
@@ -7053,6 +7815,16 @@ class BookClubRating(models.Model):
                 decimal_places = len(rating_str.split(".")[1])
                 if decimal_places > 1:
                     msg = "Rating must have at most one decimal place."
+                    raise ValidationError({"rating": msg})
+
+            if self.rating_scale == self.RatingScale.CUSTOM:
+                if self.custom_scale_version is None:
+                    raise ValidationError({"custom_scale_version": "A rating in your own words needs its words."})
+                if self.custom_scale_version.user_id != self.rated_by_user_id:
+                    raise ValidationError({"custom_scale_version": "A rating can only use the rater's own words."})
+                count = len(self.custom_scale_version.words)
+                if self.rating != int(self.rating) or not 1 <= self.rating <= count:
+                    msg = f"Rating must be one of the {count} words."
                     raise ValidationError({"rating": msg})
 
             # Validate range based on scale
@@ -8299,6 +9071,10 @@ class UserStickerManager(models.Manager["UserSticker"]):
         - ``streak_{n}:{club}:{user}``: earned once per tier per club, never re-earned.
     """
 
+    def earned_since(self, user: User, book_club: BookClub, since: datetime) -> models.QuerySet[UserSticker]:
+        """Stickers the member earned in the club at or after ``since``, oldest first (to tell them on the page)."""
+        return self.filter(user=user, book_club=book_club, awarded_at__gte=since).order_by("awarded_at", "pk")
+
     def award_for_rating(
         self,
         rating: BookClubRating,
@@ -8546,7 +9322,13 @@ class ManagementAction(models.Model):
     book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE)
     request_key = models.CharField(max_length=512)
     kind = models.CharField(
-        max_length=14, choices=[("poll", "Poll"), ("meeting", "Meeting"), ("recommendation", "Recommendation")]
+        max_length=14,
+        choices=[
+            ("poll", "Poll"),
+            ("meeting", "Meeting"),
+            ("recommendation", "Recommendation"),
+            ("settings", "Club settings"),
+        ],
     )
     payload = models.JSONField()
     result = models.JSONField(default=dict)
@@ -8594,6 +9376,75 @@ class MCPSpentRefreshToken(models.Model):
     def __str__(self) -> str:
         """Describe the record without displaying even the credential digest."""
         return f"Spent refresh token for grant {self.grant_id}"
+
+
+class WrappedViewManager(models.Manager["WrappedView"]):
+    """Record who has opened each club's Wrapped (#799)."""
+
+    def record_view(self, book_club: BookClub, user: User, year: int) -> None:
+        """Count one opening of a club's Wrapped for this member.
+
+        One UPDATE on every opening after the first, so the recap page stays cheap.
+        """
+        now = timezone.now()
+        updated = self.filter(book_club=book_club, user=user, year=year).update(
+            view_count=F("view_count") + 1, last_viewed_at=now
+        )
+        if not updated:
+            self._create_or_bump(book_club, user, year, now=now, view_count=1)
+
+    def record_share(self, book_club: BookClub, user: User, year: int) -> None:
+        """Count one tap on a Wrapped Share button for this member."""
+        now = timezone.now()
+        updated = self.filter(book_club=book_club, user=user, year=year).update(
+            share_count=F("share_count") + 1, last_shared_at=now
+        )
+        if not updated:
+            # Sharing means the recap was open, even if that view wasn't recorded.
+            self._create_or_bump(book_club, user, year, now=now, view_count=1, share_count=1, last_shared_at=now)
+
+    def _create_or_bump(
+        self, book_club: BookClub, user: User, year: int, *, now: datetime, **fields: int | datetime
+    ) -> None:
+        """Make the member's first record, or bump it if a parallel request made it first."""
+        try:
+            with transaction.atomic():
+                self.create(
+                    book_club=book_club, user=user, year=year, first_viewed_at=now, last_viewed_at=now, **fields
+                )
+        except IntegrityError:
+            bump: dict[str, object] = {"last_viewed_at": now}
+            if fields.get("share_count"):
+                bump |= {"share_count": F("share_count") + 1, "last_shared_at": now}
+            else:
+                bump["view_count"] = F("view_count") + 1
+            self.filter(book_club=book_club, user=user, year=year).update(**bump)
+
+
+class WrappedView(models.Model):
+    """One member's openings of one club's Wrapped for one year (#799)."""
+
+    book_club = models.ForeignKey(BookClub, on_delete=models.CASCADE, related_name="wrapped_views")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="wrapped_views")
+    year = models.PositiveSmallIntegerField()
+    first_viewed_at = models.DateTimeField(default=timezone.now)
+    last_viewed_at = models.DateTimeField(default=timezone.now)
+    view_count = models.PositiveIntegerField(default=0)
+    share_count = models.PositiveIntegerField(default=0, help_text="Taps on a Share button in the recap")
+    last_shared_at = models.DateTimeField(null=True, blank=True)
+
+    objects = WrappedViewManager()
+
+    class Meta:
+        """One row per member, club and year."""
+
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["book_club", "user", "year"], name="wrapped_view_unique"),
+        ]
+
+    def __str__(self) -> str:
+        """Say who opened which club's Wrapped."""
+        return f"{self.user} - {self.book_club} {self.year} Wrapped"
 
 
 # Import notification models so Django can discover them

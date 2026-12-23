@@ -221,3 +221,19 @@ def rotation(db, book_club, user, book_club_config):
 def async_client():
     """Async client for testing async views (SSE streams)."""
     return AsyncClient()
+
+
+# ============================================================================
+# Wrapped
+# ============================================================================
+
+# Wrapped tests build their club's year in 2026 and open it during that year's season,
+# whatever today's date really is.
+WRAPPED_TEST_TODAY = timezone.datetime(2026, 12, 20).date()
+
+
+@pytest.fixture(autouse=True)
+def _wrapped_season(request, monkeypatch) -> None:
+    """Pin Wrapped's "today" to December 20, 2026 in the Wrapped test modules."""
+    if request.module.__name__.rsplit(".", 1)[-1].startswith("test_wrapped"):
+        monkeypatch.setattr("core.services.wrapped.wrapped_today", lambda _book_club=None: WRAPPED_TEST_TODAY)

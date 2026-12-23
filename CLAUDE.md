@@ -31,6 +31,18 @@ All development commands use mise as the task runner:
 - `mise run bump:patch|minor|major` - Bump the version and commit. Pushing that commit to
   `main` releases to production; no tag push needed. See `docs/releasing.md`
 
+## What's New Notes
+
+Members see release notes on the What's new page (`/whats-new/`), read from
+`src/core/whats_new.md`. **Only a PR with a big change members will care about adds one line
+under `## Unreleased`** in that file, in a `### Group` (Meetings, Voting, Books, Clubs...): a new
+feature, or a screen that works or looks clearly different. Small fixes, polish, wording tweaks,
+edge cases and support for more languages get no line, and neither do CI, refactors, migration
+fixes, admin-only screens or anything behind a feature flag that's still off. When unsure, leave
+it out. Write it like a text to a friend: short, plain, no ticket numbers. A release lists only
+its few biggest changes (about 3 to 5), so trim Unreleased to those before bumping.
+`mise run bump:*` stamps Unreleased with the new version and date.
+
 ## Architecture Patterns
 
 ### Django Models and Managers
@@ -205,7 +217,7 @@ This component displays a count badge, capped at "5+", on a shared surface.
 **Always use FontAwesome icons instead of inline SVGs.**
 
 - **Documentation**: https://fontawesome.com/icons
-- FontAwesome Free is loaded via CDN in `base.html`
+- FontAwesome Free 6.5.1 is served from our own static files (`src/static/vendor/`), linked in `base.html`
 - Use the `<i>` element with FontAwesome classes
 
 **Sizing:** Use FontAwesome's native sizing classes instead of Tailwind width/height:
@@ -361,6 +373,7 @@ Operational docs live in `docs/`:
 | `prod-database-access.md` | **Cannot reach prod Postgres / prod SSH times out.** Access chain, SSH tunnel for TablePlus, why 5432 stays closed |
 | `incidents/` | **Historical write-ups, one file per incident.** Read `incidents/README.md` for the index. History, not triage - start from a runbook above when something is broken now |
 | `datastar-stale-form-state.md` | **A form field still shows or still submits a value the user already cleared.** Datastar patches the DOM instead of reloading, so file inputs keep their selection and silently re-upload on a later save. Includes the audit of every file input in the project |
+| `ci.md` | **Pushing to a PR or opening many PRs.** What a push costs in Actions minutes and the habits that keep it low (push once when green, drafts skip CI, don't rebase every branch after each merge) |
 | `ui-principles.md` | **Adding or changing any UI.** The rules that keep pages uncluttered, plus a PR checklist |
 | `database_model.md` | Data model overview |
 | `load-testing.md` | Load testing setup |
@@ -427,3 +440,9 @@ Two traps it documents, because they will eat a test run in a fresh worktree:
 
 - ALWAYS check with me before adding a noqa to suppress a linting error
 - Never manually write database migrations.
+- Never bulk-write rating scale fields. A rating's `rating_scale`, `custom_scale_version` and
+  `rated_by_user`, and a `CustomRatingScaleVersion`'s `words` and owner, are checked together in
+  `clean()`, which `update()`, `bulk_update()` and `bulk_create()` skip. Their querysets refuse
+  those fields in `update()`/`bulk_update()` and run `clean()` in `bulk_create()`; change them with
+  `save()` or `BookClubRating.objects.create_or_update_rating()`. Database checks back this up where
+  a database can (word counts, word numbers), but no database check can see whose words a rating uses.

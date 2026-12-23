@@ -12,6 +12,7 @@ from mcp.server.auth.middleware.auth_context import auth_context_var
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
 from mcp.server.auth.provider import AccessToken
 
+from core.club_settings_commands import ClubSettingsCommand
 from core.mcp_server import create_server
 from core.meeting_commands import MeetingCommand
 from core.models import (
@@ -94,6 +95,7 @@ async def test_discovery_exposes_direct_domain_tools(authenticated_server, clien
         "manage_poll",
         "manage_meeting",
         "manage_recommendation",
+        "manage_club_settings",
     }
     for tool in tools.values():
         assert not (
@@ -103,6 +105,7 @@ async def test_discovery_exposes_direct_domain_tools(authenticated_server, clien
         ("manage_poll", PollCommand),
         ("manage_meeting", MeetingCommand),
         ("manage_recommendation", RecommendationCommand),
+        ("manage_club_settings", ClubSettingsCommand),
     ):
         schema = tools[name].input_schema
         assert schema["$defs"][command.__name__]["properties"] == command.model_json_schema()["properties"]

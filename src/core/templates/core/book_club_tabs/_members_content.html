@@ -1,19 +1,5 @@
 <div class="pg-section-stack">
-    {# Join Code Banner #}
-    <c-join-code-banner />
-    {# Section 1: Add Member Form (admins only) #}
-    {% if can_manage_members %}
-        <section class="flex flex-col gap-3">
-        <h2 class="heading-subsection">Add Member</h2>
-        <form method="post" class="flex flex-col gap-4 items-start"
-              data-on:submit="@post('{% url 'book_club_detail' book_club.id %}', {contentType: 'form'})">
-            {% csrf_token %}
-            {{ add_member_form }}
-            <button type="submit" class="pg-btn pg-btn-primary">Add Member</button>
-        </form>
-        </section>
-    {% endif %}
-    {# Section 2: Members List (all users see this) #}
+    {# Members List (all users see this) #}
     <section class="flex flex-col gap-3">
     <h2 class="heading-subsection">Members ({{ members|length }})</h2>
     <ul class="pg-list">
@@ -22,32 +8,24 @@
                 {# Column 1: User Info #}
                 <div class="pg-list-col-grow">
                     <c-member-badge :user="member.user" :is_admin="member.is_admin" :is_manager="member.is_manager" size="md" show_full_name from_page="members" :club_id="book_club.id" />
-                    <div class="flex flex-wrap gap-2 pl-12 mt-2">
-                        {% if can_manage_members %}
-                            {% if member.status == status_choices.GOOD %}
-                                <span class="whitespace-nowrap pg-badge pg-badge-success pg-badge-sm">{{ member.get_status_display }}</span>
-                            {% elif member.status == status_choices.BAD %}
+                    {# Labels: Bad Standing (admins only) and In Rotation; nothing for the normal standing or for out of rotation #}
+                    {% if can_manage_members and member.status == status_choices.BAD or configuration.rotation_enabled and active_rotation and member.is_in_rotation %}
+                        <div class="flex flex-wrap gap-2 pl-12 mt-2">
+                            {% if can_manage_members and member.status == status_choices.BAD %}
                                 <span class="whitespace-nowrap pg-badge pg-badge-error pg-badge-sm">{{ member.get_status_display }}</span>
-                            {% elif member.status != status_choices.NEUTRAL %}
-                                <span class="whitespace-nowrap pg-badge pg-badge-ghost pg-badge-sm">{{ member.get_status_display }}</span>
                             {% endif %}
-                        {% endif %}
-                        {# Rotation Status Badge (if rotation is enabled and active) #}
-                        {% if configuration.rotation_enabled and active_rotation %}
-                            {% if member.is_in_rotation %}
+                            {% if configuration.rotation_enabled and active_rotation and member.is_in_rotation %}
                                 <span class="whitespace-nowrap pg-badge pg-badge-success pg-badge-sm">In Rotation</span>
-                            {% else %}
-                                <span class="whitespace-nowrap pg-badge pg-badge-ghost pg-badge-sm">Out of Rotation</span>
                             {% endif %}
-                        {% endif %}
-                    </div>
+                        </div>
+                    {% endif %}
                 </div>
                 {# Column 2: Actions #}
                 <div class="ml-auto shrink-0">
                     {% if can_manage_members and member.user.username != user.username %}
                         <details class="pg-dropdown pg-dropdown-end">
                             <summary class="pg-btn pg-btn-outline pg-btn-sm pg-btn-square"
-                                     aria-label="Actions for {{ member.user.username }}"
+                                     aria-label="Actions for {{ member.user.display_name }}"
                                      data-on:click="document.querySelectorAll('details.pg-dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
                                 <i class="fa-solid fa-ellipsis fa-lg"></i>
                             </summary>
@@ -146,7 +124,7 @@
                                 <li>
                                     <button type="button"
                                             class="w-full text-left text-error"
-                                            data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); if (confirm('Are you sure you want to remove {{ member.user.username|escapejs }} from {{ book_club.name|escapejs }}? This action cannot be undone.')) { @delete('{% url 'remove_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
+                                            data-on:click="el.closest('.pg-dropdown').removeAttribute('open'); if (confirm('Are you sure you want to remove {{ member.user.display_name|escapejs }} from {{ book_club.name|escapejs }}? This action cannot be undone.')) { @delete('{% url 'remove_member' book_club.id member.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
                                         Remove from Book Club
                                     </button>
                                 </li>
@@ -156,7 +134,7 @@
                         {# Admin viewing their own row - show self-management options #}
                         <details class="pg-dropdown pg-dropdown-end">
                             <summary class="pg-btn pg-btn-outline pg-btn-sm pg-btn-square"
-                                     aria-label="Actions for {{ member.user.username }}"
+                                     aria-label="Actions for {{ member.user.display_name }}"
                                      data-on:click="document.querySelectorAll('details.pg-dropdown[open]').forEach(d => { if (d !== el.closest('details')) d.removeAttribute('open') })">
                                 <i class="fa-solid fa-ellipsis fa-lg"></i>
                             </summary>
@@ -218,12 +196,35 @@
                                 {% endif %}
                             </ul>
                         </details>
-                    {% else %}
-                        {% if not can_manage_members %}<p class="text-sm opacity-70">{{ member.created_at|date:"M d, Y" }}</p>{% endif %}
                     {% endif %}
                 </div>
             </li>
         {% endfor %}
     </ul>
     </section>
+    {# Join Code Banner (admins only), below the list #}
+    <c-join-code-banner />
+    {# Add Member Form (admins only), below the list #}
+    {% if can_manage_members %}
+        <section class="flex flex-col gap-3">
+        <h2 class="heading-subsection">Add Member</h2>
+        <form method="post" class="flex flex-col gap-4 items-start"
+              data-on:submit="@post('{% url 'book_club_detail' book_club.id %}', {contentType: 'form'})">
+            {% csrf_token %}
+            {{ add_member_form }}
+            <button type="submit" class="pg-btn pg-btn-primary">Add Member</button>
+        </form>
+        </section>
+    {% else %}
+        {# Leave the club: a quiet button at the bottom of the list, for everyone but admins #}
+        <div>
+            <button type="button"
+                    id="leave-club"
+                    class="pg-btn pg-btn-outline pg-btn-sm"
+                    data-on:click="if (confirm('Are you sure you want to leave {{ book_club.name|escapejs }}? This action cannot be undone.')) { @delete('{% url 'leave_book_club' book_club.id %}', {headers: {'X-CSRFToken': '{{ csrf_token }}'}}) }">
+                <i class="fa-solid fa-right-from-bracket fa-sm" aria-hidden="true"></i>
+                Leave club
+            </button>
+        </div>
+    {% endif %}
 </div>

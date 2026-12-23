@@ -48,10 +48,27 @@
                 }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
             })();
         </script>
-        <script type="module" async src="https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.0-RC.8/bundles/datastar.js"></script>
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-              integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
-              crossorigin="anonymous" referrerpolicy="no-referrer" />
+        <script>
+            // Page fades (@view-transition in base.css): when someone taps again before a fade ends,
+            // the browser skips it and rejects the fade's promises with an AbortError. Nothing breaks,
+            // but iOS reports them as unhandled errors, so mark them handled. The fade is unchanged.
+            (function () {
+                const quiet = event => {
+                    const transition = event.viewTransition;
+                    if (!transition) return;
+                    [transition.ready, transition.finished, transition.updateCallbackDone].forEach(promise => {
+                        if (promise) promise.catch(() => {});
+                    });
+                };
+                window.addEventListener('pageswap', quiet);
+                window.addEventListener('pagereveal', quiet);
+            })();
+        </script>
+        {# Served by the app itself, not a CDN, so a slow or blocked CDN can't hold up taps, icons or text (see src/static/vendor/README.md) #}
+        <link rel="preload" href="{% static 'fonts/dm-sans-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+        <link rel="preload" href="{% static 'fonts/fraunces-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+        <script type="module" async src="{% static 'vendor/datastar-1.0.0-RC.8/datastar.js' %}"></script>
+        <link rel="stylesheet" href="{% static 'vendor/fontawesome-free-6.5.1/css/all.min.css' %}" />
         <link rel="stylesheet" href="{% static 'src/output.css' %}?v={{ APP_VERSION }}" />
         <script>
             const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -64,6 +81,13 @@
                 posthog.init('{{ POSTHOG_API_KEY }}', {
                     api_host: '{{ POSTHOG_HOST }}',
                     defaults: '2026-01-30',
+                    // Drop skipped page fades (see the script above): browsers report them as errors,
+                    // but they only mean someone tapped again before a fade ended.
+                    before_send: event => {
+                        const exceptions = event && event.event === '$exception' ? event.properties.$exception_list || [] : [];
+                        const skippedFade = e => /^AbortError:.*\btransition\b/i.test(e.value || '');
+                        return exceptions.length && exceptions.every(skippedFade) ? null : event;
+                    },
                 });
                 {% if request.user.is_authenticated %}
                     posthog.identify('{{ request.user.id }}', {
@@ -72,6 +96,8 @@
                     });
                 {% endif %}
                 window.posthog = posthog;
+                {# Lets page scripts that load before PostHog send their own events once it's ready (see wrapped-share.js). #}
+                window.dispatchEvent(new Event('pg:posthog-ready'));
             </script>
         {% endif %}
     </head>

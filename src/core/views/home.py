@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+from itertools import groupby
 from typing import TYPE_CHECKING
 
 import posthog
@@ -14,13 +15,14 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Value, When
 from django.db.models.functions import Lower
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from core.forms import NotificationPreferencesForm, UserFeedbackForm, UserProfileForm
+from core.forms import NotificationPreferencesForm, RatingScalePreferenceForm, UserFeedbackForm, UserProfileForm
 from core.install_tip import ios_install_tip
 from core.models import (
     BookClub,
@@ -29,6 +31,7 @@ from core.models import (
     BookClubPollVote,
     BookClubRating,
     BookRecommendation,
+    CustomRatingScaleVersion,
     GlobalBookRanking,
     GoblinFedBook,
     GoblinProfile,
@@ -38,6 +41,14 @@ from core.models import (
     User,
     UserFeedback,
     UserSticker,
+)
+from core.notifications.subscriptions import remove_push_subscription, save_push_subscription
+from core.services.club_activity import MERGE_WINDOW, ActivityGroup, merge_runs
+from core.services.wrapped import (
+    club_wrapped_today,
+    clubs_with_wrapped_ready,
+    default_wrapped_year,
+    wrapped_closes_on,
 )
 from core.utils import process_profile_image, send_feedback_email
 from core.views.navigation import resolve_profile_back_navigation
@@ -52,6 +63,10 @@ MAX_DASHBOARD_ACTIVITIES = 5
 # Fetch this many per club per action type, to be safe about
 # ensuring we can appropriately show badges for all clubs
 ACTION_ITEMS_PER_CLUB = 10
+
+# Home shows compact club cards from this many clubs; members in one or two clubs keep the full cards
+COMPACT_CLUB_CARDS_FROM = 3
+
 MAX_ACTION_BADGE_DISPLAY = 5  # Show "5+" if more than this
 
 # Pagination settings for global activity list
@@ -206,13 +221,16 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
         club for club in user_clubs if club.current_book_id and club.id not in user_current_book_ratings
     ]
 
-    # Get recent activities across all user's book clubs
-    recent_activities = (
+    # Get recent activities across all user's book clubs, with runs by one member merged into one line
+    latest_actions = (
         Action.objects.filter(action_object_object_id__in=[str(cid) for cid in user_club_ids])
         .select_related("actor_content_type", "target_content_type", "action_object_content_type")
         .prefetch_related("actor", "target", "action_object")
-        .order_by("-timestamp")[:MAX_DASHBOARD_ACTIVITIES]
+        .order_by("-timestamp")[:MERGE_WINDOW]
     )
+    recent_activities = merge_runs([ActivityGroup.from_action(action) for action in latest_actions])[
+        :MAX_DASHBOARD_ACTIVITIES
+    ]
 
     # Organize action items by book club
     club_actions: dict = {club.id: {"polls": [], "proposals": [], "unrated_books": []} for club in user_clubs}
@@ -258,10 +276,21 @@ def index_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
     global_ranked_book_ids = set(GlobalBookRanking.objects.filter(user=request.user).values_list("book_id", flat=True))
     global_unranked_books_count = len(global_rated_book_ids - global_ranked_book_ids)
 
+    # PageGoblin Wrapped: a button for each club whose recap is ready, while Wrapped is open
+    wrapped_clubs = clubs_with_wrapped_ready(request.user, user_clubs_with_actions)
+    wrapped_year = default_wrapped_year(club_wrapped_today(wrapped_clubs[0]) if wrapped_clubs else None)
+
     context = {
+        "wrapped_clubs": wrapped_clubs,
+        "wrapped_year": wrapped_year,
+        "wrapped_closes_on": wrapped_closes_on(wrapped_year) if wrapped_clubs else None,
         "user_clubs": user_clubs_with_actions,
+        # Most members are in one or two clubs and get full cards; only longer lists get compact ones
+        "compact_club_cards": len(user_clubs_with_actions) >= COMPACT_CLUB_CARDS_FROM,
         "recent_activities": recent_activities,
         "global_unranked_books_count": global_unranked_books_count,
+        # The global ranking card only helps once someone has rated a book
+        "has_rated_books": bool(global_rated_book_ids),
         "ios_install_tip": ios_install_tip(request),
         "stats": {
             "total_clubs": total_clubs,
@@ -415,23 +444,34 @@ _PUBLIC_PROFILE_BACK_NAVIGATION: dict[str, tuple[str, str, bool, str]] = {
 
 
 def _sticker_shelf(profile_user: User, visible_club_ids: set[UUID] | None) -> list[dict[str, object]]:
-    """Build the sticker shelf for a public profile.
+    """Build the sticker shelf for a public profile: one tile per kind of sticker, newest first.
 
-    The profile page is public, so a sticker only names its club and book when the
-    viewer can see that club: the profile owner (``visible_club_ids`` is None) or a
-    member of a club they share. Everyone else sees the sticker and when it was earned.
+    A sticker earned more than once (First to Rate, or a streak in several clubs) shows as one
+    tile with a count and when it was last earned, so a long-time member's shelf stays short.
+
+    The profile page is public, so a tile only names a club and book when the viewer can see
+    that club: the profile owner (``visible_club_ids`` is None) or a member of a club they share.
+    Everyone else sees the sticker, the count and when it was earned.
     """
     stickers = UserSticker.objects.filter(user=profile_user).select_related("book", "book_club")
 
+    groups: dict[str, list[UserSticker]] = {}
+    for sticker in stickers:  # newest first, so each group's first sticker is its latest
+        groups.setdefault(sticker.sticker, []).append(sticker)
+
     shelf = []
-    for sticker in stickers:
-        show_details = visible_club_ids is None or sticker.book_club_id in visible_club_ids
+    for group in groups.values():
+        latest = group[0]
+        club_ids = {sticker.book_club_id for sticker in group}
+        show_club = len(club_ids) == 1 and (visible_club_ids is None or latest.book_club_id in visible_club_ids)
+        show_book = len(group) == 1 and show_club and latest.book is not None
         shelf.append(
             {
-                "definition": sticker.definition,
-                "awarded_at": sticker.awarded_at,
-                "book_club_name": sticker.book_club.name if show_details else None,
-                "book_title": sticker.book.title if show_details and sticker.book else None,
+                "definition": latest.definition,
+                "awarded_at": latest.awarded_at,
+                "count": len(group),
+                "book_club_name": latest.book_club.name if show_club else None,
+                "book_title": latest.book.title if show_book and latest.book else None,
             }
         )
     return shelf
@@ -441,7 +481,7 @@ def _sticker_shelf(profile_user: User, visible_club_ids: set[UUID] | None) -> li
 def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse:
     """Display a public user profile page.
 
-    Shows the user's profile picture, username, and pet goblin level.
+    Shows the user's profile picture and username, and to the owner their Pet Goblin.
     This page is publicly accessible (no login required). A signed-in member
     viewing someone else also sees the clubs they share and the books they
     both rated in those clubs.
@@ -454,7 +494,10 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
         TemplateResponse with profile data, or 404 if user not found.
     """
     profile_user = get_object_or_404(User, username__iexact=username)
-    books_eaten_count = GoblinFedBook.objects.filter(user=profile_user).count()
+    is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
+    # The Pet Goblin card only shows on your own profile: on someone else's, its
+    # "0 books devoured" sat above the books you'd rated together and read like a bug
+    books_eaten_count = GoblinFedBook.objects.filter(user=profile_user).count() if is_owner else 0
     goblin_level = _get_goblin_level(books_eaten_count)
 
     try:
@@ -469,7 +512,6 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
         read.viewer_rating.is_historical or (read.other_rating_visible and read.other_rating.is_historical)
         for read in shared_reads
     )
-    is_owner = request.user.is_authenticated and request.user.pk == profile_user.pk
     stickers = _sticker_shelf(profile_user, None if is_owner else {club.id for club in shared_clubs})
     # Recommendations are club content: show the owner all of theirs, and others only those in clubs they share
     recommendations = (
@@ -490,6 +532,7 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
         "core/public_profile.html",
         {
             "profile_user": profile_user,
+            "is_owner": is_owner,
             "books_eaten_count": books_eaten_count,
             "goblin_level": goblin_level,
             "goblin_name": goblin_name,
@@ -510,24 +553,27 @@ def public_profile_view(request: HttpRequest, username: str) -> TemplateResponse
 def user_ratings_view(request: HttpRequest) -> TemplateResponse:
     """Render the user's ratings page showing all books they've rated across all clubs.
 
-    Displays:
-    - When the user rated the book (created_at)
-    - What they rated it (rating)
-    - What book club it was for (book_club)
+    Ratings are grouped by the year they were made (in the member's time zone), newest first.
+    Each row shows the book, what they rated it, the club and the day they rated it.
     """
     # Get all ratings for the current user, ordered by when rated
-    ratings = (
+    ratings = list(
         BookClubRating.objects.filter(rated_by_user=request.user)
         .select_related("book", "book_club")
         .order_by("-created_at")
     )
+    ratings_by_year = [
+        {"year": year, "ratings": list(group)}
+        for year, group in groupby(ratings, key=lambda r: timezone.localtime(r.created_at).year)
+    ]
 
     return TemplateResponse(
         request,
         "core/user_ratings.html",
         {
             "ratings": ratings,
-            "has_historical_ratings": ratings.filter(is_historical=True).exists(),
+            "ratings_by_year": ratings_by_year,
+            "has_historical_ratings": any(r.is_historical for r in ratings),
         },
     )
 
@@ -657,7 +703,7 @@ def feedback_view(request: HttpRequest) -> TemplateResponse:
                     form.cleaned_data["screenshot"],
                     max_size=(800, 800),  # Smaller than profile pics for email
                 )
-                feedback.screenshot.save(processed_image.name, processed_image, save=False)
+                feedback.screenshot.save(processed_image.name or "screenshot.jpg", processed_image, save=False)
 
             # Save to database first
             feedback.save()
@@ -733,6 +779,101 @@ def notification_settings_view(request: HttpRequest) -> TemplateResponse | HttpR
         request,
         "core/notification_settings.html",
         {"vapid_public_key": vapid_public_key, "preferences_form": preferences_form},
+    )
+
+
+@require_POST
+def save_push_subscription_view(request: HttpRequest) -> HttpResponse:
+    """Save or remove this device's push sign-up for the signed-in member.
+
+    Takes the same JSON the browser sent to django-webpush (status_type, subscription,
+    browser, user_agent) but keeps one row per device, so pushes don't arrive twice.
+    """
+    if not request.user.is_authenticated:
+        return HttpResponse(status=403)
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+        subscription = data["subscription"]
+        endpoint = subscription["endpoint"]
+        keys = subscription.get("keys") or {}
+        status_type = data["status_type"]
+    except ValueError, KeyError, TypeError, AttributeError:
+        return HttpResponse(status=400)
+    if not isinstance(endpoint, str) or not endpoint.startswith("https://") or len(endpoint) > 500:  # noqa: PLR2004
+        return HttpResponse(status=400)
+
+    user: User = request.user  # type: ignore[assignment]
+    if status_type == "unsubscribe":
+        remove_push_subscription(user, endpoint=endpoint)
+        return HttpResponse(status=202)
+    if status_type != "subscribe" or not keys.get("auth") or not keys.get("p256dh"):
+        return HttpResponse(status=400)
+    save_push_subscription(
+        user,
+        endpoint=endpoint,
+        auth=str(keys["auth"])[:100],
+        p256dh=str(keys["p256dh"])[:100],
+        browser=str(data.get("browser") or "unknown")[:100],
+        user_agent=str(data.get("user_agent") or ""),
+    )
+    return HttpResponse(status=201)
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+def rating_scale_settings_view(request: HttpRequest) -> TemplateResponse | HttpResponseRedirect:
+    """Pick the scale you rate books on: each club's, 5 stars, 10 points, or your own words.
+
+    GET: Shows the choice, the current words and what each word converts to in a club.
+    POST: Saves the choice. Changed words become a new version, so books already rated
+    keep the words (and meaning) they were rated with.
+    """
+    user: User = request.user  # type: ignore[assignment]
+    current_version = CustomRatingScaleVersion.objects.current_for(user)
+    if request.method == "POST":
+        form = RatingScalePreferenceForm(request.POST)
+        if form.is_valid():
+            preference = form.cleaned_data["preference"]
+            message = f"Saved. You'll rate books on {User.RatingScalePreference(preference).label.lower()}."
+            if preference == User.RatingScalePreference.CUSTOM:
+                version, created = CustomRatingScaleVersion.objects.save_words(user, form.words_worst_first())
+                message = "Saved your words."
+                has_older_ratings = (
+                    BookClubRating.objects.filter(rated_by_user=user, rating_scale=BookClubRating.RatingScale.CUSTOM)
+                    .exclude(custom_scale_version=version)
+                    .exists()
+                )
+                if created and has_older_ratings:
+                    message = "Saved your new words. Books you already rated keep the words you used then."
+            user.rating_scale_preference = preference
+            user.save(update_fields=["rating_scale_preference"])
+            messages.success(request, message)
+            return redirect("account_rating_scale")
+    else:
+        form = RatingScalePreferenceForm(
+            initial={
+                "preference": user.rating_scale_preference,
+                "words": current_version.words_best_first if current_version else [],
+            }
+        )
+
+    return TemplateResponse(
+        request,
+        "core/rating_scale_settings.html",
+        {
+            "form": form,
+            "current_version": current_version,
+            # Best word first, the same order the member enters them.
+            "conversions": [
+                (word, five, ten)
+                for (word, five), (_, ten) in reversed(
+                    list(zip(current_version.conversions(5), current_version.conversions(10), strict=True))
+                )
+            ]
+            if current_version
+            else [],
+            "custom_preference": User.RatingScalePreference.CUSTOM,
+        },
     )
 
 

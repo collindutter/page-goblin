@@ -1,0 +1,30 @@
+{# "How this club works": the club's rules in plain lines, then its bylaws. Everyone sees it. #}
+{# Takes rules_config (the club's BookClubConfiguration, may be None) and show_bylaws_nudge (admins only). #}
+<section id="how-this-club-works"
+         aria-labelledby="how-this-club-works-heading"
+         class="shadow-sm scroll-mt-20 pg-card pg-card-border bg-base-100">
+    <div class="flex flex-col gap-3 pg-card-body">
+        <h2 id="how-this-club-works-heading" class="heading-subsection">How this club works</h2>
+        {% if rules_config %}
+            <ul id="club-rules" class="flex flex-col gap-1.5 pl-5 text-sm list-disc">
+                {% for rule in rules_config.member_rules %}<li>{{ rule }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+        {% if book_club.bylaws %}
+            <div class="flex flex-col gap-2">
+                <h3 class="heading-label">Bylaws</h3>
+                <div id="club-bylaws" class="break-words pg-markdown">{{ book_club.bylaws_html }}</div>
+            </div>
+        {% elif show_bylaws_nudge %}
+            {# Only admins see this: members would see nothing #}
+            <div id="club-bylaws-hint" class="flex flex-wrap gap-2 justify-between items-center">
+                <p class="text-sm text-muted">No bylaws yet. Write down your house rules and members will see them here.</p>
+                <a href="{% url 'book_club_config' book_club.id %}#bylaws-form"
+                   class="pg-btn pg-btn-outline pg-btn-sm">
+                    <i class="fa-solid fa-pen-to-square fa-sm" aria-hidden="true"></i>
+                    Write bylaws
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</section>

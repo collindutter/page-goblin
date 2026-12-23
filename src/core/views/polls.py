@@ -23,6 +23,7 @@ from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.decorators import permission_required
@@ -412,7 +413,7 @@ def _create_selection_success_message(
     if len(selected) == 0:
         return "No members selected. Members can be selected later if needed."
 
-    member_list = ", ".join(u.username for u in selected)
+    member_list = ", ".join(u.display_name for u in selected)
     suggestions_per = math.ceil(num_requested / len(selected)) if has_shortage else 1
 
     if suggestions_per > 1:
@@ -562,9 +563,9 @@ def _eligible_members_json(eligible_members: list[User]) -> str:
         eligible_members: List of eligible users.
 
     Returns:
-        JSON list of {"id", "username"} objects.
+        JSON list of {"id", "username"} objects; "username" holds the name to show (real name, else username).
     """
-    return json.dumps([{"id": str(m.id), "username": m.username} for m in eligible_members])
+    return json.dumps([{"id": str(m.id), "username": m.display_name} for m in eligible_members])
 
 
 def _update_suggester_selection(
@@ -1133,8 +1134,8 @@ def poll_update_closing_time_view(
 
         messages.success(
             request,
-            f"Book poll times updated: Opens {timezone.localtime(new_open_time).strftime('%Y-%m-%d %H:%M')}, "
-            f"Closes {timezone.localtime(new_close_time).strftime('%Y-%m-%d %H:%M')}",
+            f"Book poll times updated: Opens {date_format(timezone.localtime(new_open_time), 'M j, Y g:i A')}, "
+            f"Closes {date_format(timezone.localtime(new_close_time), 'M j, Y g:i A')}",
         )
 
         # Clear the form for next update (convert to user's local timezone)
@@ -1620,6 +1621,34 @@ def _get_suggester_membership(winner: BookClubPollOption | None, book_club: Book
         return None  # Suggester no longer a member
 
 
+def _suggestion_block_context(
+    poll: BookClubPoll,
+    membership: BookClubMembership,
+    config: BookClubConfiguration | None,
+    *,
+    can_add_option: bool,
+) -> dict[str, object]:
+    """Work out why a member can't add a suggestion, so the poll page gives the real reason (issue #682).
+
+    Returns:
+        in_bad_standing, is_selected_suggester (for pick-X polls) and suggestion_rule_reason, the club's
+        reading rule the member hasn't met yet, or "" when that isn't what stops them.
+    """
+    user = membership.user
+    suggestion_rule_reason = ""
+    if poll.is_accepting_suggestions() and not can_add_option:
+        can_suggest, reason = poll.book_club.can_user_suggest(user)
+        if not can_suggest:
+            suggestion_rule_reason = reason
+    return {
+        "in_bad_standing": bool(
+            config and config.restrict_suggesting_bad_standing and membership.status == BookClubMembership.Status.BAD
+        ),
+        "is_selected_suggester": poll.selected_suggestors.filter(id=user.id).exists(),
+        "suggestion_rule_reason": suggestion_rule_reason,
+    }
+
+
 @require_GET
 @login_required
 @permission_required("core.view_book_club", (BookClub, "id", "book_club_id"))
@@ -1799,8 +1828,10 @@ def poll_detail_view(request: HttpRequest, book_club_id: UUID, poll_id: UUID) ->
             "can_promise": can_promise,
             "promised_votes": promised_votes,
             "promised_voter_ids": {promised.user.id for promised in promised_votes},
+            "has_late_promise_ratings": any(promised.late for promised in promised_votes),
             "voting_ineligibility_reason": voting_ineligibility_reason,
             "can_add_option": can_add_option,
+            **_suggestion_block_context(poll, membership, config, can_add_option=can_add_option),
             "option_form": option_form,
             "config": config,
             "user_suggestions": user_suggestions,
@@ -2308,40 +2339,18 @@ def poll_list_view(request: HttpRequest, book_club_id: UUID) -> HttpResponse:
     # Get all historical (closed) polls with options and winners
     historical_polls = BookClubPoll.objects.get_poll_history_for_book_club(book_club)
 
-    # Calculate winners and vote statistics for each poll
-    polls_with_winners = []
-    for poll in historical_polls:
-        winner = poll.calculate_winner()
-        winner_votes = None
-        total_votes = None
-        winner_percentage = None
-
-        if winner:
-            # Get total votes cast in the poll
-            total_votes = poll.votes.count()
-
-            # Count first-choice votes for the winner
-            if total_votes > 0:
-                winner_option = (
-                    poll.options.filter(id=winner.id)
-                    .annotate(vote_count=Count("vote_options", filter=Q(vote_options__rank=1)))
-                    .first()
-                )
-
-                if winner_option:
-                    winner_votes = winner_option.vote_count
-                    winner_percentage = (winner_votes / total_votes) * 100 if winner_votes else 0
-
-        polls_with_winners.append(
-            {
-                "poll": poll,
-                "winner": winner,
-                "winner_votes": winner_votes,
-                "total_votes": total_votes,
-                "winner_percentage": winner_percentage,
-                "has_user_voted": poll.has_user_voted(request.user),
-            }
-        )
+    # One compact row per poll: its winner and whether this member voted
+    voted_poll_ids = set(
+        BookClubPollVote.objects.filter(poll__in=historical_polls, user=request.user).values_list("poll_id", flat=True)
+    )
+    polls_with_winners = [
+        {
+            "poll": poll,
+            "winner": poll.calculate_winner(),
+            "has_user_voted": poll.id in voted_poll_ids,
+        }
+        for poll in historical_polls
+    ]
 
     # Get the most recent poll ID (polls are ordered most recent first)
     most_recent_poll_id = historical_polls[0].id if historical_polls else None
